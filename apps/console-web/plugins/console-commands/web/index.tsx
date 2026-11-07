@@ -264,6 +264,9 @@ function runMessage(rt: AxfRuntime, m: ConsoleMessage, history: string[]): [bool
   switch (m.op) {
     case 'open':
       if (m.kind === 'screen') {
+        // a window that names itself a screen (the Terminal): the action that opens it (meta.screen)
+        const win = rt.actions.list().find((a) => a.meta.screen === m.target && !a.meta.personOnly);
+        if (win) return [rt.dispatch(win.id), `opened ${m.label ?? m.target}`];
         rt.search.focus({ id: `view:${m.target}`, kind: 'view', label: m.label ?? m.target!, focus: { kind: 'view', view: m.target! } });
         const opened = rt.getState().view === m.target || !!rt.getState().dialog;
         const label = m.label ?? m.target!;
