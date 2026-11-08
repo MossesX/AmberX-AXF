@@ -77,7 +77,7 @@ X.markLimit('w2', { kind: 'usage' }, env, now); X.markLimit('w3', { kind: 'usage
 ok(X.route({}, env, now) === 'console', 'every worker out = the console\'s own account');
 X.markLimit('console', { kind: 'usage' }, env, now);
 ok(X.route({}, env, now) === '', 'every account out = nothing free');
-rmSync(join(W, 'worker-state.json'));
+rmSync(join(W, 'worker-state.json')); rmSync(join(W, 'account-status.json'), { force: true });
 
 console.log('pipeline-2@1: the real reset, usage left, never an account marked out');
 ok(new Date(X.parseReset("You've hit your weekly limit · resets Nov 21, 3am (UTC)", now)).toISOString() === '2026-11-21T03:00:00.000Z', 'the weekly message of Nov 19 2026');
@@ -100,7 +100,7 @@ ok(new Date(X.parseReset('Claude AI usage limit reached|1795503600', now)).getTi
   const cli = (...a) => spawnSync(process.execPath, [join(HERE, 'claude-workers.mjs'), ...a], { env: { ...process.env }, encoding: 'utf8' });
   ok(cli('out', 'w2').status === 0 && /out until/.test(cli('out', 'w2').stdout) && cli('out', 'w3').status === 1, 'CLI out: a marked-out account says so (the launcher skips it)'); }
 for (let i = 0; i < 5; i += 1) ok(!['w1', 'w2'].includes(X.claim(`never-${i}`, {}, {}, env, now).account), `claim ${i}: never an account marked out`);
-rmSync(join(W, 'worker-state.json'));
+rmSync(join(W, 'worker-state.json')); rmSync(join(W, 'account-status.json'), { force: true });
 
 console.log('one build account');
 writeFileSync(join(W, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, workers: ['w1', 'w2'] }));
@@ -139,7 +139,7 @@ ok(reaped.claims.length >= 1 && !reaped.claims.some((c) => c.session === 'j2') &
 ok(Object.keys(JSON.parse(readFileSync(join(W, 'worker-state.json'), 'utf8')).claims).join() === 'j2', 'only the live claim is left');
 ok(X.reap({ ...process.env }, now).claims.length === 0, 'a second reap finds nothing');
 delete process.env.AXF_WORKERS_ALIVE;
-rmSync(join(W, 'worker-state.json'));
+rmSync(join(W, 'worker-state.json')); rmSync(join(W, 'account-status.json'), { force: true });
 
 console.log('live sessions');
 ok(X.liveSessions(() => ({ status: 0, stdout: 'a\nb\n' })).size === 2, 'tmux answers: its sessions');
