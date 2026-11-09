@@ -21,6 +21,7 @@ import { STORE_PROFILES_ANCHOR, STORE_SWITCH_PHRASE, StoreProfilesPanel, StorePr
 import { BUILD_ACTIONS, type BuildAction } from '@console/axf/core/build-pipeline.mjs';
 import { registerWatchdogActions } from './watchdogActions';
 import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
+import { LimitsPanel } from './limits';
 import { WatchdogsPanel, loadWatchdogs, passLine, registerWatchdogs, runWatchdogs, statusLine } from './Watchdogs';
 
 const ACTION_LABEL: Record<BuildAction, string> = { unqueue: 'Back to Pending', hold: 'Hold (stays in the Queue)', release: 'Release from hold', archive: 'Move to the Archive', unarchive: 'Bring back from the Archive', delete: 'Delete (kept in Deleted)', restore: 'Restore' };
@@ -171,6 +172,8 @@ export const plugin: AxfWebLibrary = {
       id: 'orch:store-profiles', kind: 'setting', label: 'Build store profiles', icon: 'box', detail: `Which build store is active · say "${STORE_SWITCH_PHRASE}"`,
       keywords: ['build store', 'store profile', 'switch build store', 'old', 'fresh'], focus: { kind: 'action' as const, spec: 'build-orchestrator.store-profiles' },
     }]);
+    // deep link (console_open / voice "open the API limits"): Settings → Plugins → Build orchestrator, this panel
+    rt.actions.register('build-orchestrator.limits', () => rt.dispatch('settings.open:build-orchestrator'), { label: 'Orchestrator API limits & routing rules', effect: 'navigate' });
     rt.actions.register('build-orchestrator.groups', () => rt.dispatch('settings.open:build-orchestrator'), { label: 'Build orchestrator: the Groups board (Settings → Plugins → Build orchestrator)', effect: 'navigate' });
     rt.actions.register('build-orchestrator.group-add', ([arg]) => { const a = splitArg(arg); groupCall('groups', { op: 'assign', groups: [a.group], builds: a.list, mode: 'add' }, `${a.list.join(', ')} → ${a.group}`); }, { label: 'Build orchestrator: put builds in a group (<group>|<build>,<build>)' });
     rt.actions.register('build-orchestrator.group-remove', ([arg]) => { const a = splitArg(arg); groupCall('groups', { op: 'assign', groups: [a.group], builds: a.list, mode: 'remove' }, `${a.list.join(', ')} out of ${a.group}`); }, { label: 'Build orchestrator: take builds out of a group (<group>|<build>,<build>)' });
@@ -299,6 +302,7 @@ export const plugin: AxfWebLibrary = {
   settingsPanels: [
     { id: 'build-orchestrator.fill', tab: 'build-orchestrator', title: 'Fill every slot', icon: 'layers', order: 5, render: () => <FillSettingsPanel api={pipeApi} /> },
     { id: 'build-orchestrator.store-profiles', tab: 'build-orchestrator', title: 'Build store', icon: 'box', order: 8, render: () => <StoreProfilesPanel /> },
+    { id: 'build-orchestrator.limits', tab: 'build-orchestrator', title: 'API limits & routing rules', icon: 'key', order: 12, render: () => <LimitsPanel /> },
     { id: 'build-orchestrator.accounts', tab: 'build-orchestrator', title: 'Accounts', icon: 'user', order: 10, render: () => <AccountsPanel /> },
     { id: 'build-orchestrator.watchdogs', tab: 'build-orchestrator', title: 'Watchdog', icon: 'shield', order: 19, render: () => <WatchdogsPanel /> },
     { id: 'build-orchestrator.watchdog-status', tab: 'build-orchestrator', title: 'Watchdog: build sessions live', icon: 'shield', order: 20, render: () => <WatchdogStatusPanel /> },
