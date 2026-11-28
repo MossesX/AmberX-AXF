@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10538,
- "updatedAt": "2026-11-28T22:04:52.242Z",
+ "rev": 10539,
+ "updatedAt": "2026-11-28T22:05:31.286Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408144,7 +408144,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T22:04:29.784Z",
+   "updatedAt": "2026-11-28T22:04:50.228Z",
    "builtAt": "",
    "notes": [
     {
@@ -410211,8 +410211,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": true,
-     "doneAt": "2026-11-28T22:01:10.089Z",
+     "done": false,
+     "doneAt": "",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -410230,12 +410230,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 35,
+     "rev": 36,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T22:01:10.550Z",
-     "statusAt": "2026-11-28T21:59:35.960Z",
+     "updatedAt": "2026-11-28T22:04:50.308Z",
+     "statusAt": "2026-11-28T22:04:50.228Z",
      "statusBy": "orchestrator",
      "attempt": 4,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -410447,9 +410448,16 @@
        "by": "orchestrator",
        "attempt": 4,
        "why": "axf-ci-skip-gate--s4--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T22:04:50.228Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "session exit 1"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s4",
      "branch": "claude/ci-skip-gate--s4",
@@ -412018,7 +412026,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 621,
+   "rev": 622,
    "deleted": false,
    "deletedAt": "",
    "pending": {

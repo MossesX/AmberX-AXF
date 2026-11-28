@@ -846,7 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 19:05 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
 - 2026-11-28 19:05 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 19:06 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 19:06 UTC · `ci-skip-gate` note (all) · watchdog
@@ -1246,6 +1245,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 21:59 UTC · `fix-step-exit-lock-jam` note (all) · watchdog
 - 2026-11-28 22:02 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 22:02 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:04 UTC · `ci-skip-gate` s4 undone (all) · orchestrator
 
 ## Token passes (log)
 
