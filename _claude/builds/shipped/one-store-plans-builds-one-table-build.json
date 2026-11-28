@@ -1,0 +1,223 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-one-store-plans-builds-one-table-build",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-28T23:04:56Z",
+ "build": {
+  "id": "one-store-plans-builds-one-table-build",
+  "title": "One store: plans and builds in one table, build store profiles, fresh store",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Let's move the build store and the Plan Studio into one. Move them to one table. Then save the build store as a build store profile, like old or something, and then start a fresh build store with just those four builds that we talked about, and all the completed builds that have been successfully completed.",
+  "verbatim": true,
+  "at": "2026-11-28T12:36:04.529Z",
+  "source": "",
+  "by": "one-store-plans-builds-one-table-build--s1",
+  "addenda": []
+ },
+ "brief": "# One store: plans and builds in one table, build store profiles, fresh store: step s1\n\nBuild one-store-plans-builds-one-table-build (Pipeline 2.0), step s1 of 2. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/one-store-plans-builds-one-table-build--s1 (already cut from main) · branch claude/one-store-plans-builds-one-table-build--s1.\n\n## Your step\n- Schema + migration design: add one unified builds table in services/axf-data/tables.py (RecordTable, one row per item) holding plans and builds alike, with a status lifecycle plan -> pending -> queued -> building -> built -> landed and a profile column; write the migration in services/axf-data/migrations/ that copies all 181 Plan Studio plans (plan-tree@1) and every builds@1 record into it with verified per-kind counts and field-by-field round-trip (origin.said, steps, priority, notes kept); register the namespace in framework/schemas/data-store-paths.json and document the contract in framewor\n- Build store profiles: profile column active-one-at-a-time with an active-profile row; add list/get/create/switch to framework/cli/profiles.mjs, REST routes in apps/console-web/plugins/build-orchestrator/server (GET/POST /store-profiles, /store-profiles/active), MCP plugin commands (store-profile-list, store-profile-switch), a console action + voice phrase 'switch build store to <name>', and a deep link view:builds/tab:store-profiles; every builds read filters by the active profile.\n- Point both readers at the one table: framework/cli/builds-store.mjs and framework/core/build-pipeline.mjs read and write builds through the new table (status-driven projections for Pending/Queue/Building), and apps/console-web/plugins/plan-studio-2/tree.mjs + its server routes read plans as rows with status 'plan'; 'Send to build' becomes a status move, not a copy. Run the migration in shadow mode via data-mode.mjs, verify zero drift and matching counts, then cut over.\n\nFiles: services/axf-data/tables.py, services/axf-data/migrations/, framework/schemas/data-store-paths.json, framework/spec/DATA-STORE.md, framework/cli/profiles.mjs, apps/console-web/plugins/build-orchestrator/, framework/cli/builds-store.mjs, framework/core/build-pipeline.mjs, apps/console-web/plugins/plan-studio-2/, framework/cli/data-mode.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nEVERY STEP ON FABLE. AT MOST 5 STEPS. Back up first (a full Postgres backup already exists at /root/backups/pre-wipe-20261128-103321.sql.gz). (1) One table: Plan Studio plans and builds become the same row in Postgres, moved along by status (plan -> pending -> queued -> building -> built -> landed); migrate all 181 plans and all builds with nothing lost (verified counts); Plan Studio 2.0 and the orchestrator both read this one table. (2) Build store profiles: a profile column so there can be several named stores, one active at a time, switchable by REST, MCP, CLI and voice. (3) Move everything that exists now into a profile named 'old'. (4) Create a fresh active profile containing ONLY: every build that landed successfully, plus four plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal'. (5) Tests, report, PR, land.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "mossesx-max-"
+ ],
+ "runs": [
+  {
+   "session": "axf-one-store-plans-builds-one-table-build--s1--lenny",
+   "account": "mossesx-max-",
+   "model": "Fable",
+   "startedAt": "2026-11-28T16:25:51.687Z",
+   "endedAt": "2026-11-28T18:33:37.743Z",
+   "exit": 0,
+   "costUsd": 26.1644
+  },
+  {
+   "session": "axf-one-store-plans-builds-one-table-build--s1--rhonda",
+   "account": "mossesx-max-",
+   "model": "Fable",
+   "startedAt": "2026-11-28T18:59:06.750Z",
+   "endedAt": "2026-11-28T19:04:39.813Z",
+   "exit": 0,
+   "costUsd": 0.5228
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "- Schema + migration design: add one unified builds table in services/axf-data/tables.py (RecordTable, one row per item) holding plans and builds alike, with a status lifecycle plan -> pending -> queued -> building -> built -> landed and a profile column; write the migration in services/axf-data/migrations/ that copies all 181 Plan Studio plans (plan-tree@1) and every builds@1 record into it with verified per-kind counts and field-by-field round-trip (origin.said, steps, priority, notes kept); register the namespace in framework/schemas/data-store-paths.json and document the contract in framewor\n- Build store profiles: profile column active-one-at-a-time with an active-profile row; add list/get/create/switch to framework/cli/profiles.mjs, REST routes in apps/console-web/plugins/build-orchestrator/server (GET/POST /store-profiles, /store-profiles/active), MCP plugin commands (store-profile-list, store-profile-switch), a console action + voice phrase 'switch build store to <name>', and a deep link view:builds/tab:store-profiles; every builds read filters by the active profile.\n- Point both readers at the one table: framework/cli/builds-store.mjs and framework/core/build-pipeline.mjs read and write builds through the new table (status-driven projections for Pending/Queue/Building), and apps/console-web/plugins/plan-studio-2/tree.mjs + its server routes read plans as rows with status 'plan'; 'Send to build' becomes a status move, not a copy. Run the migration in shadow mode via data-mode.mjs, verify zero drift and matching counts, then cut over.",
+   "model": "Fable",
+   "estimate": "45 min",
+   "estimateMin": 45,
+   "startedAt": "2026-11-28T17:04:35.893Z",
+   "doneAt": "2026-11-28T19:03:48.376Z",
+   "actualMin": 119,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "- Profile move + fresh store: script framework/cli/store-profile-reset.mjs that tags every existing row profile='old' (verified count unchanged), creates profile 'fresh' and copies into it only builds whose status is landed/complete with a merged PR, plus four new plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal' (each with Brett's verbatim words in origin.said); switch the active profile to 'fresh' and print before/after counts per profile and status.\n- Tests, report, THREADS row and PR: add framework/spec/check-one-store.mjs (migration loses nothing: plan count 181, build count matches pre-migration export; status moves; profile switch via CLI/REST/MCP agree; fresh profile holds only landed builds + the 4 plans) and wire it into CI; run check-builds-store.mjs, check-json-data-writes.mjs and builds-store.mjs verify; write _claude/builds/reports/one-store-plans-builds-one-table-build.md (counts before/after, backup path, how each API is reached: REST, MCP, CLI, voice, deep link); add the THREADS.md row, push the branch and open the PR for the",
+   "model": "Fable",
+   "estimate": "30 min",
+   "estimateMin": 30,
+   "startedAt": "2026-11-28T16:25:51.687Z",
+   "doneAt": "2026-11-28T17:04:35.893Z",
+   "actualMin": 39,
+   "done": true
+  }
+ ],
+ "branch": "claude/one-store-plans-builds-one-table-build--s1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 950,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/950"
+ },
+ "landedCommit": "e336f4e6453ab053308daf945807f574c5194cae",
+ "commits": [
+  "c37bb56a1db5ed499eb3b6bcac206041c60117d9",
+  "c3331e9687bb6fd5fdda6c4645950f5b288b34ee",
+  "e90d7a61a195ef7990ac3933ff46a0d9ff9d87b5",
+  "bbea3df11784fa255a39a26973157987ab8ab872",
+  "3dd113dffec7fed4f2167b968584da341efa3111",
+  "3d8d37e665b90e7933a82c18f7bc9435feeccdb5",
+  "7e6c7fdac30f2a752bd32660be5440472e7fe145",
+  "95be8ecb517903bb2830bcc61856f7339281f0e4"
+ ],
+ "mergedAt": "2026-11-28T20:44:08Z",
+ "landedAt": "2026-11-28T21:06:19Z",
+ "files": [
+  "apps/console-web/plugins/build-orchestrator/README.md",
+  "apps/console-web/plugins/build-orchestrator/help.json",
+  "apps/console-web/plugins/build-orchestrator/plugin.json",
+  "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+  "apps/console-web/plugins/build-orchestrator/server/test_store_profiles.py",
+  "apps/console-web/plugins/build-orchestrator/store-profiles-shots.mjs",
+  "apps/console-web/plugins/build-orchestrator/web/StoreProfiles.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+  "apps/console-web/plugins/plan-studio-2/plugin.json",
+  "apps/console-web/plugins/plan-studio-2/server/__init__.py",
+  "apps/console-web/plugins/plan-studio-2/tree.mjs",
+  "framework/cli/build-items-call.mjs",
+  "framework/cli/build-items.mjs",
+  "framework/cli/builds-store.mjs",
+  "framework/cli/data-mode.mjs",
+  "framework/cli/profiles.mjs",
+  "framework/core/build-pipeline.d.mts",
+  "framework/core/build-pipeline.mjs",
+  "framework/schemas/data-store-paths.json",
+  "framework/spec/DATA-STORE.md",
+  "framework/spec/PORTING.md",
+  "framework/spec/check-build-items.mjs",
+  "services/axf-data/migrations/README.md",
+  "services/axf-data/migrations/__init__.py",
+  "services/axf-data/migrations/m0004_build_items.py",
+  "services/axf-data/migrations/test_m0004_build_items.py",
+  "services/axf-data/tables.py"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-orchestrator",
+   "files": [
+    "apps/console-web/plugins/build-orchestrator/README.md",
+    "apps/console-web/plugins/build-orchestrator/help.json",
+    "apps/console-web/plugins/build-orchestrator/plugin.json",
+    "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+    "apps/console-web/plugins/build-orchestrator/server/test_store_profiles.py",
+    "apps/console-web/plugins/build-orchestrator/store-profiles-shots.mjs",
+    "apps/console-web/plugins/build-orchestrator/web/StoreProfiles.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/index.tsx"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "cli",
+   "files": [
+    "framework/cli/build-items-call.mjs",
+    "framework/cli/build-items.mjs",
+    "framework/cli/builds-store.mjs",
+    "framework/cli/data-mode.mjs",
+    "framework/cli/profiles.mjs"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": "services",
+   "files": [
+    "services/axf-data/migrations/__init__.py",
+    "services/axf-data/migrations/m0004_build_items.py",
+    "services/axf-data/migrations/test_m0004_build_items.py",
+    "services/axf-data/tables.py"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "plan-studio-2",
+   "files": [
+    "apps/console-web/plugins/plan-studio-2/plugin.json",
+    "apps/console-web/plugins/plan-studio-2/server/__init__.py",
+    "apps/console-web/plugins/plan-studio-2/tree.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "spec",
+   "files": [
+    "framework/spec/DATA-STORE.md",
+    "framework/spec/PORTING.md",
+    "framework/spec/check-build-items.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "core",
+   "files": [
+    "framework/core/build-pipeline.d.mts",
+    "framework/core/build-pipeline.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "schemas",
+   "files": [
+    "framework/schemas/data-store-paths.json"
+   ]
+  },
+  {
+   "kind": "docs",
+   "id": "docs",
+   "files": [
+    "services/axf-data/migrations/README.md"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [
+  {
+   "id": "r-20261128-74206839",
+   "name": "Build store panel (switch the active build store)",
+   "status": "waiting",
+   "group": "g-20261128-1dff9cb9",
+   "url": "/review/r-20261128-74206839"
+  }
+ ],
+ "cost": {
+  "usd": 26.6872,
+  "estimated": false,
+  "tokens": {
+   "input": 452,
+   "output": 7863,
+   "cacheRead": 44864723,
+   "cacheWrite": 533425
+  }
+ },
+ "report": "_claude/builds/reports/one-store-plans-builds-one-table-build.md",
+ "open": []
+}
