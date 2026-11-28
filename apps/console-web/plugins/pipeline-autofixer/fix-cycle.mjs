@@ -43,7 +43,7 @@
  * Data: the cycle record is cycles/<slug>.json in the plugin's data (framework/core/data-files.mjs pluginData).
  * Environment: AXF_AUTOFIX_WORKTREES (where worktrees go; default /root/axf-builds, else <tmp>/axf-autofix),
  * AXF_LAND_REPO_SLUG (owner/repo; default from the origin remote), AXF_LAND_GITHUB_API (https://api.github.com),
- * AXF_AUTOFIX_POLL_SEC (20).
+ * AXF_AUTOFIX_POLL_SEC (20), AXF_AUTOFIX_COAUTHOR (the model named in the commit trailer; default Claude Opus 5.5).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -66,7 +66,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,29}$/;
 const LANDER_PROBES = ['lander-timer', 'lander-stuck'];
 const API = (process.env.AXF_LAND_GITHUB_API || 'https://api.github.com').replace(/\/+$/, '');
 const POLL_MS = Math.max(1, Number(process.env.AXF_AUTOFIX_POLL_SEC) || 20) * 1000;
-const TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
+const TRAILER = `Co-Authored-By: ${process.env.AXF_AUTOFIX_COAUTHOR || 'Claude Opus 5.5'} <noreply@anthropic.com>`;
 
 const EXIT = { ok: 0, failed: 1, usage: 2, waiting: 4, abandoned: 5 };
 const str = (v, n = 300) => (v == null ? '' : String(v)).slice(0, n);
