@@ -48,7 +48,8 @@
       "framework/spec/CONTROL.md",
       "_claude/shared/rules/RULES.md",
       ".github/workflows/android.yml",
-      "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md"
+      "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md",
+      "framework/spec/check-build-items.mjs"
     ]
   },
   "commands": {

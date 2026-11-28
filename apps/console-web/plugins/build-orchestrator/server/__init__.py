@@ -1321,6 +1321,73 @@ class DispatchService:
 plugin_services.provide("axf.build-dispatch@1", DispatchService(), Path(__file__).resolve().parents[1].name)
 
 
+# ── build store profiles (build-store-profiles@1, the one table) ─────────────────────────────────────────────────────
+# One store is active; every builds and plans read takes its rows only (framework/cli/build-items.mjs). The same calls
+# as `node framework/cli/profiles.mjs store …`, the MCP commands store-profile-list / store-profile-switch and the
+# console action build-orchestrator.store-profile-switch (voice: "switch build store to <name>").
+PROFILES_CLI = ROOT / "framework" / "cli" / "profiles.mjs"
+STORE_PROFILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.'-]{0,59}$")
+
+
+def _store_profiles(*args: str) -> dict[str, Any]:
+    res = _node_json(["node", str(PROFILES_CLI), "store", *args, "--json"], 120)
+    if not res.get("ok"):
+        err = str(res.get("error") or "the build store profiles could not be read")
+        raise HTTPException(504 if res.get("timeout") else 404 if err.startswith("no build store profile") else 409 if "exists already" in err else 502, err)
+    res.pop("text", None)
+    return res
+
+
+def _store_profile_name(v: Any) -> str:
+    name = str(v or "").strip()
+    if not STORE_PROFILE_NAME.match(name):
+        raise HTTPException(400, "a build store profile needs a name: letters, digits, spaces and dashes")
+    return name
+
+
+@router.get("/store-profiles")
+def store_profiles_list() -> dict[str, Any]:
+    """Every build store profile: id, name, its plans, builds and rows per status, and which one is active."""
+    return _store_profiles("list")
+
+
+@router.post("/store-profiles")
+async def store_profiles_create(request: Request) -> dict[str, Any]:
+    """{name, id?, description?, select?}: a new, empty build store (made active only with select: true)."""
+    body = await _json_body(request)
+    args = ["create", _store_profile_name(body.get("name") or body.get("id"))]
+    if body.get("id"):
+        args += ["--id", _store_profile_name(body.get("id"))]
+    if isinstance(body.get("description"), str) and body["description"].strip():
+        args += ["--description", body["description"].strip()[:300]]
+    if body.get("select") is True:
+        args.append("--select")
+    res = _store_profiles(*args, "--by", brett_click(request) or "console")
+    _store_profile_changed()
+    return res
+
+
+@router.get("/store-profiles/active")
+def store_profiles_active() -> dict[str, Any]:
+    """The active build store profile with its counts."""
+    return _store_profiles("active")
+
+
+@router.post("/store-profiles/active")
+async def store_profiles_switch(request: Request) -> dict[str, Any]:
+    """{profile}: make that build store (id or name) the active one. Every builds and plans read follows at once."""
+    body = await _json_body(request)
+    res = _store_profiles("switch", _store_profile_name(body.get("profile") or body.get("id") or body.get("name")), "--by", brett_click(request) or "console")
+    _store_profile_changed()
+    return res
+
+
+def _store_profile_changed() -> None:
+    """Another store is active (or exists): every cached read of the builds is of the old one."""
+    for key in (STATE_KEY, PRIORITY_KEY):
+        readcache.invalidate(key)
+
+
 class ConsoleFocus:
     """console-focus@1 (console-commands-reliable, Nov 11 2026): Console commands asks which screen lists an item a
     Claude session names. `build:<id>` (explicit) or a bare build id → the orchestrator, focused on that build (the

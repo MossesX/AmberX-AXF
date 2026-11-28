@@ -292,6 +292,7 @@ function writeStoreRemote(before, after, changes, entry, { draftChanged, metaCha
     try { items.writeBuilds(tableState, core.compactStore(after), shaped, { reserve }); }
     catch (e) { tableState = null; if (e instanceof items.ItemsConflict) throw new StoreConflict(e.message); throw e; }
     remoteJournal(remoteJournalKey(entry), entry, false);
+    projectLegacy(after, shaped, { draftChanged, metaChanged });
     return;
   }
   if (storeMode() === 'rollback') throw new DataStoreError('read_only', 'the builds store is rolling back: writes wait until it is local again');
@@ -789,8 +790,34 @@ export function writeLegacyStore(store) {
 export function sealLegacyStore(on = true) {
   const cur = legacyStoreRaw(); if (!cur) return 0;
   const want = on ? STORE_VERSION + 1 : STORE_VERSION;
-  if (cur.storeVersion !== want) writeLegacyStore({ ...cur, storeVersion: want, ...(on ? { movedTo: `${items.NS}/${items.PREFIX}` } : { movedTo: undefined }) });
+  if (cur.storeVersion !== want) writeLegacyStore(on ? sealed(cur) : { ...cur, storeVersion: want, movedTo: undefined });
   return want;
+}
+
+/*
+ * After the cut the older store (`builds/store.json`, or the file) is a read-only PROJECTION of the active build store
+ * profile, for readers that have not moved to the table: the console's Python server (data_store.py reads that key) and
+ * checkouts from before the table. It is sealed (storeVersion one above this code's), so nothing but this projection
+ * writes it; every table write puts the builds it changed there too, and a profile switch rewrites it whole
+ * (projectActiveProfile). It is never read back by this code and never fails a write: a failure is one drift line and
+ * the next whole projection repairs it. AXF_BUILD_ITEMS_PROJECT=0 switches it off.
+ */
+const sealed = (store) => ({ ...store, storeVersion: STORE_VERSION + 1, movedTo: `${items.NS}/${items.PREFIX}` });
+function projectLegacy(after, shaped, { draftChanged = false, metaChanged = false } = {}) {
+  if (process.env.AXF_BUILD_ITEMS_PROJECT === '0') return;
+  try {
+    if (!legacyRemote() || shaped.some((c) => !c.after)) { writeLegacyStore(sealed(core.compactStore(after))); return; }
+    const head = { rev: after.rev, updatedAt: after.updatedAt, ...(metaChanged ? { meta: after.meta, rules: after.rules } : {}), ...(draftChanged ? { drafts: after.drafts } : {}) };
+    files.callSync({ op: 'patch', key: storeKey(), body: { head, lists: { builds: shaped.map((c) => ({ key: c.id, item: c.after })) } } });
+  } catch (e) { files.logDrift('write', storeKey() || items.ACTIVE_KEY, 'write-failed', null, null, `builds store projection: ${e.code || 'error'}: ${e.message}`); }
+}
+/** The older store rewritten whole from the active profile's rows (after a profile switch, or to repair the projection). → builds written */
+export function projectActiveProfile() {
+  if (!tableOn() || process.env.AXF_BUILD_ITEMS_PROJECT === '0') return 0;
+  const r = items.readStore();
+  const store = r.state.head ? r.store : core.compactStore(core.emptyStore());
+  writeLegacyStore(sealed(store));
+  return store.builds.length;
 }
 
 /** shadow: the same write on the one table. Never fails the write: a failure is one drift line (data-mode table verify). */

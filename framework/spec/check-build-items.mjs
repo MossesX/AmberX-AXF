@@ -48,7 +48,8 @@ const items = await import('../cli/build-items.mjs');
 const files = await import('../core/data-files.mjs');
 const { runTable } = await import('../cli/data-mode.mjs');
 const P = await import('../core/build-pipeline.mjs');
-const tree = await import('../../apps/console-web/plugins/plan-studio-2/tree.mjs');
+const profiles = await import('../cli/profiles.mjs');
+const tree = await import('../../apps/console-web/plugins/plan-studio-2/tree.mjs');  // axf-plugin:plan-studio-2
 const store = files.remoteStore();
 const treeFile = join(treeDir, 'tree.json');
 const table = (cmd, extra = {}) => runTable({ cmd, tree: treeFile, store, ...extra });
@@ -120,7 +121,9 @@ try {
     const treeAtCut = readFileSync(treeFile, 'utf8');
     add('b5');
     tree.api({ op: 'add', kind: 'step', title: 'added after the cut', parent: p2.id });
-    assert.equal(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8'), legacyAtCut, 'the older store is not written any more');
+    const proj = JSON.parse(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8'));
+    assert.deepEqual(ids(proj), ['b1', 'b2', 'b3', 'b4', 'b5'], 'the older store is a projection of the table for readers that have not moved');
+    assert.equal(proj.storeVersion, io.STORE_VERSION + 1, 'and stays sealed: only the projection writes it');
     assert.equal(readFileSync(treeFile, 'utf8'), treeAtCut, 'the tree file is not written any more');
     assert.deepEqual(ids(io.loadStore()), ['b1', 'b2', 'b3', 'b4', 'b5']);
     assert.equal(io.readBuild('b5').title, 'Build b5');
@@ -178,6 +181,11 @@ try {
     assert.throws(() => items.createProfile({ name: 'fresh' }), /exists/);
     assert.throws(() => items.switchProfile('nope'), /no build store profile/);
     assert.deepEqual(items.switchProfile('Fresh', { by: 'test' }), { $axf: 'build-store-profiles@1', active: 'fresh', from: 'default', changed: true });
+    items.switchProfile('default', { by: 'test' });
+    // the command every surface runs (CLI, REST, MCP, the console action): the same switch, and the projection follows
+    const said = profiles.storeAct({ action: 'switch', id: 'fresh', by: 'test' });
+    assert.equal(said.active, 'fresh'); assert.equal(said.say, 'Build store switched to fresh (was default).'); assert.equal(said.projected, 0);
+    assert.deepEqual(ids(JSON.parse(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8'))), [], 'the older store key shows the active profile only');
     assert.deepEqual(ids(io.loadStore()), [], 'a fresh profile has no builds');
     assert.equal(tree.load().items.length, 0, 'and no plans');
     add('only-fresh');
@@ -189,7 +197,14 @@ try {
     process.env.AXF_BUILD_STORE_PROFILE = 'default';
     assert.equal(io.loadStore().builds.length, 6, 'one process can read another profile');
     delete process.env.AXF_BUILD_STORE_PROFILE;
-    items.switchProfile('default', { by: 'test' });
+    assert.equal(profiles.storeAct({ action: 'switch', id: 'default', by: 'test' }).projected, 6);
+    assert.equal(JSON.parse(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8')).builds.length, 6);
+    assert.equal(profiles.storeAct({ action: 'list' }).profiles.find((p) => p.active).id, 'default');
+    assert.equal(profiles.storeAct({ action: 'get', id: 'fresh' }).profile.builds, 3);
+    assert.throws(() => profiles.storeAct({ action: 'switch', id: 'nowhere' }), /no build store profile/);
+    assert.equal(profiles.storeAct({ action: 'create', name: 'Copy target' }).created, 'copy-target');
+    const copied = profiles.storeAct({ action: 'copy', id: 'default', to: 'copy-target', statuses: ['queued'], plans: ['Plan two'] });
+    assert.equal(copied.rows, 5, 'two queued builds, one plan by title, the head and the tree row');
     assert.equal(io.loadStore().builds.length, 6);
     assert.equal(io.readBuild('only-fresh'), null, 'the other profile\'s build is not read');
     const moved = items.renameProfile('fresh', 'scratch'); assert.equal(moved.to, 'scratch');
@@ -208,6 +223,34 @@ try {
     assert.deepEqual(ids(io.loadStore()), ids(want));
     add('after-rollback');
     assert.ok(ids(JSON.parse(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8'))).includes('after-rollback'));
+  });
+
+  await t('the same moves when the older store already lives on axf-data (builds/store.json cut over, as on the VPS)', async () => {
+    // put the older store on axf-data and flip its key, the way builds-data.mjs cutover leaves it
+    const legacy = JSON.parse(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8'));
+    files.callSync({ op: 'put', key: 'builds/store.json', data: legacy, create: true });
+    const modeFile = join(dir, '.axf-console/data-store/mode.json');
+    const doc = JSON.parse(readFileSync(modeFile, 'utf8'));
+    doc.namespaces.builds = { ...(doc.namespaces.builds ?? { mode: 'local', since: new Date().toISOString(), cursor: 0, manifest: '', drift: 0, lastDriftAt: '' }) };
+    doc.namespaces.builds.keys = { ...(doc.namespaces.builds.keys ?? {}), 'store.json': { mode: 'cutover', since: new Date().toISOString(), by: 'svc:cli' }, 'journal/': { mode: 'cutover', since: new Date().toISOString(), by: 'svc:cli' } };
+    writeFileSync(modeFile, JSON.stringify(doc)); await new Promise((r) => setTimeout(r, 20));
+    assert.equal(io.storeMode(), 'cutover'); assert.equal(io.tableOn(), false);
+    const before = ids(io.loadStore());
+    const sh = await table('shadow'); assert.equal(sh.ok, true, `${sh.reason} ${JSON.stringify(sh.drift)}`);
+    add('remote-shadow');
+    assert.equal((await table('verify')).ok, true);
+    const cut = await table('cutover'); assert.equal(cut.ok, true, cut.reason);
+    assert.equal((await remote('builds/store.json')).storeVersion, io.STORE_VERSION + 1, 'sealed on axf-data');
+    add('remote-cut');
+    assert.deepEqual(ids(io.loadStore()), [...before, 'remote-shadow', 'remote-cut'].sort());
+    const proj = await remote('builds/store.json');
+    assert.ok(ids(proj).includes('remote-cut'), 'the older key is patched with the build the table write changed');
+    assert.equal(proj.rev, io.loadStore().rev); assert.equal(proj.storeVersion, io.STORE_VERSION + 1);
+    assert.equal((await remote('builds/items/default/b-remote-cut.json')).status, 'pending');
+    const back = await table('rollback', { profile: 'default' }); assert.equal(back.ok, true, `${back.reason} ${JSON.stringify(back.drift)}`);
+    const after = await remote('builds/store.json');
+    assert.equal(after.storeVersion, io.STORE_VERSION); assert.deepEqual(ids(after), [...before, 'remote-shadow', 'remote-cut'].sort());
+    add('remote-after'); assert.ok(ids(await remote('builds/store.json')).includes('remote-after'), 'writes go to the older store again');
   });
 
   console.log(`build-items: ${n} checks passed`);

@@ -17,6 +17,7 @@ import { FILL_ANCHOR, FillSettingsPanel } from './Settings';
 import { SLOTS_ANCHOR } from './SlotsStrip';
 import { stepsAnchor } from './StepDeps';
 import { showAttempts } from './attempts';
+import { STORE_PROFILES_ADDRESS, STORE_PROFILES_ANCHOR, STORE_SWITCH_PHRASE, StoreProfilesPanel, parseStoreSwitch, storeProfilesApi } from './StoreProfiles';
 import { BUILD_ACTIONS, type BuildAction } from '@console/axf/core/build-pipeline.mjs';
 import { registerWatchdogActions } from './watchdogActions';
 import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
@@ -152,6 +153,27 @@ export const plugin: AxfWebLibrary = {
     const groupCall = (path: string, body: Record<string, unknown>, done: string) => void pipeApi.post<{ ok: boolean; error?: string }>(path, body)
       .then((r) => { if (!r.ok) throw new Error(r.error); rt.toast(done, 'success'); }).catch((e: Error) => rt.toast(e.message, 'danger'));
     const splitArg = (arg?: string) => { const [g = '', rest = ''] = decodeURIComponent(arg ?? '').split('|'); return { group: g.trim(), list: rest.split(',').map((x) => x.trim()).filter(Boolean) }; };
+    // build store profiles (build-store-profiles@1): one store active, every builds and plans read shows it only.
+    // store-profiles opens the panel (deep link view:builds/tab:store-profiles); store-profile-switch:<name> switches,
+    // and takes the spoken sentence too ("switch build store to old"): the same POST store-profiles/active as REST and MCP.
+    const openStoreProfiles = () => { rt.dispatch('settings.open:build-orchestrator'); flashWhenReady(() => document.getElementById(STORE_PROFILES_ANCHOR), 5000); };
+    rt.actions.register('build-orchestrator.store-profiles', () => openStoreProfiles(), { label: 'Build orchestrator: build store profiles (which store is active, switch, create)', effect: 'navigate' });
+    rt.actions.register('build-orchestrator.store-profile-switch', ([arg]) => {
+      let said = ''; try { said = decodeURIComponent(arg ?? '').trim(); } catch { said = (arg ?? '').trim(); }
+      const name = parseStoreSwitch(said) || said;
+      if (!name) { openStoreProfiles(); return; }
+      void storeProfilesApi.switchTo(name)
+        .then((r) => { rt.toast(r.say || `Build store: ${r.active}`, 'success'); void loadRows().catch(() => undefined); })
+        .catch((e: Error) => rt.toast(e.message, 'danger'));
+    }, { label: `Build orchestrator: ${STORE_SWITCH_PHRASE}`, params: true });
+    addLoadedSource('build-orchestrator.store-profiles', () => [{
+      address: STORE_PROFILES_ADDRESS, kind: 'tab' as const, label: 'Build store profiles', icon: 'box', detail: `Build orchestrator · ${STORE_SWITCH_PHRASE}`,
+      keywords: ['build store', 'store profile', 'profiles', 'switch build store', 'old', 'fresh'], open: () => openStoreProfiles(),
+    }]);
+    rt.search.add('build-orchestrator.store-profiles', () => [{
+      id: 'orch:store-profiles', kind: 'setting', label: 'Build store profiles', icon: 'box', detail: `Which build store is active · say "${STORE_SWITCH_PHRASE}"`,
+      keywords: ['build store', 'store profile', 'switch build store', 'old', 'fresh'], focus: { kind: 'action' as const, spec: 'build-orchestrator.store-profiles' },
+    }]);
     rt.actions.register('build-orchestrator.groups', () => rt.dispatch('settings.open:build-orchestrator'), { label: 'Build orchestrator: the Groups board (Settings → Plugins → Build orchestrator)', effect: 'navigate' });
     rt.actions.register('build-orchestrator.group-add', ([arg]) => { const a = splitArg(arg); groupCall('groups', { op: 'assign', groups: [a.group], builds: a.list, mode: 'add' }, `${a.list.join(', ')} → ${a.group}`); }, { label: 'Build orchestrator: put builds in a group (<group>|<build>,<build>)' });
     rt.actions.register('build-orchestrator.group-remove', ([arg]) => { const a = splitArg(arg); groupCall('groups', { op: 'assign', groups: [a.group], builds: a.list, mode: 'remove' }, `${a.list.join(', ')} out of ${a.group}`); }, { label: 'Build orchestrator: take builds out of a group (<group>|<build>,<build>)' });
@@ -276,6 +298,7 @@ export const plugin: AxfWebLibrary = {
   settingsTabs: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', order: 90, parent: 'plugins' }],
   settingsPanels: [
     { id: 'build-orchestrator.fill', tab: 'build-orchestrator', title: 'Fill every slot', icon: 'layers', order: 5, render: () => <FillSettingsPanel api={pipeApi} /> },
+    { id: 'build-orchestrator.store-profiles', tab: 'build-orchestrator', title: 'Build store', icon: 'box', order: 8, render: () => <StoreProfilesPanel /> },
     { id: 'build-orchestrator.accounts', tab: 'build-orchestrator', title: 'Accounts', icon: 'user', order: 10, render: () => <AccountsPanel /> },
     { id: 'build-orchestrator.watchdogs', tab: 'build-orchestrator', title: 'Watchdog', icon: 'shield', order: 19, render: () => <WatchdogsPanel /> },
     { id: 'build-orchestrator.watchdog-status', tab: 'build-orchestrator', title: 'Watchdog: build sessions live', icon: 'shield', order: 20, render: () => <WatchdogStatusPanel /> },
