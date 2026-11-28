@@ -1,0 +1,3317 @@
+{
+ "$axf": "main-hold@1",
+ "note": "Golden cases for main-hold@1 (framework/spec/MAIN-HOLD.md, engine framework/core/main-hold.mjs). `walks` replay a journal of events through `apply` (skip, main-ci, fix-started, fix-ended, repulled, settle) and record the state, the record and its answers (blocksBuilding, blocksLanding, wantsFixForward, needsHand, describe) after every event; `repull` replays needsRepull / mayBuild / mayLand for one record and one build; `norm` replays norm and validate. Regenerate the `out` blocks with: node framework/spec/check-main-hold.mjs --write",
+ "at": "2026-11-28T10:00:00.000Z",
+ "walks": [
+  {
+   "name": "skip, main green: the hold ends",
+   "events": [
+    {
+     "type": "skip",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "#945",
+      "mergeSha": "aaa1110000"
+     },
+     "at": "2026-11-28T10:00:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:05:00.000Z"
+    }
+   ],
+   "states": [
+    "watching",
+    "clear"
+   ],
+   "out": [
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: profile-manager (PR 945) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "clear",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "clear",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is green."
+    }
+   ]
+  },
+  {
+   "name": "skip, main red, Fable fixes forward, patched, every open build re-pulls, clear",
+   "events": [
+    {
+     "type": "skip",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "#945",
+      "mergeSha": "aaa1110000"
+     },
+     "at": "2026-11-28T10:00:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:05:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "axf-fix-main--1",
+     "build": "fix-main-aaa111",
+     "at": "2026-11-28T10:06:00.000Z"
+    },
+    {
+     "type": "fix-ended",
+     "session": "axf-fix-main--1",
+     "result": "pushed"
+    },
+    {
+     "type": "main-ci",
+     "sha": "bbb2220000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:20:00.000Z"
+    },
+    {
+     "type": "settle",
+     "open": [
+      {
+       "id": "build-a",
+       "status": "running",
+       "branch": "claude/build-a"
+      },
+      {
+       "id": "build-b",
+       "status": "landing",
+       "branch": "claude/build-b"
+      }
+     ],
+     "at": "2026-11-28T10:21:00.000Z"
+    },
+    {
+     "type": "repulled",
+     "build": "build-a"
+    },
+    {
+     "type": "repulled",
+     "build": "build-b"
+    },
+    {
+     "type": "settle",
+     "open": [
+      {
+       "id": "build-a",
+       "status": "running",
+       "branch": "claude/build-a"
+      },
+      {
+       "id": "build-b",
+       "status": "landing",
+       "branch": "claude/build-b"
+      }
+     ],
+     "at": "2026-11-28T10:30:00.000Z"
+    }
+   ],
+   "states": [
+    "watching",
+    "red",
+    "fixing",
+    "fixing",
+    "patched",
+    "patched",
+    "patched",
+    "patched",
+    "clear"
+   ],
+   "out": [
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: profile-manager (PR 945) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red after profile-manager (PR 945) landed without CI: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "axf-fix-main--1",
+       "build": "fix-main-aaa111",
+       "startedAt": "2026-11-28T10:06:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session axf-fix-main--1 is on it (attempt 1)."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "axf-fix-main--1",
+       "build": "fix-main-aaa111",
+       "startedAt": "2026-11-28T10:06:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session axf-fix-main--1 is on it (attempt 1)."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:20:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:20:00.000Z",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:20:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:20:00.000Z",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:20:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:20:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:20:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:20:00.000Z",
+       "done": [
+        "build-a",
+        "build-b"
+       ]
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "clear",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "clear",
+      "since": "2026-11-28T10:30:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is green."
+    }
+   ]
+  },
+  {
+   "name": "the fix session fails twice, the third fixes main",
+   "events": [
+    {
+     "type": "skip",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "#945",
+      "mergeSha": "aaa1110000"
+     },
+     "at": "2026-11-28T10:00:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:05:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-1",
+     "at": "2026-11-28T10:06:00.000Z"
+    },
+    {
+     "type": "fix-ended",
+     "session": "fix-1",
+     "result": "crashed"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-2",
+     "at": "2026-11-28T10:10:00.000Z"
+    },
+    {
+     "type": "fix-ended",
+     "session": "fix-2",
+     "result": "pushed"
+    },
+    {
+     "type": "main-ci",
+     "sha": "ccc3330000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:15:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-3",
+     "at": "2026-11-28T10:16:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "ddd4440000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:25:00.000Z"
+    }
+   ],
+   "states": [
+    "watching",
+    "red",
+    "fixing",
+    "red",
+    "fixing",
+    "fixing",
+    "red",
+    "fixing",
+    "patched"
+   ],
+   "out": [
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: profile-manager (PR 945) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red after profile-manager (PR 945) landed without CI: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-1",
+       "build": "",
+       "startedAt": "2026-11-28T10:06:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red after profile-manager (PR 945) landed without CI: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-2",
+       "build": "",
+       "startedAt": "2026-11-28T10:10:00.000Z",
+       "attempts": 2
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-2 is on it (attempt 2)."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-2",
+       "build": "",
+       "startedAt": "2026-11-28T10:10:00.000Z",
+       "attempts": 2
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-2 is on it (attempt 2)."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "ccc3330000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 2
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red after profile-manager (PR 945) landed without CI: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "ccc3330000",
+      "fix": {
+       "session": "fix-3",
+       "build": "",
+       "startedAt": "2026-11-28T10:16:00.000Z",
+       "attempts": 3
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-3 is on it (attempt 3)."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:25:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "ddd4440000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:25:00.000Z",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    }
+   ]
+  },
+  {
+   "name": "the attempts run out: no fourth session, a hand is needed",
+   "events": [
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:05:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-1",
+     "at": "2026-11-28T10:06:00.000Z"
+    },
+    {
+     "type": "fix-ended",
+     "session": "fix-1",
+     "result": "failed"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-2",
+     "at": "2026-11-28T10:08:00.000Z"
+    },
+    {
+     "type": "fix-ended",
+     "session": "fix-2",
+     "result": "timeout"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-3",
+     "at": "2026-11-28T10:10:00.000Z"
+    },
+    {
+     "type": "fix-ended",
+     "session": "fix-3",
+     "result": "gave-up"
+    },
+    {
+     "type": "main-ci",
+     "sha": "eee5550000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:40:00.000Z"
+    }
+   ],
+   "states": [
+    "red",
+    "fixing",
+    "red",
+    "fixing",
+    "red",
+    "fixing",
+    "red",
+    "patched"
+   ],
+   "out": [
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-1",
+       "build": "",
+       "startedAt": "2026-11-28T10:06:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-2",
+       "build": "",
+       "startedAt": "2026-11-28T10:08:00.000Z",
+       "attempts": 2
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-2 is on it (attempt 2)."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 2
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-3",
+       "build": "",
+       "startedAt": "2026-11-28T10:10:00.000Z",
+       "attempts": 3
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-3 is on it (attempt 3)."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 3
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": true,
+     "says": "Main is red and 3 fix-forward session(s) did not fix it: it needs a hand."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:40:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "eee5550000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:40:00.000Z",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    }
+   ]
+  },
+  {
+   "name": "a policy of one attempt",
+   "policy": {
+    "maxFixAttempts": 1
+   },
+   "events": [
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:05:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-1",
+     "at": "2026-11-28T10:06:00.000Z"
+    },
+    {
+     "type": "fix-ended",
+     "session": "fix-1",
+     "result": "failed"
+    }
+   ],
+   "states": [
+    "red",
+    "fixing",
+    "red"
+   ],
+   "out": [
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-1",
+       "build": "",
+       "startedAt": "2026-11-28T10:06:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": true,
+     "says": "Main is red: a fix-forward session is wanted."
+    }
+   ]
+  },
+  {
+   "name": "main goes red with no skip: the hold starts the same way",
+   "events": [
+    {
+     "type": "main-ci",
+     "sha": "fff6660000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:05:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "fff6660000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:06:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "abc7770000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:07:00.000Z"
+    }
+   ],
+   "states": [
+    "red",
+    "red",
+    "red"
+   ],
+   "out": [
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "fff6660000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "fff6660000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": null,
+      "redSha": "abc7770000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    }
+   ]
+  },
+  {
+   "name": "a red run was a flake: the green re-run of the same commit clears without a re-pull",
+   "events": [
+    {
+     "type": "skip",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "#945",
+      "mergeSha": "aaa1110000"
+     },
+     "at": "2026-11-28T10:00:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:05:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-1",
+     "at": "2026-11-28T10:06:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:09:00.000Z"
+    }
+   ],
+   "states": [
+    "watching",
+    "red",
+    "fixing",
+    "clear"
+   ],
+   "out": [
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: profile-manager (PR 945) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red after profile-manager (PR 945) landed without CI: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:05:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-1",
+       "build": "",
+       "startedAt": "2026-11-28T10:06:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    },
+    {
+     "state": "clear",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "clear",
+      "since": "2026-11-28T10:09:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is green."
+    }
+   ]
+  },
+  {
+   "name": "two skips in a row, stale and unfinished runs ignored",
+   "events": [
+    {
+     "type": "skip",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "#945",
+      "mergeSha": "aaa1110000"
+     },
+     "at": "2026-11-28T10:00:00.000Z"
+    },
+    {
+     "type": "skip",
+     "skip": {
+      "build": "docs-only",
+      "pr": "950",
+      "mergeSha": "bbb2220000"
+     },
+     "at": "2026-11-28T10:02:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "0000000000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:03:00.000Z",
+     "covers": false
+    },
+    {
+     "type": "main-ci",
+     "sha": "bbb2220000",
+     "conclusion": "cancelled",
+     "at": "2026-11-28T10:04:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "bbb2220000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:08:00.000Z"
+    }
+   ],
+   "states": [
+    "watching",
+    "watching",
+    "watching",
+    "watching",
+    "clear"
+   ],
+   "out": [
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: profile-manager (PR 945) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "docs-only",
+       "pr": "950",
+       "mergeSha": "bbb2220000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: docs-only (PR 950) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "docs-only",
+       "pr": "950",
+       "mergeSha": "bbb2220000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: docs-only (PR 950) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:00:00.000Z",
+      "skip": {
+       "build": "docs-only",
+       "pr": "950",
+       "mergeSha": "bbb2220000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: docs-only (PR 950) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "clear",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "clear",
+      "since": "2026-11-28T10:08:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is green."
+    }
+   ]
+  },
+  {
+   "name": "a skip lands while the re-pull is still owed: the debt survives the hold",
+   "events": [
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:01:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-1",
+     "at": "2026-11-28T10:02:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "bbb2220000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:10:00.000Z"
+    },
+    {
+     "type": "repulled",
+     "build": "build-a"
+    },
+    {
+     "type": "skip",
+     "skip": {
+      "build": "docs-only",
+      "pr": "951",
+      "mergeSha": "ccc3330000"
+     },
+     "at": "2026-11-28T10:12:00.000Z"
+    },
+    {
+     "type": "settle",
+     "open": [],
+     "at": "2026-11-28T10:13:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "ccc3330000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:15:00.000Z"
+    },
+    {
+     "type": "settle",
+     "open": [
+      {
+       "id": "build-a",
+       "status": "running",
+       "branch": "claude/build-a"
+      }
+     ],
+     "at": "2026-11-28T10:16:00.000Z"
+    }
+   ],
+   "states": [
+    "red",
+    "fixing",
+    "patched",
+    "patched",
+    "watching",
+    "watching",
+    "patched",
+    "clear"
+   ],
+   "out": [
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:01:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:01:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-1",
+       "build": "",
+       "startedAt": "2026-11-28T10:02:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:10:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:10:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:12:00.000Z",
+      "skip": {
+       "build": "docs-only",
+       "pr": "951",
+       "mergeSha": "ccc3330000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: docs-only (PR 951) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "watching",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "watching",
+      "since": "2026-11-28T10:12:00.000Z",
+      "skip": {
+       "build": "docs-only",
+       "pr": "951",
+       "mergeSha": "ccc3330000"
+      },
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is on hold: docs-only (PR 951) landed without CI and CI on main has not passed yet."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:10:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "clear",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "clear",
+      "since": "2026-11-28T10:16:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is green."
+    }
+   ]
+  },
+  {
+   "name": "patched, then red again: everyone re-pulls again after the second patch",
+   "events": [
+    {
+     "type": "main-ci",
+     "sha": "aaa1110000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:01:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-1",
+     "at": "2026-11-28T10:02:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "bbb2220000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:10:00.000Z"
+    },
+    {
+     "type": "repulled",
+     "build": "build-a"
+    },
+    {
+     "type": "main-ci",
+     "sha": "ccc3330000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:12:00.000Z"
+    },
+    {
+     "type": "skip",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "#945",
+      "mergeSha": "aaa1110000"
+     },
+     "at": "2026-11-28T10:13:00.000Z"
+    },
+    {
+     "type": "fix-started",
+     "session": "fix-2",
+     "at": "2026-11-28T10:14:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "ccc3330000",
+     "conclusion": "failure",
+     "at": "2026-11-28T10:14:00.000Z"
+    },
+    {
+     "type": "main-ci",
+     "sha": "ddd4440000",
+     "conclusion": "success",
+     "at": "2026-11-28T10:20:00.000Z"
+    }
+   ],
+   "states": [
+    "red",
+    "fixing",
+    "patched",
+    "patched",
+    "red",
+    "red",
+    "fixing",
+    "fixing",
+    "patched"
+   ],
+   "out": [
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:01:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:01:00.000Z",
+      "skip": null,
+      "redSha": "aaa1110000",
+      "fix": {
+       "session": "fix-1",
+       "build": "",
+       "startedAt": "2026-11-28T10:02:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "",
+      "repull": {
+       "requiredSince": "",
+       "done": []
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:10:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:10:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:12:00.000Z",
+      "skip": null,
+      "redSha": "ccc3330000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red: a fix-forward session is wanted."
+    },
+    {
+     "state": "red",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "red",
+      "since": "2026-11-28T10:12:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "ccc3330000",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": true,
+     "needsHand": false,
+     "says": "Main is red after profile-manager (PR 945) landed without CI: a fix-forward session is wanted."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:12:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "ccc3330000",
+      "fix": {
+       "session": "fix-2",
+       "build": "",
+       "startedAt": "2026-11-28T10:14:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-2 is on it (attempt 1)."
+    },
+    {
+     "state": "fixing",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "fixing",
+      "since": "2026-11-28T10:12:00.000Z",
+      "skip": {
+       "build": "profile-manager",
+       "pr": "945",
+       "mergeSha": "aaa1110000"
+      },
+      "redSha": "ccc3330000",
+      "fix": {
+       "session": "fix-2",
+       "build": "",
+       "startedAt": "2026-11-28T10:14:00.000Z",
+       "attempts": 1
+      },
+      "patchedSha": "bbb2220000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:10:00.000Z",
+       "done": [
+        "build-a"
+       ]
+      }
+     },
+     "blocksBuilding": true,
+     "blocksLanding": true,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is red: fix-forward session fix-2 is on it (attempt 1)."
+    },
+    {
+     "state": "patched",
+     "record": {
+      "$axf": "main-hold@1",
+      "state": "patched",
+      "since": "2026-11-28T10:20:00.000Z",
+      "skip": null,
+      "redSha": "",
+      "fix": {
+       "session": "",
+       "build": "",
+       "startedAt": "",
+       "attempts": 0
+      },
+      "patchedSha": "ddd4440000",
+      "repull": {
+       "requiredSince": "2026-11-28T10:20:00.000Z",
+       "done": []
+      }
+     },
+     "blocksBuilding": false,
+     "blocksLanding": false,
+     "wantsFixForward": false,
+     "needsHand": false,
+     "says": "Main is patched: every open build merges main before it continues or lands."
+    }
+   ]
+  }
+ ],
+ "repull": [
+  {
+   "name": "a running build that was open at the patch owes it",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-a",
+     "status": "running",
+     "branch": "claude/build-a"
+    }
+   },
+   "out": {
+    "needsRepull": true,
+    "mayBuild": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it continues."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it lands."
+    }
+   }
+  },
+  {
+   "name": "a landing build owes it before it lands",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-b",
+     "status": "landing",
+     "branch": "claude/build-b"
+    }
+   },
+   "out": {
+    "needsRepull": true,
+    "mayBuild": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it continues."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it lands."
+    }
+   }
+  },
+  {
+   "name": "a bare branch, by name",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": "claude/side-branch"
+   },
+   "out": {
+    "needsRepull": true,
+    "mayBuild": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it continues."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it lands."
+    }
+   }
+  },
+  {
+   "name": "already marked",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-done",
+     "status": "running",
+     "branch": "claude/build-done"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "its branch already carries the patched commit",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-c",
+     "status": "running",
+     "branch": "claude/build-c",
+     "mainSha": "bbb2220000"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "it carries an older main",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-c",
+     "status": "running",
+     "branch": "claude/build-c",
+     "mainSha": "aaa1110000"
+    }
+   },
+   "out": {
+    "needsRepull": true,
+    "mayBuild": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it continues."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it lands."
+    }
+   }
+  },
+  {
+   "name": "cut after the patch",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-d",
+     "status": "running",
+     "branch": "claude/build-d",
+     "branchedAt": "2026-11-28T10:25:00.000Z"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "cut before the patch",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-d",
+     "status": "running",
+     "branch": "claude/build-d",
+     "branchedAt": "2026-11-28T10:01:00.000Z"
+    }
+   },
+   "out": {
+    "needsRepull": true,
+    "mayBuild": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it continues."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it lands."
+    }
+   }
+  },
+  {
+   "name": "queued, no branch yet: it will be cut from the patched main",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-e",
+     "status": "queued"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "queued again but its branch exists",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-e",
+     "status": "queued",
+     "branch": "claude/build-e"
+    }
+   },
+   "out": {
+    "needsRepull": true,
+    "mayBuild": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it continues."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "repull",
+     "why": "Main was patched (bbb222000): merge main into this branch before it lands."
+    }
+   }
+  },
+  {
+   "name": "landed: nothing left to re-pull",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-f",
+     "status": "landed",
+     "branch": "claude/build-f"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "the fix-forward build itself",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "fix-main-aaa111",
+     "status": "landing",
+     "fixForward": true
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "no id, nothing to hold",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {}
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "main clear: nobody owes anything",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "clear"
+    },
+    "build": {
+     "id": "build-a",
+     "status": "running",
+     "branch": "claude/build-a"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "main being fixed: an open build waits",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "fixing",
+     "since": "2026-11-28T10:05:00.000Z",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "945",
+      "mergeSha": "aaa1110000"
+     },
+     "redSha": "aaa1110000",
+     "fix": {
+      "session": "fix-1",
+      "build": "fix-main-aaa111",
+      "startedAt": "2026-11-28T10:06:00.000Z",
+      "attempts": 1
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "build": {
+     "id": "build-a",
+     "status": "running",
+     "branch": "claude/build-a"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": false,
+     "action": "wait",
+     "why": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "wait",
+     "why": "Main is red: fix-forward session fix-1 is on it (attempt 1)."
+    }
+   }
+  },
+  {
+   "name": "main being fixed: the fix-forward goes through, named by the record",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "fixing",
+     "since": "2026-11-28T10:05:00.000Z",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "945",
+      "mergeSha": "aaa1110000"
+     },
+     "redSha": "aaa1110000",
+     "fix": {
+      "session": "fix-1",
+      "build": "fix-main-aaa111",
+      "startedAt": "2026-11-28T10:06:00.000Z",
+      "attempts": 1
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "build": {
+     "id": "fix-main-aaa111",
+     "status": "running"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "main being fixed: the fix-forward goes through, by its session",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "fixing",
+     "since": "2026-11-28T10:05:00.000Z",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "945",
+      "mergeSha": "aaa1110000"
+     },
+     "redSha": "aaa1110000",
+     "fix": {
+      "session": "fix-1",
+      "build": "fix-main-aaa111",
+      "startedAt": "2026-11-28T10:06:00.000Z",
+      "attempts": 1
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "build": {
+     "id": "x",
+     "status": "running",
+     "session": "fix-1"
+    }
+   },
+   "out": {
+    "needsRepull": false,
+    "mayBuild": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    },
+    "mayLand": {
+     "ok": true,
+     "action": "",
+     "why": ""
+    }
+   }
+  },
+  {
+   "name": "held again while the re-pull is owed: wait first",
+   "in": {
+    "state": {
+     "$axf": "main-hold@1",
+     "state": "watching",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": {
+      "build": "docs-only",
+      "pr": "951",
+      "mergeSha": "ccc3330000"
+     },
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "build": {
+     "id": "build-a",
+     "status": "running",
+     "branch": "claude/build-a"
+    }
+   },
+   "out": {
+    "needsRepull": true,
+    "mayBuild": {
+     "ok": false,
+     "action": "wait",
+     "why": "Main is on hold: docs-only (PR 951) landed without CI and CI on main has not passed yet."
+    },
+    "mayLand": {
+     "ok": false,
+     "action": "wait",
+     "why": "Main is on hold: docs-only (PR 951) landed without CI and CI on main has not passed yet."
+    }
+   }
+  }
+ ],
+ "norm": [
+  {
+   "name": "nothing stored",
+   "in": null,
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "clear",
+     "since": "",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "valid": false
+   }
+  },
+  {
+   "name": "a valid patched record",
+   "in": {
+    "$axf": "main-hold@1",
+    "state": "patched",
+    "since": "2026-11-28T10:20:00.000Z",
+    "skip": null,
+    "redSha": "",
+    "fix": {
+     "session": "",
+     "build": "",
+     "startedAt": "",
+     "attempts": 0
+    },
+    "patchedSha": "bbb2220000",
+    "repull": {
+     "requiredSince": "2026-11-28T10:20:00.000Z",
+     "done": [
+      "build-done"
+     ]
+    }
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "2026-11-28T10:20:00.000Z",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "build-done"
+      ]
+     }
+    },
+    "valid": true
+   }
+  },
+  {
+   "name": "a valid fixing record",
+   "in": {
+    "$axf": "main-hold@1",
+    "state": "fixing",
+    "since": "2026-11-28T10:05:00.000Z",
+    "skip": {
+     "build": "profile-manager",
+     "pr": "945",
+     "mergeSha": "aaa1110000"
+    },
+    "redSha": "aaa1110000",
+    "fix": {
+     "session": "fix-1",
+     "build": "fix-main-aaa111",
+     "startedAt": "2026-11-28T10:06:00.000Z",
+     "attempts": 1
+    },
+    "patchedSha": "",
+    "repull": {
+     "requiredSince": "",
+     "done": []
+    }
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "fixing",
+     "since": "2026-11-28T10:05:00.000Z",
+     "skip": {
+      "build": "profile-manager",
+      "pr": "945",
+      "mergeSha": "aaa1110000"
+     },
+     "redSha": "aaa1110000",
+     "fix": {
+      "session": "fix-1",
+      "build": "fix-main-aaa111",
+      "startedAt": "2026-11-28T10:06:00.000Z",
+      "attempts": 1
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "valid": true
+   }
+  },
+  {
+   "name": "an unknown state falls to clear",
+   "in": {
+    "state": "paused"
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "clear",
+     "since": "",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "valid": false
+   }
+  },
+  {
+   "name": "fixing with no session is red",
+   "in": {
+    "$axf": "main-hold@1",
+    "state": "fixing",
+    "since": "2026-11-28T10:05:00.000Z",
+    "redSha": "aaa1110000",
+    "fix": {
+     "attempts": 2
+    }
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "red",
+     "since": "2026-11-28T10:05:00.000Z",
+     "skip": null,
+     "redSha": "aaa1110000",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 2
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "valid": false
+   }
+  },
+  {
+   "name": "patched with no re-pull owed is clear",
+   "in": {
+    "state": "patched",
+    "patchedSha": "bbb2220000"
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "clear",
+     "since": "",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "valid": false
+   }
+  },
+  {
+   "name": "clear with a re-pull owed is patched: the debt is never dropped",
+   "in": {
+    "state": "clear",
+    "patchedSha": "bbb2220000",
+    "repull": {
+     "requiredSince": "2026-11-28T10:20:00.000Z",
+     "done": [
+      "a",
+      "a",
+      "",
+      7
+     ]
+    }
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "patched",
+     "since": "",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "bbb2220000",
+     "repull": {
+      "requiredSince": "2026-11-28T10:20:00.000Z",
+      "done": [
+       "a",
+       "7"
+      ]
+     }
+    },
+    "valid": false
+   }
+  },
+  {
+   "name": "clear drops a leftover skip and fix",
+   "in": {
+    "state": "clear",
+    "skip": {
+     "build": "profile-manager",
+     "pr": "#945",
+     "mergeSha": "aaa1110000"
+    },
+    "fix": {
+     "session": "fix-1",
+     "attempts": 2
+    },
+    "redSha": "aaa1110000"
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "clear",
+     "since": "",
+     "skip": null,
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "valid": false
+   }
+  },
+  {
+   "name": "a numeric PR and stray fields",
+   "in": {
+    "state": "watching",
+    "since": "2026-11-28T10:00:00.000Z",
+    "skip": {
+     "build": "b",
+     "pr": 945,
+     "mergeSha": "aaa1110000",
+     "extra": 1
+    },
+    "junk": true
+   },
+   "out": {
+    "record": {
+     "$axf": "main-hold@1",
+     "state": "watching",
+     "since": "2026-11-28T10:00:00.000Z",
+     "skip": {
+      "build": "b",
+      "pr": "945",
+      "mergeSha": "aaa1110000"
+     },
+     "redSha": "",
+     "fix": {
+      "session": "",
+      "build": "",
+      "startedAt": "",
+      "attempts": 0
+     },
+     "patchedSha": "",
+     "repull": {
+      "requiredSince": "",
+      "done": []
+     }
+    },
+    "valid": false
+   }
+  }
+ ]
+}
