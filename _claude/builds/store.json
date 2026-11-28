@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10512,
- "updatedAt": "2026-11-28T19:23:23.026Z",
+ "rev": 10513,
+ "updatedAt": "2026-11-28T19:23:44.221Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408101,7 +408101,7 @@
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T19:23:15.807Z",
+   "updatedAt": "2026-11-28T19:23:29.643Z",
    "builtAt": "",
    "notes": [
     {
@@ -408602,28 +408602,27 @@
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T19:23:01.699Z",
-     "by": "watchdog"
+     "at": "2026-11-28T19:23:01.699Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T19:23:01.699Z",
-     "by": "watchdog"
+     "at": "2026-11-28T19:23:01.699Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T19:23:01.699Z",
-     "by": "watchdog"
+     "at": "2026-11-28T19:23:01.699Z"
     },
     {
      "text": "Watchdog: step s9 retried at ready, attempt 2 on hulu0241.",
-     "at": "2026-11-28T19:23:01.699Z",
-     "by": "watchdog"
+     "at": "2026-11-28T19:23:01.699Z"
     },
     {
      "text": "Watchdog: step s12 retried at ready, attempt 2 on hulu0241.",
-     "at": "2026-11-28T19:23:01.699Z",
-     "by": "watchdog"
+     "at": "2026-11-28T19:23:01.699Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s8--sully, shared account login)",
+     "at": "2026-11-28T19:23:29.643Z"
     }
    ],
    "approvals": [],
@@ -410098,11 +410097,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 9,
+     "rev": 10,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T19:23:09.260Z",
-     "statusAt": "2026-11-28T19:23:01.699Z",
-     "statusBy": "watchdog",
+     "updatedAt": "2026-11-28T19:23:22.696Z",
+     "statusAt": "2026-11-28T19:23:22.546Z",
+     "statusBy": "orchestrator",
      "attempt": 2,
      "statusLog": [
       {
@@ -410153,10 +410152,17 @@
        "by": "watchdog",
        "attempt": 2,
        "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T19:23:22.546Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s9",
      "branch": "claude/ci-skip-gate--s9",
      "tried": [
@@ -410540,7 +410546,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 319,
+   "rev": 321,
    "deleted": false,
    "deletedAt": "",
    "pending": {
