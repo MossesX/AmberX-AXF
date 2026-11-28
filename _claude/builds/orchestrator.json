@@ -1,7 +1,7 @@
 {
  "$export": "builds@1 export (read-only): generated from _claude/builds/store.json after every write. Change builds through the orchestrator, Pending builds, the build queue or the Builds page; a direct edit here is taken into the store, then this file is regenerated.",
  "$axf": "orchestrator@1",
- "updatedAt": "2026-11-28T14:13:03.715Z",
+ "updatedAt": "2026-11-28T14:31:47.686Z",
  "rules": {
   "sameSession": true,
   "subAgents": false,
@@ -53,6 +53,113 @@
     "addenda": []
    },
    "steps": []
+  },
+  {
+   "id": "fix-ci-pr945-profile-manager",
+   "title": "Fix CI on PR 945 (profile-manager)",
+   "category": "",
+   "detail": "PR 945 (profile-manager build) is red on head a8f2e2dbd: Build engine sweep (Node) and Web Dev Console (React/TS) + Python API. Fable: read the failing CI logs, fix the code on branch claude/profile-manager--s5 (lander/profile-manager) until CI is green, push, so the lander can merge it.",
+   "status": "split",
+   "hidden": false,
+   "flow": "pipeline-2",
+   "source": "plan-studio-2",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-28T14:18:15.811Z",
+   "updatedAt": "2026-11-28T14:19:01.585Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Plan Studio 2.0 item: fix-ci-on-pr-945-profile-manager-n3nx (Fixes › Plugin removal: uninstall and wipe redundant plugins › Step 3 findings (Claude, read-only): Build Manager is already retired (the orchestrator says so; only a leftover folder, no plugin.json): just wipe leftovers. Merge queue: the orchestrator lists its service axf.merge-queue@2 as optional, and CI (android.yml) and auto-lander-shots.mjs mention it: mov › Fix CI on PR 945 (profile-manager)). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
+     "at": "2026-11-28T14:18:15.811Z"
+    },
+    {
+     "text": "Split by Fable into 3 steps (40 min). The triage gate assigns the models.",
+     "at": "2026-11-28T14:18:58.619Z",
+     "by": "orchestrator"
+    },
+    {
+     "text": "Clash: 2 steps of 3 touch files that B-2622 (Build profiles manager (browse, view, create, edit, switch, duplicate, merge, mo) has not landed yet (framework/cli/profiles.mjs, framework/cli/persist.mjs, apps/console-web/server/main.py). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 1 clean step now, defer 2 (defer).",
+     "at": "2026-11-28T14:18:58.619Z",
+     "by": "orchestrator"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Fix the 'Build engine sweep (Node)' failures on PR 945 that live outside apps/console-web. Work from the PR head, not main: fetch origin and check out claude/profile-manager--s5 (the lander/profile-manager branch, head a8f2e2dbd). Read the failing job's log for that head (gh run view --log-failed, or the 'CI build errors' issue) and list each failing check. Reproduce them locally (AXF_DATA_DIR=off, CI's build profile env): axf.mjs validate --framework, tracker.mjs --check, check-build-steps, check-builds-store, check-json-data-writes, check-skin-coverage, check-model-policy, the fixture checks and any other sweep check the log names. Fix only causes in framework/** and root generated files: schemas and regenerated JSON Schemas, spec fixtures, control@1 registry order (append-only), baselines and ratchets (counts only go down), tracker.json, catalog/status. Do not edit anything under apps/console-web; if a sweep check points at a file there, leave it to the console step and say so in the commit message. Commit on the PR branch and push.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/",
+      "framework/spec/",
+      "framework/schemas/",
+      "framework/core/",
+      "framework/catalog/",
+      "tracker.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0hxe4g1l0yp1",
+     "createdAt": "2026-11-28T14:18:58.624Z"
+    },
+    {
+     "id": "s2",
+     "text": "Fix the 'Web Dev Console (React/TS) + Python API' failures on PR 945, plus any Node sweep check that points at files under apps/console-web. Work from the PR head, not main: fetch origin and check out claude/profile-manager--s5 (the lander/profile-manager branch, head a8f2e2dbd). Read the failing job's log for that head (gh run view --log-failed, or the 'CI build errors' issue). Reproduce in apps/console-web: re-bake the framework into src/axf as CI does, then run typecheck, npm run build, the server's Python tests and the plugin test.py files, wrapping heavy commands in agent-slots.mjs heavy. Fix the causes in the profile-manager plugin and the console code and server it touches: TS errors, plugin.json and lifecycle markers, plugin-commands routes, console-control targets, help and glossary entries, theme and controls conformance (tokens only, framework controls), notify.json, Python routes and tests. Do not edit framework/** by hand; the re-bake of src/axf is the only framework-derived change allowed. Commit on the PR branch and push.",
+     "model": "Opus",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/profile-manager/",
+      "apps/console-web/src/",
+      "apps/console-web/server/",
+      "apps/console-web/scripts/"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0hxe4g1mk963",
+     "createdAt": "2026-11-28T14:18:58.624Z"
+    },
+    {
+     "id": "s3",
+     "text": "Tests and report. Fetch the latest head of claude/profile-manager--s5 and read PR 945's CI state for it (gh pr checks 945). Run the full Node sweep and the console build, typecheck and Python tests once locally as CI does, and record the results without changing any code. Write _claude/builds/reports/fix-ci-pr945-profile-manager.md: what was red on a8f2e2dbd (each failing check with its error), the root cause of each, what was changed and in which commit, checks before and after, and anything still red with the exact log lines. Commit only the report, and link the branch and PR to the build with builds-live.mjs link. Do not merge, update the PR from main or re-run CI to freshen it; the lander does that.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "10 min",
+     "files": [
+      "_claude/builds/reports/fix-ci-pr945-profile-manager.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0hxe4g1n6ant",
+     "createdAt": "2026-11-28T14:18:58.624Z"
+    }
+   ]
   },
   {
    "id": "plan-studio-2-outline-kinds-notebooks",
@@ -36157,7 +36264,7 @@
    "title": "MD Studio plugin: powerful Markdown browser/editor with docking tabs, reference chains, splits, 4 views, snippets, Claude-file wizards",
    "category": "Urgent",
    "detail": "Brett Nov 2 2026 21:30 ET: powerful MD file browser/editor. Opens multiple md files in a tab group with floating, dockable, resizable tabs. A column lists every md file in collapsible categories by scope: Project, Claude, Repo; an edit switch makes a file editable. If a file references other files the chain shows as branches; clicking a referenced name splits the viewing area (setting: vertical or horizontal). Right-click any file in the column: open in horizontal or vertical split. A split section can be undocked, floated, and dropped as a tab in any tab header or into a split (the split shows while hovering). Toolbar with 3 views plus a 4th IDE-style view, each changing how everything renders. Drag snippets into files; wizards that create Claude md files (CLAUDE.md, rules, persona, threads, skills...), categorized by what they do and by scope (project, Claude, repo). Builds on dock-engine.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -36166,7 +36273,7 @@
    "mergedAt": "2026-11-03T02:54:56Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:32:21.910Z",
-   "updatedAt": "2026-11-28T13:31:58.485Z",
+   "updatedAt": "2026-11-28T14:31:43.346Z",
    "builtAt": "2026-11-03T18:31:29.681Z",
    "notes": [
     {
@@ -36204,6 +36311,10 @@
     {
      "text": "Watchdog: PR #271 merged 2026-11-03 02:54 and the build never heard: the merge is recorded, CI on edacd296a9 is next.",
      "at": "2026-11-28T13:31:58.485Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on edacd296a9: landed.",
+     "at": "2026-11-28T14:31:43.346Z"
     }
    ],
    "approvals": [],
@@ -36493,236 +36604,6 @@
    ]
   },
   {
-   "id": "owner-only-settings-brett-s-admin-console-login-counts-as-owner",
-   "title": "Owner-only settings: Brett's admin console login counts as owner",
-   "category": "Fix",
-   "detail": "## Brett said (verbatim)\nSource: voice · At: 2026-11-06\n> won't let me set it. It says no way enabled by owner only. Only Brett changes it. With his own click in the console. ... I can't click it.\n> I'm logged in as admin.\n> Yes, do that.\n\nProblem: Settings → Plugins → Claude refuses owner-only switches (No wait) for Brett's signed-in admin console session. Fix the owner check so Brett's own login is recognised as owner. Queue behind the account/badge build (one build at a time).",
-   "status": "archived",
-   "hidden": false,
-   "source": "console",
-   "pendingId": "",
-   "branch": "claude/owner-only-settings-brett-s-admin-console-login-counts-as-owner",
-   "pr": "#415",
-   "priority": "P0",
-   "createdAt": "2026-11-06T13:10:47.768Z",
-   "updatedAt": "2026-11-28T01:57:47.876Z",
-   "builtAt": "",
-   "notes": [
-    {
-     "text": "Merged from build profile \"current\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Split asked for by console.",
-     "at": "2026-11-09T20:36:16.498Z"
-    },
-    {
-     "text": "Split asked for by console.",
-     "at": "2026-11-09T20:36:23.061Z"
-    },
-    {
-     "text": "Queued by console.",
-     "at": "2026-11-09T20:37:07.324Z"
-    },
-    {
-     "text": "Split by rules (Claude: claude exit 1: Error: Input must be provided either through stdin or as a prompt argument when using --print): one step per line of the request, review the steps.",
-     "at": "2026-11-09T20:38:31.984Z"
-    },
-    {
-     "text": "Started run 1 on mossesx-max- (Opus, Phase 1): axf-owner-only-settings-brett-s-admin-console-login---earl.",
-     "at": "2026-11-09T20:45:30.602Z"
-    },
-    {
-     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-owner-only-settings-brett-s-admin-console-login---earl, own login copy)",
-     "at": "2026-11-09T20:45:34.690Z"
-    },
-    {
-     "text": "Started run 1 on mossesx-max- (Opus, Phase 1): axf-owner-only-settings-brett-s-admin-console-login---sully.",
-     "at": "2026-11-09T20:44:32.977Z"
-    },
-    {
-     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-owner-only-settings-brett-s-admin-console-login---sully, own login copy)",
-     "at": "2026-11-09T20:44:34.558Z"
-    },
-    {
-     "text": "Covered by PR #416 (fix-owner-check-bug-dead-start-button): the signed-in admin session now counts as the owner even when the console page sends its token. Check it once that lands; this build may not need its own run.",
-     "at": "2026-11-09T20:51:26.623Z"
-    },
-    {
-     "text": "Headless run axf-owner-only-settings-brett-s-admin-console-login---earl: brief only · start 11.0K tokens ($0.03) · cost $0.53 · 22 turns · 6 tools, MCP none",
-     "at": "2026-11-09T20:48:24.624Z"
-    },
-    {
-     "text": "Headless run axf-owner-only-settings-brett-s-admin-console-login---sully: brief only · start 10.9K tokens ($0.03) · cost $1.55 · 57 turns · 6 tools, MCP none",
-     "at": "2026-11-09T20:51:23.444Z"
-    },
-    {
-     "text": "Earlier step list (framework/plan/pending.json, before this build was re-split), kept so nothing is lost:\n1. Find why the owner check rejects Brett's admin console session; link admin login to owner identity (his own signed-in hub session)\n2. Owner-only switches (No wait etc.) clickable for Brett; still refused for sessions/agents/tools; tests\n3. Find why the owner check rejects Brett's admin console session; link admin login to owner identity (his own signed-in hub session)\n4. Owner-only switches (No wait etc.) clickable for Brett; still refused for sessions/agents/tools; tests",
-     "at": "2026-11-10T04:29:44.054Z"
-    },
-    {
-     "text": "Fixing: the push failed (landing for 17 days: PR #415 was closed without merging and nothing moved it). The server retries on its ladder; nothing stops here.",
-     "at": "2026-11-27T04:19:13.196Z"
-    },
-    {
-     "text": "Watchdog: landing for 17 days: PR #415 was closed without merging and nothing moved it. The retry ladder answers it.",
-     "at": "2026-11-27T04:19:13.196Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "",
-    "at": "",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "owner-only-settings-brett-s-admin-console-login-counts-as-owner",
-    "brief": "# Build: owner-only-settings-brett-s-admin-console-login-counts-as-owner\n\n## Brett said (verbatim)\n> \n\n## What to build\nContinue build \"Owner-only settings: Brett's admin console login counts as owner\" (owner-only-settings-brett-s-admin-console-login-counts-as-owner) [Fix] — Phase 1, model Opus.\nModel switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step first.\nRules: stay in this one session; no sub-agents; steps ≤ 30 min; read only the files listed; stop at the end of this phase.\nLook: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), its state readable, and every action and setting it offers callable without the UI, through the console API (REST), MCP tools (console actions, plugin commands, control@1 for tokens and planner items), the CLI and voice (AmberX), all four the same. A UI-only feature is not done; say in the PR how each one is reached.\nSteps in this phase (7 left, ~3.3 h):\n[ ] s1 (~30 min) ## Brett said (verbatim)\n[ ] s2 (~30 min) Source: voice · At: 2026-11-06\n[ ] s3 (~30 min) > won't let me set it. It says no way enabled by owner only. Only Brett changes it. With his own click in the console. ... I can't click it.\n[ ] s4 (~30 min) > I'm logged in as admin.\n[ ] s5 (~30 min) > Yes, do that.\n[ ] s6 (~30 min) Problem: Settings → Plugins → Claude refuses owner-only switches (No wait) for Brett's signed-in admin console session. Fix the owner check so Brett's own login is recognised as owner. Queue behind the account/badge build (one build at a time).\n[ ] s7 (~20 min) Tests green, report _claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md, THREADS row, commit, push, PR\nRead first: _claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md, _claude/THREADS.md\nTick each step: node apps/console-web/plugins/build-orchestrator/orchestrator.mjs act step owner-only-settings-brett-s-admin-console-login-counts-as-owner <stepId> done — it reaches main at once (builds-live). Link your branch / PR: node framework/cli/builds-live.mjs link owner-only-settings-brett-s-admin-console-login-counts-as-owner --branch <b> --pr <n>.\nWatch live: when you start on a screen, run `node framework/cli/axf.mjs focus <app> [route] [css-selector] --note \"…\"` so the live preview follows you.\nScreenshots that are not for approval (checking a screen, live captures, before/after): axf shot <file> --name \"…\" --app … --screen … --group \"<build name>\" (UI Review → Screenshots; ui-review-item@1), never the review queue.\n\n## Pipeline\nThis session was started by the orchestrator's dispatcher on Claude account mossesx-max- for the Opus phase. Tick every step as you finish it (orchestrator.mjs act step owner-only-settings-brett-s-admin-console-login-counts-as-owner <stepId> done). When this phase's steps are done, stop: the dispatcher starts the next phase on the right account. If you must stop early with steps left, say why in a build note (orchestrator.mjs act note owner-only-settings-brett-s-admin-console-login-counts-as-owner \"…\"); the build goes back to Pending for Brett.\n",
-    "verbatim": false,
-    "from": "",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "## Brett said (verbatim)",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-09T20:50:52.512Z",
-     "note": "",
-     "uid": "st-mw9q4bht018zij",
-     "createdAt": "2026-11-09T20:38:31.984Z"
-    },
-    {
-     "id": "s2",
-     "text": "Source: voice · At: 2026-11-06",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-09T20:50:54.448Z",
-     "note": "",
-     "uid": "st-mw9q4bht0237gx",
-     "createdAt": "2026-11-09T20:38:31.984Z"
-    },
-    {
-     "id": "s3",
-     "text": "> won't let me set it. It says no way enabled by owner only. Only Brett changes it. With his own click in the console. ... I can't click it.",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-09T20:50:56.761Z",
-     "note": "",
-     "uid": "st-mw9q4bht03ly9b",
-     "createdAt": "2026-11-09T20:38:31.984Z"
-    },
-    {
-     "id": "s4",
-     "text": "> I'm logged in as admin.",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-09T20:50:58.615Z",
-     "note": "",
-     "uid": "st-mw9q4bhv04n9ex",
-     "createdAt": "2026-11-09T20:38:31.984Z"
-    },
-    {
-     "id": "s5",
-     "text": "> Yes, do that.",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-09T20:51:00.104Z",
-     "note": "",
-     "uid": "st-mw9q4bhv05he21",
-     "createdAt": "2026-11-09T20:38:31.984Z"
-    },
-    {
-     "id": "s6",
-     "text": "Problem: Settings → Plugins → Claude refuses owner-only switches (No wait) for Brett's signed-in admin console session. Fix the owner check so Brett's own login is recognised as owner. Queue behind the account/badge build (one build at a time).",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-09T20:51:01.644Z",
-     "note": "",
-     "uid": "st-mw9q4bhv0611xh",
-     "createdAt": "2026-11-09T20:38:31.984Z"
-    },
-    {
-     "id": "s7",
-     "text": "Tests green, report _claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md, THREADS row, commit, push, PR",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20 min",
-     "files": [
-      "_claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md",
-      "_claude/THREADS.md"
-     ],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-09T20:51:03.589Z",
-     "note": "",
-     "uid": "st-mw9q4bhv07c1a2",
-     "createdAt": "2026-11-09T20:38:31.984Z"
-    }
-   ]
-  },
-  {
    "id": "theme-editor",
    "title": "Theme Editor plugin: colour + style sections, every token, copy/save/load, multi-view toolbar",
    "category": "Urgent",
@@ -36736,7 +36617,7 @@
    "mergedAt": "2026-11-03T17:09:34.322Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:32:22.611Z",
-   "updatedAt": "2026-11-12T03:28:59Z",
+   "updatedAt": "2026-11-28T14:31:38.542Z",
    "builtAt": "2026-11-03T13:56:31.369Z",
    "notes": [
     {
@@ -36758,6 +36639,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #243 merged 2026-11-03 17:09 and the build never heard: the merge is recorded, CI on 6f20dd54f0 is next.",
+     "at": "2026-11-28T14:31:38.542Z"
     }
    ],
    "approvals": [],
@@ -36886,7 +36771,7 @@
    "mergedAt": "2026-11-03T17:03:30.545Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:40:26.204Z",
-   "updatedAt": "2026-11-12T03:29:01Z",
+   "updatedAt": "2026-11-28T14:21:53.212Z",
    "builtAt": "2026-11-03T13:56:31.369Z",
    "notes": [
     {
@@ -36908,6 +36793,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #250 merged 2026-11-03 17:03 and the build never heard: the merge is recorded, CI on 5169cec37d is next.",
+     "at": "2026-11-28T14:21:53.212Z"
     }
    ],
    "approvals": [],
@@ -37190,6 +37079,236 @@
      "note": "PR #250 (claude/token-control-opus)",
      "uid": "st-mw02yrmz0s00qx",
      "createdAt": "2026-11-03T02:40:26.205Z"
+    }
+   ]
+  },
+  {
+   "id": "owner-only-settings-brett-s-admin-console-login-counts-as-owner",
+   "title": "Owner-only settings: Brett's admin console login counts as owner",
+   "category": "Fix",
+   "detail": "## Brett said (verbatim)\nSource: voice · At: 2026-11-06\n> won't let me set it. It says no way enabled by owner only. Only Brett changes it. With his own click in the console. ... I can't click it.\n> I'm logged in as admin.\n> Yes, do that.\n\nProblem: Settings → Plugins → Claude refuses owner-only switches (No wait) for Brett's signed-in admin console session. Fix the owner check so Brett's own login is recognised as owner. Queue behind the account/badge build (one build at a time).",
+   "status": "archived",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/owner-only-settings-brett-s-admin-console-login-counts-as-owner",
+   "pr": "#415",
+   "priority": "P0",
+   "createdAt": "2026-11-06T13:10:47.768Z",
+   "updatedAt": "2026-11-28T01:57:47.876Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Merged from build profile \"current\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Split asked for by console.",
+     "at": "2026-11-09T20:36:16.498Z"
+    },
+    {
+     "text": "Split asked for by console.",
+     "at": "2026-11-09T20:36:23.061Z"
+    },
+    {
+     "text": "Queued by console.",
+     "at": "2026-11-09T20:37:07.324Z"
+    },
+    {
+     "text": "Split by rules (Claude: claude exit 1: Error: Input must be provided either through stdin or as a prompt argument when using --print): one step per line of the request, review the steps.",
+     "at": "2026-11-09T20:38:31.984Z"
+    },
+    {
+     "text": "Started run 1 on mossesx-max- (Opus, Phase 1): axf-owner-only-settings-brett-s-admin-console-login---earl.",
+     "at": "2026-11-09T20:45:30.602Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-owner-only-settings-brett-s-admin-console-login---earl, own login copy)",
+     "at": "2026-11-09T20:45:34.690Z"
+    },
+    {
+     "text": "Started run 1 on mossesx-max- (Opus, Phase 1): axf-owner-only-settings-brett-s-admin-console-login---sully.",
+     "at": "2026-11-09T20:44:32.977Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-owner-only-settings-brett-s-admin-console-login---sully, own login copy)",
+     "at": "2026-11-09T20:44:34.558Z"
+    },
+    {
+     "text": "Covered by PR #416 (fix-owner-check-bug-dead-start-button): the signed-in admin session now counts as the owner even when the console page sends its token. Check it once that lands; this build may not need its own run.",
+     "at": "2026-11-09T20:51:26.623Z"
+    },
+    {
+     "text": "Headless run axf-owner-only-settings-brett-s-admin-console-login---earl: brief only · start 11.0K tokens ($0.03) · cost $0.53 · 22 turns · 6 tools, MCP none",
+     "at": "2026-11-09T20:48:24.624Z"
+    },
+    {
+     "text": "Headless run axf-owner-only-settings-brett-s-admin-console-login---sully: brief only · start 10.9K tokens ($0.03) · cost $1.55 · 57 turns · 6 tools, MCP none",
+     "at": "2026-11-09T20:51:23.444Z"
+    },
+    {
+     "text": "Earlier step list (framework/plan/pending.json, before this build was re-split), kept so nothing is lost:\n1. Find why the owner check rejects Brett's admin console session; link admin login to owner identity (his own signed-in hub session)\n2. Owner-only switches (No wait etc.) clickable for Brett; still refused for sessions/agents/tools; tests\n3. Find why the owner check rejects Brett's admin console session; link admin login to owner identity (his own signed-in hub session)\n4. Owner-only switches (No wait etc.) clickable for Brett; still refused for sessions/agents/tools; tests",
+     "at": "2026-11-10T04:29:44.054Z"
+    },
+    {
+     "text": "Fixing: the push failed (landing for 17 days: PR #415 was closed without merging and nothing moved it). The server retries on its ladder; nothing stops here.",
+     "at": "2026-11-27T04:19:13.196Z"
+    },
+    {
+     "text": "Watchdog: landing for 17 days: PR #415 was closed without merging and nothing moved it. The retry ladder answers it.",
+     "at": "2026-11-27T04:19:13.196Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "owner-only-settings-brett-s-admin-console-login-counts-as-owner",
+    "brief": "# Build: owner-only-settings-brett-s-admin-console-login-counts-as-owner\n\n## Brett said (verbatim)\n> \n\n## What to build\nContinue build \"Owner-only settings: Brett's admin console login counts as owner\" (owner-only-settings-brett-s-admin-console-login-counts-as-owner) [Fix] — Phase 1, model Opus.\nModel switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step first.\nRules: stay in this one session; no sub-agents; steps ≤ 30 min; read only the files listed; stop at the end of this phase.\nLook: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), its state readable, and every action and setting it offers callable without the UI, through the console API (REST), MCP tools (console actions, plugin commands, control@1 for tokens and planner items), the CLI and voice (AmberX), all four the same. A UI-only feature is not done; say in the PR how each one is reached.\nSteps in this phase (7 left, ~3.3 h):\n[ ] s1 (~30 min) ## Brett said (verbatim)\n[ ] s2 (~30 min) Source: voice · At: 2026-11-06\n[ ] s3 (~30 min) > won't let me set it. It says no way enabled by owner only. Only Brett changes it. With his own click in the console. ... I can't click it.\n[ ] s4 (~30 min) > I'm logged in as admin.\n[ ] s5 (~30 min) > Yes, do that.\n[ ] s6 (~30 min) Problem: Settings → Plugins → Claude refuses owner-only switches (No wait) for Brett's signed-in admin console session. Fix the owner check so Brett's own login is recognised as owner. Queue behind the account/badge build (one build at a time).\n[ ] s7 (~20 min) Tests green, report _claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md, THREADS row, commit, push, PR\nRead first: _claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md, _claude/THREADS.md\nTick each step: node apps/console-web/plugins/build-orchestrator/orchestrator.mjs act step owner-only-settings-brett-s-admin-console-login-counts-as-owner <stepId> done — it reaches main at once (builds-live). Link your branch / PR: node framework/cli/builds-live.mjs link owner-only-settings-brett-s-admin-console-login-counts-as-owner --branch <b> --pr <n>.\nWatch live: when you start on a screen, run `node framework/cli/axf.mjs focus <app> [route] [css-selector] --note \"…\"` so the live preview follows you.\nScreenshots that are not for approval (checking a screen, live captures, before/after): axf shot <file> --name \"…\" --app … --screen … --group \"<build name>\" (UI Review → Screenshots; ui-review-item@1), never the review queue.\n\n## Pipeline\nThis session was started by the orchestrator's dispatcher on Claude account mossesx-max- for the Opus phase. Tick every step as you finish it (orchestrator.mjs act step owner-only-settings-brett-s-admin-console-login-counts-as-owner <stepId> done). When this phase's steps are done, stop: the dispatcher starts the next phase on the right account. If you must stop early with steps left, say why in a build note (orchestrator.mjs act note owner-only-settings-brett-s-admin-console-login-counts-as-owner \"…\"); the build goes back to Pending for Brett.\n",
+    "verbatim": false,
+    "from": "",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "## Brett said (verbatim)",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-09T20:50:52.512Z",
+     "note": "",
+     "uid": "st-mw9q4bht018zij",
+     "createdAt": "2026-11-09T20:38:31.984Z"
+    },
+    {
+     "id": "s2",
+     "text": "Source: voice · At: 2026-11-06",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-09T20:50:54.448Z",
+     "note": "",
+     "uid": "st-mw9q4bht0237gx",
+     "createdAt": "2026-11-09T20:38:31.984Z"
+    },
+    {
+     "id": "s3",
+     "text": "> won't let me set it. It says no way enabled by owner only. Only Brett changes it. With his own click in the console. ... I can't click it.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-09T20:50:56.761Z",
+     "note": "",
+     "uid": "st-mw9q4bht03ly9b",
+     "createdAt": "2026-11-09T20:38:31.984Z"
+    },
+    {
+     "id": "s4",
+     "text": "> I'm logged in as admin.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-09T20:50:58.615Z",
+     "note": "",
+     "uid": "st-mw9q4bhv04n9ex",
+     "createdAt": "2026-11-09T20:38:31.984Z"
+    },
+    {
+     "id": "s5",
+     "text": "> Yes, do that.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-09T20:51:00.104Z",
+     "note": "",
+     "uid": "st-mw9q4bhv05he21",
+     "createdAt": "2026-11-09T20:38:31.984Z"
+    },
+    {
+     "id": "s6",
+     "text": "Problem: Settings → Plugins → Claude refuses owner-only switches (No wait) for Brett's signed-in admin console session. Fix the owner check so Brett's own login is recognised as owner. Queue behind the account/badge build (one build at a time).",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-09T20:51:01.644Z",
+     "note": "",
+     "uid": "st-mw9q4bhv0611xh",
+     "createdAt": "2026-11-09T20:38:31.984Z"
+    },
+    {
+     "id": "s7",
+     "text": "Tests green, report _claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md, THREADS row, commit, push, PR",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20 min",
+     "files": [
+      "_claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-09T20:51:03.589Z",
+     "note": "",
+     "uid": "st-mw9q4bhv07c1a2",
+     "createdAt": "2026-11-09T20:38:31.984Z"
     }
    ]
   },
@@ -38477,6 +38596,194 @@
    ]
   },
   {
+   "id": "headless-tabs",
+   "title": "Headless tabs: persistent tmux-backed terminal tabs, auto-opened headless sessions with agent/model/live cost, split pane with the context chain",
+   "category": "Console > Terminal",
+   "detail": "Brett, Nov 3 2026 (voice). Every terminal tab backed by a persistent tmux session on the VPS (reconnect + scrollback replay, Moshi attach command, detach vs kill). Every headless session auto-opens a tab (also those started while the console was closed). Tab title: agent, model, live cost (stream-json usage x price table config), status dot. Split pane (vertical/horizontal) with the context chain: files read in order and rules revealed one at a time. Android: deferred gap in PORTING.md.",
+   "status": "landing",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/headless-tabs",
+   "pr": "#259",
+   "mergedAt": "2026-11-03T16:29:45.837Z",
+   "priority": "P0",
+   "createdAt": "2026-11-03T13:56:02.712Z",
+   "updatedAt": "2026-11-28T14:21:45.743Z",
+   "builtAt": "2026-11-03T14:44:38.397Z",
+   "notes": [
+    {
+     "text": "All 7 steps done on claude/headless-tabs, PR #259 open; UI Review r-20261103-3sp5x01 waiting for Brett. Report _claude/builds/reports/headless-tabs.md.",
+     "at": "2026-11-03T14:44:39.396Z"
+    },
+    {
+     "text": "Merged from build profile \"urgent\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-headless-tabs rev 1 sent to Shipped features (backfill): landed dfee2c7fb, 0 file(s), 4 test line(s), 4 open.",
+     "at": "2026-11-12T03:29:12Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #259 merged 2026-11-03 16:29 and the build never heard: the merge is recorded, CI on a8186b836a is next.",
+     "at": "2026-11-28T14:21:45.743Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "# Build: headless-tabs (Urgent profile)\n\nRequested by Brett, Nov 3 2026 (voice). GO given. Build it now.\n\n## First\n- Register in the Urgent profile through the orchestrator/store (id `headless-tabs`, branch claude/headless-tabs) with the steps below + in-progress banner entry, per standing rules. Check the pending queue.\n- Builds `orch-live-sync` and `notes-vault` are running in parallel and touch the builds store / claude-sync: never hand-edit store.json, go through the orchestrator CLI. If orch-live-sync's live status writes (framework/cli/builds-live.mjs) are on main by the time you finish a step, use them.\n\n## What Brett wants\n1. Every terminal tab in the console's terminal (the Windows Terminal plugin / terminal in the console) runs on a session that never dies, like Mosh/Moshi: it survives disconnects, reloads, phone sleep, and stays current. Browsers can't speak Mosh (UDP), so: every tab is backed by a persistent tmux session on the VPS, attached over the console's websocket/pty bridge with automatic reconnect + resume (scrollback replay on reattach, no lost output). The same tmux sessions must be attachable from Brett's Moshi phone app (document the one-line `mosh`/ssh + `tmux attach -t <name>` command in the help pack and show it in a tab menu item \"Open in Moshi\" that copies it). Closing a tab detaches, it doesn't kill (explicit \"Kill session\" with confirm).\n2. Every time a headless session starts (deploy/claude-headless.sh, `vps.build_start`, agent swarm jobs, orchestrator-launched builds), the console automatically opens a NEW tab attached to that build's tmux session (axf-<name>). Works for builds started while the console is closed too: on open, tabs for all running headless sessions appear.\n3. Tab title bar: the agent running it (agent/persona name from the session's env/brief/swarm roster, e.g. the swarm agent name, else the build name) + model + a real-time cost counter that climbs as it spends. Cost: run claude -p with `--output-format stream-json --verbose` (or tee it alongside the human log) and sum usage per message (input, output, cache read, cache write) x the model's price table (config file, not hard-coded in UI); final value reconciles to the result event's total_cost_usd. Expose cost via a small server route/websocket so the title updates live. Show status dot (working / waiting / done / failed).\n4. The tab splits into two panes; split direction vertical or horizontal (toggle in the tab menu + default in Settings, remembered per tab). Pane A = the live session. Pane B = the context chain: as the session reads CLAUDE.md and every file it pulls in (imports/@ references, .claude/rules, _claude/rules/RULES.md, shared rules, instructions, persona, memory, THREADS etc.), show the chain as a tree in the order it happens, and print the rules it picks up ONE AT A TIME, deliberately slower than real time (typewriter/reveal pacing, speed setting, skip-to-end button), so Brett can watch what the agent is learning. Source the chain from the session's actual reads (stream-json tool events for Read, plus the CLAUDE.md load order Claude Code uses); rules = the bullet/heading items of each file.\n5. Tokens only, follows the hub look, phone-friendly (on narrow screens the split stacks and becomes swipeable).\n\n## Steps\n- s1 Persistent tmux-backed tabs + reconnect/resume in the console terminal; Moshi attach command; detach vs kill.\n- s2 Headless launcher emits session-start events (claude-headless.sh + build_start path + swarm/orchestrator launches) with build name, agent, model, tmux session; console auto-opens tabs, and lists running ones on load.\n- s3 stream-json capture alongside the human log; cost meter service (price table config) + live route.\n- s4 Tab title: agent, model, live cost, status dot.\n- s5 Split pane with vertical/horizontal toggle + setting.\n- s6 Context chain pane: tree in read order + slow rule-by-rule reveal, speed setting, skip.\n- s7 Help pack, tests, check-theme/check-controls, lifecycle, UI Review shots, report `_claude/builds/reports/headless-tabs.md`, THREADS.md, PR.\nMark each step done through the store as you finish it. Android port: log as a deferred gap in PORTING.md (Android on hold). Code, comments and commits stay clean and professional.\n## ADDENDUM (Brett, Nov 3 2026) - where it goes\nEverything in this build goes INTO the console's existing built-in Terminal plugin (Terminal v0.3.0: frameless window, tab strip as title bar, connections, profiles, Windows keys; window engine resize/snap/maximize from refactor-all s17-s23, see `_claude/memory/docs/rebuilds/windows-terminal.md` and `windows-terminal-fable.md`). Extend that plugin; do NOT create a separate terminal plugin or a second terminal UI. Persistent tmux sessions become the Terminal's session backend / a connection type, auto-opened headless tabs are Terminal tabs, title/cost/status live in its tab strip, the split + context-chain pane are Terminal pane features. Bump the Terminal plugin version and keep every existing feature working.\n\n## ADDENDUM 2 (Brett, Nov 3 2026) - clarification, overrides any ambiguity above\nTarget = the Terminal PLUGIN produced by the Refactor build `windows-terminal` (the Windows-Terminal-style plugin, v0.3.0, in the console's plugins folder). NOT any terminal hardwired into the console core/shell. If the console core has its own built-in terminal, leave it untouched. All features of this build (persistent tmux/Moshi sessions, auto headless tabs, agent name + live cost + status in the tab strip, vertical/horizontal split, context-chain pane) live inside that plugin. If you already started any of it outside the plugin, move it into the plugin.\n\n## ADDENDUM 3 (Brett, Nov 3 2026) - Tooltip mode (add as step s8)\n- Terminal plugin Settings gets a switch **Tooltip mode** (off by default, saved in terminal-settings@1, carries data-axf-level, help text).\n- When on: the FIRST tap/click on any command-toolbar item does NOT run it; it shows a tooltip saying what the button does (reuse the existing help pack text for that control; every toolbar item must have one) and the button stays lit (highlighted/armed state via tokens) for 3 seconds with a subtle countdown. A SECOND tap on the same button within those 3 seconds runs it. After 3 s, or tapping elsewhere/another button, it disarms (tapping another button arms that one instead). Keyboard shortcuts are unaffected. Works on touch and mouse; the tooltip stays on screen on phones (not hover-only). Make the 3 s a setting (default 3).\n- Tests for arm/run/timeout/switch, UI Review shots of the armed state on phone + desktop.\n",
+    "verbatim": false,
+    "from": "brief",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "s1 Persistent tmux-backed tabs + reconnect/resume; Moshi attach command; detach vs kill",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:11:39.099Z",
+     "note": "",
+     "uid": "st-mw0r3ltf088i2a",
+     "createdAt": "2026-11-03T13:56:02.712Z"
+    },
+    {
+     "id": "s2",
+     "text": "s2 Headless launcher emits session-start events (build name, agent, model, tmux session); console auto-opens tabs and lists running ones on load",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:11:39.786Z",
+     "note": "",
+     "uid": "st-mw0r3ltf09bvp4",
+     "createdAt": "2026-11-03T13:56:02.712Z"
+    },
+    {
+     "id": "s3",
+     "text": "s3 stream-json capture alongside the human log; cost meter service (price table config) + live route",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:11:40.659Z",
+     "note": "",
+     "uid": "st-mw0r3ltf0a77iz",
+     "createdAt": "2026-11-03T13:56:02.712Z"
+    },
+    {
+     "id": "s4",
+     "text": "s4 Tab title: agent, model, live cost, status dot",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:36:03.523Z",
+     "note": "",
+     "uid": "st-mw0r3ltf0bef6q",
+     "createdAt": "2026-11-03T13:56:02.712Z"
+    },
+    {
+     "id": "s5",
+     "text": "s5 Split pane with vertical/horizontal toggle + setting",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:36:04.366Z",
+     "note": "",
+     "uid": "st-mw0r3ltf0cvulu",
+     "createdAt": "2026-11-03T13:56:02.712Z"
+    },
+    {
+     "id": "s6",
+     "text": "s6 Context chain pane: tree in read order + slow rule-by-rule reveal, speed setting, skip",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:36:04.946Z",
+     "note": "",
+     "uid": "st-mw0r3ltf0d4goj",
+     "createdAt": "2026-11-03T13:56:02.712Z"
+    },
+    {
+     "id": "s7",
+     "text": "s7 Help pack, tests, check-theme/check-controls, lifecycle, UI Review shots, report, THREADS.md, PR",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:44:38.397Z",
+     "note": "",
+     "uid": "st-mw0r3ltf0eiufi",
+     "createdAt": "2026-11-03T13:56:02.712Z"
+    }
+   ]
+  },
+  {
    "id": "memory-restructure-chunked-claude-md-store-memor",
    "title": "Memory restructure: chunked CLAUDE.md store + Memory Manager plugin",
    "category": "",
@@ -38693,6 +39000,156 @@
      "note": "",
      "uid": "st-mw82nxjx09lwwr",
      "createdAt": "2026-11-08T16:54:09.996Z"
+    }
+   ]
+  },
+  {
+   "id": "whats-new-banner",
+   "title": "What's new banner",
+   "category": "Banners",
+   "detail": "A What's new banner showing features merged to main and deployed, grouped by date, build and app (Brett, Nov 3 2026, voice).",
+   "status": "landing",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/whats-new-banner",
+   "pr": "#260",
+   "mergedAt": "2026-11-03T16:41:30.054Z",
+   "priority": "P0",
+   "createdAt": "2026-11-03T14:04:58.611Z",
+   "updatedAt": "2026-11-28T14:21:49.583Z",
+   "builtAt": "2026-11-03T14:53:33.448Z",
+   "notes": [
+    {
+     "text": "All 5 steps built on Opus; PR #260 (claude/whats-new-banner), UI Review r-20261103-8861306a waiting. Plugin folder whats-shipped (systems check owns whats-new).",
+     "at": "2026-11-03T14:53:34.449Z"
+    },
+    {
+     "text": "Merged from build profile \"urgent\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-whats-new-banner rev 1 sent to Shipped features (backfill): landed dfee2c7fb, 0 file(s), 0 test line(s), 4 open.",
+     "at": "2026-11-12T03:29:13Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #260 merged 2026-11-03 16:41 and the build never heard: the merge is recorded, CI on 6ff111a175 is next.",
+     "at": "2026-11-28T14:21:49.583Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "# Build: whats-new-banner (Urgent profile)\n\nRequested by Brett, Nov 3 2026 (voice). GO given. Build it now.\n\n## First\n- Register in the Urgent profile through the orchestrator/store (id `whats-new-banner`, branch claude/whats-new-banner) with the steps below + in-progress banner entry, per standing rules. Check the pending queue.\n- Running in parallel: `orch-live-sync` (live store writes to main, reconciler, banners/THREADS follow the store, per-step branch/pr/merged fields), `notes-vault`, `headless-tabs`. Never hand-edit store.json; use the orchestrator CLI. Reuse orch-live-sync's events (framework/cli/builds-live.mjs, reconciler) if they are on main when you need them; otherwise read the store + GitHub merged PRs directly and leave a seam to switch over.\n\n## What Brett wants\nA **What's new** banner that shows new features that have been pushed out (merged to main and deployed), filterable/groupable **by date, by build, and by app** (all three).\n\n## Steps\n- s1 Feed: a `whats-new@1` feed built from what actually shipped: builds/steps whose code merged to main (store merged/mergedAt, merged PRs, build reports' Added/Changed sections, Codebase Changes plugin entries). Each item: title (plain-language feature, from the build report/PR, not commit-speak), build id, profile, apps affected (from changed paths: apps/console-web, axhub-web, amberx-droid, molly, plugins/<x> -> app/plugin names), date merged, deployed yes/no (deploy workflow run for that commit), links (PR, report). Server route + cached file; updates when the store/merges change (no model tokens).\n- s2 Banner: a `whats-new` banner asset/widget (banner-pack conventions, works in the banner editor and gallery): compact ticker of the newest shipped features with an unread count; tap opens a panel.\n- s3 Panel: list grouped by Date (Today / Yesterday / this week / older), By build, or By app (segmented switch, remembered); search; per-item details (what it does, where to find it, PR/report links); mark read / mark all read; 'new since last visit' highlighting.\n- s4 Settings: show/hide the banner, which apps to include, how far back, only deployed vs merged.\n- s5 Help pack, tests, check-theme/check-controls, lifecycle, UI Review shots (phone + desktop), report `_claude/builds/reports/whats-new-banner.md`, THREADS.md, PR. Mark each step done through the store as you finish it.\nTokens only, follows the hub look. Android: deferred gap in PORTING.md. Code, comments and commits stay clean and professional.\n## ADDENDUM (Brett, Nov 3 2026) - three states\nThe feed and panel show three sections/states, each still groupable by date, build and app:\n1. **Live** - merged to main AND deployed.\n2. **Merged** - on main, not deployed yet.\n3. **Ready to merge** - built and finished but not merged: open PRs for builds/steps marked done, plus finished headless builds whose branch is ahead of main with no PR (vps build_list 'finished, not landed'). For each item show what it's waiting on in plain words: UI Review approval (with the review group name and a button that opens it), CI red/pending, waiting on another PR first (merge order, e.g. #245 before #252), sync hold, or nothing (ready now). Link to the PR.\nBanner ticker shows counts per state (e.g. '3 live, 2 merged, 10 waiting'). Reuse the push banner's PR data if it already has it instead of fetching twice; don't duplicate its merge actions (link to it).\n\n## ADDENDUM 2 (Brett, Nov 3 2026) - Go-to hook\n- Tapping/clicking an item does NOT navigate; it only expands its details.\n- Every **Live** item carries its own hook: a small 'Go to it' button/icon on the item. Clicking the hook takes you to the feature itself: opens the right app/plugin/window/tab, scrolls to and briefly highlights the exact control or setting (e.g. Terminal > Settings > Tooltip mode), using axf:// deep links / the router + the element's control id / help id. Each feed item stores its target (deep link + control id) in whats-new@1, filled from the build report / changed controls; if a target can't be resolved, the hook opens the closest screen and says so.\n- Merged (not deployed) and Ready-to-merge items get no Go-to hook (feature isn't live); they keep their PR / UI Review links.\n- Tests for target resolution + highlight; shots of the hook and the highlight.\n",
+    "verbatim": false,
+    "from": "brief",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Feed: whats-new@1 built from shipped builds, merged PRs, reports and change entries; server route + cached file",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:09:31.736Z",
+     "note": "",
+     "uid": "st-mw0rf3bt06pknc",
+     "createdAt": "2026-11-03T14:04:58.615Z"
+    },
+    {
+     "id": "s2",
+     "text": "Banner: whats-new banner widget, ticker + unread count, tap opens panel",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:12:24.075Z",
+     "note": "",
+     "uid": "st-mw0rf3bt075p6w",
+     "createdAt": "2026-11-03T14:04:58.615Z"
+    },
+    {
+     "id": "s3",
+     "text": "Panel: group by date/build/app, search, details, mark read, new since last visit",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:12:24.621Z",
+     "note": "",
+     "uid": "st-mw0rf3bt08jx0l",
+     "createdAt": "2026-11-03T14:04:58.615Z"
+    },
+    {
+     "id": "s4",
+     "text": "Settings: show/hide, apps, how far back, deployed vs merged",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:12:25.135Z",
+     "note": "",
+     "uid": "st-mw0rf3bt09vg1v",
+     "createdAt": "2026-11-03T14:04:58.615Z"
+    },
+    {
+     "id": "s5",
+     "text": "Help pack, tests, theme/controls checks, lifecycle, UI Review shots, report, THREADS, PR",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T14:53:33.448Z",
+     "note": "",
+     "uid": "st-mw0rf3bt0a8tis",
+     "createdAt": "2026-11-03T14:04:58.615Z"
     }
    ]
   },
@@ -39008,336 +39465,6 @@
    ]
   },
   {
-   "id": "headless-tabs",
-   "title": "Headless tabs: persistent tmux-backed terminal tabs, auto-opened headless sessions with agent/model/live cost, split pane with the context chain",
-   "category": "Console > Terminal",
-   "detail": "Brett, Nov 3 2026 (voice). Every terminal tab backed by a persistent tmux session on the VPS (reconnect + scrollback replay, Moshi attach command, detach vs kill). Every headless session auto-opens a tab (also those started while the console was closed). Tab title: agent, model, live cost (stream-json usage x price table config), status dot. Split pane (vertical/horizontal) with the context chain: files read in order and rules revealed one at a time. Android: deferred gap in PORTING.md.",
-   "status": "landing",
-   "hidden": false,
-   "source": "console",
-   "pendingId": "",
-   "branch": "claude/headless-tabs",
-   "pr": "#259",
-   "mergedAt": "2026-11-03T16:29:45.837Z",
-   "priority": "P0",
-   "createdAt": "2026-11-03T13:56:02.712Z",
-   "updatedAt": "2026-11-12T03:29:12Z",
-   "builtAt": "2026-11-03T14:44:38.397Z",
-   "notes": [
-    {
-     "text": "All 7 steps done on claude/headless-tabs, PR #259 open; UI Review r-20261103-3sp5x01 waiting for Brett. Report _claude/builds/reports/headless-tabs.md.",
-     "at": "2026-11-03T14:44:39.396Z"
-    },
-    {
-     "text": "Merged from build profile \"urgent\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-headless-tabs rev 1 sent to Shipped features (backfill): landed dfee2c7fb, 0 file(s), 4 test line(s), 4 open.",
-     "at": "2026-11-12T03:29:12Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "",
-    "at": "",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "# Build: headless-tabs (Urgent profile)\n\nRequested by Brett, Nov 3 2026 (voice). GO given. Build it now.\n\n## First\n- Register in the Urgent profile through the orchestrator/store (id `headless-tabs`, branch claude/headless-tabs) with the steps below + in-progress banner entry, per standing rules. Check the pending queue.\n- Builds `orch-live-sync` and `notes-vault` are running in parallel and touch the builds store / claude-sync: never hand-edit store.json, go through the orchestrator CLI. If orch-live-sync's live status writes (framework/cli/builds-live.mjs) are on main by the time you finish a step, use them.\n\n## What Brett wants\n1. Every terminal tab in the console's terminal (the Windows Terminal plugin / terminal in the console) runs on a session that never dies, like Mosh/Moshi: it survives disconnects, reloads, phone sleep, and stays current. Browsers can't speak Mosh (UDP), so: every tab is backed by a persistent tmux session on the VPS, attached over the console's websocket/pty bridge with automatic reconnect + resume (scrollback replay on reattach, no lost output). The same tmux sessions must be attachable from Brett's Moshi phone app (document the one-line `mosh`/ssh + `tmux attach -t <name>` command in the help pack and show it in a tab menu item \"Open in Moshi\" that copies it). Closing a tab detaches, it doesn't kill (explicit \"Kill session\" with confirm).\n2. Every time a headless session starts (deploy/claude-headless.sh, `vps.build_start`, agent swarm jobs, orchestrator-launched builds), the console automatically opens a NEW tab attached to that build's tmux session (axf-<name>). Works for builds started while the console is closed too: on open, tabs for all running headless sessions appear.\n3. Tab title bar: the agent running it (agent/persona name from the session's env/brief/swarm roster, e.g. the swarm agent name, else the build name) + model + a real-time cost counter that climbs as it spends. Cost: run claude -p with `--output-format stream-json --verbose` (or tee it alongside the human log) and sum usage per message (input, output, cache read, cache write) x the model's price table (config file, not hard-coded in UI); final value reconciles to the result event's total_cost_usd. Expose cost via a small server route/websocket so the title updates live. Show status dot (working / waiting / done / failed).\n4. The tab splits into two panes; split direction vertical or horizontal (toggle in the tab menu + default in Settings, remembered per tab). Pane A = the live session. Pane B = the context chain: as the session reads CLAUDE.md and every file it pulls in (imports/@ references, .claude/rules, _claude/rules/RULES.md, shared rules, instructions, persona, memory, THREADS etc.), show the chain as a tree in the order it happens, and print the rules it picks up ONE AT A TIME, deliberately slower than real time (typewriter/reveal pacing, speed setting, skip-to-end button), so Brett can watch what the agent is learning. Source the chain from the session's actual reads (stream-json tool events for Read, plus the CLAUDE.md load order Claude Code uses); rules = the bullet/heading items of each file.\n5. Tokens only, follows the hub look, phone-friendly (on narrow screens the split stacks and becomes swipeable).\n\n## Steps\n- s1 Persistent tmux-backed tabs + reconnect/resume in the console terminal; Moshi attach command; detach vs kill.\n- s2 Headless launcher emits session-start events (claude-headless.sh + build_start path + swarm/orchestrator launches) with build name, agent, model, tmux session; console auto-opens tabs, and lists running ones on load.\n- s3 stream-json capture alongside the human log; cost meter service (price table config) + live route.\n- s4 Tab title: agent, model, live cost, status dot.\n- s5 Split pane with vertical/horizontal toggle + setting.\n- s6 Context chain pane: tree in read order + slow rule-by-rule reveal, speed setting, skip.\n- s7 Help pack, tests, check-theme/check-controls, lifecycle, UI Review shots, report `_claude/builds/reports/headless-tabs.md`, THREADS.md, PR.\nMark each step done through the store as you finish it. Android port: log as a deferred gap in PORTING.md (Android on hold). Code, comments and commits stay clean and professional.\n## ADDENDUM (Brett, Nov 3 2026) - where it goes\nEverything in this build goes INTO the console's existing built-in Terminal plugin (Terminal v0.3.0: frameless window, tab strip as title bar, connections, profiles, Windows keys; window engine resize/snap/maximize from refactor-all s17-s23, see `_claude/memory/docs/rebuilds/windows-terminal.md` and `windows-terminal-fable.md`). Extend that plugin; do NOT create a separate terminal plugin or a second terminal UI. Persistent tmux sessions become the Terminal's session backend / a connection type, auto-opened headless tabs are Terminal tabs, title/cost/status live in its tab strip, the split + context-chain pane are Terminal pane features. Bump the Terminal plugin version and keep every existing feature working.\n\n## ADDENDUM 2 (Brett, Nov 3 2026) - clarification, overrides any ambiguity above\nTarget = the Terminal PLUGIN produced by the Refactor build `windows-terminal` (the Windows-Terminal-style plugin, v0.3.0, in the console's plugins folder). NOT any terminal hardwired into the console core/shell. If the console core has its own built-in terminal, leave it untouched. All features of this build (persistent tmux/Moshi sessions, auto headless tabs, agent name + live cost + status in the tab strip, vertical/horizontal split, context-chain pane) live inside that plugin. If you already started any of it outside the plugin, move it into the plugin.\n\n## ADDENDUM 3 (Brett, Nov 3 2026) - Tooltip mode (add as step s8)\n- Terminal plugin Settings gets a switch **Tooltip mode** (off by default, saved in terminal-settings@1, carries data-axf-level, help text).\n- When on: the FIRST tap/click on any command-toolbar item does NOT run it; it shows a tooltip saying what the button does (reuse the existing help pack text for that control; every toolbar item must have one) and the button stays lit (highlighted/armed state via tokens) for 3 seconds with a subtle countdown. A SECOND tap on the same button within those 3 seconds runs it. After 3 s, or tapping elsewhere/another button, it disarms (tapping another button arms that one instead). Keyboard shortcuts are unaffected. Works on touch and mouse; the tooltip stays on screen on phones (not hover-only). Make the 3 s a setting (default 3).\n- Tests for arm/run/timeout/switch, UI Review shots of the armed state on phone + desktop.\n",
-    "verbatim": false,
-    "from": "brief",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "s1 Persistent tmux-backed tabs + reconnect/resume; Moshi attach command; detach vs kill",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:11:39.099Z",
-     "note": "",
-     "uid": "st-mw0r3ltf088i2a",
-     "createdAt": "2026-11-03T13:56:02.712Z"
-    },
-    {
-     "id": "s2",
-     "text": "s2 Headless launcher emits session-start events (build name, agent, model, tmux session); console auto-opens tabs and lists running ones on load",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:11:39.786Z",
-     "note": "",
-     "uid": "st-mw0r3ltf09bvp4",
-     "createdAt": "2026-11-03T13:56:02.712Z"
-    },
-    {
-     "id": "s3",
-     "text": "s3 stream-json capture alongside the human log; cost meter service (price table config) + live route",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:11:40.659Z",
-     "note": "",
-     "uid": "st-mw0r3ltf0a77iz",
-     "createdAt": "2026-11-03T13:56:02.712Z"
-    },
-    {
-     "id": "s4",
-     "text": "s4 Tab title: agent, model, live cost, status dot",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:36:03.523Z",
-     "note": "",
-     "uid": "st-mw0r3ltf0bef6q",
-     "createdAt": "2026-11-03T13:56:02.712Z"
-    },
-    {
-     "id": "s5",
-     "text": "s5 Split pane with vertical/horizontal toggle + setting",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:36:04.366Z",
-     "note": "",
-     "uid": "st-mw0r3ltf0cvulu",
-     "createdAt": "2026-11-03T13:56:02.712Z"
-    },
-    {
-     "id": "s6",
-     "text": "s6 Context chain pane: tree in read order + slow rule-by-rule reveal, speed setting, skip",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:36:04.946Z",
-     "note": "",
-     "uid": "st-mw0r3ltf0d4goj",
-     "createdAt": "2026-11-03T13:56:02.712Z"
-    },
-    {
-     "id": "s7",
-     "text": "s7 Help pack, tests, check-theme/check-controls, lifecycle, UI Review shots, report, THREADS.md, PR",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:44:38.397Z",
-     "note": "",
-     "uid": "st-mw0r3ltf0eiufi",
-     "createdAt": "2026-11-03T13:56:02.712Z"
-    }
-   ]
-  },
-  {
-   "id": "whats-new-banner",
-   "title": "What's new banner",
-   "category": "Banners",
-   "detail": "A What's new banner showing features merged to main and deployed, grouped by date, build and app (Brett, Nov 3 2026, voice).",
-   "status": "landing",
-   "hidden": false,
-   "source": "console",
-   "pendingId": "",
-   "branch": "claude/whats-new-banner",
-   "pr": "#260",
-   "mergedAt": "2026-11-03T16:41:30.054Z",
-   "priority": "P0",
-   "createdAt": "2026-11-03T14:04:58.611Z",
-   "updatedAt": "2026-11-12T03:29:13Z",
-   "builtAt": "2026-11-03T14:53:33.448Z",
-   "notes": [
-    {
-     "text": "All 5 steps built on Opus; PR #260 (claude/whats-new-banner), UI Review r-20261103-8861306a waiting. Plugin folder whats-shipped (systems check owns whats-new).",
-     "at": "2026-11-03T14:53:34.449Z"
-    },
-    {
-     "text": "Merged from build profile \"urgent\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-whats-new-banner rev 1 sent to Shipped features (backfill): landed dfee2c7fb, 0 file(s), 0 test line(s), 4 open.",
-     "at": "2026-11-12T03:29:13Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "",
-    "at": "",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "# Build: whats-new-banner (Urgent profile)\n\nRequested by Brett, Nov 3 2026 (voice). GO given. Build it now.\n\n## First\n- Register in the Urgent profile through the orchestrator/store (id `whats-new-banner`, branch claude/whats-new-banner) with the steps below + in-progress banner entry, per standing rules. Check the pending queue.\n- Running in parallel: `orch-live-sync` (live store writes to main, reconciler, banners/THREADS follow the store, per-step branch/pr/merged fields), `notes-vault`, `headless-tabs`. Never hand-edit store.json; use the orchestrator CLI. Reuse orch-live-sync's events (framework/cli/builds-live.mjs, reconciler) if they are on main when you need them; otherwise read the store + GitHub merged PRs directly and leave a seam to switch over.\n\n## What Brett wants\nA **What's new** banner that shows new features that have been pushed out (merged to main and deployed), filterable/groupable **by date, by build, and by app** (all three).\n\n## Steps\n- s1 Feed: a `whats-new@1` feed built from what actually shipped: builds/steps whose code merged to main (store merged/mergedAt, merged PRs, build reports' Added/Changed sections, Codebase Changes plugin entries). Each item: title (plain-language feature, from the build report/PR, not commit-speak), build id, profile, apps affected (from changed paths: apps/console-web, axhub-web, amberx-droid, molly, plugins/<x> -> app/plugin names), date merged, deployed yes/no (deploy workflow run for that commit), links (PR, report). Server route + cached file; updates when the store/merges change (no model tokens).\n- s2 Banner: a `whats-new` banner asset/widget (banner-pack conventions, works in the banner editor and gallery): compact ticker of the newest shipped features with an unread count; tap opens a panel.\n- s3 Panel: list grouped by Date (Today / Yesterday / this week / older), By build, or By app (segmented switch, remembered); search; per-item details (what it does, where to find it, PR/report links); mark read / mark all read; 'new since last visit' highlighting.\n- s4 Settings: show/hide the banner, which apps to include, how far back, only deployed vs merged.\n- s5 Help pack, tests, check-theme/check-controls, lifecycle, UI Review shots (phone + desktop), report `_claude/builds/reports/whats-new-banner.md`, THREADS.md, PR. Mark each step done through the store as you finish it.\nTokens only, follows the hub look. Android: deferred gap in PORTING.md. Code, comments and commits stay clean and professional.\n## ADDENDUM (Brett, Nov 3 2026) - three states\nThe feed and panel show three sections/states, each still groupable by date, build and app:\n1. **Live** - merged to main AND deployed.\n2. **Merged** - on main, not deployed yet.\n3. **Ready to merge** - built and finished but not merged: open PRs for builds/steps marked done, plus finished headless builds whose branch is ahead of main with no PR (vps build_list 'finished, not landed'). For each item show what it's waiting on in plain words: UI Review approval (with the review group name and a button that opens it), CI red/pending, waiting on another PR first (merge order, e.g. #245 before #252), sync hold, or nothing (ready now). Link to the PR.\nBanner ticker shows counts per state (e.g. '3 live, 2 merged, 10 waiting'). Reuse the push banner's PR data if it already has it instead of fetching twice; don't duplicate its merge actions (link to it).\n\n## ADDENDUM 2 (Brett, Nov 3 2026) - Go-to hook\n- Tapping/clicking an item does NOT navigate; it only expands its details.\n- Every **Live** item carries its own hook: a small 'Go to it' button/icon on the item. Clicking the hook takes you to the feature itself: opens the right app/plugin/window/tab, scrolls to and briefly highlights the exact control or setting (e.g. Terminal > Settings > Tooltip mode), using axf:// deep links / the router + the element's control id / help id. Each feed item stores its target (deep link + control id) in whats-new@1, filled from the build report / changed controls; if a target can't be resolved, the hook opens the closest screen and says so.\n- Merged (not deployed) and Ready-to-merge items get no Go-to hook (feature isn't live); they keep their PR / UI Review links.\n- Tests for target resolution + highlight; shots of the hook and the highlight.\n",
-    "verbatim": false,
-    "from": "brief",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "Feed: whats-new@1 built from shipped builds, merged PRs, reports and change entries; server route + cached file",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:09:31.736Z",
-     "note": "",
-     "uid": "st-mw0rf3bt06pknc",
-     "createdAt": "2026-11-03T14:04:58.615Z"
-    },
-    {
-     "id": "s2",
-     "text": "Banner: whats-new banner widget, ticker + unread count, tap opens panel",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:12:24.075Z",
-     "note": "",
-     "uid": "st-mw0rf3bt075p6w",
-     "createdAt": "2026-11-03T14:04:58.615Z"
-    },
-    {
-     "id": "s3",
-     "text": "Panel: group by date/build/app, search, details, mark read, new since last visit",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:12:24.621Z",
-     "note": "",
-     "uid": "st-mw0rf3bt08jx0l",
-     "createdAt": "2026-11-03T14:04:58.615Z"
-    },
-    {
-     "id": "s4",
-     "text": "Settings: show/hide, apps, how far back, deployed vs merged",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:12:25.135Z",
-     "note": "",
-     "uid": "st-mw0rf3bt09vg1v",
-     "createdAt": "2026-11-03T14:04:58.615Z"
-    },
-    {
-     "id": "s5",
-     "text": "Help pack, tests, theme/controls checks, lifecycle, UI Review shots, report, THREADS, PR",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T14:53:33.448Z",
-     "note": "",
-     "uid": "st-mw0rf3bt0a8tis",
-     "createdAt": "2026-11-03T14:04:58.615Z"
-    }
-   ]
-  },
-  {
    "id": "kill-patches-pilot",
    "title": "Retire Patches and Build Pilot (remove everywhere)",
    "category": "Cleanup",
@@ -39351,7 +39478,7 @@
    "mergedAt": "2026-11-03T16:23:48.889Z",
    "priority": "P0",
    "createdAt": "2026-11-03T14:10:11.184Z",
-   "updatedAt": "2026-11-12T03:29:10Z",
+   "updatedAt": "2026-11-28T14:21:41.608Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -39381,6 +39508,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #258 merged 2026-11-03 16:23 and the build never heard: the merge is recorded, CI on e697c3022d is next.",
+     "at": "2026-11-28T14:21:41.608Z"
     }
    ],
    "approvals": [],
@@ -50008,7 +50139,7 @@
    "title": "Fable rebuild: agent swarm (steps Opus built that were pinned to Fable)",
    "category": "Breakroom",
    "detail": "Fable suggested, Opus chosen rule: s1-s3, s11, s12, s15 of agent-swarm were pinned to Fable and built on Opus (branch claude/agent-swarm). The Fable build starts by reading and then replacing the Opus version.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -50016,7 +50147,7 @@
    "pr": "#247",
    "mergedAt": "2026-11-03T12:10:18Z",
    "createdAt": "2026-10-31T05:27:48.056Z",
-   "updatedAt": "2026-11-28T14:12:10.234Z",
+   "updatedAt": "2026-11-28T14:12:59.463Z",
    "builtAt": "2026-11-03T12:01:23.473Z",
    "notes": [
     {
@@ -50050,6 +50181,10 @@
     {
      "text": "Watchdog: merged and CI is green on e1ced4d7c4: landed.",
      "at": "2026-11-28T14:12:10.234Z"
+    },
+    {
+     "text": "Verified on main (check): 3 checks passed on e1ced4d7c4: npx -y tsx framework/spec/check-swarm.mts ; node apps/console-web/plugins/agent-swarm/test.mjs ; node framework/spec/check-model-policy.mjs. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:12:59.463Z"
     }
    ],
    "approvals": [
@@ -62739,7 +62874,7 @@
    "title": "Walkthrough: random design package for stack chapters 5-10 (recording-only look)",
    "category": "Plugin",
    "detail": "Brett Nov 2 2026 14:36 ET: for the 90-minute walkthrough, change the design pack to a random one for chapters 5-10 (cli, console, plugins, builds, guardrails, agents). Chosen: recording-only look; the recorder rewrites only its own browser copy of the hub appearance document, the shared look on axHub never changes.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -62747,7 +62882,7 @@
    "pr": "#240",
    "mergedAt": "2026-11-02T19:54:16Z",
    "createdAt": "2026-11-02T19:41:22.804Z",
-   "updatedAt": "2026-11-28T14:11:57.646Z",
+   "updatedAt": "2026-11-28T14:13:12.315Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -62777,6 +62912,10 @@
     {
      "text": "Watchdog: merged and CI is green on 4c8c0d524d: landed.",
      "at": "2026-11-28T14:11:57.646Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:13:12.315Z"
     }
    ],
    "approvals": [],

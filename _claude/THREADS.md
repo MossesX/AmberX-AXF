@@ -845,17 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `threads-after-129` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `design-package-thread` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `threads-amberx-keep` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `threads-amberx-shell` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `threads-carry-on` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `threads-cleanup` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `banner-apply-all-keys-recheck` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `amberx-router-name` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `threads-110-merged` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `threads-oauth-soft` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `approval-reasons` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `axhub-oauth-thread` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `project-thread-139zmj` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `project-thread-kxgzso` → landing, note (all) · builds-live
@@ -1245,6 +1234,17 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 14:12 UTC · `orch-live-sync` note (all) · watchdog
 - 2026-11-28 14:12 UTC · `notes-vault` note (all) · watchdog
 - 2026-11-28 14:12 UTC · `agent-swarm` → complete, note (all) · verify
+- 2026-11-28 14:13 UTC · `agent-swarm-fable-rebuild` → complete, note (all) · verify
+- 2026-11-28 14:13 UTC · `walkthrough-random-look` → complete, note (all) · verify
+- 2026-11-28 14:18 UTC · `fix-ci-pr945-profile-manager` added (0 steps) (all) · claude-overnight
+- 2026-11-28 14:18 UTC · `fix-ci-pr945-profile-manager` → splitting (all) · orchestrator
+- 2026-11-28 14:19 UTC · `fix-ci-pr945-profile-manager` → split, note (all) · orchestrator
+- 2026-11-28 14:21 UTC · `kill-patches-pilot` note (all) · watchdog
+- 2026-11-28 14:21 UTC · `headless-tabs` note (all) · watchdog
+- 2026-11-28 14:21 UTC · `whats-new-banner` note (all) · watchdog
+- 2026-11-28 14:21 UTC · `token-control` note (all) · watchdog
+- 2026-11-28 14:31 UTC · `theme-editor` note (all) · watchdog
+- 2026-11-28 14:31 UTC · `md-studio` → landed, note (all) · watchdog
 
 ## Token passes (log)
 

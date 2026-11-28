@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10495,
- "updatedAt": "2026-11-28T14:13:03.715Z",
+ "rev": 10496,
+ "updatedAt": "2026-11-28T14:31:47.686Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -52630,7 +52630,7 @@
    "title": "Fable rebuild: agent swarm (steps Opus built that were pinned to Fable)",
    "category": "Breakroom",
    "detail": "Fable suggested, Opus chosen rule: s1-s3, s11, s12, s15 of agent-swarm were pinned to Fable and built on Opus (branch claude/agent-swarm). The Fable build starts by reading and then replacing the Opus version.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -52638,7 +52638,7 @@
    "pr": "#247",
    "mergedAt": "2026-11-03T12:10:18Z",
    "createdAt": "2026-10-31T05:27:48.056Z",
-   "updatedAt": "2026-11-28T14:12:10.234Z",
+   "updatedAt": "2026-11-28T14:12:59.463Z",
    "builtAt": "2026-11-03T12:01:23.473Z",
    "notes": [
     {
@@ -52672,6 +52672,10 @@
     {
      "text": "Watchdog: merged and CI is green on e1ced4d7c4: landed.",
      "at": "2026-11-28T14:12:10.234Z"
+    },
+    {
+     "text": "Verified on main (check): 3 checks passed on e1ced4d7c4: npx -y tsx framework/spec/check-swarm.mts ; node apps/console-web/plugins/agent-swarm/test.mjs ; node framework/spec/check-model-policy.mjs. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:12:59.463Z"
     }
    ],
    "approvals": [
@@ -52702,9 +52706,9 @@
     "ci": "success",
     "ciAt": "2026-11-28T14:12:10.234Z",
     "ciRun": "commit@e1ced4d7c49ebd93c8211aff7ce5d03fec53bda4",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-28T14:12:59.463Z",
+    "verifyHow": "check",
+    "verifyLog": "3 checks passed on e1ced4d7c4: npx -y tsx framework/spec/check-swarm.mts ; node apps/console-web/plugins/agent-swarm/test.mjs ; node framework/spec/check-model-policy.mjs"
    },
    "shipped": {
     "id": "sm-agent-swarm-fable-rebuild",
@@ -52885,7 +52889,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 56,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -56443,7 +56447,7 @@
    "title": "Walkthrough: random design package for stack chapters 5-10 (recording-only look)",
    "category": "Plugin",
    "detail": "Brett Nov 2 2026 14:36 ET: for the 90-minute walkthrough, change the design pack to a random one for chapters 5-10 (cli, console, plugins, builds, guardrails, agents). Chosen: recording-only look; the recorder rewrites only its own browser copy of the hub appearance document, the shared look on axHub never changes.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -56451,7 +56455,7 @@
    "pr": "#240",
    "mergedAt": "2026-11-02T19:54:16Z",
    "createdAt": "2026-11-02T19:41:22.804Z",
-   "updatedAt": "2026-11-28T14:11:57.646Z",
+   "updatedAt": "2026-11-28T14:13:12.315Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -56481,6 +56485,10 @@
     {
      "text": "Watchdog: merged and CI is green on 4c8c0d524d: landed.",
      "at": "2026-11-28T14:11:57.646Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:13:12.315Z"
     }
    ],
    "approvals": [],
@@ -56504,9 +56512,9 @@
     "ci": "success",
     "ciAt": "2026-11-28T14:11:57.646Z",
     "ciRun": "commit@4c8c0d524d3f437c25a20463d5aefd32e4312987",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-28T14:13:12.315Z",
+    "verifyHow": "deploy",
+    "verifyLog": "No verify command: CI green on the merge commit is the verify."
    },
    "shipped": {
     "id": "sm-walkthrough-random-look",
@@ -56568,7 +56576,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 47,
+   "rev": 48,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -56778,7 +56786,7 @@
    "title": "MD Studio plugin: powerful Markdown browser/editor with docking tabs, reference chains, splits, 4 views, snippets, Claude-file wizards",
    "category": "Urgent",
    "detail": "Brett Nov 2 2026 21:30 ET: powerful MD file browser/editor. Opens multiple md files in a tab group with floating, dockable, resizable tabs. A column lists every md file in collapsible categories by scope: Project, Claude, Repo; an edit switch makes a file editable. If a file references other files the chain shows as branches; clicking a referenced name splits the viewing area (setting: vertical or horizontal). Right-click any file in the column: open in horizontal or vertical split. A split section can be undocked, floated, and dropped as a tab in any tab header or into a split (the split shows while hovering). Toolbar with 3 views plus a 4th IDE-style view, each changing how everything renders. Drag snippets into files; wizards that create Claude md files (CLAUDE.md, rules, persona, threads, skills...), categorized by what they do and by scope (project, Claude, repo). Builds on dock-engine.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -56787,7 +56795,7 @@
    "mergedAt": "2026-11-03T02:54:56Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:32:21.910Z",
-   "updatedAt": "2026-11-28T13:31:58.485Z",
+   "updatedAt": "2026-11-28T14:31:43.346Z",
    "builtAt": "2026-11-03T18:31:29.681Z",
    "notes": [
     {
@@ -56825,6 +56833,10 @@
     {
      "text": "Watchdog: PR #271 merged 2026-11-03 02:54 and the build never heard: the merge is recorded, CI on edacd296a9 is next.",
      "at": "2026-11-28T13:31:58.485Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on edacd296a9: landed.",
+     "at": "2026-11-28T14:31:43.346Z"
     }
    ],
    "approvals": [],
@@ -56845,9 +56857,9 @@
     "pr": 271,
     "sha": "edacd296a96ba31d6df69b512390eeaf03451e8d",
     "mergedAt": "2026-11-03T02:54:56Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-28T14:31:43.346Z",
+    "ciRun": "commit@edacd296a96ba31d6df69b512390eeaf03451e8d",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -57179,7 +57191,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 68,
+   "rev": 69,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -57229,7 +57241,7 @@
    "mergedAt": "2026-11-03T17:09:34.322Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:32:22.611Z",
-   "updatedAt": "2026-11-12T03:28:59Z",
+   "updatedAt": "2026-11-28T14:31:38.542Z",
    "builtAt": "2026-11-03T13:56:31.369Z",
    "notes": [
     {
@@ -57251,6 +57263,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #243 merged 2026-11-03 17:09 and the build never heard: the merge is recorded, CI on 6f20dd54f0 is next.",
+     "at": "2026-11-28T14:31:38.542Z"
     }
    ],
    "approvals": [],
@@ -57266,6 +57282,17 @@
     "verbatim": false,
     "from": "detail",
     "addenda": []
+   },
+   "landed": {
+    "pr": 243,
+    "sha": "6f20dd54f05beece87e3f998e63463427a847a40",
+    "mergedAt": "2026-11-03T17:09:34.322Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-theme-editor",
@@ -57389,11 +57416,11 @@
     "all"
    ],
    "order": {
-    "all": 239
+    "all": 236
    },
    "kind": "build",
    "planRef": "",
-   "rev": 48,
+   "rev": 51,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -57434,7 +57461,7 @@
    "mergedAt": "2026-11-03T17:03:30.545Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:40:26.204Z",
-   "updatedAt": "2026-11-12T03:29:01Z",
+   "updatedAt": "2026-11-28T14:21:53.212Z",
    "builtAt": "2026-11-03T13:56:31.369Z",
    "notes": [
     {
@@ -57456,6 +57483,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #250 merged 2026-11-03 17:03 and the build never heard: the merge is recorded, CI on 5169cec37d is next.",
+     "at": "2026-11-28T14:21:53.212Z"
     }
    ],
    "approvals": [],
@@ -57471,6 +57502,17 @@
     "verbatim": false,
     "from": "detail",
     "addenda": []
+   },
+   "landed": {
+    "pr": 250,
+    "sha": "5169cec37d08eef7942bceb0633423912f77be33",
+    "mergedAt": "2026-11-03T17:03:30.545Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-token-control",
@@ -57792,11 +57834,11 @@
     "all"
    ],
    "order": {
-    "all": 240
+    "all": 237
    },
    "kind": "build",
    "planRef": "",
-   "rev": 59,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -59064,7 +59106,7 @@
    "mergedAt": "2026-11-03T16:23:48.889Z",
    "priority": "P0",
    "createdAt": "2026-11-03T14:10:11.184Z",
-   "updatedAt": "2026-11-12T03:29:10Z",
+   "updatedAt": "2026-11-28T14:21:41.608Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -59094,6 +59136,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #258 merged 2026-11-03 16:23 and the build never heard: the merge is recorded, CI on e697c3022d is next.",
+     "at": "2026-11-28T14:21:41.608Z"
     }
    ],
    "approvals": [],
@@ -59109,6 +59155,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 258,
+    "sha": "e697c3022da8be3607e1f6eadcf457bb83fd8e16",
+    "mergedAt": "2026-11-03T16:23:48.889Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-kill-patches-pilot",
@@ -59298,11 +59355,11 @@
     "all"
    ],
    "order": {
-    "all": 252
+    "all": 249
    },
    "kind": "build",
    "planRef": "",
-   "rev": 62,
+   "rev": 65,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -59346,7 +59403,7 @@
    "mergedAt": "2026-11-03T16:29:45.837Z",
    "priority": "P0",
    "createdAt": "2026-11-03T13:56:02.712Z",
-   "updatedAt": "2026-11-12T03:29:12Z",
+   "updatedAt": "2026-11-28T14:21:45.743Z",
    "builtAt": "2026-11-03T14:44:38.397Z",
    "notes": [
     {
@@ -59364,6 +59421,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #259 merged 2026-11-03 16:29 and the build never heard: the merge is recorded, CI on a8186b836a is next.",
+     "at": "2026-11-28T14:21:45.743Z"
     }
    ],
    "approvals": [],
@@ -59379,6 +59440,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 259,
+    "sha": "a8186b836a776cd4b8bc4e8958e3e9c8b376ba8b",
+    "mergedAt": "2026-11-03T16:29:45.837Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-headless-tabs",
@@ -59546,11 +59618,11 @@
     "all"
    ],
    "order": {
-    "all": 249
+    "all": 246
    },
    "kind": "build",
    "planRef": "",
-   "rev": 55,
+   "rev": 58,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -59593,7 +59665,7 @@
    "mergedAt": "2026-11-03T16:41:30.054Z",
    "priority": "P0",
    "createdAt": "2026-11-03T14:04:58.611Z",
-   "updatedAt": "2026-11-12T03:29:13Z",
+   "updatedAt": "2026-11-28T14:21:49.583Z",
    "builtAt": "2026-11-03T14:53:33.448Z",
    "notes": [
     {
@@ -59611,6 +59683,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #260 merged 2026-11-03 16:41 and the build never heard: the merge is recorded, CI on 6ff111a175 is next.",
+     "at": "2026-11-28T14:21:49.583Z"
     }
    ],
    "approvals": [],
@@ -59626,6 +59702,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 260,
+    "sha": "6ff111a1753b8be3a34baa23dad8ae11051126fb",
+    "mergedAt": "2026-11-03T16:41:30.054Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-whats-new-banner",
@@ -59749,11 +59836,11 @@
     "all"
    ],
    "order": {
-    "all": 250
+    "all": 247
    },
    "kind": "build",
    "planRef": "",
-   "rev": 53,
+   "rev": 56,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -406143,6 +406230,250 @@
      "by": "orchestrator",
      "attempt": 2,
      "why": "1 step for 6 slots"
+    }
+   ]
+  },
+  {
+   "id": "fix-ci-pr945-profile-manager",
+   "title": "Fix CI on PR 945 (profile-manager)",
+   "category": "",
+   "detail": "PR 945 (profile-manager build) is red on head a8f2e2dbd: Build engine sweep (Node) and Web Dev Console (React/TS) + Python API. Fable: read the failing CI logs, fix the code on branch claude/profile-manager--s5 (lander/profile-manager) until CI is green, push, so the lander can merge it.",
+   "status": "split",
+   "hidden": false,
+   "source": "plan-studio-2",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-28T14:18:15.811Z",
+   "updatedAt": "2026-11-28T14:19:01.585Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Plan Studio 2.0 item: fix-ci-on-pr-945-profile-manager-n3nx (Fixes › Plugin removal: uninstall and wipe redundant plugins › Step 3 findings (Claude, read-only): Build Manager is already retired (the orchestrator says so; only a leftover folder, no plugin.json): just wipe leftovers. Merge queue: the orchestrator lists its service axf.merge-queue@2 as optional, and CI (android.yml) and auto-lander-shots.mjs mention it: mov › Fix CI on PR 945 (profile-manager)). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
+     "at": "2026-11-28T14:18:15.811Z"
+    },
+    {
+     "text": "Split by Fable into 3 steps (40 min). The triage gate assigns the models.",
+     "at": "2026-11-28T14:18:58.619Z",
+     "by": "orchestrator"
+    },
+    {
+     "text": "Clash: 2 steps of 3 touch files that B-2622 (Build profiles manager (browse, view, create, edit, switch, duplicate, merge, mo) has not landed yet (framework/cli/profiles.mjs, framework/cli/persist.mjs, apps/console-web/server/main.py). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 1 clean step now, defer 2 (defer).",
+     "at": "2026-11-28T14:18:58.619Z",
+     "by": "orchestrator"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx0hxe4g1l0yp1",
+     "title": "",
+     "text": "Fix the 'Build engine sweep (Node)' failures on PR 945 that live outside apps/console-web. Work from the PR head, not main: fetch origin and check out claude/profile-manager--s5 (the lander/profile-manager branch, head a8f2e2dbd). Read the failing job's log for that head (gh run view --log-failed, or the 'CI build errors' issue) and list each failing check. Reproduce them locally (AXF_DATA_DIR=off, CI's build profile env): axf.mjs validate --framework, tracker.mjs --check, check-build-steps, check-builds-store, check-json-data-writes, check-skin-coverage, check-model-policy, the fixture checks and any other sweep check the log names. Fix only causes in framework/** and root generated files: schemas and regenerated JSON Schemas, spec fixtures, control@1 registry order (append-only), baselines and ratchets (counts only go down), tracker.json, catalog/status. Do not edit anything under apps/console-web; if a sweep check points at a file there, leave it to the console step and say so in the commit message. Commit on the PR branch and push.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/",
+      "framework/spec/",
+      "framework/schemas/",
+      "framework/core/",
+      "framework/catalog/",
+      "tracker.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"failing check\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T14:18:58.619Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 6,
+       "areas": 6,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T14:18:58.624Z",
+     "updatedAt": "2026-11-28T14:18:58.624Z",
+     "statusAt": "2026-11-28T14:18:58.619Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T14:18:58.619Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx0hxe4g1mk963",
+     "title": "",
+     "text": "Fix the 'Web Dev Console (React/TS) + Python API' failures on PR 945, plus any Node sweep check that points at files under apps/console-web. Work from the PR head, not main: fetch origin and check out claude/profile-manager--s5 (the lander/profile-manager branch, head a8f2e2dbd). Read the failing job's log for that head (gh run view --log-failed, or the 'CI build errors' issue). Reproduce in apps/console-web: re-bake the framework into src/axf as CI does, then run typecheck, npm run build, the server's Python tests and the plugin test.py files, wrapping heavy commands in agent-slots.mjs heavy. Fix the causes in the profile-manager plugin and the console code and server it touches: TS errors, plugin.json and lifecycle markers, plugin-commands routes, console-control targets, help and glossary entries, theme and controls conformance (tokens only, framework controls), notify.json, Python routes and tests. Do not edit framework/** by hand; the re-bake of src/axf is the only framework-derived change allowed. Commit on the PR branch and push.",
+     "model": "Opus",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/profile-manager/",
+      "apps/console-web/src/",
+      "apps/console-web/server/",
+      "apps/console-web/scripts/"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Opus",
+      "rule": "designer",
+      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
+      "lane": "orchestrator",
+      "at": "2026-11-28T14:18:58.619Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 4,
+       "areas": 2,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T14:18:58.624Z",
+     "updatedAt": "2026-11-28T14:18:58.624Z",
+     "statusAt": "2026-11-28T14:18:58.619Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T14:18:58.619Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx0hxe4g1n6ant",
+     "title": "",
+     "text": "Tests and report. Fetch the latest head of claude/profile-manager--s5 and read PR 945's CI state for it (gh pr checks 945). Run the full Node sweep and the console build, typecheck and Python tests once locally as CI does, and record the results without changing any code. Write _claude/builds/reports/fix-ci-pr945-profile-manager.md: what was red on a8f2e2dbd (each failing check with its error), the root cause of each, what was changed and in which commit, checks before and after, and anything still red with the exact log lines. Commit only the report, and link the branch and PR to the build with builds-live.mjs link. Do not merge, update the PR from main or re-run CI to freshen it; the lander does that.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "10 min",
+     "files": [
+      "_claude/builds/reports/fix-ci-pr945-profile-manager.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"failing check\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T14:18:58.619Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 1,
+       "areas": 1,
+       "minutes": 10,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T14:18:58.624Z",
+     "updatedAt": "2026-11-28T14:18:58.624Z",
+     "statusAt": "2026-11-28T14:18:58.619Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T14:18:58.619Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 0
+   },
+   "kind": "build",
+   "planRef": "fix-ci-on-pr-945-profile-manager-n3nx",
+   "rev": 3,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": null,
+   "queue": null,
+   "defaultAt": "2026-11-28T14:19:01.699Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-28T14:19:01.585Z",
+   "statusBy": "orchestrator",
+   "attempt": 1,
+   "statusLog": [
+    {
+     "status": "pending",
+     "at": "2026-11-28T14:18:15.811Z",
+     "by": "claude-overnight",
+     "attempt": 1,
+     "why": "Send to orchestrator"
+    },
+    {
+     "status": "splitting",
+     "at": "2026-11-28T14:18:33.993Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "Fable is designing its steps"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-28T14:19:01.585Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "3 steps for 6 slots"
     }
    ]
   }
