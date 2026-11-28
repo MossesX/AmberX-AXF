@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10544,
- "updatedAt": "2026-11-28T22:27:11.800Z",
+ "rev": 10545,
+ "updatedAt": "2026-11-28T22:27:38.935Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -412352,7 +412352,7 @@
    "branch": "claude/pipeline-autofixer--s7",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T22:26:26.660Z",
+   "updatedAt": "2026-11-28T22:27:18.365Z",
    "builtAt": "",
    "notes": [
     {
@@ -415506,10 +415506,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 33,
+     "rev": 34,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T22:25:41.969Z",
-     "statusAt": "2026-11-28T22:25:41.883Z",
+     "updatedAt": "2026-11-28T22:27:18.474Z",
+     "statusAt": "2026-11-28T22:27:18.365Z",
      "statusBy": "orchestrator",
      "attempt": 3,
      "statusLog": [
@@ -415681,13 +415681,20 @@
        "by": "orchestrator",
        "attempt": 3,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T22:27:18.365Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-pipeline-autofixer--s7--earl on mossesx-max-"
       }
      ],
-     "status": "sending",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s7",
      "branch": "claude/pipeline-autofixer--s7",
-     "tmux": "axf-pipeline-autofixer--s7--gina",
+     "tmux": "axf-pipeline-autofixer--s7--earl",
      "tried": [
       "mossesx-max-"
      ]
@@ -417154,7 +417161,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 832,
+   "rev": 833,
    "deleted": false,
    "deletedAt": "",
    "pending": {
