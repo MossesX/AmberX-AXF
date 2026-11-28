@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10537,
- "updatedAt": "2026-11-28T21:43:48.581Z",
+ "rev": 10538,
+ "updatedAt": "2026-11-28T22:04:52.242Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -94643,11 +94643,11 @@
     "all"
    ],
    "order": {
-    "all": 557
+    "all": 558
    },
    "kind": "build",
    "planRef": "",
-   "rev": 56,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -97284,11 +97284,11 @@
     "all"
    ],
    "order": {
-    "all": 296
+    "all": 297
    },
    "kind": "build",
    "planRef": "shipped-features-r2",
-   "rev": 49,
+   "rev": 50,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -97791,11 +97791,11 @@
     "all"
    ],
    "order": {
-    "all": 180
+    "all": 181
    },
    "kind": "build",
    "planRef": "fable-review-shipped-features-build-hook-contrac",
-   "rev": 41,
+   "rev": 42,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -99391,11 +99391,11 @@
     "all"
    ],
    "order": {
-    "all": 188
+    "all": 189
    },
    "kind": "build",
    "planRef": "assistant-chat-mode",
-   "rev": 51,
+   "rev": 52,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -100530,11 +100530,11 @@
     "all"
    ],
    "order": {
-    "all": 535
+    "all": 536
    },
    "kind": "build",
    "planRef": "",
-   "rev": 43,
+   "rev": 44,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -101630,11 +101630,11 @@
     "all"
    ],
    "order": {
-    "all": 198
+    "all": 199
    },
    "kind": "build",
    "planRef": "console-approvals-in-place",
-   "rev": 66,
+   "rev": 67,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -114404,11 +114404,11 @@
     "all"
    ],
    "order": {
-    "all": 228
+    "all": 229
    },
    "kind": "build",
    "planRef": "",
-   "rev": 59,
+   "rev": 60,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -114887,11 +114887,11 @@
     "all"
    ],
    "order": {
-    "all": 232
+    "all": 233
    },
    "kind": "build",
    "planRef": "",
-   "rev": 46,
+   "rev": 47,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -118713,11 +118713,11 @@
     "all"
    ],
    "order": {
-    "all": 622
+    "all": 623
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -119962,11 +119962,11 @@
     "all"
    ],
    "order": {
-    "all": 626
+    "all": 627
    },
    "kind": "build",
    "planRef": "",
-   "rev": 92,
+   "rev": 93,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -120253,11 +120253,11 @@
     "all"
    ],
    "order": {
-    "all": 570
+    "all": 571
    },
    "kind": "build",
    "planRef": "",
-   "rev": 69,
+   "rev": 70,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -121980,11 +121980,11 @@
     "all"
    ],
    "order": {
-    "all": 558
+    "all": 559
    },
    "kind": "build",
    "planRef": "",
-   "rev": 45,
+   "rev": 46,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -122368,11 +122368,11 @@
     "all"
    ],
    "order": {
-    "all": 579
+    "all": 580
    },
    "kind": "build",
    "planRef": "",
-   "rev": 88,
+   "rev": 89,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -123187,11 +123187,11 @@
     "all"
    ],
    "order": {
-    "all": 583
+    "all": 584
    },
    "kind": "build",
    "planRef": "",
-   "rev": 96,
+   "rev": 97,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -123374,11 +123374,11 @@
     "all"
    ],
    "order": {
-    "all": 595
+    "all": 596
    },
    "kind": "build",
    "planRef": "",
-   "rev": 67,
+   "rev": 68,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -123987,11 +123987,11 @@
     "all"
    ],
    "order": {
-    "all": 613
+    "all": 614
    },
    "kind": "build",
    "planRef": "",
-   "rev": 64,
+   "rev": 65,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -125189,11 +125189,11 @@
     "all"
    ],
    "order": {
-    "all": 598
+    "all": 599
    },
    "kind": "build",
    "planRef": "",
-   "rev": 62,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -125695,11 +125695,11 @@
     "all"
    ],
    "order": {
-    "all": 597
+    "all": 598
    },
    "kind": "build",
    "planRef": "",
-   "rev": 66,
+   "rev": 67,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -125878,11 +125878,11 @@
     "all"
    ],
    "order": {
-    "all": 617
+    "all": 618
    },
    "kind": "build",
    "planRef": "",
-   "rev": 65,
+   "rev": 66,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -129482,11 +129482,11 @@
     "all"
    ],
    "order": {
-    "all": 611
+    "all": 612
    },
    "kind": "build",
    "planRef": "",
-   "rev": 90,
+   "rev": 91,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -131272,11 +131272,11 @@
     "all"
    ],
    "order": {
-    "all": 596
+    "all": 597
    },
    "kind": "build",
    "planRef": "",
-   "rev": 45,
+   "rev": 46,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -131659,11 +131659,11 @@
     "all"
    ],
    "order": {
-    "all": 619
+    "all": 620
    },
    "kind": "build",
    "planRef": "",
-   "rev": 59,
+   "rev": 60,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -131885,11 +131885,11 @@
     "all"
    ],
    "order": {
-    "all": 621
+    "all": 622
    },
    "kind": "build",
    "planRef": "",
-   "rev": 99,
+   "rev": 100,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -135469,11 +135469,11 @@
     "all"
    ],
    "order": {
-    "all": 623
+    "all": 624
    },
    "kind": "build",
    "planRef": "",
-   "rev": 132,
+   "rev": 133,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -135847,11 +135847,11 @@
     "all"
    ],
    "order": {
-    "all": 624
+    "all": 625
    },
    "kind": "build",
    "planRef": "",
-   "rev": 160,
+   "rev": 161,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136353,11 +136353,11 @@
     "all"
    ],
    "order": {
-    "all": 628
+    "all": 629
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136513,11 +136513,11 @@
     "all"
    ],
    "order": {
-    "all": 633
+    "all": 634
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136673,11 +136673,11 @@
     "all"
    ],
    "order": {
-    "all": 629
+    "all": 630
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136905,11 +136905,11 @@
     "all"
    ],
    "order": {
-    "all": 630
+    "all": 631
    },
    "kind": "build",
    "planRef": "",
-   "rev": 112,
+   "rev": 113,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -137173,11 +137173,11 @@
     "all"
    ],
    "order": {
-    "all": 631
+    "all": 632
    },
    "kind": "build",
    "planRef": "",
-   "rev": 117,
+   "rev": 118,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -137956,11 +137956,11 @@
     "all"
    ],
    "order": {
-    "all": 634
+    "all": 635
    },
    "kind": "build",
    "planRef": "",
-   "rev": 117,
+   "rev": 118,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -138460,11 +138460,11 @@
     "all"
    ],
    "order": {
-    "all": 636
+    "all": 637
    },
    "kind": "build",
    "planRef": "",
-   "rev": 106,
+   "rev": 107,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -138668,11 +138668,11 @@
     "all"
    ],
    "order": {
-    "all": 639
+    "all": 640
    },
    "kind": "build",
    "planRef": "",
-   "rev": 104,
+   "rev": 105,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -138876,11 +138876,11 @@
     "all"
    ],
    "order": {
-    "all": 643
+    "all": 644
    },
    "kind": "build",
    "planRef": "",
-   "rev": 104,
+   "rev": 105,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139100,11 +139100,11 @@
     "all"
    ],
    "order": {
-    "all": 641
+    "all": 642
    },
    "kind": "build",
    "planRef": "",
-   "rev": 109,
+   "rev": 110,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139401,11 +139401,11 @@
     "all"
    ],
    "order": {
-    "all": 645
+    "all": 646
    },
    "kind": "build",
    "planRef": "",
-   "rev": 149,
+   "rev": 150,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139614,11 +139614,11 @@
     "all"
    ],
    "order": {
-    "all": 646
+    "all": 647
    },
    "kind": "build",
    "planRef": "",
-   "rev": 105,
+   "rev": 106,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139785,11 +139785,11 @@
     "all"
    ],
    "order": {
-    "all": 647
+    "all": 648
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140023,11 +140023,11 @@
     "all"
    ],
    "order": {
-    "all": 648
+    "all": 649
    },
    "kind": "build",
    "planRef": "",
-   "rev": 108,
+   "rev": 109,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140183,11 +140183,11 @@
     "all"
    ],
    "order": {
-    "all": 650
+    "all": 651
    },
    "kind": "build",
    "planRef": "",
-   "rev": 88,
+   "rev": 89,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140347,11 +140347,11 @@
     "all"
    ],
    "order": {
-    "all": 653
+    "all": 654
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140507,11 +140507,11 @@
     "all"
    ],
    "order": {
-    "all": 655
+    "all": 656
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140966,11 +140966,11 @@
     "all"
    ],
    "order": {
-    "all": 657
+    "all": 658
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -141204,11 +141204,11 @@
     "all"
    ],
    "order": {
-    "all": 658
+    "all": 659
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -141554,11 +141554,11 @@
     "all"
    ],
    "order": {
-    "all": 660
+    "all": 661
    },
    "kind": "build",
    "planRef": "",
-   "rev": 87,
+   "rev": 88,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -141714,11 +141714,11 @@
     "all"
    ],
    "order": {
-    "all": 662
+    "all": 663
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -142112,11 +142112,11 @@
     "all"
    ],
    "order": {
-    "all": 664
+    "all": 665
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -143532,11 +143532,11 @@
     "all"
    ],
    "order": {
-    "all": 670
+    "all": 671
    },
    "kind": "build",
    "planRef": "",
-   "rev": 98,
+   "rev": 99,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -143692,11 +143692,11 @@
     "all"
    ],
    "order": {
-    "all": 675
+    "all": 676
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -143856,11 +143856,11 @@
     "all"
    ],
    "order": {
-    "all": 677
+    "all": 678
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -144020,11 +144020,11 @@
     "all"
    ],
    "order": {
-    "all": 679
+    "all": 680
    },
    "kind": "build",
    "planRef": "",
-   "rev": 92,
+   "rev": 93,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -144380,11 +144380,11 @@
     "all"
    ],
    "order": {
-    "all": 680
+    "all": 681
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -144544,11 +144544,11 @@
     "all"
    ],
    "order": {
-    "all": 683
+    "all": 684
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -145930,11 +145930,11 @@
     "all"
    ],
    "order": {
-    "all": 685
+    "all": 686
    },
    "kind": "build",
    "planRef": "",
-   "rev": 95,
+   "rev": 96,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -146086,11 +146086,11 @@
     "all"
    ],
    "order": {
-    "all": 686
+    "all": 687
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -146764,11 +146764,11 @@
     "all"
    ],
    "order": {
-    "all": 688
+    "all": 689
    },
    "kind": "build",
    "planRef": "",
-   "rev": 90,
+   "rev": 91,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -150622,11 +150622,11 @@
     "all"
    ],
    "order": {
-    "all": 693
+    "all": 694
    },
    "kind": "build",
    "planRef": "",
-   "rev": 137,
+   "rev": 138,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -151198,11 +151198,11 @@
     "all"
    ],
    "order": {
-    "all": 696
+    "all": 697
    },
    "kind": "build",
    "planRef": "",
-   "rev": 87,
+   "rev": 88,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152168,11 +152168,11 @@
     "all"
    ],
    "order": {
-    "all": 701
+    "all": 702
    },
    "kind": "build",
    "planRef": "",
-   "rev": 88,
+   "rev": 89,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152324,11 +152324,11 @@
     "all"
    ],
    "order": {
-    "all": 704
+    "all": 705
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152480,11 +152480,11 @@
     "all"
    ],
    "order": {
-    "all": 706
+    "all": 707
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152640,11 +152640,11 @@
     "all"
    ],
    "order": {
-    "all": 707
+    "all": 708
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152800,11 +152800,11 @@
     "all"
    ],
    "order": {
-    "all": 712
+    "all": 713
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152956,11 +152956,11 @@
     "all"
    ],
    "order": {
-    "all": 713
+    "all": 714
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -154371,11 +154371,11 @@
     "all"
    ],
    "order": {
-    "all": 715
+    "all": 716
    },
    "kind": "build",
    "planRef": "",
-   "rev": 132,
+   "rev": 133,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -155644,11 +155644,11 @@
     "all"
    ],
    "order": {
-    "all": 718
+    "all": 719
    },
    "kind": "build",
    "planRef": "",
-   "rev": 137,
+   "rev": 138,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -157548,11 +157548,11 @@
     "all"
    ],
    "order": {
-    "all": 726
+    "all": 727
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -157745,11 +157745,11 @@
     "all"
    ],
    "order": {
-    "all": 730
+    "all": 731
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -158139,11 +158139,11 @@
     "all"
    ],
    "order": {
-    "all": 732
+    "all": 733
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -158299,11 +158299,11 @@
     "all"
    ],
    "order": {
-    "all": 734
+    "all": 735
    },
    "kind": "build",
    "planRef": "",
-   "rev": 90,
+   "rev": 91,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -159405,11 +159405,11 @@
     "all"
    ],
    "order": {
-    "all": 739
+    "all": 740
    },
    "kind": "build",
    "planRef": "",
-   "rev": 107,
+   "rev": 108,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -159633,11 +159633,11 @@
     "all"
    ],
    "order": {
-    "all": 741
+    "all": 742
    },
    "kind": "build",
    "planRef": "",
-   "rev": 108,
+   "rev": 109,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -159865,11 +159865,11 @@
     "all"
    ],
    "order": {
-    "all": 744
+    "all": 745
    },
    "kind": "build",
    "planRef": "",
-   "rev": 104,
+   "rev": 105,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -160340,11 +160340,11 @@
     "all"
    ],
    "order": {
-    "all": 747
+    "all": 748
    },
    "kind": "build",
    "planRef": "",
-   "rev": 112,
+   "rev": 113,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -161498,11 +161498,11 @@
     "all"
    ],
    "order": {
-    "all": 756
+    "all": 757
    },
    "kind": "build",
    "planRef": "",
-   "rev": 109,
+   "rev": 110,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -163251,11 +163251,11 @@
     "all"
    ],
    "order": {
-    "all": 764
+    "all": 765
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -163457,11 +163457,11 @@
     "all"
    ],
    "order": {
-    "all": 767
+    "all": 768
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -163941,11 +163941,11 @@
     "all"
    ],
    "order": {
-    "all": 770
+    "all": 771
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -177625,11 +177625,11 @@
     "all"
    ],
    "order": {
-    "all": 795
+    "all": 796
    },
    "kind": "build",
    "planRef": "",
-   "rev": 73,
+   "rev": 74,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -181083,11 +181083,11 @@
     "all"
    ],
    "order": {
-    "all": 818
+    "all": 819
    },
    "kind": "build",
    "planRef": "",
-   "rev": 86,
+   "rev": 87,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -183833,11 +183833,11 @@
     "all"
    ],
    "order": {
-    "all": 826
+    "all": 827
    },
    "kind": "build",
    "planRef": "",
-   "rev": 102,
+   "rev": 103,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -185226,11 +185226,11 @@
     "all"
    ],
    "order": {
-    "all": 832
+    "all": 833
    },
    "kind": "build",
    "planRef": "",
-   "rev": 69,
+   "rev": 70,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -190897,11 +190897,11 @@
     "all"
    ],
    "order": {
-    "all": 846
+    "all": 847
    },
    "kind": "build",
    "planRef": "",
-   "rev": 67,
+   "rev": 68,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -201457,11 +201457,11 @@
     "all"
    ],
    "order": {
-    "all": 802
+    "all": 803
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -207635,11 +207635,11 @@
     "all"
    ],
    "order": {
-    "all": 850
+    "all": 851
    },
    "kind": "build",
    "planRef": "",
-   "rev": 70,
+   "rev": 71,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -208069,11 +208069,11 @@
     "all"
    ],
    "order": {
-    "all": 853
+    "all": 854
    },
    "kind": "build",
    "planRef": "",
-   "rev": 73,
+   "rev": 74,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -216851,11 +216851,11 @@
     "all"
    ],
    "order": {
-    "all": 938
+    "all": 939
    },
    "kind": "build",
    "planRef": "",
-   "rev": 141,
+   "rev": 142,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -218331,11 +218331,11 @@
     "all"
    ],
    "order": {
-    "all": 874
+    "all": 875
    },
    "kind": "build",
    "planRef": "",
-   "rev": 56,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -219513,11 +219513,11 @@
     "all"
    ],
    "order": {
-    "all": 939
+    "all": 940
    },
    "kind": "build",
    "planRef": "",
-   "rev": 143,
+   "rev": 144,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -220862,11 +220862,11 @@
     "all"
    ],
    "order": {
-    "all": 857
+    "all": 858
    },
    "kind": "build",
    "planRef": "",
-   "rev": 32,
+   "rev": 33,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -221175,11 +221175,11 @@
     "all"
    ],
    "order": {
-    "all": 942
+    "all": 943
    },
    "kind": "build",
    "planRef": "",
-   "rev": 143,
+   "rev": 144,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -234119,11 +234119,11 @@
     "all"
    ],
    "order": {
-    "all": 948
+    "all": 949
    },
    "kind": "build",
    "planRef": "",
-   "rev": 113,
+   "rev": 114,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -239452,11 +239452,11 @@
     "all"
    ],
    "order": {
-    "all": 912
+    "all": 913
    },
    "kind": "build",
    "planRef": "",
-   "rev": 60,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -239820,11 +239820,11 @@
     "all"
    ],
    "order": {
-    "all": 914
+    "all": 915
    },
    "kind": "build",
    "planRef": "",
-   "rev": 63,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -260943,11 +260943,11 @@
     "all"
    ],
    "order": {
-    "all": 946
+    "all": 947
    },
    "kind": "build",
    "planRef": "",
-   "rev": 36,
+   "rev": 37,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -261513,11 +261513,11 @@
     "all"
    ],
    "order": {
-    "all": 945
+    "all": 946
    },
    "kind": "build",
    "planRef": "",
-   "rev": 41,
+   "rev": 42,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -263756,11 +263756,11 @@
     "all"
    ],
    "order": {
-    "all": 950
+    "all": 951
    },
    "kind": "build",
    "planRef": "",
-   "rev": 46,
+   "rev": 47,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -265689,11 +265689,11 @@
     "all"
    ],
    "order": {
-    "all": 944
+    "all": 945
    },
    "kind": "build",
    "planRef": "",
-   "rev": 40,
+   "rev": 41,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -271039,11 +271039,11 @@
     "all"
    ],
    "order": {
-    "all": 954
+    "all": 955
    },
    "kind": "build",
    "planRef": "",
-   "rev": 149,
+   "rev": 150,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -274380,11 +274380,11 @@
     "all"
    ],
    "order": {
-    "all": 957
+    "all": 958
    },
    "kind": "build",
    "planRef": "",
-   "rev": 125,
+   "rev": 126,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -275071,11 +275071,11 @@
     "all"
    ],
    "order": {
-    "all": 958
+    "all": 959
    },
    "kind": "build",
    "planRef": "",
-   "rev": 136,
+   "rev": 137,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -276477,11 +276477,11 @@
     "all"
    ],
    "order": {
-    "all": 959
+    "all": 960
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -277091,11 +277091,11 @@
     "all"
    ],
    "order": {
-    "all": 960
+    "all": 961
    },
    "kind": "build",
    "planRef": "",
-   "rev": 136,
+   "rev": 137,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -278759,11 +278759,11 @@
     "all"
    ],
    "order": {
-    "all": 962
+    "all": 963
    },
    "kind": "build",
    "planRef": "",
-   "rev": 137,
+   "rev": 138,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -281754,11 +281754,11 @@
     "all"
    ],
    "order": {
-    "all": 963
+    "all": 964
    },
    "kind": "build",
    "planRef": "",
-   "rev": 157,
+   "rev": 158,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -282381,11 +282381,11 @@
     "all"
    ],
    "order": {
-    "all": 964
+    "all": 965
    },
    "kind": "build",
    "planRef": "",
-   "rev": 135,
+   "rev": 136,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -283133,11 +283133,11 @@
     "all"
    ],
    "order": {
-    "all": 965
+    "all": 966
    },
    "kind": "build",
    "planRef": "",
-   "rev": 136,
+   "rev": 137,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -287650,11 +287650,11 @@
     "all"
    ],
    "order": {
-    "all": 966
+    "all": 967
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -288402,11 +288402,11 @@
     "all"
    ],
    "order": {
-    "all": 968
+    "all": 969
    },
    "kind": "build",
    "planRef": "",
-   "rev": 127,
+   "rev": 128,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -289065,11 +289065,11 @@
     "all"
    ],
    "order": {
-    "all": 969
+    "all": 970
    },
    "kind": "build",
    "planRef": "",
-   "rev": 125,
+   "rev": 126,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -289756,11 +289756,11 @@
     "all"
    ],
    "order": {
-    "all": 970
+    "all": 971
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -290362,11 +290362,11 @@
     "all"
    ],
    "order": {
-    "all": 971
+    "all": 972
    },
    "kind": "build",
    "planRef": "",
-   "rev": 127,
+   "rev": 128,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -290614,11 +290614,11 @@
     "all"
    ],
    "order": {
-    "all": 972
+    "all": 973
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -291182,11 +291182,11 @@
     "all"
    ],
    "order": {
-    "all": 973
+    "all": 974
    },
    "kind": "build",
    "planRef": "",
-   "rev": 127,
+   "rev": 128,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -291924,11 +291924,11 @@
     "all"
    ],
    "order": {
-    "all": 975
+    "all": 976
    },
    "kind": "build",
    "planRef": "",
-   "rev": 130,
+   "rev": 131,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -292743,11 +292743,11 @@
     "all"
    ],
    "order": {
-    "all": 976
+    "all": 977
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -294461,11 +294461,11 @@
     "all"
    ],
    "order": {
-    "all": 977
+    "all": 978
    },
    "kind": "build",
    "planRef": "",
-   "rev": 124,
+   "rev": 125,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -294751,11 +294751,11 @@
     "all"
    ],
    "order": {
-    "all": 978
+    "all": 979
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -295594,11 +295594,11 @@
     "all"
    ],
    "order": {
-    "all": 979
+    "all": 980
    },
    "kind": "build",
    "planRef": "",
-   "rev": 155,
+   "rev": 156,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -297460,11 +297460,11 @@
     "all"
    ],
    "order": {
-    "all": 980
+    "all": 981
    },
    "kind": "build",
    "planRef": "",
-   "rev": 125,
+   "rev": 126,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -298031,11 +298031,11 @@
     "all"
    ],
    "order": {
-    "all": 981
+    "all": 982
    },
    "kind": "build",
    "planRef": "",
-   "rev": 124,
+   "rev": 125,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -304040,11 +304040,11 @@
     "all"
    ],
    "order": {
-    "all": 983
+    "all": 984
    },
    "kind": "build",
    "planRef": "",
-   "rev": 124,
+   "rev": 125,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -304792,11 +304792,11 @@
     "all"
    ],
    "order": {
-    "all": 985
+    "all": 986
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -305115,11 +305115,11 @@
     "all"
    ],
    "order": {
-    "all": 984
+    "all": 985
    },
    "kind": "build",
    "planRef": "",
-   "rev": 127,
+   "rev": 128,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -305438,11 +305438,11 @@
     "all"
    ],
    "order": {
-    "all": 986
+    "all": 987
    },
    "kind": "build",
    "planRef": "",
-   "rev": 127,
+   "rev": 128,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -305760,11 +305760,11 @@
     "all"
    ],
    "order": {
-    "all": 987
+    "all": 988
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -306083,11 +306083,11 @@
     "all"
    ],
    "order": {
-    "all": 988
+    "all": 989
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -307470,11 +307470,11 @@
     "all"
    ],
    "order": {
-    "all": 989
+    "all": 990
    },
    "kind": "build",
    "planRef": "",
-   "rev": 102,
+   "rev": 103,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -307850,11 +307850,11 @@
     "all"
    ],
    "order": {
-    "all": 991
+    "all": 992
    },
    "kind": "build",
    "planRef": "",
-   "rev": 91,
+   "rev": 92,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -308763,11 +308763,11 @@
     "all"
    ],
    "order": {
-    "all": 992
+    "all": 993
    },
    "kind": "build",
    "planRef": "",
-   "rev": 127,
+   "rev": 128,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -315762,11 +315762,11 @@
     "all"
    ],
    "order": {
-    "all": 994
+    "all": 995
    },
    "kind": "build",
    "planRef": "",
-   "rev": 132,
+   "rev": 133,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -316299,11 +316299,11 @@
     "all"
    ],
    "order": {
-    "all": 995
+    "all": 996
    },
    "kind": "build",
    "planRef": "",
-   "rev": 125,
+   "rev": 126,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -337160,11 +337160,11 @@
     "all"
    ],
    "order": {
-    "all": 996
+    "all": 997
    },
    "kind": "build",
    "planRef": "",
-   "rev": 124,
+   "rev": 125,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -337798,11 +337798,11 @@
     "all"
    ],
    "order": {
-    "all": 997
+    "all": 998
    },
    "kind": "build",
    "planRef": "",
-   "rev": 131,
+   "rev": 132,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -338990,11 +338990,11 @@
     "all"
    ],
    "order": {
-    "all": 998
+    "all": 999
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -339478,11 +339478,11 @@
     "all"
    ],
    "order": {
-    "all": 999
+    "all": 1000
    },
    "kind": "build",
    "planRef": "",
-   "rev": 121,
+   "rev": 122,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -339997,11 +339997,11 @@
     "all"
    ],
    "order": {
-    "all": 1000
+    "all": 1001
    },
    "kind": "build",
    "planRef": "",
-   "rev": 116,
+   "rev": 117,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -340611,11 +340611,11 @@
     "all"
    ],
    "order": {
-    "all": 1002
+    "all": 1003
    },
    "kind": "build",
    "planRef": "",
-   "rev": 108,
+   "rev": 109,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -341144,11 +341144,11 @@
     "all"
    ],
    "order": {
-    "all": 1005
+    "all": 1006
    },
    "kind": "build",
    "planRef": "",
-   "rev": 107,
+   "rev": 108,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -341694,11 +341694,11 @@
     "all"
    ],
    "order": {
-    "all": 1006
+    "all": 1007
    },
    "kind": "build",
    "planRef": "",
-   "rev": 107,
+   "rev": 108,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -342269,11 +342269,11 @@
     "all"
    ],
    "order": {
-    "all": 1007
+    "all": 1008
    },
    "kind": "build",
    "planRef": "",
-   "rev": 111,
+   "rev": 112,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -345066,11 +345066,11 @@
     "all"
    ],
    "order": {
-    "all": 1008
+    "all": 1009
    },
    "kind": "build",
    "planRef": "",
-   "rev": 107,
+   "rev": 108,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -345950,11 +345950,11 @@
     "all"
    ],
    "order": {
-    "all": 1009
+    "all": 1010
    },
    "kind": "build",
    "planRef": "",
-   "rev": 106,
+   "rev": 107,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -347393,11 +347393,11 @@
     "all"
    ],
    "order": {
-    "all": 1010
+    "all": 1011
    },
    "kind": "build",
    "planRef": "",
-   "rev": 107,
+   "rev": 108,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -350041,11 +350041,11 @@
     "all"
    ],
    "order": {
-    "all": 1011
+    "all": 1012
    },
    "kind": "build",
    "planRef": "",
-   "rev": 103,
+   "rev": 104,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -351691,11 +351691,11 @@
     "all"
    ],
    "order": {
-    "all": 1013
+    "all": 1014
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -351949,11 +351949,11 @@
     "all"
    ],
    "order": {
-    "all": 1014
+    "all": 1015
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -352281,11 +352281,11 @@
     "all"
    ],
    "order": {
-    "all": 1016
+    "all": 1017
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -352598,11 +352598,11 @@
     "all"
    ],
    "order": {
-    "all": 1021
+    "all": 1022
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -353541,11 +353541,11 @@
     "all"
    ],
    "order": {
-    "all": 1031
+    "all": 1032
    },
    "kind": "build",
    "planRef": "",
-   "rev": 99,
+   "rev": 100,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -353969,11 +353969,11 @@
     "all"
    ],
    "order": {
-    "all": 1032
+    "all": 1033
    },
    "kind": "build",
    "planRef": "",
-   "rev": 99,
+   "rev": 100,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -354422,11 +354422,11 @@
     "all"
    ],
    "order": {
-    "all": 1033
+    "all": 1034
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -366479,11 +366479,11 @@
     "all"
    ],
    "order": {
-    "all": 90
+    "all": 91
    },
    "kind": "build",
    "planRef": "",
-   "rev": 69,
+   "rev": 70,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -369818,11 +369818,11 @@
     "all"
    ],
    "order": {
-    "all": 80
+    "all": 81
    },
    "kind": "build",
    "planRef": "",
-   "rev": 67,
+   "rev": 68,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -402880,11 +402880,11 @@
     "all"
    ],
    "order": {
-    "all": 1048
+    "all": 1049
    },
    "kind": "build",
    "planRef": "",
-   "rev": 11,
+   "rev": 12,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -403018,11 +403018,11 @@
     "all"
    ],
    "order": {
-    "all": 1036
+    "all": 1037
    },
    "kind": "build",
    "planRef": "",
-   "rev": 17,
+   "rev": 18,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -405885,11 +405885,11 @@
     "all"
    ],
    "order": {
-    "all": 1051
+    "all": 1052
    },
    "kind": "build",
    "planRef": "",
-   "rev": 13,
+   "rev": 14,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -406216,11 +406216,11 @@
     "all"
    ],
    "order": {
-    "all": 1052
+    "all": 1053
    },
    "kind": "build",
    "planRef": "",
-   "rev": 13,
+   "rev": 14,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -406785,11 +406785,11 @@
     "all"
    ],
    "order": {
-    "all": 1053
+    "all": 1054
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -407182,11 +407182,11 @@
     "all"
    ],
    "order": {
-    "all": 1054
+    "all": 1055
    },
    "kind": "build",
    "planRef": "",
-   "rev": 12,
+   "rev": 13,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -408144,7 +408144,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T21:43:13.919Z",
+   "updatedAt": "2026-11-28T22:04:29.784Z",
    "builtAt": "",
    "notes": [
     {
@@ -409218,6 +409218,54 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $0.46",
      "at": "2026-11-28T21:43:13.919Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s4--rhonda, shared account login)",
+     "at": "2026-11-28T21:46:58.159Z"
+    },
+    {
+     "text": "Watchdog: step s3 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-28T21:47:01.296Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s4--rhonda: brief only · start 11.5K tokens ($0.00) · cost $0.21 · 4 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:48:34.654Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.21",
+     "at": "2026-11-28T21:48:46.864Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s3--joey, shared account login)",
+     "at": "2026-11-28T21:50:13.171Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s3--joey: brief only · start 11.4K tokens ($0.00) · cost $0.22 · 6 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:53:03.451Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.22",
+     "at": "2026-11-28T21:53:13.973Z"
+    },
+    {
+     "text": "Watchdog: step s4 failed at building, attempt 2: tmux session axf-ci-skip-gate--s4--rhonda is gone while the step was building.",
+     "at": "2026-11-28T21:53:01.855Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T21:59:02.070Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s4--lenny, shared account login)",
+     "at": "2026-11-28T21:59:46.800Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s4--lenny: brief only · start 11.5K tokens ($0.05) · cost $2.33 · 23 turns · 6 tools, MCP none",
+     "at": "2026-11-28T22:02:13.656Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 3 runs, $6.14",
+     "at": "2026-11-28T22:02:26.294Z"
     }
    ],
    "approvals": [],
@@ -409228,8 +409276,8 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "ci-skip-gate--s3",
-    "brief": "# CI skip gate: when a build may land without CI: step s3\n\nBuild ci-skip-gate (Pipeline 2.0), step s3 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s3 (already cut from main) · branch claude/ci-skip-gate--s3.\n\n## Your step\nAdd the Postgres tables for this build to axf-data (no-json-data@1): in services/axf-data/tables.py add a RecordTable `ci_skips` (one row per skip decision, keyed by id) and a DocTable `main_hold` (the single main-hold@1 state document), both under a new registry namespace `ci-skip`. Register the namespace and its paths (`ci-skip/skips`, `ci-skip/main-hold`) in framework/schemas/data-store-paths.json and add the two lines to framework/spec/DATA-INVENTORY.md. Add or extend the axf-data table test in services/axf-data for the two tables. Commit.\n\nFiles: services/axf-data/tables.py, services/axf-data/, framework/schemas/data-store-paths.json, framework/spec/DATA-INVENTORY.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "Landin' Lenny",
+    "brief": "# CI skip gate: when a build may land without CI: step s5\n\nBuild ci-skip-gate (Pipeline 2.0), step s5 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s5 (already cut from main) · branch claude/ci-skip-gate--s5.\n\n## Your step\nWrite the main-hold driver CLI, framework/cli/main-hold.mjs (new file, header comment describing it). It imports the pure engine `framework/core/main-hold.mjs` (built by a parallel step: exports afterSkip, onMainCi, wantsFixForward, onFixStarted, blocksBuilding, blocksLanding, needsRepull, markRepulled, isFixForward) and reads and writes state only through framework/core/data-files.mjs at namespace path `ci-skip/main-hold`. Commands: `status` (JSON and plain), `skip <build> --pr <n> --sha <sha>` (start the hold after a skipped landing), `tick` (read main's latest CI conclusion from GitHub with a token from framework/cli/github-token.mjs, apply onMainCi, and when main is red after a skip launch ONE fix-forward session on Fable through deploy/claude-headless.sh with a brief that names the red run, the skipped PR and 'fix forward, do not revert', taking an agent slot, 3 attempts at most), `blocks building|landing [--build <id>]` (exit 0 = free, 4 = held, reason printed), `repull-needed <build>` and `repulled <build>`. Also export these as functions for the lander and dispatcher to import. Add framework/spec/check-main-hold-cli.mjs running it with a fake GitHub reader and AXF_DATA_DIR=off. Commit.\n\nFiles: framework/cli/main-hold.mjs, framework/spec/check-main-hold-cli.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -409261,13 +409309,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T21:42:31.474Z",
+     "at": "2026-11-28T22:01:25.506Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s3--sully",
+     "session": "axf-ci-skip-gate--s4--lenny",
      "phase": ""
     }
    },
@@ -409879,12 +409927,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 35,
+     "rev": 41,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T21:36:24.017Z",
-     "statusAt": "2026-11-28T21:35:48.568Z",
+     "updatedAt": "2026-11-28T21:57:52.324Z",
+     "statusAt": "2026-11-28T21:57:52.257Z",
      "statusBy": "orchestrator",
-     "attempt": 4,
+     "attempt": 5,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -410096,13 +410145,48 @@
        "by": "orchestrator",
        "attempt": 4,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:45:48.565Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "session exit 1"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T21:47:01.296Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "retry forward at building, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T21:49:00.400Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:49:59.136Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "axf-ci-skip-gate--s3--joey on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:57:52.257Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "session exit 1"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s3",
      "branch": "claude/ci-skip-gate--s3",
-     "tmux": "axf-ci-skip-gate--s3--sully",
+     "tmux": "axf-ci-skip-gate--s3--joey",
      "tried": [
       "mossesx-max-"
      ]
@@ -410127,8 +410211,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T22:01:10.089Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -410146,12 +410230,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 28,
+     "rev": 35,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T21:36:47.048Z",
-     "statusAt": "2026-11-28T21:35:02.813Z",
-     "statusBy": "watchdog",
-     "attempt": 2,
+     "updatedAt": "2026-11-28T22:01:10.550Z",
+     "statusAt": "2026-11-28T21:59:35.960Z",
+     "statusBy": "orchestrator",
+     "attempt": 4,
      "statusLog": [
       {
        "status": "pending",
@@ -410321,13 +410405,55 @@
        "by": "watchdog",
        "attempt": 2,
        "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T21:45:00.826Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:46:43.586Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-ci-skip-gate--s4--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:53:01.855Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "tmux session axf-ci-skip-gate--s4--rhonda is gone while the step was building"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:58:32.098Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:58:51.289Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "launch on mossesx-max-: refused: ci-skip-gate--s4 already has a live session: lock launching (heartbeat 2026-11-28T21:58:45.282Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:59:35.960Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "axf-ci-skip-gate--s4--lenny on mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "building",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s4",
      "branch": "claude/ci-skip-gate--s4",
-     "tmux": "axf-ci-skip-gate--s4--gina",
+     "tmux": "axf-ci-skip-gate--s4--lenny",
      "tried": [
       "mossesx-max-"
      ]
@@ -410369,11 +410495,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 25,
+     "rev": 27,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T21:43:31.282Z",
-     "statusAt": "2026-11-28T21:41:01.880Z",
-     "statusBy": "watchdog",
+     "updatedAt": "2026-11-28T22:04:29.856Z",
+     "statusAt": "2026-11-28T22:04:29.784Z",
+     "statusBy": "orchestrator",
      "attempt": 2,
      "statusLog": [
       {
@@ -410537,13 +410663,27 @@
        "by": "watchdog",
        "attempt": 2,
        "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T22:02:46.157Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T22:04:29.784Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-ci-skip-gate--s5--lenny on mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "building",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s5",
      "branch": "claude/ci-skip-gate--s5",
-     "tmux": "axf-ci-skip-gate--s5--sully"
+     "tmux": "axf-ci-skip-gate--s5--lenny"
     },
     {
      "id": "s6",
@@ -411873,12 +412013,12 @@
     "all"
    ],
    "order": {
-    "all": 5
+    "all": 6
    },
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 587,
+   "rev": 621,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -411984,10 +412124,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "claude/pipeline-autofixer--s2",
+   "branch": "claude/pipeline-autofixer--s6",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T21:41:01.880Z",
+   "updatedAt": "2026-11-28T22:04:04.889Z",
    "builtAt": "",
    "notes": [
     {
@@ -413209,6 +413349,46 @@
     {
      "text": "Watchdog: step s4 failed at building, attempt 4: tmux session axf-pipeline-autofixer--s4--earl is gone while the step was building.",
      "at": "2026-11-28T21:41:01.880Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T21:47:01.296Z"
+    },
+    {
+     "text": "Watchdog: step s4 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-28T21:47:01.296Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s4--paulie, shared account login)",
+     "at": "2026-11-28T21:52:23.198Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T21:53:01.855Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s4--paulie: brief only · start 10.9K tokens ($0.03) · cost $2.56 · 33 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:55:22.367Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 3 runs, $5.84",
+     "at": "2026-11-28T21:55:34.445Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T21:59:02.070Z"
+    },
+    {
+     "text": "Watchdog: step s4 failed at building, attempt 5: tmux session axf-pipeline-autofixer--s4--paulie is gone while the step was building.",
+     "at": "2026-11-28T21:59:02.070Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s6--earl, shared account login)",
+     "at": "2026-11-28T22:02:13.802Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s7--gina, shared account login)",
+     "at": "2026-11-28T22:02:46.461Z"
     }
    ],
    "approvals": [
@@ -413246,8 +413426,8 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "pipeline-autofixer--s4",
-    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s4\n\nBuild pipeline-autofixer (Pipeline 2.0), step s4 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s4 (already cut from main) · branch claude/pipeline-autofixer--s4.\n\n## Your step\nState CLI the headless session uses to record everything: apps/console-web/plugins/pipeline-autofixer/autofixer.mjs (only this file). Commands: run start|heartbeat|state <s>|stop; task get|set --doing … --next …|done \"…\"|reread (stamps lastTaskReadAt and prints the task memory; exit code 4 from `task due` when 20 minutes passed or the run is stuck); activity open --kind action|check|test|fix|ci|merge|restart --title … (prints id) | activity log <id> --cmd … --output … --error … --file … --pr N --ci <run> | activity close <id> --state pass|fail|skipped [--cost usd]; missing add --what … --kind token|key|tool --why … (logs it and sends ONE notification through axf.notify@1 type autofix.missing; nothing else ever notifies Brett); totals; status --json. All reads and writes go through framework/core/data-files.mjs into namespace plugins/pipeline-autofixer (tables autofix_runs, autofix_task, autofix_activities, autofix_missing); never a JSON file write. Keep record shapes exactly: activity {id, runId, kind, title, state, startedAt, endedAt, durationMs, costUsd, details{commands[],output,errors[],files[],prs[],ciRuns[]}}. Header comment describes the tool. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/autofixer.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "pipeline-autofixer--s8",
+    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s8\n\nBuild pipeline-autofixer (Pipeline 2.0), step s8 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s8 (already cut from main) · branch claude/pipeline-autofixer--s8.\n\n## Your step\nThe session's standing brief: apps/console-web/plugins/pipeline-autofixer/brief.md (only this file), starting with the `## Brett said (verbatim)` block from this build's origin (node framework/cli/build-origin.mjs get pipeline-autofixer). Plain rules for the headless session: goal = the pipeline works end to end; loop = `probes.mjs run` -> pick the top failing item -> `autofixer.mjs activity open` -> fix it in `fix-cycle.mjs begin/land/verify` (change, pull main, CI once, land, test) -> close the activity pass/fail -> next; a fix that fails twice is parked in task next[] and revisited after the others; main is never left broken (revert path); never ask Brett anything, never wait for 'fix it', never stop while a probe fails; re-read the task memory with `autofixer.mjs task reread` every 20 minutes and whenever stuck, and update doing/done/next after every activity; heartbeat every few minutes; only when something truly can't be obtained (a token, a key, a third-party tool) call `autofixer.mjs missing add` once and carry on with everything else; one agent, no sub-agents; Opus unless a step is pinned to Fable; heavy commands through `agent-slots.mjs heavy --`; when every probe passes run the full pipeline test (`e2e/full-pipeline-test.mjs`) and repeat the loop until it passes, then set the run state to passed. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/brief.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -413279,13 +413459,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T21:38:50.151Z",
+     "at": "2026-11-28T21:54:49.484Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-pipeline-autofixer--s4--earl",
+     "session": "axf-pipeline-autofixer--s4--paulie",
      "phase": ""
     }
    },
@@ -414135,12 +414315,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 68,
+     "rev": 73,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T21:41:09.892Z",
-     "statusAt": "2026-11-28T21:41:01.880Z",
+     "updatedAt": "2026-11-28T21:59:11.540Z",
+     "statusAt": "2026-11-28T21:59:02.070Z",
      "statusBy": "watchdog",
-     "attempt": 4,
+     "attempt": 5,
      "failedFrom": "building",
      "statusLog": [
       {
@@ -414502,13 +414682,41 @@
        "by": "watchdog",
        "attempt": 4,
        "why": "tmux session axf-pipeline-autofixer--s4--earl is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T21:47:01.296Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "retry forward at building, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T21:50:53.899Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:52:09.081Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "axf-pipeline-autofixer--s4--paulie on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:59:02.070Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "tmux session axf-pipeline-autofixer--s4--paulie is gone while the step was building"
       }
      ],
      "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s4",
      "branch": "claude/pipeline-autofixer--s4",
-     "tmux": "axf-pipeline-autofixer--s4--earl",
+     "tmux": "axf-pipeline-autofixer--s4--paulie",
      "tried": [
       "mossesx-max-"
      ]
@@ -414674,8 +414882,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T22:03:39.115Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -414694,11 +414902,11 @@
        "priorFailures": 2
       }
      },
-     "rev": 34,
+     "rev": 37,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:57:31.198Z",
-     "statusAt": "2026-11-28T20:52:01.210Z",
-     "statusBy": "watchdog",
+     "updatedAt": "2026-11-28T22:03:39.528Z",
+     "statusAt": "2026-11-28T22:01:52.260Z",
+     "statusBy": "orchestrator",
      "attempt": 2,
      "statusLog": [
       {
@@ -414848,13 +415056,27 @@
        "by": "watchdog",
        "attempt": 2,
        "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T22:00:24.628Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T22:01:52.260Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-pipeline-autofixer--s6--earl on mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "building",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s6",
      "branch": "claude/pipeline-autofixer--s6",
-     "tmux": "axf-pipeline-autofixer--s6--lenny"
+     "tmux": "axf-pipeline-autofixer--s6--earl"
     },
     {
      "id": "s7",
@@ -414892,11 +415114,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 26,
+     "rev": 28,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T21:01:50.257Z",
-     "statusAt": "2026-11-28T21:00:01.862Z",
-     "statusBy": "watchdog",
+     "updatedAt": "2026-11-28T22:02:30.289Z",
+     "statusAt": "2026-11-28T22:02:30.182Z",
+     "statusBy": "orchestrator",
      "attempt": 2,
      "statusLog": [
       {
@@ -415032,10 +415254,24 @@
        "by": "watchdog",
        "attempt": 2,
        "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T22:00:52.785Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T22:02:30.182Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-pipeline-autofixer--s7--gina on mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "building",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s7",
      "branch": "claude/pipeline-autofixer--s7",
      "tmux": "axf-pipeline-autofixer--s7--gina",
@@ -415078,11 +415314,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 24,
+     "rev": 25,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:36:15.022Z",
-     "statusAt": "2026-11-28T20:36:14.967Z",
-     "statusBy": "console",
+     "updatedAt": "2026-11-28T22:03:14.863Z",
+     "statusAt": "2026-11-28T22:03:14.788Z",
+     "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
       {
@@ -415204,9 +415440,16 @@
        "attempt": 1,
        "why": "Retry by console: Steps were falsely failed by the pipeline-lock jam; DB cleaned, retry",
        "reset": true
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T22:03:14.788Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
+     "status": "sending",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s8",
      "branch": "claude/pipeline-autofixer--s8",
@@ -416472,12 +416715,12 @@
     "all"
    ],
    "order": {
-    "all": 4
+    "all": 5
    },
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 763,
+   "rev": 789,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -416589,7 +416832,7 @@
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T21:42:18.878Z",
+   "updatedAt": "2026-11-28T22:04:04.940Z",
    "builtAt": "",
    "notes": [
     {
@@ -416775,6 +417018,50 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $0.60",
      "at": "2026-11-28T21:42:18.878Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-step-exit-lock-jam--s3--lenny, shared account login)",
+     "at": "2026-11-28T21:45:48.244Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T21:47:01.296Z"
+    },
+    {
+     "text": "Headless run axf-fix-step-exit-lock-jam--s3--lenny: brief only · start 11.3K tokens ($0.00) · cost $0.44 · 9 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:51:40.042Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.44",
+     "at": "2026-11-28T21:51:54.580Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T21:53:01.855Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-step-exit-lock-jam--s4--sully, shared account login)",
+     "at": "2026-11-28T21:54:27.101Z"
+    },
+    {
+     "text": "Headless run axf-fix-step-exit-lock-jam--s4--sully: brief only · start 11.3K tokens ($0.05) · cost $0.23 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:55:59.651Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.23",
+     "at": "2026-11-28T21:56:08.395Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T21:59:02.070Z"
+    },
+    {
+     "text": "Watchdog: step s3 failed at building, attempt 5: tmux session axf-fix-step-exit-lock-jam--s3--lenny is gone while the step was building.",
+     "at": "2026-11-28T21:59:02.070Z"
+    },
+    {
+     "text": "Watchdog: step s4 failed at building, attempt 2: tmux session axf-fix-step-exit-lock-jam--s4--sully is gone while the step was building.",
+     "at": "2026-11-28T21:59:02.070Z"
     }
    ],
    "approvals": [
@@ -416794,8 +417081,8 @@
     "source": "",
     "session": "",
     "link": "",
-    "by": "fix-step-exit-lock-jam--s4",
-    "brief": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s4\n\nBuild fix-step-exit-lock-jam (Pipeline 2.0), step s4 of 5. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-step-exit-lock-jam--s4 (already cut from main) · branch claude/fix-step-exit-lock-jam--s4.\n\n## Your step\nAdd a new standalone script overrun-check.mjs next to pipeline.mjs; create new files only and do not edit pipeline.mjs. It reads the build store read-only, the same way pipeline.mjs does (see _claude/builds/ and data-call.mjs for the access pattern), and takes no pipeline lock. It finds every running step that the splitter sized at 30 minutes or less, that has now run more than 45 minutes, and whose session log is still active (log mtime within the last 5 minutes). For each one it sets a flag on the build through the existing data-call.mjs path, something like `overrun: {step, sizedMinutes, runningMinutes, flaggedAt}`, once per step so it is idempotent with no repeat alerts. It never marks the step failed and never kills it. Export the pure selection function, taking steps and the current time and returning the overrunning steps, so it can be unit tested. Add overrun-check.test.mjs with node:test cases: sized 30 running 46 with an active log is flagged; sized 31 is not; a stale log is not; an already flagged step is not flagged again. Commit.\n\nFiles: overrun-check.mjs, overrun-check.test.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBuild orchestrator fix. On the VPS every step exit runs flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit and holds the lock 2+ minutes while it makes many data-call.mjs calls to axf-data and docker-exec curl calls to the console. 6-10 exits queue behind each other; waits past 900 s exit 1, so steps that finished and pushed are recorded as failed and relaunched (pipeline-autofixer s10 redone 5x then gave up). The full dispatcher tick (flock -w 120) loses the race and has not completed since 12:52 PM ET Nov 28, so finished builds never move to landing. Fix: (1) step exit only records the result inside the lock (one small store write); everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests) runs after the lock is released or async. (2) A lock-wait timeout must never mark a done step failed: retry the record, and treat a pushed commit plus a clean session exit as done. (3) The main tick must get the lock fairly (no starvation by exits). (4) Test: 10 concurrent exits all record within 60 s. (5) Flag on the build any step the splitter sized at 30 min or less that runs past 45 min with an active log.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "Earl the Ear",
+    "brief": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s4\n\nBuild fix-step-exit-lock-jam (Pipeline 2.0), step s4 of 5. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-step-exit-lock-jam--s4 (already cut from main) · branch claude/fix-step-exit-lock-jam--s4.\n\n## Your step\nAdd a new standalone script overrun-check.mjs next to pipeline.mjs; create new files only and do not edit pipeline.mjs. It reads the build store read-only, the same way pipeline.mjs does (see _claude/builds/ and data-call.mjs for the access pattern), and takes no pipeline lock. It finds every running step that the splitter sized at 30 minutes or less, that has now run more than 45 minutes, and whose session log is still active (log mtime within the last 5 minutes). For each one it sets a flag on the build through the existing data-call.mjs path, something like `overrun: {step, sizedMinutes, runningMinutes, flaggedAt}`, once per step so it is idempotent with no repeat alerts. It never marks the step failed and never kills it. Export the pure selection function, taking steps and the current time and returning the overrunning steps, so it can be unit tested. Add overrun-check.test.mjs with node:test cases: sized 30 running 46 with an active log is flagged; sized 31 is not; a stale log is not; an already flagged step is not flagged again. Commit.\n\nFiles: overrun-check.mjs, overrun-check.test.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBuild orchestrator fix. On the VPS every step exit runs flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit and holds the lock 2+ minutes while it makes many data-call.mjs calls to axf-data and docker-exec curl calls to the console. 6-10 exits queue behind each other; waits past 900 s exit 1, so steps that finished and pushed are recorded as failed and relaunched (pipeline-autofixer s10 redone 5x then gave up). The full dispatcher tick (flock -w 120) loses the race and has not completed since 12:52 PM ET Nov 28, so finished builds never move to landing. Fix: (1) step exit only records the result inside the lock (one small store write); everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests) runs after the lock is released or async. (2) A lock-wait timeout must never mark a done step failed: retry the record, and treat a pushed commit plus a clean session exit as done. (3) The main tick must get the lock fairly (no starvation by exits). (4) Test: 10 concurrent exits all record within 60 s. (5) Flag on the build any step the splitter sized at 30 min or less that runs past 45 min with an active log.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "",
     "addenda": []
@@ -416827,13 +417114,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T21:41:08.297Z",
+     "at": "2026-11-28T21:55:15.515Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-fix-step-exit-lock-jam--s4--lenny",
+     "session": "axf-fix-step-exit-lock-jam--s4--sully",
      "phase": ""
     }
    },
@@ -417173,12 +417460,13 @@
        "priorFailures": 1
       }
      },
-     "rev": 21,
+     "rev": 24,
      "createdAt": "2026-11-28T20:43:28.220Z",
-     "updatedAt": "2026-11-28T21:43:31.282Z",
-     "statusAt": "2026-11-28T21:41:01.880Z",
+     "updatedAt": "2026-11-28T21:59:11.540Z",
+     "statusAt": "2026-11-28T21:59:02.070Z",
      "statusBy": "watchdog",
      "attempt": 5,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -417284,20 +417572,44 @@
        "by": "watchdog",
        "attempt": 5,
        "why": "retry forward at building, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T21:44:11.490Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:45:32.592Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "axf-fix-step-exit-lock-jam--s3--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:59:02.070Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "tmux session axf-fix-step-exit-lock-jam--s3--lenny is gone while the step was building"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "failed",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/fix-step-exit-lock-jam--s3",
      "branch": "claude/fix-step-exit-lock-jam--s3",
-     "tmux": "axf-fix-step-exit-lock-jam--s3--earl"
+     "tmux": "axf-fix-step-exit-lock-jam--s3--lenny",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s4",
      "uid": "st-mx0vnuql1oy6jd",
      "title": "",
      "text": "Add a new standalone script overrun-check.mjs next to pipeline.mjs; create new files only and do not edit pipeline.mjs. It reads the build store read-only, the same way pipeline.mjs does (see _claude/builds/ and data-call.mjs for the access pattern), and takes no pipeline lock. It finds every running step that the splitter sized at 30 minutes or less, that has now run more than 45 minutes, and whose session log is still active (log mtime within the last 5 minutes). For each one it sets a flag on the build through the existing data-call.mjs path, something like `overrun: {step, sizedMinutes, runningMinutes, flaggedAt}`, once per step so it is idempotent with no repeat alerts. It never marks the step failed and never kills it. Export the pure selection function, taking steps and the current time and returning the overrunning steps, so it can be unit tested. Add overrun-check.test.mjs with node:test cases: sized 30 running 46 with an active log is flagged; sized 31 is not; a stale log is not; an already flagged step is not flagged again. Commit.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "1",
      "group": "",
@@ -417310,15 +417622,16 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": true,
-     "doneAt": "2026-11-28T21:40:52.043Z",
+     "done": false,
+     "doneAt": "",
      "note": "",
      "triage": {
-      "model": "Opus",
-      "rule": "designer",
-      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
+      "model": "Fable",
+      "rule": "second-try",
+      "why": "Second try: 1 failed try (limit 1)",
       "lane": "emergency",
-      "at": "2026-11-28T20:55:26.491Z",
+      "at": "2026-11-28T21:52:56.441Z",
+      "from": "Opus",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
@@ -417326,15 +417639,15 @@
        "areas": 2,
        "minutes": 12,
        "dependents": 0,
-       "priorFailures": 0
+       "priorFailures": 1
       }
      },
-     "rev": 9,
+     "rev": 14,
      "createdAt": "2026-11-28T20:43:28.221Z",
-     "updatedAt": "2026-11-28T21:40:52.632Z",
-     "statusAt": "2026-11-28T21:38:21.520Z",
+     "updatedAt": "2026-11-28T22:03:15.379Z",
+     "statusAt": "2026-11-28T22:03:15.306Z",
      "statusBy": "orchestrator",
-     "attempt": 1,
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -417370,13 +417683,44 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "axf-fix-step-exit-lock-jam--s4--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:46:56.328Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:53:02.892Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:59:02.070Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "tmux session axf-fix-step-exit-lock-jam--s4--sully is gone while the step was building"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T22:03:15.306Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
       }
      ],
      "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/fix-step-exit-lock-jam--s4",
      "branch": "claude/fix-step-exit-lock-jam--s4",
-     "tmux": "axf-fix-step-exit-lock-jam--s4--lenny"
+     "tmux": "axf-fix-step-exit-lock-jam--s4--sully",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s5",
@@ -417453,11 +417797,11 @@
     "all"
    ],
    "order": {
-    "all": 3
+    "all": 4
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 123,
+   "rev": 145,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -417539,10 +417883,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "lander/plugin-removal-check",
+   "branch": "claude/plugin-removal-check--s1",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T21:39:29.643Z",
+   "updatedAt": "2026-11-28T21:58:04.237Z",
    "builtAt": "",
    "notes": [
     {
@@ -417612,6 +417956,30 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s1--gina, shared account login)",
      "at": "2026-11-28T21:39:24.005Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s1--gina: brief only · start 12.5K tokens ($0.06) · cost $2.55 · 20 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:46:05.320Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.55",
+     "at": "2026-11-28T21:46:14.605Z"
+    },
+    {
+     "text": "Watchdog: step s1 failed at building, attempt 2: tmux session axf-plugin-removal-check--s1--gina is gone while the step was building.",
+     "at": "2026-11-28T21:53:01.855Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s1--earl, shared account login)",
+     "at": "2026-11-28T21:56:22.691Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s1--earl: brief only · start 12.5K tokens ($0.06) · cost $0.33 · 4 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:57:50.516Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.33",
+     "at": "2026-11-28T21:58:04.237Z"
     }
    ],
    "approvals": [],
@@ -417627,6 +417995,43 @@
     "verbatim": false,
     "from": "",
     "addenda": []
+   },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": null,
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-28T21:57:23.127Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "mossesx-max-",
+     "session": "axf-plugin-removal-check--s1--earl",
+     "phase": ""
+    }
    },
    "emergency": {
     "at": "2026-11-28T20:43:52.824Z",
@@ -417650,8 +418055,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T21:57:09.271Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -417668,12 +418073,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 11,
+     "rev": 16,
      "createdAt": "2026-11-28T20:45:14.891Z",
-     "updatedAt": "2026-11-28T21:39:12.432Z",
-     "statusAt": "2026-11-28T21:39:12.324Z",
+     "updatedAt": "2026-11-28T21:57:09.728Z",
+     "statusAt": "2026-11-28T21:55:04.237Z",
      "statusBy": "orchestrator",
-     "attempt": 2,
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -417730,13 +418135,30 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "axf-plugin-removal-check--s1--gina on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T21:53:01.855Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "tmux session axf-plugin-removal-check--s1--gina is gone while the step was building"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:55:04.237Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
       }
      ],
      "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s1",
      "branch": "claude/plugin-removal-check--s1",
-     "tmux": "axf-plugin-removal-check--s1--gina"
+     "tmux": "axf-plugin-removal-check--s1--earl",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s2",
@@ -418423,11 +418845,11 @@
     "all"
    ],
    "order": {
-    "all": 2
+    "all": 3
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 60,
+   "rev": 75,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -418535,13 +418957,11 @@
     },
     {
      "text": "Split by Fable into 8 steps (110 min). The triage gate assigns the models.",
-     "at": "2026-11-28T21:42:39.860Z",
-     "by": "orchestrator"
+     "at": "2026-11-28T21:42:39.860Z"
     },
     {
      "text": "Clash: 1 step of 8 touches files that B-3397 (One store: plans and builds in one table, build store profiles, fresh store) has not landed yet (_claude/builds/reports/lander-fallback.md). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 7 clean steps now, defer 1 (defer).",
-     "at": "2026-11-28T21:42:39.860Z",
-     "by": "orchestrator"
+     "at": "2026-11-28T21:42:39.860Z"
     }
    ],
    "approvals": [],
@@ -418977,11 +419397,11 @@
     "all"
    ],
    "order": {
-    "all": 1
+    "all": 2
    },
    "kind": "build",
    "planRef": "lander-fallback-combine-step-bra-smyu",
-   "rev": 5,
+   "rev": 7,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -419016,6 +419436,125 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "8 steps for 6 slots"
+    }
+   ]
+  },
+  {
+   "id": "fix-red-main-ci",
+   "title": "Fix red main: Android framework + console CI",
+   "category": "",
+   "detail": "Brett, Nov 28 2026 (voice): main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.",
+   "status": "split",
+   "hidden": false,
+   "source": "plan-studio-2",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-28T21:50:43.762Z",
+   "updatedAt": "2026-11-28T21:57:40.307Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Plan Studio 2.0 item: fix-red-main-android-framework-c-xxmz (Fixes › Fix red main: Android framework + console CI). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
+     "at": "2026-11-28T21:50:43.762Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx0yb4661l6xci",
+     "title": "",
+     "text": "Run 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs (one-store landed via fallback without CI). (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"engine\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:57:32.761Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:52:02.264Z",
+     "updatedAt": "2026-11-28T21:52:02.672Z",
+     "statusAt": "2026-11-28T21:57:32.761Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:57:32.761Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 1
+   },
+   "kind": "build",
+   "planRef": "fix-red-main-android-framework-c-xxmz",
+   "rev": 5,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": null,
+   "queue": null,
+   "defaultAt": "2026-11-28T21:52:02.264Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-28T21:57:40.307Z",
+   "statusBy": "orchestrator",
+   "attempt": 1,
+   "statusLog": [
+    {
+     "status": "pending",
+     "at": "2026-11-28T21:50:43.762Z",
+     "by": "claude",
+     "attempt": 1,
+     "why": "Send to orchestrator"
+    },
+    {
+     "status": "splitting",
+     "at": "2026-11-28T21:57:23.451Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "the orchestrator is splitting it"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-28T21:57:40.307Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "1 step for 6 slots"
     }
    ]
   }
