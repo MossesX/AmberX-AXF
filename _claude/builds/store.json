@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10504,
- "updatedAt": "2026-11-28T18:30:29.639Z",
+ "rev": 10505,
+ "updatedAt": "2026-11-28T18:31:10.474Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -407932,7 +407932,7 @@
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T18:30:21.326Z",
+   "updatedAt": "2026-11-28T18:30:53.033Z",
    "builtAt": "",
    "notes": [
     {
@@ -408138,6 +408138,10 @@
     {
      "text": "Worker accounts: mossesx-max-: 2 runs, $8.76",
      "at": "2026-11-28T18:30:21.326Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s3--lenny: brief only · start 11.4K tokens ($0.05) · cost $4.53 · 31 turns · 6 tools, MCP none",
+     "at": "2026-11-28T18:30:53.033Z"
     }
    ],
    "approvals": [],
@@ -408181,13 +408185,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T18:29:49.494Z",
+     "at": "2026-11-28T18:30:09.764Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s3--lenny",
+     "session": "axf-ci-skip-gate--s4--gina",
      "phase": ""
     }
    },
@@ -409527,7 +409531,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 151,
+   "rev": 153,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
