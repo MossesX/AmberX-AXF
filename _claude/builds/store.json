@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10493,
- "updatedAt": "2026-11-28T14:12:23.107Z",
+ "rev": 10494,
+ "updatedAt": "2026-11-28T14:12:40.347Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -57842,7 +57842,7 @@
    "mergedAt": "2026-11-03T15:19:36Z",
    "priority": "P0",
    "createdAt": "2026-11-03T13:39:29.176Z",
-   "updatedAt": "2026-11-12T03:29:04Z",
+   "updatedAt": "2026-11-28T14:12:19.372Z",
    "builtAt": "2026-11-03T14:01:20.821Z",
    "notes": [
     {
@@ -57860,6 +57860,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #255 merged 2026-11-03 15:19 and the build never heard: the merge is recorded, CI on f68b76d491 is next.",
+     "at": "2026-11-28T14:12:19.372Z"
     }
    ],
    "approvals": [],
@@ -57897,6 +57901,17 @@
       "verbatim": true
      }
     ]
+   },
+   "landed": {
+    "pr": 255,
+    "sha": "f68b76d49113ba7f69253fd5f909245a0635f43e",
+    "mergedAt": "2026-11-03T15:19:36Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-orch-live-sync",
@@ -58067,11 +58082,11 @@
     "all"
    ],
    "order": {
-    "all": 248
+    "all": 245
    },
    "kind": "build",
    "planRef": "",
-   "rev": 54,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -58810,7 +58825,7 @@
    "mergedAt": "2026-11-03T16:07:18.707Z",
    "priority": "P0",
    "createdAt": "2026-11-03T14:09:24.568Z",
-   "updatedAt": "2026-11-12T03:29:08Z",
+   "updatedAt": "2026-11-28T14:12:25.511Z",
    "builtAt": "2026-11-03T14:10:56.767Z",
    "notes": [
     {
@@ -58824,6 +58839,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #256 merged 2026-11-03 16:07 and the build never heard: the merge is recorded, CI on 5a6311a39b is next.",
+     "at": "2026-11-28T14:12:25.511Z"
     }
    ],
    "approvals": [],
@@ -58839,6 +58858,17 @@
     "verbatim": false,
     "from": "detail",
     "addenda": []
+   },
+   "landed": {
+    "pr": 256,
+    "sha": "5a6311a39b04371b6d94c37e2fe6e5e825c15dae",
+    "mergedAt": "2026-11-03T16:07:18.707Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-notes-vault",
@@ -58984,11 +59014,11 @@
     "all"
    ],
    "order": {
-    "all": 251
+    "all": 248
    },
    "kind": "build",
    "planRef": "",
-   "rev": 54,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": {
