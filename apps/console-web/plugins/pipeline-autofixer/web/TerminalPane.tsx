@@ -46,14 +46,14 @@ function fromRgb(r: number, g: number, b: number): AnsiColour {
   if (hi - lo < 40) return hi > 128 ? 'white' : 'black';
   const t = (hi + lo) / 2;
   const bit = (v: number) => (v >= t ? 1 : 0);
-  return ANSI_NAMES[bit(r) | (bit(g) << 1) | (bit(b) << 2)];
+  return ANSI_NAMES[bit(r) | (bit(g) << 1) | (bit(b) << 2)] ?? 'white';
 }
 
 function applySgr(style: Style, params: string): Style {
   const p = params === '' ? [0] : params.split(';').map((x) => (x === '' ? 0 : Number(x)));
   let s: Style = { ...style };
   for (let i = 0; i < p.length; i++) {
-    const c = p[i];
+    const c = p[i] ?? 0;
     if (c === 0) s = {};
     else if (c === 1) s.bold = true;
     else if (c === 2) s.dim = true;
@@ -70,7 +70,7 @@ function applySgr(style: Style, params: string): Style {
     else if (c === 49) s.bg = undefined;
     else if (c === 38 || c === 48) {
       let col: AnsiColour | undefined;
-      if (p[i + 1] === 5) { col = from256(p[i + 2]); i += 2; }
+      if (p[i + 1] === 5) { col = from256(p[i + 2] ?? -1); i += 2; }
       else if (p[i + 1] === 2) { col = fromRgb(p[i + 2] ?? 0, p[i + 3] ?? 0, p[i + 4] ?? 0); i += 4; }
       if (c === 38) s.fg = col; else s.bg = col;
     }
@@ -101,7 +101,7 @@ class AnsiParser {
       out(src.slice(last, m.index));
       last = re.lastIndex;
       const tok = m[0];
-      if (m[3] === 'm' && !m[2]) this.style = applySgr(this.style, m[1]);
+      if (m[3] === 'm' && !m[2]) this.style = applySgr(this.style, m[1] ?? '');
       else if (tok === '\n' || tok === '\r\n') { newline(); col = 0; }
       else if (tok === '\r') { erase(); col = 0; }
       else if (tok === '\t') out(' '.repeat(TAB - (col % TAB)));
@@ -186,7 +186,7 @@ function rowsOf(l: Line, wrap: boolean, cols: number) { return wrap && cols > 0 
 /** First line whose start row is > row, minus one (offsets is ascending). */
 function lineAtRow(offsets: number[], row: number) {
   let lo = 0, hi = offsets.length - 1;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (offsets[mid] <= row) lo = mid; else hi = mid - 1; }
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if ((offsets[mid] ?? Infinity) <= row) lo = mid; else hi = mid - 1; }
   return lo;
 }
 
@@ -213,7 +213,7 @@ function renderSegs(segs: Seg[], hits: Hit[], currentHit: Hit | undefined): Reac
     let i = 0;
     while (i < seg.text.length) {
       const abs = pos + i;
-      while (h < hits.length && hits[h].end <= abs) h++;
+      while (h < hits.length && hits[h]!.end <= abs) h++;
       const hit = hits[h];
       const inHit = !!hit && hit.start <= abs;
       const stop = Math.min(seg.text.length, (inHit ? hit.end : hit ? hit.start : Infinity) - pos);
@@ -378,7 +378,7 @@ export function TerminalPane({ runId }: { runId: string }) {
     let offs: number[]; let from: number;
     if (reuse) { offs = L.offsets; from = L.count - 1; offs.length = from + 1; } // the last line may have grown
     else { offs = [0]; from = 0; }
-    for (let i = from; i < lines.length; i++) offs[i + 1] = offs[i] + rowsOf(lines[i], wrap, metrics.cols);
+    for (let i = from; i < lines.length; i++) offs[i + 1] = offs[i]! + rowsOf(lines[i]!, wrap, metrics.cols);
     layout.current = { offsets: offs, wrap, cols: metrics.cols, count: lines.length, dropped: store.dropped };
     return offs;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -397,7 +397,7 @@ export function TerminalPane({ runId }: { runId: string }) {
     const from = reuse ? C.count - 1 : 0;
     const out: Hit[] = reuse ? C.hits.filter((h) => h.line < from) : [];
     for (let i = from; i < lines.length && out.length < MAX_HITS; i++) {
-      const t = lines[i].plain.toLowerCase();
+      const t = lines[i]!.plain.toLowerCase();
       for (let j = t.indexOf(q); j >= 0 && out.length < MAX_HITS; j = t.indexOf(q, j + q.length)) out.push({ line: i, start: j, end: j + q.length });
     }
     hitCache.current = { q, dropped: store.dropped, count: lines.length, hits: out };
@@ -424,7 +424,7 @@ export function TerminalPane({ runId }: { runId: string }) {
     if (!hits.length) return;
     const n = (Math.min(hitIndex, hits.length - 1) + dir + hits.length) % hits.length;
     setHitIndex(n); setFollow(false);
-    const h = hits[n];
+    const h = hits[n]!;
     const extra = wrap && metrics.cols ? Math.floor(h.start / metrics.cols) : 0;
     scrollToRow((offsets[h.line] ?? 0) + extra);
   }, [hits, hitIndex, wrap, metrics.cols, offsets, scrollToRow]);
@@ -472,14 +472,14 @@ export function TerminalPane({ runId }: { runId: string }) {
   const rows: ReactNode[] = [];
   if (metrics.lineH) {
     let h = 0;
-    while (h < hits.length && hits[h].line < firstLine) h++;
-    for (let i = firstLine; i < lines.length && offsets[i] < lastRow; i++) {
-      const l = lines[i];
+    while (h < hits.length && hits[h]!.line < firstLine) h++;
+    for (let i = firstLine; i < lines.length && offsets[i]! < lastRow; i++) {
+      const l = lines[i]!;
       const lineHits: Hit[] = [];
-      while (h < hits.length && hits[h].line === i) lineHits.push(hits[h++]);
+      while (h < hits.length && hits[h]!.line === i) lineHits.push(hits[h++]!);
       rows.push(
         <div key={i + store.dropped} role="listitem" className={`axp-term__row axp-term__row--${l.stream}${lineHits.length ? ' has-hit' : ''}`}
-          style={{ transform: `translateY(${offsets[i] * lineH}px)` }} title={fmtTime(l.at)}>
+          style={{ transform: `translateY(${offsets[i]! * lineH}px)` }} title={fmtTime(l.at)}>
           <span className="axp-term__gutter" aria-label={l.stream === 'in' ? 'input' : 'output'}>{l.stream === 'in' ? '›' : ''}</span>
           <span className="axp-term__text">{l.plain ? renderSegs(l.segs, lineHits, current) : '​'}</span>
         </div>,
