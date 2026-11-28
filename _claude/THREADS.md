@@ -845,11 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 01:06 UTC · `claude-emergency-access` note (all) · watchdog
-- 2026-11-28 01:06 UTC · `emergency-remove-every-leftover-js` note (all) · watchdog
-- 2026-11-28 01:06 UTC · `emergency-check-can-these-plugins-` note (all) · watchdog
-- 2026-11-28 01:06 UTC · `emergency-rip-out-the-7-mb-status-` note (all) · watchdog
-- 2026-11-28 01:43 UTC · `claude-emergency-access` → archived (all) · claude-voice
 - 2026-11-28 01:47 UTC · `emergency-one-true-source-json` added (0 steps) (all) · claude-voice
 - 2026-11-28 01:52 UTC · `merge-profiles-one` → archived (all) · claude-overnight
 - 2026-11-28 01:55 UTC · `gizmo-voice` → archived (all) · claude-overnight
@@ -1245,6 +1240,11 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 18:29 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 18:30 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 18:30 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:31 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:31 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:31 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:31 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:31 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 

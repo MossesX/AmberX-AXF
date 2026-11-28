@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10505,
- "updatedAt": "2026-11-28T18:31:10.474Z",
+ "rev": 10506,
+ "updatedAt": "2026-11-28T18:31:53.431Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -407932,7 +407932,7 @@
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T18:30:53.033Z",
+   "updatedAt": "2026-11-28T18:31:39.067Z",
    "builtAt": "",
    "notes": [
     {
@@ -408142,6 +408142,18 @@
     {
      "text": "Headless run axf-ci-skip-gate--s3--lenny: brief only · start 11.4K tokens ($0.05) · cost $4.53 · 31 turns · 6 tools, MCP none",
      "at": "2026-11-28T18:30:53.033Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s4--gina: brief only · start 11.5K tokens ($0.05) · cost $0.23 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-28T18:31:10.795Z"
+    },
+    {
+     "text": "Watchdog: step s1 failed at building, attempt 4: tmux session axf-ci-skip-gate--s1--gina is gone while the step was building.",
+     "at": "2026-11-28T18:31:01.932Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.23",
+     "at": "2026-11-28T18:31:39.067Z"
     }
    ],
    "approvals": [],
@@ -408239,12 +408251,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 16,
+     "rev": 17,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T18:27:44.236Z",
-     "statusAt": "2026-11-28T18:27:09.894Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T18:31:30.920Z",
+     "statusAt": "2026-11-28T18:31:01.932Z",
+     "statusBy": "watchdog",
      "attempt": 4,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -408336,9 +408349,16 @@
        "by": "orchestrator",
        "attempt": 4,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T18:31:01.932Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "tmux session axf-ci-skip-gate--s1--gina is gone while the step was building"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s1",
      "branch": "claude/ci-skip-gate--s1",
@@ -409531,7 +409551,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 153,
+   "rev": 156,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -409616,7 +409636,7 @@
    "branch": "claude/pipeline-autofixer--s2",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T18:29:02.031Z",
+   "updatedAt": "2026-11-28T18:31:30.695Z",
    "builtAt": "",
    "notes": [
     {
@@ -409753,8 +409773,15 @@
     },
     {
      "text": "Watchdog: step s1 retried at ready, attempt 3 on hulu0241.",
-     "at": "2026-11-28T18:29:02.031Z",
-     "by": "watchdog"
+     "at": "2026-11-28T18:29:02.031Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s4--paulie: brief only · start 10.9K tokens ($0.03) · cost $1.32 · 18 turns · 6 tools, MCP none",
+     "at": "2026-11-28T18:31:10.292Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $1.32",
+     "at": "2026-11-28T18:31:30.695Z"
     }
    ],
    "approvals": [],
@@ -409798,13 +409825,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T18:25:30.738Z",
+     "at": "2026-11-28T18:30:27.457Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-pipeline-autofixer--s1--gina",
+     "session": "axf-pipeline-autofixer--s4--paulie",
      "phase": ""
     }
    },
@@ -411118,7 +411145,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 103,
+   "rev": 107,
    "deleted": false,
    "deletedAt": "",
    "pending": {
