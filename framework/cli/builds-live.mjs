@@ -80,8 +80,14 @@ export const LIVE_HEAD = '## Live build log';
 const LIVE_NOTE = '<!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->';
 const LIVE_KEEP = 400;
 const ATTEMPTS = 6;
+/**
+ * The base profile's orchestrator export. Not tracked in git any more (12 MB, rewritten by every status commit; every
+ * reader asks the builds store): .gitignore lists it, a status commit never stages it, and a copy an older checkout or
+ * a merge put back on main is taken off by the next publish.
+ */
+export const BASE_EXPORT_REL = '_claude/builds/orchestrator.json';
 /** Files a builds-only conflict may touch (heal) and the merge driver handles. */
-export const BUILDS_PATHS = [STORE_REL, ORIGINS_REL, `${JOURNAL_REL}/`, `${SHIPPED_DIR_REL}/`, '_claude/builds/orchestrator.json', '_claude/builds/profiles/', THREADS_REL];
+export const BUILDS_PATHS = [STORE_REL, ORIGINS_REL, `${JOURNAL_REL}/`, `${SHIPPED_DIR_REL}/`, '_claude/builds/profiles/', THREADS_REL];
 
 const env = (k, d = '') => process.env[k] ?? d;
 const remote = () => env('AXF_BUILDS_LIVE_REMOTE', 'origin');
@@ -325,7 +331,9 @@ export function publish(entries, { journalExtra = {} } = {}) {
     const threadLines = entries.flatMap((e) => merge.changeLines({ ...e, builds: (e.builds ?? []).filter((b) => real.includes(b.id)) }));
     const threads = show(base, THREADS_REL);
     if (threads !== null && threadLines.length) files[THREADS_REL] = appendThreads(threads, threadLines);
-    if (real.length) for (const x of orchestratorExports(merged)) { const old = show(base, x.rel); if (old !== null || x.builds) files[x.rel] = x.text; }
+    if (real.length) for (const x of orchestratorExports(merged)) { if (x.rel === BASE_EXPORT_REL) continue; const old = show(base, x.rel); if (old !== null || x.builds) files[x.rel] = x.text; }
+    // the untracked base export: never staged; a copy still on main (older code, a merge) leaves with this commit
+    if (real.length && git(['cat-file', '-e', `${base}:${BASE_EXPORT_REL}`]).code === 0) files[BASE_EXPORT_REL] = null;
     // One profile (Brett, Nov 7 2026): an orchestrator export of a profile that is not registered any more (a retired
     // profile's file an older checkout or a merge brought back) is taken off main, never rewritten. The same for a
     // profile registered only on the hub (test-sandbox, Nov 13 2026): orchestratorExports lists repo-registered
@@ -344,7 +352,7 @@ export function publish(entries, { journalExtra = {} } = {}) {
       if (mainRev <= m.rev) files[rel] = `${JSON.stringify(m, null, 1)}\n`;
     }
     // what actually differs from main
-    const changed = Object.entries(files).filter(([rel, text]) => show(base, rel) !== text);
+    const changed = Object.entries(files).filter(([rel, text]) => (rel === BASE_EXPORT_REL ? text === null : show(base, rel) !== text));
     if (!changed.length) return { ok: true, sha: '', files: allFiles(base, { [STORE_REL]: mainText, ...files }), skipped };
     const sha = commitOnto(base, changed, message(entries, real, changed.map(([rel]) => rel)));
     if (!sha.ok) return sha;
@@ -381,7 +389,7 @@ export function staleProfileExports(rev, files) {
 }
 function allFiles(rev, files) {
   const out = { ...files };
-  const ls = git(['ls-tree', '-r', '--name-only', rev, '--', '_claude/builds/profiles', '_claude/builds/orchestrator.json']).out.split('\n').filter((x) => x.endsWith('orchestrator.json'));
+  const ls = git(['ls-tree', '-r', '--name-only', rev, '--', '_claude/builds/profiles']).out.split('\n').filter((x) => x.endsWith('orchestrator.json'));
   for (const rel of ls) if (!(rel in out) || out[rel] === null) out[rel] = show(rev, rel) ?? '';
   return out;
 }
@@ -462,7 +470,7 @@ function toConsole(files) {
     const hooks = join(root, '.axf-console', 'build-hooks');
     if (existsSync(hooks)) emitChangesTo(hooks, adoptedChanges(theirs, next), { at: new Date().toISOString(), by: 'builds-live' });
     writeFileSync(join(root, STORE_REL), consoleOnly ? storeText(store) : files[STORE_REL]);
-    for (const x of orchestratorExports(consoleOnly ? store : main)) if (existsSync(join(root, x.rel)) || x.builds) writeFileSync(join(root, x.rel), x.text);
+    for (const x of orchestratorExports(consoleOnly ? store : main)) if (x.rel !== BASE_EXPORT_REL && (existsSync(join(root, x.rel)) || x.builds)) writeFileSync(join(root, x.rel), x.text);
     for (const [rel, t] of Object.entries(files)) if (rel.startsWith(`${JOURNAL_REL}/`)) {
       let mine = ''; try { mine = readFileSync(join(root, rel), 'utf8'); } catch { /* new */ }
       writeFileSync(join(root, rel), merge.mergeJournalText(t, mine));

@@ -49,6 +49,8 @@ function seed() {
   // a retired profile's export an older checkout left on main (one profile since Nov 7 2026): the next publish takes it off
   mkdirSync(join(s, '_claude/builds/profiles/current'), { recursive: true });
   writeFileSync(join(s, '_claude/builds/profiles/current/orchestrator.json'), '{"$axf":"orchestrator@1","builds":[]}\n');
+  // the base export an older checkout left on main: untracked since the 7 MB status file was ripped out, taken off too
+  writeFileSync(join(s, '_claude/builds/orchestrator.json'), '{"$axf":"orchestrator@1","builds":[]}\n');
   writeFileSync(join(s, '.gitattributes'), '_claude/builds/store.json merge=axf-builds\n_claude/builds/journal/*.jsonl merge=axf-builds\n');
   git(s, 'add', '-A'); git(s, 'commit', '-q', '-m', 'seed'); git(s, 'push', '-q', 'origin', 'main');
   for (const c of ['a', 'b', 'c']) git(T, 'clone', '-q', join(T, 'remote.git'), c);
@@ -75,7 +77,7 @@ async function main() {
   check(files.every((f) => f.startsWith('_claude/')), `status commit touches only _claude/ (${files.join(' ')})`);
   check(files.some((f) => f.startsWith('_claude/builds/journal/')), 'status commit carries the journal line');
   check(gitTry(A, 'cat-file', '-e', 'origin/main:_claude/builds/profiles/current/orchestrator.json').status !== 0, 'a retired profile\'s export is taken off main by the next publish');
-  check(git(A, 'show', 'origin/main:_claude/builds/orchestrator.json').includes('"id": "x"'), 'the base profile (all) exports to the original orchestrator path');
+  check(gitTry(A, 'cat-file', '-e', 'origin/main:_claude/builds/orchestrator.json').status !== 0, 'the base export is not tracked: a status commit never stages it and takes a leftover copy off main');
   const live = JSON.parse(run(A, LIVE, ['status', '--json']).stdout);
   check(live.queued === 0 && live.lastOk && !live.stuck, 'outbox empty, last publish recorded');
 
