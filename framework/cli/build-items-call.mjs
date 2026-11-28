@@ -3,7 +3,7 @@
  * build-items-call — one batch of data-store@1 calls for the one table (framework/cli/build-items.mjs runs this as a
  * child process with the request on stdin and reads one JSON line back; the builds store is synchronous code).
  *
- *   { op: 'snapshot', ns, prefix, cache }        every key under the prefix with its body → { items: [{ key, etag, data }] }
+ *   { op: 'snapshot', ns, prefix | prefixes, cache }   every key under the prefix(es) with its body → { items: [{ key, etag, data }] }
  *   { op: 'get', keys, fresh?, cache }           some keys → { items: [{ key, etag, data } | null] }
  *   { op: 'write', ops, stop?, cache }           puts and deletes, in order → { results: [{ key, ok, etag?, code?, message? }] }
  *
@@ -51,8 +51,11 @@ try {
   };
   let result;
   if (req.op === 'snapshot') {
-    const frames = []; let after = '';
-    for (;;) { const page = await s.list(req.ns, { prefix: req.prefix, after, limit: 1000 }); frames.push(...page.items.filter((i) => i.kind === 'record' && !i.deleted)); if (!page.next) break; after = page.next; }
+    const frames = [];
+    for (const prefix of req.prefixes ?? [req.prefix]) {
+      let after = '';
+      for (;;) { const page = await s.list(req.ns, { prefix, after, limit: 1000 }); frames.push(...page.items.filter((i) => i.kind === 'record' && !i.deleted)); if (!page.next) break; after = page.next; }
+    }
     const items = await pool(frames, 12, (f) => fetchOne(`${f.ns}/${f.path}`, f.etag));
     result = { items: items.filter(Boolean) };
   } else if (req.op === 'get') {

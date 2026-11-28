@@ -336,7 +336,7 @@ export function copyRows(from, to, { pick = null } = {}) {
 /** Every row of a profile (the active one by default): [{ key, etag, data }], fetched through the etag cache. */
 export function snapshot({ profile = '', only = '' } = {}) {
   const p = profile || activeProfile();
-  const r = call({ op: 'snapshot', ns: NS, prefix: `${prefixOf(p)}${only}` });
+  const r = call({ op: 'snapshot', ns: NS, prefixes: (Array.isArray(only) ? only : [only]).map((o) => `${prefixOf(p)}${o}`) });
   return { profile: p, items: r.items };
 }
 function stateOf(snap) {
@@ -364,8 +364,7 @@ export function readBuild(id, { profile = '' } = {}) {
 /** The plan-tree@1 state of the active profile (every row that has a plan part), and the state the next write needs. */
 export function readTree({ profile = '' } = {}) {
   const p = profile || activeProfile();
-  const a = snapshot({ profile: p, only: 'p-' }); const t = snapshot({ profile: p, only: '_tree' });
-  const st = stateOf({ profile: p, items: [...a.items, ...t.items] });
+  const st = stateOf(snapshot({ profile: p, only: ['p-', '_tree'] })); // the plan rows and the tree row: one call, no build rows
   return { tree: joinTree(st.tree?.row, [...st.planRows.values()].map((x) => x.row)), state: st, exists: !!st.tree || st.planRows.size > 0 };
 }
 
