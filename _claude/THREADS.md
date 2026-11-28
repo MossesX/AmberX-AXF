@@ -846,51 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:30 UTC · `ci-skip-gate` s9 done (all) · headless
-- 2026-11-28 19:30 UTC · `pipeline-autofixer` s7 undone (all) · orchestrator
-- 2026-11-28 19:32 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
-- 2026-11-28 19:32 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:32 UTC · `pipeline-autofixer` s8 undone (all) · orchestrator
-- 2026-11-28 19:32 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:32 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:33 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:34 UTC · `ci-skip-gate` note (all) · watchdog
-- 2026-11-28 19:34 UTC · `pipeline-autofixer` note (all) · watchdog
-- 2026-11-28 19:34 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:34 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:34 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:35 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:35 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:35 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:35 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:36 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:36 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:37 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:37 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:38 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:38 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:39 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:39 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:39 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:40 UTC · `ci-skip-gate` note (all) · watchdog
-- 2026-11-28 19:40 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
-- 2026-11-28 19:40 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:41 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:41 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 19:42 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:42 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:42 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:43 UTC · `pipeline-autofixer` s8 undone (all) · orchestrator
-- 2026-11-28 19:44 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:44 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:44 UTC · `pipeline-autofixer` s10 undone (all) · orchestrator
-- 2026-11-28 19:45 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:45 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:46 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 19:46 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 19:46 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
 - 2026-11-28 19:47 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 19:47 UTC · `pipeline-autofixer` note (all) · orchestrator
@@ -1246,6 +1201,51 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 22:25 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
 - 2026-11-28 22:26 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 22:26 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 22:27 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:28 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 22:28 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
+- 2026-11-28 22:28 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
+- 2026-11-28 22:28 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:30 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:30 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:31 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 22:31 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 22:31 UTC · `fix-step-exit-lock-jam` note (all) · watchdog
+- 2026-11-28 22:32 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:33 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 22:33 UTC · `pipeline-autofixer` s7 undone (all) · orchestrator
+- 2026-11-28 22:34 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 22:35 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:35 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:35 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
+- 2026-11-28 22:35 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 22:35 UTC · `plugin-removal-check` note (all) · watchdog
+- 2026-11-28 22:35 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:36 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:38 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 22:39 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
+- 2026-11-28 22:39 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:39 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
+- 2026-11-28 22:39 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:40 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 22:40 UTC · `plugin-removal-check` note (all) · watchdog
+- 2026-11-28 22:42 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 22:42 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 22:44 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:44 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:46 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 22:46 UTC · `fix-step-exit-lock-jam` s5 undone, note (all) · watchdog
+- 2026-11-28 22:46 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:47 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 22:48 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:49 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
+- 2026-11-28 22:50 UTC · `plugin-removal-check` s2 undone (all) · orchestrator
+- 2026-11-28 22:50 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:50 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:50 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 22:51 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 22:52 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 22:52 UTC · `pipeline-autofixer` note (all) · orchestrator
 
 ## Token passes (log)
 
