@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10531,
- "updatedAt": "2026-11-28T20:58:17.640Z",
+ "rev": 10532,
+ "updatedAt": "2026-11-28T20:58:44.979Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -415837,14 +415837,14 @@
    "title": "Fix: step-finish jams the pipeline lock (false failures, reruns)",
    "category": "",
    "detail": "Build orchestrator fix. On the VPS every step exit runs flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit and holds the lock 2+ minutes while it makes many data-call.mjs calls to axf-data and docker-exec curl calls to the console. 6-10 exits queue behind each other; waits past 900 s exit 1, so steps that finished and pushed are recorded as failed and relaunched (pipeline-autofixer s10 redone 5x then gave up). The full dispatcher tick (flock -w 120) loses the race and has not completed since 12:52 PM ET Nov 28, so finished builds never move to landing. Fix: (1) step exit only records the result inside the lock (one small store write); everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests) runs after the lock is released or async. (2) A lock-wait timeout must never mark a done step failed: retry the record, and treat a pushed commit plus a clean session exit as done. (3) The main tick must get the lock fairly (no starvation by exits). (4) Test: 10 concurrent exits all record within 60 s. (5) Flag on the build any step the splitter sized at 30 min or less that runs past 45 min with an active log.",
-   "status": "sending",
+   "status": "building",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T20:58:08.089Z",
+   "updatedAt": "2026-11-28T20:58:19.662Z",
    "builtAt": "",
    "notes": [
     {
@@ -416276,7 +416276,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 32,
+   "rev": 33,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -416287,7 +416287,7 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T20:56:43.058Z",
+   "statusAt": "2026-11-28T20:58:19.662Z",
    "statusBy": "orchestrator",
    "attempt": 1,
    "statusLog": [
@@ -416339,6 +416339,13 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "sending s1"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-28T20:58:19.662Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "s1 is in a slot"
     }
    ]
   },
@@ -416354,7 +416361,7 @@
    "branch": "lander/plugin-removal-check",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T20:57:55.957Z",
+   "updatedAt": "2026-11-28T20:58:32.461Z",
    "builtAt": "",
    "notes": [
     {
@@ -416421,10 +416428,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 3,
      "createdAt": "2026-11-28T20:45:14.891Z",
-     "updatedAt": "2026-11-28T20:45:14.891Z",
-     "statusAt": "2026-11-28T20:45:14.860Z",
+     "updatedAt": "2026-11-28T20:58:32.564Z",
+     "statusAt": "2026-11-28T20:58:32.461Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -416434,9 +416441,25 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-28T20:58:19.364Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:58:32.461Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
       }
      ],
-     "status": "pending"
+     "status": "ready",
+     "worktree": "/root/axf-builds/plugin-removal-check--s1",
+     "branch": "claude/plugin-removal-check--s1"
     },
     {
      "id": "s2",
@@ -416967,7 +416990,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 8,
+   "rev": 10,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
