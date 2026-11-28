@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10509,
- "updatedAt": "2026-11-28T18:57:43.772Z",
+ "rev": 10510,
+ "updatedAt": "2026-11-28T18:58:17.217Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -406259,7 +406259,7 @@
    "branch": "claude/one-store-plans-builds-one-table-build--s1",
    "pr": "#950",
    "createdAt": "2026-11-28T12:36:04.530Z",
-   "updatedAt": "2026-11-28T18:57:01.844Z",
+   "updatedAt": "2026-11-28T18:57:51.294Z",
    "builtAt": "",
    "notes": [
     {
@@ -406468,11 +406468,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 23,
+     "rev": 24,
      "createdAt": "2026-11-28T13:31:41.924Z",
-     "updatedAt": "2026-11-28T18:57:37.136Z",
-     "statusAt": "2026-11-28T18:57:01.844Z",
-     "statusBy": "watchdog",
+     "updatedAt": "2026-11-28T18:57:51.387Z",
+     "statusAt": "2026-11-28T18:57:51.294Z",
+     "statusBy": "orchestrator",
      "attempt": 5,
      "statusLog": [
       {
@@ -406593,10 +406593,17 @@
        "by": "watchdog",
        "attempt": 5,
        "why": "retry forward at sending, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T18:57:51.294Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/one-store-plans-builds-one-table-build--s1",
      "branch": "claude/one-store-plans-builds-one-table-build--s1",
      "tmux": "axf-one-store-plans-builds-one-table-build--s1--lenny",
@@ -406730,7 +406737,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 71,
+   "rev": 72,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -410193,7 +410200,7 @@
    "branch": "claude/pipeline-autofixer--s2",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T18:57:18.286Z",
+   "updatedAt": "2026-11-28T18:57:44.064Z",
    "builtAt": "",
    "notes": [
     {
@@ -411072,13 +411079,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 30,
+     "rev": 31,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T18:57:37.136Z",
-     "statusAt": "2026-11-28T18:57:09.247Z",
+     "updatedAt": "2026-11-28T18:57:44.147Z",
+     "statusAt": "2026-11-28T18:57:44.064Z",
      "statusBy": "orchestrator",
-     "attempt": 2,
-     "failedFrom": "sending",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -411227,13 +411233,20 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "launch on mossesx-max-: refused: pipeline-autofixer--s4 already has a live session: lock launching (heartbeat 2026-11-28T18:56:52.389Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T18:57:44.064Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-pipeline-autofixer--s4--sully on mossesx-max-"
       }
      ],
-     "status": "failed",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s4",
      "branch": "claude/pipeline-autofixer--s4",
-     "tmux": "axf-pipeline-autofixer--s4--paulie",
+     "tmux": "axf-pipeline-autofixer--s4--sully",
      "tried": [
       "mossesx-max-"
      ]
@@ -412131,7 +412144,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 204,
+   "rev": 205,
    "deleted": false,
    "deletedAt": "",
    "pending": {
