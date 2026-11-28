@@ -284,6 +284,22 @@
         "kind": "control"
       },
       {
+        "target": "ci-skip",
+        "title": "CI skip",
+        "text": "When a build may land without CI. CI stays the rule; this gate names the few cases that may skip it (a docs-only change, a build whose only CI failure is on its last step) and by default asks you first."
+      },
+      {
+        "target": "view:gate/tab:ci-skip",
+        "title": "CI skip",
+        "text": "Hold on main shows where main stands after a skip: clear, watching, red, fixing or patched, with the skipped PR and the fix-forward session. After a skip nothing new builds or lands until CI on main is green; if main goes red a Fable session fixes it forward, and once main is patched every open build merges main before it continues. Skips lists every record; a row waiting for a decision carries Approve and Deny, and only your own signed-in tap counts. The tab only shows and sends; the VPS decides.",
+        "kind": "screen"
+      },
+      {
+        "target": "ci-skip-gate",
+        "title": "CI skip gate",
+        "text": "The whole gate on or off. Off: no build ever lands without CI, whatever the rules below say."
+      },
+      {
         "target": "model-triage",
         "title": "Model triage",
         "text": "The VPS gate that decides which model every build step, emergency build, hand build and lander fix session runs on. The orchestrator only sends the work; this gate assigns Opus or Fable and records the rule that decided. Same rules as `axf gate model-triage`, the vps_model_triage MCP tools and “what are the model triage rules”."
