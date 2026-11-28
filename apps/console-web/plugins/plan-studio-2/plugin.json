@@ -85,6 +85,13 @@
         "readOnly": true
       },
       {
+        "route": "GET /rows",
+        "id": "rows",
+        "title": "Plans as rows",
+        "description": "The plans as rows of the one table (build-item@1): each plan with the status its row has now. `status=plan` (default) lists the plans not sent yet; pending, queued, building, built or landed list the sent ones (the same row, further along); empty lists all, with the count per status.",
+        "readOnly": true
+      },
+      {
         "route": "GET /export",
         "id": "export",
         "title": "Export as Markdown or JSON",

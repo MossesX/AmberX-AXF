@@ -15,6 +15,8 @@
  *   … list [--kind step] [--under <item>] [--q words]                            flat rows
  *   … show <item>                                                                one item with its path and progress
  *   … find <words> [--kind k] [--under <item>]                                   matches, best first (focus to open each)
+ *   … rows [<status>|--all]                                                      the plans as rows of the one table (build-item@1): status
+ *                                                                                plan (default), or pending / queued / building / built / landed
  *   … add <kind> "<title>" [--in <item>] [--at n] [--body …] [--model Opus] [--minutes 20] [--priority P1] [--tags a,b]
  *   … rename <item> "<title>" · edit <item> --title … --status … --done true --priority … --model … --minutes … --kind …
  *   … move <item> [--in <item>|--top] [--at n] · up <item> · down <item> · indent <item> · outdent <item>
@@ -62,6 +64,7 @@ import * as BS from '../../../../framework/cli/builds-store.mjs';
 import * as core from '../../../../framework/plan/builds-store-core.mjs';
 import * as dataFiles from '../../../../framework/core/data-files.mjs';
 import * as items from '../../../../framework/cli/build-items.mjs';
+import { STORE_STATUSES, storeStatusOf } from '../../../../framework/core/build-pipeline.mjs';
 import { persistRoot, readProfiles, activeProfile } from '../../../../framework/cli/persist.mjs';
 import { projectDataDir } from '../../../../framework/cli/projects.mjs';
 import { ownerFrom, sendToEmergency } from '../../../../framework/cli/emergency-builds.mjs';
@@ -327,6 +330,30 @@ export function sendToBuild(state, ref, { profile = '', id = '', preview = false
   return { ok: true, state: linked.state, build: { profile: prof, id: plan.id }, planning: plan.steps.length, plan, emergency: !!emergency, ...(onTable() ? { row: { id: it.id, status: 'pending', moved: true } } : {}) };
 }
 
+/**
+ * The plans as rows of the one table (build-item@1): one line per plan with the row status it has now. `plan` = still a
+ * plan; any later status = the same row, sent, carrying its build (pending → queued → building → built → landed). On the
+ * table the rows are read as they are stored; before the cut the same answer is worked out from the tree and the builds
+ * store, so a caller never needs to know which it is. `status` filters ('' = every plan row; default `plan`).
+ */
+export function planRows({ status = 'plan', builds = null } = {}) {
+  let rows;
+  if (onTable()) {
+    rows = items.snapshot({ only: 'p-' }).items.map((i) => i.data).filter((r) => r && r.plan)
+      .map((r) => ({ id: r.id, title: r.plan.item.title ?? r.title, status: r.status, state: r.plan.item.status ?? '', priority: r.priority, parent: r.plan.item.parent ?? null, items: r.plan.nodes.length, build: r.buildId ?? '', updatedAt: r.updatedAt }));
+  } else {
+    const s = load(); const all = builds ?? storeBuilds() ?? [];
+    const owned = items.splitTree(s).plans;
+    rows = [...owned.values()].map(({ item: it, nodes }) => {
+      const sent = all.filter((b) => b.planRef === it.id && !b.deleted).at(-1) ?? null;
+      return { id: it.id, title: it.title, status: storeStatusOf(sent), state: it.status ?? '', priority: sent?.priority || it.priority || '', parent: it.parent ?? null, items: nodes.length, build: sent?.id ?? '', updatedAt: sent?.updatedAt ?? it.updatedAt ?? '' };
+    });
+  }
+  const counts = {}; for (const r of rows) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  if (status && !STORE_STATUSES.includes(status)) throw new tc.TreeError('validation', `"${status}" is not a row status (${STORE_STATUSES.join(', ')})`);
+  return { ok: true, table: onTable(), status, total: rows.length, counts, rows: status ? rows.filter((r) => r.status === status) : rows };
+}
+
 /* ------------------------------------------------------------------ one op → one change (the server, the CLI, voice) */
 
 const view = (s, it) => (it ? { ...it, path: tc.pathOf(s, it.id), depth: tc.depthOf(s, it.id), progress: tc.progress(s, it.id), children: tc.children(s, it.id).length } : null);
@@ -363,6 +390,7 @@ export function api(r, { by = '' } = {}) {
     case 'state': return stateView(v);
     case 'tree': { const root = r.id ? tc.resolve(v, r.id) : null; if (r.id && !root) throw new tc.TreeError('not_found', `no item "${r.id}"`); return { ok: true, rev: v.rev, root: root ? view(v, root) : null, tree: tc.tree(v, root?.id ?? null) }; }
     case 'get': { const it = tc.resolve(v, r.id); if (!it) throw new tc.TreeError('not_found', `no item "${r.id}"`); return { ok: true, item: view(v, it), children: tc.children(v, it.id).map((c) => view(v, c)), ancestors: tc.ancestors(v, it.id).map((a) => ({ id: a.id, title: a.title, kind: a.kind })) }; }
+    case 'rows': return planRows({ status: r.status ?? 'plan', builds });
     case 'find': { const under = r.under ? tc.resolve(v, r.under)?.id ?? '' : ''; return { ok: true, hits: tc.find(v, r.q ?? '', { kind: r.kind ?? '', limit: Math.max(1, Math.min(Number(r.limit) || 20, 200)), under }) }; }
     case 'export': { if (r.format === 'json') return { ok: true, format: 'json', data: tc.toJson(s, r.id || null) }; return { ok: true, format: 'md', markdown: tc.toMarkdown(v, r.id || null) }; }
     case 'sync': { const moved = synced.replaced.length + synced.restored.length; return { ok: true, rev: s.rev, changed: synced.changed, replaced: synced.replaced, restored: synced.restored, say: synced.changed ? `Brought ${moved} sent plan${moved === 1 ? '' : 's'} in line with the builds store.` : 'Already in line with the builds store.' }; }
@@ -459,6 +487,7 @@ export async function main(argv = process.argv.slice(2)) {
       // list: a sent plan lists with its build's status and steps (the live view)
       case 'list': { const stored = load(); const sb = storeBuilds(); const s = sb ? live.liveView(stored, sb) : stored; const under = flags.under ? tc.resolve(s, flags.under)?.id ?? '' : ''; const rows = tc.find(s, flags.q ?? '', { kind: flags.kind ?? '', limit: 1000, under }); return out({ ok: true, rows }, rows.map((h) => `${h.kind.padEnd(7)} ${h.id.padEnd(40)} ${h.path}`).join('\n')); }
       case 'show': { const r = api({ op: 'get', id: a[0] }); return out(r, `${r.item.path}\n${r.item.kind} · ${r.item.status || '-'} · ${r.item.priority || '-'} · ${r.item.model || '-'}${r.item.minutes ? ` · ${r.item.minutes} min` : ''} · ${r.item.progress.done}/${r.item.progress.total} done\n${r.item.body}\n${r.item.links.map((l) => `↳ ${l.type}: ${l.label || l.ref}`).join('\n')}`); }
+      case 'rows': { const r = api({ op: 'rows', status: flags.all ? '' : flags.status ?? a[0] ?? 'plan' }); return out(r, [`${r.rows.length} of ${r.total} plan rows${r.status ? ` with status ${r.status}` : ''} (${Object.entries(r.counts).map(([k, n]) => `${n} ${k}`).join(', ')})`, ...r.rows.map((x) => `${x.status.padEnd(9)} ${x.title}${x.build ? `  → ${x.build}` : ''}  ${x.id}`)].join('\n')); }
       case 'find': { const r = api({ op: 'find', q: a.join(' '), kind: flags.kind, under: flags.under }); return out(r, r.hits.map((h) => `${h.kind.padEnd(7)} ${h.path}  →  ${h.focus}`).join('\n') || 'nothing matches'); }
       case 'add': { const r = api({ op: 'add', kind: a[0], title: a.slice(1).join(' '), parent: flags.in, index: flags.at === undefined ? undefined : Number(flags.at), body: flags.body, model: flags.model, minutes: flags.minutes, priority: flags.priority, status: flags.status, tags: flags.tags ? String(flags.tags).split(',') : undefined }); return out(r, `${r.say} id ${r.item.id}`); }
       case 'rename': return out(api({ op: 'rename', id: a[0], title: a.slice(1).join(' ') }), 'renamed');

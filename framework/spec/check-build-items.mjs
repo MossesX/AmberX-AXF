@@ -75,6 +75,7 @@ try {
     tree.api({ op: 'add', kind: 'section', title: 'Loose section' });
     assert.equal(items.mode(), 'local');
     assert.deepEqual(await keysUnder('items/'), []);
+    const r = tree.planRows(); assert.equal(r.table, false); assert.equal(r.total, 3); assert.deepEqual(r.counts, { plan: 3 });
   });
 
   await t('shadow: every build and plan copied, counts per kind equal, every record equal field by field', async () => {
@@ -158,6 +159,11 @@ try {
     // the build moves on: the same row, a later status
     io.setFlowStatus('sent-one', 'splitting', { by: 'test', why: 'the orchestrator took it' });
     assert.equal((await remote(`builds/items/default/p-${p1.id}.json`)).status, 'building');
+    // Plan Studio reads plans as rows: the sent one is the same row with a later status
+    const pr = tree.api({ op: 'rows', status: '' });
+    assert.equal(pr.table, true); assert.deepEqual(pr.counts, { plan: 3, building: 1 });
+    assert.deepEqual(tree.planRows({ status: 'building' }).rows.map((x) => [x.id, x.build]), [[p1.id, 'sent-one']]);
+    assert.equal(tree.planRows().rows.length, 3, 'status plan = the plans not sent yet');
     const c = items.countsOf(items.snapshot().items.map((i) => i.data));
     assert.equal(c.sent, 1); assert.equal(c.plans, 4); assert.equal(c.builds, 6); assert.equal(c.rows, 9);
   });

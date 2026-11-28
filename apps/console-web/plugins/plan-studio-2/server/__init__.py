@@ -131,6 +131,15 @@ def find(q: str = "", kind: str = "", under: str = "", limit: int = 20) -> dict[
     return _answer(run({"op": "find", "q": q, "kind": kind, "under": under, "limit": max(1, min(limit, 200))}))
 
 
+@router.get("/rows")
+def rows(status: str = "plan") -> dict[str, Any]:
+    """The plans as rows of the one table (build-item@1): each with its row status. `status=plan` (default) = the plans
+    not sent yet; pending / queued / building / built / landed = sent, the same row further along; empty = all."""
+    if len(status) > 20:
+        raise HTTPException(400, "bad status")
+    return _answer(run({"op": "rows", "status": status}))
+
+
 @router.get("/export")
 def export(format: str = "md", id: str = "") -> dict[str, Any]:
     """The tree (or one branch) as Markdown or as a plan-tree-export@1 JSON."""

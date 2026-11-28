@@ -482,6 +482,18 @@
         "text": "The “Triage model” column. Tap its header to sort the list by it.",
         "kind": "column",
         "draft": true
+      },
+      {
+        "target": "active-build-store",
+        "title": "Active build store",
+        "text": "Picks which build store every builds and plans screen shows. The other stores keep everything they hold. You can also say \"switch build store to old\".",
+        "kind": "field"
+      },
+      {
+        "target": "new-build-store",
+        "title": "New build store",
+        "text": "Type a name and press Create to make a new, empty build store. It does not become active until you pick it.",
+        "kind": "field"
       }
     ],
     "intros": []
