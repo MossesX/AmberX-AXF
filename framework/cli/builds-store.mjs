@@ -780,6 +780,7 @@ export function legacyStoreRaw() {
 /** Replace the older store with `store` (the way back from the table). The whole record, checked against what is there. */
 export function writeLegacyStore(store) {
   if (legacyRemote()) { const cur = files.callSync({ op: 'get', key: storeKey() }); files.callSync({ op: 'put', key: storeKey(), data: store, ...(cur ? { ifMatch: cur.etag } : { create: true }) }); return; }
+  // axf-data: not data (export of the tables: the older store file, written from the rows on rollback or as the sealed projection)
   const f = storeFile(); mkdirSync(dirname(f), { recursive: true }); const tmp = `${f}.tmp-${process.pid}`; writeFileSync(tmp, `${JSON.stringify(store, null, 1)}\n`); renameSync(tmp, f);
 }
 /**

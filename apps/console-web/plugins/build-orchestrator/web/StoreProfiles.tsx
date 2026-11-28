@@ -22,10 +22,13 @@ export type StoreProfile = { id: string; name: string; description?: string; act
 export type StoreProfiles = { ok?: boolean; active: string; profiles: StoreProfile[]; mode?: string; say?: string; changed?: boolean; from?: string };
 
 const api = pluginApi('build-orchestrator', 'Build orchestrator', { unavailable: 'The build orchestrator is switched off or its server part is not running.' });
+/** Fired on `window` after any switch or create made from this console (panel, action, voice, deep link): an open panel reloads. */
+export const STORE_PROFILES_CHANGED = 'axf:build-store-profiles-changed';
+const changed = (r: StoreProfiles) => { window.dispatchEvent(new CustomEvent(STORE_PROFILES_CHANGED)); return r; };
 export const storeProfilesApi = {
   list: () => api.call<StoreProfiles>('store-profiles'),
-  switchTo: (profile: string) => api.post<StoreProfiles>('store-profiles/active', { profile }),
-  create: (name: string, select = false) => api.post<StoreProfiles>('store-profiles', { name, select }),
+  switchTo: (profile: string) => api.post<StoreProfiles>('store-profiles/active', { profile }).then(changed),
+  create: (name: string, select = false) => api.post<StoreProfiles>('store-profiles', { name, select }).then(changed),
 };
 /** One store in one line: "old · 183 plans · 1158 builds (landed 52, …)". */
 export function storeLine(p: StoreProfile): string {
@@ -45,7 +48,7 @@ export function StoreProfilesPanel() {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const load = useCallback(() => storeProfilesApi.list().then((s) => { setState(s); setError(''); }).catch((e: Error) => setError(e.message)), []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); const on = () => void load(); window.addEventListener(STORE_PROFILES_CHANGED, on); return () => window.removeEventListener(STORE_PROFILES_CHANGED, on); }, [load]);
   const run = async (work: () => Promise<StoreProfiles>, done: (r: StoreProfiles) => string) => {
     setBusy(true);
     try { const r = await work(); setState(r); rt.toast(r.say || done(r), 'success'); }

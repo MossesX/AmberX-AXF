@@ -30,7 +30,7 @@ const LIST = (active) => ({ ok: true, active, mode: 'cutover', profiles: [
 const ME = { wall: false, hub: '', appearanceHub: 'off', user: null, admin: true, role: 'admin', themes: true, plugins: [] };
 const API = '/api/plugins/build-orchestrator';
 const prog = { builds: 52, complete: 52, done: 311, total: 311, pct: 100, active: 0 };
-const BUILDS_STATE = { ok: true, rev: 20565, profile: 'all', active: 'all', profiles: [{ id: 'all', name: 'All', progress: prog }], builds: [], progress: prog, draft: { ops: [], count: 0, log: [] } };
+const BUILDS_STATE = { ok: true, rev: 20565, profile: 'all', active: 'all', profiles: [{ id: 'all', name: 'All', progress: prog }], builds: [], types: [], progress: prog, draft: { ops: [], count: 0, log: [] } };
 
 
 const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { cwd: APP, stdio: process.env.SP_SHOTS_DEBUG ? 'inherit' : 'ignore' });
@@ -76,9 +76,9 @@ try {
     await page.screenshot({ path: a, fullPage: false }); shots.push(a);
     // the switch, through the console action voice uses ("switch build store to fresh"); the deep link above opened the panel
     say(`${device}: switch → ${JSON.stringify(await run({ verb: 'press', address: 'function:build-orchestrator.store-profile-switch', value: 'switch build store to fresh' }).catch((e) => String(e))).slice(0, 200)}`);
+    // the open panel reloads itself on a switch made anywhere in the console: wait for it to show the new store
+    await page.waitForFunction(() => /^Fresh /.test(document.querySelector('#build-orchestrator-store-profiles select')?.selectedOptions?.[0]?.textContent ?? ''), null, { timeout: 10_000 });
     await sleep(600);
-    await page.locator('#build-orchestrator-store-profiles').getByRole('button', { name: 'Reload' }).click({ timeout: 5000 }).catch((e) => say(`reload: ${e.message.split('\n')[0]}`));
-    await sleep(1000);
     const b = join(OUT, `store-profiles-switched-${device}.png`);
     await page.screenshot({ path: b, fullPage: false }); shots.push(b);
     await ctx.close();

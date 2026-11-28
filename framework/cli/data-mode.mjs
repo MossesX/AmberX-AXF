@@ -265,6 +265,7 @@ export async function runTable({ cmd = 'status', profile = '', tree = '', store 
     if (mode !== 'cutover') return { ...out, ok: false, reason: `the table is in ${mode}: nothing to roll back (shadow → local: data-mode table local)` };
     const exp = items.exportProfile(pid);
     if (exp.store) src.BS.writeLegacyStore(exp.store);
+    // axf-data: not data (export of the tables: the plan tree file written back from the rows on rollback)
     if (exp.tree && src.treeFile) { mkdirSync(dirname(src.treeFile), { recursive: true }); const tmp = `${src.treeFile}.${process.pid}.tmp`; writeFileSync(tmp, `${JSON.stringify(exp.tree, null, 1)}\n`); renameSync(tmp, src.treeFile); }
     const back = await tableSources({ tree, env });
     const v = items.verify(pid, { store: back.store, tree: back.tree });

@@ -31,6 +31,7 @@ function cached(key, etag) {
 }
 function keep(key, etag, data) {
   if (!dir || !etag) return;
+  // axf-data: not data (a per-machine cache of row bodies by etag; the rows are in axf-data)
   try { const f = fileOf(key); mkdirSync(join(f, '..'), { recursive: true, mode: 0o700 }); const tmp = `${f}.${process.pid}.tmp`; writeFileSync(tmp, JSON.stringify({ key, etag, data }), { mode: 0o600 }); renameSync(tmp, f); } catch { /* a cache: the next read fetches it */ }
 }
 /** Run `fn` over `list`, `n` at a time, results in order. */
