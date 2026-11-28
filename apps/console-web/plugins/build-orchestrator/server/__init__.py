@@ -49,6 +49,11 @@ MAX_BODY = 256 * 1024
 FOLDER = CLI.parent.name
 LIVE_CLI = ROOT / "framework" / "cli" / "builds-live.mjs"
 HEALTH_CAP = "axf.health@1"
+TABLE_HEALTH_ID = "builds-one-table"
+TABLE_CUT_STEPS = ["Once this code is on main and the dispatcher and the console have been restarted on it, on the VPS in /opt/axf:",
+                   "`node framework/cli/data-mode.mjs table shadow` (repairs what writers on older code left behind; must end with drift 0).",
+                   "`node framework/cli/data-mode.mjs table cutover` (refused unless the counts are equal and nothing differs).",
+                   "Back out: `node framework/cli/data-mode.mjs table rollback`."]
 HEALTH_ID = "builds-live"
 STUCK_MIN = 15  # store changes waiting this long for main = red
 STALE_MIN = 40  # no reconciler report this long (it runs every 10 min) = amber
@@ -526,6 +531,10 @@ def ensure_health() -> bool:
                       "links": [{"label": "Open the Build orchestrator", "href": "view:build-orchestrator"}],
                       "instructions": ["`node apps/console-web/plugins/build-orchestrator/pipeline.mjs launch-crashed` lists them with the last error.",
                                        "`… pipeline.mjs requeue-launch <build>` puts one back in the Queue with fresh retries; `launch-crashed --requeue` all."]}, FOLDER)
+        reg.register({"id": TABLE_HEALTH_ID, "label": "Plans and builds in one table", "service": "builds", "order": 57, "severity": "warn",
+                      "run": lambda: table_probe(), "interval": 600,
+                      "breaks": "Until the cutover, Plan Studio and the Build orchestrator still read the older stores; build store profiles do not change what they show.",
+                      "instructions": TABLE_CUT_STEPS}, FOLDER)
     except Exception:  # noqa: BLE001 — the orchestrator works without its health item
         return False
     _health_done = True
@@ -1319,6 +1328,90 @@ class DispatchService:
 
 
 plugin_services.provide("axf.build-dispatch@1", DispatchService(), Path(__file__).resolve().parents[1].name)
+
+
+# ── build store profiles (build-store-profiles@1, the one table) ─────────────────────────────────────────────────────
+# One store is active; every builds and plans read takes its rows only (framework/cli/build-items.mjs). The same calls
+# as `node framework/cli/profiles.mjs store …`, the MCP commands store-profile-list / store-profile-switch and the
+# console action build-orchestrator.store-profile-switch (voice: "switch build store to <name>").
+PROFILES_CLI = ROOT / "framework" / "cli" / "profiles.mjs"
+STORE_PROFILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.'-]{0,59}$")
+
+
+def _store_profiles(*args: str) -> dict[str, Any]:
+    res = _node_json(["node", str(PROFILES_CLI), "store", *args, "--json"], 120)
+    if not res.get("ok"):
+        err = str(res.get("error") or "the build store profiles could not be read")
+        raise HTTPException(504 if res.get("timeout") else 404 if err.startswith("no build store profile") else 409 if "exists already" in err else 502, err)
+    res.pop("text", None)
+    return res
+
+
+def _store_profile_name(v: Any) -> str:
+    name = str(v or "").strip()
+    if not STORE_PROFILE_NAME.match(name):
+        raise HTTPException(400, "a build store profile needs a name: letters, digits, spaces and dashes")
+    return name
+
+
+@router.get("/store-profiles")
+def store_profiles_list() -> dict[str, Any]:
+    """Every build store profile: id, name, its plans, builds and rows per status, and which one is active."""
+    return _store_profiles("list")
+
+
+@router.post("/store-profiles")
+async def store_profiles_create(request: Request) -> dict[str, Any]:
+    """{name, id?, description?, select?}: a new, empty build store (made active only with select: true)."""
+    body = await _json_body(request)
+    args = ["create", _store_profile_name(body.get("name") or body.get("id"))]
+    if body.get("id"):
+        args += ["--id", _store_profile_name(body.get("id"))]
+    if isinstance(body.get("description"), str) and body["description"].strip():
+        args += ["--description", body["description"].strip()[:300]]
+    if body.get("select") is True:
+        args.append("--select")
+    res = _store_profiles(*args, "--by", brett_click(request) or "console")
+    _store_profile_changed()
+    return res
+
+
+@router.get("/store-profiles/active")
+def store_profiles_active() -> dict[str, Any]:
+    """The active build store profile with its counts."""
+    return _store_profiles("active")
+
+
+@router.post("/store-profiles/active")
+async def store_profiles_switch(request: Request) -> dict[str, Any]:
+    """{profile}: make that build store (id or name) the active one. Every builds and plans read follows at once."""
+    body = await _json_body(request)
+    res = _store_profiles("switch", _store_profile_name(body.get("profile") or body.get("id") or body.get("name")), "--by", brett_click(request) or "console")
+    _store_profile_changed()
+    return res
+
+
+def table_probe(listing: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The one table's mode (build-item@1): green once it is the store, amber while the older stores still are."""
+    res = listing if listing is not None else _node_json(["node", str(PROFILES_CLI), "store", "list", "--json"], 60)
+    if not res.get("ok"):
+        return {"status": "unknown", "summary": f"Couldn't read the build store profiles: {str(res.get('error') or '')[:160]}", "unreachable": True}
+    mode = str(res.get("mode") or "local")
+    active = next((p for p in res.get("profiles") or [] if p.get("active")), {})
+    held = f"{active.get('plans', 0)} plan(s) and {active.get('builds', 0)} build(s) in the build store \"{res.get('active', '')}\""
+    if mode == "cutover":
+        return {"status": "ok", "summary": f"Plans and builds are one table: {held}.", "details": []}
+    if mode == "shadow":
+        return {"status": "warn", "summary": f"The one table holds a copy ({held}) but is not the store yet: it is waiting for the cutover.", "details": TABLE_CUT_STEPS}
+    if mode == "rollback":
+        return {"status": "warn", "summary": "The one table is rolling back to the older builds store: builds and plans cannot be changed until it finishes.", "details": TABLE_CUT_STEPS[-1:]}
+    return {"status": "ok", "summary": "Builds and plans are in the older stores; the one table is not in use.", "details": []}
+
+
+def _store_profile_changed() -> None:
+    """Another store is active (or exists): every cached read of the builds is of the old one."""
+    for key in (STATE_KEY, PRIORITY_KEY):
+        readcache.invalidate(key)
 
 
 class ConsoleFocus:

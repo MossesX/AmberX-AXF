@@ -881,6 +881,71 @@
         "output": "{ changed, settings }"
       },
       {
+        "id": "store-profile-list",
+        "route": "GET /store-profiles",
+        "title": "Build store profiles",
+        "description": "Every build store profile (a whole named store of plans and builds in the one table): its plans, builds and rows per status, and which one is active. Every builds and plans read shows the active store only. Say 'which build store is active'.",
+        "readOnly": true,
+        "output": "{ active, profiles: [{ id, name, description, active, rows, plans, builds, status }], mode }"
+      },
+      {
+        "id": "store-profile-active",
+        "route": "GET /store-profiles/active",
+        "title": "The active build store",
+        "description": "The build store profile that is active now, with its plans, builds and rows per status.",
+        "readOnly": true,
+        "output": "{ active, profile }"
+      },
+      {
+        "id": "store-profile-create",
+        "route": "POST /store-profiles",
+        "title": "Create a build store profile",
+        "description": "A new, empty build store profile. It becomes the active store only with select: true. Say 'create a build store called fresh'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Its name ('Fresh')"
+            },
+            "id": {
+              "type": "string",
+              "description": "Its id (default: from the name)"
+            },
+            "description": {
+              "type": "string"
+            },
+            "select": {
+              "type": "boolean",
+              "description": "Make it the active store"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "output": "{ created, active, profiles }"
+      },
+      {
+        "id": "store-profile-switch",
+        "route": "POST /store-profiles/active",
+        "title": "Switch the build store",
+        "description": "Make another build store profile the active one: the orchestrator, Pending, the Queue, Building and Plan Studio 2.0 all show that store's rows from the next read on; the other stores keep everything they hold. Say 'switch build store to old'. Deep link: view:builds/tab:store-profiles.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "description": "Build store profile id or name ('old', 'fresh')"
+            }
+          },
+          "required": [
+            "profile"
+          ]
+        },
+        "output": "{ active, from, changed, profiles }"
+      },
+      {
         "id": "groups-list",
         "route": "GET /groups",
         "title": "Build groups",

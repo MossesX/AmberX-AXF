@@ -386,6 +386,15 @@ animIntensity` (core/engines/behavior.ts: `skinAnimationVars`, `withAnimationPre
 `sweepOrigin`); fixture framework/spec/fixtures/skin-animations.json. Kotlin twin deferred (no new Android work): the
 Compose behaviour reader ignores the new fields (defaults apply), so Android skins stay still until it is ported.
 
+## Deferred: build-item@1, the one table (Nov 28 2026)
+
+Build one-store-plans-builds-one-table-build adds the row lifecycle to `framework/core/build-pipeline.mjs` (`STORE_FLOW`,
+`STORE_SIDE`, `storeStatusOf`, `storeMoveOk`, `storeProjection`: a plan and a build are one row whose status is plan →
+pending → queued → building → built → landed) and the row client `framework/cli/build-items.mjs` (Node only); spec
+`framework/spec/DATA-STORE.md` → "The one table", check `framework/spec/check-build-items.mjs`. Kotlin twin deferred (no
+new Android work): Android does not read the builds store; a port needs `storeStatusOf` (one table of 25 statuses) and
+the row shape only.
+
 ## Deferred: data-store@1 client (Nov 15 2026)
 
 Build data-container-axf-data-holds-all adds `framework/core/data-store.mjs` (the axf-data client: get / put / update /

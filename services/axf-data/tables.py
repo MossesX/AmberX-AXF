@@ -9,7 +9,9 @@ A data-store@1 key is still the unit the API speaks (one record, one etag); what
                A list with a `key` (the builds list: `id`) is keyed by that field: a build is one row for its whole life
                (`rid` = its id, `pos` keeps the array order), its steps and notes are child rows under its id, and the
                row can be locked and rewritten on its own (`patch`, data-patch@1) without touching the other builds.
-  RecordTable  one row per key: settings documents (`settings`), planner items (`planner_items`).
+  RecordTable  one row per key: settings documents (`settings`), planner items (`planner_items`), and the one table
+               `build_items` (build-item@1): a Plan Studio plan and a build are the same row, moved along by `status`
+               (plan → pending → queued → building → built → landed), each row in one build store `profile`.
   NotesTable   Brett's notes: Markdown text in a `notes` row instead of an opaque blob.
   mirror       a SQLite file the console uploads (blob-sqlite: the Shipped features ledger, the Chat viewer db) is
                exploded into `<prefix>_<table>` rows, one PG table per SQLite table, full refresh, counts checked.
@@ -125,8 +127,9 @@ class ListSpec:
         return 'parent_rid' if self.key else 'parent_pos'
 
 
-TABLES_VERSION = 3   # meta.tables_version: 2 = keyed rows (rid) for lists with a key, children_lifted JSONB, build_notes;
+TABLES_VERSION = 4   # meta.tables_version: 2 = keyed rows (rid) for lists with a key, children_lifted JSONB, build_notes;
                      # 3 = ItemsTable / MediaTable: plan, profiles, projects, plan media, Plan Studio (backfilled on connect)
+                     # 4 = build_items: plans and builds in one table (build-item@1), build store profiles
 
 
 def _rid(item: dict, spec: ListSpec, pos: int) -> str:
@@ -760,6 +763,20 @@ CONTROL = DocTable('control_targets', 'console', 'control/inventory.json',
 SETTINGS = RecordTable('settings', 'settings', SETTINGS_COLS, 'settings documents (hub-settings@1 and friends): one row per document')
 PLANNER = RecordTable('planner_items', 'planner', PLAN_COLS, 'planner items (plan@1): one row per plan', r'^(plans|projects/[^/]+/plans)/[^/]+\.json$')
 NOTES = NotesTable()
+# build-item@1 (the one table): every Plan Studio plan and every build is ONE row here, moved along by its status, never
+# copied between stores. Keys `builds/items/<profile>/p-<id>.json` (a plan; once sent it carries its build too),
+# `…/b-<id>.json` (a build), `…/_head.json` and `…/_tree.json` (what the builds store and the plan tree keep besides
+# their rows), and `builds/items/_store/active.json` (build-store-profiles@1: the profile list and the ONE active
+# profile; kind `active-profile`, its `profile` column names the active one). The writers are framework/cli/build-items.mjs
+# and migrations/m0004_build_items.py; `status` is derived from the record on every write (BUILD_ITEM_STATUSES).
+BUILD_ITEM_STATUSES = ('plan', 'pending', 'queued', 'building', 'built', 'landed', 'failed', 'archived')
+BUILD_ITEM_COLS = [Col('schema', '$axf'), Col('id'), Col('profile'), Col('kind'), Col('status'), Col('state'), Col('title'), Col('priority'),
+                   Col('build_id', 'buildId'), Col('plan_ref', 'planRef'), Col('deleted', type='bool'), Col('pos', type='int'),
+                   Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
+BUILD_ITEMS = RecordTable('build_items', 'builds', BUILD_ITEM_COLS,
+                          'the one table (build-item@1): one row per plan or build, moved along by status (plan → pending → queued → building → built → landed), '
+                          'each in one build store profile; the plan part and the build record in extra; the active profile is the row items/_store/active.json',
+                          r'^items/[^/]+/[^/]+\.json$')
 # agent-slots@1 (s4.1): the VPS-wide session and heavy-step slots; one row per entry, the list it is in is its section
 SLOT_COLS = [Col('id'), Col('name'), Col('kind'), Col('priority'), Col('build'), Col('state'), Col('host'), Col('pid', type='int'),
              Col('session'), Col('cwd'), Col('by'), Col('seq', type='int'), Col('enqueued_at', 'enqueuedAt'), Col('started_at', 'startedAt')]
@@ -790,12 +807,12 @@ SESSIONS = HeadItemsTable('sessions', 'sessions', r'^archive/.+\.json$', SESSION
 CODEBASE_CHANGES = RecordTable('codebase_changes', 'changes', CHANGE_COLS, 'the codebase change log (change-log@1, changes/<yyyy>/<mm>/<id>.json): one row per change',
                                r'^\d{4}/\d{2}/[^/]+\.json$')
 
-TABLES: list = [BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
+TABLES: list = [BUILD_ITEMS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree'}
+BACKFILL = {'build_items', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree'}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',
@@ -814,6 +831,8 @@ HOLDS = {
     'session_messages': 'prompts of each archived session (one row per prompt, under the session key)',
     'tracker': 'view: the feature tracker (tracker@1 status board) over catalog_features; tracker.json is generated from it, not stored',
     'planner_shipped': 'view: the Plan Studio shipped log (journal planner/shipped-log), one row per line',
+    'build_store': 'view: the rows of the active build store profile (build_items joined to its active-profile row): what every builds and plans read shows',
+    'build_store_profiles': 'view: each build store profile with its plans, builds and rows per status, and which one is active',
 }
 
 # Run before SCHEMA_SQL on a database made by an earlier version (pg.py PgStore._connect): the builds rows move from
@@ -889,6 +908,21 @@ CREATE OR REPLACE VIEW planner_shipped AS
   SELECT seq, at, actor, entry->>'build' AS build, entry->>'plan' AS plan, entry->>'id' AS id, (entry->>'ok')::boolean AS ok,
          entry->>'source' AS source, entry->>'why' AS why, entry
   FROM journal WHERE ns = 'planner' AND path = 'shipped-log';
+CREATE INDEX IF NOT EXISTS build_items_profile_status ON build_items (profile, status);
+CREATE INDEX IF NOT EXISTS build_items_build ON build_items (profile, build_id);
+CREATE OR REPLACE VIEW build_store AS
+  SELECT i.* FROM build_items i
+  JOIN build_items a ON a.ns = 'builds' AND a.path = 'items/_store/active.json' AND a.profile = i.profile
+  WHERE i.ns = 'builds' AND i.kind IN ('plan', 'build');
+CREATE OR REPLACE VIEW build_store_profiles AS
+  SELECT i.profile,
+         EXISTS (SELECT 1 FROM build_items a WHERE a.ns = 'builds' AND a.path = 'items/_store/active.json' AND a.profile = i.profile) AS active,
+         COUNT(*) AS rows, COUNT(*) FILTER (WHERE i.extra ? 'plan') AS plans, COUNT(*) FILTER (WHERE i.extra ? 'build') AS builds,
+         COUNT(*) FILTER (WHERE i.status = 'plan') AS plan, COUNT(*) FILTER (WHERE i.status = 'pending') AS pending,
+         COUNT(*) FILTER (WHERE i.status = 'queued') AS queued, COUNT(*) FILTER (WHERE i.status = 'building') AS building,
+         COUNT(*) FILTER (WHERE i.status = 'built') AS built, COUNT(*) FILTER (WHERE i.status = 'landed') AS landed,
+         COUNT(*) FILTER (WHERE i.status = 'failed') AS failed, COUNT(*) FILTER (WHERE i.status = 'archived') AS archived
+  FROM build_items i WHERE i.ns = 'builds' AND i.kind IN ('plan', 'build') GROUP BY i.profile;
 CREATE OR REPLACE VIEW note_history AS
   SELECT ns, path, seq, at, actor, entry FROM journal WHERE ns = 'notes' AND path LIKE '_history/%';
 """

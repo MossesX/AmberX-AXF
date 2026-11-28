@@ -98,6 +98,7 @@ import { DemoGuardError, demoGuard } from '../core/demo-build.mjs';
 import * as P2 from '../core/pipeline-status.mjs';
 import * as JC from '../plan/builds-journal-core.mjs';
 import { clip } from '../core/clip.mjs';
+import * as items from './build-items.mjs';
 
 export const STORE_REL = '_claude/builds/store.json';
 /**
@@ -235,7 +236,17 @@ export function withStoreLock(fn, waitMs, file = storeFile()) { const unlock = l
 const storeKey = () => files.keyFor(worktreeHome() && !process.env.AXF_BUILDS_STORE ? join(REPO_ROOT, STORE_REL) : storeFile());
 /** The data-store@1 mode of the builds store: local unless the store maps onto axf-data and `builds` has moved. */
 export const storeMode = () => { const k = storeKey(); return k ? files.modeOf(k) : 'local'; };
-const remoteOn = () => { const m = storeMode(); return m === 'cutover' || m === 'rollback'; };
+/**
+ * The one table (build-item@1, framework/cli/build-items.mjs): once `builds` → `items/` is cut over, the store is the
+ * active build store profile's rows (`builds/items/<profile>/…`, Postgres table `build_items`) and nothing else: the read
+ * assembles builds@1 from the rows that carry a build, a write puts the rows of the builds it changed, each checked
+ * against the etag it was read at. A build sent from a plan is written onto the plan's own row (a status move). In
+ * shadow the older store stays the truth and every write is also made on the table (a failure is a drift line).
+ */
+export const tableOn = () => items.tableOn();
+export const tableMode = () => items.mode();
+let tableState = null;
+const remoteOn = () => { if (tableOn()) return true; const m = storeMode(); return m === 'cutover' || m === 'rollback'; };
 let remoteEtag = '';
 const shadowCall = (req, what) => { try { return files.callSync(req); } catch (e) { files.logDrift(req.op === 'append' ? 'append' : 'write', req.key, req.op === 'append' ? 'append-failed' : 'write-failed', null, null, `${what}: ${e.code || 'error'}: ${e.message}`); return null; } };
 /** The axf-data journal key of an entry: the month part (builds/journal/<YYYY-MM>; parts are a file-size matter, not a key one). */
@@ -273,7 +284,17 @@ function writeStoreFile(f, store) {
  * a session that read a build before someone else changed it gets `conflict` for that build only: withStore re-reads
  * and re-applies (StoreConflict). The first write of a store axf-data has never seen is a whole-record put.
  */
-function writeStoreRemote(before, after, changes, entry, { draftChanged, metaChanged }) {
+function writeStoreRemote(before, after, changes, entry, { draftChanged, metaChanged, reserve = () => {} }) {
+  if (tableOn()) {
+    if (tableMode() === 'rollback') throw new DataStoreError('read_only', 'the builds table is rolling back: writes wait until the older store has caught up');
+    if (!tableState) tableState = items.readStore().state;
+    const shaped = changes.map((c) => ({ id: c.id, before: c.before, after: c.after ? core.compactBuild(keepBuild(c.after, core.normBuild(c.after))) : null }));
+    try { items.writeBuilds(tableState, core.compactStore(after), shaped, { reserve }); }
+    catch (e) { tableState = null; if (e instanceof items.ItemsConflict) throw new StoreConflict(e.message); throw e; }
+    remoteJournal(remoteJournalKey(entry), entry, false);
+    projectLegacy(after, shaped, { draftChanged, metaChanged });
+    return;
+  }
   if (storeMode() === 'rollback') throw new DataStoreError('read_only', 'the builds store is rolling back: writes wait until it is local again');
   const key = storeKey();
   if (!remoteEtag) {
@@ -334,6 +355,11 @@ function foldOrigins(store) {
 }
 export const mergeOriginsText = (a, b) => { const pa = (() => { try { return JSON.parse(a || '{}').origins ?? {}; } catch { return {}; } })(); const pb = (() => { try { return JSON.parse(b || '{}').origins ?? {}; } catch { return {}; } })(); const out = { ...pa }; for (const [k, v] of Object.entries(pb)) out[k] = mergeOrigin(out[k], v); return originsText(out); };
 function readStore() {
+  if (tableOn()) {
+    const r = items.readStore();
+    tableState = r.state;
+    return healOrigins(normKeeping(r.state.head ? r.store : core.emptyStore()));
+  }
   if (remoteOn()) {
     const r = files.callSync({ op: 'get', key: storeKey() });
     remoteEtag = r ? r.etag : '';
@@ -592,7 +618,7 @@ function journal(entry, stored = entry) {
   const line = `${JSON.stringify(stored)}\n`;
   const mode = storeMode();
   // cutover: the line went with the store write (writeStoreRemote, one transaction); nothing is written here
-  if (mode !== 'cutover') {
+  if (mode !== 'cutover' && !tableOn()) {
     const d = journalDir(); ensureDirKeepingOwner(d);
     // one lock per journal folder, shared by every checkout on the machine (the hub home is shared by all of them)
     const unlock = testJournal() ? () => {} : lock(join(d, '.journal'));
@@ -651,6 +677,9 @@ export function adoptStore(next, { journals = {} } = {}) {
   // step, builds-merge-core) was written by a session on code from before the cut (it still writes its own copy and
   // publishes it to main through builds-live): those builds go into the tables as one row-level patch, so no tick made
   // during the changeover is lost. Nothing older than the tables is ever taken back. rollback: writes wait.
+  // the one table: main's git copy holds every build of every profile; only the builds the active profile already has
+  // are taken (newer wins), so adopting never pulls another profile's builds into this one
+  if (tableOn()) { if (tableMode() === 'cutover') { const mine = new Set(readStore().builds.map((b) => b.id)); adoptRemote({ ...next, builds: (next?.builds ?? []).filter((b) => mine.has(b?.id)) }); } return; }
   if (remoteOn()) { if (storeMode() === 'cutover') adoptRemote(next); return; }
   const f = storeFile(); const unlock = lock(f);
   try {
@@ -726,13 +755,79 @@ export function saveStore(before, after, { by = 'cli', action = 'write', note = 
   // B4-07: the stored line holds a diff of each changed build (a full copy every FULL_EVERY revisions); `entry` stays
   // whole for the live publish and the hooks
   const line = JC.slimEntry(entry, { fullEvery: journalFullEvery(), chained: (c) => chained.has(c.id) });
-  if (remoteOn()) writeStoreRemote(before, after, changes, line, { draftChanged, metaChanged });
+  // the one table: another writer may have taken this rev meanwhile; the head row hands out the next one
+  const reserve = (rev) => { after.rev = rev; entry.rev = rev; line.rev = rev; };
+  if (remoteOn()) writeStoreRemote(before, after, changes, line, { draftChanged, metaChanged, reserve });
   else { const f = storeFile(); mkdirSync(dirname(f), { recursive: true }); writeStoreFile(f, after); }
+  if (items.shadowOn()) shadowTable(after, changes);
   foldOrigins(after);
   journal(entry, line);
   // build-hook@1: every creator's write fires the same events (Shipped features ledger and other listeners)
   if (changes.length) emitChanges(changes, { at: now, by });
   return { store: after, changes, rev: after.rev };
+}
+
+/*
+ * The older store beside the one table (data-mode table shadow / verify / cutover / rollback): the store as it is kept
+ * where it was before the table (axf-data `builds/store.json`, or the file), whatever the table's mode.
+ */
+const legacyRemote = () => { const m = storeMode(); return m === 'cutover' || m === 'rollback'; };
+/** The older store exactly as stored (not normalized), or null when there is none. */
+export function legacyStoreRaw() {
+  if (legacyRemote()) return files.callSync({ op: 'get', key: storeKey() })?.data ?? null;
+  try { return existsSync(storeFile()) ? JSON.parse(readFileSync(storeFile(), 'utf8')) : null; } catch { return null; }
+}
+/** Replace the older store with `store` (the way back from the table). The whole record, checked against what is there. */
+export function writeLegacyStore(store) {
+  if (legacyRemote()) { const cur = files.callSync({ op: 'get', key: storeKey() }); files.callSync({ op: 'put', key: storeKey(), data: store, ...(cur ? { ifMatch: cur.etag } : { create: true }) }); return; }
+  // axf-data: not data (export of the tables: the older store file, written from the rows on rollback or as the sealed projection)
+  const f = storeFile(); mkdirSync(dirname(f), { recursive: true }); const tmp = `${f}.tmp-${process.pid}`; writeFileSync(tmp, `${JSON.stringify(store, null, 1)}\n`); renameSync(tmp, f);
+}
+/**
+ * Seal the older store at the cut: its storeVersion goes one above this code's, so a checkout from before the table
+ * refuses to write it (StoreTooNew: "update the checkout") instead of writing builds nobody reads any more. `false`
+ * takes the seal off again (rollback). → the storeVersion now stored
+ */
+export function sealLegacyStore(on = true) {
+  const cur = legacyStoreRaw(); if (!cur) return 0;
+  const want = on ? STORE_VERSION + 1 : STORE_VERSION;
+  if (cur.storeVersion !== want) writeLegacyStore(on ? sealed(cur) : { ...cur, storeVersion: want, movedTo: undefined });
+  return want;
+}
+
+/*
+ * After the cut the older store (`builds/store.json`, or the file) is a read-only PROJECTION of the active build store
+ * profile, for readers that have not moved to the table: the console's Python server (data_store.py reads that key) and
+ * checkouts from before the table. It is sealed (storeVersion one above this code's), so nothing but this projection
+ * writes it; every table write puts the builds it changed there too, and a profile switch rewrites it whole
+ * (projectActiveProfile). It is never read back by this code and never fails a write: a failure is one drift line and
+ * the next whole projection repairs it. AXF_BUILD_ITEMS_PROJECT=0 switches it off.
+ */
+const sealed = (store) => ({ ...store, storeVersion: STORE_VERSION + 1, movedTo: `${items.NS}/${items.PREFIX}` });
+function projectLegacy(after, shaped, { draftChanged = false, metaChanged = false } = {}) {
+  if (process.env.AXF_BUILD_ITEMS_PROJECT === '0') return;
+  try {
+    if (!legacyRemote() || shaped.some((c) => !c.after)) { writeLegacyStore(sealed(core.compactStore(after))); return; }
+    const head = { rev: after.rev, updatedAt: after.updatedAt, ...(metaChanged ? { meta: after.meta, rules: after.rules } : {}), ...(draftChanged ? { drafts: after.drafts } : {}) };
+    files.callSync({ op: 'patch', key: storeKey(), body: { head, lists: { builds: shaped.map((c) => ({ key: c.id, item: c.after })) } } });
+  } catch (e) { files.logDrift('write', storeKey() || items.ACTIVE_KEY, 'write-failed', null, null, `builds store projection: ${e.code || 'error'}: ${e.message}`); }
+}
+/** The older store rewritten whole from the active profile's rows (after a profile switch, or to repair the projection). → builds written */
+export function projectActiveProfile() {
+  if (!tableOn() || process.env.AXF_BUILD_ITEMS_PROJECT === '0') return 0;
+  const r = items.readStore();
+  const store = r.state.head ? r.store : core.compactStore(core.emptyStore());
+  writeLegacyStore(sealed(store));
+  return store.builds.length;
+}
+
+/** shadow: the same write on the one table. Never fails the write: a failure is one drift line (data-mode table verify). */
+function shadowTable(after, changes) {
+  try {
+    const st = items.readStore().state;
+    const shaped = changes.map((c) => ({ id: c.id, before: c.before, after: c.after ? core.compactBuild(keepBuild(c.after, core.normBuild(c.after))) : null }));
+    items.writeBuilds(st, core.compactStore(after), shaped, { strict: false });
+  } catch (e) { files.logDrift('write', items.ACTIVE_KEY, 'write-failed', null, null, `build items shadow: ${e.code || 'error'}: ${e.message}`); }
 }
 
 /** Read, change, save under a lock. fn(store) returns the new store (or { store, ...extra }). */
@@ -1129,7 +1224,7 @@ export function dedupeStepsNow({ apply = false, ids = null, by = 'dedupe-steps',
   const plan = [];
   // as written, not as read: a read already collapses repeats (normBuild), the file may still hold them
   // `from`: an older copy of the store (a snapshot from before a write already collapsed them) names the builds
-  const raw = (() => { try { if (from) return JSON.parse(readFileSync(from, 'utf8')); if (remoteOn()) return files.callSync({ op: 'get', key: storeKey() })?.data ?? null; return existsSync(storeFile()) ? JSON.parse(readFileSync(storeFile(), 'utf8')) : null; } catch { return null; } })();
+  const raw = (() => { try { if (from) return JSON.parse(readFileSync(from, 'utf8')); if (tableOn()) return items.readStore().store; if (remoteOn()) return files.callSync({ op: 'get', key: storeKey() })?.data ?? null; return existsSync(storeFile()) ? JSON.parse(readFileSync(storeFile(), 'utf8')) : null; } catch { return null; } })();
   for (const b of (raw?.builds ?? []).filter((x) => x && typeof x === 'object' && Array.isArray(x.steps))) {
     if (want && !want.has(b.id)) continue;
     const d = core.dedupeSteps(b.steps);

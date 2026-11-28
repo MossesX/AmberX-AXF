@@ -48,7 +48,8 @@
       "framework/spec/CONTROL.md",
       "_claude/shared/rules/RULES.md",
       ".github/workflows/android.yml",
-      "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md"
+      "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md",
+      "framework/spec/check-build-items.mjs"
     ]
   },
   "commands": {
@@ -81,6 +82,13 @@
         "id": "find",
         "title": "Find items",
         "description": "Words → matching items, best first; each hit's `focus` opens it in the console (plan-studio-2.focus).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /rows",
+        "id": "rows",
+        "title": "Plans as rows",
+        "description": "The plans as rows of the one table (build-item@1): each plan with the status its row has now. `status=plan` (default) lists the plans not sent yet; pending, queued, building, built or landed list the sent ones (the same row, further along); empty lists all, with the count per status.",
         "readOnly": true
       },
       {

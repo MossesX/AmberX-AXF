@@ -320,6 +320,43 @@ export function normPipeline(p) {
 /** Which table a build sits in ('' for builds the table does not show: built, complete, failed, blocked, archived). */
 export const tableOf = (b) => TABLE[b?.status] ?? '';
 
+/*
+ * build-item@1: the one table (framework/cli/build-items.mjs, Postgres table `build_items`). A plan and a build are the
+ * same row, moved along by its status. The row status is worked out from the record on every write (never set by hand),
+ * so it cannot drift from the build it summarises:
+ *
+ *   plan → pending → queued → building → built → landed        (STORE_FLOW)        failed · archived   (STORE_SIDE)
+ *
+ *   plan      a row with no build yet (a Plan Studio plan)       pending   filed, split or waiting to be queued
+ *   queued    in the Queue                                       building  a session, the lander or CI is on it
+ *   built     every step done, not merged                        landed    merged (`landed`, or `complete` after it)
+ *   failed    failed or escalated                                archived  retired
+ */
+export const STORE_FLOW = Object.freeze(['plan', 'pending', 'queued', 'building', 'built', 'landed']);
+export const STORE_SIDE = Object.freeze(['failed', 'archived']);
+export const STORE_STATUSES = Object.freeze([...STORE_FLOW, ...STORE_SIDE]);
+const STORE_OF = Object.freeze({
+  pending: 'pending', split: 'pending', blocked: 'pending', queued: 'queued',
+  running: 'building', waiting: 'building', fixing: 'building', landing: 'building', splitting: 'building', 'pulling-main': 'building',
+  'assigning-models': 'building', ready: 'building', sending: 'building', building: 'building', 'build-complete': 'building',
+  'merging-pr': 'building', 'pr-pulling-main': 'building', 'running-ci': 'building', 'merging-main': 'building',
+  built: 'built', landed: 'landed', complete: 'landed', failed: 'failed', escalated: 'failed', archived: 'archived',
+});
+/** The row status of a builds@1 record (null / no record = a plan). A status this table does not know reads `pending`. */
+export const storeStatusOf = (b) => (b && typeof b === 'object' ? STORE_OF[b.status] ?? 'pending' : 'plan');
+/** May a row move from one row status to another? Forward along STORE_FLOW, or to / from a side status. */
+export function storeMoveOk(from, to) {
+  if (!STORE_STATUSES.includes(from) || !STORE_STATUSES.includes(to)) return false;
+  if (STORE_SIDE.includes(from) || STORE_SIDE.includes(to)) return true;
+  return STORE_FLOW.indexOf(to) >= STORE_FLOW.indexOf(from);
+}
+/** Status-driven projections of the one table: the rows (or builds) the Pending, Queue and Building lists show. */
+export const STORE_PROJECTIONS = Object.freeze({ pending: 'pending', queue: 'queued', building: 'building' });
+export function storeProjection(items, name) {
+  const want = STORE_PROJECTIONS[name] ?? name;
+  return (items ?? []).filter((x) => x && x.deleted !== true && (x.$axf === 'build-item@1' ? x.status : storeStatusOf(x)) === want);
+}
+
 /** The orchestrator's tabs, in screen order. */
 export const TABS = ['pending', 'queue', 'active', 'incomplete', 'complete', 'errors', 'archive', 'deleted'];
 export const TAB_LABEL = Object.freeze({ pending: 'Pending', queue: 'Queue', active: 'Active', incomplete: 'Incomplete', complete: 'Complete', errors: 'Errors', archive: 'Archive', deleted: 'Deleted' });

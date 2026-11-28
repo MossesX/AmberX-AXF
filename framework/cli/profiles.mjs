@@ -38,6 +38,17 @@
  *                                                           angel, big-dog, breakroom, refactor) into `all` for good,
  *                                                           select it and delete the old profile folders (repo + hub)
  *   node framework/cli/profiles.mjs act --json '{"action":"select","id":"all"}'   any change (console server)
+ *
+ * Build store profiles (build-store-profiles@1, the one table: framework/cli/build-items.mjs). A build STORE profile is a
+ * whole named store: every plan and build row carries its profile, one profile is active, and every builds and plans
+ * read takes the active profile's rows only. Not the build profiles above (those group work inside one store).
+ *   node framework/cli/profiles.mjs store [list]            every store profile with its plans, builds and rows per status (★ = active)
+ *   node framework/cli/profiles.mjs store get [<id|name>]   one store profile (the active one by default)
+ *   node framework/cli/profiles.mjs store create "<name>" [--id x] [--description "…"] [--select]   a new, empty store
+ *   node framework/cli/profiles.mjs store switch <id|name>  make it the active store (voice: "switch build store to <name>")
+ *   node framework/cli/profiles.mjs store rename <id> <new-id>   every row moves to the new id (counted before the old keys go)
+ *   node framework/cli/profiles.mjs store copy <from> <to> [--status landed,built] [--plan "<title>"]…   copy rows into another
+ *                                                           store: all of them, or the builds in those statuses and the plans named
  *   --json on any command prints JSON.
  *
  * AXF_BUILD_PROFILE=<id> makes one process (a session, a CI job) use another profile without changing the saved pick.
@@ -52,8 +63,9 @@ import {
 import * as core from '../plan/builds-store-core.mjs';
 import { MERGED_PROFILE, RETIRED_PROFILES, resolveProfile } from '../plan/builds-store-core.mjs';
 import { spendOf } from '../core/build-budget.mjs';
-import { loadStore, mergeRetiredNow, queryBuilds, storeFile, withStore } from './builds-store.mjs';
+import { loadStore, mergeRetiredNow, projectActiveProfile, queryBuilds, storeFile, withStore } from './builds-store.mjs';
 import { readCaps, readMeters } from './build-budget.mjs';
+import * as storeItems from './build-items.mjs';
 
 export const SCHEMA = 'build-profiles@1';
 const now = () => new Date().toISOString();
@@ -385,6 +397,44 @@ export function state() {
 
 const money = (v) => (v === null || v === undefined ? '?' : `$${Number(v).toFixed(2)}`);
 /** A profile's numbers on one line (list, get). */
+// ------------------------------------------------------------------ build store profiles (the one table)
+const storeLine = (p) => `${p.active ? '★' : ' '} ${p.id.padEnd(22)} ${p.name}${p.plans === undefined ? '' : ` · ${p.plans} plans · ${p.builds} builds${Object.keys(p.status ?? {}).length ? ` (${Object.entries(p.status).map(([k, v]) => `${v} ${k}`).join(', ')})` : ''}`}`;
+/**
+ * One build store profile command: list | get | create | switch | rename | copy. The same function serves the CLI, the
+ * console server (REST store-profiles) and the MCP commands, so they cannot disagree. → { …, text } (throws on a refusal)
+ */
+export function storeAct({ action = 'list', id = '', name = '', description = '', select = false, to = '', statuses = [], plans = [], by = 'cli' } = {}) {
+  const tell = (extra) => { const list = storeItems.listProfiles(); return { ...list, ...extra, text: [extra.say, ...list.profiles.map(storeLine)].filter(Boolean).join('\n') }; };
+  switch (action) {
+    case 'list': return tell({});
+    case 'get': {
+      const p = storeItems.getProfile(id || storeItems.activeProfile());
+      if (!p) throw new Error(`no build store profile "${id}"`);
+      return { profile: p, text: storeLine(p) };
+    }
+    case 'active': { const p = storeItems.getProfile(storeItems.activeProfile()); return { active: p?.id ?? storeItems.activeProfile(), profile: p, text: p ? storeLine(p) : storeItems.activeProfile() }; }
+    case 'create': {
+      const p = storeItems.createProfile({ id, name: name || id, description, by, select });
+      return tell({ created: p.id, say: `Build store "${p.name}" created${select ? ' and made active' : ''}.` });
+    }
+    case 'switch': {
+      const r = storeItems.switchProfile(id || name, { by });
+      // readers that still take the older builds store key (the console's Python server) get the new store's builds at once
+      if (r.changed) { try { r.projected = projectActiveProfile(); } catch (e) { r.projectionError = e.message; } }
+      return tell({ ...r, say: r.changed ? `Build store switched to ${r.active} (was ${r.from}).` : `Build store ${r.active} is already active.` });
+    }
+    case 'rename': { const r = storeItems.renameProfile(id, to, { by }); return tell({ ...r, say: `Build store ${r.from} is now ${r.to} (${r.rows} rows moved).` }); }
+    case 'copy': {
+      const want = new Set(statuses); const titles = new Set(plans.map((t) => String(t).trim().toLowerCase()));
+      const all = !want.size && !titles.size;
+      if (!storeItems.readProfiles().doc.profiles.some((p) => p.id === to)) throw new Error(`no build store profile "${to}": create it first`);
+      const rows = storeItems.copyRows(id, to, { pick: (r) => all || (r.build ? want.has(r.status) && r.deleted !== true : titles.has(String(r.title).trim().toLowerCase())) });
+      return tell({ from: id, to, rows, say: `${rows} row(s) copied from ${id} to ${to}.` });
+    }
+    default: throw new Error(`unknown build store command "${action}" (list | get | create | switch | rename | copy)`);
+  }
+}
+
 export const statsLine = (st) => `${st.builds} builds (${st.running} running, ${st.pending} pending, ${st.complete} complete, ${st.archived} archived${st.attention ? `, ${st.attention} need attention` : ''}) · ${st.pendingItems} pending items · ${st.queueSteps} queue steps · spent ${money(st.cost.spentUsd)}, left ${money(st.cost.leftUsd)}${st.lastActivity ? ` · last activity ${st.lastActivity.slice(0, 16).replace('T', ' ')}` : ''}`;
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -395,7 +445,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const out = (v) => console.log(json ? JSON.stringify({ ok: true, ...v }) : v.text ?? JSON.stringify(v, null, 2));
   try {
     const cmd = pos[0] ?? 'list';
-    if (cmd === 'list' || cmd === 'state') {
+    if (cmd === 'store') {
+      const sub = pos[1] ?? 'list';
+      const many = (n) => args.flatMap((a, i) => (a === n && args[i + 1] !== undefined ? [args[i + 1]] : []));
+      out(storeAct({ action: sub, id: sub === 'create' ? flag('--id') ?? '' : pos[2] ?? '', name: sub === 'create' ? pos[2] ?? '' : '', description: flag('--description') ?? '', select: args.includes('--select'),
+        to: pos[3] ?? '', statuses: (flag('--status') ?? '').split(',').map((x) => x.trim()).filter(Boolean), plans: many('--plan'), by: flag('--by') ?? 'cli' }));
+    } else if (cmd === 'list' || cmd === 'state') {
       const s = state();
       out({ ...s, text: [...s.profiles.map((p) => `${p.id === s.effective ? '★' : ' '} ${p.id.padEnd(22)} ${p.name}${p.base ? ' (base)' : ''}${p.archived ? ' (archived)' : ''} · ${p.stats ? statsLine(p.stats) : `${p.counts.pending ?? 0} pending · ${p.counts.orchestrator ?? 0} orchestrator builds · ${p.counts.queue ?? 0} queue steps`} · ${p.counts.plan ?? 0} plan entries`), ...s.removed.map((p) => `  ${p.id.padEnd(22)} ${p.name} (removed ${str(p.removedAt, 10)}${p.mergedInto ? `, merged into ${p.mergedInto}` : ''}; restorable)`)].join('\n') });
     } else if (cmd === 'current') {
