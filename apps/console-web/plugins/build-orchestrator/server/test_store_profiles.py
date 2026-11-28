@@ -103,4 +103,12 @@ import json as _json  # noqa: E402
 cmds = {c["id"]: c["route"] for c in _json.loads((PLUGIN / "plugin.json").read_text())["commands"]["items"]}
 check(cmds.get("store-profile-list") == "GET /store-profiles" and cmds.get("store-profile-switch") == "POST /store-profiles/active" and cmds.get("store-profile-create") == "POST /store-profiles", "the MCP commands name the same routes")
 
+# the systems check item: amber with the cutover steps while the table is a copy, green once it is the store
+lst = {"ok": True, "active": "default", "profiles": [{"id": "default", "active": True, "plans": 184, "builds": 1160}]}
+r = srv.table_probe({**lst, "mode": "shadow"})
+check(r["status"] == "warn" and "184 plan(s) and 1160 build(s)" in r["summary"] and any("table cutover" in d for d in r["details"]), "shadow: amber, the counts and the cutover command")
+check(srv.table_probe({**lst, "mode": "cutover"})["status"] == "ok", "cutover: green")
+check(srv.table_probe({**lst, "mode": "local"})["status"] == "ok", "not in use: nothing to do")
+check(srv.table_probe({"ok": False, "error": "x"})["status"] == "unknown", "a list that cannot be read is unknown, not red")
+
 print(f"store profiles api: {n} checks passed")
