@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10551,
- "updatedAt": "2026-11-28T23:27:47.990Z",
+ "rev": 10552,
+ "updatedAt": "2026-11-28T23:28:21.296Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408229,7 +408229,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T23:27:06.711Z",
+   "updatedAt": "2026-11-28T23:28:04.958Z",
    "builtAt": "",
    "notes": [
     {
@@ -409772,13 +409772,13 @@
    "approvals": [],
    "upgradeRequests": [],
    "origin": {
-    "said": "a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.",
+    "said": "(1) the CI skip gate (docs-only, last-step-only failure, decided case by case, fix forward with a Fable session if main goes red); (2) main has to pass CI before anything else gets built or merged, and after a CI skip nothing new builds or lands until main is green; (3) once main is patched every open build and branch re-pulls main before it continues or lands. Add them to _claude/shared/rules/RULES.md (next to 'Only the lander merges', with the <!-- axf-plugin:gate --> marker), _claude/rules/RULES.md, _claude/memory/decisions.md and one line in CLAUDE.md's Conventions; add _claude/memory/docs/ci-skip-gate.md describing the flow, commands (`node framework/cli/main-hold.mjs status|tick`, `main-repull.mjs`) and specs. Docs only, no code. Commit.",
     "at": "2026-11-28",
-    "source": "voice",
+    "source": "",
     "session": "",
     "link": "",
-    "by": "Janitor Joey",
-    "brief": "# CI skip gate: when a build may land without CI: step s12\n\nBuild ci-skip-gate (Pipeline 2.0), step s12 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s12 (already cut from main) · branch claude/ci-skip-gate--s12.\n\n## Your step\nTests and report. Add framework/spec/check-ci-skip-flow.mjs (new): an end-to-end run with fakes and AXF_DATA_DIR=off covering docs-only skip, last-step-only failure (the PR 945 shape), 'ask' waiting for a decision, hold after a skip blocking the dispatcher and the lander, main red -> one Fable fix-forward launch, main green -> patched -> every open build re-pulls -> clear; it skips cleanly with a named reason for any module not present in this worktree. Register check-ci-skip.mjs, check-main-hold.mjs, check-main-hold-cli.mjs, check-main-repull.mjs and this flow check in the CI workflow (.github/workflows/android.yml, the step that runs the spec checks). Run check-json-data-writes.mjs, check-gate-rules.mjs and builds-store.mjs verify and record the results. Write _claude/builds/reports/ci-skip-gate.md: what was built per step, the contracts (ci-skip@1, main-hold@1), settings and defaults, tests with results, known gaps (Kotlin twin deferred, rules decided case by case). Commit.\n\nFiles: framework/spec/check-ci-skip-flow.mjs, .github/workflows/android.yml, _claude/builds/reports/ci-skip-gate.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "ci-skip-gate--s11",
+    "brief": "# CI skip gate: when a build may land without CI: step s11\n\nBuild ci-skip-gate (Pipeline 2.0), step s11 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s11 (already cut from main) · branch claude/ci-skip-gate--s11.\n\n## Your step\nWrite Brett's three Nov 28 2026 rules into the Claude files, with his words quoted: (1) the CI skip gate (docs-only, last-step-only failure, decided case by case, fix forward with a Fable session if main goes red); (2) main has to pass CI before anything else gets built or merged, and after a CI skip nothing new builds or lands until main is green; (3) once main is patched every open build and branch re-pulls main before it continues or lands. Add them to _claude/shared/rules/RULES.md (next to 'Only the lander merges', with the <!-- axf-plugin:gate --> marker), _claude/rules/RULES.md, _claude/memory/decisions.md and one line in CLAUDE.md's Conventions; add _claude/memory/docs/ci-skip-gate.md describing the flow, commands (`node framework/cli/main-hold.mjs status|tick`, `main-repull.mjs`) and specs. Docs only, no code. Commit.\n\nFiles: _claude/shared/rules/RULES.md, _claude/rules/RULES.md, _claude/memory/decisions.md, _claude/memory/docs/ci-skip-gate.md, CLAUDE.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -412375,13 +412375,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 24,
+     "rev": 25,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:27:06.811Z",
-     "statusAt": "2026-11-28T23:27:06.711Z",
+     "updatedAt": "2026-11-28T23:27:43.277Z",
+     "statusAt": "2026-11-28T23:27:43.190Z",
      "statusBy": "orchestrator",
-     "attempt": 1,
-     "failedFrom": "building",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -412523,9 +412522,16 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:27:43.190Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "failed",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s11",
      "branch": "claude/ci-skip-gate--s11",
@@ -412900,7 +412906,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 779,
+   "rev": 781,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -419881,7 +419887,7 @@
    "branch": "claude/plugin-removal-check--s2",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T23:24:30.033Z",
+   "updatedAt": "2026-11-28T23:28:00.344Z",
    "builtAt": "",
    "notes": [
     {
@@ -420163,6 +420169,14 @@
     {
      "text": "Headless run axf-plugin-removal-check--s5--lenny: brief only · start 12.8K tokens ($0.07) · cost $2.94 · 27 turns · 6 tools, MCP none",
      "at": "2026-11-28T23:22:58.729Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:25:47.352Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s6--rhonda: brief only · start 12.5K tokens ($0.06) · cost $2.52 · 24 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:27:51.852Z"
     }
    ],
    "approvals": [],
@@ -420206,13 +420220,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T23:22:11.227Z",
+     "at": "2026-11-28T23:27:16.205Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-plugin-removal-check--s5--lenny",
+     "session": "axf-plugin-removal-check--s6--rhonda",
      "phase": ""
     }
    },
@@ -420861,8 +420875,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:26:59.393Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -420879,9 +420893,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 11,
+     "rev": 12,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T23:22:24.395Z",
+     "updatedAt": "2026-11-28T23:27:00.031Z",
      "statusAt": "2026-11-28T23:22:24.246Z",
      "statusBy": "orchestrator",
      "attempt": 2,
@@ -420984,11 +420998,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 9,
+     "rev": 10,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T23:20:51.249Z",
-     "statusAt": "2026-11-28T23:20:47.016Z",
-     "statusBy": "watchdog",
+     "updatedAt": "2026-11-28T23:28:00.505Z",
+     "statusAt": "2026-11-28T23:28:00.344Z",
+     "statusBy": "orchestrator",
      "attempt": 2,
      "statusLog": [
       {
@@ -421032,10 +421046,17 @@
        "by": "watchdog",
        "attempt": 2,
        "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:28:00.344Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s7",
      "branch": "claude/plugin-removal-check--s7"
     },
@@ -421320,7 +421341,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 188,
+   "rev": 194,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
