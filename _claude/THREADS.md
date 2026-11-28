@@ -845,8 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `plugin-theme-override` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `voice-fix-done` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `fix-merge-pr-stdin` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `refactor-profile-today` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `move-status-out-of-claude-md` → landing, note (all) · builds-live
@@ -1245,6 +1243,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 14:02 UTC · `apply-all-levels` → complete, note (all) · verify
 - 2026-11-28 14:02 UTC · `amberx-empty-shell` → complete, note (all) · verify
 - 2026-11-28 14:02 UTC · `design-packages-10` → complete, note (all) · verify
+- 2026-11-28 14:04 UTC · `build-profiles` → complete, note (all) · verify
+- 2026-11-28 14:11 UTC · `agent-swarm` → landed, note (all) · watchdog
 
 ## Token passes (log)
 

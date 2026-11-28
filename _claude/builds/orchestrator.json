@@ -1,7 +1,7 @@
 {
  "$export": "builds@1 export (read-only): generated from _claude/builds/store.json after every write. Change builds through the orchestrator, Pending builds, the build queue or the Builds page; a direct edit here is taken into the store, then this file is regenerated.",
  "$axf": "orchestrator@1",
- "updatedAt": "2026-11-28T14:02:52.335Z",
+ "updatedAt": "2026-11-28T14:11:57.805Z",
  "rules": {
   "sameSession": true,
   "subAgents": false,
@@ -49284,6 +49284,464 @@
    ]
   },
   {
+   "id": "agent-swarm",
+   "title": "Agent swarm: headless specialist agents, conflict-free, token-cheap",
+   "category": "Framework",
+   "detail": "Brett, Oct 30 2026 (voice): Brett's own agents aren't programmed well; Claude designs as many specialist agents as needed with specific skills. The build orchestrator splits each build into jobs and dispatches them to agents so many builds run at once without stepping on each other. Each agent runs its own headless Claude Code run with ONLY what the job needs: the task, the exact leased files, and the few relevant snippets the orchestrator pre-extracts (no CLAUDE.md dump, no repo exploring). Token efficiency is a hard requirement (sub-agents cost a fortune): cheapest capable model per job (small model for docs/manifests/renames, Sonnet/Opus for code, Fable only for design/contract work); max turns and token budget per run, killed when over; only the tools the job needs; shared skill prefix first so prompt caching applies; short structured JSON report back. No conflicts: file leases per job, overlapping jobs sequenced, shared files (notes, registries, catalogs, tracker) written only by the orchestrator after merge, pre-push lease check, batch merge. Cost meter: tokens and dollars per agent, job and build, visible in the orchestrator. Persona: every agent has Amber's persona (blunt street slang, heavy cussing, wild, still honest about builds), as the full few-line Amber persona (Brett: it's like five lines) in the cached shared prefix. It applies to reports and anything said to Brett; code, code comments and commit messages stay clean and professional. Agent statuses (set from a dropdown on each agent's row in the Agent manager, with a note): On duty (gets work), Off duty (skipped, keeps everything), Injured (keeps failing; no new jobs, flagged for a fix), Medical leave (benched until a date, then back on duty automatically), Probation (small jobs only, Brett notified every run), Fired (never assigned again, kept greyed in history), Custom (Brett names it and picks whether it gets work). The orchestrator only dispatches to agents whose status allows it. Spend per agent on its row: dollars and tokens all time, this week, today, average per job; optional spend cap that auto-benches the agent when hit. Sortable by cost. Status and spend also shown in the session browser. CARDS (Agent manager): one card per agent with photo avatar (unique look per agent), name, role, specialty on its own line, status badge, hiring date, spend (all time, week, today), jobs done, success rate, failures, avg cost per job, favorite model, last seen, Amber-style catchphrase; tap for profile: bio, skills, spend cap, status history, feed of latest runs with cost (opens the session browser). Social profiles live inside the system only, no real social media accounts. GROUP CHAT: a chat window like a normal conversation, switch to enable/disable for all agents plus per-agent; main room plus each agent's history on its profile. The orchestrator ('Boss') posts every assignment (task, files, model, budget) and lease decisions in the chat; agents report done/failed and hand off; banter in Amber persona (fighting over files, chilling, beer while Gradle runs). Work lines are built from orchestrator messages and agent reports (no extra tokens); banter comes from one cheap small-model batch; zero cost when off. DISCIPLINE: Suspend (Brett picks duration + reason; no jobs until it ends, then auto back on duty); Rage-quit (after N consecutive failed jobs, N set by Brett, default 3, agent quits itself and posts it in chat, status Quit, no jobs); Rehire button on the card puts them back on duty. All logged in status history and posted in the group chat. SALARY: each agent has a weekly salary that IS its token budget (replaces the plain spend cap); card shows salary, spent this pay period, left. Broke agents take no new jobs until payday or Brett tops them up, and say so in chat. Raises and pay cuts (docked) set by Brett, posted in chat by Boss. Finishing a job under its budget earns a bonus shown on the card (bragging rights, not real money). Coworker reactions in the group chat when someone gets a raise or bonus (jealous, cussing, Amber persona). Banter rules: no jokes about race, ethnicity, religion, gender, sexuality or other identity. CHAT SETTINGS SUITE: Vibe slider 1-500 (1 = straight to the point, no sarcasm; 100 = chill; 250 = full Amber; 500 = off the rails). The slider is a hard ceiling: every message gets a vibe score; anything above the setting is toned down or dropped before it shows. Also: chattiness (assignments only .. constant banter), cussing (clean .. filthy), drama (fights, jealousy, shit talk) sliders; per-agent overrides of every slider; daily banter budget in dollars (quiet when hit); presets (All business, Work crew, Break room, Off the rails) + save your own; live preview message that changes as sliders move. Color by vibe: a checkbox (also in the chat window's context menu) colors every message by its vibe score; Brett picks the base color; light near 1, darker as the score rises, darkest at the ceiling. ID CARDS ARE ASSETS (Brett, Oct 31): new asset type agent-card@1 in the asset@1 envelope, registered in asset-types.json, loadable by any AXF app on web + Android, hot-swappable like every other asset. Cards are BRANDED: logo slot (brand logo asset, top/watermark/corner per design) and styled ONLY from theme tokens (color-theme + style-theme), so swapping the theme rebrands every card. Ship 4 starter designs: (1) Corporate badge - vertical lanyard ID, logo banner on top, photo, name, role, employee ID, barcode; (2) License - horizontal, small-type fields, logo hologram watermark, ID number, issue date = hire date; (3) Trading card - big photo, foil border in the theme accent, stats on the back (jobs, success rate, spend, favorite model); (4) Backstage pass - dark, neon accent, status badge big, catchphrase. Identity fields editable per agent: name, role, specialty, photo, employee ID, internal email (display/identity inside the system only, no real mailbox unless Brett asks), hire date, status, catchphrase, signature, QR to the agent's page. Card designer: edit any design's layout/fields/logo placement and Save as new (new asset). Gallery to pick the DEFAULT design (Brett picks from a preview page rendered FIRST, before the rest of the build), plus per-agent override. Flip for front/back.",
+   "status": "landed",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/agent-swarm",
+   "pr": "https://github.com/MossesX/AmberX-AXF/pull/196",
+   "mergedAt": "2026-11-01T00:13:51Z",
+   "createdAt": "2026-10-31T05:27:46.906Z",
+   "updatedAt": "2026-11-28T14:11:50.923Z",
+   "builtAt": "2026-10-31T23:53:03.392Z",
+   "notes": [
+    {
+     "text": "Built in one Opus session on claude/agent-swarm (Oct 31 2026) per Brett's dispatch brief ('do every step, never wait for approval'); model-switch gates recorded as approved by that brief. Fable-pinned s1-s3, s11, s12, s15 were built on Opus: Fable rebuild parked as agent-swarm-fable-rebuild.",
+     "at": "2026-10-31T05:27:46.906Z"
+    },
+    {
+     "text": "s1/s3/s4 (Fable-pinned: card preview, card designer, agent-card@1 asset type) built on Opus Oct 31 2026 per Brett's go-live brief; folded into the parked Fable rebuild agent-swarm-fable-rebuild. Default card design picked as corporate-badge (headless run, Brett changes it in Swarm -> ID cards -> Make default). Android renderer deferred (Android on hold, PORTING.md). Branch claude/agent-swarm, pushed to main.",
+     "at": "2026-10-31T23:53:03.302Z"
+    },
+    {
+     "text": "Reconciler: PR #196 merged",
+     "at": "2026-11-03T13:57:06.541Z"
+    },
+    {
+     "text": "Merged from build profile \"breakroom\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-agent-swarm rev 1 sent to Shipped features (backfill): landed d9ea1692a, 122 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-12T03:28:38Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #196 merged 2026-11-01 00:13 and the build never heard: the merge is recorded, CI on d9ea1692a9 is next.",
+     "at": "2026-11-27T20:00:27.147Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on d9ea1692a9: landed.",
+     "at": "2026-11-28T14:11:50.923Z"
+    }
+   ],
+   "approvals": [
+    {
+     "phase": 1,
+     "from": "Fable",
+     "to": "Opus",
+     "at": "2026-10-31T05:27:47.112Z"
+    },
+    {
+     "phase": 2,
+     "from": "Opus",
+     "to": "Fable",
+     "at": "2026-10-31T05:27:47.518Z"
+    },
+    {
+     "phase": 3,
+     "from": "Fable",
+     "to": "Opus",
+     "at": "2026-10-31T05:27:47.667Z"
+    },
+    {
+     "phase": 4,
+     "from": "Opus",
+     "to": "Fable",
+     "at": "2026-10-31T05:27:47.815Z"
+    },
+    {
+     "phase": 5,
+     "from": "Fable",
+     "to": "Opus",
+     "at": "2026-10-31T05:27:47.925Z"
+    }
+   ],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "Brett's own agents aren't programmed well; Claude designs as many specialist agents as needed with specific skills. The build orchestrator splits each build into jobs and dispatches them to agents so many builds run at once without stepping on each other. Each agent runs its own headless Claude Code run with ONLY what the job needs: the task, the exact leased files, and the few relevant snippets the orchestrator pre-extracts (no CLAUDE.md dump, no repo exploring). Token efficiency is a hard requirement (sub-agents cost a fortune): cheapest capable model per job (small model for docs/manifests/renames, Sonnet/Opus for code, Fable only for design/contract work); max turns and token budget per run, killed when over; only the tools the job needs; shared skill prefix first so prompt caching applies; short structured JSON report back. No conflicts: file leases per job, overlapping jobs sequenced, shared files (notes, registries, catalogs, tracker) written only by the orchestrator after merge, pre-push lease check, batch merge. Cost meter: tokens and dollars per agent, job and build, visible in the orchestrator. Persona: every agent has Amber's persona (blunt street slang, heavy cussing, wild, still honest about builds), as the full few-line Amber persona (Brett: it's like five lines) in the cached shared prefix. It applies to reports and anything said to Brett; code, code comments and commit messages stay clean and professional. Agent statuses (set from a dropdown on each agent's row in the Agent manager, with a note): On duty (gets work), Off duty (skipped, keeps everything), Injured (keeps failing; no new jobs, flagged for a fix), Medical leave (benched until a date, then back on duty automatically), Probation (small jobs only, Brett notified every run), Fired (never assigned again, kept greyed in history), Custom (Brett names it and picks whether it gets work). The orchestrator only dispatches to agents whose status allows it. Spend per agent on its row: dollars and tokens all time, this week, today, average per job; optional spend cap that auto-benches the agent when hit. Sortable by cost. Status and spend also shown in the session browser. CARDS (Agent manager): one card per agent with photo avatar (unique look per agent), name, role, specialty on its own line, status badge, hiring date, spend (all time, week, today), jobs done, success rate, failures, avg cost per job, favorite model, last seen, Amber-style catchphrase; tap for profile: bio, skills, spend cap, status history, feed of latest runs with cost (opens the session browser). Social profiles live inside the system only, no real social media accounts. GROUP CHAT: a chat window like a normal conversation, switch to enable/disable for all agents plus per-agent; main room plus each agent's history on its profile. The orchestrator ('Boss') posts every assignment (task, files, model, budget) and lease decisions in the chat; agents report done/failed and hand off; banter in Amber persona (fighting over files, chilling, beer while Gradle runs). Work lines are built from orchestrator messages and agent reports (no extra tokens); banter comes from one cheap small-model batch; zero cost when off. DISCIPLINE: Suspend (Brett picks duration + reason; no jobs until it ends, then auto back on duty); Rage-quit (after N consecutive failed jobs, N set by Brett, default 3, agent quits itself and posts it in chat, status Quit, no jobs); Rehire button on the card puts them back on duty. All logged in status history and posted in the group chat. SALARY: each agent has a weekly salary that IS its token budget (replaces the plain spend cap); card shows salary, spent this pay period, left. Broke agents take no new jobs until payday or Brett tops them up, and say so in chat. Raises and pay cuts (docked) set by Brett, posted in chat by Boss. Finishing a job under its budget earns a bonus shown on the card (bragging rights, not real money). Coworker reactions in the group chat when someone gets a raise or bonus (jealous, cussing, Amber persona). Banter rules: no jokes about race, ethnicity, religion, gender, sexuality or other identity. CHAT SETTINGS SUITE: Vibe slider 1-500 (1 = straight to the point, no sarcasm; 100 = chill; 250 = full Amber; 500 = off the rails). The slider is a hard ceiling: every message gets a vibe score; anything above the setting is toned down or dropped before it shows. Also: chattiness (assignments only .. constant banter), cussing (clean .. filthy), drama (fights, jealousy, shit talk) sliders; per-agent overrides of every slider; daily banter budget in dollars (quiet when hit); presets (All business, Work crew, Break room, Off the rails) + save your own; live preview message that changes as sliders move. Color by vibe: a checkbox (also in the chat window's context menu) colors every message by its vibe score; Brett picks the base color; light near 1, darker as the score rises, darkest at the ceiling. ID CARDS ARE ASSETS (Brett, Oct 31): new asset type agent-card@1 in the asset@1 envelope, registered in asset-types.json, loadable by any AXF app on web + Android, hot-swappable like every other asset. Cards are BRANDED: logo slot (brand logo asset, top/watermark/corner per design) and styled ONLY from theme tokens (color-theme + style-theme), so swapping the theme rebrands every card. Ship 4 starter designs: (1) Corporate badge - vertical lanyard ID, logo banner on top, photo, name, role, employee ID, barcode; (2) License - horizontal, small-type fields, logo hologram watermark, ID number, issue date = hire date; (3) Trading card - big photo, foil border in the theme accent, stats on the back (jobs, success rate, spend, favorite model); (4) Backstage pass - dark, neon accent, status badge big, catchphrase. Identity fields editable per agent: name, role, specialty, photo, employee ID, internal email (display/identity inside the system only, no real mailbox unless Brett asks), hire date, status, catchphrase, signature, QR to the agent's page. Card designer: edit any design's layout/fields/logo placement and Save as new (new asset). Gallery to pick the DEFAULT design (Brett picks from a preview page rendered FIRST, before the rest of the build), plus per-agent override. Flip for front/back.",
+    "at": "2026-10-30",
+    "source": "voice",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "",
+    "verbatim": false,
+    "from": "detail",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "FIRST: preview page rendering all 4 card designs with sample agents in the current theme; ping Brett to pick the default",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T23:53:03.077Z",
+     "note": "",
+     "uid": "st-387t71",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s2",
+     "text": "Agent roster + agent@1 skills: Kotlin/Compose, React UI, Python server, plugin manifests, assets/themes, tests, docs, merge-fixer; each skill file under one page",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:46.960Z",
+     "note": "",
+     "uid": "st-14g9k2z",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s3",
+     "text": "Card designer (edit layout/fields/logo, Save as new) + default picker + per-agent override + editable identity fields",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T23:53:03.146Z",
+     "note": "",
+     "uid": "st-6h1kll",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s4",
+     "text": "agent-card@1 asset type + 4 branded starter card assets (logo slot, theme tokens only), web + Android renderers",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T23:53:03.224Z",
+     "note": "",
+     "uid": "st-1fgs6wr",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s5",
+     "text": "Job planner: split a build into jobs, pick agent + cheapest capable model, file leases, overlap sequencing",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.016Z",
+     "note": "",
+     "uid": "st-1idb5s5",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s6",
+     "text": "Context packer: per-job minimal brief (task, leased files, extracted snippets, cached shared prefix), no repo-wide reads",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.066Z",
+     "note": "",
+     "uid": "st-1qkck4r",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s7",
+     "text": "Headless runner: claude -p per job with model, max turns, token budget, allowed tools, worktree, kill on overrun, structured JSON report",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.161Z",
+     "note": "",
+     "uid": "st-1s9vdu1",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s8",
+     "text": "Orchestrator-owned shared files + pre-push lease check + batch merge handoff",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.208Z",
+     "note": "",
+     "uid": "st-2w4pdn",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s9",
+     "text": "Cost meter: tokens and dollars per agent/job/build, shown in the orchestrator",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.256Z",
+     "note": "",
+     "uid": "st-17g1ol9",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s10",
+     "text": "Pilot run on one queued Angel build, compare tokens vs a single session; tune budgets",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.309Z",
+     "note": "",
+     "uid": "st-n3n3la",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s11",
+     "text": "Full Amber persona (few lines) in the cached shared prefix (reports + anything said to Brett; code/commits clean)",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.362Z",
+     "note": "",
+     "uid": "st-rwhyr7",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s12",
+     "text": "Agent statuses in Agent manager (dropdown + note, custom statuses, medical-leave return date); orchestrator respects them",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.414Z",
+     "note": "",
+     "uid": "st-1o1nnyf",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s13",
+     "text": "Per-agent spend on the row (all time, week, today, avg/job) + spend cap auto-bench",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.467Z",
+     "note": "",
+     "uid": "st-dx7sen",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s14",
+     "text": "Agent cards + profiles: avatars, specialty, hire date, stats, catchphrase, bio, feed",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.567Z",
+     "note": "",
+     "uid": "st-1y1r4pn",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s15",
+     "text": "Group chat: Boss assignments, agent reports/handoffs, cheap-model banter, global + per-agent switch",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.620Z",
+     "note": "",
+     "uid": "st-7u4sub",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s16",
+     "text": "Suspend (timed), rage-quit after N failures, rehire; history + chat posts",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.718Z",
+     "note": "",
+     "uid": "st-1l5j8a7",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s17",
+     "text": "Salary = weekly budget (spent/left on card), broke stops work, raises/docks, under-budget bonuses, coworker reactions in chat",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.766Z",
+     "note": "",
+     "uid": "st-13f71sn",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s18",
+     "text": "Chat settings suite: vibe 1-500 ceiling with scoring + tone-down/drop, chattiness/cussing/drama sliders, per-agent overrides, banter budget, presets, live preview, color-by-vibe checkbox",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.872Z",
+     "note": "",
+     "uid": "st-1s97ed7",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s19",
+     "text": "Tests + docs",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-31T05:27:47.975Z",
+     "note": "",
+     "uid": "st-21l2hv",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    }
+   ]
+  },
+  {
    "id": "design-package",
    "title": "AmberX Design Package asset type (style + colour + layout + behaviour) + Behaviour theme asset type; replaces Appearance package",
    "category": "Design & branding",
@@ -50625,460 +51083,6 @@
      "doneAt": "",
      "note": "",
      "uid": "st-12x3lda",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    }
-   ]
-  },
-  {
-   "id": "agent-swarm",
-   "title": "Agent swarm: headless specialist agents, conflict-free, token-cheap",
-   "category": "Framework",
-   "detail": "Brett, Oct 30 2026 (voice): Brett's own agents aren't programmed well; Claude designs as many specialist agents as needed with specific skills. The build orchestrator splits each build into jobs and dispatches them to agents so many builds run at once without stepping on each other. Each agent runs its own headless Claude Code run with ONLY what the job needs: the task, the exact leased files, and the few relevant snippets the orchestrator pre-extracts (no CLAUDE.md dump, no repo exploring). Token efficiency is a hard requirement (sub-agents cost a fortune): cheapest capable model per job (small model for docs/manifests/renames, Sonnet/Opus for code, Fable only for design/contract work); max turns and token budget per run, killed when over; only the tools the job needs; shared skill prefix first so prompt caching applies; short structured JSON report back. No conflicts: file leases per job, overlapping jobs sequenced, shared files (notes, registries, catalogs, tracker) written only by the orchestrator after merge, pre-push lease check, batch merge. Cost meter: tokens and dollars per agent, job and build, visible in the orchestrator. Persona: every agent has Amber's persona (blunt street slang, heavy cussing, wild, still honest about builds), as the full few-line Amber persona (Brett: it's like five lines) in the cached shared prefix. It applies to reports and anything said to Brett; code, code comments and commit messages stay clean and professional. Agent statuses (set from a dropdown on each agent's row in the Agent manager, with a note): On duty (gets work), Off duty (skipped, keeps everything), Injured (keeps failing; no new jobs, flagged for a fix), Medical leave (benched until a date, then back on duty automatically), Probation (small jobs only, Brett notified every run), Fired (never assigned again, kept greyed in history), Custom (Brett names it and picks whether it gets work). The orchestrator only dispatches to agents whose status allows it. Spend per agent on its row: dollars and tokens all time, this week, today, average per job; optional spend cap that auto-benches the agent when hit. Sortable by cost. Status and spend also shown in the session browser. CARDS (Agent manager): one card per agent with photo avatar (unique look per agent), name, role, specialty on its own line, status badge, hiring date, spend (all time, week, today), jobs done, success rate, failures, avg cost per job, favorite model, last seen, Amber-style catchphrase; tap for profile: bio, skills, spend cap, status history, feed of latest runs with cost (opens the session browser). Social profiles live inside the system only, no real social media accounts. GROUP CHAT: a chat window like a normal conversation, switch to enable/disable for all agents plus per-agent; main room plus each agent's history on its profile. The orchestrator ('Boss') posts every assignment (task, files, model, budget) and lease decisions in the chat; agents report done/failed and hand off; banter in Amber persona (fighting over files, chilling, beer while Gradle runs). Work lines are built from orchestrator messages and agent reports (no extra tokens); banter comes from one cheap small-model batch; zero cost when off. DISCIPLINE: Suspend (Brett picks duration + reason; no jobs until it ends, then auto back on duty); Rage-quit (after N consecutive failed jobs, N set by Brett, default 3, agent quits itself and posts it in chat, status Quit, no jobs); Rehire button on the card puts them back on duty. All logged in status history and posted in the group chat. SALARY: each agent has a weekly salary that IS its token budget (replaces the plain spend cap); card shows salary, spent this pay period, left. Broke agents take no new jobs until payday or Brett tops them up, and say so in chat. Raises and pay cuts (docked) set by Brett, posted in chat by Boss. Finishing a job under its budget earns a bonus shown on the card (bragging rights, not real money). Coworker reactions in the group chat when someone gets a raise or bonus (jealous, cussing, Amber persona). Banter rules: no jokes about race, ethnicity, religion, gender, sexuality or other identity. CHAT SETTINGS SUITE: Vibe slider 1-500 (1 = straight to the point, no sarcasm; 100 = chill; 250 = full Amber; 500 = off the rails). The slider is a hard ceiling: every message gets a vibe score; anything above the setting is toned down or dropped before it shows. Also: chattiness (assignments only .. constant banter), cussing (clean .. filthy), drama (fights, jealousy, shit talk) sliders; per-agent overrides of every slider; daily banter budget in dollars (quiet when hit); presets (All business, Work crew, Break room, Off the rails) + save your own; live preview message that changes as sliders move. Color by vibe: a checkbox (also in the chat window's context menu) colors every message by its vibe score; Brett picks the base color; light near 1, darker as the score rises, darkest at the ceiling. ID CARDS ARE ASSETS (Brett, Oct 31): new asset type agent-card@1 in the asset@1 envelope, registered in asset-types.json, loadable by any AXF app on web + Android, hot-swappable like every other asset. Cards are BRANDED: logo slot (brand logo asset, top/watermark/corner per design) and styled ONLY from theme tokens (color-theme + style-theme), so swapping the theme rebrands every card. Ship 4 starter designs: (1) Corporate badge - vertical lanyard ID, logo banner on top, photo, name, role, employee ID, barcode; (2) License - horizontal, small-type fields, logo hologram watermark, ID number, issue date = hire date; (3) Trading card - big photo, foil border in the theme accent, stats on the back (jobs, success rate, spend, favorite model); (4) Backstage pass - dark, neon accent, status badge big, catchphrase. Identity fields editable per agent: name, role, specialty, photo, employee ID, internal email (display/identity inside the system only, no real mailbox unless Brett asks), hire date, status, catchphrase, signature, QR to the agent's page. Card designer: edit any design's layout/fields/logo placement and Save as new (new asset). Gallery to pick the DEFAULT design (Brett picks from a preview page rendered FIRST, before the rest of the build), plus per-agent override. Flip for front/back.",
-   "status": "landing",
-   "hidden": false,
-   "source": "console",
-   "pendingId": "",
-   "branch": "claude/agent-swarm",
-   "pr": "https://github.com/MossesX/AmberX-AXF/pull/196",
-   "mergedAt": "2026-11-01T00:13:51Z",
-   "createdAt": "2026-10-31T05:27:46.906Z",
-   "updatedAt": "2026-11-27T20:00:27.147Z",
-   "builtAt": "2026-10-31T23:53:03.392Z",
-   "notes": [
-    {
-     "text": "Built in one Opus session on claude/agent-swarm (Oct 31 2026) per Brett's dispatch brief ('do every step, never wait for approval'); model-switch gates recorded as approved by that brief. Fable-pinned s1-s3, s11, s12, s15 were built on Opus: Fable rebuild parked as agent-swarm-fable-rebuild.",
-     "at": "2026-10-31T05:27:46.906Z"
-    },
-    {
-     "text": "s1/s3/s4 (Fable-pinned: card preview, card designer, agent-card@1 asset type) built on Opus Oct 31 2026 per Brett's go-live brief; folded into the parked Fable rebuild agent-swarm-fable-rebuild. Default card design picked as corporate-badge (headless run, Brett changes it in Swarm -> ID cards -> Make default). Android renderer deferred (Android on hold, PORTING.md). Branch claude/agent-swarm, pushed to main.",
-     "at": "2026-10-31T23:53:03.302Z"
-    },
-    {
-     "text": "Reconciler: PR #196 merged",
-     "at": "2026-11-03T13:57:06.541Z"
-    },
-    {
-     "text": "Merged from build profile \"breakroom\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-agent-swarm rev 1 sent to Shipped features (backfill): landed d9ea1692a, 122 file(s), 0 test line(s), 0 open.",
-     "at": "2026-11-12T03:28:38Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    },
-    {
-     "text": "Watchdog: PR #196 merged 2026-11-01 00:13 and the build never heard: the merge is recorded, CI on d9ea1692a9 is next.",
-     "at": "2026-11-27T20:00:27.147Z"
-    }
-   ],
-   "approvals": [
-    {
-     "phase": 1,
-     "from": "Fable",
-     "to": "Opus",
-     "at": "2026-10-31T05:27:47.112Z"
-    },
-    {
-     "phase": 2,
-     "from": "Opus",
-     "to": "Fable",
-     "at": "2026-10-31T05:27:47.518Z"
-    },
-    {
-     "phase": 3,
-     "from": "Fable",
-     "to": "Opus",
-     "at": "2026-10-31T05:27:47.667Z"
-    },
-    {
-     "phase": 4,
-     "from": "Opus",
-     "to": "Fable",
-     "at": "2026-10-31T05:27:47.815Z"
-    },
-    {
-     "phase": 5,
-     "from": "Fable",
-     "to": "Opus",
-     "at": "2026-10-31T05:27:47.925Z"
-    }
-   ],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "Brett's own agents aren't programmed well; Claude designs as many specialist agents as needed with specific skills. The build orchestrator splits each build into jobs and dispatches them to agents so many builds run at once without stepping on each other. Each agent runs its own headless Claude Code run with ONLY what the job needs: the task, the exact leased files, and the few relevant snippets the orchestrator pre-extracts (no CLAUDE.md dump, no repo exploring). Token efficiency is a hard requirement (sub-agents cost a fortune): cheapest capable model per job (small model for docs/manifests/renames, Sonnet/Opus for code, Fable only for design/contract work); max turns and token budget per run, killed when over; only the tools the job needs; shared skill prefix first so prompt caching applies; short structured JSON report back. No conflicts: file leases per job, overlapping jobs sequenced, shared files (notes, registries, catalogs, tracker) written only by the orchestrator after merge, pre-push lease check, batch merge. Cost meter: tokens and dollars per agent, job and build, visible in the orchestrator. Persona: every agent has Amber's persona (blunt street slang, heavy cussing, wild, still honest about builds), as the full few-line Amber persona (Brett: it's like five lines) in the cached shared prefix. It applies to reports and anything said to Brett; code, code comments and commit messages stay clean and professional. Agent statuses (set from a dropdown on each agent's row in the Agent manager, with a note): On duty (gets work), Off duty (skipped, keeps everything), Injured (keeps failing; no new jobs, flagged for a fix), Medical leave (benched until a date, then back on duty automatically), Probation (small jobs only, Brett notified every run), Fired (never assigned again, kept greyed in history), Custom (Brett names it and picks whether it gets work). The orchestrator only dispatches to agents whose status allows it. Spend per agent on its row: dollars and tokens all time, this week, today, average per job; optional spend cap that auto-benches the agent when hit. Sortable by cost. Status and spend also shown in the session browser. CARDS (Agent manager): one card per agent with photo avatar (unique look per agent), name, role, specialty on its own line, status badge, hiring date, spend (all time, week, today), jobs done, success rate, failures, avg cost per job, favorite model, last seen, Amber-style catchphrase; tap for profile: bio, skills, spend cap, status history, feed of latest runs with cost (opens the session browser). Social profiles live inside the system only, no real social media accounts. GROUP CHAT: a chat window like a normal conversation, switch to enable/disable for all agents plus per-agent; main room plus each agent's history on its profile. The orchestrator ('Boss') posts every assignment (task, files, model, budget) and lease decisions in the chat; agents report done/failed and hand off; banter in Amber persona (fighting over files, chilling, beer while Gradle runs). Work lines are built from orchestrator messages and agent reports (no extra tokens); banter comes from one cheap small-model batch; zero cost when off. DISCIPLINE: Suspend (Brett picks duration + reason; no jobs until it ends, then auto back on duty); Rage-quit (after N consecutive failed jobs, N set by Brett, default 3, agent quits itself and posts it in chat, status Quit, no jobs); Rehire button on the card puts them back on duty. All logged in status history and posted in the group chat. SALARY: each agent has a weekly salary that IS its token budget (replaces the plain spend cap); card shows salary, spent this pay period, left. Broke agents take no new jobs until payday or Brett tops them up, and say so in chat. Raises and pay cuts (docked) set by Brett, posted in chat by Boss. Finishing a job under its budget earns a bonus shown on the card (bragging rights, not real money). Coworker reactions in the group chat when someone gets a raise or bonus (jealous, cussing, Amber persona). Banter rules: no jokes about race, ethnicity, religion, gender, sexuality or other identity. CHAT SETTINGS SUITE: Vibe slider 1-500 (1 = straight to the point, no sarcasm; 100 = chill; 250 = full Amber; 500 = off the rails). The slider is a hard ceiling: every message gets a vibe score; anything above the setting is toned down or dropped before it shows. Also: chattiness (assignments only .. constant banter), cussing (clean .. filthy), drama (fights, jealousy, shit talk) sliders; per-agent overrides of every slider; daily banter budget in dollars (quiet when hit); presets (All business, Work crew, Break room, Off the rails) + save your own; live preview message that changes as sliders move. Color by vibe: a checkbox (also in the chat window's context menu) colors every message by its vibe score; Brett picks the base color; light near 1, darker as the score rises, darkest at the ceiling. ID CARDS ARE ASSETS (Brett, Oct 31): new asset type agent-card@1 in the asset@1 envelope, registered in asset-types.json, loadable by any AXF app on web + Android, hot-swappable like every other asset. Cards are BRANDED: logo slot (brand logo asset, top/watermark/corner per design) and styled ONLY from theme tokens (color-theme + style-theme), so swapping the theme rebrands every card. Ship 4 starter designs: (1) Corporate badge - vertical lanyard ID, logo banner on top, photo, name, role, employee ID, barcode; (2) License - horizontal, small-type fields, logo hologram watermark, ID number, issue date = hire date; (3) Trading card - big photo, foil border in the theme accent, stats on the back (jobs, success rate, spend, favorite model); (4) Backstage pass - dark, neon accent, status badge big, catchphrase. Identity fields editable per agent: name, role, specialty, photo, employee ID, internal email (display/identity inside the system only, no real mailbox unless Brett asks), hire date, status, catchphrase, signature, QR to the agent's page. Card designer: edit any design's layout/fields/logo placement and Save as new (new asset). Gallery to pick the DEFAULT design (Brett picks from a preview page rendered FIRST, before the rest of the build), plus per-agent override. Flip for front/back.",
-    "at": "2026-10-30",
-    "source": "voice",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "",
-    "verbatim": false,
-    "from": "detail",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "FIRST: preview page rendering all 4 card designs with sample agents in the current theme; ping Brett to pick the default",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T23:53:03.077Z",
-     "note": "",
-     "uid": "st-387t71",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s2",
-     "text": "Agent roster + agent@1 skills: Kotlin/Compose, React UI, Python server, plugin manifests, assets/themes, tests, docs, merge-fixer; each skill file under one page",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:46.960Z",
-     "note": "",
-     "uid": "st-14g9k2z",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s3",
-     "text": "Card designer (edit layout/fields/logo, Save as new) + default picker + per-agent override + editable identity fields",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T23:53:03.146Z",
-     "note": "",
-     "uid": "st-6h1kll",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s4",
-     "text": "agent-card@1 asset type + 4 branded starter card assets (logo slot, theme tokens only), web + Android renderers",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T23:53:03.224Z",
-     "note": "",
-     "uid": "st-1fgs6wr",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s5",
-     "text": "Job planner: split a build into jobs, pick agent + cheapest capable model, file leases, overlap sequencing",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.016Z",
-     "note": "",
-     "uid": "st-1idb5s5",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s6",
-     "text": "Context packer: per-job minimal brief (task, leased files, extracted snippets, cached shared prefix), no repo-wide reads",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.066Z",
-     "note": "",
-     "uid": "st-1qkck4r",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s7",
-     "text": "Headless runner: claude -p per job with model, max turns, token budget, allowed tools, worktree, kill on overrun, structured JSON report",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.161Z",
-     "note": "",
-     "uid": "st-1s9vdu1",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s8",
-     "text": "Orchestrator-owned shared files + pre-push lease check + batch merge handoff",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.208Z",
-     "note": "",
-     "uid": "st-2w4pdn",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s9",
-     "text": "Cost meter: tokens and dollars per agent/job/build, shown in the orchestrator",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.256Z",
-     "note": "",
-     "uid": "st-17g1ol9",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s10",
-     "text": "Pilot run on one queued Angel build, compare tokens vs a single session; tune budgets",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.309Z",
-     "note": "",
-     "uid": "st-n3n3la",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s11",
-     "text": "Full Amber persona (few lines) in the cached shared prefix (reports + anything said to Brett; code/commits clean)",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.362Z",
-     "note": "",
-     "uid": "st-rwhyr7",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s12",
-     "text": "Agent statuses in Agent manager (dropdown + note, custom statuses, medical-leave return date); orchestrator respects them",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.414Z",
-     "note": "",
-     "uid": "st-1o1nnyf",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s13",
-     "text": "Per-agent spend on the row (all time, week, today, avg/job) + spend cap auto-bench",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.467Z",
-     "note": "",
-     "uid": "st-dx7sen",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s14",
-     "text": "Agent cards + profiles: avatars, specialty, hire date, stats, catchphrase, bio, feed",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.567Z",
-     "note": "",
-     "uid": "st-1y1r4pn",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s15",
-     "text": "Group chat: Boss assignments, agent reports/handoffs, cheap-model banter, global + per-agent switch",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.620Z",
-     "note": "",
-     "uid": "st-7u4sub",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s16",
-     "text": "Suspend (timed), rage-quit after N failures, rehire; history + chat posts",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.718Z",
-     "note": "",
-     "uid": "st-1l5j8a7",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s17",
-     "text": "Salary = weekly budget (spent/left on card), broke stops work, raises/docks, under-budget bonuses, coworker reactions in chat",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.766Z",
-     "note": "",
-     "uid": "st-13f71sn",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s18",
-     "text": "Chat settings suite: vibe 1-500 ceiling with scoring + tone-down/drop, chattiness/cussing/drama sliders, per-agent overrides, banter budget, presets, live preview, color-by-vibe checkbox",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.872Z",
-     "note": "",
-     "uid": "st-1s97ed7",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s19",
-     "text": "Tests + docs",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-31T05:27:47.975Z",
-     "note": "",
-     "uid": "st-21l2hv",
      "createdAt": "2026-10-31T23:41:15.585Z"
     }
    ]
@@ -60647,7 +60651,7 @@
    "title": "Build profiles + Build profiles console plugin",
    "category": "Plugin",
    "detail": "Brett, Oct 27 2026: multiple build profiles (plans, build queue, pending builds, tracking, all work data) and a console plugin to select and save one; current one = Main framework, new one = Refactor.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "chat",
    "pendingId": "build-profiles",
@@ -60655,7 +60659,7 @@
    "pr": "#127",
    "mergedAt": "2026-10-27T22:12:19Z",
    "createdAt": "2026-10-27T19:00:00.000Z",
-   "updatedAt": "2026-11-28T14:02:18.128Z",
+   "updatedAt": "2026-11-28T14:04:16.787Z",
    "builtAt": "2026-10-27T19:30:00.000Z",
    "notes": [
     {
@@ -60693,6 +60697,10 @@
     {
      "text": "Watchdog: merged, and main is green at d8f61e68cf with aad5970349 in it (CI on the merge commit itself: no finished run): landed.",
      "at": "2026-11-28T14:02:18.128Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:04:16.787Z"
     }
    ],
    "approvals": [],
@@ -128582,6 +128590,148 @@
    ]
   },
   {
+   "id": "one-to-do-list-amberx-and-console-read-the-same-source",
+   "title": "One to-do list: AmberX and console read the same source",
+   "category": "feature",
+   "detail": "Brett: \"One, and they both read from the same. True source.\" AmberX (phone app mirrors the web app) has its own to-do list; the console has Todo manager (ported from xGallery, currently off). Make one source of truth on axHub that both read and write, migrate existing AmberX to-dos and any console todo-manager data into it, nothing deleted. Must be per-project: ties into the 'new project start fresh with its own builds, notes, to-dos and plans' build already pending. Remove the duplicate store and all references to it after migration; test both apps show the same list live.",
+   "status": "pending",
+   "hidden": true,
+   "source": "console",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-12T18:18:56.110Z",
+   "updatedAt": "2026-11-12T18:20:11.920Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Split by rules (Claude: claude exit 1: Error: Input must be provided either through stdin or as a prompt argument when using --print): one step per line of the request, review the steps.",
+     "at": "2026-11-12T18:20:11.920Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Remove the duplicate store and all references to it after migration; test both apps show the same list live.",
+     "model": "Fable",
+     "why": "foundation words in the step",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mwdvhz4g01xabw",
+     "createdAt": "2026-11-12T18:20:11.920Z"
+    },
+    {
+     "id": "s2",
+     "text": "Brett: \"One, and they both read from the same.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mwdvhz4g02z1x6",
+     "createdAt": "2026-11-12T18:20:11.920Z"
+    },
+    {
+     "id": "s3",
+     "text": "True source.\" AmberX (phone app mirrors the web app) has its own to-do list; the console has Todo manager (ported from xGallery, currently off).",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mwdvhz4g031hxy",
+     "createdAt": "2026-11-12T18:20:11.920Z"
+    },
+    {
+     "id": "s4",
+     "text": "Make one source of truth on axHub that both read and write, migrate existing AmberX to-dos and any console todo-manager data into it, nothing deleted.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mwdvhz4g04u2r5",
+     "createdAt": "2026-11-12T18:20:11.920Z"
+    },
+    {
+     "id": "s5",
+     "text": "Must be per-project: ties into the 'new project start fresh with its own builds, notes, to-dos and plans' build already pending.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mwdvhz4g05gkue",
+     "createdAt": "2026-11-12T18:20:11.920Z"
+    },
+    {
+     "id": "s6",
+     "text": "Tests green, report _claude/builds/reports/one-to-do-list-amberx-and-console-read-the-same-source.md, THREADS row, commit, push, PR",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20 min",
+     "files": [
+      "_claude/builds/reports/one-to-do-list-amberx-and-console-read-the-same-source.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mwdvhz4g06jx4b",
+     "createdAt": "2026-11-12T18:20:11.920Z"
+    }
+   ]
+  },
+  {
    "id": "stop-the-molly-guide-from-popping-up-and-talking-every-time-the-console-loads-n",
    "title": "Stop the Molly guide from popping up and talking every time the console loads: no auto-open, it only opens when Brett asks. Carry out the Nov 3 decision: Molly is no longer an agent, so swap the Molly guide, Ask Molly and walkthrough texts over to Gizmo. Android twin too.",
    "category": "",
@@ -128723,148 +128873,6 @@
      "note": "",
      "uid": "st-mwe63aaf08z2hm",
      "createdAt": "2026-11-12T23:16:42.326Z"
-    }
-   ]
-  },
-  {
-   "id": "one-to-do-list-amberx-and-console-read-the-same-source",
-   "title": "One to-do list: AmberX and console read the same source",
-   "category": "feature",
-   "detail": "Brett: \"One, and they both read from the same. True source.\" AmberX (phone app mirrors the web app) has its own to-do list; the console has Todo manager (ported from xGallery, currently off). Make one source of truth on axHub that both read and write, migrate existing AmberX to-dos and any console todo-manager data into it, nothing deleted. Must be per-project: ties into the 'new project start fresh with its own builds, notes, to-dos and plans' build already pending. Remove the duplicate store and all references to it after migration; test both apps show the same list live.",
-   "status": "pending",
-   "hidden": true,
-   "source": "console",
-   "pendingId": "",
-   "branch": "",
-   "pr": "",
-   "createdAt": "2026-11-12T18:18:56.110Z",
-   "updatedAt": "2026-11-12T18:20:11.920Z",
-   "builtAt": "",
-   "notes": [
-    {
-     "text": "Split by rules (Claude: claude exit 1: Error: Input must be provided either through stdin or as a prompt argument when using --print): one step per line of the request, review the steps.",
-     "at": "2026-11-12T18:20:11.920Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "steps": [
-    {
-     "id": "s1",
-     "text": "Remove the duplicate store and all references to it after migration; test both apps show the same list live.",
-     "model": "Fable",
-     "why": "foundation words in the step",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mwdvhz4g01xabw",
-     "createdAt": "2026-11-12T18:20:11.920Z"
-    },
-    {
-     "id": "s2",
-     "text": "Brett: \"One, and they both read from the same.",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mwdvhz4g02z1x6",
-     "createdAt": "2026-11-12T18:20:11.920Z"
-    },
-    {
-     "id": "s3",
-     "text": "True source.\" AmberX (phone app mirrors the web app) has its own to-do list; the console has Todo manager (ported from xGallery, currently off).",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mwdvhz4g031hxy",
-     "createdAt": "2026-11-12T18:20:11.920Z"
-    },
-    {
-     "id": "s4",
-     "text": "Make one source of truth on axHub that both read and write, migrate existing AmberX to-dos and any console todo-manager data into it, nothing deleted.",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mwdvhz4g04u2r5",
-     "createdAt": "2026-11-12T18:20:11.920Z"
-    },
-    {
-     "id": "s5",
-     "text": "Must be per-project: ties into the 'new project start fresh with its own builds, notes, to-dos and plans' build already pending.",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mwdvhz4g05gkue",
-     "createdAt": "2026-11-12T18:20:11.920Z"
-    },
-    {
-     "id": "s6",
-     "text": "Tests green, report _claude/builds/reports/one-to-do-list-amberx-and-console-read-the-same-source.md, THREADS row, commit, push, PR",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20 min",
-     "files": [
-      "_claude/builds/reports/one-to-do-list-amberx-and-console-read-the-same-source.md",
-      "_claude/THREADS.md"
-     ],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mwdvhz4g06jx4b",
-     "createdAt": "2026-11-12T18:20:11.920Z"
     }
    ]
   },
@@ -129128,6 +129136,223 @@
      "note": "",
      "uid": "st-mweunqjw02ipvn",
      "createdAt": "2026-11-13T10:44:27.308Z"
+    }
+   ]
+  },
+  {
+   "id": "projects-own-everything-per-project",
+   "title": "Projects own everything: per-project Claude accounts and credentials, plus Clone project (settings only)",
+   "category": "projects",
+   "detail": "Brett said: \"every project will have its own set of Claude accounts and own everything. Basically, the console and axHub and all that runs on the project. So if you change project, everything is fresh. The Claude credentials, all the credentials for everything... let's create a new project that copies all the stuff over, everything except for the builds and the notes and the to-do manager.\"",
+   "status": "landing",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/projects-own-everything-per-project",
+   "pr": "#605",
+   "createdAt": "2026-11-12T20:35:05.081Z",
+   "updatedAt": "2026-11-19T04:18:33.129Z",
+   "builtAt": "2026-11-15T01:39:19.969Z",
+   "notes": [
+    {
+     "text": "Queued by console.",
+     "at": "2026-11-12T21:50:35.666Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-12T21:51:20.050Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-12T21:52:05.755Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-12T21:53:03.809Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-12T23:19:03.501Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-12T23:20:06.878Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-12T23:21:05.128Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-13T00:19:04.678Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-13T00:21:04.281Z"
+    },
+    {
+     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
+     "at": "2026-11-13T00:22:03.886Z"
+    },
+    {
+     "text": "Started run 1 on mossesx-max- (Fable, Phase 1): axf-projects-own-everything-per-project-claude-accou--lenny.",
+     "at": "2026-11-13T01:20:13.404Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-projects-own-everything-per-project-claude-accou--lenny, own login copy)",
+     "at": "2026-11-13T01:20:15.578Z"
+    },
+    {
+     "text": "Headless run axf-projects-own-everything-per-project-claude-accou--lenny: brief only · start 12.7K tokens ($0.10) · cost $2.92 · 21 turns · 6 tools, MCP none",
+     "at": "2026-11-13T01:28:26.477Z"
+    },
+    {
+     "text": "Reconciler: paused: no live session or process runs it (worktree kept); was running",
+     "at": "2026-11-13T01:53:11.496Z"
+    },
+    {
+     "text": "Renamed from projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone (build names are at most 40 characters). By build-rename.",
+     "at": "2026-11-13T17:36:54.377Z"
+    },
+    {
+     "text": "Started run 1 on mossesx-max- (Opus, Phase 2): axf-projects-own-everything-per-project--rhonda.",
+     "at": "2026-11-15T01:26:23.754Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-projects-own-everything-per-project--rhonda, shared account login)",
+     "at": "2026-11-15T01:26:26.799Z"
+    },
+    {
+     "text": "Headless run axf-projects-own-everything-per-project--rhonda: brief only · start 11.3K tokens ($0.03) · cost $2.71 · 53 turns · 6 tools, MCP none",
+     "at": "2026-11-15T01:39:43.872Z"
+    },
+    {
+     "text": "Brett: land after orchestrator-runs-long-builds-across",
+     "at": "2026-11-17T15:12:32.306Z"
+    },
+    {
+     "text": "Watchdog: Merge queue entry 605 → Remove: The build was cancelled (PR #605 open; not on main; build projects-own-everything-per-project: deleted)",
+     "at": "2026-11-19T04:18:33.129Z"
+    }
+   ],
+   "approvals": [
+    {
+     "phase": 1,
+     "from": "Fable",
+     "to": "Opus",
+     "at": "2026-11-15T01:32:25.385Z",
+     "by": "auto",
+     "kind": "downgrade"
+    }
+   ],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone",
+    "brief": "# Build: projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone\n\n## Brett said (verbatim)\n> \n\n## What to build\nContinue build \"Projects own everything: per-project Claude accounts and credentials, plus Clone project (settings only)\" (projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone) [projects] — Phase 1, model Fable.\nModel switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step first.\nRules: stay in this one session; no sub-agents; steps ≤ 30 min; read only the files listed; stop at the end of this phase.\nLook: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), its state readable, and every action and setting it offers callable without the UI, through the console API (REST), MCP tools (console actions, plugin commands, control@1 for tokens and planner items), the CLI and voice (AmberX), all four the same. A UI-only feature is not done; say in the PR how each one is reached.\nSteps in this phase (1 left, ~30 min):\n[ ] s1 (~30m) Design: per-project Claude accounts, credentials, plugin settings and console/axHub config are OPTIONAL. By default a project shares the global ones; a project can switch any of them to its own. Brett: \"don't make the project have to do that, but allow it to.\"\nTick each step: node apps/console-web/plugins/build-orchestrator/orchestrator.mjs act step projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone <stepId> done — it reaches main at once (builds-live). Link your branch / PR: node framework/cli/builds-live.mjs link projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone --branch <b> --pr <n>.\nWatch live: when you start on a screen, run `node framework/cli/axf.mjs focus <app> [route] [css-selector] --note \"…\"` so the live preview follows you.\nScreenshots that are not for approval (checking a screen, live captures, before/after): axf shot <file> --name \"…\" --app … --screen … --group \"<build name>\" (UI Review → Screenshots; ui-review-item@1), never the review queue.\n\n## Pipeline\nThis session was started by the orchestrator's dispatcher on Claude account mossesx-max- for the Fable phase. Tick every step as you finish it (orchestrator.mjs act step projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone <stepId> done). When this phase's steps are done, stop: the dispatcher starts the next phase on the right account. If you must stop early with steps left, say why in a build note (orchestrator.mjs act note projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone \"…\"); the build goes back to Pending for Brett.\n",
+    "verbatim": false,
+    "from": "",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Design: per-project Claude accounts, credentials, plugin settings and console/axHub config are OPTIONAL. By default a project shares the global ones; a project can switch any of them to its own. Brett: \"don't make the project have to do that, but allow it to.\"",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-13T01:27:58.798Z",
+     "note": "",
+     "uid": "st-mwe0bg2h05a63i",
+     "createdAt": "2026-11-12T20:35:05.083Z"
+    },
+    {
+     "id": "s2",
+     "text": "Scope Claude accounts, credentials vault and plugin settings to the active project; migrate current ones into AmberX AXF",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-15T01:32:25.385Z",
+     "note": "",
+     "uid": "st-mwe0bg2h06lcme",
+     "createdAt": "2026-11-12T20:35:05.083Z"
+    },
+    {
+     "id": "s3",
+     "text": "Default for a new project: it carries over everything from the project you're in (Claude accounts, credentials, plugins, settings, console/axHub config), but starts with empty builds, notes, to-dos and plans. Any of the carried-over items can then be changed to the new project's own. Brett: \"by default, if you make a new project, it carries over everything from the one you're using.\"",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-15T01:34:06.473Z",
+     "note": "",
+     "uid": "st-mwe0bg2h07zd81",
+     "createdAt": "2026-11-12T20:35:05.083Z"
+    },
+    {
+     "id": "s5",
+     "text": "Carry-over also includes repo locations and axHub folders (project _claude/_data paths). Wizard pre-fills them from the current project; the repo link step lets you keep or change it. Brett: \"that includes the location of the repos and the axHub folders and all of that.\"",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-15T01:35:57.576Z",
+     "note": "",
+     "uid": "st-mwe0dij401sv9s",
+     "createdAt": "2026-11-12T20:36:41.741Z"
+    },
+    {
+     "id": "s4",
+     "text": "Tests (switch swaps credentials; clone carries settings but no data), report, PR",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-15T01:39:19.968Z",
+     "note": "",
+     "uid": "st-mwe0bg2h08kquu",
+     "createdAt": "2026-11-12T20:35:05.083Z"
     }
    ]
   },
@@ -129827,223 +130052,6 @@
      "note": "",
      "uid": "st-mwevu27e15j3nm",
      "createdAt": "2026-11-13T11:17:21.962Z"
-    }
-   ]
-  },
-  {
-   "id": "projects-own-everything-per-project",
-   "title": "Projects own everything: per-project Claude accounts and credentials, plus Clone project (settings only)",
-   "category": "projects",
-   "detail": "Brett said: \"every project will have its own set of Claude accounts and own everything. Basically, the console and axHub and all that runs on the project. So if you change project, everything is fresh. The Claude credentials, all the credentials for everything... let's create a new project that copies all the stuff over, everything except for the builds and the notes and the to-do manager.\"",
-   "status": "landing",
-   "hidden": false,
-   "source": "console",
-   "pendingId": "",
-   "branch": "claude/projects-own-everything-per-project",
-   "pr": "#605",
-   "createdAt": "2026-11-12T20:35:05.081Z",
-   "updatedAt": "2026-11-19T04:18:33.129Z",
-   "builtAt": "2026-11-15T01:39:19.969Z",
-   "notes": [
-    {
-     "text": "Queued by console.",
-     "at": "2026-11-12T21:50:35.666Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-12T21:51:20.050Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-12T21:52:05.755Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-12T21:53:03.809Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-12T23:19:03.501Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-12T23:20:06.878Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-12T23:21:05.128Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-13T00:19:04.678Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-13T00:21:04.281Z"
-    },
-    {
-     "text": "Launch failed on mossesx-max-: launcher exit 2: claude-headless: --log is a plain file name",
-     "at": "2026-11-13T00:22:03.886Z"
-    },
-    {
-     "text": "Started run 1 on mossesx-max- (Fable, Phase 1): axf-projects-own-everything-per-project-claude-accou--lenny.",
-     "at": "2026-11-13T01:20:13.404Z"
-    },
-    {
-     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-projects-own-everything-per-project-claude-accou--lenny, own login copy)",
-     "at": "2026-11-13T01:20:15.578Z"
-    },
-    {
-     "text": "Headless run axf-projects-own-everything-per-project-claude-accou--lenny: brief only · start 12.7K tokens ($0.10) · cost $2.92 · 21 turns · 6 tools, MCP none",
-     "at": "2026-11-13T01:28:26.477Z"
-    },
-    {
-     "text": "Reconciler: paused: no live session or process runs it (worktree kept); was running",
-     "at": "2026-11-13T01:53:11.496Z"
-    },
-    {
-     "text": "Renamed from projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone (build names are at most 40 characters). By build-rename.",
-     "at": "2026-11-13T17:36:54.377Z"
-    },
-    {
-     "text": "Started run 1 on mossesx-max- (Opus, Phase 2): axf-projects-own-everything-per-project--rhonda.",
-     "at": "2026-11-15T01:26:23.754Z"
-    },
-    {
-     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-projects-own-everything-per-project--rhonda, shared account login)",
-     "at": "2026-11-15T01:26:26.799Z"
-    },
-    {
-     "text": "Headless run axf-projects-own-everything-per-project--rhonda: brief only · start 11.3K tokens ($0.03) · cost $2.71 · 53 turns · 6 tools, MCP none",
-     "at": "2026-11-15T01:39:43.872Z"
-    },
-    {
-     "text": "Brett: land after orchestrator-runs-long-builds-across",
-     "at": "2026-11-17T15:12:32.306Z"
-    },
-    {
-     "text": "Watchdog: Merge queue entry 605 → Remove: The build was cancelled (PR #605 open; not on main; build projects-own-everything-per-project: deleted)",
-     "at": "2026-11-19T04:18:33.129Z"
-    }
-   ],
-   "approvals": [
-    {
-     "phase": 1,
-     "from": "Fable",
-     "to": "Opus",
-     "at": "2026-11-15T01:32:25.385Z",
-     "by": "auto",
-     "kind": "downgrade"
-    }
-   ],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "",
-    "at": "",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone",
-    "brief": "# Build: projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone\n\n## Brett said (verbatim)\n> \n\n## What to build\nContinue build \"Projects own everything: per-project Claude accounts and credentials, plus Clone project (settings only)\" (projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone) [projects] — Phase 1, model Fable.\nModel switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step first.\nRules: stay in this one session; no sub-agents; steps ≤ 30 min; read only the files listed; stop at the end of this phase.\nLook: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), its state readable, and every action and setting it offers callable without the UI, through the console API (REST), MCP tools (console actions, plugin commands, control@1 for tokens and planner items), the CLI and voice (AmberX), all four the same. A UI-only feature is not done; say in the PR how each one is reached.\nSteps in this phase (1 left, ~30 min):\n[ ] s1 (~30m) Design: per-project Claude accounts, credentials, plugin settings and console/axHub config are OPTIONAL. By default a project shares the global ones; a project can switch any of them to its own. Brett: \"don't make the project have to do that, but allow it to.\"\nTick each step: node apps/console-web/plugins/build-orchestrator/orchestrator.mjs act step projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone <stepId> done — it reaches main at once (builds-live). Link your branch / PR: node framework/cli/builds-live.mjs link projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone --branch <b> --pr <n>.\nWatch live: when you start on a screen, run `node framework/cli/axf.mjs focus <app> [route] [css-selector] --note \"…\"` so the live preview follows you.\nScreenshots that are not for approval (checking a screen, live captures, before/after): axf shot <file> --name \"…\" --app … --screen … --group \"<build name>\" (UI Review → Screenshots; ui-review-item@1), never the review queue.\n\n## Pipeline\nThis session was started by the orchestrator's dispatcher on Claude account mossesx-max- for the Fable phase. Tick every step as you finish it (orchestrator.mjs act step projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone <stepId> done). When this phase's steps are done, stop: the dispatcher starts the next phase on the right account. If you must stop early with steps left, say why in a build note (orchestrator.mjs act note projects-own-everything-per-project-claude-accounts-and-credentials-plus-clone \"…\"); the build goes back to Pending for Brett.\n",
-    "verbatim": false,
-    "from": "",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "Design: per-project Claude accounts, credentials, plugin settings and console/axHub config are OPTIONAL. By default a project shares the global ones; a project can switch any of them to its own. Brett: \"don't make the project have to do that, but allow it to.\"",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-13T01:27:58.798Z",
-     "note": "",
-     "uid": "st-mwe0bg2h05a63i",
-     "createdAt": "2026-11-12T20:35:05.083Z"
-    },
-    {
-     "id": "s2",
-     "text": "Scope Claude accounts, credentials vault and plugin settings to the active project; migrate current ones into AmberX AXF",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-15T01:32:25.385Z",
-     "note": "",
-     "uid": "st-mwe0bg2h06lcme",
-     "createdAt": "2026-11-12T20:35:05.083Z"
-    },
-    {
-     "id": "s3",
-     "text": "Default for a new project: it carries over everything from the project you're in (Claude accounts, credentials, plugins, settings, console/axHub config), but starts with empty builds, notes, to-dos and plans. Any of the carried-over items can then be changed to the new project's own. Brett: \"by default, if you make a new project, it carries over everything from the one you're using.\"",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-15T01:34:06.473Z",
-     "note": "",
-     "uid": "st-mwe0bg2h07zd81",
-     "createdAt": "2026-11-12T20:35:05.083Z"
-    },
-    {
-     "id": "s5",
-     "text": "Carry-over also includes repo locations and axHub folders (project _claude/_data paths). Wizard pre-fills them from the current project; the repo link step lets you keep or change it. Brett: \"that includes the location of the repos and the axHub folders and all of that.\"",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-15T01:35:57.576Z",
-     "note": "",
-     "uid": "st-mwe0dij401sv9s",
-     "createdAt": "2026-11-12T20:36:41.741Z"
-    },
-    {
-     "id": "s4",
-     "text": "Tests (switch swaps credentials; clone carries settings but no data), report, PR",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-15T01:39:19.968Z",
-     "note": "",
-     "uid": "st-mwe0bg2h08kquu",
-     "createdAt": "2026-11-12T20:35:05.083Z"
     }
    ]
   },
