@@ -1,0 +1,13 @@
+# axf-pipeline-autofixer-watchdog.timer: runs axf-pipeline-autofixer-watchdog.service every 2 minutes. Installed with
+# the service by deploy/pipeline-autofixer/install.sh.
+[Unit]
+Description=AXF Pipeline Autofixer watchdog, every 2 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
