@@ -546,6 +546,12 @@
         "title": "Shipped manifest refused",
         "kind": "field",
         "text": "A shipped manifest for this plan's build was not valid, so it was refused: every field that was wrong is listed. Nothing of it was kept; a valid manifest the plan had before stays. The next valid manifest for the build clears this. Check all of them with check-shipped (tree.mjs check-shipped, or GET /api/plugins/plan-studio-2/check-shipped)."
+      },
+      {
+        "target": "action:plan-studio-2.start-now",
+        "title": "Start now",
+        "text": "Starts this row's build by hand right away on a free slot, whatever the dispatcher is set to. If no slot is free it goes to the front of the line. With several rows marked, it starts them all.",
+        "kind": "menu-item"
       }
     ],
     "intros": [
