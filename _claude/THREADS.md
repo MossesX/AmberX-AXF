@@ -845,14 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 02:05 UTC · `walkthrough-harvest` → archived (all) · claude-overnight
-- 2026-11-28 02:05 UTC · `axhub-web-app-live-at-axhub-amberxai-com-banner-` → archived (all) · claude-overnight
-- 2026-11-28 02:05 UTC · `syscheck-rebake` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `hubstore-voice-notes` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `plugin-model-badges-update` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `plugins-menu` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `ashes-ui` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `axhub-web-console-look` → archived (all) · claude-overnight
 - 2026-11-28 02:06 UTC · `voicevault-voice-notes` → archived (all) · claude-overnight
 - 2026-11-28 02:06 UTC · `settings-asset` → archived (all) · claude-overnight
 - 2026-11-28 02:06 UTC · `hub-status-badge` → archived (all) · claude-overnight
@@ -1245,6 +1237,14 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 18:57 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 18:57 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
 - 2026-11-28 18:57 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 18:58 UTC · `pipeline-autofixer` s2 undone, note (all) · watchdog
+- 2026-11-28 18:58 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:58 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:58 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:59 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:59 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
+- 2026-11-28 18:59 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:59 UTC · `pipeline-autofixer` note (all) · watchdog
 
 ## Token passes (log)
 
