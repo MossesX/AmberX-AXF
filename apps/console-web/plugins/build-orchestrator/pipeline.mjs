@@ -21,7 +21,9 @@
  *                                  dependsOn; the fill settings (fillSlots, maxParallelPerBuild, autoQueuePending: owner)
  *   … step-brief <build> <step>    the brief of a step-scoped launch (claude-headless.sh --step)
  *   … intake [--json]              split every build with no steps (and every split the console asked for); auto-queue when the Claude setting says so
- *   … tick [--json]                one dispatcher round: intake, session ends, launches, idle alert, state file
+ *   … tick [--json]                one dispatcher round: intake, session ends, launches, idle alert, state file. While
+ *                                  main is red after a CI skip (framework/cli/main-hold.mjs `blocks building`) no Queue
+ *                                  build starts: one build note, one line ('held: main is red after a CI skip'), no idle alert
  *   … requeue-stuck [--apply]       Pending builds whose last run ended phase-done with steps left (parked by the old rule):
  *                                  list them (dry run), --apply moves them back to the Queue, journalled
  *   … launch-state <id>            runs, crashes, launch retries (lastLaunchError, retryAt, gaveUp) and the last clash bounce
@@ -1829,6 +1831,42 @@ export function selfCheck({ reason = 'on demand', by = 'pipeline', env = process
 
 // ------------------------------------------------------------------ the tick
 
+// ------------------------------------------------------------------ the hold on main (main-hold@1)
+
+/** The line a held start carries: its wait, its build note and the tick's output (Brett, Nov 28 2026: "After a CI skip, nothing new builds or lands until main is green again."). */
+export const MAIN_HOLD_LINE = 'held: main is red after a CI skip';
+/** Exit code of `main-hold.mjs blocks` when main is held (0 = free). */
+export const MAIN_HOLD_EXIT = 4;
+/** The main-hold CLI this dispatcher asks: AXF_PIPELINE_MAIN_HOLD names another file (tests) or `off`; '' = no check. */
+export function mainHoldCli(env = process.env) {
+  const v = str(env.AXF_PIPELINE_MAIN_HOLD, 1000).trim();
+  if (v === 'off') return '';
+  return v ? resolve(v) : join(REPO_ROOT, 'framework', 'cli', 'main-hold.mjs');
+}
+/**
+ * May a build start now? Asks `main-hold.mjs blocks building [--build <id>]` (exit 0 = free, 4 = held; the fix-forward
+ * build is let through there). The tick is synchronous and the check reads its state through the data store, so the
+ * command is run instead of the function being awaited. A missing file, a check that fails or one that times out
+ * means not held: a broken gate never stops every build (the failure is logged). → { held, reason }
+ */
+export function mainHold(build = '', { env = process.env } = {}) {
+  const free = { held: false, reason: '' };
+  try {
+    const cli = mainHoldCli(env);
+    if (!cli || !existsSync(cli)) return free;
+    const r = spawnSync(process.execPath, [cli, 'blocks', 'building', ...(build ? ['--build', String(build)] : []), '--json'], { cwd: REPO_ROOT, env, encoding: 'utf8', timeout: 20e3 });
+    if (r.status !== MAIN_HOLD_EXIT) {
+      if (r.status !== 0) logLine({ event: 'main-hold-check-failed', build: str(build, 200), exit: r.status ?? -1, error: str(r.stderr || r.error?.message, 300) });
+      return free;
+    }
+    let reason = '';
+    try { reason = str(JSON.parse(String(r.stdout).trim().split('\n').pop())?.reason, 300); } catch { reason = str(String(r.stdout).trim().split('\n').pop(), 300); }
+    return { held: true, reason };
+  } catch (e) { logLine({ event: 'main-hold-check-failed', build: str(build, 200), error: str(e.message, 300) }); return free; }
+}
+/** A held start's wait: the fixed line, then what the hold says about itself. */
+export const mainHoldWhy = (reason = '') => (reason && reason !== MAIN_HOLD_LINE ? `${MAIN_HOLD_LINE} (${str(reason, 300)})` : MAIN_HOLD_LINE);
+
 export function tick({ env = process.env } = {}) {
   // vps-reaper@1: the orchestrator runs the same check as the VPS cron before it decides anything (throttled)
   const reaped = reapFirstSync('dispatcher', { env });
@@ -1871,6 +1909,35 @@ export function tick({ env = process.env } = {}) {
   // the builds@1 planner runs only while a builds@1 build is in the Queue or being built (with none it planned, and
   // logged, builds this dispatcher will never start)
   if (legacyActive(store)) planAhead(store, accounts, settings);
+  // main-hold@1: while main is red after a CI skip no Queue build starts (the fix-forward build is let through by the
+  // check itself). Builds already running carry on. The Pipeline 2.0 pass above asked the same check before its start.
+  const heldIds = []; let holdReason = '';
+  for (const w of p2?.held ?? []) { heldIds.push(w.id); holdReason ||= w.reason; }
+  if (plan.launches.length) {
+    const free = [];
+    for (const l of plan.launches) {
+      const h = mainHold(l.id, { env });
+      if (!h.held) { free.push(l); continue; }
+      heldIds.push(l.id); holdReason ||= h.reason;
+      plan.waits.push({ id: l.id, why: mainHoldWhy(h.reason), mainHold: true });
+    }
+    plan.launches = free;
+  }
+  // a Queue that waits with nothing running is not stuck while main holds it: one more look before the idle alert
+  let holding = heldIds.length > 0;
+  if (!holding && plan.idle?.kind === 'stuck') { const h = mainHold('', { env }); holding = h.held; holdReason ||= h.reason; }
+  // one note per build per hold (the state file remembers who has theirs), one log line per tick
+  let hold = null;
+  if (holding) {
+    const before = state.mainHold?.noted ?? []; const noted = before.filter((id) => heldIds.includes(id));
+    for (const id of heldIds.filter((x) => !noted.includes(x))) {
+      try { updateBuild(id, (rec) => { if (rec) { rec.notes.push({ text: `${mainHoldWhy(holdReason)}. It starts by itself when main is green again.`, at: nowIso(), by: 'dispatcher' }); rec.updatedAt = nowIso(); } }, { by: 'dispatcher', action: 'pipeline:main-hold', note: id }); noted.push(id); }
+      catch (e) { logLine({ event: 'main-hold-note-failed', build: id, error: str(e.message, 300) }); }
+    }
+    hold = { held: true, line: MAIN_HOLD_LINE, reason: holdReason, since: state.mainHold?.since || started, builds: [...new Set(heldIds)], noted };
+    logLine({ event: 'main-hold', builds: hold.builds, reason: holdReason });
+    if (!state.mainHold) crewSay('dispatcher', 'blocked', `Main is red after a CI skip: nothing new starts until it is green again.${holdReason ? ` ${holdReason}` : ''}`, { dedupeMin: 360 });
+  }
   const launched = []; const failed = [];
   const hourAgo = Date.now() - 3600e3;
   for (const first of plan.launches) {
@@ -1925,7 +1992,10 @@ export function tick({ env = process.env } = {}) {
   try { fill = fillRound({ state, env, alert, rules, launchedNow: launched.length }); } catch (e) { logLine({ event: 'fill-failed', error: str(e.message, 300) }); }
   // idle: nothing running while work waits. Recorded at once; the phone hears about it after idleAfterMin, once per idle spell.
   let idle = null;
-  const idleNow = (plan.idle && !launched.length && !fill.launched.length) ? plan.idle : P.fillIdle(fill.plan, launched.length + fill.launched.length);
+  // during a hold on main the waiting Queue is meant: no "nothing running while the Queue has work" alert (free slots
+  // beside ready steps of a running build are still told)
+  const idleSeen = (plan.idle && !launched.length && !fill.launched.length) ? plan.idle : P.fillIdle(fill.plan, launched.length + fill.launched.length);
+  const idleNow = hold && idleSeen?.kind !== 'slots' ? null : idleSeen;
   if (idleNow) {
     const since = state.idle?.kind === idleNow.kind ? state.idle.since : started;
     idle = { ...idleNow, since };
@@ -1941,14 +2011,14 @@ export function tick({ env = process.env } = {}) {
     state.alerts = state.alerts.filter((a) => a.key !== 'pipeline:idle');
   }
   const alerts = [...state.alerts.filter((a) => a.key !== 'pipeline:idle' || idle), ...sent.filter((a) => a.kind === 'idle')].filter((a, i, arr) => arr.findIndex((x) => x.key === a.key) === i);
-  const next = { ...state, at: nowIso(), plan: { launches: plan.launches, waits: plan.waits, queue: plan.queue, running: plan.running, pending: plan.pending }, fill: fill.plan ? { at: nowIso(), launches: fill.plan.launches, waits: fill.plan.waits, free: fill.plan.free, blocked: fill.plan.blocked, launched: fill.launched.map((l) => ({ id: l.id, step: l.step, account: l.account, session: l.session })), ended: fill.ended } : { at: nowIso(), off: !fill.settings?.fillSlots, ended: fill.ended }, slots: { used: sl.used, cap: sl.cap, free: sl.free, ...(sl.hard?.max ? { hard: { max: sl.hard.max, live: sl.hard.live, free: sl.hard.free } } : {}) }, accounts: accounts.map((a) => ({ name: a.name, fable: a.fable, parallel: a.parallel, running: a.running, usable: a.usable, why: a.why })), idle, alerts,
+  const next = { ...state, at: nowIso(), plan: { launches: plan.launches, waits: plan.waits, queue: plan.queue, running: plan.running, pending: plan.pending }, fill: fill.plan ? { at: nowIso(), launches: fill.plan.launches, waits: fill.plan.waits, free: fill.plan.free, blocked: fill.plan.blocked, launched: fill.launched.map((l) => ({ id: l.id, step: l.step, account: l.account, session: l.session })), ended: fill.ended } : { at: nowIso(), off: !fill.settings?.fillSlots, ended: fill.ended }, slots: { used: sl.used, cap: sl.cap, free: sl.free, ...(sl.hard?.max ? { hard: { max: sl.hard.max, live: sl.hard.live, free: sl.hard.free } } : {}) }, accounts: accounts.map((a) => ({ name: a.name, fable: a.fable, parallel: a.parallel, running: a.running, usable: a.usable, why: a.why })), idle, alerts, mainHold: hold ? { since: hold.since, reason: hold.reason, builds: hold.builds, noted: hold.noted } : null,
     recent: [...state.recent, ...launched.map((l) => ({ at: nowIso(), event: 'launched', id: l.id, account: l.account, model: l.model })), ...ended.map((e) => ({ at: nowIso(), event: e.outcome, id: e.id })), ...failed.map((f) => ({ at: nowIso(), event: 'launch-failed', id: f.id, error: f.error }))].slice(-50) };
   saveState(next);
   // self-check: asked for (console load, voice, API), or queued work waits and this tick started nothing
   try { if (existsSync(files().fillRequest)) { logLine({ event: 'fill-run', request: readJson(files().fillRequest) }); rmSync(files().fillRequest, { force: true }); } } catch { /* a courtesy */ }
   const asked = readJson(files().checkRequest);
   let check = null;
-  if (asked || (plan.queue.length && !launched.length && plan.waits.length)) {
+  if (asked || (!hold && plan.queue.length && !launched.length && plan.waits.length)) {
     try { check = selfCheck({ reason: asked ? asked.reason || 'on demand' : 'queued builds wait, nothing launched', by: asked?.by || 'dispatcher', env, alert: (kind, d) => consoleApi('POST', '/api/alerts', P.alertFor(kind, d)) }); }
     catch (e) { logLine({ event: 'self-check-failed', error: str(e.message, 300) }); }
   }
@@ -1961,7 +2031,7 @@ export function tick({ env = process.env } = {}) {
   for (const fn of TICK_HOOKS) {
     try { fn({ state: next, plan, launched, ended, failed, env }); } catch (e) { logLine({ event: 'hook-failed', error: str(e.message, 300) }); }
   }
-  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, plan, fill, idle, alertsSent: sent, selfCheck: check, health, verify, p2 };
+  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2 };
 }
 
 const MAX_PICK_TRIES = 4;
@@ -2147,7 +2217,7 @@ export function health({ env = process.env, by = 'dispatcher' } = {}) {
 // ------------------------------------------------------------------ CLI
 
 // pipeline2.mjs uses these (bound here: it is imported by this file, so it can't import them at load time)
-P2F.bindPipeline({ pipeDir, slotsNow, accountsRead, loadSettings, ensureWorktree, pipelineLock, seesAccounts, askSplitter });
+P2F.bindPipeline({ pipeDir, slotsNow, accountsRead, loadSettings, ensureWorktree, pipelineLock, seesAccounts, askSplitter, mainHold, mainHoldWhy });
 
 async function main(argv) {
   const json = argv.includes('--json'); const args = argv.filter((a) => a !== '--json' && a !== '--expect-fail');
@@ -2290,7 +2360,8 @@ async function main(argv) {
   if (cmd === 'tick') {
     const r = tick();
     return out(r, [`tick ${r.at}`, `split ${r.intake.split.length} · ended ${r.ended.map((e) => `${e.id} ${e.outcome}`).join(', ') || 'none'} · launched ${r.launched.map((l) => `${l.id} on ${l.account} (${l.model})`).join(', ') || 'none'}${r.failed.length ? ` · launch failed ${r.failed.map((f) => `${f.id}: ${f.error}`).join('; ')}` : ''}`,
-      ...r.plan.waits.map((w) => `  waits: ${w.id}: ${w.why}`), r.idle ? `IDLE since ${r.idle.since}: ${r.idle.reason}` : '', r.selfCheck ? `self-check: ${r.selfCheck.line}` : ''].filter(Boolean).join('\n'));
+      r.mainHold ? `${r.mainHold.line}${r.mainHold.builds.length ? ` · not started: ${r.mainHold.builds.join(', ')}` : ''}${r.mainHold.reason ? ` · ${r.mainHold.reason}` : ''}` : '',
+      ...r.plan.waits.filter((w) => !w.mainHold).map((w) => `  waits: ${w.id}: ${w.why}`), r.idle ? `IDLE since ${r.idle.since}: ${r.idle.reason}` : '', r.selfCheck ? `self-check: ${r.selfCheck.line}` : ''].filter(Boolean).join('\n'));
   }
   if (cmd === 'selfcheck') {
     const reason = flag('reason', 'on demand');

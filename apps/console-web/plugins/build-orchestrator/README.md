@@ -236,6 +236,18 @@ the emergency lane beside the active build, the two pools) and `python3 …/serv
 everything but Brett's signed-in click).
 
 
+**The hold on main (main-hold@1; Brett, Nov 28 2026: "After a CI skip, nothing new builds or lands until main is green
+again."):** before a Queue build starts, the dispatcher asks `framework/cli/main-hold.mjs blocks building --build <id>`
+(exit 0 = free, 4 = held; the fix-forward build is let through there). It is asked in both start paths: `tick` for
+builds@1 launches, and the Pipeline 2.0 pass (`advance`) before the next build in line takes the active place. While
+it holds, nothing starts: the build keeps its place and gets one note per hold, the tick prints one line
+(`held: main is red after a CI skip`), `state.json` carries `mainHold`, and neither the "nothing is building while the
+Queue has work" alert nor the automatic self-check is raised. Builds already running and emergency builds carry on. A
+missing main-hold.mjs, a check that fails or one that times out means not held (logged as `main-hold-check-failed`).
+`AXF_PIPELINE_MAIN_HOLD` names another check file, or `off`. Tests: the hold case in `pipeline.test.mjs` and
+`node …/test/main-hold.test.mjs`.
+
+
 `node apps/console-web/plugins/build-orchestrator/pipeline.test.mjs` (pure rules and the CLI end to end on a scratch
 store with a fake launcher), `node …/test-watchdog.mjs` (the session watch on a temp store, fake probe), `node …/test/watchdogs.test.mjs` (the one
 watchdog and the stale-status table), `node …/test/watchdogs-store.test.mjs` (the stale watch's writes on a scratch store),
