@@ -24,8 +24,9 @@ step is its own record (`uid` never changes; `title` = rename). Every write is v
 and a journal line in `_claude/builds/journal/<YYYY-MM>.jsonl` (each changed build before and after; moving to the
 hub data store, see *The journal leaves git* below).
 `orchestrator.mjs`, `pending.mjs`, `build-queue.mjs`, the console, the MCP tools and the Builds page read and write
-projections of it. The per-profile `orchestrator.json` files and `framework/plan/**/{pending,build-queue}.json` are
-read-only exports regenerated after every write; a direct write by an old-style session is taken in newer-only.
+projections of it. `framework/plan/**/{pending,build-queue}.json` are read-only exports regenerated after every write
+(a direct write by an old-style session is taken in newer-only); `_claude/builds/orchestrator.json` is retired:
+nothing writes it, git ignores a leftover copy, and a fresh checkout has none. Read builds through `builds-store.mjs`.
 
 ```bash
 node framework/cli/builds-store.mjs                     # rev, builds and % per profile
