@@ -38,8 +38,8 @@
  * Any <id> may be a build's alias (build-id@1): a build whose id is over 40 characters answers to a short one too.
  *   --json on any command prints JSON (the console server uses this).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as core from './web/orchestrator-core.mjs';
 import { effectivePriority, priorityLabel } from '../../../../framework/core/build-priority.mjs';
@@ -56,6 +56,9 @@ loadUpgradePolicy(); // Fable upgrades need my approval (owner-only Claude setti
 import { activeProfile } from '../../../../framework/cli/persist.mjs';
 import { storeFile, withStore, loadStore } from '../../../../framework/cli/builds-store.mjs';
 import { absorbOrchestrator, projectOrchestrator } from '../../../../framework/plan/builds-store-core.mjs';
+
+/** This plugin's folder (pipeline.mjs and overrun-check.mjs live here). */
+const HERE_DIR = dirname(fileURLToPath(import.meta.url));
 
 const legacy = () => process.env.AXF_ORCH_FILE || '';
 const profile = () => activeProfile().id;
@@ -127,6 +130,61 @@ function line(b, rules) {
   return `${b.id.padEnd(34)} ${priorityLabel(effectivePriority(b)).padEnd(7)} ${(core.STATUS_LABEL[b.status] ?? b.status).padEnd(15)} ${String(p.done).padStart(2)}/${p.total} steps · ${core.formatMinutes(p.minutesLeft) || '0 min'} left · next: ${next}`;
 }
 
+/** How long the full tick waits for the dispatcher's lock (seconds); AXF_TICK_LOCK_WAIT overrides (tests). */
+const TICK_LOCK_WAIT = () => Math.max(1, Number(process.env.AXF_TICK_LOCK_WAIT) || 300);
+/** flock's exit code when the wait runs out (-E), so a timeout is told apart from a failed tick. */
+const TICK_LOCK_TIMEOUT = 75;
+/** The full tick's waiting flag beside the lock (/run/axf-pipeline.tick-waiting): step exits yield while it is under 180 s old. */
+export const tickWaitingFile = (lock, env = process.env) => env.AXF_TICK_WAITING_FILE || join(dirname(lock), `${basename(lock).replace(/\.lock$/, '')}.tick-waiting`);
+
+/** The pid (and command) holding a flock on `lock`, from /proc/locks; '' when it can't be found. */
+function lockHolder(lock) {
+  try {
+    const ino = statSync(lock).ino;
+    const row = readFileSync('/proc/locks', 'utf8').split('\n').map((l) => l.trim().split(/\s+/)).find((f) => f[1] === 'FLOCK' && String(f[5] || '').endsWith(`:${ino}`));
+    if (!row) return '';
+    const pid = row[4];
+    let cmd = ''; try { cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean).join(' ').slice(0, 200); } catch { /* gone */ }
+    return cmd ? `${pid} (${cmd})` : pid;
+  } catch { return ''; }
+}
+
+/**
+ * The full tick, fair against step exits: raise the waiting flag, wait up to 300 s for the lock, run the tick inside
+ * it (the child drops the flag the moment it holds the lock; this process drops it on every exit too), then run
+ * overrun-check.mjs outside the lock. A lock timeout logs one line and exits non-zero so the next cron run retries.
+ */
+async function fullTickUnderLock(lock) {
+  const { spawn, spawnSync } = await import('node:child_process');
+  const flag = tickWaitingFile(lock);
+  const drop = () => { try { unlinkSync(flag); } catch { /* already gone */ } };
+  process.once('exit', drop);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { drop(); process.exit(128 + (sig === 'SIGINT' ? 2 : sig === 'SIGTERM' ? 15 : 1)); });
+  try { writeFileSync(flag, `${JSON.stringify({ pid: process.pid, at: new Date().toISOString() })}\n`); } // axf-data: not data (a host-local lock-fairness flag, no build state)
+  catch (e) { process.stderr.write(`orchestrator: tick waiting flag not written (${flag}): ${e.message}\n`); }
+  // keep the flag fresh while still waiting; once the child has removed it (lock held), utimes fails and refreshing stops
+  const keep = setInterval(() => { try { const now = new Date(); utimesSync(flag, now, now); } catch { clearInterval(keep); } }, 60e3);
+  const wait = TICK_LOCK_WAIT();
+  const status = await new Promise((res) => {
+    const c = spawn('flock', ['-w', String(wait), '-E', String(TICK_LOCK_TIMEOUT), lock, process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, AXF_PIPELINE_LOCKED: '1', AXF_TICK_WAITING_FILE: flag } });
+    c.on('error', (e) => { process.stderr.write(`orchestrator: tick: flock failed to start: ${e.message}\n`); res(1); });
+    c.on('exit', (code, sig) => res(code ?? (sig ? 1 : 1)));
+  });
+  clearInterval(keep); drop();
+  if (status === TICK_LOCK_TIMEOUT) {
+    const holder = lockHolder(lock);
+    process.stderr.write(`${new Date().toISOString()} orchestrator: tick: lock ${lock} not acquired within ${wait} s (held by pid ${holder || 'unknown'}); exiting for the next run to retry\n`);
+    return 1;
+  }
+  // the tick ran and the lock is released: the overrun check runs outside it, and its result never changes the tick's
+  const check = join(HERE_DIR, 'overrun-check.mjs');
+  if (existsSync(check)) {
+    const env = { ...process.env }; delete env.AXF_PIPELINE_LOCKED; delete env.AXF_TICK_WAITING_FILE;
+    spawnSync(process.execPath, [check], { cwd: HERE_DIR, stdio: 'inherit', env, timeout: 120e3 });
+  }
+  return status;
+}
+
 /**
  * Pipeline 2.0 layer 1: `tick [--build <id>]` (see the header). Re-execs under the dispatcher's lock (pipeline.mjs
  * pipelineLock, the same one step exits and pipeline2.mjs advance take) unless already inside it.
@@ -140,9 +198,12 @@ async function tickCmd(given, out) {
   if (process.env.AXF_PIPELINE_LOCKED !== '1' && spawnSync('flock', ['-V'], { encoding: 'utf8' }).status === 0) {
     const lock = pl.pipelineLock();
     try { mkdirSync(dirname(lock), { recursive: true }); } catch { /* flock reports it */ }
+    if (!raw) { process.exitCode = await fullTickUnderLock(lock); return undefined; }
     const r = spawnSync('flock', ['-w', '120', lock, process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, AXF_PIPELINE_LOCKED: '1' } });
     process.exitCode = r.status ?? 1; return undefined;
   }
+  // inside the lock: the full tick's waiting flag has done its job, so step exits stop yielding at once
+  if (!raw && process.env.AXF_TICK_WAITING_FILE) { try { unlinkSync(process.env.AXF_TICK_WAITING_FILE); } catch { /* already gone */ } }
   if (raw) {
     const id = legacy() ? raw : resolveId(loadStore(), raw);
     const P2F = await import('./pipeline2.mjs');

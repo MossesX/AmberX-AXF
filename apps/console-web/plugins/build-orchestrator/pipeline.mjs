@@ -32,9 +32,24 @@
  *                                  Queue (files worked out by git merge-tree when not given; MCP / voice pipeline-clash-bounce)
  *   … dedupe-steps [--apply] [id…] collapse repeated steps (builds-store.mjs dedupe-steps; MCP / voice pipeline-dedupe)
  *   … exit <id> [--session s] [--exit n] [--kind phase-done|crash|stopped] [--phase p]   a session ended (claude-headless.sh
- *                                  calls it): end the run now and, when it is back in the Queue, run one tick in-process so the
+ *                                  calls it). A Pipeline 2.0 step (--step): exit-record then exit-post, below, no lock. A
+ *                                  builds@1 run: end the run now and, when it is back in the Queue, run one tick in-process so the
  *                                  next phase starts at once. Under the dispatcher's lock (flock AXF_PIPELINE_LOCK, default
  *                                  /run/axf-pipeline.lock, the cron tick's), so nothing launches twice.
+ *   … exit-record <id> --step s [--session s] [--exit n] [--hit h] [--account a]   the fast half of a Pipeline 2.0 step
+ *                                  exit: ONE small store write of the step's result (completed / failed), nothing else: no
+ *                                  pass, no alert, no console call. Idempotent and safe to retry (exit 0 when the result is
+ *                                  already recorded); it takes no lock itself (the store checks the row's rev), so it is safe
+ *                                  with or without the caller holding the dispatcher's lock. Exit 1 = not recorded: retry it,
+ *                                  or spool the args (below) for the next tick.
+ *   … exit-post <id> <same args>   the slow half, after the record and outside every lock: the step's build lock, the log
+ *                                  line, build-complete when every step is completed, the crew message, the console's update
+ *                                  command. Idempotent; its failures are logged and never change the recorded result (exit 0).
+ *                                  `exit` on a Pipeline 2.0 build is the two in a row (a record that can't be written is
+ *                                  spooled). The next step goes out on the next tick, never inside an exit.
+ *   Spool: AXF_PIPELINE_EXITS (default /run/axf-pipeline-exits; off under a scratch AXF_BUILDS_STORE unless set): one
+ *   <name>.json per step exit holding the exit-record args (an argv array, { args: [...] }, or { build, step, session, exit,
+ *   hit, account }). The tick command records each first, deletes the file, and runs its exit-post detached.
  *   … accounts [--json]            every account as the pipeline sees it (Fable yes / no, parallel, running)
  *   … selfcheck [--request] [--reason r] [--json]   check every account one by one, release stale claims / slots / builds,
  *                                  rebuild the account snapshot, alert AmberX on a fix or an unusable account. Off the host
@@ -103,7 +118,7 @@ import { isBuildId, namesOf, planAliases, uniqueBuildId } from '../../../../fram
 import { effectivePriority, priorityLabel } from '../../../../framework/core/build-priority.mjs';
 import { MODEL_IDS, modelKey } from '../../../../framework/core/model-policy.mjs';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
-import { loadStore, migrateStepDepsNow } from '../../../../framework/cli/builds-store.mjs';
+import { FlowRefused, StoreConflict, StoreLocked, loadStore, migrateStepDepsNow, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
 import { OPEN_STATUSES, readBuild, rowsByStatus, updateBuild } from './build-rows.mjs';
 import { activeProfile } from '../../../../framework/cli/persist.mjs';
 import { activeProject, readProjects } from '../../../../framework/cli/projects.mjs';
@@ -1685,6 +1700,188 @@ export function onExit(id, { session = '', exit = 0, kind = '', phase = '', step
   return { ok: true, id, ended, tick: t };
 }
 
+// ------------------------------------------------------------------ step exit in two halves (record, then post)
+
+/** Where step exits are spooled when their record could not be written ('' = no spool: a scratch store without AXF_PIPELINE_EXITS). */
+export const exitSpoolDir = (env = process.env) => env.AXF_PIPELINE_EXITS ?? (env.AXF_BUILDS_STORE ? '' : '/run/axf-pipeline-exits');
+/** How long exit-record keeps retrying a store that is locked or moved under it (AXF_EXIT_RECORD_WAIT_MS). */
+const EXIT_RECORD_WAIT_MS = 45e3;
+const EXIT_FLAGS = ['session', 'exit', 'kind', 'phase', 'step', 'hit', 'account', 'by'];
+const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** The exit args as one object: from an argv array (`<id> --step s --exit 0 …`), { args | argv: [...] }, or an object of the same fields. */
+export function exitArgsOf(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.args ?? v.argv)) v = v.args ?? v.argv;
+  const o = {};
+  if (Array.isArray(v)) {
+    const a = v.map((x) => String(x)).filter((x) => x !== '--json');
+    while (a.length && (/^(exit|exit-record|exit-post)$/.test(a[0]) || /pipeline\.mjs$/.test(a[0]) || /(^|\/)node$/.test(a[0]))) a.shift();
+    o.id = a[0] && !a[0].startsWith('--') ? a[0] : '';
+    for (const k of EXIT_FLAGS) { const i = a.indexOf(`--${k}`); if (i >= 0 && a[i + 1] !== undefined && !a[i + 1].startsWith('--')) o[k] = a[i + 1]; }
+  } else if (v && typeof v === 'object') {
+    o.id = v.id ?? v.build ?? '';
+    for (const k of EXIT_FLAGS) if (v[k] != null) o[k] = v[k];
+  }
+  const exit = Number(o.exit ?? 0);
+  return { id: str(o.id, 200), session: str(o.session, 200), exit: Number.isFinite(exit) ? exit : 1, kind: str(o.kind, 40), phase: str(o.phase, 80), step: str(o.step, 80), hit: str(o.hit, 40), account: str(o.account, 80), by: str(o.by, 80) || 'headless' };
+}
+const exitArgv = (a) => [a.id, ...EXIT_FLAGS.flatMap((k) => (k !== 'by' && a[k] !== '' && a[k] != null ? [`--${k}`, String(a[k])] : []))];
+
+/**
+ * Has the step a pushed commit on its branch: the remote-tracking ref of its branch holds a commit main has not (local
+ * refs only, no network). true / false, or null when it can't be told (no git worktree).
+ */
+export function stepPushed(b, s) {
+  try {
+    const dir = str(s?.worktree, 400); if (!dir || !existsSync(join(dir, '.git'))) return null;
+    const ref = `refs/remotes/origin/${str(s.branch, 200) || `claude/${P2F.stepName(b, s)}`}`;
+    const g = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 20e3 });
+    if (g('rev-parse', '--verify', '-q', ref).status !== 0) return false;
+    const n = g('rev-list', '--count', ref, '--not', 'refs/remotes/origin/main');
+    return n.status === 0 ? Number(n.stdout.trim()) > 0 : null;
+  } catch { return null; }
+}
+
+/**
+ * What an exit does to a step as the store holds it now (pure): { to, why } to write, or { to: '', why } when there is
+ * nothing to write. The done rule: a session that ended cleanly (exit 0, no limit hit) is `completed`; anything else is
+ * `failed`. A result is written once: a step no longer in its slot (sending / building) keeps what it has, with one
+ * exception: a step failed in its slot for this same session (the pass found the session gone before the exit arrived,
+ * or the exit was spooled behind a lock wait) whose branch has a pushed commit is completed by its late clean exit, as
+ * long as it has not been sent out again.
+ */
+export function exitDecision(s, { exit = 0, hit = '', account = '', session = '' } = {}, { pushed = () => null } = {}) {
+  const clean = Number(exit) === 0 && !hit;
+  const other = !!(session && s.tmux && s.tmux !== session);
+  if (['sending', 'building'].includes(s.status)) {
+    if (other) return { to: '', why: `${s.status} on another session (${s.tmux}): nothing to end` };
+    return { to: clean ? 'completed' : P2.FAILED, why: clean ? 'session ended cleanly' : hit ? `${account || s.account} hit its ${hit === 'auth' ? 'login' : 'usage'} limit` : `session exit ${exit}` };
+  }
+  if (s.status === P2.FAILED && clean && session && s.tmux === session && ['sending', 'building'].includes(s.failedFrom) && pushed() === true) {
+    return { to: 'completed', why: 'session ended cleanly with its commit pushed (the exit arrived after the step was failed)', corrected: true };
+  }
+  return { to: '', why: `already ${s.status || 'not started'}` };
+}
+
+/**
+ * exit-record: the fast half of a step exit. ONE store write (the step's result, decided inside the write from the row
+ * as it is then, so two callers never write it twice and a retry is free), and nothing else. A locked store or a row
+ * that moved under the write is retried for up to `waitMs`; past that it throws (the caller retries or spools: the
+ * step is never failed for it). A move the flow contract refuses is final: logged, answered `refused`, not thrown. builds@1 builds have no step record to write here: their session-end event is the
+ * record and the tick ends the run. → { ok, id, step, recorded, already, status, why, rev? }
+ */
+export function recordExit(id, { step = '', exit = 0, hit = '', account = '', session = '', by = 'headless', env = process.env, pushed = stepPushed, waitMs = Number(env.AXF_EXIT_RECORD_WAIT_MS) || EXIT_RECORD_WAIT_MS } = {}) {
+  const t0 = Date.now();
+  const again = (e) => (e instanceof StoreConflict || e instanceof StoreLocked) && Date.now() - t0 < waitMs;
+  const retrying = (fn) => { for (let i = 0; ; i += 1) { try { return fn(); } catch (e) { if (!again(e)) throw e; sleepMs(Math.min(2000, 100 * (i + 1)) + Math.floor(Math.random() * 200)); } } };
+  const b = retrying(() => readBuild(id));
+  if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 2 });
+  if (b.flow !== P2.FLOW) return { ok: true, id: b.id, step, recorded: false, already: false, legacy: true, status: b.status, why: 'not a Pipeline 2.0 build: its session-end event is the record, the tick ends the run' };
+  if (!step) throw Object.assign(new Error('exit-record needs --step: a Pipeline 2.0 build runs by step'), { code: 2 });
+  const find = (rec) => rec.steps.findIndex((x) => x.id === step || x.uid === step);
+  if (find(b) < 0) throw Object.assign(new Error(`no step "${step}" in ${b.id}`), { code: 2 });
+  let seen; const pushedOnce = (s) => () => (seen === undefined ? (seen = pushed(b, s)) : seen);
+  const res = { exit, hit, account, session };
+  // nothing to write (already recorded, or another session holds the step): answered from the read, no write at all
+  { const s = b.steps[find(b)]; const d = exitDecision(s, res, { pushed: pushedOnce(s) }); if (!d.to) return { ok: true, id: b.id, step: s.id, recorded: false, already: true, status: s.status, why: d.why }; }
+  let did = null; let refused = '';
+  const r = retrying(() => {
+    did = null; refused = '';
+    return updateBuild(b.id, (rec) => {
+      const i = rec ? find(rec) : -1; if (i < 0) return;
+      const cur = rec.steps[i]; const d = exitDecision(cur, res, { pushed: pushedOnce(cur) });
+      if (!d.to) { did = { to: '', status: cur.status, why: d.why }; return; }
+      const at = nowIso();
+      const t = P2.transition(cur, d.to, { at, by, why: d.why, kind: 'step', reset: !!d.corrected && P2.gaveUp(cur, P2F.attemptCap(env)) });
+      if (!t.ok) { refused = t.why; return; }
+      rec.steps[i] = { ...t.rec, ...(t.rec.done && !cur.doneAt ? { doneAt: at } : {}), updatedAt: at, rev: (cur.rev ?? 1) + 1 };
+      rec.updatedAt = at;
+      did = { to: d.to, status: d.to, why: d.why, corrected: !!d.corrected };
+    }, { by, action: 'flow-status', note: `${b.id}/${step} exit ${exit}${hit ? ` (${hit})` : ''}` });
+  });
+  const no = (r?.flowRefused ?? []).filter((x) => x.id === b.id);
+  const sid = b.steps[find(b)].id;
+  // the contract refused the move (an archived build, a step past its slot): final, a retry would hear the same
+  if (refused || no.length) { const why = `the contract refused it: ${refused || no.map((x) => x.why).join('; ')}`; logLine({ event: 'exit-record-refused', build: b.id, step: sid, exit, hit, why }); return { ok: true, id: b.id, step: sid, recorded: false, already: false, refused: true, status: b.steps[find(b)].status, why }; }
+  if (!did?.to) return { ok: true, id: b.id, step: sid, recorded: false, already: true, status: did?.status ?? '', why: did?.why ?? 'already recorded' };
+  return { ok: true, id: b.id, step: sid, recorded: true, already: false, status: did.status, why: did.why, rev: r.rev, ...(did.corrected ? { corrected: true } : {}) };
+}
+
+/**
+ * exit-post: the slow half, after the record and outside every lock. Each part stands alone, is safe to run again, and
+ * a part that fails is logged and reported in `errors` without touching the recorded result: the step's build lock is
+ * released (once the step left its slot), the result goes to the log, a build whose every step is completed moves to
+ * build-complete (the crew hears it once, from whoever made the move), and the console gets its update command.
+ * Nothing is launched here: the next step goes out on the next tick. → { ok, id, step, status, did, errors }
+ */
+export function postExit(id, { step = '', exit = 0, hit = '', account = '', by = 'headless', rev = 0, env = process.env } = {}) {
+  const did = []; const errors = [];
+  const part = (name, fn) => { try { if (fn() !== false) did.push(name); } catch (e) { errors.push({ part: name, error: str(e?.message, 300) }); logLine({ event: 'exit-post-failed', build: id, step, part: name, error: str(e?.message, 300) }); } };
+  let b = null; let s = null;
+  part('read', () => { b = readBuild(id) ?? null; s = b?.steps.find((x) => x.id === step || x.uid === step) ?? null; return !!b; });
+  if (!b || b.flow !== P2.FLOW || !s) return { ok: true, id, step, status: s?.status ?? '', did, errors, why: !b ? 'the build could not be read' : b.flow !== P2.FLOW ? 'not a Pipeline 2.0 build: the tick ends its run' : `no step "${step}"` };
+  const settled = !['sending', 'building'].includes(s.status);
+  part('build-lock', () => (settled ? lock.release(P2F.stepName(b, s), { dir: s.worktree }) : false));
+  part('log', () => { if (!settled) return false; logLine({ flow: P2.FLOW, event: s.status === 'completed' || s.done ? 'step-completed' : 'step-failed', build: b.id, step: s.id, exit, hit, account: account || s.account }); return true; });
+  part('build-complete', () => {
+    if (!['building', 'sending'].includes(b.status) || !P2.everyStep(b, 'completed')) return false;
+    try { const m = setFlowStatus(b.id, 'build-complete', { by, why: 'every step completed' }); b = m.build ?? b; rev = m.rev; }
+    catch (e) { if (e instanceof FlowRefused) return false; throw e; } // another caller made the move, or the pass will
+    try { crewSay('dispatcher', 'done', `${b.id}: every step completed. Over to the lander.`, { ref: b.id }); } catch { /* the chat is a courtesy */ }
+    return true;
+  });
+  part('console', () => !!P2F.notifyUpdated(b, Number(rev) || Number(b.rev) || 0, { step: s.id, env }));
+  return { ok: true, id: b.id, step: s.id, status: s.status, did, errors };
+}
+
+/** Spool one exit (its exit-record args) for the next tick: → the file, or '' when there is no spool here. */
+export function spoolExit(args, { env = process.env } = {}) {
+  const dir = exitSpoolDir(env); if (!dir) return '';
+  const a = exitArgsOf(args);
+  const file = join(dir, `${`${a.id}--${a.step || 'run'}`.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 120)}-${Date.now()}-${process.pid}.json`);
+  mkdirSync(dir, { recursive: true });
+  const tmp = `${file}.tmp`; writeFileSync(tmp, `${JSON.stringify({ args: exitArgv(a), at: nowIso() })}\n`); renameSync(tmp, file);
+  return file;
+}
+
+/** A spooled file nobody can use is set aside after this long (a writer may still be mid-write before it). */
+const SPOOL_BAD_AFTER_MS = 2 * 60e3;
+/**
+ * The start of the tick: every spooled step exit (<spool>/*.json, oldest first) is recorded as exit-record would, its
+ * file deleted, and its exit-post started detached (no lock, never waited for). A file whose record can't be written
+ * now (the store is busy or down) stays for the next tick; one that can never be used (not JSON after two minutes, an
+ * unknown build or step) is renamed <file>.rejected and logged. → [{ file, id, step, recorded, already, status, why }]
+ */
+export function ingestExitSpool({ env = process.env, post = true, now = Date.now() } = {}) {
+  const dir = exitSpoolDir(env); if (!dir) return [];
+  let names = []; try { names = readdirSync(dir).filter((n) => n.endsWith('.json')); } catch { return []; }
+  const rows = names.map((n) => { const file = join(dir, n); try { return { n, file, mtime: statSync(file).mtimeMs }; } catch { return null; } }).filter(Boolean).sort((x, y) => x.mtime - y.mtime || (x.n < y.n ? -1 : 1));
+  const out = [];
+  const reject = (row, why) => { try { renameSync(row.file, `${row.file}.rejected`); } catch { /* gone */ } logLine({ event: 'exit-spool-rejected', file: row.n, why }); out.push({ file: row.n, rejected: true, why }); };
+  for (const row of rows) {
+    let a = null;
+    try { a = exitArgsOf(JSON.parse(readFileSync(row.file, 'utf8'))); } catch { a = null; }
+    if (!a?.id) { if (now - row.mtime > SPOOL_BAD_AFTER_MS) reject(row, 'not a step exit (no build id, or not JSON)'); continue; }
+    let r;
+    try { r = recordExit(a.id, { ...a, by: a.by || 'headless', env, waitMs: 5000 }); }
+    catch (e) {
+      if (e?.code === 2) { reject(row, str(e.message, 300)); continue; }
+      // the store is busy or down, or the contract refused the move: the file stays, the next tick tries again
+      logLine({ event: 'exit-spool-deferred', file: row.n, build: a.id, step: a.step, error: str(e?.message, 300) });
+      out.push({ file: row.n, id: a.id, step: a.step, deferred: true, why: str(e?.message, 300) });
+      continue;
+    }
+    try { rmSync(row.file, { force: true }); } catch { /* recorded: a second pass finds it already recorded */ }
+    logLine({ event: 'exit-spool-recorded', file: row.n, build: r.id, step: r.step, recorded: r.recorded, status: r.status });
+    out.push({ file: row.n, id: r.id, step: r.step, recorded: r.recorded, already: !!r.already, status: r.status, why: r.why });
+    if (post && !r.legacy) {
+      try { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), 'exit-post', ...exitArgv(a), '--by', a.by || 'headless'], { detached: true, stdio: 'ignore', env: { ...env } }); c.on('error', () => {}); c.unref(); }
+      catch (e) { logLine({ event: 'exit-post-failed', build: a.id, step: a.step, part: 'spawn', error: str(e?.message, 300) }); }
+    }
+  }
+  return out;
+}
+
 /** The last 64 KB of a run's log ('' when it is gone). */
 function tailOf(file) {
   if (!file) return '';
@@ -2272,8 +2469,37 @@ async function main(argv) {
     const r = requeueStuck({ apply: has('apply'), by });
     return out({ ok: true, ...r }, r.found.length ? [...r.found.map((f) => `${r.apply ? (r.moved.includes(f.id) ? 'requeued' : 'left') : 'would requeue'} ${f.id}: ${f.why}, next ${f.next || '?'}`), r.apply ? '' : '(dry run: --apply moves them)'].filter(Boolean).join('\n') : 'no Pending build is parked after a finished phase');
   }
+  if (cmd === 'exit-record') {
+    const a = exitArgsOf(args);
+    const r = recordExit(a.id, a);
+    return out(r, `${r.id}${r.step ? `/${r.step}` : ''}: ${r.recorded ? `recorded ${r.status}` : r.already ? `already recorded (${r.status || 'nothing to end'})` : r.refused ? 'not recorded' : 'nothing to record'}${r.why ? `: ${r.why}` : ''}`);
+  }
+  if (cmd === 'exit-post') {
+    const a = exitArgsOf(args);
+    let r; try { r = postExit(a.id, a); } catch (e) { r = { ok: true, id: a.id, step: a.step, status: '', did: [], errors: [{ part: 'post', error: str(e?.message, 300) }] }; }
+    return out(r, `${r.id}${r.step ? `/${r.step}` : ''}: post ${r.did.join(', ') || 'nothing to do'}${r.errors.length ? ` · failed (the recorded result stands): ${r.errors.map((e) => `${e.part}: ${e.error}`).join('; ')}` : ''}${r.why ? ` · ${r.why}` : ''}`);
+  }
   if (cmd === 'exit') {
-    // the dispatcher's lock first: re-exec under flock (the cron tick's lock) unless already inside it or no flock here
+    // a Pipeline 2.0 step: record (one store write), then post, with no dispatcher lock held and no pass run here. A
+    // record that can't be written is spooled for the next tick and never fails the step.
+    { const a = exitArgsOf(args);
+      let p2 = !!a.step; let known = false;
+      try { const b = readBuild(a.id); if (b) { known = true; p2 = b.flow === P2.FLOW; } else p2 = false; } catch { /* the store can't be read: a step exit is spooled below */ }
+      if (p2) {
+        let rec = null; let spooled = '';
+        try { rec = recordExit(a.id, a); }
+        catch (e) {
+          if (e?.code === 2 && known) throw e;
+          try { spooled = spoolExit(a); } catch { spooled = ''; }
+          logLine({ event: 'exit-record-failed', build: a.id, step: a.step, error: str(e?.message, 300), spooled });
+          if (!spooled) throw e;
+          return out({ ok: true, id: a.id, step: a.step, recorded: false, spooled, why: str(e?.message, 300) }, `${a.id}/${a.step}: not recorded now (${str(e?.message, 200)}): spooled for the next tick (${spooled})`);
+        }
+        let post; try { post = postExit(a.id, { ...a, rev: rec.rev }); } catch (e) { post = { did: [], errors: [{ part: 'post', error: str(e?.message, 300) }] }; }
+        return out({ ok: true, id: rec.id, ended: null, step: rec, post, tick: null, why: `${rec.id}/${rec.step}: ${rec.status}` }, `${rec.id}/${rec.step}: ${rec.recorded ? `recorded ${rec.status}` : rec.refused ? `not recorded (${rec.why})` : `already recorded (${rec.status || 'nothing to end'})`} · post ${post.did.join(', ') || 'nothing to do'}${post.errors.length ? ` · post failed (the result stands): ${post.errors.map((e) => `${e.part}: ${e.error}`).join('; ')}` : ''}`);
+      }
+    }
+    // a builds@1 run: the dispatcher's lock first: re-exec under flock (the cron tick's lock) unless already inside it or no flock here
     const lock = pipelineLock();
     if (process.env.AXF_PIPELINE_LOCKED !== '1' && spawnSync('flock', ['-V'], { encoding: 'utf8' }).status === 0) {
       try { mkdirSync(dirname(lock), { recursive: true }); } catch { /* flock reports it */ }
@@ -2288,8 +2514,10 @@ async function main(argv) {
       r.tick ? (r.tick.error ? `tick failed: ${r.tick.error}` : `tick: launched ${r.tick.launched.map((l) => `${l.id} on ${l.account} (${l.model})`).join(', ') || 'nothing'}${r.tick.waits.map((w) => ` · ${w.id} waits: ${w.why}`).join('')}`) : ''].filter(Boolean).join('\n'));
   }
   if (cmd === 'tick') {
-    const r = tick();
-    return out(r, [`tick ${r.at}`, `split ${r.intake.split.length} · ended ${r.ended.map((e) => `${e.id} ${e.outcome}`).join(', ') || 'none'} · launched ${r.launched.map((l) => `${l.id} on ${l.account} (${l.model})`).join(', ') || 'none'}${r.failed.length ? ` · launch failed ${r.failed.map((f) => `${f.id}: ${f.error}`).join('; ')}` : ''}`,
+    // step exits spooled while their record could not be written come first: the pass below then sees them
+    let exits = []; try { exits = ingestExitSpool(); } catch (e) { logLine({ event: 'exit-spool-failed', error: str(e?.message, 300) }); }
+    const r = { ...tick(), exits };
+    return out(r, [`tick ${r.at}`, exits.length ? `spooled exits: ${exits.map((x) => `${x.id ?? x.file}${x.step ? `/${x.step}` : ''} ${x.rejected ? 'rejected' : x.deferred ? 'deferred' : x.recorded ? x.status : 'already recorded'}`).join(', ')}` : '', `split ${r.intake.split.length} · ended ${r.ended.map((e) => `${e.id} ${e.outcome}`).join(', ') || 'none'} · launched ${r.launched.map((l) => `${l.id} on ${l.account} (${l.model})`).join(', ') || 'none'}${r.failed.length ? ` · launch failed ${r.failed.map((f) => `${f.id}: ${f.error}`).join('; ')}` : ''}`,
       ...r.plan.waits.map((w) => `  waits: ${w.id}: ${w.why}`), r.idle ? `IDLE since ${r.idle.since}: ${r.idle.reason}` : '', r.selfCheck ? `self-check: ${r.selfCheck.line}` : ''].filter(Boolean).join('\n'));
   }
   if (cmd === 'selfcheck') {
