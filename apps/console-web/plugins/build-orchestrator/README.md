@@ -225,6 +225,22 @@ default until Brett saves a number; only he raises a cap or removes it.
   pipeline build then goes on, a hand build is started again by hand.
 - CLI: `node framework/cli/build-budget.mjs status | check | enforce`.
 
+## Build store profiles (the one table)
+
+Plans and builds are rows of one table (build-item@1, `framework/spec/DATA-STORE.md` → "The one table"). A build store
+profile is a whole named store of them; one is active and every builds and plans screen shows its rows only.
+
+- REST: `GET|POST store-profiles`, `GET|POST store-profiles/active` (`{profile}` switches).
+- MCP: `store-profile-list`, `store-profile-switch`, `store-profile-create`. CLI: `node framework/cli/profiles.mjs store list|get|create|switch`.
+- Console: Settings → Plugins → Build orchestrator → Build store, the deep link `view:builds/tab:store-profiles`, the
+  action `build-orchestrator.store-profile-switch:<name>`, voice "switch build store to <name>". An open panel reloads
+  when the store is switched from anywhere in the console.
+- Systems check item `builds-one-table` ("Plans and builds in one table"): amber while the table is a copy in shadow
+  mode, with the cutover commands (`node framework/cli/data-mode.mjs table shadow`, then `table cutover`, run once this
+  code is on main and the dispatcher and console run it); green once the table is the store.
+- Tests: `python3 …/server/test_store_profiles.py`, `node framework/spec/check-build-items.mjs`; UI Review shots:
+  `node …/store-profiles-shots.mjs <out-dir>`.
+
 ## Tests
 
 `node apps/console-web/plugins/build-orchestrator/test/p2-hand-budget.test.mjs` (hand builds and budgets through the

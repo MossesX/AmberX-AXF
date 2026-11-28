@@ -52,3 +52,11 @@ export interface ExitResult { status: 'built' | 'queued' | 'pending'; outcome: '
 export function nextStatusOnExit(run: ExitInput, maxRuns?: number): ExitResult;
 export function outcomeOf(run: ExitInput & { phaseSwitch?: boolean }, maxRuns?: number): 'finished' | 'requeued' | 'returned' | 'failed';
 export function outcomeLine(b: { pipeline?: { runs?: number } | null }, run: PipelineRun): string;
+
+export const STORE_FLOW: ReadonlyArray<'plan' | 'pending' | 'queued' | 'building' | 'built' | 'landed'>;
+export const STORE_SIDE: ReadonlyArray<'failed' | 'archived'>;
+export const STORE_STATUSES: ReadonlyArray<string>;
+export const STORE_PROJECTIONS: Readonly<{ pending: 'pending'; queue: 'queued'; building: 'building' }>;
+export function storeStatusOf(b: { status?: string } | null | undefined): string;
+export function storeMoveOk(from: string, to: string): boolean;
+export function storeProjection<T extends { status?: string; deleted?: boolean }>(items: T[] | null | undefined, name: string): T[];

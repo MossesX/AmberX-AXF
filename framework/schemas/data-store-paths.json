@@ -197,5 +197,24 @@
     "projects:amberx-axf/_data/changes/README.md": null,
     "projects:amberx-axf/_data/plan-studio/history/approvals-no-window-spam-on-approve-veto-only-for-vps-writes-and-account-switc.json": "planner/history/approvals-no-window-spam-on-approve-veto-only-for-vps-wri--6d3ac999cb491573.json"
   },
-  "longSegments": "A mapped key segment over 80 characters (long build ids) becomes its first characters + '--' + the first 16 hex of the SHA-256 of the whole segment + its extension (up to 8 characters after the last dot, kept so the kind stays the same), 80 characters in all: a valid, stable key, the same on every client."
+  "longSegments": "A mapped key segment over 80 characters (long build ids) becomes its first characters + '--' + the first 16 hex of the SHA-256 of the whole segment + its extension (up to 8 characters after the last dot, kept so the kind stays the same), 80 characters in all: a valid, stable key, the same on every client.",
+  "remoteOnly": {
+    "note": "Keys that have no file anywhere: they exist on axf-data only and are never mapped from a path (so no rule above names them, and a migration plan never lists them). Readers and writers reach them through the module named in `client`.",
+    "keys": {
+      "builds/items/": {
+        "schema": "build-item@1",
+        "table": "build_items",
+        "client": "framework/cli/build-items.mjs",
+        "mode": "key-level entry `items/` of the `builds` namespace (framework/cli/data-mode.mjs table …)",
+        "holds": "the one table: every Plan Studio plan and every build as one row, moved along by status (plan → pending → queued → building → built → landed), each row in one build store profile",
+        "paths": {
+          "items/<profile>/p-<id>.json": "a plan (plan-tree@1 item + the items under it); once sent it carries its build too",
+          "items/<profile>/b-<id>.json": "a build (builds@1 record)",
+          "items/<profile>/_head.json": "the builds store's own fields (rev, meta, rules, drafts, buildSeq)",
+          "items/<profile>/_tree.json": "the plan tree's own fields (rev, trash), the order of its items, the items under no plan",
+          "items/_store/active.json": "build-store-profiles@1: the profile list and the one active profile"
+        }
+      }
+    }
+  }
 }

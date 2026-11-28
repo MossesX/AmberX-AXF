@@ -60,7 +60,7 @@ plugin namespaces are open under one prefix so a new plugin needs no registry ch
 | Namespace | Holds today (source → key) | Kinds |
 |---|---|---|
 | `notes` | Brett's notes, `/projects/_shared/_claude/notes/<folder>/<name>.md` → `notes/<folder>/<name>.md`; note history → `notes/_history/<folder>/<name>.jsonl` | blob (Markdown), journal |
-| `builds` | builds@1 `_claude/builds/store.json` → `builds/store.json`; journal `_claude/builds/journal/<month>.jsonl` → `builds/journal/<month>`; `store.json.exports.json`, `origins.json`, `orchestrator.json`, `shipped/*.json`, `reports/*`, `progress/*`, `profiles/*` keep their relative paths; `/projects/amberx-axf/_data/pipeline` and `_data/builds` → `builds/pipeline/…`, `builds/reconcile/…` | record, journal, blob |
+| `builds` | the one table `builds/items/<profile>/…` (build-item@1: plans and builds as rows, no file anywhere; see "The one table"); builds@1 `_claude/builds/store.json` → `builds/store.json`; journal `_claude/builds/journal/<month>.jsonl` → `builds/journal/<month>`; `store.json.exports.json`, `origins.json`, `orchestrator.json`, `shipped/*.json`, `reports/*`, `progress/*`, `profiles/*` keep their relative paths; `/projects/amberx-axf/_data/pipeline` and `_data/builds` → `builds/pipeline/…`, `builds/reconcile/…` | record, journal, blob |
 | `settings` | hub-settings@1 documents `/projects/_shared/_data/settings/**` → `settings/<same path>`; `_shared/_data/claude/settings.json` → `settings/claude/settings.json` | record |
 | `planner` | Plan Studio 2.0 tree `/projects/amberx-axf/_data/plan-studio-2/**` → `planner/v2/<same path>`; the removed Plan Studio's plan@1 store `/projects/amberx-axf/_data/plan-studio/**` → `planner/<same path>` (`shipped-log.jsonl` a journal) is a read-only archive since Nov 21 2026: nothing writes it | record, journal |
 | `ui-review` | ui-review-item@1 `items.json`, `kinds.json`, screenshots → `ui-review/items.json`, `ui-review/kinds.json`, `ui-review/shots/<file>` | record, blob |
@@ -442,6 +442,91 @@ still files and move in their own steps (DATA-INVENTORY.md).
   the record the rows assemble, as before. They are read-only projections; a direct edit is absorbed into the tables.
   They are dropped once their readers ask the store (s4/s5).
 - **Console focus** (`console-focus@1`) reads build ids through `data_store` (the tables in cutover, cached 30 s).
+
+## The one table: plans and builds as rows (build-item@1, Nov 28 2026)
+
+Brett, Nov 28 2026: "Plan Studio plans and builds become the same row in Postgres, moved along by status."
+
+A plan and a build are no longer two records in two stores (a plan-tree@1 item, then a builds@1 record copied from it).
+They are ONE row of the Postgres table `build_items` (a RecordTable in `services/axf-data/tables.py`), and what the row
+is at any moment is its `status`:
+
+    plan → pending → queued → building → built → landed            failed · archived (side statuses)
+
+| Key (`builds/…`) | Row |
+|---|---|
+| `items/<profile>/p-<id>.json` | a plan: `plan` = { `item` (the plan-tree@1 item), `nodes` (every item under it up to the next plan) }. Once it is sent, the SAME row also carries `build` |
+| `items/<profile>/b-<id>.json` | a build that did not start as a plan: `build` = the builds@1 record, whole |
+| `items/<profile>/_head.json` | `head`: what the builds store keeps besides its builds (rev, meta, rules, drafts, buildSeq, storeVersion) |
+| `items/<profile>/_tree.json` | `tree` (rev, trash), `order` (the id of every tree item, in order), `loose` (the items under no plan) |
+| `items/_store/active.json` | build-store-profiles@1: `profiles` (id, name, description, createdAt, createdBy) and `profile` = the ONE active profile |
+
+Row fields (build-item@1), each a typed column of `build_items`; the plan part and the build record stay whole in `extra`:
+
+| Field | Column | Meaning |
+|---|---|---|
+| `id` | `id` | the plan's id, or the build's when the row did not start as a plan |
+| `profile` | `profile` | the build store profile the row belongs to (also in its key) |
+| `kind` | `kind` | `plan` (no build yet) or `build`; `head`, `tree` and `active-profile` for the three housekeeping rows |
+| `status` | `status` | the lifecycle status above, worked out from the record on every write, never set by hand |
+| `state` | `state` | the record's own status as its engine names it (`landing`, `split`, `parked` …) |
+| `title`, `priority` | same | lifted from the build, else the plan |
+| `buildId`, `planRef` | `build_id`, `plan_ref` | the build's id and the plan it was sent from |
+| `deleted`, `pos` | same | the build's soft-delete flag and its place in the builds list (gaps of 1024) |
+| `createdAt`, `updatedAt` | `created_at`, `updated_at` | |
+
+Rules:
+
+- **Status is derived.** `storeStatusOf(build)` (`framework/core/build-pipeline.mjs`; `STATUS_OF` in the migration is its
+  Python twin) maps every builds@1 status onto the lifecycle: pending / split / blocked → `pending`; queued → `queued`;
+  running, fixing, landing and every Pipeline 2.0 stage from splitting to merging-main → `building`; built → `built`;
+  landed / complete → `landed`; failed / escalated → `failed`; archived → `archived`; a row with no build is `plan`.
+  Pending, Queue and Building are filters over the rows (`storeProjection`), not places a build is copied to.
+- **Send to build is a status move.** A build written with `planRef` naming a plan row that is free goes onto that row
+  (`placeBuild`): the row keeps its key and its plan, gains `build`, and its status moves plan → pending. Nothing is
+  copied. A plan row still holding an earlier finished build hands that build to a `b-` row of its own first.
+- **One row, two writers, no lock.** The builds store owns `build`, Plan Studio owns `plan`. Each write is a `put` of the
+  rows it changed with `If-Match` on the etag it read; a row somebody else changed is a conflict for that row only (the
+  builds store re-reads and re-applies, Plan Studio puts its plan part onto the fresh row). The store rev lives on the
+  head row, which hands a writer the next rev when two wrote at once.
+- **Profiles.** Every row belongs to one build store profile. Exactly one is active (`items/_store/active.json`); every
+  read (`build-items.mjs readStore` / `readTree`, the SQL view `build_store`) takes the active profile's rows and no
+  others. Switching is one write of that row: REST `POST …/build-orchestrator/store-profiles/active`, the MCP command
+  `store-profile-switch`, `node framework/cli/profiles.mjs store switch <name>`, the console action
+  `build-orchestrator.store-profile-switch:<name>` (voice: "switch build store to <name>"). `AXF_BUILD_STORE_PROFILE`
+  makes one process read another profile without changing the pick.
+- **Views.** `build_store` = the active profile's plan and build rows; `build_store_profiles` = one line per profile
+  (plans, builds, rows per status, active).
+
+### Moving onto it (`node framework/cli/data-mode.mjs table …`)
+
+The table has a mode of its own: the key-level entry `items/` of the `builds` namespace in the mode document.
+
+| Step | Command | What must hold |
+|---|---|---|
+| copy + shadow | `table shadow [--profile p]` | every build and plan copied into the profile; **counts per kind equal** (plans in the tree = rows with a plan, builds in the store = rows with a build) and **every record equal field by field** when the builds store and the tree are rebuilt from the rows. Then `shadow`: the older stores stay the truth, each write is also made on the table (a failure is a drift line, never an error). Run again any time: it repairs what drifted |
+| check | `table verify` | the same comparison, nothing written; exit 1 with each difference named (kind, id, the fields) |
+| cut | `table cutover` | zero drift and equal counts, then `cutover`: `builds-store.mjs` and Plan Studio 2.0 read and write the rows only |
+| back | `table rollback [--profile p]` | the profile's builds and plans are written back to the older stores, compared, then `local` |
+
+`services/axf-data/migrations/m0004_build_items.py` is the same copy and the same check run inside the service
+(`--dry-run`, `--verify`; exit 2 on any difference); its test holds the Python and JavaScript row functions to the same
+rows. After the cut the older `builds/store.json` is kept as a **sealed, read-only projection** of the active profile
+for readers that have not moved (the console's Python `data_store.py`, checkouts from before the table): every table
+write patches the builds it changed there, a profile switch rewrites it whole, and its `storeVersion` is one above the
+code's so an older checkout refuses to write it (`StoreTooNew`) instead of writing builds nobody reads.
+
+**Order of the cut.** A writer mirrors its writes onto the table only when its checkout has this code, and the cut
+seals the older store against every checkout that does not. So: `table shadow` can be run as soon as the code exists
+(it only adds rows); `table cutover` is run once the code is on main and every long-running writer (the dispatcher, the
+console server, the lander) has been restarted on it. Until then writers on older code make drift, which the cut
+refuses; run `table shadow` again right before `table cutover` to repair it. The plan tree is read where Plan Studio
+2.0 reads it (through data-files, whatever mode `planner` is in). The mode document on disk is what clients follow;
+its record on axf-data (`_meta/mode`) needs a grant on `_meta`, and a move made without one is reported with
+`unpublished` and stands (the next data-mode change made with the grant publishes the whole document).
+
+A read lists the profile's keys (one call per 1000) and fetches only the rows whose etag is not in the per-machine
+cache (`build-items-call.mjs`), so reading a store that did not change costs the list alone.
 
 ## Agent slots on the tables (s4.1, Nov 19 2026)
 
