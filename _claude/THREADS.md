@@ -846,9 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 18:53 UTC · `pipeline-autofixer` note (all) · watchdog
-- 2026-11-28 18:53 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 18:54 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 18:54 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 18:54 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 18:55 UTC · `pipeline-autofixer` note (all) · orchestrator
@@ -1246,6 +1243,9 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 21:41 UTC · `lander-fallback` → splitting (all) · orchestrator
 - 2026-11-28 21:42 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
 - 2026-11-28 21:41 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
+- 2026-11-28 21:42 UTC · `lander-fallback` → split, note (all) · orchestrator
+- 2026-11-28 21:43 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 21:43 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 

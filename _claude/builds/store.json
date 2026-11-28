@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10536,
- "updatedAt": "2026-11-28T21:42:39.289Z",
+ "rev": 10537,
+ "updatedAt": "2026-11-28T21:43:48.581Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408144,7 +408144,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T21:41:01.880Z",
+   "updatedAt": "2026-11-28T21:43:13.919Z",
    "builtAt": "",
    "notes": [
     {
@@ -409210,6 +409210,14 @@
     {
      "text": "Watchdog: step s5 retried at ready, attempt 2 on hulu0241.",
      "at": "2026-11-28T21:41:01.880Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s3--sully: brief only · start 11.4K tokens ($0.00) · cost $0.46 · 8 turns · 6 tools, MCP none",
+     "at": "2026-11-28T21:43:02.092Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.46",
+     "at": "2026-11-28T21:43:13.919Z"
     }
    ],
    "approvals": [],
@@ -409253,13 +409261,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T21:35:11.692Z",
+     "at": "2026-11-28T21:42:31.474Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s5--paulie",
+     "session": "axf-ci-skip-gate--s3--sully",
      "phase": ""
     }
    },
@@ -410361,9 +410369,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 24,
+     "rev": 25,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T21:41:09.892Z",
+     "updatedAt": "2026-11-28T21:43:31.282Z",
      "statusAt": "2026-11-28T21:41:01.880Z",
      "statusBy": "watchdog",
      "attempt": 2,
@@ -411870,7 +411878,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 583,
+   "rev": 587,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -416581,7 +416589,7 @@
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T21:41:56.603Z",
+   "updatedAt": "2026-11-28T21:42:18.878Z",
    "builtAt": "",
    "notes": [
     {
@@ -416763,6 +416771,10 @@
     {
      "text": "Headless run axf-fix-step-exit-lock-jam--s4--lenny: brief only · start 10.0K tokens ($0.02) · cost $0.60 · 18 turns · 6 tools, MCP none",
      "at": "2026-11-28T21:41:56.603Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.60",
+     "at": "2026-11-28T21:42:18.878Z"
     }
    ],
    "approvals": [
@@ -417161,9 +417173,9 @@
        "priorFailures": 1
       }
      },
-     "rev": 20,
+     "rev": 21,
      "createdAt": "2026-11-28T20:43:28.220Z",
-     "updatedAt": "2026-11-28T21:41:09.892Z",
+     "updatedAt": "2026-11-28T21:43:31.282Z",
      "statusAt": "2026-11-28T21:41:01.880Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -417445,7 +417457,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 121,
+   "rev": 123,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -418507,24 +418519,460 @@
    "title": "Lander fallback: combine step branches and land through a fresh PR",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.",
-   "status": "splitting",
+   "status": "split",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T21:40:48.596Z",
-   "updatedAt": "2026-11-28T21:41:23.114Z",
+   "updatedAt": "2026-11-28T21:42:59.808Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Plan Studio 2.0 item: lander-fallback-combine-step-bra-smyu (Fixes › Lander fallback: combine step branches and land through a fresh PR). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
      "at": "2026-11-28T21:40:48.596Z"
+    },
+    {
+     "text": "Split by Fable into 8 steps (110 min). The triage gate assigns the models.",
+     "at": "2026-11-28T21:42:39.860Z",
+     "by": "orchestrator"
+    },
+    {
+     "text": "Clash: 1 step of 8 touches files that B-3397 (One store: plans and builds in one table, build store profiles, fresh store) has not landed yet (_claude/builds/reports/lander-fallback.md). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 7 clean steps now, defer 1 (defer).",
+     "at": "2026-11-28T21:42:39.860Z",
+     "by": "orchestrator"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
-   "steps": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx0xrz7e1lz1nd",
+     "title": "",
+     "text": "Create the combine module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-combine.js; find the lander first and put it in the same folder). Export async combineStepBranches({buildId, repoDir, stepBranches, onConflict}) which: fetches origin, cuts land/<buildId> from current origin/main in a fresh temporary worktree (deleting any stale local land/<buildId> first), then merges every step branch claude/<buildId>--sN in step order with --no-ff. If stepBranches is not passed, list them from origin by the claude/<buildId>--s* pattern. On a merge conflict call onConflict({buildId, worktree, branch, stepBranch, files}) and expect {resolved:boolean, sessionId?}; if it is not resolved, abort the merge and stop. Return {ok, branch, worktree, merged:[...], conflicts:[{stepBranch, files, resolved, sessionId}], error?}. No pushing and no PR work here. Read the pipeline autofixer's existing landing fallback for reference, but do not edit it or the lander. Add unit tests in lander-fallback-combine.test.js beside it using throwaway git repos (clean merge, conflict resolved by stub, conflict unresolved). Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-combine.js",
+      "apps/console-web/server/builds/lander-fallback-combine.test.js"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "merge-clash",
+      "why": "Merge clashes: it says \"merge conflict\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx0xrz7e1mxueh",
+     "title": "",
+     "text": "Create the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "12 min",
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-conflict.js",
+      "apps/console-web/server/builds/lander-fallback-conflict.test.js"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Opus",
+      "rule": "designer",
+      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 12,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx0xrz7e1nuq59",
+     "title": "",
+     "text": "Create the fresh-PR landing module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-pr.js). Export async landViaFreshPr({buildId, branch, worktree, title}) which: pushes land/<buildId> to origin (force-with-lease, since the branch is owned by the fallback); opens a new PR against main, reusing an open PR for that branch if one exists; asks the existing CI skip gate whether CI may be skipped (import the gate, do not edit it); otherwise runs or waits for CI exactly once with no re-runs; merges the PR when CI passed or was skipped. Use the same GitHub helper (gh or API wrapper) the lander already uses. Return {ok, prNumber, prUrl, ci:'passed'|'skipped'|'failed', merged:boolean, error?} and never throw. Add unit tests in lander-fallback-pr.test.js with the GitHub and CI helpers stubbed (CI skipped, CI passed, CI failed so no merge, push rejected, existing PR reused). Touch only these two files. Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-pr.js",
+      "apps/console-web/server/builds/lander-fallback-pr.test.js"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"ci failed\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s4",
+     "uid": "st-mx0xrz7e1oqnft",
+     "title": "",
+     "text": "Create the attempt log module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-log.js). Export recordAttempt(buildId, attempt) and listAttempts(buildId). An attempt is {n, at (ISO time), reason:'empty-lander-pr'|'main-gate-refused'|'stuck-finished', stage:'combine'|'conflict'|'push'|'pr'|'ci'|'merge'|'landed', ok:boolean, branch, prNumber?, prUrl?, ci?, conflicts?, error?}. Persist attempts on the build's record in the one store, under the field landerFallback: {attempts:[...], lastAt, landed:boolean}, through the store's existing build-update API (no schema change, no new table). Cap the list at the latest 50 and also write one line per attempt to the pipeline log. Add unit tests in lander-fallback-log.test.js against a temp or stubbed store (append, numbering, cap, unknown build). Touch only these two files. Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "10 min",
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-log.js",
+      "apps/console-web/server/builds/lander-fallback-log.test.js"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"schema\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 10,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s5",
+     "uid": "st-mx0xrz7e1p0501",
+     "title": "",
+     "text": "Create the fallback orchestration module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback.js). Sibling modules are built in parallel and are not on main yet, so code against these contracts with lazy requires and an injectable deps parameter for tests: ./lander-fallback-combine exports combineStepBranches({buildId, repoDir, stepBranches, onConflict}) -> {ok, branch, worktree, merged, conflicts, error}; ./lander-fallback-conflict exports resolveConflict({buildId, worktree, branch, stepBranch, files}) -> {resolved, sessionId, error}; ./lander-fallback-pr exports landViaFreshPr({buildId, branch, worktree, title}) -> {ok, prNumber, prUrl, ci, merged, error}; ./lander-fallback-log exports recordAttempt(buildId, attempt) and listAttempts(buildId). Export (1) shouldFallback({build, failedTries, landerPr, lastError, now}) -> {fallback:boolean, reason}. It is true only when all steps are done and the regular path has failed at least LANDER_FALLBACK_AFTER tries (default 3, constant plus env override), with reason 'empty-lander-pr' (lander PR holds only the empty 'started' commit), 'main-gate-refused' (main gate refused a direct push), or 'stuck-finished' (build finished and not moved to landing for over 15 minutes). (2) async runLanderFallback({build, reason, deps}) which runs combine (with resolveConflict as onConflict), then landViaFreshPr, then on success marks the build landed through the lander's or store's existing mark-landed function so it frees the active place. It records an attempt for every stage outcome, guards with a per-build in-progress lock, caps fallback attempts at 3 per build, and returns {ok, landed, attempt}. Do not edit the existing lander file. Add unit tests in lander-fallback.test.js with all deps stubbed (each reason, not before N tries, success marks landed, combine failure, CI failure, lock, cap). Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/server/builds/lander-fallback.js",
+      "apps/console-web/server/builds/lander-fallback.test.js"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"ci failure\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s6",
+     "uid": "st-mx0xrz7e1qj9g9",
+     "title": "",
+     "text": "Wire the fallback into the existing lander and the orchestrator's landing tick. Find them under apps/console-web/server/builds/ (the lander file and the orchestrator loop that moves finished builds to landing) and edit only those existing files. Track the regular path's failed landing tries per build (persist a counter such as landTries on the build record if one does not already exist). After each failed regular try, and on each tick for builds that are finished but not in landing, call shouldFallback({build, failedTries, landerPr, lastError, now}) from ./lander-fallback; when it returns fallback:true, call runLanderFallback({build, reason}) and do not retry the regular path at the same time. ./lander-fallback is built in a parallel step and is not on main yet: require it lazily inside the call site, with the contract shouldFallback(...) -> {fallback, reason} and async runLanderFallback({build, reason}) -> {ok, landed, attempt}. The regular path must stay first and unchanged while it succeeds, and a thrown fallback must never crash the tick (catch and log). Leave the autofixer's own fallback in place. Extend the lander's existing test file with cases, stubbing ./lander-fallback: no fallback while the regular path succeeds, fallback fires after N failures, stuck-finished build is picked up by the tick, fallback error is swallowed. Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/server/builds/lander.js",
+      "apps/console-web/server/builds/orchestrator.js",
+      "apps/console-web/server/builds/lander.test.js"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"contract\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 3,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s7",
+     "uid": "st-mx0xrz7e1rlbvp",
+     "title": "",
+     "text": "Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, prNumber, prUrl, ci, conflicts, error}], lastAt, landed}. List each attempt with time, reason in plain words (lander PR was empty / main gate refused the push / finished but never moved to landing), stage reached, ok or failed, PR link, CI passed/skipped/failed, conflict count and error text. Show a small 'landed by fallback' or 'fallback failed' badge on the build row. Hide the section when there are no attempts. If the builds API route whitelists build fields, add landerFallback to that route's payload (the builds route under apps/console-web/server/routes/; this step is the only one touching it). Do not touch apps/console-web/server/builds/. Add or extend the plugin's UI test for the section (no attempts, failed attempt, landed attempt). Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "13 min",
+     "files": [
+      "apps/console-web/plugins/builds/",
+      "apps/console-web/server/routes/builds.js"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Opus",
+      "rule": "designer",
+      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 2,
+       "minutes": 13,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s8",
+     "uid": "st-mx0xrz7e1snjn1",
+     "title": "",
+     "text": "Tests and report. Add one end-to-end test as a new file apps/console-web/server/builds/lander-fallback.e2e.test.js that drives the whole fallback through the injected deps contract of ./lander-fallback: shouldFallback and runLanderFallback({build, reason, deps}), with deps combineStepBranches, resolveConflict, landViaFreshPr, recordAttempt, listAttempts and mark-landed. Use throwaway git repos with a bare 'origin' and two or three claude/<build>--sN branches, and a stubbed GitHub/CI layer. Cover: regular path fails 3 times then fallback lands and the build is marked landed and frees the active place; a conflict resolved by a stubbed fix session; CI failure leaves the build unlanded with a logged attempt; CI skipped when the skip gate allows. The sibling modules land in the same PR, so require them lazily and skip the suite with a clear message if a module is missing in this worktree. Run the existing builds test suite and record the real results. Write the report _claude/builds/reports/lander-fallback.md: what the fallback does, when it triggers (the three reasons, after N tries), module map and contracts, how attempts are logged and shown, the settings (LANDER_FALLBACK_AFTER, attempt cap), test results as actually run, and anything skipped or left open. Touch only these two files. Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/server/builds/lander-fallback.e2e.test.js",
+      "_claude/builds/reports/lander-fallback.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"ci failure\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 2,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "statusAt": "2026-11-28T21:42:39.860Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T21:42:39.860Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    }
+   ],
    "profiles": [
     "all"
    ],
@@ -418533,18 +418981,18 @@
    },
    "kind": "build",
    "planRef": "lander-fallback-combine-step-bra-smyu",
-   "rev": 3,
+   "rev": 5,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
    "queue": null,
-   "defaultAt": "",
+   "defaultAt": "2026-11-28T21:42:44.559Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T21:41:23.114Z",
+   "statusAt": "2026-11-28T21:42:59.808Z",
    "statusBy": "orchestrator",
    "attempt": 1,
    "statusLog": [
@@ -418561,6 +419009,13 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "Fable is designing its steps"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-28T21:42:59.808Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "8 steps for 6 slots"
     }
    ]
   }
