@@ -403,7 +403,7 @@ export async function follow({ runId, file, model = '', once = false, pollMs = P
     tally.messages = Array.isArray(from.cursor.messages) ? from.cursor.messages.filter((m) => m?.id).map((m) => ({ id: String(m.id), tokens: { ...emptyTokens(), ...m.tokens } })) : [];
   }
 
-  let fd = -1; let ino = 0; let offset = 0;
+  let fd = -1; let ino = 0; let offset = 0; let head = '';
   let pending = []; let lastFlush = Date.now(); let lastRunWrite = 0; let costDirty = !!from.cursor; let written = 0;
 
   const cursorNow = () => ({
@@ -446,6 +446,7 @@ export async function follow({ runId, file, model = '', once = false, pollMs = P
       const sameHead = count(c.headLen) > 0 && headHash(fd, count(c.headLen)) === c.head;
       if (sameHead || (c.ino === st.ino && !count(c.headLen))) offset = count(c.offset);
     }
+    head = offset > 0 ? headHash(fd, Math.min(HEAD_BYTES, offset)) : '';
     return true;
   };
   const close = () => { if (fd >= 0) { try { closeSync(fd); } catch { /* already closed */ } fd = -1; } };
@@ -463,8 +464,11 @@ export async function follow({ runId, file, model = '', once = false, pollMs = P
           await drain(true); await flushRows(); close(); first = false;
           continue;
         }
-        if (st && st.size < offset) offset = 0; // truncated in place
+        // truncated in place: shorter than what was read, or (rewritten to the same length or past it between two
+        // polls) the first bytes are no longer the ones that were read
+        if (st && (st.size < offset || (offset > 0 && headHash(fd, Math.min(HEAD_BYTES, offset)) !== head))) offset = 0;
         read = await drain(false);
+        if (read || !offset) head = offset > 0 ? headHash(fd, Math.min(HEAD_BYTES, offset)) : '';
       }
       if (pending.length && (once || Date.now() - lastFlush >= BATCH_MS)) await flushRows();
       await flushCost(once);
