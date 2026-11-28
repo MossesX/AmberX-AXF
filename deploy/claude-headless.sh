@@ -15,7 +15,7 @@
 # live cost. The run tags its tmux session (@axf_agent, @axf_model, @axf_meter, @axf_chain, @axf_cwd, @axf_kind) and
 # appends session-start / session-end lines to $AXF_HEADLESS_DIR/events.jsonl (default /var/tmp/axf-headless); session-end
 # carries the exit kind (phase-done | crash | stopped) and the phase (AXF_BUILD_PHASE). A dispatcher build (AXF_SURFACE=pipeline)
-# then calls pipeline.mjs exit, which ends the run and starts the next phase at once (AXF_PIPELINE_EXIT=off skips it). The stream
+# then calls pipeline-step-exit.sh (pipeline.mjs exit-record under the lock, exit-post after it), which ends the run and starts the next phase at once (AXF_PIPELINE_EXIT=off skips it). The stream
 # printer keeps <session>.meter.json (headless-meter@1: status, cost from usage × framework/schemas/model-pricing.json,
 # reconciled to the result's total_cost_usd) and <session>.chain.json (context-chain@1: the files the session takes in,
 # with their rules) there, which the Terminal reads. Agent = --agent, else AXF_AGENT, else --name; model = AXF_MODEL,
@@ -577,15 +577,19 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     node "$SLOTS" finish "$slot" --exit "$st" >/dev/null 2>&1 || true
     if (( clients == 0 )); then close="$(node "$SLOTS" get closeFinishedAfterSec 2>/dev/null || echo 120)"; [[ "$close" =~ ^[0-9]+$ ]] || close=120; fi
   fi
-  # a dispatcher build: tell the pipeline now that the slot is free (pipeline.mjs exit, under the dispatcher's lock): the
+  # a dispatcher build: tell the pipeline now that the slot is free (pipeline-step-exit.sh: the record under the dispatcher's lock): the
   # run ends at once and a requeued build's next phase starts without waiting for the cron tick. Detached and in a clean
   # environment (this session's AXF_BUILD_ID / AXF_SESSION / TMUX must not leak into the next launch); the cron tick's
   # checkEnds() reads the same session-end event when this call can't run.
   if [[ "${AXF_SURFACE:-}" == pipeline && -n "${AXF_BUILD_ID:-}" && "${AXF_PIPELINE_EXIT:-on}" != off && -f "$PIPE_JS" ]] && command -v node >/dev/null; then
     pexit_env=(PATH="$PATH" HOME="$HOME")
-    for v in AXF_PIPELINE_LOCK AXF_HEADLESS_DIR AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_WORKERS AXF_SLOTS_DIR AXF_BUILD_PROFILE; do [[ -n "${!v:-}" ]] && pexit_env+=("$v=${!v}"); done
+    for v in AXF_PIPELINE_LOCK AXF_PIPELINE_TICK_WAITING AXF_PIPELINE_EXIT_SPOOL AXF_HEADLESS_DIR AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_WORKERS AXF_SLOTS_DIR AXF_BUILD_PROFILE; do [[ -n "${!v:-}" ]] && pexit_env+=("$v=${!v}"); done
     pexit_log="${AXF_PIPELINE_EXIT_LOG:-/var/log/axf-pipeline.log}"; [[ -w "$(dirname "$pexit_log")" ]] || pexit_log="$HDIR/pipeline-exit.log"
-    ( cd "$HERE/.." && setsid env -i "${pexit_env[@]}" node "$PIPE_JS" exit "$AXF_BUILD_ID" --session "$end_session" --exit "$st" --kind "$exit_kind" ${AXF_BUILD_PHASE:+--phase "$AXF_BUILD_PHASE"} ${AXF_BUILD_STEP:+--step "$AXF_BUILD_STEP"} ${hit:+--hit "$hit"} ${login_account:+--account "$login_account"} --by headless >> "$pexit_log" 2>&1 < /dev/null & )
+    step_log="$log"; [[ "$step_log" == /* ]] || step_log="$(pwd)/$log"
+    pexit_env+=("AXF_PIPELINE_EXIT_LOG=$pexit_log" "AXF_STEP_LOG=$step_log")
+    # pipeline-step-exit.sh: the record under the lock (short waits, retries, a spool file when the lock stays busy: never
+    # a failed step), then the slow part (exit-post) detached with the lock released, logged to this step's log
+    ( cd "$HERE/.." && setsid env -i "${pexit_env[@]}" bash "$HERE/pipeline-step-exit.sh" "$AXF_BUILD_ID" --session "$end_session" --exit "$st" --kind "$exit_kind" ${AXF_BUILD_PHASE:+--phase "$AXF_BUILD_PHASE"} ${AXF_BUILD_STEP:+--step "$AXF_BUILD_STEP"} ${hit:+--hit "$hit"} ${login_account:+--account "$login_account"} --by headless >> "$pexit_log" 2>&1 < /dev/null & )
   fi
   # a hand build: its record hears how the session ended (clean = over to the lander, stopped = archived, else failed).
   # Detached and in a clean environment, like the dispatcher's exit call; the dispatcher's tick sweeps it when this
