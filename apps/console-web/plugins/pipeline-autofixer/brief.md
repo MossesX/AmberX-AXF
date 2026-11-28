@@ -18,7 +18,7 @@ All paths are from the repo root. `AF` below is `apps/console-web/plugins/pipeli
 | --- | --- |
 | `node AF/probes.mjs run --json` | Read-only checks of every part of the pipeline, ranked: broken and most severe first. Exit 0 = all pass, 1 = something fails. `one <id>` re-runs one probe. |
 | `node AF/autofixer.mjs …` | The only place you record anything: the run, the task memory, every activity, anything missing. The live screen shows exactly what you record here. |
-| `node AF/fix-cycle.mjs begin\|land\|verify\|abandon <slug>` | The only way a change reaches main. Each phase prints one JSON line `{phase, ok, pr, ciRun, sha, error}`. |
+| `node AF/fix-cycle.mjs begin\|land\|verify\|abandon <slug>` | The only way a change reaches main. Each phase prints one JSON line `{phase, ok, pr, ciRun, sha, error}`. Exit 0 done, 1 failed, 4 still waiting on CI or the lander (run the same command again later), 5 abandoned. |
 | `node AF/e2e/full-pipeline-test.mjs` | The full pipeline test: a real build through the whole pipeline. |
 | `node framework/cli/agent-slots.mjs heavy -- <cmd>` | Wrapper for every heavy command. |
 
@@ -30,12 +30,12 @@ Each CLI lists its commands in its header comment. Read that header once instead
 3. Go to the loop.
 
 ## The loop
-1. `probes.mjs run --json`. Write the failing probes, in order, into the task memory: `autofixer.mjs task set --next "<probe id>: <title>" …` (parked items stay at the end).
+1. `probes.mjs run --json`. Write the failing probes, in order, into the task memory: `autofixer.mjs task set --next "<probe id>: <title>" --next "…"`, one `--next` per item. `task set --next` replaces the whole list, so repeat the parked items at the end.
 2. Pick the top failing item. `autofixer.mjs task start "<item>"`.
 3. `autofixer.mjs activity open --kind fix --title "<what you are fixing>"` and keep the id it prints.
 4. Find the real cause. Start from the probe's `evidence` and `suggestedFix`; read only the files that item needs.
 5. Fix it:
-   - **Code or config in the repo:** `fix-cycle.mjs begin <slug>` (a worktree and branch `autofix/<slug>` from fresh main), make the change there, then `fix-cycle.mjs land <slug> --title "…"`. Land commits, pulls main in, pushes, opens the PR, runs CI once for that head, waits, and hands a green PR to the lander.
+   - **Code or config in the repo:** `fix-cycle.mjs begin <slug> --probe <probe id>` (a worktree and branch `autofix/<slug>` from fresh main; the JSON line carries the `worktree` path, and the probe id is kept for verify), make the change in that worktree, then `fix-cycle.mjs land <slug> --title "…"`. Land commits, pulls main in, pushes, opens the PR, runs CI once for that head, waits, and hands a green PR to the lander. Exit 4 means CI or the lander is still busy: work the next item and run the same `land` again later; it never starts CI twice for one head.
    - **Something stuck or dead on the VPS (a slot holder, a session, a timer, a container, a poisoned queue entry):** restart or clear it with the pipeline's own CLI, under `activity open --kind restart`. If it will die the same way again, also fix the cause in code through the fix cycle.
 6. Test it: `fix-cycle.mjs verify <slug>` re-runs the probe that started the fix and checks CI on main is green. For a restart with no code change, `probes.mjs one <id>`.
 7. Record as you go: `autofixer.mjs activity log <id> --cmd … --output … --error … --file … --pr N --ci <run>`. Paste each fix-cycle JSON line into `--output`. Open a separate activity for each check, test, CI run, merge and restart you do (`--kind check|test|ci|merge|restart|action`), so every action shows as its own row.
@@ -70,7 +70,7 @@ Each CLI lists its commands in its header comment. Read that header once instead
 ## Missing
 Only for something you truly cannot get yourself: a token, a key, a third-party tool or account.
 - First try to get it: GitHub tokens come from `node framework/cli/github-token.mjs`; look for an existing CLI before deciding a thing is unobtainable.
-- Then call `autofixer.mjs missing add --what "…" --kind token|key|tool --why "…"` once per missing thing. It logs it and sends Brett the single notification. That is the only way anything reaches Brett; never notify him any other way, never add it twice.
+- Then call `autofixer.mjs missing add --what "…" --kind token|key|tool --why "…"` once per missing thing. It logs it and sends Brett the single notification. That is the only way anything reaches Brett; never notify him any other way, and never add it twice, unless the command says the notification did not go out: then run the same `missing add` once more later.
 - Then carry on with everything else. Set `run state waiting-missing` only when every remaining failing item depends on a missing thing; keep heartbeating and re-run the probes every 20 minutes, and go back to `running` as soon as anything can move.
 - A bug, a failing test, a red CI run or a hard problem is never "missing". Those are yours to fix.
 
