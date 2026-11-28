@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10506,
- "updatedAt": "2026-11-28T18:31:53.431Z",
+ "rev": 10507,
+ "updatedAt": "2026-11-28T18:32:15.952Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -407932,7 +407932,7 @@
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T18:31:39.067Z",
+   "updatedAt": "2026-11-28T18:32:05.449Z",
    "builtAt": "",
    "notes": [
     {
@@ -408251,13 +408251,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 17,
+     "rev": 18,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T18:31:30.920Z",
-     "statusAt": "2026-11-28T18:31:01.932Z",
-     "statusBy": "watchdog",
-     "attempt": 4,
-     "failedFrom": "building",
+     "updatedAt": "2026-11-28T18:32:05.527Z",
+     "statusAt": "2026-11-28T18:32:05.449Z",
+     "statusBy": "orchestrator",
+     "attempt": 5,
      "statusLog": [
       {
        "status": "pending",
@@ -408356,9 +408355,16 @@
        "by": "watchdog",
        "attempt": 4,
        "why": "tmux session axf-ci-skip-gate--s1--gina is gone while the step was building"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T18:32:05.449Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "failed",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s1",
      "branch": "claude/ci-skip-gate--s1",
@@ -409551,7 +409557,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 156,
+   "rev": 157,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
