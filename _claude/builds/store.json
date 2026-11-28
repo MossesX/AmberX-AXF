@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10497,
- "updatedAt": "2026-11-28T14:32:07.409Z",
+ "rev": 10498,
+ "updatedAt": "2026-11-28T15:12:12.626Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -56786,7 +56786,7 @@
    "title": "MD Studio plugin: powerful Markdown browser/editor with docking tabs, reference chains, splits, 4 views, snippets, Claude-file wizards",
    "category": "Urgent",
    "detail": "Brett Nov 2 2026 21:30 ET: powerful MD file browser/editor. Opens multiple md files in a tab group with floating, dockable, resizable tabs. A column lists every md file in collapsible categories by scope: Project, Claude, Repo; an edit switch makes a file editable. If a file references other files the chain shows as branches; clicking a referenced name splits the viewing area (setting: vertical or horizontal). Right-click any file in the column: open in horizontal or vertical split. A split section can be undocked, floated, and dropped as a tab in any tab header or into a split (the split shows while hovering). Toolbar with 3 views plus a 4th IDE-style view, each changing how everything renders. Drag snippets into files; wizards that create Claude md files (CLAUDE.md, rules, persona, threads, skills...), categorized by what they do and by scope (project, Claude, repo). Builds on dock-engine.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -56795,7 +56795,7 @@
    "mergedAt": "2026-11-03T02:54:56Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:32:21.910Z",
-   "updatedAt": "2026-11-28T14:31:43.346Z",
+   "updatedAt": "2026-11-28T14:32:47.980Z",
    "builtAt": "2026-11-03T18:31:29.681Z",
    "notes": [
     {
@@ -56837,6 +56837,10 @@
     {
      "text": "Watchdog: merged and CI is green on edacd296a9: landed.",
      "at": "2026-11-28T14:31:43.346Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:32:47.980Z"
     }
    ],
    "approvals": [],
@@ -56860,9 +56864,9 @@
     "ci": "success",
     "ciAt": "2026-11-28T14:31:43.346Z",
     "ciRun": "commit@edacd296a96ba31d6df69b512390eeaf03451e8d",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-28T14:32:47.980Z",
+    "verifyHow": "deploy",
+    "verifyLog": "No verify command: CI green on the merge commit is the verify."
    },
    "shipped": {
     "id": "sm-md-studio",
@@ -57191,7 +57195,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 69,
+   "rev": 70,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -58589,7 +58593,7 @@
    "title": "Crew retrain: every agent an all-rounder, no anonymous sessions",
    "category": "Breakroom",
    "detail": "Brett, Nov 3 2026 (voice). Retrain, don't fire: every swarm agent can take every job type (skills, home job as preference only); new job types feature-build and ops-fix; router picks any free agent under budget; every headless launch is assigned to a named agent first and booked on its card; back-assign today's headless builds; Breakroom cards show skills, home job, current job. Booked on Landin' Lenny.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -58597,7 +58601,7 @@
    "pr": "#265",
    "mergedAt": "2026-11-04T02:10:22Z",
    "createdAt": "2026-11-03T15:58:12.029Z",
-   "updatedAt": "2026-11-28T14:31:48.089Z",
+   "updatedAt": "2026-11-28T15:12:05.175Z",
    "builtAt": "2026-11-03T16:23:05.239Z",
    "notes": [
     {
@@ -58623,6 +58627,10 @@
     {
      "text": "Watchdog: PR #265 merged 2026-11-04 02:10 and the build never heard: the merge is recorded, CI on 390639cb19 is next.",
      "at": "2026-11-28T14:31:48.089Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on 390639cb19: landed.",
+     "at": "2026-11-28T15:12:05.175Z"
     }
    ],
    "approvals": [],
@@ -58643,9 +58651,9 @@
     "pr": 265,
     "sha": "390639cb193da958ca0d29f6515ae5bdc5465d17",
     "mergedAt": "2026-11-04T02:10:22Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-28T15:12:05.175Z",
+    "ciRun": "commit@390639cb193da958ca0d29f6515ae5bdc5465d17",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -58838,11 +58846,11 @@
     "all"
    ],
    "order": {
-    "all": 297
+    "all": 298
    },
    "kind": "build",
    "planRef": "",
-   "rev": 55,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -59896,7 +59904,7 @@
    "mergedAt": "2026-11-03T17:03:44.742Z",
    "priority": "P0",
    "createdAt": "2026-11-03T12:54:17.595Z",
-   "updatedAt": "2026-11-12T03:29:15Z",
+   "updatedAt": "2026-11-28T14:41:36.285Z",
    "builtAt": "2026-11-03T12:55:34.474Z",
    "notes": [
     {
@@ -59914,6 +59922,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #249 merged 2026-11-03 17:03 and the build never heard: the merge is recorded, CI on 0a85ab6554 is next.",
+     "at": "2026-11-28T14:41:36.285Z"
     }
    ],
    "approvals": [],
@@ -59929,6 +59941,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 249,
+    "sha": "0a85ab6554e114c286901774cbe13e27427bc81a",
+    "mergedAt": "2026-11-03T17:03:44.742Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-console-commands",
@@ -60118,11 +60141,11 @@
     "all"
    ],
    "order": {
-    "all": 246
+    "all": 244
    },
    "kind": "build",
    "planRef": "",
-   "rev": 54,
+   "rev": 58,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -94430,11 +94453,11 @@
     "all"
    ],
    "order": {
-    "all": 551
+    "all": 552
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 51,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -97071,11 +97094,11 @@
     "all"
    ],
    "order": {
-    "all": 290
+    "all": 291
    },
    "kind": "build",
    "planRef": "shipped-features-r2",
-   "rev": 43,
+   "rev": 44,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -97578,11 +97601,11 @@
     "all"
    ],
    "order": {
-    "all": 174
+    "all": 175
    },
    "kind": "build",
    "planRef": "fable-review-shipped-features-build-hook-contrac",
-   "rev": 35,
+   "rev": 36,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -99178,11 +99201,11 @@
     "all"
    ],
    "order": {
-    "all": 182
+    "all": 183
    },
    "kind": "build",
    "planRef": "assistant-chat-mode",
-   "rev": 45,
+   "rev": 46,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -100317,11 +100340,11 @@
     "all"
    ],
    "order": {
-    "all": 529
+    "all": 530
    },
    "kind": "build",
    "planRef": "",
-   "rev": 37,
+   "rev": 38,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -101417,11 +101440,11 @@
     "all"
    ],
    "order": {
-    "all": 192
+    "all": 193
    },
    "kind": "build",
    "planRef": "console-approvals-in-place",
-   "rev": 60,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -114191,11 +114214,11 @@
     "all"
    ],
    "order": {
-    "all": 222
+    "all": 223
    },
    "kind": "build",
    "planRef": "",
-   "rev": 53,
+   "rev": 54,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -114674,11 +114697,11 @@
     "all"
    ],
    "order": {
-    "all": 226
+    "all": 227
    },
    "kind": "build",
    "planRef": "",
-   "rev": 40,
+   "rev": 41,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -118500,22 +118523,22 @@
     "all"
    ],
    "order": {
-    "all": 616
+    "all": 617
    },
    "kind": "build",
    "planRef": "",
-   "rev": 88,
+   "rev": 89,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-07T13:13:15.892Z",
     "builtAt": "",
+    "createdAt": "2026-11-07T13:13:15.892Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mw6fc00g0856mz": "2026-11-07T13:13:15.893Z",
      "st-mw6fc00g09mi44": "2026-11-07T13:13:15.893Z",
@@ -119749,22 +119772,22 @@
     "all"
    ],
    "order": {
-    "all": 620
+    "all": 621
    },
    "kind": "build",
    "planRef": "",
-   "rev": 86,
+   "rev": 87,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-07T14:45:07.894Z",
     "builtAt": "",
+    "createdAt": "2026-11-07T14:45:07.894Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mw6im53908y0iy": "2026-11-07T14:45:07.895Z",
      "st-mw6im53909glq4": "2026-11-07T14:45:07.895Z",
@@ -120040,11 +120063,11 @@
     "all"
    ],
    "order": {
-    "all": 564
+    "all": 565
    },
    "kind": "build",
    "planRef": "",
-   "rev": 63,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -121767,11 +121790,11 @@
     "all"
    ],
    "order": {
-    "all": 552
+    "all": 553
    },
    "kind": "build",
    "planRef": "",
-   "rev": 39,
+   "rev": 40,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -122155,11 +122178,11 @@
     "all"
    ],
    "order": {
-    "all": 573
+    "all": 574
    },
    "kind": "build",
    "planRef": "",
-   "rev": 82,
+   "rev": 83,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -122974,11 +122997,11 @@
     "all"
    ],
    "order": {
-    "all": 577
+    "all": 578
    },
    "kind": "build",
    "planRef": "",
-   "rev": 90,
+   "rev": 91,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -123161,11 +123184,11 @@
     "all"
    ],
    "order": {
-    "all": 589
+    "all": 590
    },
    "kind": "build",
    "planRef": "",
-   "rev": 61,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -123774,11 +123797,11 @@
     "all"
    ],
    "order": {
-    "all": 607
+    "all": 608
    },
    "kind": "build",
    "planRef": "",
-   "rev": 58,
+   "rev": 59,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -124976,11 +124999,11 @@
     "all"
    ],
    "order": {
-    "all": 592
+    "all": 593
    },
    "kind": "build",
    "planRef": "",
-   "rev": 56,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -125482,11 +125505,11 @@
     "all"
    ],
    "order": {
-    "all": 591
+    "all": 592
    },
    "kind": "build",
    "planRef": "",
-   "rev": 60,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -125665,11 +125688,11 @@
     "all"
    ],
    "order": {
-    "all": 611
+    "all": 612
    },
    "kind": "build",
    "planRef": "",
-   "rev": 59,
+   "rev": 60,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -129269,11 +129292,11 @@
     "all"
    ],
    "order": {
-    "all": 605
+    "all": 606
    },
    "kind": "build",
    "planRef": "",
-   "rev": 84,
+   "rev": 85,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -131059,11 +131082,11 @@
     "all"
    ],
    "order": {
-    "all": 590
+    "all": 591
    },
    "kind": "build",
    "planRef": "",
-   "rev": 39,
+   "rev": 40,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -131446,11 +131469,11 @@
     "all"
    ],
    "order": {
-    "all": 613
+    "all": 614
    },
    "kind": "build",
    "planRef": "",
-   "rev": 53,
+   "rev": 54,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -131672,11 +131695,11 @@
     "all"
    ],
    "order": {
-    "all": 615
+    "all": 616
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -135256,11 +135279,11 @@
     "all"
    ],
    "order": {
-    "all": 617
+    "all": 618
    },
    "kind": "build",
    "planRef": "",
-   "rev": 125,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -135634,11 +135657,11 @@
     "all"
    ],
    "order": {
-    "all": 618
+    "all": 619
    },
    "kind": "build",
    "planRef": "",
-   "rev": 153,
+   "rev": 155,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136140,11 +136163,11 @@
     "all"
    ],
    "order": {
-    "all": 622
+    "all": 623
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136300,11 +136323,11 @@
     "all"
    ],
    "order": {
-    "all": 627
+    "all": 628
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136460,11 +136483,11 @@
     "all"
    ],
    "order": {
-    "all": 623
+    "all": 624
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136692,11 +136715,11 @@
     "all"
    ],
    "order": {
-    "all": 624
+    "all": 625
    },
    "kind": "build",
    "planRef": "",
-   "rev": 106,
+   "rev": 107,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -136960,11 +136983,11 @@
     "all"
    ],
    "order": {
-    "all": 625
+    "all": 626
    },
    "kind": "build",
    "planRef": "",
-   "rev": 111,
+   "rev": 112,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -137743,11 +137766,11 @@
     "all"
    ],
    "order": {
-    "all": 628
+    "all": 629
    },
    "kind": "build",
    "planRef": "",
-   "rev": 111,
+   "rev": 112,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -138247,11 +138270,11 @@
     "all"
    ],
    "order": {
-    "all": 630
+    "all": 631
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -138455,11 +138478,11 @@
     "all"
    ],
    "order": {
-    "all": 633
+    "all": 634
    },
    "kind": "build",
    "planRef": "",
-   "rev": 98,
+   "rev": 99,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -138663,11 +138686,11 @@
     "all"
    ],
    "order": {
-    "all": 637
+    "all": 638
    },
    "kind": "build",
    "planRef": "",
-   "rev": 98,
+   "rev": 99,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -138887,11 +138910,11 @@
     "all"
    ],
    "order": {
-    "all": 635
+    "all": 636
    },
    "kind": "build",
    "planRef": "",
-   "rev": 103,
+   "rev": 104,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139188,11 +139211,11 @@
     "all"
    ],
    "order": {
-    "all": 639
+    "all": 640
    },
    "kind": "build",
    "planRef": "",
-   "rev": 143,
+   "rev": 144,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139401,11 +139424,11 @@
     "all"
    ],
    "order": {
-    "all": 640
+    "all": 641
    },
    "kind": "build",
    "planRef": "",
-   "rev": 99,
+   "rev": 100,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139572,11 +139595,11 @@
     "all"
    ],
    "order": {
-    "all": 641
+    "all": 642
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139810,11 +139833,11 @@
     "all"
    ],
    "order": {
-    "all": 642
+    "all": 643
    },
    "kind": "build",
    "planRef": "",
-   "rev": 102,
+   "rev": 103,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -139970,11 +139993,11 @@
     "all"
    ],
    "order": {
-    "all": 644
+    "all": 645
    },
    "kind": "build",
    "planRef": "",
-   "rev": 82,
+   "rev": 83,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140134,11 +140157,11 @@
     "all"
    ],
    "order": {
-    "all": 647
+    "all": 648
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140294,11 +140317,11 @@
     "all"
    ],
    "order": {
-    "all": 649
+    "all": 650
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140753,11 +140776,11 @@
     "all"
    ],
    "order": {
-    "all": 651
+    "all": 652
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -140991,11 +141014,11 @@
     "all"
    ],
    "order": {
-    "all": 652
+    "all": 653
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -141341,11 +141364,11 @@
     "all"
    ],
    "order": {
-    "all": 654
+    "all": 655
    },
    "kind": "build",
    "planRef": "",
-   "rev": 81,
+   "rev": 82,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -141501,11 +141524,11 @@
     "all"
    ],
    "order": {
-    "all": 656
+    "all": 657
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -141899,11 +141922,11 @@
     "all"
    ],
    "order": {
-    "all": 658
+    "all": 659
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -143319,11 +143342,11 @@
     "all"
    ],
    "order": {
-    "all": 664
+    "all": 665
    },
    "kind": "build",
    "planRef": "",
-   "rev": 92,
+   "rev": 93,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -143479,11 +143502,11 @@
     "all"
    ],
    "order": {
-    "all": 669
+    "all": 670
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -143643,11 +143666,11 @@
     "all"
    ],
    "order": {
-    "all": 671
+    "all": 672
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -143807,11 +143830,11 @@
     "all"
    ],
    "order": {
-    "all": 673
+    "all": 674
    },
    "kind": "build",
    "planRef": "",
-   "rev": 86,
+   "rev": 87,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -144167,11 +144190,11 @@
     "all"
    ],
    "order": {
-    "all": 674
+    "all": 675
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -144331,11 +144354,11 @@
     "all"
    ],
    "order": {
-    "all": 677
+    "all": 678
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -145717,11 +145740,11 @@
     "all"
    ],
    "order": {
-    "all": 679
+    "all": 680
    },
    "kind": "build",
    "planRef": "",
-   "rev": 89,
+   "rev": 90,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -145873,11 +145896,11 @@
     "all"
    ],
    "order": {
-    "all": 680
+    "all": 681
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -146551,11 +146574,11 @@
     "all"
    ],
    "order": {
-    "all": 682
+    "all": 683
    },
    "kind": "build",
    "planRef": "",
-   "rev": 84,
+   "rev": 85,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -150409,11 +150432,11 @@
     "all"
    ],
    "order": {
-    "all": 687
+    "all": 688
    },
    "kind": "build",
    "planRef": "",
-   "rev": 131,
+   "rev": 132,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -150985,11 +151008,11 @@
     "all"
    ],
    "order": {
-    "all": 690
+    "all": 691
    },
    "kind": "build",
    "planRef": "",
-   "rev": 81,
+   "rev": 82,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -151955,11 +151978,11 @@
     "all"
    ],
    "order": {
-    "all": 695
+    "all": 696
    },
    "kind": "build",
    "planRef": "",
-   "rev": 82,
+   "rev": 83,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152111,11 +152134,11 @@
     "all"
    ],
    "order": {
-    "all": 698
+    "all": 699
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152267,11 +152290,11 @@
     "all"
    ],
    "order": {
-    "all": 700
+    "all": 701
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152427,11 +152450,11 @@
     "all"
    ],
    "order": {
-    "all": 701
+    "all": 702
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152587,11 +152610,11 @@
     "all"
    ],
    "order": {
-    "all": 706
+    "all": 707
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -152743,11 +152766,11 @@
     "all"
    ],
    "order": {
-    "all": 707
+    "all": 708
    },
    "kind": "build",
    "planRef": "",
-   "rev": 88,
+   "rev": 89,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -154158,11 +154181,11 @@
     "all"
    ],
    "order": {
-    "all": 709
+    "all": 710
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -155431,11 +155454,11 @@
     "all"
    ],
    "order": {
-    "all": 712
+    "all": 713
    },
    "kind": "build",
    "planRef": "",
-   "rev": 131,
+   "rev": 132,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -157335,11 +157358,11 @@
     "all"
    ],
    "order": {
-    "all": 720
+    "all": 721
    },
    "kind": "build",
    "planRef": "",
-   "rev": 83,
+   "rev": 84,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -157532,11 +157555,11 @@
     "all"
    ],
    "order": {
-    "all": 724
+    "all": 725
    },
    "kind": "build",
    "planRef": "",
-   "rev": 87,
+   "rev": 88,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -157926,11 +157949,11 @@
     "all"
    ],
    "order": {
-    "all": 726
+    "all": 727
    },
    "kind": "build",
    "planRef": "",
-   "rev": 87,
+   "rev": 88,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -158086,11 +158109,11 @@
     "all"
    ],
    "order": {
-    "all": 728
+    "all": 729
    },
    "kind": "build",
    "planRef": "",
-   "rev": 84,
+   "rev": 85,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -159192,11 +159215,11 @@
     "all"
    ],
    "order": {
-    "all": 733
+    "all": 734
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -159420,11 +159443,11 @@
     "all"
    ],
    "order": {
-    "all": 735
+    "all": 736
    },
    "kind": "build",
    "planRef": "",
-   "rev": 102,
+   "rev": 103,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -159652,11 +159675,11 @@
     "all"
    ],
    "order": {
-    "all": 738
+    "all": 739
    },
    "kind": "build",
    "planRef": "",
-   "rev": 98,
+   "rev": 99,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -160127,11 +160150,11 @@
     "all"
    ],
    "order": {
-    "all": 741
+    "all": 742
    },
    "kind": "build",
    "planRef": "",
-   "rev": 106,
+   "rev": 107,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -161285,11 +161308,11 @@
     "all"
    ],
    "order": {
-    "all": 750
+    "all": 751
    },
    "kind": "build",
    "planRef": "",
-   "rev": 103,
+   "rev": 104,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -163038,11 +163061,11 @@
     "all"
    ],
    "order": {
-    "all": 758
+    "all": 759
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -163244,11 +163267,11 @@
     "all"
    ],
    "order": {
-    "all": 761
+    "all": 762
    },
    "kind": "build",
    "planRef": "",
-   "rev": 87,
+   "rev": 88,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -163728,11 +163751,11 @@
     "all"
    ],
    "order": {
-    "all": 764
+    "all": 765
    },
    "kind": "build",
    "planRef": "",
-   "rev": 87,
+   "rev": 88,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -177412,11 +177435,11 @@
     "all"
    ],
    "order": {
-    "all": 789
+    "all": 790
    },
    "kind": "build",
    "planRef": "",
-   "rev": 67,
+   "rev": 68,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -180870,11 +180893,11 @@
     "all"
    ],
    "order": {
-    "all": 812
+    "all": 813
    },
    "kind": "build",
    "planRef": "",
-   "rev": 80,
+   "rev": 81,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -183620,11 +183643,11 @@
     "all"
    ],
    "order": {
-    "all": 820
+    "all": 821
    },
    "kind": "build",
    "planRef": "",
-   "rev": 96,
+   "rev": 97,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -185013,11 +185036,11 @@
     "all"
    ],
    "order": {
-    "all": 826
+    "all": 827
    },
    "kind": "build",
    "planRef": "",
-   "rev": 63,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -190684,11 +190707,11 @@
     "all"
    ],
    "order": {
-    "all": 840
+    "all": 841
    },
    "kind": "build",
    "planRef": "",
-   "rev": 61,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -201244,11 +201267,11 @@
     "all"
    ],
    "order": {
-    "all": 796
+    "all": 797
    },
    "kind": "build",
    "planRef": "",
-   "rev": 77,
+   "rev": 78,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -207422,11 +207445,11 @@
     "all"
    ],
    "order": {
-    "all": 844
+    "all": 845
    },
    "kind": "build",
    "planRef": "",
-   "rev": 64,
+   "rev": 65,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -207856,11 +207879,11 @@
     "all"
    ],
    "order": {
-    "all": 847
+    "all": 848
    },
    "kind": "build",
    "planRef": "",
-   "rev": 67,
+   "rev": 68,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -216638,22 +216661,22 @@
     "all"
    ],
    "order": {
-    "all": 932
+    "all": 933
    },
    "kind": "build",
    "planRef": "",
-   "rev": 135,
+   "rev": 136,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-13T19:01:01.567Z",
     "builtAt": "",
+    "createdAt": "2026-11-13T19:01:01.567Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwfchdxv01jd8z": "2026-11-13T19:03:24.115Z",
      "st-mwfchdxv02r2qf": "2026-11-13T19:03:24.115Z",
@@ -218118,11 +218141,11 @@
     "all"
    ],
    "order": {
-    "all": 868
+    "all": 869
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 51,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -219300,22 +219323,22 @@
     "all"
    ],
    "order": {
-    "all": 933
+    "all": 934
    },
    "kind": "build",
    "planRef": "",
-   "rev": 137,
+   "rev": 138,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-13T19:49:22.438Z",
     "builtAt": "",
+    "createdAt": "2026-11-13T19:49:22.438Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwfe7phh09keem": "2026-11-13T19:51:51.749Z",
      "st-mwfe7phh0abuec": "2026-11-13T19:51:51.749Z",
@@ -220633,11 +220656,11 @@
     "all"
    ],
    "order": {
-    "all": 851
+    "all": 852
    },
    "kind": "build",
    "planRef": "",
-   "rev": 25,
+   "rev": 26,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -220946,22 +220969,22 @@
     "all"
    ],
    "order": {
-    "all": 936
+    "all": 937
    },
    "kind": "build",
    "planRef": "",
-   "rev": 137,
+   "rev": 138,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-13T19:57:29.839Z",
     "builtAt": "",
+    "createdAt": "2026-11-13T19:57:29.839Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwfelh290aroo1": "2026-11-13T20:02:34.017Z",
      "st-mwfelh290bqeqq": "2026-11-13T20:02:34.017Z",
@@ -233890,22 +233913,22 @@
     "all"
    ],
    "order": {
-    "all": 942
+    "all": 943
    },
    "kind": "build",
    "planRef": "",
-   "rev": 107,
+   "rev": 108,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-14T18:13:15.368Z",
     "builtAt": "",
+    "createdAt": "2026-11-14T18:13:15.368Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwgq79uk01ntsv": "2026-11-14T18:15:13.052Z",
      "st-mwgq79uk02j9vb": "2026-11-14T18:15:13.052Z",
@@ -239223,11 +239246,11 @@
     "all"
    ],
    "order": {
-    "all": 906
+    "all": 907
    },
    "kind": "build",
    "planRef": "",
-   "rev": 54,
+   "rev": 55,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -239591,11 +239614,11 @@
     "all"
    ],
    "order": {
-    "all": 908
+    "all": 909
    },
    "kind": "build",
    "planRef": "",
-   "rev": 57,
+   "rev": 58,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -260714,11 +260737,11 @@
     "all"
    ],
    "order": {
-    "all": 940
+    "all": 941
    },
    "kind": "build",
    "planRef": "",
-   "rev": 30,
+   "rev": 31,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -261284,11 +261307,11 @@
     "all"
    ],
    "order": {
-    "all": 939
+    "all": 940
    },
    "kind": "build",
    "planRef": "",
-   "rev": 35,
+   "rev": 36,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -263511,11 +263534,11 @@
     "all"
    ],
    "order": {
-    "all": 944
+    "all": 945
    },
    "kind": "build",
    "planRef": "",
-   "rev": 39,
+   "rev": 40,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -265406,11 +265429,11 @@
     "all"
    ],
    "order": {
-    "all": 938
+    "all": 939
    },
    "kind": "build",
    "planRef": "",
-   "rev": 33,
+   "rev": 34,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -270756,22 +270779,22 @@
     "all"
    ],
    "order": {
-    "all": 948
+    "all": 949
    },
    "kind": "build",
    "planRef": "",
-   "rev": 143,
+   "rev": 144,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-16T22:59:46.098Z",
     "builtAt": "",
+    "createdAt": "2026-11-16T22:59:46.098Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwjvcr9801xwe0": "2026-11-16T23:02:45.499Z",
      "st-mwjvcr9802zodu": "2026-11-16T23:02:45.499Z",
@@ -274097,22 +274120,22 @@
     "all"
    ],
    "order": {
-    "all": 951
+    "all": 952
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T00:04:44.153Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T00:04:44.153Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwjxrntn01sktq": "2026-11-17T00:10:20.120Z",
      "st-mwjxrntn02ifen": "2026-11-17T00:10:20.120Z",
@@ -274788,22 +274811,22 @@
     "all"
    ],
    "order": {
-    "all": 952
+    "all": 953
    },
    "kind": "build",
    "planRef": "",
-   "rev": 130,
+   "rev": 131,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T00:05:48.290Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T00:05:48.290Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwjxu5920e37v4": "2026-11-17T00:12:16.022Z",
      "st-mwjxu5920fv48d": "2026-11-17T00:12:16.022Z",
@@ -276194,22 +276217,22 @@
     "all"
    ],
    "order": {
-    "all": 953
+    "all": 954
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "stop-auto-lander-committing-tracking s1",
-    "planId": "",
-    "createdAt": "2026-11-17T00:15:35.778Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T00:15:35.778Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "stop-auto-lander-committing-tracking s1",
+    "status": "failed",
     "stepAt": {
      "st-mwjy3g6n01waz6": "2026-11-17T00:19:30.095Z",
      "st-mwjy3g6n02yay5": "2026-11-17T00:19:30.095Z",
@@ -276808,22 +276831,22 @@
     "all"
    ],
    "order": {
-    "all": 954
+    "all": 955
    },
    "kind": "build",
    "planRef": "",
-   "rev": 130,
+   "rev": 131,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T03:38:28.564Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T03:38:28.564Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwk5be89014fsb": "2026-11-17T03:41:38.121Z",
      "st-mwk5be8902f2q1": "2026-11-17T03:41:38.121Z",
@@ -278476,22 +278499,22 @@
     "all"
    ],
    "order": {
-    "all": 956
+    "all": 957
    },
    "kind": "build",
    "planRef": "",
-   "rev": 131,
+   "rev": 132,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T14:47:48.703Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T14:47:48.703Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwkt5lq401tjwn": "2026-11-17T14:48:58.684Z",
      "st-mwkt5lq402ake3": "2026-11-17T14:48:58.684Z",
@@ -281471,22 +281494,22 @@
     "all"
    ],
    "order": {
-    "all": 957
+    "all": 958
    },
    "kind": "build",
    "planRef": "",
-   "rev": 151,
+   "rev": 152,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T14:52:56.126Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T14:52:56.126Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwktc9qt01tvb8": "2026-11-17T14:54:09.749Z",
      "st-mwktc9qt02wzas": "2026-11-17T14:54:09.749Z",
@@ -281500,15 +281523,15 @@
      "st-mwktc9qt0ah6vs": "2026-11-17T14:54:09.749Z",
      "st-mwktc9qt0bdtol": "2026-11-17T14:54:09.749Z",
      "st-mwktc9qt0csiy6": "2026-11-17T14:54:09.749Z",
-     "st-mwktdp7e01ewan": "2026-11-17T14:55:16.149Z",
      "st-mwktc9qt0do92l": "2026-11-17T14:54:09.749Z",
      "st-mwktc9qu0exsg5": "2026-11-17T14:54:09.749Z",
-     "st-mwktcbt301il9l": "2026-11-17T14:54:12.174Z",
      "st-mwktc9qu0f6xq2": "2026-11-17T14:54:09.749Z",
      "st-mwktc9qu0gm7ut": "2026-11-17T14:54:09.749Z",
      "st-mwktc9qu0hddv3": "2026-11-17T14:54:09.749Z",
      "st-mwktc9qu0inxrn": "2026-11-17T14:54:09.749Z",
-     "st-mwktc9qu0jjp4p": "2026-11-17T14:54:09.749Z"
+     "st-mwktc9qu0jjp4p": "2026-11-17T14:54:09.749Z",
+     "st-mwktcbt301il9l": "2026-11-17T14:54:12.174Z",
+     "st-mwktdp7e01ewan": "2026-11-17T14:55:16.149Z"
     }
    },
    "queue": null,
@@ -282098,22 +282121,22 @@
     "all"
    ],
    "order": {
-    "all": 958
+    "all": 959
    },
    "kind": "build",
    "planRef": "",
-   "rev": 129,
+   "rev": 130,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T14:59:44.363Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T14:59:44.363Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwktkyt801quhm": "2026-11-17T15:00:55.483Z",
      "st-mwktkyt802jjfn": "2026-11-17T15:00:55.483Z",
@@ -282850,22 +282873,22 @@
     "all"
    ],
    "order": {
-    "all": 959
+    "all": 960
    },
    "kind": "build",
    "planRef": "",
-   "rev": 130,
+   "rev": 131,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T15:05:47.233Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T15:05:47.233Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwktsu8601xod9": "2026-11-17T15:07:02.790Z",
      "st-mwktsu8602k8xy": "2026-11-17T15:07:02.790Z",
@@ -287367,22 +287390,22 @@
     "all"
    ],
    "order": {
-    "all": 960
+    "all": 961
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:11:55.610Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:11:55.610Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl0hawy019qtr": "2026-11-17T18:14:01.858Z",
      "st-mwl0hawy02hyxm": "2026-11-17T18:14:01.858Z",
@@ -288119,22 +288142,22 @@
     "all"
    ],
    "order": {
-    "all": 962
+    "all": 963
    },
    "kind": "build",
    "planRef": "",
-   "rev": 121,
+   "rev": 122,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:15:39.557Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:15:39.557Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl0ky8b0127of": "2026-11-17T18:16:52.043Z",
      "st-mwl0ky8c02n4gu": "2026-11-17T18:16:52.043Z",
@@ -288782,22 +288805,22 @@
     "all"
    ],
    "order": {
-    "all": 963
+    "all": 964
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:25:05.725Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:25:05.725Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl0xvy301evb2": "2026-11-17T18:26:55.611Z",
      "st-mwl0xvy302qfg7": "2026-11-17T18:26:55.611Z",
@@ -289473,22 +289496,22 @@
     "all"
    ],
    "order": {
-    "all": 964
+    "all": 965
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:28:34.337Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:28:34.337Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl11hg8014qbv": "2026-11-17T18:29:43.448Z",
      "st-mwl11hg802dcvt": "2026-11-17T18:29:43.448Z",
@@ -290079,22 +290102,22 @@
     "all"
    ],
    "order": {
-    "all": 965
+    "all": 966
    },
    "kind": "build",
    "planRef": "",
-   "rev": 121,
+   "rev": 122,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:32:41.029Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:32:41.029Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl16old017of9": "2026-11-17T18:33:45.985Z",
      "st-mwl16old0275se": "2026-11-17T18:33:45.985Z",
@@ -290331,22 +290354,22 @@
     "all"
    ],
    "order": {
-    "all": 966
+    "all": 967
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:34:36.995Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:34:36.995Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl18r9y01y368": "2026-11-17T18:35:22.774Z"
     }
@@ -290899,22 +290922,22 @@
     "all"
    ],
    "order": {
-    "all": 967
+    "all": 968
    },
    "kind": "build",
    "planRef": "",
-   "rev": 121,
+   "rev": 122,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:43:16.825Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:43:16.825Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl1ko480142sq": "2026-11-17T18:44:38.551Z",
      "st-mwl1ko4802gej5": "2026-11-17T18:44:38.551Z",
@@ -291641,22 +291664,22 @@
     "all"
    ],
    "order": {
-    "all": 969
+    "all": 970
    },
    "kind": "build",
    "planRef": "",
-   "rev": 124,
+   "rev": 125,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:47:36.225Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:47:36.225Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl1qdb001nkvg": "2026-11-17T18:49:04.476Z",
      "st-mwl1qdb002s042": "2026-11-17T18:49:04.476Z",
@@ -292460,22 +292483,22 @@
     "all"
    ],
    "order": {
-    "all": 970
+    "all": 971
    },
    "kind": "build",
    "planRef": "",
-   "rev": 112,
+   "rev": 113,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T18:56:36.706Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T18:56:36.706Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl21pwf01vv9a": "2026-11-17T18:57:54.015Z",
      "st-mwl21pwf023858": "2026-11-17T18:57:54.015Z",
@@ -294178,22 +294201,22 @@
     "all"
    ],
    "order": {
-    "all": 971
+    "all": 972
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T19:09:13.799Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T19:09:13.799Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl2j5tm01qi2p": "2026-11-17T19:11:27.800Z",
      "st-mwl2j5tm02rv6q": "2026-11-17T19:11:27.800Z",
@@ -294468,22 +294491,22 @@
     "all"
    ],
    "order": {
-    "all": 972
+    "all": 973
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T19:18:29.714Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T19:18:29.714Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl2x6j001z7et": "2026-11-17T19:22:21.900Z",
      "st-mwl2x6j002n3gc": "2026-11-17T19:22:21.900Z",
@@ -295311,22 +295334,22 @@
     "all"
    ],
    "order": {
-    "all": 973
+    "all": 974
    },
    "kind": "build",
    "planRef": "",
-   "rev": 149,
+   "rev": 150,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T19:30:44.328Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T19:30:44.328Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl3hvyb01zgnb": "2026-11-17T19:38:27.971Z",
      "st-mwl3hvyb02cxbs": "2026-11-17T19:38:27.971Z",
@@ -297177,22 +297200,22 @@
     "all"
    ],
    "order": {
-    "all": 974
+    "all": 975
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T19:32:52.965Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T19:32:52.965Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl3kh391b7zcf": "2026-11-17T19:40:28.677Z",
      "st-mwl3kh391ch873": "2026-11-17T19:40:28.677Z",
@@ -297748,22 +297771,22 @@
     "all"
    ],
    "order": {
-    "all": 975
+    "all": 976
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T19:33:17.840Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T19:33:17.840Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl3opj401q0hn": "2026-11-17T19:43:46.240Z",
      "st-mwl3opj402snie": "2026-11-17T19:43:46.240Z",
@@ -303757,22 +303780,22 @@
     "all"
    ],
    "order": {
-    "all": 977
+    "all": 978
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T19:37:43.130Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T19:37:43.130Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlauging2pq3i": "2026-11-17T22:28:27.285Z",
      "st-mwlauging387pw": "2026-11-17T22:28:27.285Z",
@@ -304509,22 +304532,22 @@
     "all"
    ],
    "order": {
-    "all": 979
+    "all": 980
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T20:40:07.679Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T20:40:07.679Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl5skch016o9s": "2026-11-17T20:42:45.374Z",
      "st-mwl5skch02asf0": "2026-11-17T20:42:45.374Z",
@@ -304832,22 +304855,22 @@
     "all"
    ],
    "order": {
-    "all": 978
+    "all": 979
    },
    "kind": "build",
    "planRef": "",
-   "rev": 121,
+   "rev": 122,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T20:40:33.480Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T20:40:33.480Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl5tnvm05ckwt": "2026-11-17T20:43:36.610Z",
      "st-mwl5tnvm062ax4": "2026-11-17T20:43:36.610Z",
@@ -305155,22 +305178,22 @@
     "all"
    ],
    "order": {
-    "all": 980
+    "all": 981
    },
    "kind": "build",
    "planRef": "",
-   "rev": 121,
+   "rev": 122,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T20:40:41.293Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T20:40:41.293Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl5ul7k09c32t": "2026-11-17T20:44:19.808Z",
      "st-mwl5ul7k0agl7e": "2026-11-17T20:44:19.808Z",
@@ -305477,22 +305500,22 @@
     "all"
    ],
    "order": {
-    "all": 981
+    "all": 982
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T20:41:31.688Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T20:41:31.688Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl5wn0t015pg4": "2026-11-17T20:45:55.469Z",
      "st-mwl5wn0t02jhww": "2026-11-17T20:45:55.469Z",
@@ -305800,22 +305823,22 @@
     "all"
    ],
    "order": {
-    "all": 982
+    "all": 983
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T20:41:37.028Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T20:41:37.028Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl5xbeq0522a8": "2026-11-17T20:46:27.074Z",
      "st-mwl5xbeq068hc5": "2026-11-17T20:46:27.074Z",
@@ -307187,22 +307210,22 @@
     "all"
    ],
    "order": {
-    "all": 983
+    "all": 984
    },
    "kind": "build",
    "planRef": "",
-   "rev": 96,
+   "rev": 97,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T21:23:34.872Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T21:23:34.872Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl7aplq017nxs": "2026-11-17T21:24:51.614Z",
      "st-mwl7aplq021vht": "2026-11-17T21:24:51.614Z",
@@ -307567,22 +307590,22 @@
     "all"
    ],
    "order": {
-    "all": 985
+    "all": 986
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T21:26:38.676Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T21:26:38.676Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl7ocyq01lz2n": "2026-11-17T21:35:27.910Z",
      "st-mwl7og5j01a6yi": "2026-11-17T21:35:32.072Z",
@@ -308480,22 +308503,22 @@
     "all"
    ],
    "order": {
-    "all": 986
+    "all": 987
    },
    "kind": "build",
    "planRef": "",
-   "rev": 121,
+   "rev": 122,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T21:29:59.240Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T21:29:59.240Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwl7jyas01spm2": "2026-11-17T21:32:02.788Z",
      "st-mwl7jyas02x1yu": "2026-11-17T21:32:02.788Z",
@@ -315479,22 +315502,22 @@
     "all"
    ],
    "order": {
-    "all": 988
+    "all": 989
    },
    "kind": "build",
    "planRef": "",
-   "rev": 126,
+   "rev": 127,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "mcp",
-    "planId": "",
-    "createdAt": "2026-11-17T22:26:09.371Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T22:26:09.371Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "mcp",
+    "status": "failed",
     "stepAt": {
      "st-mwl9wsjg01c7a2": "2026-11-17T22:38:00.774Z",
      "st-mwl9wsjg024fbk": "2026-11-17T22:38:00.774Z",
@@ -316016,22 +316039,22 @@
     "all"
    ],
    "order": {
-    "all": 989
+    "all": 990
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "mcp",
-    "planId": "",
-    "createdAt": "2026-11-17T22:27:03.346Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T22:27:03.346Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "mcp",
+    "status": "failed",
     "stepAt": {
      "st-mwlaugj1rvhfxu": "2026-11-17T22:40:33.768Z",
      "st-mwlaugj1rwnj3t": "2026-11-17T22:40:33.768Z",
@@ -336877,22 +336900,22 @@
     "all"
    ],
    "order": {
-    "all": 990
+    "all": 991
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "mcp",
-    "planId": "",
-    "createdAt": "2026-11-17T22:42:26.247Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T22:42:26.247Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "mcp",
+    "status": "failed",
     "stepAt": {
      "st-mwlaugjp8mvg5t": "2026-11-17T22:48:38.095Z",
      "st-mwlaugjp8n165m": "2026-11-17T22:48:38.095Z",
@@ -337515,22 +337538,22 @@
     "all"
    ],
    "order": {
-    "all": 991
+    "all": 992
    },
    "kind": "build",
    "planRef": "",
-   "rev": 125,
+   "rev": 126,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T22:53:07.696Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T22:53:07.696Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlbqpst02dmqx": "2026-11-17T23:00:35.275Z",
      "st-mwlbqpst037sdt": "2026-11-17T23:00:35.275Z",
@@ -338707,22 +338730,22 @@
     "all"
    ],
    "order": {
-    "all": 992
+    "all": 993
    },
    "kind": "build",
    "planRef": "",
-   "rev": 114,
+   "rev": 115,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T23:24:57.257Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T23:24:57.257Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlbpxjy01jvot": "2026-11-17T23:28:40.222Z",
      "st-mwlbpxjy029pv8": "2026-11-17T23:28:40.222Z",
@@ -339195,22 +339218,22 @@
     "all"
    ],
    "order": {
-    "all": 993
+    "all": 994
    },
    "kind": "build",
    "planRef": "",
-   "rev": 115,
+   "rev": 116,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-17T23:25:30.509Z",
     "builtAt": "",
+    "createdAt": "2026-11-17T23:25:30.509Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlw36paf6xo1p": "2026-11-17T23:29:49.226Z",
      "st-mwlw36paf7mrot": "2026-11-17T23:29:49.226Z",
@@ -339714,22 +339737,22 @@
     "all"
    ],
    "order": {
-    "all": 994
+    "all": 995
    },
    "kind": "build",
    "planRef": "",
-   "rev": 110,
+   "rev": 111,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "fix-launcher-crash-duplicate-steps-brief",
-    "planId": "",
-    "createdAt": "2026-11-18T00:32:34.912Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T00:32:34.912Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "fix-launcher-crash-duplicate-steps-brief",
+    "status": "failed",
     "stepAt": {
      "st-mwlfgrl13m281n": "2026-11-18T00:34:08.301Z",
      "st-mwlfgrl13nbajz": "2026-11-18T00:34:08.301Z",
@@ -340328,22 +340351,22 @@
     "all"
    ],
    "order": {
-    "all": 996
+    "all": 997
    },
    "kind": "build",
    "planRef": "",
-   "rev": 102,
+   "rev": 103,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T01:33:44.715Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T01:33:44.715Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlw36pclip9qy": "2026-11-18T01:37:11.234Z",
      "st-mwlw36pcljq46w": "2026-11-18T01:37:11.234Z",
@@ -340861,22 +340884,22 @@
     "all"
    ],
    "order": {
-    "all": 999
+    "all": 1000
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T01:36:53.146Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T01:36:53.146Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlw36pl4i2l64": "2026-11-18T01:41:48.461Z",
      "st-mwlw36pl4jbmtl": "2026-11-18T01:41:48.461Z",
@@ -341411,22 +341434,22 @@
     "all"
    ],
    "order": {
-    "all": 1000
+    "all": 1001
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T01:37:23.899Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T01:37:23.899Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlw36pm8sw8b7": "2026-11-18T01:42:09.238Z",
      "st-mwlw36pm8tdydz": "2026-11-18T01:42:09.238Z",
@@ -341986,22 +342009,22 @@
     "all"
    ],
    "order": {
-    "all": 1001
+    "all": 1002
    },
    "kind": "build",
    "planRef": "",
-   "rev": 105,
+   "rev": 106,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T01:39:44.152Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T01:39:44.152Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlw36pqcjqc7y": "2026-11-18T01:52:18.936Z",
      "st-mwlw36pqck1v5g": "2026-11-18T01:52:18.936Z",
@@ -344783,22 +344806,22 @@
     "all"
    ],
    "order": {
-    "all": 1002
+    "all": 1003
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T01:48:59.706Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T01:48:59.706Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwlw36sjjjwwcp": "2026-11-18T01:53:22.816Z",
      "st-mwlw36sjjkzmqs": "2026-11-18T01:53:22.816Z",
@@ -345667,22 +345690,22 @@
     "all"
    ],
    "order": {
-    "all": 1003
+    "all": 1004
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "Brett",
-    "planId": "",
-    "createdAt": "2026-11-18T12:21:16.238Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T12:21:16.238Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "Brett",
+    "status": "failed",
     "stepAt": {
      "st-mwm3ddu2056ga4": "2026-11-18T12:22:44.042Z",
      "st-mwm3ddu206jjts": "2026-11-18T12:22:44.042Z",
@@ -347110,22 +347133,22 @@
     "all"
    ],
    "order": {
-    "all": 1004
+    "all": 1005
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "Brett",
-    "planId": "",
-    "createdAt": "2026-11-18T12:32:49.331Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T12:32:49.331Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "Brett",
+    "status": "failed",
     "stepAt": {
      "st-mwm3r3id01kviw": "2026-11-18T12:33:23.845Z",
      "st-mwm3r3id02dwgc": "2026-11-18T12:33:23.845Z",
@@ -349758,26 +349781,26 @@
     "all"
    ],
    "order": {
-    "all": 1005
+    "all": 1006
    },
    "kind": "build",
    "planRef": "",
-   "rev": 97,
+   "rev": 98,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T12:52:45.120Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T12:52:45.120Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
-     "st-mwmbfzs201jhoq": "2026-11-18T16:08:39.318Z",
      "st-mwm5liml278gjc": "2026-11-18T12:52:45.122Z",
-     "st-mwm5liml28r625": "2026-11-18T12:52:45.122Z"
+     "st-mwm5liml28r625": "2026-11-18T12:52:45.122Z",
+     "st-mwmbfzs201jhoq": "2026-11-18T16:08:39.318Z"
     }
    },
    "queue": null,
@@ -351408,22 +351431,22 @@
     "all"
    ],
    "order": {
-    "all": 1007
+    "all": 1008
    },
    "kind": "build",
    "planRef": "",
-   "rev": 95,
+   "rev": 96,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T16:04:23.517Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T16:04:23.517Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwmbai9803e0sc": "2026-11-18T16:04:23.521Z",
      "st-mwmbai98041knn": "2026-11-18T16:04:23.521Z"
@@ -351666,22 +351689,22 @@
     "all"
    ],
    "order": {
-    "all": 1008
+    "all": 1009
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T20:03:01.845Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T20:03:01.845Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwmt2pxz0196s7": "2026-11-18T20:03:01.846Z",
      "st-mwmt2pxz0286s2": "2026-11-18T20:03:01.846Z",
@@ -351998,22 +352021,22 @@
     "all"
    ],
    "order": {
-    "all": 1010
+    "all": 1011
    },
    "kind": "build",
    "planRef": "",
-   "rev": 95,
+   "rev": 96,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T21:26:24.655Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T21:26:24.655Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwmmukzd01t6zf": "2026-11-18T21:27:59.161Z",
      "st-mwmmukzd02riia": "2026-11-18T21:27:59.161Z",
@@ -352315,22 +352338,22 @@
     "all"
    ],
    "order": {
-    "all": 1015
+    "all": 1016
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-18T23:20:06.039Z",
     "builtAt": "",
+    "createdAt": "2026-11-18T23:20:06.039Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwmqygky01pwra": "2026-11-18T23:22:58.546Z",
      "st-mwmqygky02ye5m": "2026-11-18T23:22:58.546Z",
@@ -353258,22 +353281,22 @@
     "all"
    ],
    "order": {
-    "all": 1025
+    "all": 1026
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-19T00:16:59.516Z",
     "builtAt": "",
+    "createdAt": "2026-11-19T00:16:59.516Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwmszoae011qq0": "2026-11-19T00:19:54.421Z",
      "st-mwmszoae026960": "2026-11-19T00:19:54.421Z",
@@ -353686,22 +353709,22 @@
     "all"
    ],
    "order": {
-    "all": 1026
+    "all": 1027
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-19T00:22:02.009Z",
     "builtAt": "",
+    "createdAt": "2026-11-19T00:22:02.009Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwmtf3uu013ra1": "2026-11-19T00:31:53.233Z",
      "st-mwmtf3uu02q9zu": "2026-11-19T00:31:53.233Z",
@@ -354139,22 +354162,22 @@
     "all"
    ],
    "order": {
-    "all": 1027
+    "all": 1028
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Opus",
-    "status": "failed",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-19T00:42:04.028Z",
     "builtAt": "",
+    "createdAt": "2026-11-19T00:42:04.028Z",
+    "estimate": "",
+    "model": "Opus",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "failed",
     "stepAt": {
      "st-mwmtu3ik01hdrd": "2026-11-19T00:43:33.836Z",
      "st-mwmtu3ik02i3qr": "2026-11-19T00:43:33.836Z",
@@ -366196,22 +366219,22 @@
     "all"
    ],
    "order": {
-    "all": 84
+    "all": 85
    },
    "kind": "build",
    "planRef": "",
-   "rev": 63,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "plan-studio-2",
-    "planId": "",
-    "createdAt": "2026-11-20T12:07:17.619Z",
     "builtAt": "",
+    "createdAt": "2026-11-20T12:07:17.619Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "plan-studio-2",
+    "status": "failed",
     "stepAt": {
      "st-mwoxry1e01sx7i": "2026-11-20T12:09:24.242Z",
      "st-mwoxry1e021ko6": "2026-11-20T12:09:24.242Z",
@@ -369535,22 +369558,22 @@
     "all"
    ],
    "order": {
-    "all": 74
+    "all": 75
    },
    "kind": "build",
    "planRef": "",
-   "rev": 61,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "failed",
-    "estimate": "",
-    "source": "plan-studio-2",
-    "planId": "",
-    "createdAt": "2026-11-21T00:39:43.516Z",
     "builtAt": "",
+    "createdAt": "2026-11-21T00:39:43.516Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "plan-studio-2",
+    "status": "failed",
     "stepAt": {
      "st-mwpoprwi01s70t": "2026-11-21T00:43:32.610Z",
      "st-mwpoprwi02pg8j": "2026-11-21T00:43:32.610Z",
@@ -402581,11 +402604,11 @@
     "all"
    ],
    "order": {
-    "all": 1042
+    "all": 1043
    },
    "kind": "build",
    "planRef": "",
-   "rev": 4,
+   "rev": 5,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -402719,22 +402742,22 @@
     "all"
    ],
    "order": {
-    "all": 1030
+    "all": 1031
    },
    "kind": "build",
    "planRef": "",
-   "rev": 11,
+   "rev": 12,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-26T23:39:59.000Z",
     "builtAt": "",
+    "createdAt": "2026-11-26T23:39:59.000Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "pending",
     "stepAt": {
      "st-mwy735l71npjnd": "2026-11-26T23:39:59.001Z",
      "st-mwy735l71okmlj": "2026-11-26T23:39:59.001Z"
@@ -403075,11 +403098,11 @@
     "all"
    ],
    "order": {
-    "all": 7
+    "all": 8
    },
    "kind": "build",
    "planRef": "emergency-finish-ripping-out-the-refg",
-   "rev": 16,
+   "rev": 17,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -405089,22 +405112,22 @@
     "all"
    ],
    "order": {
-    "all": 1045
+    "all": 1046
    },
    "kind": "build",
    "planRef": "",
-   "rev": 7,
+   "rev": 8,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-28T10:28:56.853Z",
     "builtAt": "",
+    "createdAt": "2026-11-28T10:28:56.853Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "pending",
     "stepAt": {
      "st-mx09rspn1lzucc": "2026-11-28T10:30:40.666Z",
      "st-mx09rspn1mg0k8": "2026-11-28T10:30:40.666Z",
@@ -405420,22 +405443,22 @@
     "all"
    ],
    "order": {
-    "all": 1046
+    "all": 1047
    },
    "kind": "build",
    "planRef": "",
-   "rev": 7,
+   "rev": 8,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-28T10:29:22.965Z",
     "builtAt": "",
+    "createdAt": "2026-11-28T10:29:22.965Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "pending",
     "stepAt": {
      "st-mx09sdxg1qe3yy": "2026-11-28T10:31:08.164Z",
      "st-mx09sdxg1rwz4b": "2026-11-28T10:31:08.164Z",
@@ -405666,22 +405689,22 @@
     "all"
    ],
    "order": {
-    "all": 1047
+    "all": 1048
    },
    "kind": "build",
    "planRef": "",
-   "rev": 9,
+   "rev": 10,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-28T12:36:04.530Z",
     "builtAt": "",
+    "createdAt": "2026-11-28T12:36:04.530Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "pending",
     "stepAt": {
      "st-mx0g8lb91lfkaq": "2026-11-28T13:31:41.924Z",
      "st-mx0g8lb91m92x0": "2026-11-28T13:31:41.925Z"
@@ -406014,22 +406037,22 @@
     "all"
    ],
    "order": {
-    "all": 1048
+    "all": 1049
    },
    "kind": "build",
    "planRef": "",
-   "rev": 6,
+   "rev": 7,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-28T12:39:16.737Z",
     "builtAt": "",
+    "createdAt": "2026-11-28T12:39:16.737Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
     "prefixSteps": true,
+    "source": "console",
+    "status": "pending",
     "stepAt": {
      "st-mx0eg9821lk6fk": "2026-11-28T12:41:40.274Z",
      "st-mx0eg9821mm4yu": "2026-11-28T12:41:40.274Z",
@@ -406199,11 +406222,11 @@
     "all"
    ],
    "order": {
-    "all": 1049
+    "all": 1050
    },
    "kind": "build",
    "planRef": "",
-   "rev": 10,
+   "rev": 11,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -406260,7 +406283,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T14:18:15.811Z",
-   "updatedAt": "2026-11-28T14:19:01.585Z",
+   "updatedAt": "2026-11-28T15:10:57.974Z",
    "builtAt": "",
    "notes": [
     {
@@ -406276,6 +406299,11 @@
      "text": "Clash: 2 steps of 3 touch files that B-2622 (Build profiles manager (browse, view, create, edit, switch, duplicate, merge, mo) has not landed yet (framework/cli/profiles.mjs, framework/cli/persist.mjs, apps/console-web/server/main.py). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 1 clean step now, defer 2 (defer).",
      "at": "2026-11-28T14:18:58.619Z",
      "by": "orchestrator"
+    },
+    {
+     "text": "Clash answered (admin): every step runs now.",
+     "at": "2026-11-28T15:10:57.976Z",
+     "by": "admin"
     }
    ],
    "approvals": [],
@@ -406450,11 +406478,11 @@
     "all"
    ],
    "order": {
-    "all": 0
+    "all": 1
    },
    "kind": "build",
    "planRef": "fix-ci-on-pr-945-profile-manager-n3nx",
-   "rev": 3,
+   "rev": 5,
    "deleted": false,
    "deletedAt": "",
    "pending": null,

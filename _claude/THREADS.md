@@ -845,10 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `project-thread-139zmj` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-kxgzso` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-usdp87` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-74063i` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `project-thread-jjbcw6` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `project-thread-qwqfp4` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `project-thread-i70ntv` → landing, note (all) · builds-live
@@ -1245,6 +1241,10 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 14:31 UTC · `theme-editor` note (all) · watchdog
 - 2026-11-28 14:31 UTC · `md-studio` → landed, note (all) · watchdog
 - 2026-11-28 14:31 UTC · `crew-retrain` note (all) · watchdog
+- 2026-11-28 14:32 UTC · `md-studio` → complete, note (all) · verify
+- 2026-11-28 14:41 UTC · `console-commands` note (all) · watchdog
+- 2026-11-28 15:10 UTC · `fix-ci-pr945-profile-manager` note (all) · admin
+- 2026-11-28 15:12 UTC · `crew-retrain` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
