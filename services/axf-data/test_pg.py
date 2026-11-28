@@ -85,6 +85,38 @@ test_read_only_in_rollback = T.test_read_only_in_rollback
 test_backup_routes = T.test_backup_routes
 test_mcp_tools = T.test_mcp_tools
 test_patch_document = T.test_patch_document
+test_rows_filter_projection_paging = T.test_rows_filter_projection_paging
+test_rows_patch = T.test_rows_patch
+test_rows_records_and_lists = T.test_rows_records_and_lists
+test_rows_mcp_tools = T.test_rows_mcp_tools
+
+
+def test_rows_run_in_the_database():
+    """A row query is SQL on the rows: it never assembles the document, and a child table is read for the page only."""
+    import tables as tables_mod
+    with PgEnv() as c:
+        st = c.app.state.store
+        T._rows_seed(c)
+        seen = []
+        real_read, real_all = tables_mod.DocTable.read, st.fetchall
+        tables_mod.DocTable.read = lambda *a, **k: (_ for _ in ()).throw(AssertionError('the whole document was assembled'))
+        st.fetchall = lambda sql, params=None: (seen.append((sql, list(params or []))), real_all(sql, params))[1]
+        try:
+            st._assembled.clear()
+            got = c.get('/v1/rows/builds?where=status=queued&order=-order&limit=1&offset=1', headers=H()).json()
+        finally:
+            tables_mod.DocTable.read, st.fetchall = real_read, real_all
+        assert ([r['id'] for r in got['rows']], got['total']) == (['a'], 3)
+        page = next(sql for sql, _ in seen if 'FROM "builds"' in sql)
+        assert all(k in page for k in ('WHERE', 'ORDER BY', 'LIMIT %s OFFSET %s'))
+        kids = [(sql, params) for sql, params in seen if 'FROM "build_steps"' in sql or 'FROM "build_notes"' in sql]
+        assert len(kids) == 2 and all(params == ['builds', ['a']] for _, params in kids), 'steps and notes of the page row only'
+        # the query reads the row itself: a row changed in the table (not through the document) is what comes back
+        st.q('UPDATE builds SET status=%s WHERE rid=%s', ('parked', 'e'))
+        assert [r['id'] for r in c.get('/v1/rows/builds?where=status=parked', headers=H()).json()['rows']] == ['e']
+        # a value that does not fit its column's type sits in extra: it still filters and comes back
+        assert c.patch('/v1/rows/builds/c', json={'pr': 'none', 'status': 7}, headers=H()).json()['pr'] == 'none'
+        assert [r['id'] for r in c.get('/v1/rows/builds?where=pr=none&where=status=7', headers=H()).json()['rows']] == ['c']
 
 
 def test_journal_append_only():
