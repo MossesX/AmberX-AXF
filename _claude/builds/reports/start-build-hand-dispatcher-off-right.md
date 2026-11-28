@@ -64,6 +64,14 @@ phone shots (option assets in `apps/console-web/plugins/build-orchestrator/asset
 The shots are of the Build orchestrator table. Plan Studio 2.0's rows carry the same item through the same preference;
 they were not photographed.
 
+## Needs Brett
+
+The build record was set to `archived` at 15:23 UTC on Nov 28 by "claude", six minutes into the step and while it was
+still `building`; no command of the build session was running at that moment. The step carried on and finished: the
+branch is pushed and linked to draft PR #948. An archived build is out of the flow, so the lander will not land it by
+itself. A systems check banner item says so (`pipeline:built-but-archived:start-build-hand-dispatcher-off-right`): bring
+the build back from the Archive, or land the branch by hand; if the archive was meant, nothing is lost.
+
 ## Tests
 
 | Check | Result |
