@@ -845,8 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 02:10 UTC · `hide-any-ui-asset-global-context-menu` → archived (all) · claude-overnight
-- 2026-11-28 10:20 UTC · `project-manager-plugin-list-create` added (0 steps) (all) · console
 - 2026-11-28 10:21 UTC · `project-manager-plugin-list-create` → queued, note (all) · console
 - 2026-11-28 10:21 UTC · `landing-gate-only-one-build-may-start` added (0 steps) (all) · console
 - 2026-11-28 10:22 UTC · `landing-gate-only-one-build-may-start` → queued, note (all) · console
@@ -1245,6 +1243,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 19:22 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 19:23 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 19:23 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:24 UTC · `pipeline-autofixer` s4 undone (all) · orchestrator
+- 2026-11-28 19:24 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 
