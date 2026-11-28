@@ -845,7 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 15:56 UTC · `emergency-finish-7mb-status-file` → running-ci (all) · lander
 - 2026-11-28 16:10 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
 - 2026-11-28 16:12 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
 - 2026-11-28 16:13 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
@@ -1245,6 +1244,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 20:38 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 20:38 UTC · `fix-step-exit-lock-jam` added (0 steps) (all) · claude-overnight
 - 2026-11-28 20:38 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:39 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 

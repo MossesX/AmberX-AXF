@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10525,
- "updatedAt": "2026-11-28T20:39:19.350Z",
+ "rev": 10526,
+ "updatedAt": "2026-11-28T20:39:47.849Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408101,7 +408101,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T20:38:57.907Z",
+   "updatedAt": "2026-11-28T20:39:29.675Z",
    "builtAt": "",
    "notes": [
     {
@@ -408951,6 +408951,10 @@
     {
      "text": "Worker accounts: mossesx-max-: 3 runs, $1.13",
      "at": "2026-11-28T20:38:57.907Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s2--lenny, shared account login)",
+     "at": "2026-11-28T20:39:29.675Z"
     }
    ],
    "approvals": [],
@@ -411268,7 +411272,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 466,
+   "rev": 467,
    "deleted": false,
    "deletedAt": "",
    "pending": {
