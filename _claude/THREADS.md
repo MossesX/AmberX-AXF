@@ -845,9 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `angel-screens-compact` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `angel-app-compact` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `build-breaker` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `design-packs` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `feature-matrix-compact` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `plugin-theme-override` → landing, note (all) · builds-live
@@ -1245,6 +1242,9 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 14:01 UTC · `apply-all-levels` → landed, note (all) · watchdog
 - 2026-11-28 14:01 UTC · `amberx-empty-shell` → landed, note (all) · watchdog
 - 2026-11-28 14:02 UTC · `design-packages-10` → landed, note (all) · watchdog
+- 2026-11-28 14:02 UTC · `build-profiles` → landed, note (all) · watchdog
+- 2026-11-28 14:02 UTC · `rebake-console` → complete, note (all) · verify
+- 2026-11-28 14:02 UTC · `apply-all-levels` → complete, note (all) · verify
 
 ## Token passes (log)
 

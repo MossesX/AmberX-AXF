@@ -1,7 +1,7 @@
 {
  "$export": "builds@1 export (read-only): generated from _claude/builds/store.json after every write. Change builds through the orchestrator, Pending builds, the build queue or the Builds page; a direct edit here is taken into the store, then this file is regenerated.",
  "$axf": "orchestrator@1",
- "updatedAt": "2026-11-28T14:02:14.665Z",
+ "updatedAt": "2026-11-28T14:02:33.132Z",
  "rules": {
   "sameSession": true,
   "subAgents": false,
@@ -59248,7 +59248,7 @@
    "title": "Banner look Apply to all (Simple/Basic/Pro/Advanced), settings levels, Sliders section",
    "category": "App",
    "detail": "Undid #107 Apply to all pane. New look@1 engine (core/engines/looktokens.ts): look, design, behaviour and tone tokens by level and category; only changed tokens stored, CSS over the inherited theme, Compact down to no space. Banner settings: collapsible Apply to all with Simple/Basic/Pro/Advanced, collapsible categories, Reset. settings-ui@1 levels; settings/console 1.3.0 tags its items; Settings → Sliders (Simple, collapsible, Reset) applied app-wide. Branch claude/apply-all-levels.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "chat",
    "pendingId": "apply-all-levels",
@@ -59256,7 +59256,7 @@
    "pr": "#115",
    "mergedAt": "2026-10-27T03:33:15Z",
    "createdAt": "2026-10-27T03:19:49.625Z",
-   "updatedAt": "2026-11-28T14:01:49.970Z",
+   "updatedAt": "2026-11-28T14:02:23.085Z",
    "builtAt": "2026-10-27T03:19:49.625Z",
    "notes": [
     {
@@ -59290,6 +59290,10 @@
     {
      "text": "Watchdog: merged, and main is green at d8f61e68cf with 4edceb422a in it (CI on the merge commit itself: red, fixed on main since): landed.",
      "at": "2026-11-28T14:01:49.970Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:02:23.085Z"
     }
    ],
    "approvals": [],
@@ -60631,6 +60635,152 @@
    ]
   },
   {
+   "id": "build-profiles",
+   "title": "Build profiles + Build profiles console plugin",
+   "category": "Plugin",
+   "detail": "Brett, Oct 27 2026: multiple build profiles (plans, build queue, pending builds, tracking, all work data) and a console plugin to select and save one; current one = Main framework, new one = Refactor.",
+   "status": "landed",
+   "hidden": false,
+   "source": "chat",
+   "pendingId": "build-profiles",
+   "branch": "claude/build-profiles",
+   "pr": "#127",
+   "mergedAt": "2026-10-27T22:12:19Z",
+   "createdAt": "2026-10-27T19:00:00.000Z",
+   "updatedAt": "2026-11-28T14:02:18.128Z",
+   "builtAt": "2026-10-27T19:30:00.000Z",
+   "notes": [
+    {
+     "text": "Built on Opus, branch claude/build-profiles, PR #127.",
+     "at": "2026-10-27T19:30:00.000Z"
+    },
+    {
+     "text": "Imported from Main framework (Brett, Oct 27 2026 18:40: everything from today and the refactor goes into the Refactor profile).",
+     "at": "2026-10-27T22:41:47.258Z"
+    },
+    {
+     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
+     "at": "2026-10-28T00:47:31.318Z"
+    },
+    {
+     "text": "Reconciler: branch claude/build-profiles (PR #127); PR #127; PR #127 merged",
+     "at": "2026-11-03T13:57:06.541Z"
+    },
+    {
+     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-build-profiles rev 1 sent to Shipped features (backfill): landed aad597034, 34 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-12T03:27:49Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #127 merged 2026-10-27 22:12 and the build never heard: the merge is recorded, CI on aad5970349 is next.",
+     "at": "2026-11-27T18:19:27.985Z"
+    },
+    {
+     "text": "Watchdog: merged, and main is green at d8f61e68cf with aad5970349 in it (CI on the merge commit itself: no finished run): landed.",
+     "at": "2026-11-28T14:02:18.128Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "multiple build profiles (plans, build queue, pending builds, tracking, all work data) and a console plugin to select and save one; current one = Main framework, new one = Refactor.",
+    "at": "2026-10-27",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "",
+    "verbatim": false,
+    "from": "detail",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Core registry + persist profile layer + orchestrator per profile",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T19:30:00.000Z",
+     "note": "",
+     "uid": "st-6wj0z",
+     "createdAt": "2026-10-27T19:00:00.000Z"
+    },
+    {
+     "id": "s2",
+     "text": "Python mirror + server routes",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T19:30:00.000Z",
+     "note": "",
+     "uid": "st-1m5nrol",
+     "createdAt": "2026-10-27T19:00:00.000Z"
+    },
+    {
+     "id": "s3",
+     "text": "Console plugin",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T19:30:00.000Z",
+     "note": "",
+     "uid": "st-w4ac0n",
+     "createdAt": "2026-10-27T19:00:00.000Z"
+    },
+    {
+     "id": "s4",
+     "text": "Tests, docs, PR",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T19:30:00.000Z",
+     "note": "",
+     "uid": "st-mzlex9",
+     "createdAt": "2026-10-27T19:00:00.000Z"
+    }
+   ]
+  },
+  {
    "id": "pr-only-merge",
    "title": "Every change through a PR, pulled up to date with main before it merges (push banner 0.5.0)",
    "category": "git",
@@ -61630,148 +61780,6 @@
     "addenda": []
    },
    "steps": []
-  },
-  {
-   "id": "build-profiles",
-   "title": "Build profiles + Build profiles console plugin",
-   "category": "Plugin",
-   "detail": "Brett, Oct 27 2026: multiple build profiles (plans, build queue, pending builds, tracking, all work data) and a console plugin to select and save one; current one = Main framework, new one = Refactor.",
-   "status": "landing",
-   "hidden": false,
-   "source": "chat",
-   "pendingId": "build-profiles",
-   "branch": "claude/build-profiles",
-   "pr": "#127",
-   "mergedAt": "2026-10-27T22:12:19Z",
-   "createdAt": "2026-10-27T19:00:00.000Z",
-   "updatedAt": "2026-11-27T18:19:27.985Z",
-   "builtAt": "2026-10-27T19:30:00.000Z",
-   "notes": [
-    {
-     "text": "Built on Opus, branch claude/build-profiles, PR #127.",
-     "at": "2026-10-27T19:30:00.000Z"
-    },
-    {
-     "text": "Imported from Main framework (Brett, Oct 27 2026 18:40: everything from today and the refactor goes into the Refactor profile).",
-     "at": "2026-10-27T22:41:47.258Z"
-    },
-    {
-     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
-     "at": "2026-10-28T00:47:31.318Z"
-    },
-    {
-     "text": "Reconciler: branch claude/build-profiles (PR #127); PR #127; PR #127 merged",
-     "at": "2026-11-03T13:57:06.541Z"
-    },
-    {
-     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-build-profiles rev 1 sent to Shipped features (backfill): landed aad597034, 34 file(s), 0 test line(s), 0 open.",
-     "at": "2026-11-12T03:27:49Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    },
-    {
-     "text": "Watchdog: PR #127 merged 2026-10-27 22:12 and the build never heard: the merge is recorded, CI on aad5970349 is next.",
-     "at": "2026-11-27T18:19:27.985Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "multiple build profiles (plans, build queue, pending builds, tracking, all work data) and a console plugin to select and save one; current one = Main framework, new one = Refactor.",
-    "at": "2026-10-27",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "",
-    "verbatim": false,
-    "from": "detail",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "Core registry + persist profile layer + orchestrator per profile",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T19:30:00.000Z",
-     "note": "",
-     "uid": "st-6wj0z",
-     "createdAt": "2026-10-27T19:00:00.000Z"
-    },
-    {
-     "id": "s2",
-     "text": "Python mirror + server routes",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T19:30:00.000Z",
-     "note": "",
-     "uid": "st-1m5nrol",
-     "createdAt": "2026-10-27T19:00:00.000Z"
-    },
-    {
-     "id": "s3",
-     "text": "Console plugin",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T19:30:00.000Z",
-     "note": "",
-     "uid": "st-w4ac0n",
-     "createdAt": "2026-10-27T19:00:00.000Z"
-    },
-    {
-     "id": "s4",
-     "text": "Tests, docs, PR",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T19:30:00.000Z",
-     "note": "",
-     "uid": "st-mzlex9",
-     "createdAt": "2026-10-27T19:00:00.000Z"
-    }
-   ]
   },
   {
    "id": "amberx-appearance-lock",
@@ -72060,7 +72068,7 @@
    "title": "Re-bake the console (systems check row)",
    "category": "Feature",
    "detail": "",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "chat",
    "pendingId": "rebake-console",
@@ -72068,7 +72076,7 @@
    "pr": "#108",
    "mergedAt": "2026-10-26T22:53:38Z",
    "createdAt": "2026-10-26T22:35:28.810Z",
-   "updatedAt": "2026-11-28T14:01:43.882Z",
+   "updatedAt": "2026-11-28T14:02:18.374Z",
    "builtAt": "2026-10-26T22:35:28.810Z",
    "notes": [
     {
@@ -72098,6 +72106,10 @@
     {
      "text": "Watchdog: merged, and main is green at d8f61e68cf with 78dda919e9 in it (CI on the merge commit itself: red, fixed on main since): landed.",
      "at": "2026-11-28T14:01:43.882Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:02:18.374Z"
     }
    ],
    "approvals": [],
