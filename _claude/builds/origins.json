@@ -4058,6 +4058,18 @@
    "from": "",
    "addenda": []
   },
+  "fix-step-exit-lock-jam": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "Greenlight Gina",
+   "brief": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1\n\nBuild fix-step-exit-lock-jam (Pipeline 2.0), step s1 of 5. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-step-exit-lock-jam--s1 (already cut from main) · branch claude/fix-step-exit-lock-jam--s1.\n\n## Your step\nSplit step exit in the orchestrator's pipeline.mjs (locate it; it is the script run on the VPS as `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit`). Touch only pipeline.mjs. Contract the other steps build against: (a) `node pipeline.mjs exit-record <same args as exit>` does only one small idempotent store write of the step result (no data-call.mjs calls, no docker-exec curl, no alerts) and is safe to retry, exiting 0 if the result is already recorded. (b) `node pipeline.mjs exit-post <same args>` does everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests), takes no lock, is idempotent, and its failures never change the recorded step result. (c) `exit` stays as a compatibility alias that runs record then post. (d) Done rule: a step with a pushed commit on its branch and a clean session exit (code 0) is recorded as done; a lock-wait timeout or a post-phase error must never record it as failed or trigger a relaunch. (e) At the start of the tick command, ingest any spooled exit results from /run/axf-pipeline-exits/*.json (one JSON file per step exit, holding the exit-record args), record each, then delete the file. Commit.\n\nFiles: pipeline.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBuild orchestrator fix. On the VPS every step exit runs flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit and holds the lock 2+ minutes while it makes many data-call.mjs calls to axf-data and docker-exec curl calls to the console. 6-10 exits queue behind each other; waits past 900 s exit 1, so steps that finished and pushed are recorded as failed and relaunched (pipeline-autofixer s10 redone 5x then gave up). The full dispatcher tick (flock -w 120) loses the race and has not completed since 12:52 PM ET Nov 28, so finished builds never move to landing. Fix: (1) step exit only records the result inside the lock (one small store write); everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests) runs after the lock is released or async. (2) A lock-wait timeout must never mark a done step failed: retry the record, and treat a pushed commit plus a clean session exit as done. (3) The main tick must get the lock fairly (no starvation by exits). (4) Test: 10 concurrent exits all record within 60 s. (5) Flag on the build any step the splitter sized at 30 min or less that runs past 45 min with an active log.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "fix-step-splitter-claude-exit-1-input": {
    "said": "Yeah",
    "at": "",
