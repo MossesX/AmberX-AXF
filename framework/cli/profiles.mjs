@@ -94,7 +94,8 @@ function seedProfile(id, from, { builds: withBuilds = true } = {}) {
     const empty = emptyProfileFile(rel);
     if (empty) writeJson(to, empty);
   }
-  // no status file is seeded (Nov 25 2026): a profile's builds are rows of the builds store, never an orchestrator.json
+  // No status file (Nov 25 2026): a profile's builds and rules are in the builds store, so nothing is seeded for them.
+  // This used to write an empty tracker export whenever it was missing, which brought the deleted file back.
 }
 
 /**
