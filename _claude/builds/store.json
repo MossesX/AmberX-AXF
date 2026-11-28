@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10522,
- "updatedAt": "2026-11-28T20:23:09.713Z",
+ "rev": 10523,
+ "updatedAt": "2026-11-28T20:23:34.973Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -411283,7 +411283,7 @@
    "branch": "claude/pipeline-autofixer--s11",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T20:22:51.640Z",
+   "updatedAt": "2026-11-28T20:23:20.578Z",
    "builtAt": "",
    "notes": [
     {
@@ -414010,10 +414010,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 24,
+     "rev": 25,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:23:05.933Z",
-     "statusAt": "2026-11-28T20:22:32.882Z",
+     "updatedAt": "2026-11-28T20:23:14.045Z",
+     "statusAt": "2026-11-28T20:23:13.957Z",
      "statusBy": "orchestrator",
      "attempt": 5,
      "statusLog": [
@@ -414135,13 +414135,20 @@
        "by": "orchestrator",
        "attempt": 5,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:23:13.957Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "axf-pipeline-autofixer--s11--paulie on mossesx-max-"
       }
      ],
-     "status": "sending",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s11",
      "branch": "claude/pipeline-autofixer--s11",
-     "tmux": "axf-pipeline-autofixer--s11--earl",
+     "tmux": "axf-pipeline-autofixer--s11--paulie",
      "tried": [
       "mossesx-max-"
      ]
@@ -414342,11 +414349,11 @@
        "priorFailures": 1
       }
      },
-     "rev": 22,
+     "rev": 23,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:23:05.933Z",
-     "statusAt": "2026-11-28T20:21:01.283Z",
-     "statusBy": "watchdog",
+     "updatedAt": "2026-11-28T20:23:20.666Z",
+     "statusAt": "2026-11-28T20:23:20.578Z",
+     "statusBy": "orchestrator",
      "attempt": 4,
      "statusLog": [
       {
@@ -414446,10 +414453,17 @@
        "by": "watchdog",
        "attempt": 4,
        "why": "retry forward at building, attempt 4"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:23:20.578Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s13",
      "branch": "claude/pipeline-autofixer--s13",
      "tmux": "axf-pipeline-autofixer--s13--lenny",
@@ -414783,7 +414797,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 532,
+   "rev": 534,
    "deleted": false,
    "deletedAt": "",
    "pending": {
