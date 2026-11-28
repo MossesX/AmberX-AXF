@@ -260,6 +260,27 @@
         "description": "Deletes every item and empties the trash. This cannot be undone.",
         "destructive": true,
         "confirm": true
+      },
+      {
+        "route": "POST /start-now",
+        "id": "start-now",
+        "title": "Start a sent plan's build now",
+        "description": "Start now: `ids` are tree rows (a sent plan, anything inside it, or a step the orchestrator filed). The build of each is started by hand through the orchestrator at once on a free slot, whatever starts builds by themselves is set to; with no slot free it goes to the front of the line. Rows that were not sent to build are named in the answer. Say 'start the icon plan now'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Tree row ids (or words in their titles)"
+            }
+          },
+          "required": [
+            "ids"
+          ]
+        }
       }
     ]
   },

@@ -209,6 +209,43 @@ Nov 23 2026). Until then it had no record: nothing to tick, nothing to link, and
   archived. Anything else: `failed`. Nothing relaunches a hand build; started again under the same name it carries on.
 - CLI: `node framework/cli/hand-build.mjs list | start … | exit … | sweep`. `AXF_HAND_BUILDS=off` skips the record.
 
+## Start now: a build started by hand
+
+Brett, Nov 28 2026: "I need a way to have the dispatcher off and be able to send them through manually." Start now
+(start-now@1) launches the builds he names at once on a free agent slot, on an account that runs the next phase's model,
+through `deploy/claude-headless.sh --account`. It never reads what starts builds by themselves (the Queue's turn order,
+`builds.launchWithoutAsking`, `builds.autoQueuePending`, the cron tick), and it changes none of them.
+
+- **Every build kind with steps left.** A builds@1 build in Pending, in the Queue, on hold, blocked or failed is
+  launched directly (`pipeline.mjs startNow`). A Pipeline 2.0 build is split if it is not yet, released from hold, and
+  takes the active place by hand; its steps then go out as usual (`pipeline2.mjs startNow`).
+- **What still applies.** The model gate (an upgrade waiting for Brett's approval is refused; the triage gate gives
+  Pipeline 2.0 steps their model), step pins, the dispatch gate (never a second session on a build), the budgets, the
+  slot cap, and one active Pipeline 2.0 build at a time.
+- **No slot, no account, or another build active.** The build goes to the front of the line (`queued`, kept in
+  `<pipeline dir>/start-now.json`) and `startPending()` launches it the moment that clears: on every session exit and at
+  the start of every dispatcher round, before anything else is planned; `pipeline.mjs start --pending` runs it alone.
+  A Pipeline 2.0 build in that line is the next to take the active place, ahead of older and higher-priority builds.
+- **From the console's container** (no Claude logins there) the ask is filed (`requested`) and the host starts it the
+  same way within a minute.
+
+| reach | how |
+|---|---|
+| CLI | `node …/pipeline.mjs start <id…> [--by who]` · `start status [id]` · `start --pending`; `axf builds start <id…>` |
+| REST | `POST /api/plugins/build-orchestrator/start {ids: […]}` · `GET …/start/status?id=<build>` |
+| MCP | plugin commands `pipeline-start`, `pipeline-start-status` |
+| console action / voice | `build.start:<id or name>[,…]` ("start the icon build": matched on id, number and title; two equally good matches are asked about, never guessed) · `build.start-status[:<build>]` |
+| control@1 | `function:build.start`, `view:build-orchestrator/button:start-now`, `setting:build-orchestrator.start-now.menu` |
+| menu | **Start now** on every build row of the orchestrator table and on sent rows of Plan Studio 2.0. Ctrl / Cmd-click (or **Mark to start together**) marks rows; one tap then starts them all ("Start 3 builds now") |
+| other plugins | `axf.build-dispatch@1` `start(ids, by)` and `start_status(id)` (Plan Studio 2.0's `POST …/start-now` uses it) |
+
+Where the item sits in the menu is one browser-local preference (`start-now-menu`: `first` leads the menu, `group` puts it
+in a Build submenu, `last` after the row's build actions).
+
+Tests: `node framework/spec/check-build-start-now.mjs` (behaviour on a scratch store with a fake launcher, then parity)
+and `node apps/console-web/plugins/build-orchestrator/test/start-now.test.mjs` (the name match, the marked rows).
+Screenshots for UI Review: `node apps/console-web/plugins/build-orchestrator/start-now-shots.mjs <out-dir>`.
+
 ## Budgets
 
 The two budget settings are enforced by the dispatcher's tick (build-budget@1, `framework/cli/build-budget.mjs`):

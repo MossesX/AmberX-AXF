@@ -55,6 +55,9 @@
  *   axf <plugin> <command> [--field value]…   run a plugin command or read (also axf plugin <plugin> <command>; needs
  *                               a plugin providing service:plugin-commands@1, the Plugin commands plugin)  <!-- axf-plugin:plugin-commands -->
  *   axf <plugin> <word> …        a plugin's own word commands when its plugin.json names a "cli" script that exports cliWords
+ *   axf builds start <id…> [--by who] [--json] | start status [id] | start --pending
+ *                               Start now: launch the named builds by hand on a free slot, whatever starts builds by
+ *                               themselves is set to (needs a plugin providing service:axf.build-dispatch@1)
  *   axf watchdog status | run [--dry-run] [--force] | log [--kind K] [--action A] [--build B] | settings | set <key> <value>
  *                               the VPS stale-row watchdog (Build orchestrator): what it cleaned, run it, change its settings
  *   axf console open <screen> | dialog <id> | settings <tab> | action <id> [args…] | back | home | refresh [--hard] [--all] | where | list [kind] [words] | clients
@@ -123,6 +126,20 @@ if (cmd === 'watchdog') {
   const { main } = await import(pathToFileURL(joinPath(plugins, dir, 'watchdog.mjs')).href);
   try { await main(rest.length ? rest : ['status']); } catch (e) { console.error(`watchdog: ${e.message}`); process.exit(2); }
   process.exit(process.exitCode ?? 0);
+}
+// `axf builds start <id…>` (start-now@1: start builds by hand, whatever starts builds by themselves is set to) and
+// `axf builds start status [id]` go to the dispatcher of the plugin that provides axf.build-dispatch@1, never by folder name.
+if (cmd === 'builds' && rest[0] === 'start') {
+  const { readdirSync, readFileSync: readText, existsSync: exists } = await import('node:fs');
+  const { join: joinPath } = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const plugins = joinPath(import.meta.dirname ?? new URL('.', import.meta.url).pathname, '../../apps/console-web/plugins');
+  const dir = (exists(plugins) ? readdirSync(plugins) : []).sort().find((d) => {
+    try { return JSON.parse(readText(joinPath(plugins, d, 'plugin.json'), 'utf8')).provides?.includes('service:axf.build-dispatch@1') && exists(joinPath(plugins, d, 'pipeline.mjs')); } catch { return false; }
+  });
+  if (!dir) { console.error('no plugin provides the build dispatcher (service:axf.build-dispatch@1)'); process.exit(1); }
+  if (rest.length < 2 || rest[1] === 'help' || rest[1] === '--help') { console.log('axf builds start <id…> [--by who] [--json]   start the named builds now\naxf builds start status [id] [--json]         a build\'s last start by hand, or the line of builds that wait\naxf builds start --pending                    try the builds that still wait for their start'); process.exit(rest.length < 2 ? 2 : 0); }
+  process.exit(spawnSync(process.execPath, [joinPath(plugins, dir, 'pipeline.mjs'), ...rest], { stdio: 'inherit' }).status ?? 1);
 }
 // `axf voice …` goes to the plugin that provides the voice listener (service:axf.wake-listener@1 with a cli.mjs), never
 // by folder name: Claude mode on / off / status / test and the command history.

@@ -1,0 +1,18 @@
+export type StartRowLike = { id: string; title?: string; number?: string; status?: string; updatedAt?: string; at?: string };
+export type StartResult = { id: string; title?: string; flow?: string; state: 'started' | 'queued' | 'requested' | 'refused' | 'failed'; why: string; say: string; account?: string; model?: string; session?: string };
+export type StartAnswer = { ok: boolean; results: StartResult[]; started: string[]; queued: string[]; refused: string[]; say: string; error?: string };
+export type StartRecord = { id: string; state: StartResult['state']; why: string; say: string; by: string; at: string; updatedAt: string; account: string; model: string; session: string; steps: string[] };
+export type StartStatus = { ok: boolean; id: string; title: string; flow: string; status: string; label: string; stepsLeft: number; canStart: boolean; why: string; position: number; start: StartRecord | null };
+export type StartLine = { ok: boolean; line: string[]; items: StartStatus[] };
+export type MenuPlace = 'first' | 'group' | 'last';
+export const START_DONE: readonly string[];
+export const MENU_PLACES: readonly MenuPlace[];
+export function askWords(said: string): string[];
+export function canStartRow(r: { status?: string } | null | undefined): boolean;
+export function matchBuild<R extends StartRowLike>(said: string, rows: R[]): { build: R | null; ambiguous: R[]; why: string };
+export function parseStartArg(arg: string): string[];
+export function tapTargets(id: string, marked: Iterable<string> | null | undefined): string[];
+export function startLabel(n: number): string;
+export function startLine(res: Partial<StartAnswer> | null | undefined): string;
+export function startTone(res: Partial<StartAnswer> | null | undefined): 'success' | 'info' | 'warning';
+export function normPlace(v: unknown): MenuPlace;

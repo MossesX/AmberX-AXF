@@ -54,6 +54,7 @@
  *   … status [--json]                      every Pipeline 2.0 build: status, steps, the active one
  *   … step-exit <build> <step> --exit n [--hit usage|auth] [--account a] [--session s]   a step's session ended
  *   … retry <build> [--why w] [--by who]   Brett's retry of a failed build: the attempt counts start again
+ *   … start <build> [--by who]             start-now@1: start one build by hand (startNow below; `pipeline.mjs start` is the front door)
  *   … clashes [--json]                     every build that carries a clash: the answer, who gave it, what waits, what is being fixed
  *   … act <build> <queue|hold|release|retry|rebuild|run-ci|land|cancel|run-all|defer> [--step s] [--why w] [--by who]
  *                                          one tap on a build or a step (the console, Plan Studio 2.0, MCP): actBuild below
@@ -346,9 +347,11 @@ export const waitsTurn = (b, max = P2.MAX_ATTEMPTS) => P2.WAITING.includes(b.sta
  * own lane. A clash never keeps a build out (build-clash@1); only one whose every step was deferred by hand waits, for
  * the build they wait for: it does not take the place and does not hold up the builds behind it.
  */
-export function nextToActivate(builds, max = P2.MAX_ATTEMPTS) {
+export function nextToActivate(builds, max = P2.MAX_ATTEMPTS, first = []) {
   const pr = (b) => ({ P0: 0, P1: 1, P2: 2, P3: 3 }[b.priority] ?? 2);
-  return builds.filter((b) => waitsTurn(b, max) && !b.hidden && !P2.isEmergency(b) && !isHeld(b) && !allDeferred(b, builds)).sort((a, b) => pr(a) - pr(b) || String(a.createdAt).localeCompare(String(b.createdAt)))[0] ?? null;
+  // start-now@1: a build Brett started by hand while another held the active place is first in line, in the order asked
+  const front = (b) => { const i = first.indexOf(b.id); return i < 0 ? first.length : i; };
+  return builds.filter((b) => waitsTurn(b, max) && !b.hidden && !P2.isEmergency(b) && !isHeld(b) && !allDeferred(b, builds)).sort((a, b) => front(a) - front(b) || pr(a) - pr(b) || String(a.createdAt).localeCompare(String(b.createdAt)))[0] ?? null;
 }
 
 /**
@@ -693,7 +696,7 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
   if (!active && !dayStop) {
     // the next in line starts; a clash with a build that is not on main yet goes on its record and never keeps it out
     {
-      const next = nextToActivate(p2Builds(loadStore()), attemptCap(env));
+      const next = nextToActivate(p2Builds(loadStore()), attemptCap(env), PL.startNowIds?.() ?? []);
       if (next && (!build || next.id === build)) {
         clashAtStart(next, out);
         if (move(next.id, 'pulling-main', { why: next.status === P2.FAILED ? 'no other build is active (it failed while it waited: starting it now)' : 'no other build is active' })) active = loadStore().builds.find((x) => x.id === next.id);
@@ -1048,6 +1051,81 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
 }
 
 /**
+ * Start now (start-now@1; Brett, Nov 28 2026: "have the dispatcher off and be able to send them through manually"):
+ * one Pipeline 2.0 build started by hand, whatever starts builds by themselves is set to. Called by pipeline.mjs
+ * startNow() on the VPS host, under the dispatcher's lock. What the flow itself guarantees still holds: the contract's
+ * transitions, the model triage gate and step pins (prepare / dispatch), the slot pools, the budget stop, and one
+ * active build at a time. So:
+ *   not split yet            it is split first (this build only)
+ *   on hold                  the hold is released: starting it by hand is the release
+ *   gave up                  the attempt counts start again (as Retry does), then it carries on
+ *   waiting, nothing active  it takes the active place now, ahead of everything else in line: main is pulled into its
+ *                            steps, the gate gives each its model, and the steps go out to the free slots
+ *   waiting, another active  `queued`: first in line (pipeline.mjs keeps the order, nextToActivate reads it)
+ *   active already           one pass for it now: every sendable step goes to a free slot
+ *   no free slot / account   `queued`: it keeps the active place and its steps go out as slots free
+ * Refused (code 2): archived, a hand build, or every step already built.
+ * → { id, state: 'started' | 'queued', why, status, label, launched: [{ step, account, model, session }], say }
+ */
+export function startNow(id, { by = process.env.AXF_ACTOR || 'console', env = process.env, launch = launchStep } = {}) {
+  if (!PL) throw new Error('pipeline2: pipeline.mjs is not bound (import it, or call ready() first)');
+  const refuse = (msg) => { throw Object.assign(new Error(msg), { code: 2 }); };
+  const get = () => storeCore.findBuild(loadStore(), id);
+  let b = get();
+  if (!b || b.deleted) refuse(`no build "${id}"`);
+  if (b.flow !== P2.FLOW) refuse(`${b.id} is not a Pipeline 2.0 build`);
+  const labelNow = (x) => P2.labelOf(x.status, x.attempt);
+  if (b.status === P2.EXIT) refuse(`${b.id} is archived: nothing to start`);
+  if (P2.isHand(b)) refuse(`${b.id} is a hand build: its own session runs it`);
+  if (b.status === 'landed' || at(b, 'build-complete', ...P2.LANDING_GROUP)) refuse(`${b.id} is ${labelNow(b)}: every step is built, nothing left to start`);
+  const out = { split: [], rejected: [], clashes: [], clashFixes: [], prs: [], pulled: [], ready: [], launched: [], failed: [], ended: [], waits: [], active: '', emergency: [], hand: [], budget: null, build: b.id };
+  const did = [];
+  if (isHeld(b)) {
+    flow(b.id, b.status, { by, action: 'pipeline2:release', mutate: (rec) => { rec.pipeline = { ...(rec.pipeline ?? {}), heldAt: '', heldBy: '', heldWhy: '' }; rec.notes.push({ text: `Start now (${by}): released from hold.`, at: nowIso(), by }); } });
+    did.push('released from hold');
+  }
+  b = get();
+  if (P2.gaveUp(b, attemptCap(env)) || b.steps.some((s) => P2.gaveUp(s, attemptCap(env)))) { retryBuild(b.id, { by, why: 'Start now' }); did.push('attempt counts start again'); b = get(); }
+  if (at(b, 'pending', 'splitting')) { splitAll(loadStore(), env, out, b.id); b = get(); }
+  const answer = (state, why) => {
+    const cur = get();
+    const launched = out.launched.filter((l) => l.id === cur.id).map((l) => ({ step: l.step, account: l.account, model: l.model, session: l.session || '' }));
+    const head = state === 'started'
+      ? (launched.length ? `Started ${cur.id}: ${launched.map((l) => `${l.step} on ${l.account} (${l.model})`).join(', ')}.` : `${cur.id} is already building: ${why}.`)
+      : `${cur.id} is first in line (${labelNow(cur)}): ${why}.`;
+    logLine({ event: 'start-now', build: cur.id, by, state, why: str(why), launched: launched.map((l) => l.step) });
+    return { id: cur.id, state, why: str(why), status: cur.status, label: labelNow(cur), launched, say: `${head}${did.length ? ` (${did.join('; ')})` : ''}` };
+  };
+  if (at(b, 'pending', 'splitting')) return answer('queued', out.waits.find((w) => w.id === b.id)?.why || out.rejected.find((r) => r.id === b.id)?.why || 'it is not split yet: it starts as soon as the split is done');
+  if (budget.dailyReached(env).reached && !P2.holdsActive(b)) return answer('queued', 'the daily budget is reached: it starts tomorrow, or when the cap is raised');
+  if (P2.isEmergency(b)) advanceEmergency(env, out, { launch, build: b.id });
+  else {
+    if (!P2.holdsActive(b)) {
+      const { active } = P2.activeBuild(p2Builds(loadStore()));
+      if (active) return answer('queued', `${active.id} has the active place (${labelNow(active)}, one active build at a time): this one starts by itself the moment that place frees`);
+      clashAtStart(b, out);
+      if (!move(b.id, 'pulling-main', { by, why: `Start now (${by})` })) return answer('queued', 'the status contract refused the move: the next pass tries again');
+      flow(b.id, 'pulling-main', { by, mutate: (rec) => { rec.notes.push({ text: `Start now (${by}): took the active place by hand.`, at: nowIso(), by }); } });
+      say('orchestrator', 'start', `${b.id} was started by hand (${by}): it has the active place.`, b.id);
+      b = get();
+    } else {
+      const { active } = P2.activeBuild(p2Builds(loadStore()));
+      if (active && active.id !== b.id) return answer('queued', `${active.id} has the active place (${labelNow(active)}, one active build at a time): this one carries on when that place frees`);
+    }
+    // worktrees, tmux and the logins are on the VPS host
+    if (!env.AXF_P2_ACCOUNTS && PL.seesAccounts && !PL.seesAccounts(env)) return answer('queued', 'main pulls and launches run on the VPS host: it goes out on the host\'s next pass');
+    ensureDraftPr(b, env, out);
+    work(b, env, out, { launch });
+  }
+  b = get();
+  if (out.launched.some((l) => l.id === b.id)) return answer('started', '');
+  const running = b.steps.filter(inSlot);
+  const wait = out.waits.filter((w) => w.id === b.id).map((w) => `${w.step ? `${w.step}: ` : ''}${w.why}`)[0] || out.failed.filter((f) => f.id === b.id).map((f) => `launch on ${f.account} failed: ${f.error}`)[0] || '';
+  if (running.length && !/no free|no account/.test(wait)) return answer('started', `${running.length} step${running.length === 1 ? '' : 's'} in a slot (${running.map((s) => s.id).join(', ')})`);
+  return answer('queued', wait || `${labelNow(b)}: its steps go out on the next pass`);
+}
+
+/**
  * The emergency lane: every emergency build that is split goes to pulling-main at once (no waiting for the active
  * place) and is worked on beside the active build, its steps in the emergency slot pool. Grants of builds that are no
  * longer live emergency builds are taken back first. From build-complete on the lander has it (front of its line).
@@ -1098,7 +1176,7 @@ async function main(argv) {
   const json = rest.includes('--json');
   await pl();
   const print = (o, text) => console.log(json ? JSON.stringify(o) : text);
-  if (cmd === 'advance' || cmd === 'step-exit' || cmd === 'retry') {
+  if (cmd === 'advance' || cmd === 'step-exit' || cmd === 'retry' || cmd === 'start') {
     // the dispatcher's lock, as pipeline.mjs takes it: re-exec under flock unless already inside it
     const { pipelineLock } = await pl();
     if (process.env.AXF_PIPELINE_LOCKED !== '1' && spawnSync('flock', ['-V'], { encoding: 'utf8' }).status === 0) {
@@ -1120,6 +1198,10 @@ async function main(argv) {
       process.exitCode = 2;
       return json ? console.log(JSON.stringify({ ok: false, error: e.message })) : console.error(e.message);
     }
+  }
+  if (cmd === 'start') { // start-now@1: one build by hand (pipeline.mjs start is the front door: it keeps the line and the state read)
+    try { if (!rest[0]) throw Object.assign(new Error('start <build> [--by who]'), { code: 2 }); const r = startNow(rest[0], { by: flag('by', process.env.AXF_ACTOR || 'cli') }); return print({ ok: true, ...r }, r.say); }
+    catch (e) { if (!(e instanceof FlowRefused) && e.code !== 2) throw e; process.exitCode = 2; return json ? console.log(JSON.stringify({ ok: false, error: e.message })) : console.error(e.message); }
   }
   if (cmd === 'clashes') { const v = clashesView(); return print(v, v.clashes.map((c) => `${c.id} (${c.label}): ${c.reason}\n  answer: ${c.answer || 'none yet'}${c.auto ? ' (the pipeline, by itself)' : c.answeredBy ? ` (${c.answeredBy})` : ''}${c.canAnswer ? ' · run-all or defer may still be chosen: act <build> run-all|defer' : ''}${c.deferred.length ? `\n  deferred: ${c.deferred.map((d) => `${d.step} waits for ${BC.refName(d.waitsFor)}`).join('; ')}` : ''}${c.fixing.length ? `\n  fixing a conflict with main: ${c.fixing.map((f) => `${f.step} (${f.files.slice(0, 3).join(', ')})`).join('; ')}` : ''}`).join('\n') || 'no build carries a clash'); }
   if (cmd === 'status') { const v = statusView(); return print(v, v.builds.map((b) => `${b.id}: ${b.label}${b.id === v.active ? ' (active)' : ''}\n${b.steps.map((s) => `  ${s.id} ${s.label} ${s.model}${s.triage ? ` [${s.triage.rule}]` : ''}${s.account ? ` · ${s.account}` : ''}${s.slot ? ` · ${s.slot}` : ''}`).join('\n')}`).join('\n') || 'no Pipeline 2.0 builds'); }

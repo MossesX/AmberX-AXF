@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Breaks every build into small steps (10 min or less; checkpoints inside one session, each committed and ticked as it finishes), each pinned to Fable or Opus, and runs the build pipeline (Brett, Nov 8 2026): every build gets an id and a Claude split (Fable only where needed) and sits in Pending; Brett moves it to the Queue; the dispatcher (pipeline.mjs on the VPS, every minute) watches the Claude accounts (which have Fable, parallel per account) and the agent slots and, when a slot is free, starts a headless session for the next Queue build on an account that runs its next phase's model. The only place that browses and manages builds (Brett, Nov 10 2026; the Build manager is retired): tabs Pending, Queue (each build's steps, planned model and account), Active, Incomplete, Complete, Errors, Archive (every completed and archived build), Deleted (soft-deleted builds kept forever, restorable), then Accounts (health every 5 minutes: sign-in, credits, Fable), All builds, Approvals and Rules. When a build's turn comes the dispatcher makes the final account pick, subscriptions first (in Brett's order), then any API account, moving on until one accepts, and records which account took it. Tracker is the one builds store, _claude/builds/store.json, so any session or account continues the build (orchestrator.mjs next | brief | act; pipeline.mjs status | queue | unqueue | hold | release | archive | unarchive | delete | restore | split | tick).",
+  "description": "Breaks every build into small steps (10 min or less; checkpoints inside one session, each committed and ticked as it finishes), each pinned to Fable or Opus, and runs the build pipeline (Brett, Nov 8 2026): every build gets an id and a Claude split (Fable only where needed) and sits in Pending; Brett moves it to the Queue; the dispatcher (pipeline.mjs on the VPS, every minute) watches the Claude accounts (which have Fable, parallel per account) and the agent slots and, when a slot is free, starts a headless session for the next Queue build on an account that runs its next phase's model. The only place that browses and manages builds (Brett, Nov 10 2026; the Build manager is retired): tabs Pending, Queue (each build's steps, planned model and account), Active, Incomplete, Complete, Errors, Archive (every completed and archived build), Deleted (soft-deleted builds kept forever, restorable), then Accounts (health every 5 minutes: sign-in, credits, Fable), All builds, Approvals and Rules. When a build's turn comes the dispatcher makes the final account pick, subscriptions first (in Brett's order), then any API account, moving on until one accepts, and records which account took it. Tracker is the one builds store, _claude/builds/store.json, so any session or account continues the build (orchestrator.mjs next | brief | act; pipeline.mjs status | start | queue | unqueue | hold | release | archive | unarchive | delete | restore | split | tick).",
   "targets": [
     "axf-console"
   ],
@@ -1483,6 +1483,46 @@
           ]
         },
         "output": "{ build, status, retries, recoveries: [watchdog-recovery@1] }"
+      },
+      {
+        "id": "pipeline-start",
+        "route": "POST /start",
+        "title": "Start a build now",
+        "description": "Start one or more builds by hand right now, whatever starts builds by themselves is set to: each is launched on a free agent slot and an account that runs its next phase's model. Works for any build with steps left (Pending, Queue, on hold, blocked, failed; Pipeline 2.0 builds too). The model gate, step pins and the slot cap still apply; with no slot or account free the build goes to the front of the line and starts the moment one frees. Say 'start the icon build' or 'start icons and skins now'.",
+        "readOnly": false,
+        "input": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Build ids to start, in order"
+            }
+          },
+          "required": [
+            "ids"
+          ]
+        },
+        "output": "{ results: [{ id, title, state: started | queued | requested | refused | failed, why, say, account?, model?, session? }], started, queued, refused, say }"
+      },
+      {
+        "id": "pipeline-start-status",
+        "route": "GET /start/status",
+        "title": "Start now: state",
+        "description": "A build's last start by hand (state, why, who asked, when, account, session), its place at the front of the line and whether it could be started now; without an id, every recent start by hand and the builds that still wait for a slot. Say 'did the icon build start' or 'what is waiting to start'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Build id (none = every recent start and the line)"
+            }
+          }
+        },
+        "output": "{ id, title, flow, status, label, stepsLeft, canStart, why, position, start: { state, why, say, by, at, updatedAt, account, model, session, steps } | null } or { line: [ids], items: [...] }"
       }
     ]
   },

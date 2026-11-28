@@ -20,6 +20,7 @@
 .axp-plan-studio-2__tree { list-style: none; margin: 0; padding: 0; border-top: var(--axp-ps2-hair); min-width: 0; }
 .axp-plan-studio-2__row { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); min-width: 0; border-bottom: var(--axp-ps2-hair); padding-inline-start: calc(var(--axp-ps2-depth, 0) * var(--fx-dens-gap-2xl)); padding-block: var(--fx-dens-gap-xs); }
 .axp-plan-studio-2__row.is-selected { background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.axp-plan-studio-2__row.is-marked { outline: var(--fx-border-w) solid var(--fx-accent); outline-offset: calc(var(--fx-border-w) * -1); }
 .axp-plan-studio-2__row.is-done .axp-plan-studio-2__text { text-decoration: line-through; color: var(--fx-muted); }
 .axp-plan-studio-2__grip { display: inline-flex; color: var(--fx-muted); cursor: grab; touch-action: none; flex: 0 0 auto; }
 .axp-plan-studio-2__fold { flex: 0 0 auto; }

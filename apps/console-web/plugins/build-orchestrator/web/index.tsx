@@ -16,6 +16,7 @@ import { FILL_ANCHOR, FillSettingsPanel } from './Settings';
 import { SLOTS_ANCHOR } from './SlotsStrip';
 import { stepsAnchor } from './StepDeps';
 import { showAttempts } from './attempts';
+import { BUILD_TARGETS, leadStartNow, registerStartNow, rowCanStart, withStartNow } from './startNow';
 import { BUILD_ACTIONS, type BuildAction } from '@console/axf/core/build-pipeline.mjs';
 import { registerWatchdogActions } from './watchdogActions';
 import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
@@ -42,6 +43,10 @@ const ACTION_ICON: Record<BuildAction, string> = { unqueue: 'arrow-left', hold: 
  * ("build-orchestrator pending", console_show "build:<id>"): a tab by id or label opens; a build opens its tab with its
  * row scrolled into view, expanded and highlighted. open / tab / focus only navigate (effect navigate), so Follow Amber's
  * navigate-only grant may run them.
+ * Start now (Nov 28 2026, start-now@1, startNow.ts): build.start:<id | words>[,…] starts builds by hand whatever the
+ * dispatcher is set to (voice: "start the icon build"), build.start-status[:<build>] reads it back; the row menu's Start
+ * now takes every marked row (Ctrl / Cmd-click marks). POST start / GET start/status, MCP pipeline-start /
+ * pipeline-start-status, `pipeline.mjs start`, `axf builds start`.
  * Build actions (Brett, Nov 10 2026: hold, archive, delete, deleted builds kept forever): build-orchestrator.<unqueue|hold|
  * release|archive|unarchive|delete|restore>:<build>[,<build>…] → POST pipeline/action (the same call as the cards, the
  * bulk toolbar, the MCP command pipeline-build-action and `pipeline.mjs <action> <id…>`).
@@ -228,8 +233,19 @@ export const plugin: AxfWebLibrary = {
       const b = rows.find((x) => x.id === id);
       if (b?.status === 'failed') out.push({ id: 'build-orchestrator.retry', label: `Retry (${label(b)})`, icon: 'refresh', action: `build-orchestrator.retry:${encodeURIComponent(id)}` });
       for (const a of ['hold', 'archive', 'delete'] as BuildAction[]) out.push({ id: `build-orchestrator.${a}`, label: ACTION_LABEL[a], icon: ACTION_ICON[a], action: `build-orchestrator.${a}:${encodeURIComponent(id)}` });
-      return out;
+      // start-now@1: Start now on every build row that has anything left to start (multi-select aware: startNow.ts)
+      return !b || rowCanStart(b) ? withStartNow(id, out) : out;
     });
+    // the default place: Start now leads the row's menu (context-lead@1), on every target that carries a build id
+    rt.contextExtras.set('^:build.start-now', (target, payload) => {
+      if (!payload || !BUILD_TARGETS.includes(target ?? '')) return [];
+      const id = String(payload).replace(/^pending:/, '');
+      const b = rows.find((x) => x.id === id);
+      return !b || rowCanStart(b) ? leadStartNow(id) : [];
+    });
+    // start-now@1 (Nov 28 2026): build.start[:<id | words>,…], build.start-rows, build.start-status, build.start-mark and
+    // their control@1 targets, registered last
+    registerStartNow(rt, { api: pipeApi, loadRows, open: (id) => void open(encodeURIComponent(id)) });
   },
   views: {
     'build-orchestrator': { title: 'Build orchestrator', icon: 'layers', keywords: ['orchestrator', 'builds', 'build manager', 'status', 'pending', 'splitting', 'pulling main', 'assigning models', 'ready', 'sending', 'building', 'build complete', 'merging', 'running ci', 'landed', 'failed', 'attempt', 'timer', 'account', 'slot', 'fable', 'opus', 'steps'], render: () => <OrchestratorPage /> },

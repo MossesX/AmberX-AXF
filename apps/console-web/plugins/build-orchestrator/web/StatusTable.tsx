@@ -24,6 +24,7 @@ import * as T from './status-table-core.mjs';
 import { StepDeps } from './StepDeps';
 import type { StepRow, TableRow } from './status-table-core.mjs';
 import { buildRowSelector, focusBuild, settleFocus, useFocusedBuild } from './focus';
+import { toggleMarked, useMarked } from './startNow';
 import { liveOpen, onBuildsUpdated } from './live';
 import { mergeTogether, mergeTogetherLine } from './mergeTogether';
 import { waitingToMerge, type PipelineView } from './pipeline-view-core.mjs';
@@ -206,6 +207,8 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
   useEffect(() => { consoleApi.writeLocal(`${storeKey}-hidden`, hidden); }, [hidden]);
   const [open, setOpen] = useState<string[]>([]);
   const [picked, setPicked] = useState('');
+  // start-now@1: rows marked with Ctrl / Cmd-click; one Start now (the row menu) takes them all
+  const marked = useMarked();
   const focusId = useFocusedBuild();
   const listed = !!focusId && shown.some((r) => r.id === focusId);
   useEffect(() => {
@@ -283,7 +286,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
       </div>
       {!queue && <PageToolbar view="build-orchestrator" slot="pipeline" label="Builds: actions on the picked build" />}
       {error && <div className="pl-note is-warn" role="status"><Icon name="alert" size={14} />{error}</div>}
-      <p className="st-live fx-small fx-muted" aria-live="polite"><span className="st-live__dot" aria-hidden="true" />{rows == null ? 'Loading the builds…' : `Live from the builds store${rev != null ? ` · rev ${rev}` : ''} · ${shown.length} of ${all.length}${queue ? ' · read-only' : ''}`}</p>
+      <p className="st-live fx-small fx-muted" aria-live="polite"><span className="st-live__dot" aria-hidden="true" />{rows == null ? 'Loading the builds…' : `Live from the builds store${rev != null ? ` · rev ${rev}` : ''} · ${shown.length} of ${all.length}${queue ? ' · read-only' : ''}${marked.length && !queue ? ` · ${marked.length} marked for Start now` : ''}`}</p>
       {rows != null && (
         <div className="oc-grid">
           <DataGrid<TableRow> id={queue ? 'orch-merge-queue' : 'orch-status-table'} label={queue ? 'Merge queue' : 'Builds'} groups={groups} columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
@@ -291,7 +294,8 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
             hidden={gridHidden} onToggleColumn={(c, show) => setHidden((h) => toggleIn(h, c, show))} onShowAll={() => setHidden([])}
             sort={sort} onSort={(c) => setSort((s) => nextSort(s, c))}
             expanded={open} onToggleExpand={(id) => setOpen((o) => toggleIn(o, id))}
-            onRowClick={(r) => { setPicked(r.id); setOpen((o) => toggleIn(o, r.id)); }}
+            multi={queue ? undefined : [...marked]}
+            onRowClick={(r, e) => { if (!queue && (e.ctrlKey || e.metaKey)) { toggleMarked(r.id); return; } setPicked(r.id); setOpen((o) => toggleIn(o, r.id)); }}
             rowCtx={(r) => ({ target: 'axf-orchestrator-build', payload: r.id })} rowRef={(r) => ({ kind: 'orchestrator', id: r.id })}
             empty={<div className="fx-empty">{filtered ? 'No builds match these filters.' : queue ? 'Nothing is waiting to merge.' : 'No builds yet. Plan Studio sends them here.'}</div>}
             renderDetail={(r) => <BuildDetail r={r} phone={phone} api={api} canSend={!queue} waiting={waiting} onChanged={() => void reload()} />} key={phone ? 'phone' : 'wide'} />

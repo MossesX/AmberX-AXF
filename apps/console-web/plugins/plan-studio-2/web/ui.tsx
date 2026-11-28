@@ -14,7 +14,7 @@ import { DragLayer, registerZone, startDrag, type DropPos } from '@console/axf/l
 import { EmptyState, LoadingSkeleton } from '@console/emptyState';
 import * as tc from './tree-core.mjs';
 import type { Item, Kind, Link, State } from './tree-core.mjs';
-import { CTX_TARGET, DIALOGS, DND_ZONE, KEYS, LINK_ICON, LINK_LABEL, TOP, VIEW, addItem, deleteItem, download, editItem, exportText, linkAction, linkItem, moveItem, requestFocus, reload, sayCommand, select, sendToEmergency, sendToBuild, setCollapsed, tookFocus, undoDelete, unlinkItem, useLiveProgress, useTree, POLL_SECONDS, type BuildPreview, type OpResult } from './api';
+import { CTX_TARGET, DIALOGS, DND_ZONE, KEYS, LINK_ICON, LINK_LABEL, TOP, VIEW, addItem, deleteItem, download, editItem, exportText, linkAction, linkItem, moveItem, requestFocus, reload, sayCommand, select, sendToEmergency, sendToBuild, setCollapsed, toggleMark, tookFocus, undoDelete, unlinkItem, useLiveProgress, useTree, POLL_SECONDS, type BuildPreview, type OpResult } from './api';
 import * as live from './live-core.mjs';
 import type { LiveState, Look } from './live-core.mjs';
 import { LiveBadge, LiveMark, LockMark, OrchBadge, SentEditor, readLooks, readOrchMark, type OrchMark } from './live';
@@ -35,7 +35,7 @@ const opt = (xs: readonly string[], none: string) => xs.map((x) => ({ value: x, 
 export function PlanStudio2Page() {
   const rt = useRuntime();
   useAxfState();
-  const { state, error, selected, focus, busy, store, onHub } = useTree();
+  const { state, error, selected, marked, focus, busy, store, onHub } = useTree();
   const [q, setQ] = useState('');
   const showDone = flag(rt, KEYS.showDone, true);
   const listRef = useRef<HTMLUListElement>(null);
@@ -105,7 +105,7 @@ export function PlanStudio2Page() {
         <ul className={`${B}__tree`} ref={listRef} role="tree" aria-label="Plan tree">
           {rows.map((r) => (
             <Fragment key={r.item.id}>
-              <Row item={r.item} depth={r.depth} kids={r.kids} path={r.path} state={state} selected={selected === r.item.id} looks={looks} orchMark={orchMark} />
+              <Row item={r.item} depth={r.depth} kids={r.kids} path={r.path} state={state} selected={selected === r.item.id} marked={marked.includes(r.item.id)} looks={looks} orchMark={orchMark} />
               {!q.trim() && isSentPlan(r.item) && <BuildPanel item={r.item} rows={stepRows(r.item.id)} open={!r.item.collapsed} depth={r.depth} selected={selected} looks={looks} />}
             </Fragment>
           ))}
@@ -145,10 +145,11 @@ export function PlanStudio2Page() {
 
 /* ---------------------------------------------------------------- rows */
 
-function Row({ item, depth, kids, path, state, selected, looks, orchMark }: { item: Item; depth: number; kids: number; path: string; state: State; selected: boolean; looks: Record<LiveState, Look>; orchMark: OrchMark }) {
+function Row({ item, depth, kids, path, state, selected, marked = false, looks, orchMark }: { item: Item; depth: number; kids: number; path: string; state: State; selected: boolean; marked?: boolean; looks: Record<LiveState, Look>; orchMark: OrchMark }) {
   const rt = useRuntime();
   const prog = kids ? tc.progress(state, item.id) : null;
-  const open = () => select(item.id);
+  // Ctrl / Cmd-click marks the row for one Start now (start-now@1); a plain click selects it
+  const open = (e?: { ctrlKey?: boolean; metaKey?: boolean }) => { if (e?.ctrlKey || e?.metaKey) toggleMark(item.id); else select(item.id); };
   const ctx = (e: { clientX: number; clientY: number; currentTarget: Element }) => { const r = e.currentTarget.getBoundingClientRect(); rt.openContext(e.clientX || r.left, e.clientY || r.bottom, CTX_TARGET, item.id); };
   const done = tc.CHECKABLE.has(item.kind) && item.done;
   // a sent row: its state and its look (the server's state, the look picked in settings); a locked row has no grip, no add and no edit
@@ -156,7 +157,7 @@ function Row({ item, depth, kids, path, state, selected, looks, orchMark }: { it
   const look = lv ? looks[lv.state as LiveState] : null;
   const orch = item.origin === live.ORIGIN;
   const locked = !!item.locked;
-  const cls = [`${B}__row`, selected && 'is-selected', done && !look && 'is-done', locked && 'is-locked', orch && 'is-orch', orch && orchMark !== 'badge' && 'is-orch-tint', look && `is-live ${live.lookClasses(look)}`].filter(Boolean).join(' ');
+  const cls = [`${B}__row`, selected && 'is-selected', marked && 'is-marked', done && !look && 'is-done', locked && 'is-locked', orch && 'is-orch', orch && orchMark !== 'badge' && 'is-orch-tint', look && `is-live ${live.lookClasses(look)}`].filter(Boolean).join(' ');
   return (
     <li className={cls} data-ps2-state={lv?.state} style={{ ['--axp-ps2-depth' as string]: depth }} role="treeitem" aria-selected={selected} aria-expanded={kids ? !item.collapsed : undefined}
       data-fx-ctx-target={CTX_TARGET} data-fx-ctx-payload={item.id} data-axf-drop={DND_ZONE} data-axf-drop-id={item.id}>

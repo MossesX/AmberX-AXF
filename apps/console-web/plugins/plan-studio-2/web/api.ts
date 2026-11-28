@@ -35,8 +35,8 @@ interface StateWire { ok: boolean; error?: string; rev: number; items: Item[]; t
 
 /* ---------------------------------------------------------------- the store */
 
-interface Store { state: State | null; error: string; selected: string | null; focus: string | null; store: string; onHub: boolean; busy: boolean; watch: boolean; sent: number }
-let store: Store = { state: null, error: '', selected: null, focus: null, store: '', onHub: false, busy: false, watch: false, sent: 0 };
+interface Store { state: State | null; error: string; selected: string | null; marked: readonly string[]; focus: string | null; store: string; onHub: boolean; busy: boolean; watch: boolean; sent: number }
+let store: Store = { state: null, error: '', selected: null, marked: [], focus: null, store: '', onHub: false, busy: false, watch: false, sent: 0 };
 let wire = '';
 let loading: Promise<void> | null = null;
 const subs = new Set<() => void>();
@@ -80,13 +80,19 @@ export function useLiveProgress(seconds: number): void {
 export const treeState = () => store.state;
 export const selectedId = () => store.selected;
 export const select = (id: string | null) => set({ selected: id });
+/** Rows marked with Ctrl / Cmd-click: one Start now takes the builds of them all (start-now@1). */
+export const markedIds = () => store.marked;
+export const toggleMark = (id: string) => set({ marked: store.marked.includes(id) ? store.marked.filter((x) => x !== id) : [...store.marked, id] });
+export const clearMarks = () => { if (store.marked.length) set({ marked: [] }); };
+/** One tap on a row: every marked row when the tapped one is among them, else the tapped one alone. */
+export const tapTargets = (id: string) => (store.marked.length > 1 && store.marked.includes(id) ? [...store.marked] : [id]);
 /** A deep link (`plan-studio-2.focus:<id or words>`): the page selects it, opens its ancestors and scrolls to it. */
 export const requestFocus = (ref: string) => set({ focus: ref });
 export const tookFocus = () => set({ focus: null });
 
 /* ---------------------------------------------------------------- writes */
 
-type Op = 'add' | 'rename' | 'edit' | 'move' | 'nudge' | 'indent' | 'outdent' | 'duplicate' | 'undo' | 'link' | 'unlink' | 'collapse' | 'import' | 'build' | 'emergency' | 'say' | 'orchestrate' | 'restore-steps';
+type Op = 'add' | 'rename' | 'edit' | 'move' | 'nudge' | 'indent' | 'outdent' | 'duplicate' | 'undo' | 'link' | 'unlink' | 'collapse' | 'import' | 'build' | 'emergency' | 'say' | 'orchestrate' | 'restore-steps' | 'start-now';
 async function post(op: Op, body: Record<string, unknown>, { quiet = false } = {}): Promise<OpResult> {
   set({ busy: true });
   try {
@@ -113,6 +119,8 @@ export const sendToEmergency = (id: string, o: { buildId?: string; said?: string
 export const sayCommand = (text: string) => post('say', { text });
 /** One orchestrator action on a sent plan or step: the tap goes to the server, which asks the orchestrator. */
 export const orchestrate = (id: string, action: OrchAction) => post('orchestrate', { id, action });
+/** Start now (start-now@1): the builds of these rows are started by hand through the orchestrator (the server looks them up). */
+export const startNow = (ids: string[]) => post('start-now', { ids });
 export async function historyOf(id: string): Promise<HistoryRow[]> {
   const r = await api.call<{ ok: boolean; history?: HistoryRow[]; error?: string }>(`history/${encodeURIComponent(id)}`);
   if (!r.ok) throw new Error(r.error || 'no history');

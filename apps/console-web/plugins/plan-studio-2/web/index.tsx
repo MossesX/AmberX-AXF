@@ -5,6 +5,7 @@
  * `plan-studio-2.focus:<id or words>` (console_show / console_open plan-studio-2 with input.focus).
  * A sent plan and the steps the orchestrator filed for it carry the orchestrator's actions (Orchestrator ▸ in the
  * menu): each is one tap sent to the server (`plan-studio-2.orch:<action>`), which asks the orchestrator.
+ * Start now (`plan-studio-2.start-now[:<item>]`): the row's build is started by hand, every marked row when it is one of them.
  */
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
@@ -14,9 +15,10 @@ import { BuildDialog, ItemDialog, LinkDialog, MoveDialog, PlanStudio2Page } from
 import { HistoryDialog, ORCH_MARKS, StateLooksPanel, openInOrchestrator, runOrchAction, sentOf } from './live';
 import * as live from './live-core.mjs';
 import type { OrchAction } from './live-core.mjs';
-import { CTX_TARGET, DIALOGS, FOLDER, setCollapsed, ID, KEYS, POLL_SECONDS, VIEW, deleteItem, download, duplicateItem, editItem, exportText, indentItem, nudgeItem, outdentItem, reload, requestFocus, select, selectedId, treeState, undoDelete } from './api';
+import { CTX_TARGET, DIALOGS, FOLDER, setCollapsed, ID, KEYS, POLL_SECONDS, VIEW, clearMarks, markedIds, startNow, tapTargets, toggleMark, deleteItem, download, duplicateItem, editItem, exportText, indentItem, nudgeItem, outdentItem, reload, requestFocus, select, selectedId, treeState, undoDelete } from './api';
 import * as tc from './tree-core.mjs';
 import * as lc from './layout-core.mjs';
+import * as consoleApi from '@console/api';
 import { readDock, setLayout, showSection, writeDock } from './layout';
 import './plan-studio-2.css';
 
@@ -66,6 +68,26 @@ export const plugin: AxfWebLibrary = {
       const id = need(rest, ctx); if (id) runOrchAction(rt, id, action as OrchAction);
     }, { label: 'Orchestrator action on a sent plan or step (queue, hold, release, retry, rebuild, run-ci, land, cancel)', params: true });
     rt.actions.register('plan-studio-2.orch-open', (args, ctx) => { const id = need(args, ctx); const s = treeState(); const it = id && s ? tc.byId(s, id) : null; if (it && s) openInOrchestrator(rt, sentOf(s, it)?.build ?? ''); }, { label: 'Open the sent plan in the build orchestrator', searchable: false });
+    // Start now (start-now@1, Nov 28 2026): the build of a sent row is started by hand through the orchestrator (the
+    // server looks the builds up and asks axf.build-dispatch@1), whatever starts builds by themselves is set to. One tap
+    // takes every marked row when the tapped one is among them (Ctrl / Cmd-click marks; plan-studio-2.mark toggles).
+    const sentBuild = (id: string): string => { const s = treeState(); const it = s ? tc.byId(s, id) : null; return it && s ? sentOf(s, it)?.build ?? '' : ''; };
+    const startLabel = (id: string) => { const n = tapTargets(id).length; return n > 1 ? `Start ${n} builds now` : 'Start now'; };
+    const startItems = (id: string) => [
+      { id: 'build-start-now', label: startLabel(id), icon: 'play', action: `plan-studio-2.start-now:${encodeURIComponent(id)}` },
+      { id: 'build-start-mark', label: markedIds().includes(id) ? 'Unmark' : markedIds().length ? `Mark to start together (${markedIds().length} marked)` : 'Mark to start together', icon: markedIds().includes(id) ? 'x' : 'check', action: `plan-studio-2.mark:${encodeURIComponent(id)}` },
+    ];
+    /** Where Start now sits in a row's menu: the console-wide preference the build screens share (first, group, last). */
+    const place = (): string => { const v = consoleApi.readLocal<string>('start-now-menu', 'first'); return v === 'group' || v === 'last' ? v : 'first'; };
+    rt.actions.register('plan-studio-2.start-now', (args, ctx) => {
+      const id = need(args, ctx); if (!id) return;
+      const ids = tapTargets(id);
+      void startNow(ids).then((r) => { clearMarks(); rt.toast(r.say ?? 'Done.', (r as { started?: string[] }).started?.length ? 'success' : 'info', T); }, (e: Error) => rt.toast(e.message, 'warning', T));
+    }, { label: 'Start now: start the build of a sent plan or step by hand (every marked row when it is one of them)', params: true });
+    rt.actions.register('plan-studio-2.mark', (args, ctx) => { const id = need(args, ctx); if (id) toggleMark(id); }, { label: 'Mark or unmark a row for one Start now', params: true, searchable: false });
+    // first (default): it leads the menu of every row that was sent to build; last: below the row's own items
+    rt.contextExtras.set('^:plan-studio-2.start-now', (target, payload) => (target === CTX_TARGET && payload && place() === 'first' && sentBuild(payload) ? startItems(payload) : []));
+    rt.contextExtras.set(CTX_TARGET, (_t, payload) => (payload && place() === 'last' && sentBuild(payload) ? startItems(payload) : []));
     rt.actions.register('plan-studio-2.history', (args, ctx) => { const id = need(args, ctx); if (id) rt.openDialog(DIALOGS.history, { id }); }, { label: 'Planning steps a send replaced (history)', searchable: false });
     rt.actions.register('plan-studio-2.delete', (args, ctx) => { const id = need(args, ctx); if (id) void say(deleteItem(id), 'info'); }, { label: 'Delete the item (undo brings it back)', searchable: false });
     rt.actions.register('plan-studio-2.undo', () => void say(undoDelete()), { label: 'Undo the last delete in Plan Studio 2.0' });
@@ -110,6 +132,7 @@ export const plugin: AxfWebLibrary = {
         { id: 'plan-studio-2.export', label: 'Export as Markdown', icon: 'download', action: 'plan-studio-2.export' },
         { id: 'plan-studio-2.orch', label: 'Orchestrator', icon: 'layers', items: [
           { id: 'plan-studio-2.build', label: 'Send to build orchestrator…', icon: 'rocket', action: 'plan-studio-2.build' },
+          { id: 'plan-studio-2.orch.start-now', label: 'Start now', icon: 'play', action: 'plan-studio-2.start-now' },
           { id: 'plan-studio-2.orch.queue', label: 'Queue', icon: 'list', action: 'plan-studio-2.orch:queue' },
           { id: 'plan-studio-2.orch.hold', label: 'Hold', icon: 'pause', action: 'plan-studio-2.orch:hold' },
           { id: 'plan-studio-2.orch.release', label: 'Release', icon: 'play', action: 'plan-studio-2.orch:release' },

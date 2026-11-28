@@ -12,6 +12,11 @@
  *                                     stuck; Retry by hand (the ladder starts over; a strategy runs at once)
  *   … queue <id> [--by who]        Pending → Queue (Brett's move; the console calls it with his name)
  *   … unqueue <id…>                Queue → Pending
+ *   … start <id…> [--by who]       Start now (start-now@1): launch the named builds by hand at once, whatever starts
+ *                                  builds by themselves is set to; any build kind with steps left. No slot or account
+ *                                  free = front of the line, started the moment one frees
+ *   … start status [id] [--json]   the state read: a build's last start by hand and whether it could be started now
+ *   … start --pending              try the builds that still wait for their start by hand (the tick and every exit do)
  *   … hold <id…> [--why w] | release <id…>   On hold: stays in the Queue, the dispatcher skips it until released
  *   … archive <id…> | unarchive <id…>        the Archive (finished and retired builds; complete ones show there by themselves)
  *   … delete <id…> [--why w] | restore <id…> soft delete: kept in the store forever, Deleted tab, restorable
@@ -83,7 +88,8 @@
  * Environment for tests: AXF_PIPELINE_LAUNCHER (instead of deploy/claude-headless.sh), AXF_PIPELINE_SPLITTER (a command that
  * reads the prompt on stdin and prints Claude's answer), AXF_PIPELINE_WORKTREES (root of build worktrees, default
  * /root/axf-builds), AXF_PIPELINE_WORKTREE_MODE=mkdir (no git), AXF_PIPELINE_REPO (the repo step worktrees hang off), AXF_PIPELINE_CONSOLE=off | <container> (alerts),
- * AXF_PIPELINE_SETTINGS (a JSON patch over settings.json). Exit 0 ok, 2 usage / refused.
+ * AXF_PIPELINE_SETTINGS (a JSON patch over settings.json), AXF_START_NOW_ACCOUNTS (JSON account views a start by hand picks
+ * from instead of the logins), AXF_START_NOW_HERE (launch from this process even without the logins). Exit 0 ok, 2 usage / refused.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -103,7 +109,7 @@ import { isBuildId, namesOf, planAliases, uniqueBuildId } from '../../../../fram
 import { effectivePriority, priorityLabel } from '../../../../framework/core/build-priority.mjs';
 import { MODEL_IDS, modelKey } from '../../../../framework/core/model-policy.mjs';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
-import { loadStore, migrateStepDepsNow, withStore } from '../../../../framework/cli/builds-store.mjs';
+import { FlowRefused, loadStore, migrateStepDepsNow, withStore } from '../../../../framework/cli/builds-store.mjs';
 import { activeProfile } from '../../../../framework/cli/persist.mjs';
 import { activeProject, readProjects } from '../../../../framework/cli/projects.mjs';
 import { loadUpgradePolicy, settingsFile as claudeSettingsFile } from '../../../../framework/cli/upgrade-policy.mjs';
@@ -139,7 +145,7 @@ export function pipeDir(env = process.env) {
   const hub = join(env.AXHUB_PROJECTS_DIR || '/projects', 'amberx-axf', '_data');
   return existsSync(hub) ? join(hub, 'pipeline') : join(homedir(), '.axf', 'pipeline');
 }
-const files = () => { const d = pipeDir(); return { dir: d, settings: join(d, 'settings.json'), accounts: join(d, 'accounts.json'), state: join(d, 'state.json'), log: join(d, 'log.jsonl'), host: join(d, 'accounts-host.json'), checkRequest: join(d, 'selfcheck-request.json'), health: join(d, 'health.json'), healthLock: join(d, 'health.lock'), healthRequest: join(d, 'health-request.json'), authWaits: join(d, 'auth-waits.json'), fillRequest: join(d, 'fill-request.json') }; };
+const files = () => { const d = pipeDir(); return { dir: d, settings: join(d, 'settings.json'), accounts: join(d, 'accounts.json'), state: join(d, 'state.json'), log: join(d, 'log.jsonl'), host: join(d, 'accounts-host.json'), checkRequest: join(d, 'selfcheck-request.json'), health: join(d, 'health.json'), healthLock: join(d, 'health.lock'), healthRequest: join(d, 'health-request.json'), authWaits: join(d, 'auth-waits.json'), fillRequest: join(d, 'fill-request.json'), startNow: join(d, 'start-now.json') }; };
 
 /** The Claude settings document's values (owner-only ones included), {} when unreadable. */
 export function claudeSettings(env = process.env) { return readJson(claudeSettingsFile(env))?.values ?? {}; }
@@ -1684,6 +1690,8 @@ export function onExit(id, { session = '', exit = 0, kind = '', phase = '', step
   if (b.flow === P2.FLOW) {
     const ended = step ? P2F.stepExit(id, step, { exit, hit, account, session, env }) : { ok: false, why: 'no --step: a Pipeline 2.0 build runs by step' };
     let t = null;
+    // start-now@1: the slot this exit freed goes first to a build started by hand that waits for one
+    if (runTick) { try { startPending({ env }); } catch (e) { logLine({ event: 'start-pending-failed', error: str(e.message, 300) }); } }
     if (runTick) { try { const r = P2F.advance({ env }); t = { launched: r.launched, waits: r.waits.filter((w) => w.id === id) }; } catch (e) { t = { error: str(e.message, 300) }; } }
     return { ok: true, id, ended: null, step: ended, tick: null, p2: t, why: ended.why || `${id}/${step}: ${ended.status}` };
   }
@@ -1692,6 +1700,9 @@ export function onExit(id, { session = '', exit = 0, kind = '', phase = '', step
   if (!open || (session && p.session !== session)) return { ok: true, id, ended: null, tick: null, why: 'this run was already ended (or another session holds the build)' };
   const ended = endRun(b, { exit: Number.isInteger(exit) ? exit : Number(exit) || 0, kind, phase, settings: loadSettings(env), env });
   let t = null;
+  // start-now@1: the slot this exit freed goes first to a build started by hand that waits for one (the tick below does
+  // it too; with no tick to run it is done here)
+  if (runTick && ended.status !== 'queued') { try { startPending({ env }); } catch (e) { logLine({ event: 'start-pending-failed', error: str(e.message, 300) }); } }
   if (runTick && ended.status === 'queued') {
     try { const r = tick({ env }); t = { at: r.at, launched: r.launched.map((l) => ({ id: l.id, account: l.account, model: l.model, phase: l.phase || '' })), waits: r.plan.waits.filter((w) => w.id === id) }; }
     catch (e) { logLine({ event: 'exit-tick-failed', build: id, error: str(e.message, 300) }); t = { error: str(e.message, 300) }; }
@@ -1841,6 +1852,184 @@ export function selfCheck({ reason = 'on demand', by = 'pipeline', env = process
   return result;
 }
 
+// ------------------------------------------------------------------ Start now: one build started by hand (start-now@1)
+
+export const SCHEMA_START = 'start-now@1';
+/** A finished answer (started, refused, failed) is kept this long for the state read, then dropped. */
+const START_KEEP_MS = 24 * 3600e3;
+const START_WAITING = ['requested', 'queued'];
+/** Every start-now record by build id: { id, state, why, say, by, at, updatedAt, account, model, session, steps }. */
+export function loadStartNow() { const j = readJson(files().startNow, {}); return j && j.items && typeof j.items === 'object' && !Array.isArray(j.items) ? j.items : {}; }
+function saveStartNow(items, now = Date.now()) {
+  const keep = Object.fromEntries(Object.entries(items).filter(([, x]) => START_WAITING.includes(x.state) || now - Date.parse(x.updatedAt || x.at || 0) < START_KEEP_MS));
+  writeJson(files().startNow, { $axf: SCHEMA_START, at: nowIso(), items: keep });
+}
+/** The builds started by hand that still wait (a slot, an account, the active place, the host), in the order asked: the front of the line. */
+export function startNowIds() { return Object.values(loadStartNow()).filter((x) => START_WAITING.includes(x.state)).sort((a, b) => str(a.at).localeCompare(str(b.at))).map((x) => x.id); }
+function recordStart(id, patch) {
+  const items = loadStartNow(); const now = nowIso();
+  const cur = items[id];
+  // a new request starts a new record; a wait that carries on keeps the moment it was asked (its place at the front)
+  const keepAt = cur && START_WAITING.includes(cur.state) ? cur.at : now;
+  items[id] = { id, by: '', why: '', say: '', account: '', model: '', session: '', steps: [], ...(cur && START_WAITING.includes(cur.state) ? cur : {}), ...patch, at: keepAt, updatedAt: now };
+  saveStartNow(items);
+  return items[id];
+}
+/** May this process launch sessions (the VPS host: the Claude logins, tmux, the worktrees)? Tests bring their own accounts. */
+const canLaunchHere = (env = process.env) => seesAccounts(env) || !!env.AXF_P2_ACCOUNTS || !!env.AXF_START_NOW_HERE;
+
+/** Statuses of a builds@1 build that have nothing left to start. */
+const START_DONE = ['built', 'landing', 'landed', 'complete', 'archived'];
+
+/** One builds@1 build started by hand: → { state, why, say, account?, model?, session? } (refusals throw code 2). */
+function startLegacy(b, { by, env, accounts, sl, settings, rules, quiet = false }) {
+  const refuse = (msg) => { throw Object.assign(new Error(msg), { code: 2 }); };
+  if (BP.isLive(b)) refuse(`${b.id} is already building${b.pipeline?.session ? ` (${b.pipeline.session}${b.pipeline.account ? ` on ${b.pipeline.account}` : ''})` : ''}`);
+  if (START_DONE.includes(b.status)) refuse(`${b.id} is ${b.status}: nothing left to start`);
+  if (b.hidden) refuse(`${b.id} is hidden: show it first`);
+  if (b.shipped?.id) refuse(`${b.id} already shipped (${b.shipped.id}): not started again`);
+  if (!b.steps?.length) { try { splitBuild(b.id, { by: 'orchestrator' }); } catch (e) { refuse(`${b.id} has no steps and could not be split: ${str(e.message, 200)}`); } b = storeCore.findBuild(loadStore(), b.id); }
+  if (!BP.openSteps(b).length) refuse(`${b.id}: every step is done, nothing left to start`);
+  // the same decision the dispatcher makes for the head of the Queue (the model gate, the route, the slots), asked for
+  // this build alone: whatever its status, hold or launch backoff, and whatever queues and starts builds by themselves
+  const probe = { ...b, status: 'queued', pipeline: { ...(b.pipeline ?? {}), heldAt: '', heldBy: '', heldWhy: '', launchRetry: undefined } };
+  const plan = P.plan({ builds: [probe], accounts, slots: sl, settings, rules });
+  const first = plan.launches[0];
+  const front = (why) => {
+    const waiting = b.status === 'queued' && !b.pipeline?.heldAt;
+    setPipeline(b.id, { queuedAt: b.pipeline?.queuedAt || nowIso(), queuedBy: b.pipeline?.queuedBy || str(by, 80), heldAt: '', heldBy: '', heldWhy: '' },
+      { status: 'queued', note: quiet && waiting ? '' : `Start now (${by}): ${why}. It is at the front of the Queue and starts by itself the moment that clears.`, by, action: 'pipeline:start-now-queued' });
+    return { state: 'queued', why, say: `${b.id} is at the front of the Queue: ${why}.` };
+  };
+  if (!first) {
+    const why = plan.waits[0]?.why || 'nothing could be started';
+    if (/needs Brett's approval/.test(why)) refuse(`${b.id} ${why} (the model gate holds for a start by hand too)`);
+    return front(why);
+  }
+  const options = [first, ...P.routeOptions(b, accounts, first.model, settings).filter((o) => o.account !== first.account).map((o) => ({ ...first, ...o }))].slice(0, MAX_PICK_TRIES);
+  const tried = []; let l = first; let r = null; let lastErr = null;
+  for (const o of options) {
+    l = o;
+    try { r = launch(b, l, { rules, env }); break; }
+    catch (e) { lastErr = e; if (e.code === 'live') break; tried.push(l.account); logLine({ event: 'launch-refused', build: b.id, account: l.account, error: str(e.message, 300), by: 'start-now' }); }
+  }
+  if (!r && lastErr?.code === 'live') refuse(`${b.id} still has a session alive: ${str(lastErr.message, 200)}`);
+  if (!r) {
+    const msg = str(lastErr?.message ?? 'no account accepted the launch', 300);
+    setPipeline(b.id, { note: `launch failed: ${msg}`, tried }, { note: `Start now (${by}): launch failed on ${tried.join(', ') || l.account}: ${msg}`, by, action: 'pipeline:launch-failed' });
+    logLine({ event: 'launch-failed', build: b.id, account: l.account, tried, error: msg, by: 'start-now' });
+    return { state: 'failed', why: `launch failed on ${tried.join(', ') || l.account}: ${msg}`, say: `Couldn't start ${b.id} on ${tried.join(', ') || l.account}: ${msg}` };
+  }
+  const runs = (b.pipeline?.runs ?? 0) + 1; const now = nowIso();
+  const moved = tried.length ? ` after ${tried.join(', ')} refused` : '';
+  setPipeline(b.id, { account: l.account, session: r.session, slot: r.slot, model: l.model, phase: l.phase || '', launchedAt: now, dispatchedAt: now, pickedAt: now, tried, runs, heldAt: '', heldBy: '', heldWhy: '', queuedAt: b.pipeline?.queuedAt || now, queuedBy: b.pipeline?.queuedBy || str(by, 80), note: r.queuedInSlots ? 'in the agent-slots queue (starts when the VPS cap frees)' : r.lookWait ? 'waiting for the predicted look approval in UI Review' : '' },
+    { status: 'running', note: `Start now (${by}): started run ${runs} on ${l.account}${moved}${l.kind === 'api' ? ' (API key)' : ''} (${l.model}${l.phase ? `, ${l.phase}` : ''}): ${r.session || 'queued in agent slots'}.`, by, action: 'pipeline:start-now' });
+  if (!b.branch) withStore((s) => { const rec = storeCore.findBuild(s, b.id); if (rec && !rec.branch) rec.branch = `claude/${b.id}`; return s; }, { by: 'pipeline', action: 'pipeline:branch', note: b.id });
+  logLine({ event: 'launched', build: b.id, account: l.account, kind: l.kind || 'subscription', rule: l.rule || '', model: l.model, session: r.session, by: 'start-now', actor: by });
+  crewSay('dispatcher', 'start', `Started ${b.id} by hand (${by}) on ${l.account}${moved}, ${l.model}${l.phase ? ` ${l.phase}` : ''}${r.queuedInSlots ? ', waiting for a free slot' : ''}.`, { ref: b.id });
+  return { state: 'started', why: '', say: `Started ${b.id} on ${l.account} (${l.model}${l.phase ? `, ${l.phase}` : ''})${r.queuedInSlots ? ': it waits in the agent-slots queue for the VPS cap' : ''}.`, account: l.account, model: l.model, session: r.session || '' };
+}
+
+/**
+ * Start now (start-now@1; Brett, Nov 28 2026: "I need a way to have the dispatcher off and be able to send them through
+ * manually"). The one handler behind `pipeline.mjs start <id…>`, REST POST /start, the plugin command pipeline-start,
+ * `axf builds start`, the voice action build.start and the Start now menu item. Each named build is launched at once on
+ * a free agent slot, on an account that runs its next phase's model, through deploy/claude-headless.sh --account.
+ *
+ * It never reads what starts builds by themselves (the Queue's turn order, builds.launchWithoutAsking,
+ * builds.autoQueuePending, the cron tick): those stay as they are. It works for every build kind with steps left: a
+ * builds@1 build in Pending, in the Queue, on hold, blocked or failed, and a Pipeline 2.0 build (pipeline2.mjs
+ * startNow). What still applies: the model gate (an upgrade waiting for Brett's approval is refused, model-triage gives
+ * Pipeline 2.0 steps their model), step pins, the dispatch gate (never a second session on a build), the budgets and
+ * the slot cap. With no slot or account free the build goes to the front of the line (`queued`, kept in start-now.json)
+ * and startPending() launches it the moment one frees: on every session exit and on every dispatcher round, before
+ * anything else is planned. In a process that cannot launch (the console's container) the ask is filed (`requested`)
+ * and the host takes it the same way.
+ * → { ok, at, results: [{ id, title, state: started | queued | requested | refused | failed, why, say, … }], started, queued, refused, say }
+ */
+export function startNow(ids, { by = process.env.AXF_ACTOR || 'console', env = process.env, accounts = null, sl = null, drain = false } = {}) {
+  const want = [...new Set((Array.isArray(ids) ? ids : [ids]).map((x) => str(x, 120).trim()).filter(Boolean))];
+  if (!want.length) throw Object.assign(new Error('start <id…>: name at least one build'), { code: 2 });
+  loadUpgradePolicy();
+  const results = [];
+  for (const raw of want) {
+    const store = loadStore();
+    const b = storeCore.findBuild(store, raw);
+    const done = (res) => {
+      const id = b?.id ?? raw;
+      const rec = { id, title: str(b?.title, 160), flow: b?.flow === P2.FLOW ? P2.FLOW : 'builds', ...res };
+      // a build that is not in the store leaves no record; a refusal while draining ends the wait
+      if (b) recordStart(b.id, { state: rec.state, why: str(rec.why, 300), say: str(rec.say, 400), by: str(by, 80), account: rec.account || '', model: rec.model || '', session: rec.session || '', steps: (rec.launched ?? []).map((l) => l.step) });
+      if (!drain || rec.state !== 'queued') logLine({ event: 'start-now', build: id, by, state: rec.state, why: str(rec.why, 300) });
+      results.push(rec);
+    };
+    if (!b || b.deleted) { done({ state: 'refused', why: `no build "${raw}"`, say: `No build "${raw}".` }); continue; }
+    if (!canLaunchHere(env)) {
+      // the console's container: the host's dispatcher takes it (startPending); what can be refused now is refused now
+      const dead = b.flow === P2.FLOW ? (b.status === P2.EXIT || b.status === 'landed') : (START_DONE.includes(b.status) || BP.isLive(b));
+      if (dead) done({ state: 'refused', why: `${b.id} is ${b.status}: nothing to start`, say: `${b.id} is ${b.status}: nothing to start.` });
+      else done({ state: 'requested', why: 'filed for the VPS host: it starts the build within a minute', say: `${b.id}: start filed. The VPS host starts it within a minute.` });
+      continue;
+    }
+    try {
+      if (b.flow === P2.FLOW) { const r = P2F.startNow(b.id, { by, env }); done(r); continue; }
+      const settings = loadSettings(env);
+      const acc = accounts ?? (env.AXF_START_NOW_ACCOUNTS ? JSON.parse(env.AXF_START_NOW_ACCOUNTS) : accountsRead(store, settings, env).accounts);
+      done(startLegacy(b, { by, env, accounts: acc, sl: sl ?? slotsNow(), settings, rules: rulesOf(store), quiet: drain }));
+    } catch (e) {
+      if (e.code !== 2 && !(e instanceof FlowRefused)) { logLine({ event: 'start-now-failed', build: b.id, error: str(e.message, 300) }); done({ state: 'failed', why: str(e.message, 300), say: `Couldn't start ${b.id}: ${str(e.message, 200)}` }); continue; }
+      done({ state: 'refused', why: str(e.message, 300), say: str(e.message, 300) });
+    }
+  }
+  const of = (st) => results.filter((r) => r.state === st).map((r) => r.id);
+  return { ok: true, $axf: SCHEMA_START, at: nowIso(), by: str(by, 80), results, started: of('started'), queued: [...of('queued'), ...of('requested')], refused: [...of('refused'), ...of('failed')], say: results.map((r) => r.say).join(' ') };
+}
+
+/**
+ * The builds started by hand that still wait, tried again in the order asked (the front of the line). Runs on the host
+ * on every session exit and at the start of every dispatcher round; `pipeline.mjs start --pending` runs it alone.
+ * → the startNow() answer, or null when nothing waits or this process cannot launch.
+ */
+export function startPending({ env = process.env } = {}) {
+  if (!canLaunchHere(env)) return null;
+  const items = loadStartNow();
+  const ids = startNowIds();
+  if (!ids.length) return null;
+  const out = { ok: true, results: [], started: [], queued: [], refused: [] };
+  for (const id of ids) {
+    try { const r = startNow([id], { by: items[id]?.by || 'console', env, drain: true }); out.results.push(...r.results); out.started.push(...r.started); out.queued.push(...r.queued); out.refused.push(...r.refused); }
+    catch (e) { logLine({ event: 'start-pending-failed', build: id, error: str(e.message, 300) }); }
+  }
+  return out;
+}
+
+/**
+ * The state read of Start now (REST GET /start/status, pipeline-start-status, `pipeline.mjs start status [id]`, voice):
+ * with `id`, that build's last start by hand and whether it could be started now (`canStart`, `why`); without, every
+ * record and the line of builds that still wait. Read-only.
+ */
+export function startStatus(id = '') {
+  const items = loadStartNow(); const line = startNowIds();
+  const view = (b, rec) => {
+    const p2 = b.flow === P2.FLOW;
+    const left = p2 ? P2.liveSteps(b).filter((s) => !['completed', 'in-pr'].includes(s.status) && !s.done).length : BP.openSteps(b).length;
+    let why = '';
+    if (b.deleted) why = 'deleted';
+    else if (p2 ? (b.status === P2.EXIT || b.status === 'landed' || P2.isHand(b)) : START_DONE.includes(b.status)) why = `${b.status}: nothing left to start`;
+    else if (!p2 && BP.isLive(b)) why = `already building${b.pipeline?.session ? ` (${b.pipeline.session})` : ''}`;
+    else if (p2 && b.steps.length && !left) why = 'every step is built';
+    else if (!p2 && b.steps.length && !left) why = 'every step is done';
+    return { id: b.id, title: str(b.title, 160), flow: p2 ? P2.FLOW : 'builds', status: b.status, label: p2 ? P2.labelOf(b.status, b.attempt) : (BP.TAB_LABEL[BP.tabOf(b)] || b.status), stepsLeft: left, canStart: !why, why, position: line.indexOf(b.id) + 1, start: rec ?? null };
+  };
+  const store = loadStore();
+  if (id) {
+    const b = storeCore.findBuild(store, id);
+    if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 2 });
+    return { ok: true, $axf: SCHEMA_START, at: nowIso(), ...view(b, items[b.id]) };
+  }
+  return { ok: true, $axf: SCHEMA_START, at: nowIso(), line, items: Object.values(items).sort((a, b) => str(b.updatedAt).localeCompare(str(a.updatedAt))).map((rec) => { const b = storeCore.findBuild(store, rec.id); return b ? view(b, rec) : { id: rec.id, canStart: false, why: 'no such build', start: rec }; }) };
+}
+
 // ------------------------------------------------------------------ the tick
 
 export function tick({ env = process.env } = {}) {
@@ -1865,12 +2054,17 @@ export function tick({ env = process.env } = {}) {
   let store = loadStore(); const settings = loadSettings(); const rules = rulesOf(store);
   // the step-dependency migration (BUILD-PARALLEL §1): once, journalled; older builds keep no dependsOn
   if (!store.meta?.versions?.stepDeps) { try { migrateStepDepsNow('dispatcher'); store = loadStore(); } catch (e) { logLine({ event: 'migrate-step-deps-failed', error: str(e.message, 300) }); } }
-  const read = accountsRead(store, settings, env); const accounts = read.accounts; const sl = slotsNow();
+  const read = accountsRead(store, settings, env); let accounts = read.accounts; let sl = slotsNow();
   // the console (in its container) can't see the logins: it reads what the host saw here
   if (read.source === 'host') { try { writeHostAccounts(read.rows, read.at || nowIso()); } catch (e) { logLine({ event: 'snapshot-failed', error: str(e.message, 300) }); } }
   // done-means-merged@1: every fixing build gets the ladder's next strategy (a relaunch, a wait, or escalation)
   let retries = [];
   try { retries = retryFixing({ env, accounts, settings, rules, alert }); } catch (e) { logLine({ event: 'retry-failed', error: str(e.message, 300) }); }
+  // start-now@1: builds Brett started by hand that still wait go first, before anything is planned (whatever starts
+  // builds by themselves is set to); the plan below then sees the slots and accounts they took
+  let startedByHand = null;
+  try { startedByHand = startPending({ env }); } catch (e) { logLine({ event: 'start-pending-failed', error: str(e.message, 300) }); }
+  if (startedByHand?.started.length) { store = loadStore(); sl = slotsNow(); accounts = accountsRead(store, settings, env).accounts; }
   // pipeline-2@1: the Pipeline 2.0 flow (split, one active build, main into each step, models, steps to free slots)
   let p2 = null;
   try { p2 = P2F.advance({ env }); } catch (e) { logLine({ event: 'p2-advance-failed', error: str(e.message, 300) }); p2 = { error: str(e.message, 300) }; }
@@ -1974,7 +2168,7 @@ export function tick({ env = process.env } = {}) {
   for (const fn of TICK_HOOKS) {
     try { fn({ state: next, plan, launched, ended, failed, env }); } catch (e) { logLine({ event: 'hook-failed', error: str(e.message, 300) }); }
   }
-  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, plan, fill, idle, alertsSent: sent, selfCheck: check, health, verify, p2 };
+  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, plan, fill, idle, alertsSent: sent, selfCheck: check, health, verify, p2, startNow: startedByHand };
 }
 
 const MAX_PICK_TRIES = 4;
@@ -2163,7 +2357,7 @@ export function health({ env = process.env, by = 'dispatcher' } = {}) {
 // ------------------------------------------------------------------ CLI
 
 // pipeline2.mjs uses these (bound here: it is imported by this file, so it can't import them at load time)
-P2F.bindPipeline({ pipeDir, slotsNow, accountsRead, loadSettings, ensureWorktree, pipelineLock, seesAccounts, askSplitter });
+P2F.bindPipeline({ pipeDir, slotsNow, accountsRead, loadSettings, ensureWorktree, pipelineLock, seesAccounts, askSplitter, startNowIds });
 
 async function main(argv) {
   const json = argv.includes('--json'); const args = argv.filter((a) => a !== '--json' && a !== '--expect-fail');
@@ -2283,6 +2477,25 @@ async function main(argv) {
   if (cmd === 'retry-all') { const done = escalated().map((x) => retryBuild(x.id, { by, why: flag('why') || 'Retry from the systems check' })); return out({ ok: true, retried: done }, done.map((x) => `${x.id}: ${x.status}`).join('\n') || 'nothing escalated'); }
   if (cmd === 'show') { const b = storeCore.findBuild(loadStore(), rest[0]); if (!b) throw Object.assign(new Error(`no build "${rest[0]}"`), { code: 2 }); const r = row(b); return out({ ok: true, build: r }, `${r.id} ${r.status} ${r.steps.done}/${r.steps.total}${r.pipeline?.account ? ` on ${r.pipeline.account}` : ''}`); }
   if (cmd === 'route') { const b = setRoute(rest[0], rest[1], { by }); return out({ ok: true, id: b.id, route: b.pipeline?.route || 'auto' }, `${b.id}: route ${b.pipeline?.route || 'auto'}`); }
+  if (cmd === 'start') { // start-now@1: start <id…> | start status [id] | start --pending
+    if (rest[0] === 'status') {
+      const v = startStatus(rest[1] && !rest[1].startsWith('--') ? rest[1] : '');
+      const line = (x) => `${x.id}: ${x.label ?? ''}${x.start ? ` · ${x.start.state}${x.start.why ? ` (${x.start.why})` : ''} · asked ${x.start.at} by ${x.start.by || '?'}` : ' · never started by hand'}${x.position ? ` · place ${x.position} at the front` : ''} · ${x.canStart ? 'can be started now' : `cannot be started: ${x.why}`}`;
+      return out(v, v.items ? (v.items.map(line).join('\n') || 'no build was started by hand lately') : line(v));
+    }
+    const ids = rest.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--by', '--wait'].includes(rest[i - 1])));
+    if (!has('pending') && !ids.length) throw Object.assign(new Error('start <id…> [--by who] | start status [id] | start --pending'), { code: 2 });
+    // launches run under the dispatcher's lock (never beside a tick): re-exec under flock unless already inside it
+    const lockFile = pipelineLock();
+    if (canLaunchHere() && process.env.AXF_PIPELINE_LOCKED !== '1' && spawnSync('flock', ['-V'], { encoding: 'utf8' }).status === 0) {
+      try { mkdirSync(dirname(lockFile), { recursive: true }); } catch { /* flock reports it */ }
+      const r = spawnSync('flock', ['-w', flag('wait', '300'), lockFile, process.execPath, fileURLToPath(import.meta.url), ...argv], { stdio: 'inherit', env: { ...process.env, AXF_PIPELINE_LOCKED: '1' } });
+      process.exitCode = r.status ?? 1; return undefined;
+    }
+    const r = has('pending') ? (startPending() ?? { ok: true, results: [], started: [], queued: [], refused: [] }) : startNow(ids, { by });
+    if (r.results.length && r.results.every((x) => x.state === 'refused' || x.state === 'failed')) process.exitCode = 2;
+    return out(r.results.length && r.results.every((x) => x.state === 'refused' || x.state === 'failed') ? { ...r, ok: false, error: r.results.map((x) => x.why).join('; ') } : r, r.results.map((x) => `${x.state.padEnd(9)} ${x.say}`).join('\n') || 'no build started by hand is waiting');
+  }
   if (cmd === 'intake') { const r = intake(); return out({ ok: true, ...r }, [`split: ${r.split.map((x) => `${x.id} (${x.provider}, ${x.steps})`).join(', ') || 'nothing'}`, `queued: ${r.queued.join(', ') || 'nothing'}`, ...r.skipped.map((x) => `skipped ${x.id}: ${x.error}`)].join('\n')); }
   if (cmd === 'requeue-stuck') {
     const r = requeueStuck({ apply: has('apply'), by });

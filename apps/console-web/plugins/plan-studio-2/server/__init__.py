@@ -267,6 +267,44 @@ async def orchestrate(request: Request) -> dict[str, Any]:
             "label": res.get("label"), "held": res.get("held"), "say": res.get("say") or "Done."}
 
 
+START_MAX = 20
+
+
+@router.post("/start-now")
+async def start_now(request: Request) -> dict[str, Any]:
+    """Start now (start-now@1): {ids: [tree row, …]} (or {id}). Each row is a sent plan, anything inside it, or a step
+    the orchestrator filed; the build each belongs to is looked up here and the builds are handed to the orchestrator's
+    Start now (axf.build-dispatch@1 start), which launches each by hand on a free slot whatever starts builds by
+    themselves is set to, or puts it at the front of the line. Rows that were not sent to build are named in the answer.
+    → {ok, builds, results: [{id, state, why, say}], started, queued, refused, notSent, say}"""
+    body = await _body(request)
+    raw = body.get("ids") if isinstance(body.get("ids"), list) else [body.get("id")] if body.get("id") else []
+    rows = list(dict.fromkeys(str(x) for x in raw if str(x or "").strip()))[:START_MAX]
+    if not rows:
+        raise HTTPException(400, "name at least one row: {ids: [...]}")
+    builds: list[str] = []
+    not_sent: list[str] = []
+    for row in rows:
+        t = run({"op": "target", "id": row})
+        b = str(t.get("build") or "") if t.get("ok") else ""
+        if b and b not in builds:
+            builds.append(b)
+        elif not b:
+            not_sent.append(row)
+    if not builds:
+        raise HTTPException(400, "Not sent to the build orchestrator yet: send it to build first, then start it.")
+    svc = plugin_services.get(DISPATCH_CAP)
+    if svc is None or not hasattr(svc, "start"):
+        raise HTTPException(503, "The build orchestrator is switched off or not installed: Start now is not available.")
+    res = svc.start(builds, by=_by(request))
+    run({"op": "sync", "fresh": True, "by": _by(request)})
+    say = str(res.get("say") or "Done.")
+    if not_sent:
+        say += f" {len(not_sent)} row{'s were' if len(not_sent) != 1 else ' was'} not sent to build yet."
+    return {"ok": True, "builds": builds, "results": res.get("results") or [], "started": res.get("started") or [],
+            "queued": res.get("queued") or [], "refused": res.get("refused") or [], "notSent": not_sent, "say": say}
+
+
 @router.get("/plans/{plan_id}/build")
 def plan_build(plan_id: str) -> dict[str, Any]:
     """The build a plan was sent as, read live from the builds store on every call (nothing of it is kept in the plan

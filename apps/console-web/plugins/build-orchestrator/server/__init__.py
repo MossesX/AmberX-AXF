@@ -957,6 +957,42 @@ async def pipeline_fill_run(request: Request) -> dict[str, Any]:
     return _pipeline("fill", "run", "--by", (brett_click(request) or "console")[:80], who=(brett_click(request) or "console")[:80])
 
 
+@router.post("/start")
+async def start_now(request: Request) -> dict[str, Any]:
+    """Start now (start-now@1): {ids: [build id, …]} (or {id}). Each named build is launched by hand at once on a free
+    agent slot and an account that runs its next phase's model, whatever starts builds by themselves is set to. Any
+    build kind with steps left (Pending, Queue, on hold, blocked, failed; Pipeline 2.0 too). The model gate, step pins
+    and the slot cap still apply; with no slot or account free the build goes to the front of the line and starts the
+    moment one frees. From the console's container the ask is filed and the VPS host starts it within a minute.
+    → {results: [{id, state: started | queued | requested | refused | failed, why, say}], started, queued, refused, say}"""
+    body = await _json_body(request)
+    raw = body.get("ids") if isinstance(body.get("ids"), list) else [body.get("id")] if body.get("id") else []
+    ids = list(dict.fromkeys(_build_id(x) for x in raw))
+    if not ids:
+        raise HTTPException(400, "name at least one build: {ids: [...]}")
+    if len(ids) > START_MAX:
+        raise HTTPException(400, f"at most {START_MAX} builds in one start")
+    who = (brett_click(request) or "console")[:80]
+    _PIPE_CACHE.clear()
+    res = _node_json(["node", str(PIPELINE_CLI), "start", *ids, "--by", who, "--json"], 600,
+                     env={**{k: v for k, v in os.environ.items() if k not in APPROVER_KEYS}, "AXF_ACTOR": who})
+    if not isinstance(res.get("results"), list):
+        raise HTTPException(504 if res.get("timeout") else 500, str(res.get("error") or "the dispatcher could not run")[:400])
+    res["ok"] = True  # every build has its own answer (state, why); a start where all were refused is still an answer
+    return res
+
+
+START_MAX = 20
+
+
+@router.get("/start/status")
+def start_status(id: str = "") -> dict[str, Any]:
+    """The state read of Start now: ?id=<build> = that build's last start by hand (state, why, who, when, account,
+    session), its place at the front of the line and whether it could be started now (canStart, why); without an id,
+    every recent start and the line of builds that still wait."""
+    return _pipeline_run("start", "status", *([_build_id(id)] if id else []))
+
+
 @router.post("/pipeline/fill/settings")
 async def pipeline_fill_settings(request: Request) -> dict[str, Any]:
     """{fillSlots?, maxParallelPerBuild?, autoQueuePending?}: the fill settings alone (the MCP command
@@ -1232,10 +1268,28 @@ class DispatchService:
     """axf.build-dispatch@1: the one way for other plugins to start a build. request(title, detail, by=…, source=…,
     priority=…, queue=True) → {ok, id, status}; queue(id, by) puts an existing build in the Queue; build(id) reads one;
     act(id, action, by=…, why=…, step=…) is one tap on a Pipeline 2.0 build or step (queue, hold, release, retry,
-    rebuild, run-ci, land, cancel)."""
+    rebuild, run-ci, land, cancel); start(ids, by=…) starts builds by hand now (start-now@1), start_status(id) reads it."""
 
     def act(self, build_id: str, action: str, by: str = "console", why: str = "", step: str = "") -> dict[str, Any]:
         return build_act(build_id, action, by=by, why=why, step=step)
+
+    def start(self, ids: list[str] | str, by: str = "console") -> dict[str, Any]:
+        """Start now (start-now@1): launch the named builds by hand, whatever starts builds by themselves is set to.
+        → {results: [{id, state, why, say}], started, queued, refused, say}"""
+        want = [_build_id(x) for x in ([ids] if isinstance(ids, str) else list(ids))][:START_MAX]
+        if not want:
+            raise HTTPException(400, "name at least one build")
+        _PIPE_CACHE.clear()
+        res = _node_json(["node", str(PIPELINE_CLI), "start", *want, "--by", by[:80], "--json"], 600,
+                         env={**{k: v for k, v in os.environ.items() if k not in APPROVER_KEYS}, "AXF_ACTOR": by[:80]})
+        if not isinstance(res.get("results"), list):
+            raise HTTPException(500, str(res.get("error") or "the dispatcher could not run")[:400])
+        res["ok"] = True
+        return res
+
+    def start_status(self, build_id: str = "") -> dict[str, Any]:
+        """A build's last start by hand and whether it could be started now; without an id, the line."""
+        return _pipeline_run("start", "status", *([_build_id(build_id)] if build_id else []))
 
     def request(self, title: str, detail: str = "", **kw: Any) -> dict[str, Any]:
         return request_build(title, detail, **kw)
