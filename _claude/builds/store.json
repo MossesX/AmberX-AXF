@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10534,
- "updatedAt": "2026-11-28T21:22:46.895Z",
+ "rev": 10535,
+ "updatedAt": "2026-11-28T21:23:10.153Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -416252,7 +416252,7 @@
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T21:22:32.685Z",
+   "updatedAt": "2026-11-28T21:22:39.868Z",
    "builtAt": "",
    "notes": [
     {
@@ -416366,6 +416366,10 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-step-exit-lock-jam--s1--sully, shared account login)",
      "at": "2026-11-28T21:21:40.946Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-step-exit-lock-jam--s3--earl, shared account login)",
+     "at": "2026-11-28T21:22:39.868Z"
     }
    ],
    "approvals": [],
@@ -416972,7 +416976,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 86,
+   "rev": 87,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
