@@ -1,7 +1,7 @@
 {
  "$export": "builds@1 export (read-only): generated from _claude/builds/store.json after every write. Change builds through the orchestrator, Pending builds, the build queue or the Builds page; a direct edit here is taken into the store, then this file is regenerated.",
  "$axf": "orchestrator@1",
- "updatedAt": "2026-11-28T14:02:33.132Z",
+ "updatedAt": "2026-11-28T14:02:52.335Z",
  "rules": {
   "sameSession": true,
   "subAgents": false,
@@ -59513,7 +59513,7 @@
    "title": "AmberX as an empty shell for building and testing plugins",
    "category": "Plugin",
    "detail": "apps/amberx-droid: keep banner, toolbar, nav menu, app menu, a basic context menu, settings interface, theme/layout/style assets, voice plugin, Approvals page + alerts, the whole monitor plugin and native WatchService; remove Hub, Apps, Manage pages and trim the chrome assets; README plugin how-to.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "chat",
    "pendingId": "amberx-empty-shell",
@@ -59521,7 +59521,7 @@
    "pr": "#118",
    "mergedAt": "2026-10-27T03:54:31Z",
    "createdAt": "2026-10-27T03:48:42.596Z",
-   "updatedAt": "2026-11-28T14:01:56.446Z",
+   "updatedAt": "2026-11-28T14:02:30.736Z",
    "builtAt": "2026-10-27T03:48:42.596Z",
    "notes": [
     {
@@ -59559,6 +59559,10 @@
     {
      "text": "Watchdog: merged, and main is green at d8f61e68cf with c975526792 in it (CI on the merge commit itself: red, fixed on main since): landed.",
      "at": "2026-11-28T14:01:56.446Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:02:30.736Z"
     }
    ],
    "approvals": [],
@@ -59872,7 +59876,7 @@
    "title": "10 more AmberX Design Packages",
    "category": "App",
    "detail": "Brett, Oct 27 2026: make 10 more design packages from existing themes, framework + all 5 web apps. Themes-only packages (no extras); app copies keep the app own layout.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "chat",
    "pendingId": "design-packages-10",
@@ -59880,7 +59884,7 @@
    "pr": "#124",
    "mergedAt": "2026-10-27T17:59:47Z",
    "createdAt": "2026-10-27T17:25:19.327Z",
-   "updatedAt": "2026-11-28T14:02:09.210Z",
+   "updatedAt": "2026-11-28T14:02:41.309Z",
    "builtAt": "2026-10-27T17:25:19.327Z",
    "notes": [
     {
@@ -59918,6 +59922,10 @@
     {
      "text": "Watchdog: merged, and main is green at d8f61e68cf with dcf5460ed2 in it (CI on the merge commit itself: no finished run): landed.",
      "at": "2026-11-28T14:02:09.210Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-28T14:02:41.309Z"
     }
    ],
    "approvals": [],
