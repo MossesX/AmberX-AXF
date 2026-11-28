@@ -272,8 +272,9 @@ export function tableAdapter(items) {
         ops.push({ op: 'put', key: items.treeKey(fresh), data: items.treeRow(fresh, { head: tree?.data.tree ?? { $axf: 'plan-tree@1', rev: 1, trash: [] }, order, loose: tree?.data.loose ?? [] }), ...(tree ? { ifMatch: tree.etag } : { create: true }) });
       }
       must(items.write(ops, { stop: false }));
-      // 5. the switch
+      // 5. the switch; readers still on the older builds store key get the new store's builds at once (its projection)
       items.switchProfile(fresh, { by: BY });
+      try { const bs = await import('./builds-store.mjs'); if (typeof bs.projectActiveProfile === 'function') bs.projectActiveProfile(); } catch (e) { console.error(`store-profile-reset: switched, but the older store's projection was not rewritten (${e.message}); \`node framework/cli/profiles.mjs store switch ${fresh}\` repairs it`); }
     },
   };
 }

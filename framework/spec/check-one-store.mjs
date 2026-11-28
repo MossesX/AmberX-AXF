@@ -252,7 +252,7 @@ else {
 }
 process.stdout.write(JSON.stringify({ ok: true, result }) + '\\n');
 `);
-  const tableEnv = { AXF_BUILD_ITEMS_CALL: helper, AXF_BUILD_ITEMS_MODE: 'cutover', AXF_BUILD_ITEMS_CACHE: join(dir, 'cache'), AXF_ONE_STORE_FILE: '', AXF_BUILD_STORE_PROFILE: '', AXF_BUILDS_LIVE: '0' };
+  const tableEnv = { AXF_BUILD_ITEMS_CALL: helper, AXF_BUILD_ITEMS_MODE: 'cutover', AXF_BUILD_ITEMS_CACHE: join(dir, 'cache'), AXF_ONE_STORE_FILE: '', AXF_BUILD_STORE_PROFILE: '', AXF_BUILDS_LIVE: '0', AXF_BUILD_ITEMS_PROJECT: '0', AXF_BUILDS_STORE: join(dir, 'older-store.json') };
   Object.assign(process.env, tableEnv);
   const items = await import('../cli/build-items.mjs');
   const P = await import('../core/build-pipeline.mjs');
@@ -361,7 +361,48 @@ process.stdout.write(JSON.stringify({ ok: true, result }) + '\\n');
     assert.equal(items.activeProfile({ AXF_BUILD_STORE_PROFILE: 'old' }), 'old'); assert.equal(items.activeProfile({}), 'fresh');
   });
 
-  // @@SWITCH-SURFACES@@
+  // CLI, REST and MCP: one function (profiles.mjs storeAct) behind all three, so a switch made on one is what the others read
+  const profilesCli = join(ROOT, 'framework/cli/profiles.mjs');
+  const orch = join(ROOT, 'apps/console-web/plugins/build-orchestrator');
+  if (!readFileSync(profilesCli, 'utf8').includes('storeAct') || !existsSync(join(orch, 'plugin.json'))) {
+    console.log('  (the build store profile commands are not in this checkout: the switch checks run once they are)');
+  } else {
+    const store = (...args) => { const r = spawnSync(process.execPath, [profilesCli, 'store', ...args, '--json'], { encoding: 'utf8', env: { ...process.env, ...tableEnv } }); let j = null; try { j = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { /* not JSON */ } return { code: r.status, j, out: r.stdout + r.stderr }; };
+    const py = readFileSync(join(orch, 'server/__init__.py'), 'utf8');
+    const commands = JSON.parse(readFileSync(join(orch, 'plugin.json'), 'utf8'));
+    const cmds = []; (function walk(v) { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') { if (typeof v.id === 'string' && typeof v.route === 'string') cmds.push(v); Object.values(v).forEach(walk); } })(commands);
+    // what the REST handler runs for a route: the `_store_profiles("<sub>", …)` call in the function under its decorator
+    const restSub = (method, path) => { const at = py.indexOf(`@router.${method}("${path}")`); if (at < 0) return ''; const body = py.slice(at + 8).split(/\n@router\.|\ndef _/)[0]; return (body.match(/_store_profiles\("(\w+)"/) ?? body.match(/args = \["(\w+)"/))?.[1] ?? ''; };
+
+    await t('switch: REST and MCP are the CLI command (same sub-command, same JSON)', () => {
+      assert.equal(restSub('get', '/store-profiles'), 'list'); assert.equal(restSub('get', '/store-profiles/active'), 'active');
+      assert.equal(restSub('post', '/store-profiles/active'), 'switch'); assert.equal(restSub('post', '/store-profiles'), 'create');
+      assert.match(py, /"store", \*args, "--json"/, 'the REST handlers run profiles.mjs store … --json');
+      const route = (id) => cmds.find((c) => c.id === id)?.route;
+      assert.equal(route('store-profile-list'), 'GET /store-profiles'); assert.equal(route('store-profile-switch'), 'POST /store-profiles/active');
+      assert.equal(route('store-profile-active'), 'GET /store-profiles/active');
+      const web = readFileSync(join(orch, 'web/StoreProfiles.tsx'), 'utf8');
+      assert.match(web, /view:builds\/tab:store-profiles/); assert.match(web, /'store-profiles\/active', \{ profile \}/, 'the voice action posts the same route');
+    });
+
+    await t('switch: made by the CLI command (what REST and MCP run), read the same by every reader', () => {
+      const sw = store('switch', 'old', '--by', 'console');      // the exact call POST /store-profiles/active makes
+      assert.equal(sw.code, 0, sw.out); assert.equal(sw.j.active, 'old'); assert.equal(sw.j.from, 'fresh'); assert.equal(sw.j.changed, true);
+      const list = store('list').j; const active = store('active').j;   // GET /store-profiles, GET /store-profiles/active
+      assert.equal(list.active, 'old'); assert.equal(active.active, 'old'); assert.equal(list.profiles.find((p) => p.active).id, 'old');
+      assert.equal(items.listProfiles({ counts: false }).active, 'old');
+      const mine = cli('counts').j;
+      assert.equal(mine.active, 'old');
+      for (const p of list.profiles) { assert.equal(p.plans, mine.counts.profiles[p.id].plans, `${p.id} plans`); assert.equal(p.builds, mine.counts.profiles[p.id].builds, `${p.id} builds`); }
+      assert.equal(active.profile.builds, store0.builds.length + 1); assert.equal(items.readStore().store.builds.length, active.profile.builds);
+      // and back, by name, the way the voice phrase sends it ("switch build store to Fresh")
+      const back = store('switch', 'Fresh', '--by', 'console');
+      assert.equal(back.j.active, 'fresh'); assert.equal(store('active').j.profile.plans, 4); assert.equal(store('active').j.profile.builds, 3);
+      assert.equal(cli('counts').j.active, 'fresh'); assert.equal(items.readTree().tree.items.length, 4);
+      assert.equal(store('switch', 'fresh').j.changed, false);
+      const no = store('switch', 'nope'); assert.notEqual(no.code, 0); assert.equal(store('active').j.active, 'fresh', 'a refused switch changes nothing');
+    });
+  }
 }
 
 if (live) {
