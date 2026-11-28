@@ -43,7 +43,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DataStoreError, NAMESPACES, canonical, createDataStore, httpBackend, sameManifest } from '../core/data-store.mjs';
 import * as MODE from '../core/data-store-mode.mjs';
-import { keyFor, pathForKey, remoteStore, roots } from '../core/data-files.mjs';
+import { keyFor, pathForKey, readJsonSync, remoteStore, roots, writeJsonSync } from '../core/data-files.mjs';
 import { manifestRemote, plan, scan } from './data-migrate.mjs';
 
 export const storeDir = (env = process.env) => resolve(env.AXF_DATA_STORE_DIR || join(roots(env).data, 'data-store'));
@@ -206,15 +206,17 @@ export async function run({ cmd = 'status', only = [], all = false, store = null
 
 // ── the one table: plans and builds as rows (build-item@1) ──────────────────────────────────────────────────────────
 const TREE_KEY = 'planner/v2/tree.json';
-const readJsonFile = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+// through data-files, the way Plan Studio 2.0 reads it: the file while `planner` is local, axf-data once it has moved
+const readJsonFile = (f) => { try { return readJsonSync(f, null); } catch { return null; } };
 /** The older stores the table is checked against: the builds store as stored, and the plan tree file. */
 async function tableSources({ tree = '', env = process.env } = {}) {
   const BS = await import('./builds-store.mjs');
-  const treeFile = tree || pathForKey(TREE_KEY, env) || '';
+  // the file that holds the key now (more than one path maps to it: the one that exists is the one in use)
+  const treeFile = tree || scan(env).mapped.find((m) => m.key === TREE_KEY)?.file || pathForKey(TREE_KEY, env) || '';
   return { BS, treeFile, store: BS.legacyStoreRaw(), tree: treeFile ? readJsonFile(treeFile) : null };
 }
 /**
- * `table` commands. → data-mode-table@1 { cmd, ok, mode, profile, counts: { source, table }, drift: [..], copy?, reason }.
+ * `table` commands. → data-mode-table@1 { cmd, ok, mode, profile, counts: { source, table }, drift: [..], copy?, unpublished?, reason }.
  * Every move is refused (ok: false, the reason given, nothing changed) unless the table holds exactly what the older
  * stores hold: the same number of builds and of plans, and every record equal field by field.
  */
@@ -227,7 +229,12 @@ export async function runTable({ cmd = 'status', profile = '', tree = '', store 
   if (!store) return { ...out, ok: cmd === 'status', reason: 'axf-data is not configured (AXF_DATA_URL / --url)' };
   const move = async (to, verified) => {
     const r = MODE.transitionKey(state, { ns: items.NS, path: items.MODE_KEY, to, at: nowIso(), by, verified });
-    state = r.state; writeState(state, env); await publish(store, state, r.changes, by); out.mode = to;
+    state = r.state; writeState(state, env); out.mode = to;
+    // the local mode document is what every client follows; `_meta/mode` on axf-data is the record of it and needs a
+    // grant on `_meta`. Without one the move stands and the record is brought up to date by the next data-mode change
+    // made with such a token (it publishes the whole document)
+    try { await publish(store, state, r.changes, by); }
+    catch (e) { if (e.code !== 'forbidden') throw e; out.unpublished = `the mode record on axf-data (_meta/mode) was not updated: ${e.message}`; }
   };
   if (cmd === 'status') {
     const p = items.listProfiles();
@@ -265,8 +272,7 @@ export async function runTable({ cmd = 'status', profile = '', tree = '', store 
     if (mode !== 'cutover') return { ...out, ok: false, reason: `the table is in ${mode}: nothing to roll back (shadow → local: data-mode table local)` };
     const exp = items.exportProfile(pid);
     if (exp.store) src.BS.writeLegacyStore(exp.store);
-    // axf-data: not data (export of the tables: the plan tree file written back from the rows on rollback)
-    if (exp.tree && src.treeFile) { mkdirSync(dirname(src.treeFile), { recursive: true }); const tmp = `${src.treeFile}.${process.pid}.tmp`; writeFileSync(tmp, `${JSON.stringify(exp.tree, null, 1)}\n`); renameSync(tmp, src.treeFile); }
+    if (exp.tree && src.treeFile) writeJsonSync(src.treeFile, exp.tree, 1);
     const back = await tableSources({ tree, env });
     const v = items.verify(pid, { store: back.store, tree: back.tree });
     out.counts = v.counts; out.drift = v.drift.slice(0, 50); out.driftTotal = v.drift.length;
@@ -298,6 +304,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       else {
         console.log(`${r.ok ? '✓' : '✗'} table ${r.cmd}: mode ${r.mode}${r.profile ? ` · profile ${r.profile}` : ''}${r.reason ? ` · ${r.reason}` : ''}`);
         if (r.counts) console.log(`  plans  ${r.counts.source.plans} in the tree, ${r.counts.table.plans} in the table\n  builds ${r.counts.source.builds} in the store, ${r.counts.table.builds} in the table\n  drift  ${r.driftTotal}`);
+        if (r.unpublished) console.log(`  note   ${r.unpublished}`);
         if (r.copy) console.log(`  copy   ${r.copy.written} written, ${r.copy.kept} already equal, ${r.copy.removed} removed`);
         for (const d of r.drift ?? []) console.log(`    ${d.kind} ${d.id}: ${d.fields.join(', ')}`);
         for (const p of r.profiles ?? []) console.log(`  ${p.active ? '★' : ' '} ${p.id.padEnd(20)} ${String(p.plans ?? 0).padStart(5)} plans ${String(p.builds ?? 0).padStart(6)} builds  ${Object.entries(p.status ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')}`);

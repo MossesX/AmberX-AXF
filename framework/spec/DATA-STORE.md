@@ -516,6 +516,15 @@ for readers that have not moved (the console's Python `data_store.py`, checkouts
 write patches the builds it changed there, a profile switch rewrites it whole, and its `storeVersion` is one above the
 code's so an older checkout refuses to write it (`StoreTooNew`) instead of writing builds nobody reads.
 
+**Order of the cut.** A writer mirrors its writes onto the table only when its checkout has this code, and the cut
+seals the older store against every checkout that does not. So: `table shadow` can be run as soon as the code exists
+(it only adds rows); `table cutover` is run once the code is on main and every long-running writer (the dispatcher, the
+console server, the lander) has been restarted on it. Until then writers on older code make drift, which the cut
+refuses; run `table shadow` again right before `table cutover` to repair it. The plan tree is read where Plan Studio
+2.0 reads it (through data-files, whatever mode `planner` is in). The mode document on disk is what clients follow;
+its record on axf-data (`_meta/mode`) needs a grant on `_meta`, and a move made without one is reported with
+`unpublished` and stands (the next data-mode change made with the grant publishes the whole document).
+
 A read lists the profile's keys (one call per 1000) and fetches only the rows whose etag is not in the per-machine
 cache (`build-items-call.mjs`), so reading a store that did not change costs the list alone.
 
