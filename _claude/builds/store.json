@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10518,
- "updatedAt": "2026-11-28T19:41:33.874Z",
+ "rev": 10519,
+ "updatedAt": "2026-11-28T19:42:01.165Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -410988,7 +410988,7 @@
    "branch": "claude/pipeline-autofixer--s7",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T19:41:29.115Z",
+   "updatedAt": "2026-11-28T19:41:47.616Z",
    "builtAt": "",
    "notes": [
     {
@@ -412647,9 +412647,9 @@
        "priorFailures": 2
       }
      },
-     "rev": 18,
+     "rev": 19,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:41:10.986Z",
+     "updatedAt": "2026-11-28T19:41:47.734Z",
      "statusAt": "2026-11-28T19:41:10.849Z",
      "statusBy": "orchestrator",
      "attempt": 3,
@@ -412736,7 +412736,7 @@
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s6",
      "branch": "claude/pipeline-autofixer--s6",
-     "tmux": "axf-pipeline-autofixer--s6--rhonda"
+     "tmux": "axf-pipeline-autofixer--s6--earl"
     },
     {
      "id": "s7",
@@ -412774,13 +412774,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 16,
+     "rev": 17,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:40:09.078Z",
-     "statusAt": "2026-11-28T19:40:08.987Z",
+     "updatedAt": "2026-11-28T19:41:37.413Z",
+     "statusAt": "2026-11-28T19:41:37.318Z",
      "statusBy": "orchestrator",
-     "attempt": 3,
-     "failedFrom": "building",
+     "attempt": 4,
      "statusLog": [
       {
        "status": "pending",
@@ -412851,9 +412850,16 @@
        "by": "orchestrator",
        "attempt": 3,
        "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the dispatch token is not pipeline-autofixer's. Only the orchestrator starts builds. Queue it (Build orchestrator → Pending → Queue, or its pipeline-queue command: console API, MCP, or the orchestrator plugin CLI `pipeline.mjs queue "
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T19:41:37.318Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "failed",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s7",
      "branch": "claude/pipeline-autofixer--s7",
@@ -413574,7 +413580,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 355,
+   "rev": 357,
    "deleted": false,
    "deletedAt": "",
    "pending": {
