@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10500,
- "updatedAt": "2026-11-28T18:02:41.256Z",
+ "rev": 10501,
+ "updatedAt": "2026-11-28T18:03:10.418Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -406173,7 +406173,7 @@
    "branch": "claude/one-store-plans-builds-one-table-build--s1",
    "pr": "#950",
    "createdAt": "2026-11-28T12:36:04.530Z",
-   "updatedAt": "2026-11-28T17:58:54.735Z",
+   "updatedAt": "2026-11-28T18:02:23.610Z",
    "builtAt": "",
    "notes": [
     {
@@ -406235,6 +406235,11 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $21.64",
      "at": "2026-11-28T17:58:54.735Z"
+    },
+    {
+     "text": "Watchdog: step s1 failed at building, attempt 1: tmux session axf-one-store-plans-builds-one-table-build--s1--lenny is gone while the step was building.",
+     "at": "2026-11-28T18:02:23.610Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -406327,8 +406332,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": true,
-     "doneAt": "2026-11-28T17:57:48.866Z",
+     "done": false,
+     "doneAt": "",
      "note": "Part 1: 3 plan steps in one session (they touch the same files).",
      "triage": {
       "model": "Fable",
@@ -406345,12 +406350,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 8,
      "createdAt": "2026-11-28T13:31:41.924Z",
-     "updatedAt": "2026-11-28T17:57:49.415Z",
-     "statusAt": "2026-11-28T16:25:59.893Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T18:02:40.053Z",
+     "statusAt": "2026-11-28T18:02:23.610Z",
+     "statusBy": "watchdog",
      "attempt": 1,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -406386,13 +406392,23 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "axf-one-store-plans-builds-one-table-build--s1--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T18:02:23.610Z",
+       "by": "watchdog",
+       "attempt": 1,
+       "why": "tmux session axf-one-store-plans-builds-one-table-build--s1--lenny is gone while the step was building"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/one-store-plans-builds-one-table-build--s1",
      "branch": "claude/one-store-plans-builds-one-table-build--s1",
-     "tmux": "axf-one-store-plans-builds-one-table-build--s1--lenny"
+     "tmux": "axf-one-store-plans-builds-one-table-build--s1--lenny",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s2",
@@ -406520,7 +406536,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 46,
+   "rev": 47,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -407861,7 +407877,7 @@
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T18:02:15.134Z",
+   "updatedAt": "2026-11-28T18:02:50.547Z",
    "builtAt": "",
    "notes": [
     {
@@ -408758,11 +408774,11 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 1,
+     "rev": 3,
      "createdAt": "2026-11-28T17:54:27.980Z",
-     "updatedAt": "2026-11-28T17:54:28.284Z",
-     "statusAt": "2026-11-28T17:54:28.411Z",
-     "statusBy": "claude",
+     "updatedAt": "2026-11-28T18:02:50.627Z",
+     "statusAt": "2026-11-28T18:02:50.547Z",
+     "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
       {
@@ -408770,9 +408786,25 @@
        "at": "2026-11-28T17:54:28.411Z",
        "by": "claude",
        "attempt": 1
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-28T18:02:39.561Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T18:02:50.547Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
       }
      ],
-     "status": "pending"
+     "status": "ready",
+     "worktree": "/root/axf-builds/ci-skip-gate--s13",
+     "branch": "claude/ci-skip-gate--s13"
     }
    ],
    "profiles": [
@@ -408784,7 +408816,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 35,
+   "rev": 37,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -408841,7 +408873,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T18:02:24.561Z",
+   "updatedAt": "2026-11-28T18:02:58.592Z",
    "builtAt": "",
    "notes": [
     {
@@ -408855,6 +408887,10 @@
     {
      "text": "Brett (voice, Nov 28): sections + estimates. The runner predicts one SECTION at a time (a handful of steps), checks each step off live with its actual time, then predicts the next section. Show predicted time for every step, every section and the whole project, next to the actual running time (predicted vs actual, live, with overrun highlighted). Whole-project estimate updates as sections finish.",
      "at": "2026-11-28T18:02:24.561Z"
+    },
+    {
+     "text": "Brett (voice, Nov 28): progress bar on EACH step too (plus section and whole project). Everything on the screen updates constantly in real time (push/stream, no manual refresh, no polling lag): bars, clocks, checklist, activity rows, terminal, costs.",
+     "at": "2026-11-28T18:02:58.592Z"
     }
    ],
    "approvals": [],
@@ -408873,7 +408909,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 3,
+   "rev": 4,
    "deleted": false,
    "deletedAt": "",
    "pending": null,

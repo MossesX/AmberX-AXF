@@ -845,7 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `server-auto-lander-fixes-lands` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `stop-auto-lander-committing-tracking` → landing, note (all) · builds-live
 - 2026-11-27 19:20 UTC · `amberx-voice-center` → landed, note (all) · watchdog
 - 2026-11-27 19:20 UTC · `x.kernel` → fixing, note (all) · watchdog
@@ -1245,6 +1244,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 17:59 UTC · `pipeline-autofixer` added (0 steps) (all) · claude
 - 2026-11-28 18:00 UTC · `pipeline-autofixer` note (all) · Brett
 - 2026-11-28 18:02 UTC · `pipeline-autofixer` note (all) · claude
+- 2026-11-28 18:02 UTC · `one-store-plans-builds-one-table-build` s1 undone, note (all) · watchdog
 
 ## Token passes (log)
 
