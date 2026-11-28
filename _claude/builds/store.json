@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10526,
- "updatedAt": "2026-11-28T20:39:47.849Z",
+ "rev": 10527,
+ "updatedAt": "2026-11-28T20:40:24.377Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408101,7 +408101,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T20:39:29.675Z",
+   "updatedAt": "2026-11-28T20:39:43.401Z",
    "builtAt": "",
    "notes": [
     {
@@ -408955,6 +408955,10 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s2--lenny, shared account login)",
      "at": "2026-11-28T20:39:29.675Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s1--earl: brief only · start 11.6K tokens ($0.05) · cost $0.51 · 7 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:39:43.401Z"
     }
    ],
    "approvals": [],
@@ -411272,7 +411276,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 467,
+   "rev": 468,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -411381,7 +411385,7 @@
    "branch": "claude/pipeline-autofixer--s11",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T20:38:01.433Z",
+   "updatedAt": "2026-11-28T20:40:09.511Z",
    "builtAt": "",
    "notes": [
     {
@@ -412460,11 +412464,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 25,
+     "rev": 26,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:35:41.032Z",
-     "statusAt": "2026-11-28T20:35:40.959Z",
-     "statusBy": "console",
+     "updatedAt": "2026-11-28T20:40:09.594Z",
+     "statusAt": "2026-11-28T20:40:09.511Z",
+     "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
       {
@@ -412586,9 +412590,16 @@
        "attempt": 1,
        "why": "Retry by console: Steps were falsely failed by the pipeline-lock jam; DB cleaned, retry",
        "reset": true
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:40:09.511Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
+     "status": "sending",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s1",
      "branch": "claude/pipeline-autofixer--s1",
@@ -415180,7 +415191,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 602,
+   "rev": 603,
    "deleted": false,
    "deletedAt": "",
    "pending": {
