@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10487,
- "updatedAt": "2026-11-28T10:29:49.771Z",
+ "rev": 10488,
+ "updatedAt": "2026-11-28T14:01:50.464Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -22599,7 +22599,7 @@
    "title": "Re-bake the console (systems check row)",
    "category": "Feature",
    "detail": "",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "chat",
    "pendingId": "rebake-console",
@@ -22607,7 +22607,7 @@
    "pr": "#108",
    "mergedAt": "2026-10-26T22:53:38Z",
    "createdAt": "2026-10-26T22:35:28.810Z",
-   "updatedAt": "2026-11-27T18:09:26.970Z",
+   "updatedAt": "2026-11-28T14:01:43.882Z",
    "builtAt": "2026-10-26T22:35:28.810Z",
    "notes": [
     {
@@ -22633,6 +22633,10 @@
     {
      "text": "Watchdog: PR #108 merged 2026-10-26 22:53 and the build never heard: the merge is recorded, CI on 78dda919e9 is next.",
      "at": "2026-11-27T18:09:26.970Z"
+    },
+    {
+     "text": "Watchdog: merged, and main is green at d8f61e68cf with 78dda919e9 in it (CI on the merge commit itself: red, fixed on main since): landed.",
+     "at": "2026-11-28T14:01:43.882Z"
     }
    ],
    "approvals": [],
@@ -22641,9 +22645,9 @@
     "pr": 108,
     "sha": "78dda919e98a3faad7c1977c54fef34312fda816",
     "mergedAt": "2026-10-26T22:53:38Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-28T14:01:43.882Z",
+    "ciRun": "main@d8f61e68cf9fe79d63cbc29213bca5dbbfe2d72d",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -22659,11 +22663,11 @@
     "all"
    ],
    "order": {
-    "all": 431
+    "all": 441
    },
    "kind": "build",
    "planRef": "",
-   "rev": 32,
+   "rev": 36,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -56399,7 +56403,7 @@
    "pr": "#240",
    "mergedAt": "2026-11-02T19:54:16Z",
    "createdAt": "2026-11-02T19:41:22.804Z",
-   "updatedAt": "2026-11-12T03:28:55Z",
+   "updatedAt": "2026-11-28T13:31:48.203Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -56421,6 +56425,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #240 merged 2026-11-02 19:54 and the build never heard: the merge is recorded, CI on 4c8c0d524d is next.",
+     "at": "2026-11-28T13:31:48.203Z"
     }
    ],
    "approvals": [],
@@ -56436,6 +56444,17 @@
     "verbatim": false,
     "from": "detail",
     "addenda": []
+   },
+   "landed": {
+    "pr": 240,
+    "sha": "4c8c0d524d3f437c25a20463d5aefd32e4312987",
+    "mergedAt": "2026-11-02T19:54:16Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-walkthrough-random-look",
@@ -56493,11 +56512,11 @@
     "all"
    ],
    "order": {
-    "all": 362
+    "all": 355
    },
    "kind": "build",
    "planRef": "",
-   "rev": 43,
+   "rev": 46,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -56535,7 +56554,7 @@
    "mergedAt": "2026-11-03T16:48:22.941Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:32:21.328Z",
-   "updatedAt": "2026-11-12T03:28:57Z",
+   "updatedAt": "2026-11-28T13:31:53.383Z",
    "builtAt": "2026-11-03T13:56:31.369Z",
    "notes": [
     {
@@ -56553,10 +56572,25 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #245 merged 2026-11-03 16:48 and the build never heard: the merge is recorded, CI on 88c8755032 is next.",
+     "at": "2026-11-28T13:31:53.383Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "landed": {
+    "pr": 245,
+    "sha": "88c87550328b529386dca7bbbd7abb4d0f27b249",
+    "mergedAt": "2026-11-03T16:48:22.941Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
    "shipped": {
     "id": "sm-dock-engine",
     "rev": 1,
@@ -56657,11 +56691,11 @@
     "all"
    ],
    "order": {
-    "all": 235
+    "all": 232
    },
    "kind": "build",
    "planRef": "",
-   "rev": 33,
+   "rev": 36,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -56692,7 +56726,7 @@
    "title": "MD Studio plugin: powerful Markdown browser/editor with docking tabs, reference chains, splits, 4 views, snippets, Claude-file wizards",
    "category": "Urgent",
    "detail": "Brett Nov 2 2026 21:30 ET: powerful MD file browser/editor. Opens multiple md files in a tab group with floating, dockable, resizable tabs. A column lists every md file in collapsible categories by scope: Project, Claude, Repo; an edit switch makes a file editable. If a file references other files the chain shows as branches; clicking a referenced name splits the viewing area (setting: vertical or horizontal). Right-click any file in the column: open in horizontal or vertical split. A split section can be undocked, floated, and dropped as a tab in any tab header or into a split (the split shows while hovering). Toolbar with 3 views plus a 4th IDE-style view, each changing how everything renders. Drag snippets into files; wizards that create Claude md files (CLAUDE.md, rules, persona, threads, skills...), categorized by what they do and by scope (project, Claude, repo). Builds on dock-engine.",
-   "status": "landed",
+   "status": "landing",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -56701,7 +56735,7 @@
    "mergedAt": "2026-11-03T02:54:56Z",
    "priority": "P0",
    "createdAt": "2026-11-03T02:32:21.910Z",
-   "updatedAt": "2026-11-12T03:28:58Z",
+   "updatedAt": "2026-11-28T13:31:58.485Z",
    "builtAt": "2026-11-03T18:31:29.681Z",
    "notes": [
     {
@@ -56731,6 +56765,14 @@
     {
      "text": "Refused built → landed (asked by builds-live): landed needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-26T22:42:24.924Z"
+    },
+    {
+     "text": "Refused landing → landed (asked by builds-live): landed needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #271 merged 2026-11-03 02:54 and the build never heard: the merge is recorded, CI on edacd296a9 is next.",
+     "at": "2026-11-28T13:31:58.485Z"
     }
    ],
    "approvals": [],
@@ -56746,6 +56788,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 271,
+    "sha": "edacd296a96ba31d6df69b512390eeaf03451e8d",
+    "mergedAt": "2026-11-03T02:54:56Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-md-studio",
@@ -57070,11 +57123,11 @@
     "all"
    ],
    "order": {
-    "all": 228
+    "all": 235
    },
    "kind": "build",
    "planRef": "",
-   "rev": 64,
+   "rev": 68,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -65114,14 +65167,14 @@
    "title": "Build profiles manager (browse, view, create, edit, switch, duplicate, merge, move builds, archive, delete/restore, cleanup)",
    "category": "Builds",
    "detail": "Brett, Nov 3 2026 (voice): grow the build-profiles plugin into a full manager page. Assigned agent: Landin' Lenny. Keep the plugin id, data and every existing feature. Commands declared once -> REST + MCP + CLI (reads allow, changes veto, data delete confirm).",
-   "status": "pulling-main",
+   "status": "merging-pr",
    "hidden": false,
    "source": "voice",
    "pendingId": "",
-   "branch": "claude/profile-manager",
-   "pr": "942",
+   "branch": "claude/profile-manager--s5",
+   "pr": "945",
    "createdAt": "2026-11-03T19:59:06.499Z",
-   "updatedAt": "2026-11-28T10:27:50.657Z",
+   "updatedAt": "2026-11-28T13:25:49.003Z",
    "builtAt": "",
    "notes": [
     {
@@ -65166,20 +65219,337 @@
     },
     {
      "text": "Draft PR #942 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/942.",
-     "at": "2026-11-28T10:27:50.657Z",
-     "by": "orchestrator"
+     "at": "2026-11-28T10:27:50.657Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/plan/builds-store-core.mjs); s2 Fable (Blast radius: 11 files depend on what it touches (limit 10)); s3 Fable (Blast radius: 29 files depend on what it touches (limit 10)); s4 Fable (no rule matched: Fable by default); s5 Fable (no rule matched: Fable by default).",
+     "at": "2026-11-28T10:29:37.944Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Ready for build): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Ready for build): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Ready for build): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:29:45.031Z"
+    },
+    {
+     "text": "Watchdog: build stuck at split (918 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-28T10:26:51.630Z"
+    },
+    {
+     "text": "Watchdog: build stuck at ready (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T10:35:01.740Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s1--gina, shared account login)",
+     "at": "2026-11-28T10:41:20.366Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:41:43.245Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s2--rhonda, shared account login)",
+     "at": "2026-11-28T10:43:06.262Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:43:32.539Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s3--lenny, shared account login)",
+     "at": "2026-11-28T10:46:12.264Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:46:34.704Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s4--joey, shared account login)",
+     "at": "2026-11-28T10:46:45.076Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:47:10.062Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s5--paulie, shared account login)",
+     "at": "2026-11-28T10:47:23.046Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s2--rhonda: brief only · start 11.4K tokens ($0.05) · cost $2.19 · 20 turns · 6 tools, MCP none",
+     "at": "2026-11-28T10:47:39.559Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.19",
+     "at": "2026-11-28T10:47:53.930Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:48:04.256Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s1--gina: brief only · start 11.4K tokens ($0.08) · cost $4.51 · 34 turns · 6 tools, MCP none",
+     "at": "2026-11-28T10:53:46.636Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $4.51",
+     "at": "2026-11-28T10:53:59.394Z"
+    },
+    {
+     "text": "s4 (cleanup helper): branch claude/profile-manager--s4 already contains s1 and s2 merged. It changes the router so every command reaches the profiles CLI in the CLI's own names (cleanup scan/fix, move-builds builds→ids, merge keep, colour→color, purge owner+confirm): before that the cleanup route failed on the merged build. s3 note: web/index.tsx gets 4 small additions (import from ./cleanup, registerCleanup(rt) in register, ...cleanupDialogs in dialogs, <CleanupNotice /> in the picker); on a conflict keep both sides. The page can mount <CleanupHelper profile? /> or <CleanupNotice profile? /> from web/cleanup.tsx. /api/profiles takes action cleanup-fix {ids, profile} (CLI names: ids, color, keep).",
+     "at": "2026-11-28T10:59:26.280Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s4--joey: brief only · start 11.3K tokens ($0.05) · cost $5.06 · 61 turns · 6 tools, MCP none",
+     "at": "2026-11-28T11:00:38.426Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $5.06",
+     "at": "2026-11-28T11:00:43.050Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s3--lenny: brief only · start 11.5K tokens ($0.05) · cost $7.26 · 72 turns · 6 tools, MCP none",
+     "at": "2026-11-28T11:01:39.977Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $7.26",
+     "at": "2026-11-28T11:01:44.582Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s5--paulie: brief only · start 11.3K tokens ($0.05) · cost $7.61 · 98 turns · 6 tools, MCP none",
+     "at": "2026-11-28T11:41:53.191Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $7.61",
+     "at": "2026-11-28T11:41:57.890Z"
+    },
+    {
+     "text": "Lander: PR 1 of 1 (s1, s2, s3, s4, s5)",
+     "at": "2026-11-28T11:42:39.215Z"
+    },
+    {
+     "text": "Lander: failed in merging-pr, attempt 1: claude/profile-manager--s3 and claude/profile-manager--s4 conflict in code (apps/console-web/plugins/build-profiles/web/index.tsx, apps/console-web/plugins/build-profiles/web/menu.ts)",
+     "at": "2026-11-28T11:42:53.801Z"
+    },
+    {
+     "text": "Lander: attempt 1: split; its steps land one PR each",
+     "at": "2026-11-28T11:44:36.296Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (27 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T11:45:01.247Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (13 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T11:45:01.247Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (14 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T11:45:01.247Z"
+    },
+    {
+     "text": "PR #942 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-28T11:45:26.226Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (30 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T11:48:01.982Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (16 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T11:48:01.982Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (17 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T11:48:01.982Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (34 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T11:52:01.534Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (20 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T11:52:01.534Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (21 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T11:52:01.534Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (38 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T11:56:01.827Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (24 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T11:56:01.827Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (25 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T11:56:01.827Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (42 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:00:04.318Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (28 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:00:04.318Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (29 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:00:04.318Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (46 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:04:01.245Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (32 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:04:01.245Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (33 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:04:01.245Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (50 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:08:01.549Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (36 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:08:01.549Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (37 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:08:01.549Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (54 min past budget): re-ran the transition (8).",
+     "at": "2026-11-28T12:12:01.299Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (40 min past budget): re-ran the transition (8).",
+     "at": "2026-11-28T12:12:01.299Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (41 min past budget): re-ran the transition (8).",
+     "at": "2026-11-28T12:12:01.299Z"
+    },
+    {
+     "text": "Lander: PR 2 of 5 (s2, split after a failure)",
+     "at": "2026-11-28T12:14:11.877Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (1 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T12:13:01.496Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (43 min past budget): re-ran the transition (9).",
+     "at": "2026-11-28T12:15:02.623Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (44 min past budget): re-ran the transition (9).",
+     "at": "2026-11-28T12:15:02.623Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (4 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T12:16:01.561Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (47 min past budget): re-ran the transition (10).",
+     "at": "2026-11-28T12:19:01.504Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (48 min past budget): re-ran the transition (10).",
+     "at": "2026-11-28T12:19:01.504Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (54 min past budget): re-ran the transition (11).",
+     "at": "2026-11-28T12:25:32.563Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (54 min past budget): re-ran the transition (11).",
+     "at": "2026-11-28T12:25:32.563Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (13 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T12:25:32.563Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (57 min past budget): re-ran the transition (12).",
+     "at": "2026-11-28T12:29:01.719Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (58 min past budget): re-ran the transition (12).",
+     "at": "2026-11-28T12:29:01.719Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (17 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T12:29:01.719Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (61 min past budget): re-ran the transition (13).",
+     "at": "2026-11-28T12:33:01.269Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (62 min past budget): re-ran the transition (13).",
+     "at": "2026-11-28T12:33:01.269Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (21 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:33:01.269Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (67 min past budget): re-ran the transition (14).",
+     "at": "2026-11-28T12:38:34.646Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (67 min past budget): re-ran the transition (14).",
+     "at": "2026-11-28T12:38:34.646Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (26 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:38:34.646Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (70 min past budget): re-ran the transition (15).",
+     "at": "2026-11-28T12:42:02.039Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (71 min past budget): re-ran the transition (15).",
+     "at": "2026-11-28T12:42:02.039Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (30 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:42:02.039Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Lander: PR 3 of 5 (s3, split after a failure)",
+     "at": "2026-11-28T13:22:18.979Z",
+     "by": "lander"
+    },
+    {
+     "text": "Lander: failed in merging-pr, attempt 2: opening the PR: fetch failed",
+     "at": "2026-11-28T13:22:34.800Z",
+     "by": "lander"
+    },
+    {
+     "text": "Lander: attempt 2: retrying merging-pr",
+     "at": "2026-11-28T13:25:12.656Z",
+     "by": "lander"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
    "origin": {
-    "said": "a plugin to manage build profiles: view, browse, create, edit, delete, everything. Assigned agent: **Landin' Lenny** (book on his card; if busy and the all-rounder router is on main, whoever is free - record who). Register in the **current** profile (id `profile-manager`) + banner entry. (Profile `current` was just created; if it's missing, create it: `node framework/cli/profiles.mjs create \"Current\" --id current --select`.)",
+    "said": "grow the build-profiles plugin into a full manager page. Assigned agent: Landin' Lenny. Keep the plugin id, data and every existing feature. Commands declared once -> REST + MCP + CLI (reads allow, changes veto, data delete confirm).",
     "at": "2026-11-03",
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "backfill",
-    "brief": "# Build: profile-manager (Current profile)\n\nBrett, Nov 3 2026 (voice): a plugin to manage build profiles: view, browse, create, edit, delete, everything. Assigned agent: **Landin' Lenny** (book on his card; if busy and the all-rounder router is on main, whoever is free - record who). Register in the **current** profile (id `profile-manager`) + banner entry. (Profile `current` was just created; if it's missing, create it: `node framework/cli/profiles.mjs create \"Current\" --id current --select`.)\n\n## Build on what exists - don't duplicate\nThe console already has the **Build profiles** plugin (`build-profiles`: dialog + settings tab, banner chip, switch/create/rename/remove) over `framework/cli/profiles.mjs` (build-profiles@1) and the builds store. Grow THAT plugin into a full manager page (rename the plugin title to 'Build profiles' manager if needed; keep its id, data and every existing feature).\n\n## Features\n- **Browse:** framework grid of every profile (collapsible rows): name, id, active star, description, counts (builds running / pending / complete / archived, pending items, queue steps), cost spent + cost left, last activity, created; sort/search/filter. Expand a row: its builds (with agent avatars once crew-live lands), pending list, queue, plan summary, files (`profiles.mjs where`).\n- **View** a profile page: all its builds and steps, timeline, totals, links to Builds page views filtered to it.\n- **Create** (name, id, description, copy from another profile, catalog on/off, make active), **Edit** (name, description, catalog, colour/icon for the banner chip), **Switch** (one tap; banner chip + context menu), **Duplicate**, **Merge** two profiles, **Move builds** between profiles (multi-select, drag rows onto a profile), **Archive / hide**, **Delete** = take off the list (data kept, restorable) with confirm; a separate 'Delete data too' that is owner-only and irreversible-confirm. Base profile and active profile can't be deleted.\n- **Cleanup helper:** flag archived builds that are actually complete (reconciler) - e.g. angel, big-dog, breakroom, refactor - with a one-tap fix.\n- Context-menu hooks everywhere: 'Build profiles...' and 'Move to profile' on any build row.\n- Commands declared once -> REST + MCP + CLI (list, get, create, update, select, duplicate, merge, move-builds, archive, remove, restore) so Amber can manage profiles by voice (reads ALLOW policy, changes veto, data delete confirm).\n- Tests, phone + desktop screenshots, UI Review item, report `_claude/builds/reports/profile-manager.md`, THREADS, PR, steps through the store. Commits clean and professional.",
+    "by": "profile-manager--s5",
+    "brief": "# Build profiles manager (browse, view, create, edit, switch, duplicate, merge, move builds, archive, delete/restore, cleanup): step s5\n\nBuild profile-manager (Pipeline 2.0), step s5 of 5. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/profile-manager--s5 (already cut from main) · branch claude/profile-manager--s5.\n\n## Your step\nPhone + desktop screenshots, UI Review item, report _claude/builds/reports/profile-manager.md, THREADS, PR\n\n## The build\nBrett, Nov 3 2026 (voice): grow the build-profiles plugin into a full manager page. Assigned agent: Landin' Lenny. Keep the plugin id, data and every existing feature. Commands declared once -> REST + MCP + CLI (reads allow, changes veto, data delete confirm).\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -65215,7 +65585,47 @@
     "heldWhy": "",
     "maxParallel": 0,
     "budgetUsd": 0,
-    "spentUsd": 0
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-28T11:41:41.440Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "mossesx-max-",
+     "session": "axf-profile-manager--s5--paulie",
+     "phase": ""
+    }
+   },
+   "failure": {
+    "kind": "infra",
+    "status": "merging-pr",
+    "why": "opening the PR: fetch failed",
+    "head": "",
+    "pr": 0,
+    "at": "2026-11-28T13:20:12.176Z",
+    "attempt": 2,
+    "retry": "same",
+    "notBefore": "2026-11-28T13:24:12.176Z"
+   },
+   "landing": {
+    "attempt": 2,
+    "split": true,
+    "merged": [
+     942,
+     944
+    ],
+    "lastMerge": {
+     "pr": 944,
+     "sha": "d8f61e68cf9fe79d63cbc29213bca5dbbfe2d72d",
+     "head": "6e385bafa18d552a3050adeb1aa08361d15d32ff",
+     "at": "2026-11-28T13:20:12.176Z"
+    },
+    "state": "merging",
+    "mergeLine": {
+     "position": 1,
+     "waitingFor": ""
+    }
    },
    "shipped": {
     "id": "sm-profile-manager",
@@ -65226,7 +65636,7 @@
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mw142icj0b8waq",
+     "uid": "st-mwzcgvrf1lxtbu",
      "title": "",
      "text": "profiles.mjs: stats per profile (builds by status, pending, queue, cost spent/left, last activity), update colour/icon, duplicate, merge, move-builds, archive/unarchive, remove→restorable, restore, owner-only purge; cleanup scan + fix; tests",
      "model": "Fable",
@@ -65244,13 +65654,28 @@
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "2026-11-03T20:02:37.470Z",
+     "doneAt": "2026-11-28T10:54:14.869Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/plan/builds-store-core.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:29:35.154Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 3,
+       "areas": 2,
+       "minutes": 30,
+       "dependents": 93,
+       "priorFailures": 0
+      }
+     },
+     "rev": 8,
      "createdAt": "2026-11-03T19:59:06.507Z",
-     "updatedAt": "2026-11-26T22:41:18.502Z",
-     "statusAt": "2026-11-27T18:58:24.064Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T11:44:46.223Z",
+     "statusAt": "2026-11-28T11:44:46.159Z",
+     "statusBy": "lander",
      "attempt": 1,
      "statusLog": [
       {
@@ -65259,13 +65684,59 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-28T10:28:02.713Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T10:28:14.370Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T10:39:16.970Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T10:40:46.080Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-profile-manager--s1--gina on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T10:54:14.869Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
+      },
+      {
+       "status": "in-pr",
+       "at": "2026-11-28T11:44:46.159Z",
+       "by": "lander",
+       "attempt": 1
       }
      ],
-     "status": "pending"
+     "status": "in-pr",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/profile-manager--s1",
+     "branch": "claude/profile-manager--s1",
+     "tmux": "axf-profile-manager--s1--gina",
+     "prNumber": 942
     },
     {
      "id": "s2",
-     "uid": "st-mw142icj0cjj4z",
+     "uid": "st-mwzcgvrf1miu3f",
      "title": "",
      "text": "build-profiles server router: commands declared once (list, get, create, update, select, duplicate, merge, move-builds, archive, remove, restore, purge, cleanup) -> REST + MCP + CLI via plugin-commands@1, read/write/destructive flags",
      "model": "Fable",
@@ -65282,13 +65753,28 @@
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "2026-11-03T20:04:12.538Z",
+     "doneAt": "2026-11-28T10:47:45.900Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "blast-radius",
+      "why": "Blast radius: 11 files depend on what it touches (limit 10)",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:29:35.154Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 2,
+       "areas": 2,
+       "minutes": 25,
+       "dependents": 11,
+       "priorFailures": 0
+      }
+     },
+     "rev": 8,
      "createdAt": "2026-11-03T19:59:06.507Z",
-     "updatedAt": "2026-11-26T22:41:18.502Z",
-     "statusAt": "2026-11-27T18:58:24.064Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T12:14:23.549Z",
+     "statusAt": "2026-11-28T12:14:23.475Z",
+     "statusBy": "lander",
      "attempt": 1,
      "statusLog": [
       {
@@ -65297,9 +65783,55 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-28T10:28:27.360Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T10:28:33.999Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T10:41:32.975Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T10:42:47.951Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-profile-manager--s2--rhonda on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T10:47:45.900Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
+      },
+      {
+       "status": "in-pr",
+       "at": "2026-11-28T12:14:23.475Z",
+       "by": "lander",
+       "attempt": 1
       }
      ],
-     "status": "pending"
+     "status": "in-pr",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/profile-manager--s2",
+     "branch": "claude/profile-manager--s2",
+     "tmux": "axf-profile-manager--s2--rhonda",
+     "prNumber": 944
     },
     {
      "id": "s3",
@@ -65318,28 +65850,29 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T11:01:58.189Z",
      "note": "Part 3: 2 plan steps in one session (they touch the same files).",
      "triage": {
       "model": "Fable",
-      "rule": "fable-words",
-      "why": "Work that might need Fable: \"merge\" might need Fable",
+      "rule": "blast-radius",
+      "why": "Blast radius: 29 files depend on what it touches (limit 10)",
       "lane": "orchestrator",
-      "at": "2026-11-27T18:58:24.064Z",
+      "at": "2026-11-28T10:29:35.154Z",
       "suggested": "Opus",
       "facts": {
        "files": 1,
        "areas": 1,
        "minutes": 60,
+       "dependents": 29,
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 8,
      "createdAt": "2026-11-27T18:58:24.075Z",
-     "updatedAt": "2026-11-27T18:58:24.075Z",
-     "statusAt": "2026-11-27T18:58:24.064Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T13:25:49.086Z",
+     "statusAt": "2026-11-28T13:25:49.003Z",
+     "statusBy": "lander",
      "attempt": 1,
      "statusLog": [
       {
@@ -65348,13 +65881,59 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-28T10:28:39.810Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T10:28:46.316Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T10:45:30.772Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T10:46:07.025Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-profile-manager--s3--lenny on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T11:01:58.189Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
+      },
+      {
+       "status": "in-pr",
+       "at": "2026-11-28T13:25:49.003Z",
+       "by": "lander",
+       "attempt": 1
       }
      ],
-     "status": "pending"
+     "status": "in-pr",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/profile-manager--s3",
+     "branch": "claude/profile-manager--s3",
+     "tmux": "axf-profile-manager--s3--lenny",
+     "prNumber": 945
     },
     {
      "id": "s4",
-     "uid": "st-mw142icj0fte90",
+     "uid": "st-mwzcgvrf1owivv",
      "title": "",
      "text": "Cleanup helper (archived builds that are really complete) with one-tap fix; typecheck, theme/controls checks, plugin-commands check",
      "model": "Fable",
@@ -65368,13 +65947,27 @@
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "2026-11-03T20:14:29.392Z",
+     "doneAt": "2026-11-28T10:59:33.365Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "default",
+      "why": "no rule matched: Fable by default",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:29:35.154Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 20,
+       "priorFailures": 0
+      }
+     },
+     "rev": 8,
      "createdAt": "2026-11-03T19:59:06.507Z",
-     "updatedAt": "2026-11-26T22:41:18.502Z",
-     "statusAt": "2026-11-27T18:58:24.064Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T11:01:08.865Z",
+     "statusAt": "2026-11-28T11:01:08.788Z",
+     "statusBy": "headless",
      "attempt": 1,
      "statusLog": [
       {
@@ -65383,9 +65976,48 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-28T10:28:53.326Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T10:29:08.759Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T10:46:16.677Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T10:46:40.096Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-profile-manager--s4--joey on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T11:01:08.788Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/profile-manager--s4",
+     "branch": "claude/profile-manager--s4",
+     "tmux": "axf-profile-manager--s4--joey"
     },
     {
      "id": "s5",
@@ -65402,15 +66034,15 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T11:41:22.483Z",
      "note": "",
      "triage": {
       "model": "Fable",
       "rule": "default",
       "why": "no rule matched: Fable by default",
       "lane": "orchestrator",
-      "at": "2026-11-27T18:58:24.064Z",
+      "at": "2026-11-28T10:29:35.154Z",
       "suggested": "Opus",
       "facts": {
        "files": 0,
@@ -65419,11 +66051,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 8,
      "createdAt": "2026-11-03T19:59:06.507Z",
-     "updatedAt": "2026-11-27T18:58:06.769Z",
-     "statusAt": "2026-11-27T18:58:24.064Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T11:42:05.542Z",
+     "statusAt": "2026-11-28T11:42:05.441Z",
+     "statusBy": "headless",
      "attempt": 1,
      "statusLog": [
       {
@@ -65432,20 +66064,59 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-28T10:29:16.942Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T10:29:24.805Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T10:46:49.800Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T10:47:17.372Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-profile-manager--s5--paulie on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T11:42:05.441Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/profile-manager--s5",
+     "branch": "claude/profile-manager--s5",
+     "tmux": "axf-profile-manager--s5--paulie"
     }
    ],
    "profiles": [
     "all"
    ],
    "order": {
-    "all": 138
+    "all": 135
    },
    "kind": "build",
    "planRef": "",
-   "rev": 59,
+   "rev": 172,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -65473,8 +66144,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T10:27:37.652Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-28T13:25:12.656Z",
+   "statusBy": "lander",
    "attempt": 2,
    "statusLog": [
     {
@@ -65497,6 +66168,126 @@
      "by": "orchestrator",
      "attempt": 2,
      "why": "no other build is active"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-28T10:29:29.825Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-28T10:29:37.943Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-28T10:39:32.722Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "sending s1"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-28T10:41:04.549Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "s1 is in a slot"
+    },
+    {
+     "status": "build-complete",
+     "at": "2026-11-28T11:42:12.674Z",
+     "by": "headless",
+     "attempt": 2,
+     "why": "every step completed"
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-28T11:42:39.215Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: PR 1 of 1 (s1, s2, s3, s4, s5)"
+    },
+    {
+     "status": "failed",
+     "at": "2026-11-28T11:42:53.801Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: failed in merging-pr, attempt 1: claude/profile-manager--s3 and claude/profile-manager--s4 conflict in code (apps/console-web/plugins/build-profiles/web/index.tsx, apps/console-web/plugins/build-profiles/web/menu.ts)"
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-28T11:44:36.296Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: attempt 1: split; its steps land one PR each"
+    },
+    {
+     "status": "pr-pulling-main",
+     "at": "2026-11-28T11:44:50.680Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "running-ci",
+     "at": "2026-11-28T11:44:55.697Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "merging-main",
+     "at": "2026-11-28T12:13:53.962Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-28T12:14:11.877Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: PR 2 of 5 (s2, split after a failure)"
+    },
+    {
+     "status": "pr-pulling-main",
+     "at": "2026-11-28T12:14:29.148Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "running-ci",
+     "at": "2026-11-28T12:14:34.968Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "merging-main",
+     "at": "2026-11-28T13:21:42.957Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-28T13:22:18.979Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: PR 3 of 5 (s3, split after a failure)"
+    },
+    {
+     "status": "failed",
+     "at": "2026-11-28T13:22:34.800Z",
+     "by": "lander",
+     "attempt": 2,
+     "why": "Lander: failed in merging-pr, attempt 2: opening the PR: fetch failed"
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-28T13:25:12.656Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: attempt 2: retrying merging-pr"
     }
    ]
   },
@@ -117529,10 +118320,28 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 87,
+   "rev": 88,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-07T13:13:15.892Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mw6fc00g0856mz": "2026-11-07T13:13:15.893Z",
+     "st-mw6fc00g09mi44": "2026-11-07T13:13:15.893Z",
+     "st-mw6fc00g0aay50": "2026-11-07T13:13:15.893Z",
+     "st-mw6fc00g0b543t": "2026-11-07T13:13:15.893Z",
+     "st-mw6fc00g0cxrv2": "2026-11-07T13:13:15.893Z",
+     "st-mw6fc00g0dlmhb": "2026-11-07T13:13:15.893Z",
+     "st-mw6fc00g0efbc7": "2026-11-07T13:13:15.893Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -118760,10 +119569,28 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-07T14:45:07.894Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mw6im53908y0iy": "2026-11-07T14:45:07.895Z",
+     "st-mw6im53909glq4": "2026-11-07T14:45:07.895Z",
+     "st-mw6im5390a602e": "2026-11-07T14:45:07.895Z",
+     "st-mw6im5390bklyy": "2026-11-07T14:45:07.895Z",
+     "st-mw6im5390cby9t": "2026-11-07T14:45:07.895Z",
+     "st-mw6im5390d2g3v": "2026-11-07T14:45:07.895Z",
+     "st-mw6im5390e9ooy": "2026-11-07T14:45:07.895Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -183893,10 +184720,10 @@
     "dispatchedAt": "",
     "planned": {
      "model": "Opus",
-     "account": "",
-     "kind": "",
-     "at": "2026-11-28T10:13:02.770Z",
-     "why": "the one build account hulu0241 is hit its limit until 2026-11-28 14:56 (API overflow is off)"
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T10:47:23.306Z",
+     "why": "subscription account mossesx-max-"
     },
     "tried": [],
     "pickedAt": "",
@@ -184006,11 +184833,11 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 61,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-11-17T00:56:36.172Z",
+    "builtAt": "",
     "createdAt": "2026-11-13T10:39:34.330Z",
     "estimate": "",
     "model": "Opus",
@@ -184020,7 +184847,8 @@
     "status": "pending",
     "stepAt": {
      "st-mweujssv0188cu": "2026-11-13T10:41:23.599Z",
-     "st-mweujssw02gf7f": "2026-11-13T10:41:23.599Z"
+     "st-mweujssw02gf7f": "2026-11-13T10:41:23.599Z",
+     "st-mwymg45k1lpnzo": "2026-11-27T06:49:58.279Z"
     }
    },
    "queue": null,
@@ -189544,10 +190372,10 @@
     "dispatchedAt": "",
     "planned": {
      "model": "Opus",
-     "account": "",
-     "kind": "",
-     "at": "2026-11-28T10:13:02.770Z",
-     "why": "the one build account hulu0241 is hit its limit until 2026-11-28 14:56 (API overflow is off)"
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T10:47:23.306Z",
+     "why": "subscription account mossesx-max-"
     },
     "tried": [],
     "pickedAt": "",
@@ -189676,11 +190504,11 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 59,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-11-17T00:59:13.057Z",
+    "builtAt": "",
     "createdAt": "2026-11-13T16:58:18.760Z",
     "estimate": "",
     "model": "Opus",
@@ -189691,7 +190519,8 @@
     "stepAt": {
      "st-mwf80ivj04gjj2": "2026-11-13T16:58:18.761Z",
      "st-mwf80ivj05tt0y": "2026-11-13T16:58:18.761Z",
-     "st-mwf80ivj06exm7": "2026-11-13T16:58:18.761Z"
+     "st-mwf80ivj06exm7": "2026-11-13T16:58:18.761Z",
+     "st-mwyms5nd1lugpk": "2026-11-27T06:59:20.088Z"
     }
    },
    "queue": null,
@@ -215629,10 +216458,24 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 134,
+   "rev": 135,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-13T19:01:01.567Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwfchdxv01jd8z": "2026-11-13T19:03:24.115Z",
+     "st-mwfchdxv02r2qf": "2026-11-13T19:03:24.115Z",
+     "st-mwfchdxv036cby": "2026-11-13T19:03:24.115Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -218277,10 +219120,29 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 136,
+   "rev": 137,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-13T19:49:22.438Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwfe7phh09keem": "2026-11-13T19:51:51.749Z",
+     "st-mwfe7phh0abuec": "2026-11-13T19:51:51.749Z",
+     "st-mwfe7phh0bo42n": "2026-11-13T19:51:51.749Z",
+     "st-mwfe7phh0c0l55": "2026-11-13T19:51:51.749Z",
+     "st-mwfe7phh0d88b5": "2026-11-13T19:51:51.749Z",
+     "st-mwfe7phh0e7xkz": "2026-11-13T19:51:51.749Z",
+     "st-mwfe7phh0fbrcx": "2026-11-13T19:51:51.749Z",
+     "st-mwfe7phh0ggxdn": "2026-11-13T19:51:51.749Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -219904,10 +220766,24 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 136,
+   "rev": 137,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-13T19:57:29.839Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwfelh290aroo1": "2026-11-13T20:02:34.017Z",
+     "st-mwfelh290bqeqq": "2026-11-13T20:02:34.017Z",
+     "st-mwfelh290c17mu": "2026-11-13T20:02:34.017Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -232834,10 +233710,43 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 106,
+   "rev": 107,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-14T18:13:15.368Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwgq79uk01ntsv": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk02j9vb": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk03f50m": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk049jcc": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk05w3y0": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk06u8dc": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk07kscy": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0868b7": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk09c1qr": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0a7tng": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0b5qsp": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0cvxd4": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0dfm02": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0eq11r": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0fx48z": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0gktff": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79uk0hofqm": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79ul0id1vy": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79ul0j9pj5": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79ul0kxvbn": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79ul0l632v": "2026-11-14T18:15:13.052Z",
+     "st-mwgq79ul0m13pm": "2026-11-14T18:15:13.052Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -259490,10 +260399,10 @@
     "dispatchedAt": "",
     "planned": {
      "model": "Opus",
-     "account": "",
-     "kind": "",
-     "at": "2026-11-28T10:13:02.771Z",
-     "why": "the one build account hulu0241 is hit its limit until 2026-11-28 14:56 (API overflow is off)"
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T10:47:23.306Z",
+     "why": "subscription account mossesx-max-"
     },
     "tried": [],
     "pickedAt": "",
@@ -259625,11 +260534,11 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 28,
+   "rev": 30,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-11-16T19:32:07.790Z",
+    "builtAt": "",
     "createdAt": "2026-11-16T19:16:56.830Z",
     "estimate": "",
     "model": "Opus",
@@ -259640,7 +260549,8 @@
     "stepAt": {
      "st-mwjndf15014fcd": "2026-11-16T19:19:19.385Z",
      "st-mwjndf1502x0aq": "2026-11-16T19:19:19.385Z",
-     "st-mwjndf1503bsqm": "2026-11-16T19:19:19.385Z"
+     "st-mwjndf1503bsqm": "2026-11-16T19:19:19.385Z",
+     "st-mwyn4yoe1lvhet": "2026-11-27T07:09:17.581Z"
     }
    },
    "queue": null,
@@ -260059,10 +260969,10 @@
     "dispatchedAt": "",
     "planned": {
      "model": "Opus",
-     "account": "",
-     "kind": "",
-     "at": "2026-11-28T10:13:02.771Z",
-     "why": "the one build account hulu0241 is hit its limit until 2026-11-28 14:56 (API overflow is off)"
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T10:47:23.306Z",
+     "why": "subscription account mossesx-max-"
     },
     "tried": [],
     "pickedAt": "",
@@ -260194,11 +261104,11 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 33,
+   "rev": 35,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-11-16T19:48:18.308Z",
+    "builtAt": "",
     "createdAt": "2026-11-16T19:20:10.281Z",
     "estimate": "",
     "model": "Opus",
@@ -260209,7 +261119,8 @@
     "stepAt": {
      "st-mwjnhrbz04xujf": "2026-11-16T19:22:41.951Z",
      "st-mwjnhrbz05al8o": "2026-11-16T19:22:41.951Z",
-     "st-mwjnhrbz062fd7": "2026-11-16T19:22:41.951Z"
+     "st-mwjnhrbz062fd7": "2026-11-16T19:22:41.951Z",
+     "st-mwynhn171lhczu": "2026-11-27T07:19:09.019Z"
     }
    },
    "queue": null,
@@ -262420,11 +263331,11 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 38,
+   "rev": 39,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-11-16T20:41:44.068Z",
+    "builtAt": "2026-11-27T07:34:26.041Z",
     "createdAt": "2026-11-16T20:26:44.199Z",
     "estimate": "",
     "model": "Opus",
@@ -262434,7 +263345,8 @@
     "status": "complete",
     "stepAt": {
      "st-mwjpt4q501skfa": "2026-11-16T20:27:31.487Z",
-     "st-mwjptk1001od2g": "2026-11-16T20:27:51.321Z"
+     "st-mwjptk1001od2g": "2026-11-16T20:27:51.321Z",
+     "st-mwynunqp1lxwrn": "2026-11-27T07:29:16.464Z"
     }
    },
    "queue": null,
@@ -264314,11 +265226,11 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 32,
+   "rev": 33,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-11-16T23:01:20.198Z",
+    "builtAt": "",
     "createdAt": "2026-11-16T22:44:50.833Z",
     "estimate": "",
     "model": "Fable",
@@ -269664,10 +270576,52 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 142,
+   "rev": 143,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-16T22:59:46.098Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwjvcr9801xwe0": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9802zodu": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9803n599": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9804jzym": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9805ndsg": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9806i1mo": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9807mb24": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9808iecy": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr9809f981": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980a1u5j": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980bvlfx": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980cvtou": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980dkmpj": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980eajpx": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980fdfqe": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980g2dcr": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980hnqw6": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980iroe0": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980jzrfj": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980k27te": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980lpcl7": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980m1p63": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980ndv7o": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980osgxn": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980p6o87": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980qzath": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980r94wv": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980s27lj": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980ttxuh": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980uive7": "2026-11-16T23:02:45.499Z",
+     "st-mwjvcr980vxtn0": "2026-11-16T23:02:45.499Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -272963,10 +273917,34 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T00:04:44.153Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwjxrntn01sktq": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntn02ifen": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntn032l21": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntn04b747": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrnto052uvx": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrnto06sxbl": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrnto07uplu": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrnto08q08w": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntp09fpet": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntq0at6t8": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntr0b8eft": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntr0cybzy": "2026-11-17T00:10:20.120Z",
+     "st-mwjxrntr0dpw1t": "2026-11-17T00:10:20.120Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -273630,10 +274608,39 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 129,
+   "rev": 130,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T00:05:48.290Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwjxu5920e37v4": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920fv48d": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920g2brw": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920hp96k": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920ietrv": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920jkav4": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920k2wyf": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920lvxyi": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920m15zc": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920nqpgp": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920o6tow": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920pt26n": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920qmunh": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920rvqih": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920svljq": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920tkxka": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920uh2i6": "2026-11-17T00:12:16.022Z",
+     "st-mwjxu5920vcuhh": "2026-11-17T00:12:16.022Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -275007,10 +276014,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "stop-auto-lander-committing-tracking s1",
+    "planId": "",
+    "createdAt": "2026-11-17T00:15:35.778Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwjy3g6n01waz6": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n02yay5": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n03ykft": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n04xx1o": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n05ejht": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n06evp8": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n077dvr": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n08gp3q": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n09tzy0": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n0acg55": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n0b2kd1": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6n0cq672": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6o0dg2br": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6o0e34gi": "2026-11-17T00:19:30.095Z",
+     "st-mwjy3g6o0f71wn": "2026-11-17T00:19:30.095Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -275595,10 +276628,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 129,
+   "rev": 130,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T03:38:28.564Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwk5be89014fsb": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8902f2q1": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be89039fwr": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8904e4eo": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8905za5r": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8906bj4p": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be89079w5r": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8908ixea": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8909s7qs": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8a0aqbxb": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8a0bj1tb": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8a0c1nhf": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8a0djbs4": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8a0easyb": "2026-11-17T03:41:38.121Z",
+     "st-mwk5be8a0fvfmb": "2026-11-17T03:41:38.121Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -277237,10 +278296,33 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 130,
+   "rev": 131,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T14:47:48.703Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwkt5lq401tjwn": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq402ake3": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq4039an6": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq404fmve": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq405auis": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq406il24": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq407iq8u": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq408by7y": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq4097wzg": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq50az4nr": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq50bt3a7": "2026-11-17T14:48:58.684Z",
+     "st-mwkt5lq50chl1c": "2026-11-17T14:48:58.684Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -280209,10 +281291,42 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 150,
+   "rev": 151,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T14:52:56.126Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwktc9qt01tvb8": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt02wzas": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt03p266": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt04y6qw": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt05luhf": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt06rp3u": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt07lfqk": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt082gb5": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt09ga6i": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt0ah6vs": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt0bdtol": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qt0csiy6": "2026-11-17T14:54:09.749Z",
+     "st-mwktdp7e01ewan": "2026-11-17T14:55:16.149Z",
+     "st-mwktc9qt0do92l": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qu0exsg5": "2026-11-17T14:54:09.749Z",
+     "st-mwktcbt301il9l": "2026-11-17T14:54:12.174Z",
+     "st-mwktc9qu0f6xq2": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qu0gm7ut": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qu0hddv3": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qu0inxrn": "2026-11-17T14:54:09.749Z",
+     "st-mwktc9qu0jjp4p": "2026-11-17T14:54:09.749Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -280804,10 +281918,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 128,
+   "rev": 129,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T14:59:44.363Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwktkyt801quhm": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt802jjfn": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt803ykjz": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt8043ty9": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt805dnyt": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt806fd5r": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt807xyxa": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt808ohyc": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt809zne3": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt80ac7lk": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt80bywox": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt80c04ht": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt80dcjg6": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt80emlxz": "2026-11-17T15:00:55.483Z",
+     "st-mwktkyt80fovs4": "2026-11-17T15:00:55.483Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -281530,10 +282670,41 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 129,
+   "rev": 130,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T15:05:47.233Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwktsu8601xod9": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu8602k8xy": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu8603zhlz": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu8604o03g": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu8605ba9k": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu8606kscn": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu86075uu8": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu8608th7s": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu8609tqx2": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu860af0nd": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu860bv30a": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu860c6uik": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu860d4u2r": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu860ez29z": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu860fhi34": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu860gj15e": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu870hrqi2": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu870if33r": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu870jfu43": "2026-11-17T15:07:02.790Z",
+     "st-mwktsu870k3iqf": "2026-11-17T15:07:02.790Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -286016,10 +287187,54 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:11:55.610Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl0hawy019qtr": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy02hyxm": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy03oqsd": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy04w8d6": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy05rumo": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy06d4dy": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy073f89": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy089id4": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy09ymba": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy0a574d": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy0bt46w": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy0c61yf": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy0dvd2y": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawy0eu8d6": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0f1mbr": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0gpf6u": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0hvocz": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0idg49": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0jfcsd": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0kdnx3": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0la8d8": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0m8ei6": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0nous7": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0ob41c": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0pmwyx": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0qaesy": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0r07n4": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0soypx": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0tss8z": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0u26sp": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0vjjcm": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0wufbu": "2026-11-17T18:14:01.858Z",
+     "st-mwl0hawz0xmmsb": "2026-11-17T18:14:01.858Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -286724,10 +287939,41 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:15:39.557Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl0ky8b0127of": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c02n4gu": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c03u5ps": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c04qldj": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0535qi": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c06b9fy": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c07kyad": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c08uspr": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c09931y": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0at1q5": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0bs16q": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0cd47j": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0dqvin": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0e51fm": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0ftx63": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0g61hy": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0hiyit": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0i8vnc": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0j6y1u": "2026-11-17T18:16:52.043Z",
+     "st-mwl0ky8c0kqnoq": "2026-11-17T18:16:52.043Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -287356,10 +288602,38 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:25:05.725Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl0xvy301evb2": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy302qfg7": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy3035emh": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy304obhs": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy3051rgq": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy306ujzr": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy307lqsx": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy308tniy": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy309yrcm": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40aqs68": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40baeaw": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40c6dt3": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40dnhbv": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40e4c8z": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40fbqja": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40g54do": "2026-11-17T18:26:55.611Z",
+     "st-mwl0xvy40h5syg": "2026-11-17T18:26:55.611Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -288019,10 +289293,39 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:28:34.337Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl11hg8014qbv": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg802dcvt": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg803x4ds": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg804tf4w": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg805r6kv": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg806xrg9": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg807834u": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg808jo6n": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg809o7zi": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg80ahf50": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg80b06wo": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg80ca8qw": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg80dv7pw": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg90emc3n": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg90fo9mw": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg90g1gu9": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg90hgcyy": "2026-11-17T18:29:43.448Z",
+     "st-mwl11hg90i41wq": "2026-11-17T18:29:43.448Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -288596,10 +289899,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:32:41.029Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl16old017of9": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0275se": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0343ju": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old040kzc": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old05aubc": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old06hj92": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old07qyyp": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old08k3rd": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old09yugn": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0a2vjs": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0bg8o5": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0crac7": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0dweiu": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0eukty": "2026-11-17T18:33:45.985Z",
+     "st-mwl16old0fbv01": "2026-11-17T18:33:45.985Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -288822,10 +290151,22 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:34:36.995Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl18r9y01y368": "2026-11-17T18:35:22.774Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -289378,10 +290719,35 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:43:16.825Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl1ko480142sq": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko4802gej5": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko48034jsu": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko4804sta4": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko4805dzfh": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko4806zjnt": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko4807bcu9": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko4808zfnq": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko48099mxq": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko480aowhc": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko480b7gb8": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko480cp8ur": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko480d0haz": "2026-11-17T18:44:38.551Z",
+     "st-mwl1ko480e61iq": "2026-11-17T18:44:38.551Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -290095,10 +291461,41 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 123,
+   "rev": 124,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:47:36.225Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl1qdb001nkvg": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb002s042": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb003bwm1": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb004iwdl": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb0050lox": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb006oi8l": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb007vgfv": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb008aogl": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb0091788": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb00aha07": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb00bae3k": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10cfvoo": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10d92zz": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10e8bq6": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10foso2": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10gagp4": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10hucto": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10izojg": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10jc31i": "2026-11-17T18:49:04.476Z",
+     "st-mwl1qdb10kz32a": "2026-11-17T18:49:04.476Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -290883,10 +292280,39 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 111,
+   "rev": 112,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T18:56:36.706Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl21pwf01vv9a": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwf023858": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwf03g35x": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwf04zc8r": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwf05opx5": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwf06hnfj": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwf07nwa3": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg08n5t7": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg09qnp0": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0axzzc": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0bl147": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0cstjn": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0di13s": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0eckiw": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0fd8al": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0gff5f": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0h8u3h": "2026-11-17T18:57:54.015Z",
+     "st-mwl21pwg0irfkh": "2026-11-17T18:57:54.015Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -292572,10 +293998,31 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 117,
+   "rev": 118,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T19:09:13.799Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl2j5tm01qi2p": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm02rv6q": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm03e8ne": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm04zutx": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm05dvwj": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm06shnu": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm07pukw": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm08ahwt": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm09tri5": "2026-11-17T19:11:27.800Z",
+     "st-mwl2j5tm0a7xtl": "2026-11-17T19:11:27.800Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -292841,10 +294288,24 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T19:18:29.714Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl2x6j001z7et": "2026-11-17T19:22:21.900Z",
+     "st-mwl2x6j002n3gc": "2026-11-17T19:22:21.900Z",
+     "st-mwl2x6j00394wk": "2026-11-17T19:22:21.900Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -293670,10 +295131,43 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 148,
+   "rev": 149,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T19:30:44.328Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl3hvyb01zgnb": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb02cxbs": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb03nwcl": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb04lu3p": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb05tu5a": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb06s6hq": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb07sai4": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb08bx5r": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb096ha3": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb0aj992": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb0b6j8l": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb0csmr5": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb0d1tm1": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb0egh8e": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyb0fs296": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyc0gzcv3": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyc0hc5b1": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyc0i8bpt": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyc0j82yu": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyc0kxdp5": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyc0lx1o6": "2026-11-17T19:38:27.971Z",
+     "st-mwl3hvyc0mapsh": "2026-11-17T19:38:27.971Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -295503,10 +296997,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T19:32:52.965Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl3kh391b7zcf": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391ch873": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391dhd7b": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391ey53h": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391f56u4": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391gtvn8": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391h68fg": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391i6uer": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391jmlbh": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391ki4d5": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391l6zs1": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391mgcw3": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391nwcrh": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391ocm2n": "2026-11-17T19:40:28.677Z",
+     "st-mwl3kh391p5hth": "2026-11-17T19:40:28.677Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -296048,10 +297568,35 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 117,
+   "rev": 118,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T19:33:17.840Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl3opj401q0hn": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj402snie": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj4035j1u": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj404vytl": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj405v43s": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj40610pe": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj407hyqg": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj408y2k8": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj409swrm": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj40a8kgq": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj40bwbxp": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj40c9cno": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj40dhswn": "2026-11-17T19:43:46.240Z",
+     "st-mwl3opj40e54c6": "2026-11-17T19:43:46.240Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -302032,10 +303577,30 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 117,
+   "rev": 118,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T19:37:43.130Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlauging2pq3i": "2026-11-17T22:28:27.285Z",
+     "st-mwlauging387pw": "2026-11-17T22:28:27.285Z",
+     "st-mwlauging4hhia": "2026-11-17T22:28:27.285Z",
+     "st-mwlauging5c3ty": "2026-11-17T22:28:27.285Z",
+     "st-mwlauging6dq2c": "2026-11-17T22:28:27.285Z",
+     "st-mwlauging76wce": "2026-11-17T22:28:27.285Z",
+     "st-mwlauging84d3k": "2026-11-17T22:28:27.285Z",
+     "st-mwlauging94mt3": "2026-11-17T22:28:27.285Z",
+     "st-mwlaugingajvmb": "2026-11-17T22:28:27.285Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -302764,10 +304329,25 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T20:40:07.679Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl5skch016o9s": "2026-11-17T20:42:45.374Z",
+     "st-mwl5skch02asf0": "2026-11-17T20:42:45.374Z",
+     "st-mwl5skch03u9v6": "2026-11-17T20:42:45.374Z",
+     "st-mwl5skch04ttgo": "2026-11-17T20:42:45.374Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -303072,10 +304652,25 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T20:40:33.480Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl5tnvm05ckwt": "2026-11-17T20:43:36.610Z",
+     "st-mwl5tnvm062ax4": "2026-11-17T20:43:36.610Z",
+     "st-mwl5tnvm073v07": "2026-11-17T20:43:36.610Z",
+     "st-mwl5tnvm084j68": "2026-11-17T20:43:36.610Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -303380,10 +304975,25 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T20:40:41.293Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl5ul7k09c32t": "2026-11-17T20:44:19.808Z",
+     "st-mwl5ul7k0agl7e": "2026-11-17T20:44:19.808Z",
+     "st-mwl5ul7k0b62ho": "2026-11-17T20:44:19.808Z",
+     "st-mwl5ul7k0cp5zf": "2026-11-17T20:44:19.808Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -303687,10 +305297,25 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T20:41:31.688Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl5wn0t015pg4": "2026-11-17T20:45:55.469Z",
+     "st-mwl5wn0t02jhww": "2026-11-17T20:45:55.469Z",
+     "st-mwl5wn0t03odwq": "2026-11-17T20:45:55.469Z",
+     "st-mwl5wn0t04sa5d": "2026-11-17T20:45:55.469Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -303995,10 +305620,25 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 119,
+   "rev": 120,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T20:41:37.028Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl5xbeq0522a8": "2026-11-17T20:46:27.074Z",
+     "st-mwl5xbeq068hc5": "2026-11-17T20:46:27.074Z",
+     "st-mwl5xbeq077m02": "2026-11-17T20:46:27.074Z",
+     "st-mwl5xbeq08fug3": "2026-11-17T20:46:27.074Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -305367,10 +307007,34 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 95,
+   "rev": 96,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T21:23:34.872Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl7aplq017nxs": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq021vht": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq0349so": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq04y2dd": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq05xb8w": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq06wuky": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq072dfl": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq08wdlt": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq092lnn": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq0a1lfk": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq0bp0ux": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq0cuuzh": "2026-11-17T21:24:51.614Z",
+     "st-mwl7aplq0du32j": "2026-11-17T21:24:51.614Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -305723,10 +307387,26 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 84,
+   "rev": 85,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T21:26:38.676Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl7ocyq01lz2n": "2026-11-17T21:35:27.910Z",
+     "st-mwl7og5j01a6yi": "2026-11-17T21:35:32.072Z",
+     "st-mwl7p0ar017chk": "2026-11-17T21:35:58.659Z",
+     "st-mwl7p0ar02c6tb": "2026-11-17T21:35:58.659Z",
+     "st-mwl7p0ar03wv18": "2026-11-17T21:35:58.659Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -306620,10 +308300,48 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 120,
+   "rev": 121,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T21:29:59.240Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl7jyas01spm2": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas02x1yu": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas03cjxw": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas04lqq0": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas05mrmv": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas06sgoy": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas07zlv3": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas0844s8": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyas09owty": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0afks3": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0bp0aa": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0cxxrp": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0do3ad": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0e9q2h": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0fs9bo": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0gw22v": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0hp135": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0ilmy0": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0j0gdv": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0k72me": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0lvr7z": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0m5evz": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0nd4cu": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0omdeh": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0pxqgk": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0qb3ey": "2026-11-17T21:32:02.788Z",
+     "st-mwl7jyat0rl820": "2026-11-17T21:32:02.788Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -313581,10 +315299,42 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 125,
+   "rev": 126,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "mcp",
+    "planId": "",
+    "createdAt": "2026-11-17T22:26:09.371Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwl9wsjg01c7a2": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg024fbk": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg03dafm": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg04fh2g": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg05tbj9": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg06lput": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg074s90": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg08xlmr": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg093ljb": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0adnol": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0bd9wo": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0ccbi4": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0dz753": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0evczj": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0fnydw": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0g5hds": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0hnhla": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0ibxs2": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0jhbcu": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0khk8g": "2026-11-17T22:38:00.774Z",
+     "st-mwl9wsjg0lp1h3": "2026-11-17T22:38:00.774Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -314086,10 +315836,34 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 118,
+   "rev": 119,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "mcp",
+    "planId": "",
+    "createdAt": "2026-11-17T22:27:03.346Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlaugj1rvhfxu": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1rwnj3t": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1rxl7br": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1rym89w": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1rzxril": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s0ec5e": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s10k5w": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s2attb": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s370so": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s4ehi7": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s59kds": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s622c6": "2026-11-17T22:40:33.768Z",
+     "st-mwlaugj1s761gu": "2026-11-17T22:40:33.768Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -334923,10 +336697,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 117,
+   "rev": 118,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "mcp",
+    "planId": "",
+    "createdAt": "2026-11-17T22:42:26.247Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlaugjp8mvg5t": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8n165m": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8obbzt": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8ptrak": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8qy7hw": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8rs4rv": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8sp85t": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8tvjx9": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8u9iz0": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8vnzu0": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8wtg6a": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8xwmzw": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8yfpbh": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp8zlmb6": "2026-11-17T22:48:38.095Z",
+     "st-mwlaugjp90wc2p": "2026-11-17T22:48:38.095Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -335535,10 +337335,39 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 124,
+   "rev": 125,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T22:53:07.696Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlbqpst02dmqx": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst037sdt": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst04uhsl": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst05x2tn": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst06ces6": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst07d550": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst08vbw3": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst09k906": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0ajb7m": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0bziil": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0c5chw": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0ds04t": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0e8c2a": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0f78ku": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0g1v7r": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0hefch": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0iwnrn": "2026-11-17T23:00:35.275Z",
+     "st-mwlbqpst0jz9en": "2026-11-17T23:00:35.275Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -336698,10 +338527,34 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 113,
+   "rev": 114,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T23:24:57.257Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlbpxjy01jvot": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy029pv8": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy03eseo": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy04jank": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy05fuht": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy06s6x1": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy07vijt": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy0852he": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy09x2yd": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy0akt3x": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy0b41dz": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy0c29ey": "2026-11-17T23:28:40.222Z",
+     "st-mwlbpxjy0dc9zl": "2026-11-17T23:28:40.222Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -337162,10 +339015,33 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 114,
+   "rev": 115,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-17T23:25:30.509Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlw36paf6xo1p": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36paf7mrot": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36paf82rz1": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36paf929bt": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36pafaw6jr": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36pafbcudi": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36pafclk51": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36pafd5zwo": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36pafedpm1": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36paffkqjj": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36pafge86z": "2026-11-17T23:29:49.226Z",
+     "st-mwlw36pafhbdva": "2026-11-17T23:29:49.226Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -337658,10 +339534,33 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 109,
+   "rev": 110,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "fix-launcher-crash-duplicate-steps-brief",
+    "planId": "",
+    "createdAt": "2026-11-18T00:32:34.912Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlfgrl13m281n": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13nbajz": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13o20gq": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13pxyl6": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13q2htp": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13rponw": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13ss5ih": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13tkyrg": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13u6l65": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13vajjn": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13w2nsm": "2026-11-18T00:34:08.301Z",
+     "st-mwlfgrl13xyxab": "2026-11-18T00:34:08.301Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -338249,10 +340148,39 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 101,
+   "rev": 102,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T01:33:44.715Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlw36pclip9qy": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pcljq46w": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclk04bf": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclljqyq": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclmpxbr": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclnak2g": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pcloe05x": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclprimt": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclqxvzt": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclr68uy": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pcls3sup": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pcltkuay": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclufc14": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclv24e1": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclwvwhi": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclxk7er": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pcly4jwx": "2026-11-18T01:37:11.234Z",
+     "st-mwlw36pclzscak": "2026-11-18T01:37:11.234Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -338753,10 +340681,35 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T01:36:53.146Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlw36pl4i2l64": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4jbmtl": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4klozi": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4lniwz": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4m4208": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4nit7x": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4oef0q": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4ps3t9": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4q63gn": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4rim7m": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4s2sre": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4tnkau": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4uvscx": "2026-11-18T01:41:48.461Z",
+     "st-mwlw36pl4vmdj0": "2026-11-18T01:41:48.461Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -339278,10 +341231,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T01:37:23.899Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlw36pm8sw8b7": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm8tdydz": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm8ufn1z": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm8vey4s": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm8w7m93": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm8xoea2": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm8y9lr0": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm8zsjba": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm90zoeh": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm91vjf3": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm923cuj": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm937tjc": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm94z3t0": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm95v83i": "2026-11-18T01:42:09.238Z",
+     "st-mwlw36pm96tgij": "2026-11-18T01:42:09.238Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -339827,10 +341806,36 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 104,
+   "rev": 105,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T01:39:44.152Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlw36pqcjqc7y": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pqck1v5g": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pqcltbqt": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucm7gn5": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucnasso": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucorul3": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucpfwun": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucq7xb6": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucrv3cv": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucs8eow": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36puctk3gm": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucuonxq": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucvjkak": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucw07kp": "2026-11-18T01:52:18.936Z",
+     "st-mwlw36pucxqncg": "2026-11-18T01:52:18.936Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -342598,10 +344603,41 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T01:48:59.706Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwlw36sjjjwwcp": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjkzmqs": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjlufbn": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjmdg87": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjn4xov": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjojjib": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjp1kg9": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjq7h0b": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjrermv": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjs40m1": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjtuc3l": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjuhgb5": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjv69ag": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjwiea4": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjx45f2": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjyjtiw": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjjzod4k": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjk08d8j": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjk15qdo": "2026-11-18T01:53:22.816Z",
+     "st-mwlw36sjk2g0dl": "2026-11-18T01:53:22.816Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -343451,10 +345487,25 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 99,
+   "rev": 100,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "Brett",
+    "planId": "",
+    "createdAt": "2026-11-18T12:21:16.238Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwm3ddu2056ga4": "2026-11-18T12:22:44.042Z",
+     "st-mwm3ddu206jjts": "2026-11-18T12:22:44.042Z",
+     "st-mwm3ddu207xsfx": "2026-11-18T12:22:44.042Z",
+     "st-mwm3ddu2083jxd": "2026-11-18T12:22:44.042Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -344879,10 +346930,26 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 100,
+   "rev": 101,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "Brett",
+    "planId": "",
+    "createdAt": "2026-11-18T12:32:49.331Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwm3r3id01kviw": "2026-11-18T12:33:23.845Z",
+     "st-mwm3r3id02dwgc": "2026-11-18T12:33:23.845Z",
+     "st-mwm3r3id030dzi": "2026-11-18T12:33:23.845Z",
+     "st-mwm3r3id04dhy9": "2026-11-18T12:33:23.845Z",
+     "st-mwm3r3id05l5wc": "2026-11-18T12:33:23.845Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -347511,10 +349578,24 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 96,
+   "rev": 97,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T12:52:45.120Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmbfzs201jhoq": "2026-11-18T16:08:39.318Z",
+     "st-mwm5liml278gjc": "2026-11-18T12:52:45.122Z",
+     "st-mwm5liml28r625": "2026-11-18T12:52:45.122Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -349147,10 +351228,23 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T16:04:23.517Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmbai9803e0sc": "2026-11-18T16:04:23.521Z",
+     "st-mwmbai98041knn": "2026-11-18T16:04:23.521Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -349392,10 +351486,24 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T20:03:01.845Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmt2pxz0196s7": "2026-11-18T20:03:01.846Z",
+     "st-mwmt2pxz0286s2": "2026-11-18T20:03:01.846Z",
+     "st-mwmt2pxz0347nt": "2026-11-18T20:03:01.846Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -349710,10 +351818,27 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T21:26:24.655Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmmukzd01t6zf": "2026-11-18T21:27:59.161Z",
+     "st-mwmmukzd02riia": "2026-11-18T21:27:59.161Z",
+     "st-mwmmukzd03yp01": "2026-11-18T21:27:59.161Z",
+     "st-mwmmukzd04vdba": "2026-11-18T21:27:59.161Z",
+     "st-mwmmukzd05wvr7": "2026-11-18T21:27:59.161Z",
+     "st-mwmmukzd064mcr": "2026-11-18T21:27:59.161Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -350010,10 +352135,26 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-18T23:20:06.039Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmqygky01pwra": "2026-11-18T23:22:58.546Z",
+     "st-mwmqygky02ye5m": "2026-11-18T23:22:58.546Z",
+     "st-mwmqygky03bi8s": "2026-11-18T23:22:58.546Z",
+     "st-mwmqygky040217": "2026-11-18T23:22:58.546Z",
+     "st-mwmqygky055n92": "2026-11-18T23:22:58.546Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -350937,10 +353078,31 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 92,
+   "rev": 93,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-19T00:16:59.516Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmszoae011qq0": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae026960": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae03zjlh": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae04u77o": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae052ijc": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae067mp0": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae07hc99": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae08leo3": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae09rr01": "2026-11-19T00:19:54.421Z",
+     "st-mwmszoae0a7m9e": "2026-11-19T00:19:54.421Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -351344,10 +353506,31 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 92,
+   "rev": 93,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-19T00:22:02.009Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmtf3uu013ra1": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu02q9zu": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu03awmv": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu04v7yv": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu057d40": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu066pda": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu07tzwv": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu08oc56": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu09cgb0": "2026-11-19T00:31:53.233Z",
+     "st-mwmtf3uu0ayq7x": "2026-11-19T00:31:53.233Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -351776,10 +353959,32 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 93,
+   "rev": 94,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Opus",
+    "status": "failed",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-19T00:42:04.028Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwmtu3ik01hdrd": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik02i3qr": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik03mdde": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik04ll5j": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik05dq2k": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik06a6e6": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik0739h0": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik08o4d4": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik09k5rt": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik0a05bm": "2026-11-19T00:43:33.836Z",
+     "st-mwmtu3ik0b6xfp": "2026-11-19T00:43:33.836Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -363811,10 +366016,27 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 62,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "",
+    "createdAt": "2026-11-20T12:07:17.619Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwoxry1e01sx7i": "2026-11-20T12:09:24.242Z",
+     "st-mwoxry1e021ko6": "2026-11-20T12:09:24.242Z",
+     "st-mwoxry1e03cjkj": "2026-11-20T12:09:24.242Z",
+     "st-mwoxry1e044hoj": "2026-11-20T12:09:24.242Z",
+     "st-mwoxry1e055zxo": "2026-11-20T12:09:24.242Z",
+     "st-mwoxry1e06eqnm": "2026-11-20T12:09:24.242Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -367133,10 +369355,35 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 60,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "failed",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "",
+    "createdAt": "2026-11-21T00:39:43.516Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwpoprwi01s70t": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi02pg8j": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi035hdy": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi04v02i": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi05kpsm": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi06lgw6": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi07bp1i": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi089p50": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi09992p": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi0axi6f": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwi0b0vm9": "2026-11-21T00:43:32.610Z",
+     "st-mwpoprwj0cjbve": "2026-11-21T00:43:32.611Z",
+     "st-mwpoprwj0d8rro": "2026-11-21T00:43:32.611Z",
+     "st-mwpoprwj0ecqmh": "2026-11-21T00:43:32.611Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T22:41:18.502Z",
    "rearranged": false,
@@ -400224,10 +402471,10 @@
     "dispatchedAt": "",
     "planned": {
      "model": "Fable",
-     "account": "",
-     "kind": "",
-     "at": "2026-11-28T10:13:02.771Z",
-     "why": "the one build account hulu0241 is hit its limit until 2026-11-28 14:56 (API overflow is off)"
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T10:47:23.306Z",
+     "why": "subscription account mossesx-max-"
     },
     "tried": [],
     "pickedAt": "",
@@ -400292,10 +402539,23 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 9,
+   "rev": 11,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-26T23:39:59.000Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwy735l71npjnd": "2026-11-26T23:39:59.001Z",
+     "st-mwy735l71okmlj": "2026-11-26T23:39:59.001Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-26T23:39:59.001Z",
    "rearranged": false,
@@ -400312,10 +402572,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "",
-   "pr": "",
+   "branch": "lander/emergency-finish-7mb-status-file",
+   "pr": "#943",
    "createdAt": "2026-11-26T23:42:23.463Z",
-   "updatedAt": "2026-11-27T00:09:13.735Z",
+   "updatedAt": "2026-11-28T11:00:42.600Z",
    "builtAt": "",
    "notes": [
     {
@@ -400329,6 +402589,30 @@
     {
      "text": "Clash: 5 steps of 5 touch files that B-1102 (EMERGENCY: rip out the 7 MB status file), B-1100 (EMERGENCY: Remove every leftover JSON data file and everything that uses it) have not landed yet (apps/console-web/server/mcp_server.py, apps/console-web/server/main.py, services/axf-data/tables.py, services/axf-data/tests, +8 more). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Defer all 5 steps (defer).",
      "at": "2026-11-27T00:09:10.585Z"
+    },
+    {
+     "text": "Watchdog: build stuck at split (2048 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T10:26:51.630Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-emergency-finish-7mb-status-file--s1--gina, shared account login)",
+     "at": "2026-11-28T10:54:14.479Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-emergency-finish-7mb-status-file--s2--gina, shared account login)",
+     "at": "2026-11-28T10:54:35.372Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.00",
+     "at": "2026-11-28T10:54:42.347Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.00",
+     "at": "2026-11-28T10:54:54.408Z"
+    },
+    {
+     "text": "Reconciler: branch lander/emergency-finish-7mb-status-file (PR #943); PR #943",
+     "at": "2026-11-28T11:00:42.600Z"
     }
    ],
    "approvals": [],
@@ -400611,10 +402895,26 @@
    },
    "kind": "build",
    "planRef": "emergency-finish-ripping-out-the-refg",
-   "rev": 7,
+   "rev": 15,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "emergency-finish-ripping-out-the-refg",
+    "createdAt": "2026-11-26T23:42:23.463Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mwy84ou81lh6gr": "2026-11-27T00:09:10.592Z",
+     "st-mwy84ou81mewmb": "2026-11-27T00:09:10.592Z",
+     "st-mwy84ou81nxnjn": "2026-11-27T00:09:10.592Z",
+     "st-mwy84ou81ogg9v": "2026-11-27T00:09:10.592Z",
+     "st-mwy84ou81pk20r": "2026-11-27T00:09:10.592Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-27T00:09:13.832Z",
    "rearranged": false,
@@ -402321,12 +404621,16 @@
    "pr": "",
    "priority": "P0",
    "createdAt": "2026-11-28T10:28:56.853Z",
-   "updatedAt": "2026-11-28T10:29:16.691Z",
+   "updatedAt": "2026-11-28T10:30:40.666Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Queued by console.",
      "at": "2026-11-28T10:29:16.691Z"
+    },
+    {
+     "text": "Split by Claude into 5 steps (1 Fable).",
+     "at": "2026-11-28T10:30:40.666Z"
     }
    ],
    "approvals": [],
@@ -402355,12 +404659,24 @@
     "runs": 0,
     "crashes": 0,
     "lastRun": null,
-    "split": null,
+    "split": {
+     "at": "2026-11-28T10:30:40.666Z",
+     "by": "orchestrator",
+     "provider": "claude",
+     "steps": 5,
+     "note": "Split by Claude into 5 steps (1 Fable)."
+    },
     "splitRequested": "",
-    "note": "waiting for the split before it can start",
+    "note": "",
     "route": "",
     "dispatchedAt": "",
-    "planned": null,
+    "planned": {
+     "model": "Fable",
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T10:47:23.306Z",
+     "why": "subscription account mossesx-max-"
+    },
     "tried": [],
     "pickedAt": "",
     "heldAt": "",
@@ -402370,7 +404686,221 @@
     "budgetUsd": 0,
     "spentUsd": 0
    },
-   "steps": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx09rspn1lzucc",
+     "title": "",
+     "text": "Data + core: add a projects RecordTable in services/axf-data/tables.py (id, name, folder, status active|archived, createdAt, updatedAt) and a data-store@1 namespace plugins/project-manager in framework/schemas/data-store-paths.json; write apps/console-web/plugins/project-manager/projects.mjs (list, create, switch active, rename, archive/restore, no hard delete) reading and writing only through framework/core/data-files.mjs; create makes an empty builds store, plans and settings for the new project and points it at the existing Claude accounts; seed from the existing project manifests (project.mjs list); plugin.json (builtWith, lifecycle.dataDir), install.mjs, uninstall.mjs. Commit.",
+     "model": "Fable",
+     "why": "Contracts: it touches framework/schemas/data-store-paths.json",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "framework/schemas/data-store-paths.json",
+      "apps/console-web/plugins/project-manager/plugin.json",
+      "apps/console-web/plugins/project-manager/projects.mjs",
+      "apps/console-web/plugins/project-manager/install.mjs",
+      "apps/console-web/plugins/project-manager/uninstall.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [],
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/schemas/data-store-paths.json",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:30:38.693Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 6,
+       "areas": 3,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "updatedAt": "2026-11-28T10:30:40.666Z"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx09rspn1mg0k8",
+     "title": "",
+     "text": "API: apps/console-web/plugins/project-manager/server/ routes (GET list/active, POST create, switch, rename, archive, restore) so plugin-commands gives MCP tools and voice for free; CLI entry in projects.mjs (list|create|switch|rename|archive|restore|active) and an axf alias; console-control targets (view:project-manager, row:<project>) for console_show deep links. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/server",
+      "apps/console-web/plugins/project-manager/projects.mjs",
+      "framework/cli/axf.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s1"
+     ],
+     "triage": {
+      "model": "Opus",
+      "rule": "simple-work",
+      "why": "Clearly simple work: \"rename\" clearly doesn't need Fable",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:30:38.693Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 3,
+       "areas": 2,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "updatedAt": "2026-11-28T10:30:40.666Z"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx09rspn1nccpw",
+     "title": "",
+     "text": "Screen: apps/console-web/plugins/project-manager/web/ view with a DataGrid of projects and a role=toolbar (New, Rename, Archive/Restore, Switch) built from framework controls and --fx-* tokens only, data-axf-target on each action; settings sub-tab under Settings > Plugins (SettingsTab.parent='plugins') with the shared Install & uninstall panel. Every action calls the s2 REST routes. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s2"
+     ],
+     "triage": {
+      "model": "Opus",
+      "rule": "simple-work",
+      "why": "Clearly simple work: \"rename\" clearly doesn't need Fable",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:30:38.693Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 1,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "updatedAt": "2026-11-28T10:30:40.666Z"
+    },
+    {
+     "id": "s4",
+     "uid": "st-mx09rspn1ofj4k",
+     "title": "",
+     "text": "Banner chip: status widget on the main banner showing the active project (register in KNOWN_BANNERS, banner label/icon/settingsTab); tap opens a switch menu that calls POST switch; state read through GET active; console-control target for the chip. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "12 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web",
+      "apps/console-web/plugins/project-manager/plugin.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s3"
+     ],
+     "triage": {
+      "model": "Opus",
+      "rule": "simple-work",
+      "why": "Clearly simple work: \"label\" clearly doesn't need Fable",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:30:38.693Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 12,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "updatedAt": "2026-11-28T10:30:40.666Z"
+    },
+    {
+     "id": "s5",
+     "uid": "st-mx09rspn1pl9f3",
+     "title": "",
+     "text": "Tests + finish: apps/console-web/plugins/project-manager/test.mjs (seed, create, switch, rename, archive/restore, no delete, tables only); run check-theme, check-controls, check-toolbars, check-console-control, check-json-data-writes, plugin-lifecycle check --after-uninstall; write _claude/builds/reports/project-manager-plugin-lean-create.md listing how each action is reached (REST, MCP, CLI, voice, deep link); THREADS row; push branch and open PR. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/test.mjs",
+      "_claude/builds/reports/project-manager-plugin-lean-create.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s4"
+     ],
+     "triage": {
+      "model": "Opus",
+      "rule": "simple-work",
+      "why": "Clearly simple work: \"rename\" clearly doesn't need Fable",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:30:38.693Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 3,
+       "areas": 2,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "updatedAt": "2026-11-28T10:30:40.666Z"
+    }
+   ],
    "profiles": [
     "all"
    ],
@@ -402379,12 +404909,28 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 3,
+   "rev": 7,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-28T10:28:56.853Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx09rspn1lzucc": "2026-11-28T10:30:40.666Z",
+     "st-mx09rspn1mg0k8": "2026-11-28T10:30:40.666Z",
+     "st-mx09rspn1nccpw": "2026-11-28T10:30:40.666Z",
+     "st-mx09rspn1ofj4k": "2026-11-28T10:30:40.666Z",
+     "st-mx09rspn1pl9f3": "2026-11-28T10:30:40.666Z"
+    }
+   },
    "queue": null,
-   "defaultAt": "",
+   "defaultAt": "2026-11-28T10:30:40.666Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
@@ -402403,12 +404949,16 @@
    "pr": "",
    "priority": "P0",
    "createdAt": "2026-11-28T10:29:22.965Z",
-   "updatedAt": "2026-11-28T10:29:36.261Z",
+   "updatedAt": "2026-11-28T10:31:08.164Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Queued by console.",
      "at": "2026-11-28T10:29:36.261Z"
+    },
+    {
+     "text": "Split by Claude into 5 steps (5 Fable).",
+     "at": "2026-11-28T10:31:08.164Z"
     }
    ],
    "approvals": [],
@@ -402437,12 +404987,24 @@
     "runs": 0,
     "crashes": 0,
     "lastRun": null,
-    "split": null,
+    "split": {
+     "at": "2026-11-28T10:31:08.164Z",
+     "by": "orchestrator",
+     "provider": "claude",
+     "steps": 5,
+     "note": "Split by Claude into 5 steps (5 Fable)."
+    },
     "splitRequested": "",
-    "note": "waiting for the split before it can start",
+    "note": "",
     "route": "",
     "dispatchedAt": "",
-    "planned": null,
+    "planned": {
+     "model": "Fable",
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T10:47:23.306Z",
+     "why": "subscription account mossesx-max-"
+    },
     "tried": [],
     "pickedAt": "",
     "heldAt": "",
@@ -402452,7 +405014,224 @@
     "budgetUsd": 0,
     "spentUsd": 0
    },
-   "steps": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx09sdxg1qe3yy",
+     "title": "",
+     "text": "Projects table + seed: add a `projects` RecordTable in services/axf-data/tables.py (id, name, folder, status active|archived, createdAt, updatedAt, archivedAt), register namespace plugins/project-manager in framework/schemas/data-store-paths.json, and write apps/console-web/plugins/project-manager/store.mjs (read/write only through framework/core/data-files.mjs, no JSON writes) with a seed that imports every existing project.manifest.json (node framework/cli/project.mjs list) plus the active-project pointer; scaffold plugin.json (builtWith, lifecycle.dataDir), install.mjs, uninstall.mjs. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable; new Postgres table + data-store namespace is schema design",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "framework/schemas/data-store-paths.json",
+      "apps/console-web/plugins/project-manager/plugin.json",
+      "apps/console-web/plugins/project-manager/store.mjs",
+      "apps/console-web/plugins/project-manager/install.mjs",
+      "apps/console-web/plugins/project-manager/uninstall.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [],
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/schemas/data-store-paths.json",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:31:06.156Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 6,
+       "areas": 3,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "updatedAt": "2026-11-28T10:31:08.164Z"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx09sdxg1rwz4b",
+     "title": "",
+     "text": "API: apps/console-web/plugins/project-manager/server/routes.py (REST list, get, create, switch, rename, archive, restore; no hard delete), project-manager.mjs CLI with the same verbs, plugin commands so MCP (project-manager_*) and voice (AmberX console actions) reach the same calls; create makes an empty builds store, plans and settings for the new project in its own namespace and links the existing Claude accounts (shared, not copied); switch sets the active project the builds store, plans and settings read. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable; per-project store/plans/settings scoping is a cross-app contract",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/server/",
+      "apps/console-web/plugins/project-manager/project-manager.mjs",
+      "apps/console-web/plugins/project-manager/commands.json",
+      "apps/console-web/plugins/project-manager/store.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s1"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"builds store\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:31:06.156Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 4,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "updatedAt": "2026-11-28T10:31:08.164Z"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx09sdxg1sd8be",
+     "title": "",
+     "text": "Screen + settings: apps/console-web/plugins/project-manager/web/ProjectManagerView.tsx (framework DataGrid of projects, a role=\"toolbar\" Toolbars-plugin toolbar with New, Rename, Archive/Restore, Switch; dialogs through framework controls; tokens only, no var() fallbacks) and a settings sub-tab under Settings > Plugins (SettingsTab.parent='plugins': show archived, default sort). Register console-control targets (view:project-manager, row:<project>, each button) for deep link (console_show/console_open), state read and actions, matching the s2 REST/MCP/CLI/voice verbs. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web/",
+      "apps/console-web/plugins/project-manager/plugin.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s2"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "designer",
+      "why": "Splitter's suggestion: marked Fable when it was split",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:31:06.156Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "updatedAt": "2026-11-28T10:31:08.164Z"
+    },
+    {
+     "id": "s4",
+     "uid": "st-mx09sdxg1tyw29",
+     "title": "",
+     "text": "Banner chip: active-project status widget on the main banner (banner chip + KNOWN_BANNERS entry, framework assets/tokens only, settings id for right-click Settings/Change/Move), tap opens a framework popup list of active projects and switches through the s2 switch call; register its console-control target and expose its state (active project) through the same REST/MCP/CLI/voice read. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web/ProjectChip.tsx",
+      "apps/console-web/plugins/project-manager/web/index.ts",
+      "apps/console-web/plugins/project-manager/plugin.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s3"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "designer",
+      "why": "Splitter's suggestion: marked Fable when it was split",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:31:06.156Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 3,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "updatedAt": "2026-11-28T10:31:08.164Z"
+    },
+    {
+     "id": "s5",
+     "uid": "st-mx09sdxg1uftwh",
+     "title": "",
+     "text": "Tests, checks, report, PR: apps/console-web/plugins/project-manager/test.mjs (seed, create, switch, rename, archive/restore, no delete, accounts shared, CLI = REST); run check-theme.mjs, check-controls.mjs, check-toolbars.mjs, check-console-control.mjs, check-json-data-writes.mjs, check-chrome-assets.mjs, plugin-lifecycle.mjs check project-manager --after-uninstall; write _claude/builds/reports/project-manager-plugin-lean-fable-create.md (how each feature is reached: deep link, REST, MCP, CLI, voice), add the THREADS.md row, push the branch and open the PR (no UI Review options, no glossary/porting extras). Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/test.mjs",
+      "_claude/builds/reports/project-manager-plugin-lean-fable-create.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s4"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "designer",
+      "why": "Splitter's suggestion: marked Fable when it was split",
+      "lane": "orchestrator",
+      "at": "2026-11-28T10:31:06.156Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 3,
+       "areas": 2,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "updatedAt": "2026-11-28T10:31:08.164Z"
+    }
+   ],
    "profiles": [
     "all"
    ],
@@ -402461,16 +405240,829 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 3,
+   "rev": 7,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-28T10:29:22.965Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx09sdxg1qe3yy": "2026-11-28T10:31:08.164Z",
+     "st-mx09sdxg1rwz4b": "2026-11-28T10:31:08.164Z",
+     "st-mx09sdxg1sd8be": "2026-11-28T10:31:08.164Z",
+     "st-mx09sdxg1tyw29": "2026-11-28T10:31:08.164Z",
+     "st-mx09sdxg1uftwh": "2026-11-28T10:31:08.164Z"
+    }
+   },
    "queue": null,
-   "defaultAt": "",
+   "defaultAt": "2026-11-28T10:31:08.164Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
    "copies": []
+  },
+  {
+   "id": "one-store-plans-builds-one-table-build",
+   "title": "One store: plans and builds in one table, build store profiles, fresh store",
+   "category": "",
+   "detail": "EVERY STEP ON FABLE. AT MOST 5 STEPS. Back up first (a full Postgres backup already exists at /root/backups/pre-wipe-20261128-103321.sql.gz). (1) One table: Plan Studio plans and builds become the same row in Postgres, moved along by status (plan -> pending -> queued -> building -> built -> landed); migrate all 181 plans and all builds with nothing lost (verified counts); Plan Studio 2.0 and the orchestrator both read this one table. (2) Build store profiles: a profile column so there can be several named stores, one active at a time, switchable by REST, MCP, CLI and voice. (3) Move everything that exists now into a profile named 'old'. (4) Create a fresh active profile containing ONLY: every build that landed successfully, plus four plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal'. (5) Tests, report, PR, land.",
+   "status": "split",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-28T12:36:04.530Z",
+   "updatedAt": "2026-11-28T13:31:45.427Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Split by Claude into 5 steps (5 Fable).",
+     "at": "2026-11-28T12:39:29.401Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (36 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T13:25:02.066Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (40 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T13:29:02.094Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (42 min past its budget).",
+     "at": "2026-11-28T13:31:01.172Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Clash: 1 step of 2 touches files that B-2622 (Build profiles manager (browse, view, create, edit, switch, duplicate, merge, mo) has not landed yet (framework/cli/profiles.mjs). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 1 clean step now, defer 1 (defer).",
+     "at": "2026-11-28T13:31:41.919Z",
+     "by": "orchestrator"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "Let's move the build store and the Plan Studio into one. Move them to one table. Then save the build store as a build store profile, like old or something, and then start a fresh build store with just those four builds that we talked about, and all the completed builds that have been successfully completed.",
+    "at": "2026-11-28T12:36:04.529Z",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "",
+    "brief": "",
+    "verbatim": true,
+    "from": "",
+    "addenda": []
+   },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": {
+     "at": "2026-11-28T12:39:29.401Z",
+     "by": "orchestrator",
+     "provider": "claude",
+     "steps": 5,
+     "note": "Split by Claude into 5 steps (5 Fable)."
+    },
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": {
+     "model": "Fable",
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T12:40:31.555Z",
+     "why": "subscription account mossesx-max-"
+    },
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx0g8lb91lfkaq",
+     "title": "",
+     "text": "- Schema + migration design: add one unified builds table in services/axf-data/tables.py (RecordTable, one row per item) holding plans and builds alike, with a status lifecycle plan -> pending -> queued -> building -> built -> landed and a profile column; write the migration in services/axf-data/migrations/ that copies all 181 Plan Studio plans (plan-tree@1) and every builds@1 record into it with verified per-kind counts and field-by-field round-trip (origin.said, steps, priority, notes kept); register the namespace in framework/schemas/data-store-paths.json and document the contract in framewor\n- Build store profiles: profile column active-one-at-a-time with an active-profile row; add list/get/create/switch to framework/cli/profiles.mjs, REST routes in apps/console-web/plugins/build-orchestrator/server (GET/POST /store-profiles, /store-profiles/active), MCP plugin commands (store-profile-list, store-profile-switch), a console action + voice phrase 'switch build store to <name>', and a deep link view:builds/tab:store-profiles; every builds read filters by the active profile.\n- Point both readers at the one table: framework/cli/builds-store.mjs and framework/core/build-pipeline.mjs read and write builds through the new table (status-driven projections for Pending/Queue/Building), and apps/console-web/plugins/plan-studio-2/tree.mjs + its server routes read plans as rows with status 'plan'; 'Send to build' becomes a status move, not a copy. Run the migration in shadow mode via data-mode.mjs, verify zero drift and matching counts, then cut over.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "45 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "services/axf-data/migrations/",
+      "framework/schemas/data-store-paths.json",
+      "framework/spec/DATA-STORE.md",
+      "framework/cli/profiles.mjs",
+      "apps/console-web/plugins/build-orchestrator/",
+      "framework/cli/builds-store.mjs",
+      "framework/core/build-pipeline.mjs",
+      "apps/console-web/plugins/plan-studio-2/",
+      "framework/cli/data-mode.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "Part 1: 3 plan steps in one session (they touch the same files).",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/schemas/data-store-paths.json",
+      "lane": "orchestrator",
+      "at": "2026-11-28T13:31:41.919Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 10,
+       "areas": 7,
+       "minutes": 45,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T13:31:41.924Z",
+     "updatedAt": "2026-11-28T13:31:41.924Z",
+     "statusAt": "2026-11-28T13:31:41.919Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T13:31:41.919Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx0g8lb91m92x0",
+     "title": "",
+     "text": "- Profile move + fresh store: script framework/cli/store-profile-reset.mjs that tags every existing row profile='old' (verified count unchanged), creates profile 'fresh' and copies into it only builds whose status is landed/complete with a merged PR, plus four new plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal' (each with Brett's verbatim words in origin.said); switch the active profile to 'fresh' and print before/after counts per profile and status.\n- Tests, report, THREADS row and PR: add framework/spec/check-one-store.mjs (migration loses nothing: plan count 181, build count matches pre-migration export; status moves; profile switch via CLI/REST/MCP agree; fresh profile holds only landed builds + the 4 plans) and wire it into CI; run check-builds-store.mjs, check-json-data-writes.mjs and builds-store.mjs verify; write _claude/builds/reports/one-store-plans-builds-one-table-build.md (counts before/after, backup path, how each API is reached: REST, MCP, CLI, voice, deep link); add the THREADS.md row, push the branch and open the PR for the",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "30 min",
+     "files": [
+      "framework/cli/store-profile-reset.mjs",
+      "_claude/builds/",
+      "framework/spec/check-one-store.mjs",
+      ".github/workflows/android.yml",
+      "_claude/builds/reports/one-store-plans-builds-one-table-build.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "Part 2: 2 plan steps in one session (they touch the same files).",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/spec/check-one-store.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T13:31:41.919Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 6,
+       "areas": 4,
+       "minutes": 30,
+       "priorFailures": 0
+      }
+     },
+     "rev": 2,
+     "createdAt": "2026-11-28T13:31:41.925Z",
+     "updatedAt": "2026-11-28T13:32:32.903Z",
+     "statusAt": "2026-11-28T13:31:41.919Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T13:31:41.919Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 1047
+   },
+   "kind": "build",
+   "planRef": "",
+   "rev": 9,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-28T12:36:04.530Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx0g8lb91lfkaq": "2026-11-28T13:31:41.924Z",
+     "st-mx0g8lb91m92x0": "2026-11-28T13:31:41.925Z"
+    }
+   },
+   "queue": null,
+   "defaultAt": "2026-11-28T12:39:29.401Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-28T13:31:45.427Z",
+   "statusBy": "orchestrator",
+   "attempt": 2,
+   "statusLog": [
+    {
+     "status": "failed",
+     "at": "2026-11-28T13:31:01.172Z",
+     "by": "watchdog",
+     "attempt": 1,
+     "why": "pending did not move after 2 re-run(s) of the transition (42 min past its budget)"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-28T13:31:45.427Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "2 steps for 6 slots"
+    }
+   ]
+  },
+  {
+   "id": "one-store-plans-builds-one-table-build-2",
+   "title": "One store: plans and builds in one table, build store profiles, fresh store",
+   "category": "",
+   "detail": "EVERY STEP ON FABLE. AT MOST 5 STEPS. A full Postgres backup already exists at /root/backups/pre-wipe-20261128-103321.sql.gz. (1) One table: Plan Studio plans and builds become the same row in Postgres, moved along by status (plan -> pending -> queued -> building -> built -> landed); migrate all plans and all builds with nothing lost (verified counts); Plan Studio 2.0 and the orchestrator both read this one table. (2) Build store profiles: a profile column so there can be several named stores, one active at a time, switchable by REST, MCP, CLI and voice. (3) Move everything that exists now into a profile named 'old'. (4) Create a fresh active profile containing ONLY: every build that landed successfully, plus four plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal'. (5) Tests, report, PR, land.",
+   "status": "queued",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "priority": "P0",
+   "createdAt": "2026-11-28T12:39:16.737Z",
+   "updatedAt": "2026-11-28T12:41:40.274Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Queued by console.",
+     "at": "2026-11-28T12:39:30.219Z"
+    },
+    {
+     "text": "Split by Claude into 5 steps (5 Fable).",
+     "at": "2026-11-28T12:41:40.274Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "Move the build store and the Plan Studio into one table. Then save the build store as a build store profile, like old, and start a fresh build store with just those four builds and all the builds that have been successfully completed.",
+    "at": "2026-11-28T12:39:16.737Z",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "",
+    "brief": "",
+    "verbatim": true,
+    "from": "",
+    "addenda": []
+   },
+   "pipeline": {
+    "queuedAt": "2026-11-28T12:39:28.348Z",
+    "queuedBy": "console",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": {
+     "at": "2026-11-28T12:41:40.274Z",
+     "by": "orchestrator",
+     "provider": "claude",
+     "steps": 5,
+     "note": "Split by Claude into 5 steps (5 Fable)."
+    },
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": {
+     "model": "Fable",
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T13:22:31.593Z",
+     "why": "subscription account mossesx-max-"
+    },
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx0eg9821lk6fk",
+     "title": "",
+     "text": "One table, design and schema: add a `work_items` RecordTable in services/axf-data/tables.py with one row per plan or build, keyed by id, carrying `profile`, `status` (plan|pending|queued|building|built|landed, plus failed|cancelled kept from builds@1), `kind_origin` (plan|build), the full builds@1 record (origin/said, steps, priority, branch, PR, notes) and the plan-tree@1 fields (parent, title, body, media refs) as columns or JSONB. Write the migration design in framework/spec/DATA-STORE.md: how plan-tree@1 nodes and builds@1 records map onto one row, how a plan sent to build becomes the same row moving plan -> pending, and how the old status names map. Add a fixture in framework/spec/fixtures/work-items.json. Commit.",
+     "model": "Fable",
+     "why": "Schema and migration design for a shared data model read by two plugins",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "framework/spec/DATA-STORE.md",
+      "framework/spec/fixtures/work-items.json",
+      "framework/schemas/data-store-paths.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [],
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/spec/DATA-STORE.md",
+      "lane": "orchestrator",
+      "at": "2026-11-28T12:41:35.108Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 4,
+       "areas": 3,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "updatedAt": "2026-11-28T12:41:40.274Z"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx0eg9821mm4yu",
+     "title": "",
+     "text": "Readers and writers on the one table: point framework/cli/builds-store.mjs (store, journal, exports, projections) and apps/console-web/plugins/plan-studio-2/tree.mjs at `work_items` through data-store@1, so the orchestrator, Pending, Queue, Build manager and Plan Studio 2.0 all read the same rows filtered by status and the active profile. Add profile support: an `active_profile` setting row, framework/cli/profiles.mjs `list|current|use <name>|create <name>`, REST routes in apps/console-web/plugins/build-orchestrator (GET/POST /profiles, /profiles/active), plugin commands so MCP gets them, and a voice action `builds.profile.use`; deep link `view:build-profiles`. Commit.",
+     "model": "Fable",
+     "why": "Heavy refactor of the builds store and Plan Studio onto one engine-level table",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/builds-store.mjs",
+      "framework/cli/profiles.mjs",
+      "apps/console-web/plugins/plan-studio-2/tree.mjs",
+      "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+      "apps/console-web/plugins/build-orchestrator/plugin.json",
+      "apps/console-web/plugins/build-orchestrator/server"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s1"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/cli/builds-store.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T12:41:35.108Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 6,
+       "areas": 3,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "updatedAt": "2026-11-28T12:41:40.274Z"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx0eg9821nott9",
+     "title": "",
+     "text": "Migrate everything into profile 'old': write framework/cli/work-items-migrate.mjs that reads every builds@1 record (store, store-archive, retired stores, origins.json sidecar) and every Plan Studio 2.0 plan, writes each as a `work_items` row with profile='old', and verifies counts per source and per status (plans in = plan rows, builds in = build rows, origins kept, no id lost) before and after; dry-run first, then apply. The Postgres backup /root/backups/pre-wipe-20261128-103321.sql.gz is the restore point and is never touched. Commit the script and its verification output.",
+     "model": "Fable",
+     "why": "Data migration that must lose nothing across two stores",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/work-items-migrate.mjs",
+      "_claude/builds/reports/one-store-plans-builds-one-table-build-2.migration.txt"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s2"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "designer",
+      "why": "Splitter's suggestion: marked Fable when it was split",
+      "lane": "orchestrator",
+      "at": "2026-11-28T12:41:35.108Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 2,
+       "areas": 2,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "updatedAt": "2026-11-28T12:41:40.274Z"
+    },
+    {
+     "id": "s4",
+     "uid": "st-mx0eg9821ob9c6",
+     "title": "",
+     "text": "Fresh active profile: create profile 'fresh' (named in profiles.mjs), copy into it every row from 'old' whose build landed successfully (status landed/complete with a merged PR), then add four parked plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal', each with Brett's verbatim words in origin.said. Switch the active profile to 'fresh', run builds-store.mjs verify and confirm Plan Studio 2.0 and the orchestrator show exactly those rows; switching back to 'old' shows the full set. Commit.",
+     "model": "Fable",
+     "why": "Profile seeding on the new shared data model",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/profiles.mjs",
+      "framework/cli/work-items-migrate.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s3"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "designer",
+      "why": "Splitter's suggestion: marked Fable when it was split",
+      "lane": "orchestrator",
+      "at": "2026-11-28T12:41:35.108Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "updatedAt": "2026-11-28T12:41:40.274Z"
+    },
+    {
+     "id": "s5",
+     "uid": "st-mx0eg9821p3kiu",
+     "title": "",
+     "text": "Tests, report, THREADS row and PR: add framework/spec/check-work-items.mjs (one-table round trip, status moves plan -> landed, profile switch, migration counts) and update check-builds-store.mjs; run them, check-json-data-writes.mjs and validate. Write _claude/builds/reports/one-store-plans-builds-one-table-build-2.md (before/after counts, what moved, how to switch profiles by REST, MCP, CLI and voice, restore path from the backup), add the THREADS.md row, open the PR saying how each API is reached, and hand it to the lander.",
+     "model": "Fable",
+     "why": "Brett set every step of this build on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/spec/check-work-items.mjs",
+      "framework/spec/check-builds-store.mjs",
+      "_claude/builds/reports/one-store-plans-builds-one-table-build-2.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "after": [
+      "s4"
+     ],
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/spec/check-work-items.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T12:41:35.108Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 4,
+       "areas": 2,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "updatedAt": "2026-11-28T12:41:40.274Z"
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 1048
+   },
+   "kind": "build",
+   "planRef": "",
+   "rev": 6,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-28T12:39:16.737Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx0eg9821lk6fk": "2026-11-28T12:41:40.274Z",
+     "st-mx0eg9821mm4yu": "2026-11-28T12:41:40.274Z",
+     "st-mx0eg9821nott9": "2026-11-28T12:41:40.274Z",
+     "st-mx0eg9821ob9c6": "2026-11-28T12:41:40.274Z",
+     "st-mx0eg9821p3kiu": "2026-11-28T12:41:40.274Z"
+    }
+   },
+   "queue": null,
+   "defaultAt": "2026-11-28T12:41:40.274Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": []
+  },
+  {
+   "id": "start-build-hand-dispatcher-off-right",
+   "title": "Start a build by hand with the dispatcher off (right-click 'Start now')",
+   "category": "",
+   "detail": "EVERY STEP ON FABLE. AT MOST 3 STEPS. With the dispatcher's automatic starting switched off, Brett can still start any single build by hand. Add 'Start now' to the right-click menu on any build row in the orchestrator and Plan Studio (multi-select aware), plus REST, MCP, CLI and voice ('start the X build'). It launches that build on a free slot right away regardless of the dispatcher setting, and works for every build kind (not only Pipeline 2.0). The dispatcher's on/off switch stays as is. Tests, report, PR.",
+   "status": "split",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "priority": "P1",
+   "createdAt": "2026-11-28T12:41:10.484Z",
+   "updatedAt": "2026-11-28T13:36:45.868Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Split by Claude into 3 steps (3 Fable).",
+     "at": "2026-11-28T13:20:36.600Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T13:31:01.172Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (3 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T13:34:02.266Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (5 min past its budget).",
+     "at": "2026-11-28T13:36:02.300Z",
+     "by": "watchdog"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "I need a way to have the dispatcher off and be able to send them through manually. Context menu or something.",
+    "at": "2026-11-28T12:41:10.484Z",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "",
+    "brief": "",
+    "verbatim": true,
+    "from": "",
+    "addenda": []
+   },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": {
+     "at": "2026-11-28T13:20:36.600Z",
+     "by": "orchestrator",
+     "provider": "claude",
+     "steps": 3,
+     "note": "Split by Claude into 3 steps (3 Fable)."
+    },
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": {
+     "model": "Fable",
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-28T13:22:31.593Z",
+     "why": "subscription account mossesx-max-"
+    },
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx0gf1sq1lnrfb",
+     "title": "",
+     "text": "- Start-now core: add a manual start path to the dispatcher (apps/console-web/plugins/build-orchestrator/pipeline.mjs, new `start <id...>` command) that launches the named build(s) on a free agent slot and an account that runs the next phase's model through deploy/claude-headless.sh --account. It ignores the dispatcher's auto-start switch, which stays as it is. It works for every build kind and status that has steps left (pending, queued, paused, legacy orchestrator builds, not only Pipeline 2.0). The model gate and step pins still apply. With no slot free it queues the build at the front with a\n- API parity for Start now. REST: add POST /api/plugins/build-orchestrator/start {ids:[…]} plus a state read GET …/start/status?id= in the plugin server routes. MCP: plugin command `pipeline-start` with a description, read statically by plugin-commands. CLI: `axf builds start <id…>`. Voice/console action `build.start` that resolves 'start the X build' by title/id fuzzy match through the console-control action registry. Register control@1 targets appended last. Context menu: add a multi-select aware 'Start now' item on build rows in the Build orchestrator view and Plan Studio 2.0 build rows, as a\n- Tests, report, THREADS row and PR. Run check-build-start-now.mjs, check-console-control.mjs, check-toolbars.mjs, check-theme.mjs, check-controls.mjs, the plugin-commands and lifecycle checks, and the build-orchestrator plugin tests. Submit 3 UI Review options for the context-menu item (desktop + phone shots, choices file, group '<build id> - <time>'). Write _claude/builds/reports/start-build-hand-dispatcher-off-right.md covering the before/after and how each feature is reached (deep link, state read, REST, MCP, CLI, voice). Add the THREADS row, link the branch/PR with builds-live.mjs link, and",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "45 min",
+     "files": [
+      "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+      "framework/spec/check-build-start-now.mjs",
+      "apps/console-web/plugins/build-orchestrator/",
+      "apps/console-web/plugins/plan-studio-2/",
+      "framework/cli/axf.mjs",
+      "framework/spec/",
+      "_claude/builds/reports/start-build-hand-dispatcher-off-right.md",
+      "_claude/THREADS.md",
+      "apps/console-web/plugins/build-orchestrator/assets/"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "Part 1: 3 plan steps in one session (they touch the same files).",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/spec/check-build-start-now.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T13:36:43.222Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 9,
+       "areas": 5,
+       "minutes": 45,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T13:36:43.226Z",
+     "updatedAt": "2026-11-28T13:36:43.226Z",
+     "statusAt": "2026-11-28T13:36:43.222Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T13:36:43.222Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 1049
+   },
+   "kind": "build",
+   "planRef": "",
+   "rev": 10,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": {
+    "builtAt": "",
+    "createdAt": "2026-11-28T12:41:10.484Z",
+    "estimate": "",
+    "model": "Fable",
+    "planId": "",
+    "prefixSteps": true,
+    "source": "console",
+    "status": "pending",
+    "stepAt": {
+     "st-mx0fuby01la8ih": "2026-11-28T13:20:36.600Z",
+     "st-mx0fuby01m6nfr": "2026-11-28T13:20:36.600Z",
+     "st-mx0fuby01necyr": "2026-11-28T13:20:36.600Z"
+    }
+   },
+   "queue": null,
+   "defaultAt": "2026-11-28T13:20:36.600Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-28T13:36:45.868Z",
+   "statusBy": "orchestrator",
+   "attempt": 2,
+   "statusLog": [
+    {
+     "status": "failed",
+     "at": "2026-11-28T13:36:02.300Z",
+     "by": "watchdog",
+     "attempt": 1,
+     "why": "pending did not move after 2 re-run(s) of the transition (5 min past its budget)"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-28T13:36:45.868Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "1 step for 6 slots"
+    }
+   ]
   }
  ]
 }

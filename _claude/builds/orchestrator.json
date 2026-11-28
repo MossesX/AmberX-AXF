@@ -1,7 +1,7 @@
 {
  "$export": "builds@1 export (read-only): generated from _claude/builds/store.json after every write. Change builds through the orchestrator, Pending builds, the build queue or the Builds page; a direct edit here is taken into the store, then this file is regenerated.",
  "$axf": "orchestrator@1",
- "updatedAt": "2026-11-28T10:29:49.771Z",
+ "updatedAt": "2026-11-28T14:01:50.464Z",
  "rules": {
   "sameSession": true,
   "subAgents": false,
@@ -2391,10 +2391,10 @@
    "flow": "pipeline-2",
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "",
-   "pr": "",
+   "branch": "lander/emergency-finish-7mb-status-file",
+   "pr": "#943",
    "createdAt": "2026-11-26T23:42:23.463Z",
-   "updatedAt": "2026-11-27T00:09:13.735Z",
+   "updatedAt": "2026-11-28T11:00:42.600Z",
    "builtAt": "",
    "notes": [
     {
@@ -2408,6 +2408,30 @@
     {
      "text": "Clash: 5 steps of 5 touch files that B-1102 (EMERGENCY: rip out the 7 MB status file), B-1100 (EMERGENCY: Remove every leftover JSON data file and everything that uses it) have not landed yet (apps/console-web/server/mcp_server.py, apps/console-web/server/main.py, services/axf-data/tables.py, services/axf-data/tests, +8 more). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Defer all 5 steps (defer).",
      "at": "2026-11-27T00:09:10.585Z"
+    },
+    {
+     "text": "Watchdog: build stuck at split (2048 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T10:26:51.630Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-emergency-finish-7mb-status-file--s1--gina, shared account login)",
+     "at": "2026-11-28T10:54:14.479Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-emergency-finish-7mb-status-file--s2--gina, shared account login)",
+     "at": "2026-11-28T10:54:35.372Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.00",
+     "at": "2026-11-28T10:54:42.347Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.00",
+     "at": "2026-11-28T10:54:54.408Z"
+    },
+    {
+     "text": "Reconciler: branch lander/emergency-finish-7mb-status-file (PR #943); PR #943",
+     "at": "2026-11-28T11:00:42.600Z"
     }
    ],
    "approvals": [],
@@ -15987,6 +16011,506 @@
    ]
   },
   {
+   "id": "profile-manager",
+   "title": "Build profiles manager (browse, view, create, edit, switch, duplicate, merge, move builds, archive, delete/restore, cleanup)",
+   "category": "Builds",
+   "detail": "Brett, Nov 3 2026 (voice): grow the build-profiles plugin into a full manager page. Assigned agent: Landin' Lenny. Keep the plugin id, data and every existing feature. Commands declared once -> REST + MCP + CLI (reads allow, changes veto, data delete confirm).",
+   "status": "merging-pr",
+   "hidden": false,
+   "flow": "pipeline-2",
+   "source": "voice",
+   "pendingId": "",
+   "branch": "claude/profile-manager--s5",
+   "pr": "945",
+   "createdAt": "2026-11-03T19:59:06.499Z",
+   "updatedAt": "2026-11-28T13:25:49.003Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Reconciler: paused: no live session or process runs it (worktree kept); was running",
+     "at": "2026-11-04T12:44:12.117Z"
+    },
+    {
+     "text": "Merged from build profile \"current\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Superseded by merge-profiles-one (Nov 7 2026): every build profile was merged into one profile, \"all\", so the multi-profile manager (merge, move builds, cleanup across profiles) is no longer needed. Branch claude/profile-manager kept unmerged; its merge idea is reused as builds-store-core mergeProfiles + profiles.mjs merge-all.",
+     "at": "2026-11-07T09:19:46.590Z"
+    },
+    {
+     "text": "Shipped manifest sm-profile-manager rev 1 sent to Shipped features (backfill): complete 2026-11-07 (date inferred: no commit or PR recorded), 28 file(s), 0 test line(s), 1 open.",
+     "at": "2026-11-12T03:29:41Z"
+    },
+    {
+     "text": "Reconciler: paused: no live session or process runs it (worktree kept); was running",
+     "at": "2026-11-27T18:06:44.706Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (15 min past budget): re-ran the transition (1).",
+     "at": "2026-11-27T18:32:01.871Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (36 min past budget): re-ran the transition (2).",
+     "at": "2026-11-27T18:53:01.642Z"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (41 min past its budget).",
+     "at": "2026-11-27T18:58:01.725Z"
+    },
+    {
+     "text": "Clash: 3 steps of 5 touch files that B-3386 (EMERGENCY: Remove every leftover JSON data file and everything that uses it), B-3388 (EMERGENCY: rip out the 7 MB status file) have not landed yet (framework/cli/profiles.mjs, framework/cli/persist.mjs, apps/console-web/plugins/build-profiles/plugin.json, apps/console-web/server/main.py, +1 more). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 2 clean steps now, defer 3 (defer).",
+     "at": "2026-11-27T18:58:24.064Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Pending): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Pending): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Pending): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-27T18:59:34.691Z"
+    },
+    {
+     "text": "Draft PR #942 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/942.",
+     "at": "2026-11-28T10:27:50.657Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/plan/builds-store-core.mjs); s2 Fable (Blast radius: 11 files depend on what it touches (limit 10)); s3 Fable (Blast radius: 29 files depend on what it touches (limit 10)); s4 Fable (no rule matched: Fable by default); s5 Fable (no rule matched: Fable by default).",
+     "at": "2026-11-28T10:29:37.944Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Ready for build): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Ready for build): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Ready for build): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:29:45.031Z"
+    },
+    {
+     "text": "Watchdog: build stuck at split (918 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-28T10:26:51.630Z"
+    },
+    {
+     "text": "Watchdog: build stuck at ready (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T10:35:01.740Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s1--gina, shared account login)",
+     "at": "2026-11-28T10:41:20.366Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:41:43.245Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s2--rhonda, shared account login)",
+     "at": "2026-11-28T10:43:06.262Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:43:32.539Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s3--lenny, shared account login)",
+     "at": "2026-11-28T10:46:12.264Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:46:34.704Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s4--joey, shared account login)",
+     "at": "2026-11-28T10:46:45.076Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:47:10.062Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-profile-manager--s5--paulie, shared account login)",
+     "at": "2026-11-28T10:47:23.046Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s2--rhonda: brief only · start 11.4K tokens ($0.05) · cost $2.19 · 20 turns · 6 tools, MCP none",
+     "at": "2026-11-28T10:47:39.559Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.19",
+     "at": "2026-11-28T10:47:53.930Z"
+    },
+    {
+     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Building): its steps are fixed, none is removed or replaced)",
+     "at": "2026-11-28T10:48:04.256Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s1--gina: brief only · start 11.4K tokens ($0.08) · cost $4.51 · 34 turns · 6 tools, MCP none",
+     "at": "2026-11-28T10:53:46.636Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $4.51",
+     "at": "2026-11-28T10:53:59.394Z"
+    },
+    {
+     "text": "s4 (cleanup helper): branch claude/profile-manager--s4 already contains s1 and s2 merged. It changes the router so every command reaches the profiles CLI in the CLI's own names (cleanup scan/fix, move-builds builds→ids, merge keep, colour→color, purge owner+confirm): before that the cleanup route failed on the merged build. s3 note: web/index.tsx gets 4 small additions (import from ./cleanup, registerCleanup(rt) in register, ...cleanupDialogs in dialogs, <CleanupNotice /> in the picker); on a conflict keep both sides. The page can mount <CleanupHelper profile? /> or <CleanupNotice profile? /> from web/cleanup.tsx. /api/profiles takes action cleanup-fix {ids, profile} (CLI names: ids, color, keep).",
+     "at": "2026-11-28T10:59:26.280Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s4--joey: brief only · start 11.3K tokens ($0.05) · cost $5.06 · 61 turns · 6 tools, MCP none",
+     "at": "2026-11-28T11:00:38.426Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $5.06",
+     "at": "2026-11-28T11:00:43.050Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s3--lenny: brief only · start 11.5K tokens ($0.05) · cost $7.26 · 72 turns · 6 tools, MCP none",
+     "at": "2026-11-28T11:01:39.977Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $7.26",
+     "at": "2026-11-28T11:01:44.582Z"
+    },
+    {
+     "text": "Headless run axf-profile-manager--s5--paulie: brief only · start 11.3K tokens ($0.05) · cost $7.61 · 98 turns · 6 tools, MCP none",
+     "at": "2026-11-28T11:41:53.191Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $7.61",
+     "at": "2026-11-28T11:41:57.890Z"
+    },
+    {
+     "text": "Lander: PR 1 of 1 (s1, s2, s3, s4, s5)",
+     "at": "2026-11-28T11:42:39.215Z"
+    },
+    {
+     "text": "Lander: failed in merging-pr, attempt 1: claude/profile-manager--s3 and claude/profile-manager--s4 conflict in code (apps/console-web/plugins/build-profiles/web/index.tsx, apps/console-web/plugins/build-profiles/web/menu.ts)",
+     "at": "2026-11-28T11:42:53.801Z"
+    },
+    {
+     "text": "Lander: attempt 1: split; its steps land one PR each",
+     "at": "2026-11-28T11:44:36.296Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (27 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T11:45:01.247Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (13 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T11:45:01.247Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (14 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T11:45:01.247Z"
+    },
+    {
+     "text": "PR #942 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-28T11:45:26.226Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (30 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T11:48:01.982Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (16 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T11:48:01.982Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (17 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T11:48:01.982Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (34 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T11:52:01.534Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (20 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T11:52:01.534Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (21 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T11:52:01.534Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (38 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T11:56:01.827Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (24 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T11:56:01.827Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (25 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T11:56:01.827Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (42 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:00:04.318Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (28 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:00:04.318Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (29 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:00:04.318Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (46 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:04:01.245Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (32 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:04:01.245Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (33 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:04:01.245Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (50 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:08:01.549Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (36 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:08:01.549Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (37 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:08:01.549Z"
+    },
+    {
+     "text": "Watchdog: step s2 stuck at completed (54 min past budget): re-ran the transition (8).",
+     "at": "2026-11-28T12:12:01.299Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (40 min past budget): re-ran the transition (8).",
+     "at": "2026-11-28T12:12:01.299Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (41 min past budget): re-ran the transition (8).",
+     "at": "2026-11-28T12:12:01.299Z"
+    },
+    {
+     "text": "Lander: PR 2 of 5 (s2, split after a failure)",
+     "at": "2026-11-28T12:14:11.877Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (1 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T12:13:01.496Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (43 min past budget): re-ran the transition (9).",
+     "at": "2026-11-28T12:15:02.623Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (44 min past budget): re-ran the transition (9).",
+     "at": "2026-11-28T12:15:02.623Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (4 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T12:16:01.561Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (47 min past budget): re-ran the transition (10).",
+     "at": "2026-11-28T12:19:01.504Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (48 min past budget): re-ran the transition (10).",
+     "at": "2026-11-28T12:19:01.504Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (54 min past budget): re-ran the transition (11).",
+     "at": "2026-11-28T12:25:32.563Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (54 min past budget): re-ran the transition (11).",
+     "at": "2026-11-28T12:25:32.563Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (13 min past budget): re-ran the transition (3).",
+     "at": "2026-11-28T12:25:32.563Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (57 min past budget): re-ran the transition (12).",
+     "at": "2026-11-28T12:29:01.719Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (58 min past budget): re-ran the transition (12).",
+     "at": "2026-11-28T12:29:01.719Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (17 min past budget): re-ran the transition (4).",
+     "at": "2026-11-28T12:29:01.719Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (61 min past budget): re-ran the transition (13).",
+     "at": "2026-11-28T12:33:01.269Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (62 min past budget): re-ran the transition (13).",
+     "at": "2026-11-28T12:33:01.269Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (21 min past budget): re-ran the transition (5).",
+     "at": "2026-11-28T12:33:01.269Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (67 min past budget): re-ran the transition (14).",
+     "at": "2026-11-28T12:38:34.646Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (67 min past budget): re-ran the transition (14).",
+     "at": "2026-11-28T12:38:34.646Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (26 min past budget): re-ran the transition (6).",
+     "at": "2026-11-28T12:38:34.646Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (70 min past budget): re-ran the transition (15).",
+     "at": "2026-11-28T12:42:02.039Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (71 min past budget): re-ran the transition (15).",
+     "at": "2026-11-28T12:42:02.039Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (30 min past budget): re-ran the transition (7).",
+     "at": "2026-11-28T12:42:02.039Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Lander: PR 3 of 5 (s3, split after a failure)",
+     "at": "2026-11-28T13:22:18.979Z",
+     "by": "lander"
+    },
+    {
+     "text": "Lander: failed in merging-pr, attempt 2: opening the PR: fetch failed",
+     "at": "2026-11-28T13:22:34.800Z",
+     "by": "lander"
+    },
+    {
+     "text": "Lander: attempt 2: retrying merging-pr",
+     "at": "2026-11-28T13:25:12.656Z",
+     "by": "lander"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "grow the build-profiles plugin into a full manager page. Assigned agent: Landin' Lenny. Keep the plugin id, data and every existing feature. Commands declared once -> REST + MCP + CLI (reads allow, changes veto, data delete confirm).",
+    "at": "2026-11-03",
+    "source": "voice",
+    "session": "",
+    "link": "",
+    "by": "profile-manager--s5",
+    "brief": "# Build profiles manager (browse, view, create, edit, switch, duplicate, merge, move builds, archive, delete/restore, cleanup): step s5\n\nBuild profile-manager (Pipeline 2.0), step s5 of 5. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/profile-manager--s5 (already cut from main) · branch claude/profile-manager--s5.\n\n## Your step\nPhone + desktop screenshots, UI Review item, report _claude/builds/reports/profile-manager.md, THREADS, PR\n\n## The build\nBrett, Nov 3 2026 (voice): grow the build-profiles plugin into a full manager page. Assigned agent: Landin' Lenny. Keep the plugin id, data and every existing feature. Commands declared once -> REST + MCP + CLI (reads allow, changes veto, data delete confirm).\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": false,
+    "from": "brief",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "profiles.mjs: stats per profile (builds by status, pending, queue, cost spent/left, last activity), update colour/icon, duplicate, merge, move-builds, archive/unarchive, remove→restorable, restore, owner-only purge; cleanup scan + fix; tests",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [
+      "framework/cli/profiles.mjs",
+      "framework/cli/persist.mjs",
+      "framework/plan/builds-store-core.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-28T10:54:14.869Z",
+     "note": "",
+     "uid": "st-mwzcgvrf1lxtbu",
+     "createdAt": "2026-11-03T19:59:06.507Z"
+    },
+    {
+     "id": "s2",
+     "text": "build-profiles server router: commands declared once (list, get, create, update, select, duplicate, merge, move-builds, archive, remove, restore, purge, cleanup) -> REST + MCP + CLI via plugin-commands@1, read/write/destructive flags",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [
+      "apps/console-web/plugins/build-profiles/plugin.json",
+      "apps/console-web/server/main.py"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-28T10:47:45.900Z",
+     "note": "",
+     "uid": "st-mwzcgvrf1miu3f",
+     "createdAt": "2026-11-03T19:59:06.507Z"
+    },
+    {
+     "id": "s3",
+     "text": "- Manager page UI: grid of every profile (collapsible rows, counts, cost, last activity), sort/search/filter, expand = builds, pending, queue, plan, files\n- Profile view + Create/Edit/Duplicate/Merge/Move builds/Archive/Delete/Restore dialogs, banner chip colour/icon, context menu 'Build profiles...' and 'Move to profile'",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "60 min",
+     "files": [
+      "apps/console-web/plugins/build-profiles/web/index.tsx"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-28T11:01:58.189Z",
+     "note": "Part 3: 2 plan steps in one session (they touch the same files).",
+     "uid": "st-mwzcgvrf1ncp8c",
+     "createdAt": "2026-11-27T18:58:24.075Z"
+    },
+    {
+     "id": "s4",
+     "text": "Cleanup helper (archived builds that are really complete) with one-tap fix; typecheck, theme/controls checks, plugin-commands check",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-28T10:59:33.365Z",
+     "note": "",
+     "uid": "st-mwzcgvrf1owivv",
+     "createdAt": "2026-11-03T19:59:06.507Z"
+    },
+    {
+     "id": "s5",
+     "text": "Phone + desktop screenshots, UI Review item, report _claude/builds/reports/profile-manager.md, THREADS, PR",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-28T11:41:22.483Z",
+     "note": "",
+     "uid": "st-mwzcgvrf1p58dj",
+     "createdAt": "2026-11-03T19:59:06.507Z"
+    }
+   ]
+  },
+  {
    "id": "terminal-sessions-nav",
    "title": "Terminal: sessions navigation rail",
    "category": "Console > Terminal",
@@ -16632,189 +17156,6 @@
      "note": "",
      "uid": "st-mw1llogp01zpcn",
      "createdAt": "2026-11-04T04:09:54.351Z"
-    }
-   ]
-  },
-  {
-   "id": "profile-manager",
-   "title": "Build profiles manager (browse, view, create, edit, switch, duplicate, merge, move builds, archive, delete/restore, cleanup)",
-   "category": "Builds",
-   "detail": "Brett, Nov 3 2026 (voice): grow the build-profiles plugin into a full manager page. Assigned agent: Landin' Lenny. Keep the plugin id, data and every existing feature. Commands declared once -> REST + MCP + CLI (reads allow, changes veto, data delete confirm).",
-   "status": "pulling-main",
-   "hidden": false,
-   "flow": "pipeline-2",
-   "source": "voice",
-   "pendingId": "",
-   "branch": "claude/profile-manager",
-   "pr": "942",
-   "createdAt": "2026-11-03T19:59:06.499Z",
-   "updatedAt": "2026-11-28T10:27:50.657Z",
-   "builtAt": "",
-   "notes": [
-    {
-     "text": "Reconciler: paused: no live session or process runs it (worktree kept); was running",
-     "at": "2026-11-04T12:44:12.117Z"
-    },
-    {
-     "text": "Merged from build profile \"current\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Superseded by merge-profiles-one (Nov 7 2026): every build profile was merged into one profile, \"all\", so the multi-profile manager (merge, move builds, cleanup across profiles) is no longer needed. Branch claude/profile-manager kept unmerged; its merge idea is reused as builds-store-core mergeProfiles + profiles.mjs merge-all.",
-     "at": "2026-11-07T09:19:46.590Z"
-    },
-    {
-     "text": "Shipped manifest sm-profile-manager rev 1 sent to Shipped features (backfill): complete 2026-11-07 (date inferred: no commit or PR recorded), 28 file(s), 0 test line(s), 1 open.",
-     "at": "2026-11-12T03:29:41Z"
-    },
-    {
-     "text": "Reconciler: paused: no live session or process runs it (worktree kept); was running",
-     "at": "2026-11-27T18:06:44.706Z"
-    },
-    {
-     "text": "Watchdog: build stuck at pending (15 min past budget): re-ran the transition (1).",
-     "at": "2026-11-27T18:32:01.871Z"
-    },
-    {
-     "text": "Watchdog: build stuck at pending (36 min past budget): re-ran the transition (2).",
-     "at": "2026-11-27T18:53:01.642Z"
-    },
-    {
-     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (41 min past its budget).",
-     "at": "2026-11-27T18:58:01.725Z"
-    },
-    {
-     "text": "Clash: 3 steps of 5 touch files that B-3386 (EMERGENCY: Remove every leftover JSON data file and everything that uses it), B-3388 (EMERGENCY: rip out the 7 MB status file) have not landed yet (framework/cli/profiles.mjs, framework/cli/persist.mjs, apps/console-web/plugins/build-profiles/plugin.json, apps/console-web/server/main.py, +1 more). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 2 clean steps now, defer 3 (defer).",
-     "at": "2026-11-27T18:58:24.064Z"
-    },
-    {
-     "text": "Store: refused a write by builds-live, nothing of it was kept: s1 step s1 was replaced by another (profile-manager is split (Pending): its steps are fixed, none is removed or replaced); s2 step s2 was replaced by another (profile-manager is split (Pending): its steps are fixed, none is removed or replaced); s4 step s4 was replaced by another (profile-manager is split (Pending): its steps are fixed, none is removed or replaced)",
-     "at": "2026-11-27T18:59:34.691Z"
-    },
-    {
-     "text": "Draft PR #942 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/942.",
-     "at": "2026-11-28T10:27:50.657Z",
-     "by": "orchestrator"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "a plugin to manage build profiles: view, browse, create, edit, delete, everything. Assigned agent: **Landin' Lenny** (book on his card; if busy and the all-rounder router is on main, whoever is free - record who). Register in the **current** profile (id `profile-manager`) + banner entry. (Profile `current` was just created; if it's missing, create it: `node framework/cli/profiles.mjs create \"Current\" --id current --select`.)",
-    "at": "2026-11-03",
-    "source": "voice",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "# Build: profile-manager (Current profile)\n\nBrett, Nov 3 2026 (voice): a plugin to manage build profiles: view, browse, create, edit, delete, everything. Assigned agent: **Landin' Lenny** (book on his card; if busy and the all-rounder router is on main, whoever is free - record who). Register in the **current** profile (id `profile-manager`) + banner entry. (Profile `current` was just created; if it's missing, create it: `node framework/cli/profiles.mjs create \"Current\" --id current --select`.)\n\n## Build on what exists - don't duplicate\nThe console already has the **Build profiles** plugin (`build-profiles`: dialog + settings tab, banner chip, switch/create/rename/remove) over `framework/cli/profiles.mjs` (build-profiles@1) and the builds store. Grow THAT plugin into a full manager page (rename the plugin title to 'Build profiles' manager if needed; keep its id, data and every existing feature).\n\n## Features\n- **Browse:** framework grid of every profile (collapsible rows): name, id, active star, description, counts (builds running / pending / complete / archived, pending items, queue steps), cost spent + cost left, last activity, created; sort/search/filter. Expand a row: its builds (with agent avatars once crew-live lands), pending list, queue, plan summary, files (`profiles.mjs where`).\n- **View** a profile page: all its builds and steps, timeline, totals, links to Builds page views filtered to it.\n- **Create** (name, id, description, copy from another profile, catalog on/off, make active), **Edit** (name, description, catalog, colour/icon for the banner chip), **Switch** (one tap; banner chip + context menu), **Duplicate**, **Merge** two profiles, **Move builds** between profiles (multi-select, drag rows onto a profile), **Archive / hide**, **Delete** = take off the list (data kept, restorable) with confirm; a separate 'Delete data too' that is owner-only and irreversible-confirm. Base profile and active profile can't be deleted.\n- **Cleanup helper:** flag archived builds that are actually complete (reconciler) - e.g. angel, big-dog, breakroom, refactor - with a one-tap fix.\n- Context-menu hooks everywhere: 'Build profiles...' and 'Move to profile' on any build row.\n- Commands declared once -> REST + MCP + CLI (list, get, create, update, select, duplicate, merge, move-builds, archive, remove, restore) so Amber can manage profiles by voice (reads ALLOW policy, changes veto, data delete confirm).\n- Tests, phone + desktop screenshots, UI Review item, report `_claude/builds/reports/profile-manager.md`, THREADS, PR, steps through the store. Commits clean and professional.",
-    "verbatim": false,
-    "from": "brief",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "profiles.mjs: stats per profile (builds by status, pending, queue, cost spent/left, last activity), update colour/icon, duplicate, merge, move-builds, archive/unarchive, remove→restorable, restore, owner-only purge; cleanup scan + fix; tests",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [
-      "framework/cli/profiles.mjs",
-      "framework/cli/persist.mjs",
-      "framework/plan/builds-store-core.mjs"
-     ],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T20:02:37.470Z",
-     "note": "",
-     "uid": "st-mw142icj0b8waq",
-     "createdAt": "2026-11-03T19:59:06.507Z"
-    },
-    {
-     "id": "s2",
-     "text": "build-profiles server router: commands declared once (list, get, create, update, select, duplicate, merge, move-builds, archive, remove, restore, purge, cleanup) -> REST + MCP + CLI via plugin-commands@1, read/write/destructive flags",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25 min",
-     "files": [
-      "apps/console-web/plugins/build-profiles/plugin.json",
-      "apps/console-web/server/main.py"
-     ],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T20:04:12.538Z",
-     "note": "",
-     "uid": "st-mw142icj0cjj4z",
-     "createdAt": "2026-11-03T19:59:06.507Z"
-    },
-    {
-     "id": "s3",
-     "text": "- Manager page UI: grid of every profile (collapsible rows, counts, cost, last activity), sort/search/filter, expand = builds, pending, queue, plan, files\n- Profile view + Create/Edit/Duplicate/Merge/Move builds/Archive/Delete/Restore dialogs, banner chip colour/icon, context menu 'Build profiles...' and 'Move to profile'",
-     "model": "Fable",
-     "why": "",
-     "phase": "1",
-     "group": "",
-     "estimate": "60 min",
-     "files": [
-      "apps/console-web/plugins/build-profiles/web/index.tsx"
-     ],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "Part 3: 2 plan steps in one session (they touch the same files).",
-     "uid": "st-mwzcgvrf1ncp8c",
-     "createdAt": "2026-11-27T18:58:24.075Z"
-    },
-    {
-     "id": "s4",
-     "text": "Cleanup helper (archived builds that are really complete) with one-tap fix; typecheck, theme/controls checks, plugin-commands check",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T20:14:29.392Z",
-     "note": "",
-     "uid": "st-mw142icj0fte90",
-     "createdAt": "2026-11-03T19:59:06.507Z"
-    },
-    {
-     "id": "s5",
-     "text": "Phone + desktop screenshots, UI Review item, report _claude/builds/reports/profile-manager.md, THREADS, PR",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mwzcgvrf1p58dj",
-     "createdAt": "2026-11-03T19:59:06.507Z"
     }
    ]
   },
@@ -35257,338 +35598,6 @@
    ]
   },
   {
-   "id": "md-studio",
-   "title": "MD Studio plugin: powerful Markdown browser/editor with docking tabs, reference chains, splits, 4 views, snippets, Claude-file wizards",
-   "category": "Urgent",
-   "detail": "Brett Nov 2 2026 21:30 ET: powerful MD file browser/editor. Opens multiple md files in a tab group with floating, dockable, resizable tabs. A column lists every md file in collapsible categories by scope: Project, Claude, Repo; an edit switch makes a file editable. If a file references other files the chain shows as branches; clicking a referenced name splits the viewing area (setting: vertical or horizontal). Right-click any file in the column: open in horizontal or vertical split. A split section can be undocked, floated, and dropped as a tab in any tab header or into a split (the split shows while hovering). Toolbar with 3 views plus a 4th IDE-style view, each changing how everything renders. Drag snippets into files; wizards that create Claude md files (CLAUDE.md, rules, persona, threads, skills...), categorized by what they do and by scope (project, Claude, repo). Builds on dock-engine.",
-   "status": "landed",
-   "hidden": false,
-   "source": "console",
-   "pendingId": "",
-   "branch": "claude/md-studio",
-   "pr": "#271",
-   "mergedAt": "2026-11-03T02:54:56Z",
-   "priority": "P0",
-   "createdAt": "2026-11-03T02:32:21.910Z",
-   "updatedAt": "2026-11-12T03:28:58Z",
-   "builtAt": "2026-11-03T18:31:29.681Z",
-   "notes": [
-    {
-     "text": "Reconciler: branch claude/md-studio-theme-editor-plan (PR #242); PR #242; PR #242 merged",
-     "at": "2026-11-03T13:57:06.541Z"
-    },
-    {
-     "text": "Notes scope added by notes-vault (Nov 3 2026): consume axf.notes@1 from the notes-browser plugin, never its folder.",
-     "at": "2026-11-03T14:09:29.660Z"
-    },
-    {
-     "text": "Started Nov 3 2026 on claude/md-studio (Opus). Assigned agent: Reel Rhonda (reel-rhonda).",
-     "at": "2026-11-03T17:54:32.152Z"
-    },
-    {
-     "text": "Built Nov 3 2026 on claude/md-studio, PR #271 (push banner merges). UI Review r-20261103-92e40cd7 waiting (group 'md-studio - Nov 3 6:30 PM'). Agent: Reel Rhonda. Gap: approval-row 'Open context in MD Studio' hooks in axHub/AmberX (deep link ready).",
-     "at": "2026-11-03T18:31:32.444Z"
-    },
-    {
-     "text": "Merged from build profile \"urgent\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-md-studio rev 1 sent to Shipped features (backfill): landed edacd296a, 41 file(s), 0 test line(s), 4 open.",
-     "at": "2026-11-12T03:28:58Z"
-    },
-    {
-     "text": "Refused built → landed (asked by builds-live): landed needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-26T22:42:24.924Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "build MD Studio. It was planned but NEVER built (no branch, no log). Assigned agent: **Reel Rhonda** (book on her agent-swarm card; set AXF_AGENT=reel-rhonda if supported, else record in report + store note).",
-    "at": "2026-11-03",
-    "source": "voice",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "# Build: md-studio (Urgent profile)\n\nBrett, Nov 3 2026 (voice): build MD Studio. It was planned but NEVER built (no branch, no log). Assigned agent: **Reel Rhonda** (book on her agent-swarm card; set AXF_AGENT=reel-rhonda if supported, else record in report + store note).\n\n## First\n- s0 Search the hub memory/notes (`/projects/_shared/_claude/notes/`, `/projects/amberx-axf/_claude/`, THREADS, store, plans/) and GitHub for any MD Studio plan/spec Brett wrote; that spec wins over this brief. Register in Urgent (id `md-studio`), banner entry.\n\n## Build (unless his spec says otherwise)\n- MD Studio = a Markdown studio plugin for the Dev Console built ON the dock engine (molly-fable #245, now on main): dockable panes for file tree, editor, live preview, outline.\n- Editor with markdown toolbar (headings, bold/italic, lists, checklists, tables, code, links), live preview side by side or split, tabs for multiple docs, search/replace, autosave, version history with restore.\n- **Notes section step (required):** a Notes section that opens and edits everything in the Notes Vault (`/projects/_shared/_claude/notes/` incl. sessions/, handoffs/, plans/, install/, misc/, INDEX.md) using the Notes Vault commands that landed with plugin-commands-auto; plus opening hub memory/rules files and repo .md files.\n- Every command declared once so REST + MCP + CLI are generated (standing rule), so Amber can open/edit docs by voice.\n- Tokens/theme only for styling; works on phone (compact window class) first.\n- Tests, report `_claude/builds/reports/md-studio.md`, THREADS, PR, mark steps done through the store. Commits clean and professional.",
-    "verbatim": false,
-    "from": "brief",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "Plugin scaffold: plugin.json, install/uninstall, Settings > Plugins > MD Studio (level toolbar), help pack",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:10:07.511Z",
-     "note": "",
-     "uid": "st-mw02odym0b636d",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s2",
-     "text": "Server: md files by scope (Project / Claude / Repo) and category, read/write, reference graph",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:10:12.249Z",
-     "note": "",
-     "uid": "st-mw02odym0c8uin",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s3",
-     "text": "File column: collapsible scopes + categories, search, edit switch, right-click open in horizontal/vertical split",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:02.869Z",
-     "note": "",
-     "uid": "st-mw02odym0djd50",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s4",
-     "text": "Tab group of md files on the dock engine: floating, dockable, resizable; drop on any tab header or split",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:06.046Z",
-     "note": "",
-     "uid": "st-mw02odym0e0lk8",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s5",
-     "text": "Viewer/editor: rendered markdown, edit mode, save, dirty marks, conflict-safe writes",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:08.773Z",
-     "note": "",
-     "uid": "st-mw02odym0ftsxm",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s6",
-     "text": "Reference chain as branches; click a referenced name to split; split direction setting",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:11.480Z",
-     "note": "",
-     "uid": "st-mw02odym0gf805",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s7",
-     "text": "Toolbar: 3 views + IDE view, each re-renders column, tabs and panes differently",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:14.065Z",
-     "note": "",
-     "uid": "st-mw02odym0h24yd",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s8",
-     "text": "Snippets panel: categorized, drag into the editor",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:16.751Z",
-     "note": "",
-     "uid": "st-mw02odym0itdti",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s9",
-     "text": "Wizards for Claude md files, categorized by purpose and scope (project, Claude, repo)",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:19.426Z",
-     "note": "",
-     "uid": "st-mw02odym0jhiaz",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s10",
-     "text": "Tests, check-theme/check-controls, lifecycle, UI Review shots, PR",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:31:29.680Z",
-     "note": "",
-     "uid": "st-mw02odym0kawwn",
-     "createdAt": "2026-11-03T02:32:21.912Z"
-    },
-    {
-     "id": "s11",
-     "text": "Notes scope: a 4th scope 'Notes' in the file column showing /projects/_shared/_claude/notes with the same folders, reusing notes-browser's server route (capability axf.notes@1: list/read/write(if_version)/move/remove/history; optional, hide the scope when absent)",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20m",
-     "files": [
-      "apps/console-web/plugins/notes-browser/server/__init__.py",
-      "apps/console-web/plugins/notes-browser/server/store.py"
-     ],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:22.038Z",
-     "note": "",
-     "uid": "st-mw0rkw0w01h950",
-     "createdAt": "2026-11-03T14:09:29.093Z"
-    },
-    {
-     "id": "s12",
-     "text": "Context view (handoff Nov 3): open a session context md as a reference chain with token counts per part; Open context in MD Studio deep link for approval rows",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:24.604Z",
-     "note": "",
-     "uid": "st-mw0zm9ji01g5pi",
-     "createdAt": "2026-11-03T17:54:30.187Z"
-    },
-    {
-     "id": "s13",
-     "text": "Editor kit (Brett voice Nov 3): markdown toolbar (headings, bold/italic, lists, checklists, tables, code, links), live preview side-by-side/split, search/replace, autosave, version history with restore",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:27.206Z",
-     "note": "",
-     "uid": "st-mw0zmkzu01jd8f",
-     "createdAt": "2026-11-03T17:54:45.034Z"
-    },
-    {
-     "id": "s14",
-     "text": "Commands declared once (plugin-commands@1 auto: REST + MCP + CLI) so Amber can open/edit docs by voice; Notes Vault + hub memory/rules + repo .md reachable",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T18:29:29.929Z",
-     "note": "",
-     "uid": "st-mw0zmopu017gnw",
-     "createdAt": "2026-11-03T17:54:49.842Z"
-    }
-   ]
-  },
-  {
    "id": "notes-views",
    "title": "Notes views",
    "category": "Feature",
@@ -35877,6 +35886,125 @@
    ]
   },
   {
+   "id": "dock-engine",
+   "title": "Shared dock engine: split, float, re-dock, drop zones, layout presets (used by MD Studio, xLayout, Theme Editor)",
+   "category": "Urgent",
+   "detail": "Brett Nov 2 2026 21:30 ET picked 'shared dock engine first'. Extends framework/core/engines/windows (panes, tab groups) + framework/react/windows/WindowHost. Covers xLayout s3 (Big Dog) pane engine; xLayout s7/s8 use it. Android twin = deferred gap in PORTING.md (Android on hold).",
+   "status": "landing",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/molly-fable",
+   "pr": "#245",
+   "mergedAt": "2026-11-03T16:48:22.941Z",
+   "priority": "P0",
+   "createdAt": "2026-11-03T02:32:21.328Z",
+   "updatedAt": "2026-11-28T13:31:53.383Z",
+   "builtAt": "2026-11-03T13:56:31.369Z",
+   "notes": [
+    {
+     "text": "Backfill (orch-live-sync s6): all 4 steps built on Fable in PR #245, branch claude/molly-fable (Fable foundation for Molly: dock@1 engine, dock-layout@1 presets, DockHost). Built, awaiting merge.",
+     "at": "2026-11-03T13:56:31.369Z"
+    },
+    {
+     "text": "Merged from build profile \"urgent\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-dock-engine rev 1 sent to Shipped features (backfill): landed a9a2a793d, 0 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-12T03:28:57Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #245 merged 2026-11-03 16:48 and the build never heard: the merge is recorded, CI on 88c8755032 is next.",
+     "at": "2026-11-28T13:31:53.383Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Engine: split tree (horizontal/vertical), drop zones (any tab header, split edges, centre), undock to floating, re-dock, pane limit, serialize/restore",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T13:56:31.369Z",
+     "note": "PR #245 (claude/molly-fable)",
+     "uid": "st-mw02odif05ltyd",
+     "createdAt": "2026-11-03T02:32:21.329Z"
+    },
+    {
+     "id": "s2",
+     "text": "Fixture + engine tests; PORTING.md deferred Kotlin twin",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T13:56:31.369Z",
+     "note": "PR #245 (claude/molly-fable)",
+     "uid": "st-mw02odif06xc5b",
+     "createdAt": "2026-11-03T02:32:21.329Z"
+    },
+    {
+     "id": "s3",
+     "text": "React DockHost on WindowHost: drag tabs between headers, hover drop-zone overlay shows the split, splitter resize, tokens only",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T13:56:31.369Z",
+     "note": "PR #245 (claude/molly-fable)",
+     "uid": "st-mw02odif07d08o",
+     "createdAt": "2026-11-03T02:32:21.329Z"
+    },
+    {
+     "id": "s4",
+     "text": "10 layout presets as data + preview thumbnails (for xLayout IDE mode and MD Studio IDE view)",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T13:56:31.369Z",
+     "note": "PR #245 (claude/molly-fable)",
+     "uid": "st-mw02odif08osb7",
+     "createdAt": "2026-11-03T02:32:21.329Z"
+    }
+   ]
+  },
+  {
    "id": "orchestrator-gate",
    "title": "Orchestrator is the only door to the VPS (vps-action-policy@1)",
    "category": "orchestrator",
@@ -36025,84 +36153,97 @@
    ]
   },
   {
-   "id": "dock-engine",
-   "title": "Shared dock engine: split, float, re-dock, drop zones, layout presets (used by MD Studio, xLayout, Theme Editor)",
+   "id": "md-studio",
+   "title": "MD Studio plugin: powerful Markdown browser/editor with docking tabs, reference chains, splits, 4 views, snippets, Claude-file wizards",
    "category": "Urgent",
-   "detail": "Brett Nov 2 2026 21:30 ET picked 'shared dock engine first'. Extends framework/core/engines/windows (panes, tab groups) + framework/react/windows/WindowHost. Covers xLayout s3 (Big Dog) pane engine; xLayout s7/s8 use it. Android twin = deferred gap in PORTING.md (Android on hold).",
+   "detail": "Brett Nov 2 2026 21:30 ET: powerful MD file browser/editor. Opens multiple md files in a tab group with floating, dockable, resizable tabs. A column lists every md file in collapsible categories by scope: Project, Claude, Repo; an edit switch makes a file editable. If a file references other files the chain shows as branches; clicking a referenced name splits the viewing area (setting: vertical or horizontal). Right-click any file in the column: open in horizontal or vertical split. A split section can be undocked, floated, and dropped as a tab in any tab header or into a split (the split shows while hovering). Toolbar with 3 views plus a 4th IDE-style view, each changing how everything renders. Drag snippets into files; wizards that create Claude md files (CLAUDE.md, rules, persona, threads, skills...), categorized by what they do and by scope (project, Claude, repo). Builds on dock-engine.",
    "status": "landing",
    "hidden": false,
    "source": "console",
    "pendingId": "",
-   "branch": "claude/molly-fable",
-   "pr": "#245",
-   "mergedAt": "2026-11-03T16:48:22.941Z",
+   "branch": "claude/md-studio",
+   "pr": "#271",
+   "mergedAt": "2026-11-03T02:54:56Z",
    "priority": "P0",
-   "createdAt": "2026-11-03T02:32:21.328Z",
-   "updatedAt": "2026-11-12T03:28:57Z",
-   "builtAt": "2026-11-03T13:56:31.369Z",
+   "createdAt": "2026-11-03T02:32:21.910Z",
+   "updatedAt": "2026-11-28T13:31:58.485Z",
+   "builtAt": "2026-11-03T18:31:29.681Z",
    "notes": [
     {
-     "text": "Backfill (orch-live-sync s6): all 4 steps built on Fable in PR #245, branch claude/molly-fable (Fable foundation for Molly: dock@1 engine, dock-layout@1 presets, DockHost). Built, awaiting merge.",
-     "at": "2026-11-03T13:56:31.369Z"
+     "text": "Reconciler: branch claude/md-studio-theme-editor-plan (PR #242); PR #242; PR #242 merged",
+     "at": "2026-11-03T13:57:06.541Z"
+    },
+    {
+     "text": "Notes scope added by notes-vault (Nov 3 2026): consume axf.notes@1 from the notes-browser plugin, never its folder.",
+     "at": "2026-11-03T14:09:29.660Z"
+    },
+    {
+     "text": "Started Nov 3 2026 on claude/md-studio (Opus). Assigned agent: Reel Rhonda (reel-rhonda).",
+     "at": "2026-11-03T17:54:32.152Z"
+    },
+    {
+     "text": "Built Nov 3 2026 on claude/md-studio, PR #271 (push banner merges). UI Review r-20261103-92e40cd7 waiting (group 'md-studio - Nov 3 6:30 PM'). Agent: Reel Rhonda. Gap: approval-row 'Open context in MD Studio' hooks in axHub/AmberX (deep link ready).",
+     "at": "2026-11-03T18:31:32.444Z"
     },
     {
      "text": "Merged from build profile \"urgent\" into \"all\" (one profile for everything).",
      "at": "2026-11-07T09:19:06.251Z"
     },
     {
-     "text": "Shipped manifest sm-dock-engine rev 1 sent to Shipped features (backfill): landed a9a2a793d, 0 file(s), 0 test line(s), 0 open.",
-     "at": "2026-11-12T03:28:57Z"
+     "text": "Shipped manifest sm-md-studio rev 1 sent to Shipped features (backfill): landed edacd296a, 41 file(s), 0 test line(s), 4 open.",
+     "at": "2026-11-12T03:28:58Z"
     },
     {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "text": "Refused built → landed (asked by builds-live): landed needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-26T22:42:24.924Z"
+    },
+    {
+     "text": "Refused landing → landed (asked by builds-live): landed needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #271 merged 2026-11-03 02:54 and the build never heard: the merge is recorded, CI on edacd296a9 is next.",
+     "at": "2026-11-28T13:31:58.485Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "origin": {
+    "said": "build MD Studio. It was planned but NEVER built (no branch, no log). Assigned agent: **Reel Rhonda** (book on her agent-swarm card; set AXF_AGENT=reel-rhonda if supported, else record in report + store note).",
+    "at": "2026-11-03",
+    "source": "voice",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "# Build: md-studio (Urgent profile)\n\nBrett, Nov 3 2026 (voice): build MD Studio. It was planned but NEVER built (no branch, no log). Assigned agent: **Reel Rhonda** (book on her agent-swarm card; set AXF_AGENT=reel-rhonda if supported, else record in report + store note).\n\n## First\n- s0 Search the hub memory/notes (`/projects/_shared/_claude/notes/`, `/projects/amberx-axf/_claude/`, THREADS, store, plans/) and GitHub for any MD Studio plan/spec Brett wrote; that spec wins over this brief. Register in Urgent (id `md-studio`), banner entry.\n\n## Build (unless his spec says otherwise)\n- MD Studio = a Markdown studio plugin for the Dev Console built ON the dock engine (molly-fable #245, now on main): dockable panes for file tree, editor, live preview, outline.\n- Editor with markdown toolbar (headings, bold/italic, lists, checklists, tables, code, links), live preview side by side or split, tabs for multiple docs, search/replace, autosave, version history with restore.\n- **Notes section step (required):** a Notes section that opens and edits everything in the Notes Vault (`/projects/_shared/_claude/notes/` incl. sessions/, handoffs/, plans/, install/, misc/, INDEX.md) using the Notes Vault commands that landed with plugin-commands-auto; plus opening hub memory/rules files and repo .md files.\n- Every command declared once so REST + MCP + CLI are generated (standing rule), so Amber can open/edit docs by voice.\n- Tokens/theme only for styling; works on phone (compact window class) first.\n- Tests, report `_claude/builds/reports/md-studio.md`, THREADS, PR, mark steps done through the store. Commits clean and professional.",
+    "verbatim": false,
+    "from": "brief",
+    "addenda": []
+   },
    "steps": [
     {
      "id": "s1",
-     "text": "Engine: split tree (horizontal/vertical), drop zones (any tab header, split edges, centre), undock to floating, re-dock, pane limit, serialize/restore",
-     "model": "Fable",
+     "text": "Plugin scaffold: plugin.json, install/uninstall, Settings > Plugins > MD Studio (level toolbar), help pack",
+     "model": "Opus",
      "why": "",
      "phase": "",
      "group": "",
-     "estimate": "30m",
+     "estimate": "20m",
      "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "2026-11-03T13:56:31.369Z",
-     "note": "PR #245 (claude/molly-fable)",
-     "uid": "st-mw02odif05ltyd",
-     "createdAt": "2026-11-03T02:32:21.329Z"
+     "doneAt": "2026-11-03T18:10:07.511Z",
+     "note": "",
+     "uid": "st-mw02odym0b636d",
+     "createdAt": "2026-11-03T02:32:21.912Z"
     },
     {
      "id": "s2",
-     "text": "Fixture + engine tests; PORTING.md deferred Kotlin twin",
-     "model": "Fable",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "25m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-03T13:56:31.369Z",
-     "note": "PR #245 (claude/molly-fable)",
-     "uid": "st-mw02odif06xc5b",
-     "createdAt": "2026-11-03T02:32:21.329Z"
-    },
-    {
-     "id": "s3",
-     "text": "React DockHost on WindowHost: drag tabs between headers, hover drop-zone overlay shows the split, splitter resize, tokens only",
-     "model": "Fable",
+     "text": "Server: md files by scope (Project / Claude / Repo) and category, read/write, reference graph",
+     "model": "Opus",
      "why": "",
      "phase": "",
      "group": "",
@@ -36113,15 +36254,15 @@
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "2026-11-03T13:56:31.369Z",
-     "note": "PR #245 (claude/molly-fable)",
-     "uid": "st-mw02odif07d08o",
-     "createdAt": "2026-11-03T02:32:21.329Z"
+     "doneAt": "2026-11-03T18:10:12.249Z",
+     "note": "",
+     "uid": "st-mw02odym0c8uin",
+     "createdAt": "2026-11-03T02:32:21.912Z"
     },
     {
-     "id": "s4",
-     "text": "10 layout presets as data + preview thumbnails (for xLayout IDE mode and MD Studio IDE view)",
-     "model": "Fable",
+     "id": "s3",
+     "text": "File column: collapsible scopes + categories, search, edit switch, right-click open in horizontal/vertical split",
+     "model": "Opus",
      "why": "",
      "phase": "",
      "group": "",
@@ -36132,10 +36273,222 @@
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "2026-11-03T13:56:31.369Z",
-     "note": "PR #245 (claude/molly-fable)",
-     "uid": "st-mw02odif08osb7",
-     "createdAt": "2026-11-03T02:32:21.329Z"
+     "doneAt": "2026-11-03T18:29:02.869Z",
+     "note": "",
+     "uid": "st-mw02odym0djd50",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s4",
+     "text": "Tab group of md files on the dock engine: floating, dockable, resizable; drop on any tab header or split",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:06.046Z",
+     "note": "",
+     "uid": "st-mw02odym0e0lk8",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s5",
+     "text": "Viewer/editor: rendered markdown, edit mode, save, dirty marks, conflict-safe writes",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:08.773Z",
+     "note": "",
+     "uid": "st-mw02odym0ftsxm",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s6",
+     "text": "Reference chain as branches; click a referenced name to split; split direction setting",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:11.480Z",
+     "note": "",
+     "uid": "st-mw02odym0gf805",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s7",
+     "text": "Toolbar: 3 views + IDE view, each re-renders column, tabs and panes differently",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:14.065Z",
+     "note": "",
+     "uid": "st-mw02odym0h24yd",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s8",
+     "text": "Snippets panel: categorized, drag into the editor",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:16.751Z",
+     "note": "",
+     "uid": "st-mw02odym0itdti",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s9",
+     "text": "Wizards for Claude md files, categorized by purpose and scope (project, Claude, repo)",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:19.426Z",
+     "note": "",
+     "uid": "st-mw02odym0jhiaz",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s10",
+     "text": "Tests, check-theme/check-controls, lifecycle, UI Review shots, PR",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:31:29.680Z",
+     "note": "",
+     "uid": "st-mw02odym0kawwn",
+     "createdAt": "2026-11-03T02:32:21.912Z"
+    },
+    {
+     "id": "s11",
+     "text": "Notes scope: a 4th scope 'Notes' in the file column showing /projects/_shared/_claude/notes with the same folders, reusing notes-browser's server route (capability axf.notes@1: list/read/write(if_version)/move/remove/history; optional, hide the scope when absent)",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20m",
+     "files": [
+      "apps/console-web/plugins/notes-browser/server/__init__.py",
+      "apps/console-web/plugins/notes-browser/server/store.py"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:22.038Z",
+     "note": "",
+     "uid": "st-mw0rkw0w01h950",
+     "createdAt": "2026-11-03T14:09:29.093Z"
+    },
+    {
+     "id": "s12",
+     "text": "Context view (handoff Nov 3): open a session context md as a reference chain with token counts per part; Open context in MD Studio deep link for approval rows",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:24.604Z",
+     "note": "",
+     "uid": "st-mw0zm9ji01g5pi",
+     "createdAt": "2026-11-03T17:54:30.187Z"
+    },
+    {
+     "id": "s13",
+     "text": "Editor kit (Brett voice Nov 3): markdown toolbar (headings, bold/italic, lists, checklists, tables, code, links), live preview side-by-side/split, search/replace, autosave, version history with restore",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:27.206Z",
+     "note": "",
+     "uid": "st-mw0zmkzu01jd8f",
+     "createdAt": "2026-11-03T17:54:45.034Z"
+    },
+    {
+     "id": "s14",
+     "text": "Commands declared once (plugin-commands@1 auto: REST + MCP + CLI) so Amber can open/edit docs by voice; Notes Vault + hub memory/rules + repo .md reachable",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-03T18:29:29.929Z",
+     "note": "",
+     "uid": "st-mw0zmopu017gnw",
+     "createdAt": "2026-11-03T17:54:49.842Z"
     }
    ]
   },
@@ -62330,6 +62683,102 @@
    ]
   },
   {
+   "id": "walkthrough-random-look",
+   "title": "Walkthrough: random design package for stack chapters 5-10 (recording-only look)",
+   "category": "Plugin",
+   "detail": "Brett Nov 2 2026 14:36 ET: for the 90-minute walkthrough, change the design pack to a random one for chapters 5-10 (cli, console, plugins, builds, guardrails, agents). Chosen: recording-only look; the recorder rewrites only its own browser copy of the hub appearance document, the shared look on axHub never changes.",
+   "status": "landing",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/walkthrough-random-look",
+   "pr": "#240",
+   "mergedAt": "2026-11-02T19:54:16Z",
+   "createdAt": "2026-11-02T19:41:22.804Z",
+   "updatedAt": "2026-11-28T13:31:48.203Z",
+   "builtAt": "2026-11-04T12:44:12.117Z",
+   "notes": [
+    {
+     "text": "Reconciler: PR #240; PR #240 merged",
+     "at": "2026-11-03T13:57:06.541Z"
+    },
+    {
+     "text": "Reconciler: PR #240 merged: complete",
+     "at": "2026-11-04T12:44:12.117Z"
+    },
+    {
+     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-walkthrough-random-look rev 1 sent to Shipped features (backfill): landed 4c8c0d524, 13 file(s), 0 test line(s), 1 open.",
+     "at": "2026-11-12T03:28:55Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #240 merged 2026-11-02 19:54 and the build never heard: the merge is recorded, CI on 4c8c0d524d is next.",
+     "at": "2026-11-28T13:31:48.203Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "for the 90-minute walkthrough, change the design pack to a random one for chapters 5-10 (cli, console, plugins, builds, guardrails, agents). Chosen: recording-only look; the recorder rewrites only its own browser copy of the hub appearance document, the shared look on axHub never changes.",
+    "at": "2026-11-02",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "",
+    "verbatim": false,
+    "from": "detail",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "RANDOM_LOOK=<chapter ids> in rebuild.sh + record.mjs: design-package pool, random pack per chapter, appearance GET rewritten in the recorder browser only, look recorded in segments",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "20m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-02T19:41:23.513Z",
+     "note": "",
+     "uid": "st-mvznzuvs03bn32",
+     "createdAt": "2026-11-02T19:41:22.806Z"
+    },
+    {
+     "id": "s2",
+     "text": "Re-record cli, console, plugins, builds, guardrails, agents on the VPS with RANDOM_LOOK; publish",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30m",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mvznzuvs047lx2",
+     "createdAt": "2026-11-02T19:41:22.806Z"
+    }
+   ]
+  },
+  {
    "id": "watch-live",
    "title": "Watch live: hot-rendered preview of the screen a session is changing",
    "category": "Builds > Watch live",
@@ -63411,98 +63860,6 @@
    "approvals": [],
    "upgradeRequests": [],
    "steps": []
-  },
-  {
-   "id": "walkthrough-random-look",
-   "title": "Walkthrough: random design package for stack chapters 5-10 (recording-only look)",
-   "category": "Plugin",
-   "detail": "Brett Nov 2 2026 14:36 ET: for the 90-minute walkthrough, change the design pack to a random one for chapters 5-10 (cli, console, plugins, builds, guardrails, agents). Chosen: recording-only look; the recorder rewrites only its own browser copy of the hub appearance document, the shared look on axHub never changes.",
-   "status": "landing",
-   "hidden": false,
-   "source": "console",
-   "pendingId": "",
-   "branch": "claude/walkthrough-random-look",
-   "pr": "#240",
-   "mergedAt": "2026-11-02T19:54:16Z",
-   "createdAt": "2026-11-02T19:41:22.804Z",
-   "updatedAt": "2026-11-12T03:28:55Z",
-   "builtAt": "2026-11-04T12:44:12.117Z",
-   "notes": [
-    {
-     "text": "Reconciler: PR #240; PR #240 merged",
-     "at": "2026-11-03T13:57:06.541Z"
-    },
-    {
-     "text": "Reconciler: PR #240 merged: complete",
-     "at": "2026-11-04T12:44:12.117Z"
-    },
-    {
-     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-walkthrough-random-look rev 1 sent to Shipped features (backfill): landed 4c8c0d524, 13 file(s), 0 test line(s), 1 open.",
-     "at": "2026-11-12T03:28:55Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "for the 90-minute walkthrough, change the design pack to a random one for chapters 5-10 (cli, console, plugins, builds, guardrails, agents). Chosen: recording-only look; the recorder rewrites only its own browser copy of the hub appearance document, the shared look on axHub never changes.",
-    "at": "2026-11-02",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "",
-    "verbatim": false,
-    "from": "detail",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "RANDOM_LOOK=<chapter ids> in rebuild.sh + record.mjs: design-package pool, random pack per chapter, appearance GET rewritten in the recorder browser only, look recorded in segments",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "20m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-11-02T19:41:23.513Z",
-     "note": "",
-     "uid": "st-mvznzuvs03bn32",
-     "createdAt": "2026-11-02T19:41:22.806Z"
-    },
-    {
-     "id": "s2",
-     "text": "Re-record cli, console, plugins, builds, guardrails, agents on the VPS with RANDOM_LOOK; publish",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30m",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
-     "uid": "st-mvznzuvs047lx2",
-     "createdAt": "2026-11-02T19:41:22.806Z"
-    }
-   ]
   },
   {
    "id": "axhub-agent-host",
@@ -71042,51 +71399,6 @@
    "steps": []
   },
   {
-   "id": "rebake-console",
-   "title": "Re-bake the console (systems check row)",
-   "category": "Feature",
-   "detail": "",
-   "status": "landing",
-   "hidden": false,
-   "source": "chat",
-   "pendingId": "rebake-console",
-   "branch": "claude/rebake-console",
-   "pr": "#108",
-   "mergedAt": "2026-10-26T22:53:38Z",
-   "createdAt": "2026-10-26T22:35:28.810Z",
-   "updatedAt": "2026-11-27T18:09:26.970Z",
-   "builtAt": "2026-10-26T22:35:28.810Z",
-   "notes": [
-    {
-     "text": "Merged from build profile \"main-framework\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T10:19:24.553Z"
-    },
-    {
-     "text": "Shipped manifest sm-rebake-console rev 1 sent to Shipped features (backfill): complete 2026-10-26 (date inferred: no commit or PR recorded), 0 file(s), 0 test line(s), 0 open.",
-     "at": "2026-11-12T03:27:29Z"
-    },
-    {
-     "text": "Reconciler: branch claude/rebake-console (no PR yet)",
-     "at": "2026-11-13T23:50:25.429Z"
-    },
-    {
-     "text": "Reconciler: PR #108; PR #108 merged",
-     "at": "2026-11-16T12:30:42.775Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    },
-    {
-     "text": "Watchdog: PR #108 merged 2026-10-26 22:53 and the build never heard: the merge is recorded, CI on 78dda919e9 is next.",
-     "at": "2026-11-27T18:09:26.970Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "steps": []
-  },
-  {
    "id": "vinny-offline-commands",
    "title": "Vinny runs mapped VPS + GitHub commands on triggers, no Claude needed; Auto fix tries Vinny → Mosses → Claude",
    "category": "Framework",
@@ -71725,6 +72037,55 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": []
+  },
+  {
+   "id": "rebake-console",
+   "title": "Re-bake the console (systems check row)",
+   "category": "Feature",
+   "detail": "",
+   "status": "landed",
+   "hidden": false,
+   "source": "chat",
+   "pendingId": "rebake-console",
+   "branch": "claude/rebake-console",
+   "pr": "#108",
+   "mergedAt": "2026-10-26T22:53:38Z",
+   "createdAt": "2026-10-26T22:35:28.810Z",
+   "updatedAt": "2026-11-28T14:01:43.882Z",
+   "builtAt": "2026-10-26T22:35:28.810Z",
+   "notes": [
+    {
+     "text": "Merged from build profile \"main-framework\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T10:19:24.553Z"
+    },
+    {
+     "text": "Shipped manifest sm-rebake-console rev 1 sent to Shipped features (backfill): complete 2026-10-26 (date inferred: no commit or PR recorded), 0 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-12T03:27:29Z"
+    },
+    {
+     "text": "Reconciler: branch claude/rebake-console (no PR yet)",
+     "at": "2026-11-13T23:50:25.429Z"
+    },
+    {
+     "text": "Reconciler: PR #108; PR #108 merged",
+     "at": "2026-11-16T12:30:42.775Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #108 merged 2026-10-26 22:53 and the build never heard: the merge is recorded, CI on 78dda919e9 is next.",
+     "at": "2026-11-27T18:09:26.970Z"
+    },
+    {
+     "text": "Watchdog: merged, and main is green at d8f61e68cf with 78dda919e9 in it (CI on the merge commit itself: red, fixed on main since): landed.",
+     "at": "2026-11-28T14:01:43.882Z"
     }
    ],
    "approvals": [],
@@ -217077,12 +217438,16 @@
    "pr": "",
    "priority": "P0",
    "createdAt": "2026-11-28T10:28:56.853Z",
-   "updatedAt": "2026-11-28T10:29:16.691Z",
+   "updatedAt": "2026-11-28T10:30:40.666Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Queued by console.",
      "at": "2026-11-28T10:29:16.691Z"
+    },
+    {
+     "text": "Split by Claude into 5 steps (1 Fable).",
+     "at": "2026-11-28T10:30:40.666Z"
     }
    ],
    "approvals": [],
@@ -217099,7 +217464,136 @@
     "from": "",
     "addenda": []
    },
-   "steps": []
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Data + core: add a projects RecordTable in services/axf-data/tables.py (id, name, folder, status active|archived, createdAt, updatedAt) and a data-store@1 namespace plugins/project-manager in framework/schemas/data-store-paths.json; write apps/console-web/plugins/project-manager/projects.mjs (list, create, switch active, rename, archive/restore, no hard delete) reading and writing only through framework/core/data-files.mjs; create makes an empty builds store, plans and settings for the new project and points it at the existing Claude accounts; seed from the existing project manifests (project.mjs list); plugin.json (builtWith, lifecycle.dataDir), install.mjs, uninstall.mjs. Commit.",
+     "model": "Fable",
+     "why": "Contracts: it touches framework/schemas/data-store-paths.json",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "framework/schemas/data-store-paths.json",
+      "apps/console-web/plugins/project-manager/plugin.json",
+      "apps/console-web/plugins/project-manager/projects.mjs",
+      "apps/console-web/plugins/project-manager/install.mjs",
+      "apps/console-web/plugins/project-manager/uninstall.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09rspn1lzucc",
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "after": []
+    },
+    {
+     "id": "s2",
+     "text": "API: apps/console-web/plugins/project-manager/server/ routes (GET list/active, POST create, switch, rename, archive, restore) so plugin-commands gives MCP tools and voice for free; CLI entry in projects.mjs (list|create|switch|rename|archive|restore|active) and an axf alias; console-control targets (view:project-manager, row:<project>) for console_show deep links. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/server",
+      "apps/console-web/plugins/project-manager/projects.mjs",
+      "framework/cli/axf.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09rspn1mg0k8",
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "after": [
+      "s1"
+     ]
+    },
+    {
+     "id": "s3",
+     "text": "Screen: apps/console-web/plugins/project-manager/web/ view with a DataGrid of projects and a role=toolbar (New, Rename, Archive/Restore, Switch) built from framework controls and --fx-* tokens only, data-axf-target on each action; settings sub-tab under Settings > Plugins (SettingsTab.parent='plugins') with the shared Install & uninstall panel. Every action calls the s2 REST routes. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09rspn1nccpw",
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "after": [
+      "s2"
+     ]
+    },
+    {
+     "id": "s4",
+     "text": "Banner chip: status widget on the main banner showing the active project (register in KNOWN_BANNERS, banner label/icon/settingsTab); tap opens a switch menu that calls POST switch; state read through GET active; console-control target for the chip. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "12 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web",
+      "apps/console-web/plugins/project-manager/plugin.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09rspn1ofj4k",
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "after": [
+      "s3"
+     ]
+    },
+    {
+     "id": "s5",
+     "text": "Tests + finish: apps/console-web/plugins/project-manager/test.mjs (seed, create, switch, rename, archive/restore, no delete, tables only); run check-theme, check-controls, check-toolbars, check-console-control, check-json-data-writes, plugin-lifecycle check --after-uninstall; write _claude/builds/reports/project-manager-plugin-lean-create.md listing how each action is reached (REST, MCP, CLI, voice, deep link); THREADS row; push branch and open PR. Commit.",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/test.mjs",
+      "_claude/builds/reports/project-manager-plugin-lean-create.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09rspn1pl9f3",
+     "createdAt": "2026-11-28T10:30:40.666Z",
+     "after": [
+      "s4"
+     ]
+    }
+   ]
   },
   {
    "id": "pipeline-fixes-drop-7-mb-status-file",
@@ -217756,12 +218250,16 @@
    "pr": "",
    "priority": "P0",
    "createdAt": "2026-11-28T10:29:22.965Z",
-   "updatedAt": "2026-11-28T10:29:36.261Z",
+   "updatedAt": "2026-11-28T10:31:08.164Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Queued by console.",
      "at": "2026-11-28T10:29:36.261Z"
+    },
+    {
+     "text": "Split by Claude into 5 steps (5 Fable).",
+     "at": "2026-11-28T10:31:08.164Z"
     }
    ],
    "approvals": [],
@@ -217778,7 +218276,509 @@
     "from": "",
     "addenda": []
    },
-   "steps": []
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Projects table + seed: add a `projects` RecordTable in services/axf-data/tables.py (id, name, folder, status active|archived, createdAt, updatedAt, archivedAt), register namespace plugins/project-manager in framework/schemas/data-store-paths.json, and write apps/console-web/plugins/project-manager/store.mjs (read/write only through framework/core/data-files.mjs, no JSON writes) with a seed that imports every existing project.manifest.json (node framework/cli/project.mjs list) plus the active-project pointer; scaffold plugin.json (builtWith, lifecycle.dataDir), install.mjs, uninstall.mjs. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable; new Postgres table + data-store namespace is schema design",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "framework/schemas/data-store-paths.json",
+      "apps/console-web/plugins/project-manager/plugin.json",
+      "apps/console-web/plugins/project-manager/store.mjs",
+      "apps/console-web/plugins/project-manager/install.mjs",
+      "apps/console-web/plugins/project-manager/uninstall.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09sdxg1qe3yy",
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "after": []
+    },
+    {
+     "id": "s2",
+     "text": "API: apps/console-web/plugins/project-manager/server/routes.py (REST list, get, create, switch, rename, archive, restore; no hard delete), project-manager.mjs CLI with the same verbs, plugin commands so MCP (project-manager_*) and voice (AmberX console actions) reach the same calls; create makes an empty builds store, plans and settings for the new project in its own namespace and links the existing Claude accounts (shared, not copied); switch sets the active project the builds store, plans and settings read. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable; per-project store/plans/settings scoping is a cross-app contract",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/server/",
+      "apps/console-web/plugins/project-manager/project-manager.mjs",
+      "apps/console-web/plugins/project-manager/commands.json",
+      "apps/console-web/plugins/project-manager/store.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09sdxg1rwz4b",
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "after": [
+      "s1"
+     ]
+    },
+    {
+     "id": "s3",
+     "text": "Screen + settings: apps/console-web/plugins/project-manager/web/ProjectManagerView.tsx (framework DataGrid of projects, a role=\"toolbar\" Toolbars-plugin toolbar with New, Rename, Archive/Restore, Switch; dialogs through framework controls; tokens only, no var() fallbacks) and a settings sub-tab under Settings > Plugins (SettingsTab.parent='plugins': show archived, default sort). Register console-control targets (view:project-manager, row:<project>, each button) for deep link (console_show/console_open), state read and actions, matching the s2 REST/MCP/CLI/voice verbs. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web/",
+      "apps/console-web/plugins/project-manager/plugin.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09sdxg1sd8be",
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "after": [
+      "s2"
+     ]
+    },
+    {
+     "id": "s4",
+     "text": "Banner chip: active-project status widget on the main banner (banner chip + KNOWN_BANNERS entry, framework assets/tokens only, settings id for right-click Settings/Change/Move), tap opens a framework popup list of active projects and switches through the s2 switch call; register its console-control target and expose its state (active project) through the same REST/MCP/CLI/voice read. Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/web/ProjectChip.tsx",
+      "apps/console-web/plugins/project-manager/web/index.ts",
+      "apps/console-web/plugins/project-manager/plugin.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09sdxg1tyw29",
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "after": [
+      "s3"
+     ]
+    },
+    {
+     "id": "s5",
+     "text": "Tests, checks, report, PR: apps/console-web/plugins/project-manager/test.mjs (seed, create, switch, rename, archive/restore, no delete, accounts shared, CLI = REST); run check-theme.mjs, check-controls.mjs, check-toolbars.mjs, check-console-control.mjs, check-json-data-writes.mjs, check-chrome-assets.mjs, plugin-lifecycle.mjs check project-manager --after-uninstall; write _claude/builds/reports/project-manager-plugin-lean-fable-create.md (how each feature is reached: deep link, REST, MCP, CLI, voice), add the THREADS.md row, push the branch and open the PR (no UI Review options, no glossary/porting extras). Commit.",
+     "model": "Fable",
+     "why": "Brett: every step on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "apps/console-web/plugins/project-manager/test.mjs",
+      "_claude/builds/reports/project-manager-plugin-lean-fable-create.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx09sdxg1uftwh",
+     "createdAt": "2026-11-28T10:31:08.164Z",
+     "after": [
+      "s4"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-store-plans-builds-one-table-build",
+   "title": "One store: plans and builds in one table, build store profiles, fresh store",
+   "category": "",
+   "detail": "EVERY STEP ON FABLE. AT MOST 5 STEPS. Back up first (a full Postgres backup already exists at /root/backups/pre-wipe-20261128-103321.sql.gz). (1) One table: Plan Studio plans and builds become the same row in Postgres, moved along by status (plan -> pending -> queued -> building -> built -> landed); migrate all 181 plans and all builds with nothing lost (verified counts); Plan Studio 2.0 and the orchestrator both read this one table. (2) Build store profiles: a profile column so there can be several named stores, one active at a time, switchable by REST, MCP, CLI and voice. (3) Move everything that exists now into a profile named 'old'. (4) Create a fresh active profile containing ONLY: every build that landed successfully, plus four plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal'. (5) Tests, report, PR, land.",
+   "status": "split",
+   "hidden": false,
+   "flow": "pipeline-2",
+   "source": "console",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-28T12:36:04.530Z",
+   "updatedAt": "2026-11-28T13:31:45.427Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Split by Claude into 5 steps (5 Fable).",
+     "at": "2026-11-28T12:39:29.401Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (36 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T13:25:02.066Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (40 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T13:29:02.094Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (42 min past its budget).",
+     "at": "2026-11-28T13:31:01.172Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Clash: 1 step of 2 touches files that B-2622 (Build profiles manager (browse, view, create, edit, switch, duplicate, merge, mo) has not landed yet (framework/cli/profiles.mjs). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 1 clean step now, defer 1 (defer).",
+     "at": "2026-11-28T13:31:41.919Z",
+     "by": "orchestrator"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "Let's move the build store and the Plan Studio into one. Move them to one table. Then save the build store as a build store profile, like old or something, and then start a fresh build store with just those four builds that we talked about, and all the completed builds that have been successfully completed.",
+    "at": "2026-11-28T12:36:04.529Z",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "",
+    "brief": "",
+    "verbatim": true,
+    "from": "",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "- Schema + migration design: add one unified builds table in services/axf-data/tables.py (RecordTable, one row per item) holding plans and builds alike, with a status lifecycle plan -> pending -> queued -> building -> built -> landed and a profile column; write the migration in services/axf-data/migrations/ that copies all 181 Plan Studio plans (plan-tree@1) and every builds@1 record into it with verified per-kind counts and field-by-field round-trip (origin.said, steps, priority, notes kept); register the namespace in framework/schemas/data-store-paths.json and document the contract in framewor\n- Build store profiles: profile column active-one-at-a-time with an active-profile row; add list/get/create/switch to framework/cli/profiles.mjs, REST routes in apps/console-web/plugins/build-orchestrator/server (GET/POST /store-profiles, /store-profiles/active), MCP plugin commands (store-profile-list, store-profile-switch), a console action + voice phrase 'switch build store to <name>', and a deep link view:builds/tab:store-profiles; every builds read filters by the active profile.\n- Point both readers at the one table: framework/cli/builds-store.mjs and framework/core/build-pipeline.mjs read and write builds through the new table (status-driven projections for Pending/Queue/Building), and apps/console-web/plugins/plan-studio-2/tree.mjs + its server routes read plans as rows with status 'plan'; 'Send to build' becomes a status move, not a copy. Run the migration in shadow mode via data-mode.mjs, verify zero drift and matching counts, then cut over.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "45 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "services/axf-data/migrations/",
+      "framework/schemas/data-store-paths.json",
+      "framework/spec/DATA-STORE.md",
+      "framework/cli/profiles.mjs",
+      "apps/console-web/plugins/build-orchestrator/",
+      "framework/cli/builds-store.mjs",
+      "framework/core/build-pipeline.mjs",
+      "apps/console-web/plugins/plan-studio-2/",
+      "framework/cli/data-mode.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "Part 1: 3 plan steps in one session (they touch the same files).",
+     "uid": "st-mx0g8lb91lfkaq",
+     "createdAt": "2026-11-28T13:31:41.924Z"
+    },
+    {
+     "id": "s2",
+     "text": "- Profile move + fresh store: script framework/cli/store-profile-reset.mjs that tags every existing row profile='old' (verified count unchanged), creates profile 'fresh' and copies into it only builds whose status is landed/complete with a merged PR, plus four new plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal' (each with Brett's verbatim words in origin.said); switch the active profile to 'fresh' and print before/after counts per profile and status.\n- Tests, report, THREADS row and PR: add framework/spec/check-one-store.mjs (migration loses nothing: plan count 181, build count matches pre-migration export; status moves; profile switch via CLI/REST/MCP agree; fresh profile holds only landed builds + the 4 plans) and wire it into CI; run check-builds-store.mjs, check-json-data-writes.mjs and builds-store.mjs verify; write _claude/builds/reports/one-store-plans-builds-one-table-build.md (counts before/after, backup path, how each API is reached: REST, MCP, CLI, voice, deep link); add the THREADS.md row, push the branch and open the PR for the",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "30 min",
+     "files": [
+      "framework/cli/store-profile-reset.mjs",
+      "_claude/builds/",
+      "framework/spec/check-one-store.mjs",
+      ".github/workflows/android.yml",
+      "_claude/builds/reports/one-store-plans-builds-one-table-build.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "Part 2: 2 plan steps in one session (they touch the same files).",
+     "uid": "st-mx0g8lb91m92x0",
+     "createdAt": "2026-11-28T13:31:41.925Z"
+    }
+   ]
+  },
+  {
+   "id": "one-store-plans-builds-one-table-build-2",
+   "title": "One store: plans and builds in one table, build store profiles, fresh store",
+   "category": "",
+   "detail": "EVERY STEP ON FABLE. AT MOST 5 STEPS. A full Postgres backup already exists at /root/backups/pre-wipe-20261128-103321.sql.gz. (1) One table: Plan Studio plans and builds become the same row in Postgres, moved along by status (plan -> pending -> queued -> building -> built -> landed); migrate all plans and all builds with nothing lost (verified counts); Plan Studio 2.0 and the orchestrator both read this one table. (2) Build store profiles: a profile column so there can be several named stores, one active at a time, switchable by REST, MCP, CLI and voice. (3) Move everything that exists now into a profile named 'old'. (4) Create a fresh active profile containing ONLY: every build that landed successfully, plus four plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal'. (5) Tests, report, PR, land.",
+   "status": "queued",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "priority": "P0",
+   "createdAt": "2026-11-28T12:39:16.737Z",
+   "updatedAt": "2026-11-28T12:41:40.274Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Queued by console.",
+     "at": "2026-11-28T12:39:30.219Z"
+    },
+    {
+     "text": "Split by Claude into 5 steps (5 Fable).",
+     "at": "2026-11-28T12:41:40.274Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "Move the build store and the Plan Studio into one table. Then save the build store as a build store profile, like old, and start a fresh build store with just those four builds and all the builds that have been successfully completed.",
+    "at": "2026-11-28T12:39:16.737Z",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "",
+    "brief": "",
+    "verbatim": true,
+    "from": "",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "One table, design and schema: add a `work_items` RecordTable in services/axf-data/tables.py with one row per plan or build, keyed by id, carrying `profile`, `status` (plan|pending|queued|building|built|landed, plus failed|cancelled kept from builds@1), `kind_origin` (plan|build), the full builds@1 record (origin/said, steps, priority, branch, PR, notes) and the plan-tree@1 fields (parent, title, body, media refs) as columns or JSONB. Write the migration design in framework/spec/DATA-STORE.md: how plan-tree@1 nodes and builds@1 records map onto one row, how a plan sent to build becomes the same row moving plan -> pending, and how the old status names map. Add a fixture in framework/spec/fixtures/work-items.json. Commit.",
+     "model": "Fable",
+     "why": "Schema and migration design for a shared data model read by two plugins",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "services/axf-data/tables.py",
+      "framework/spec/DATA-STORE.md",
+      "framework/spec/fixtures/work-items.json",
+      "framework/schemas/data-store-paths.json"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0eg9821lk6fk",
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "after": []
+    },
+    {
+     "id": "s2",
+     "text": "Readers and writers on the one table: point framework/cli/builds-store.mjs (store, journal, exports, projections) and apps/console-web/plugins/plan-studio-2/tree.mjs at `work_items` through data-store@1, so the orchestrator, Pending, Queue, Build manager and Plan Studio 2.0 all read the same rows filtered by status and the active profile. Add profile support: an `active_profile` setting row, framework/cli/profiles.mjs `list|current|use <name>|create <name>`, REST routes in apps/console-web/plugins/build-orchestrator (GET/POST /profiles, /profiles/active), plugin commands so MCP gets them, and a voice action `builds.profile.use`; deep link `view:build-profiles`. Commit.",
+     "model": "Fable",
+     "why": "Heavy refactor of the builds store and Plan Studio onto one engine-level table",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/builds-store.mjs",
+      "framework/cli/profiles.mjs",
+      "apps/console-web/plugins/plan-studio-2/tree.mjs",
+      "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+      "apps/console-web/plugins/build-orchestrator/plugin.json",
+      "apps/console-web/plugins/build-orchestrator/server"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0eg9821mm4yu",
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "after": [
+      "s1"
+     ]
+    },
+    {
+     "id": "s3",
+     "text": "Migrate everything into profile 'old': write framework/cli/work-items-migrate.mjs that reads every builds@1 record (store, store-archive, retired stores, origins.json sidecar) and every Plan Studio 2.0 plan, writes each as a `work_items` row with profile='old', and verifies counts per source and per status (plans in = plan rows, builds in = build rows, origins kept, no id lost) before and after; dry-run first, then apply. The Postgres backup /root/backups/pre-wipe-20261128-103321.sql.gz is the restore point and is never touched. Commit the script and its verification output.",
+     "model": "Fable",
+     "why": "Data migration that must lose nothing across two stores",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/work-items-migrate.mjs",
+      "_claude/builds/reports/one-store-plans-builds-one-table-build-2.migration.txt"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0eg9821nott9",
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "after": [
+      "s2"
+     ]
+    },
+    {
+     "id": "s4",
+     "text": "Fresh active profile: create profile 'fresh' (named in profiles.mjs), copy into it every row from 'old' whose build landed successfully (status landed/complete with a merged PR), then add four parked plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal', each with Brett's verbatim words in origin.said. Switch the active profile to 'fresh', run builds-store.mjs verify and confirm Plan Studio 2.0 and the orchestrator show exactly those rows; switching back to 'old' shows the full set. Commit.",
+     "model": "Fable",
+     "why": "Profile seeding on the new shared data model",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/profiles.mjs",
+      "framework/cli/work-items-migrate.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0eg9821ob9c6",
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "after": [
+      "s3"
+     ]
+    },
+    {
+     "id": "s5",
+     "text": "Tests, report, THREADS row and PR: add framework/spec/check-work-items.mjs (one-table round trip, status moves plan -> landed, profile switch, migration counts) and update check-builds-store.mjs; run them, check-json-data-writes.mjs and validate. Write _claude/builds/reports/one-store-plans-builds-one-table-build-2.md (before/after counts, what moved, how to switch profiles by REST, MCP, CLI and voice, restore path from the backup), add the THREADS.md row, open the PR saying how each API is reached, and hand it to the lander.",
+     "model": "Fable",
+     "why": "Brett set every step of this build on Fable",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/spec/check-work-items.mjs",
+      "framework/spec/check-builds-store.mjs",
+      "_claude/builds/reports/one-store-plans-builds-one-table-build-2.md",
+      "_claude/THREADS.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "uid": "st-mx0eg9821p3kiu",
+     "createdAt": "2026-11-28T12:41:40.274Z",
+     "after": [
+      "s4"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "start-build-hand-dispatcher-off-right",
+   "title": "Start a build by hand with the dispatcher off (right-click 'Start now')",
+   "category": "",
+   "detail": "EVERY STEP ON FABLE. AT MOST 3 STEPS. With the dispatcher's automatic starting switched off, Brett can still start any single build by hand. Add 'Start now' to the right-click menu on any build row in the orchestrator and Plan Studio (multi-select aware), plus REST, MCP, CLI and voice ('start the X build'). It launches that build on a free slot right away regardless of the dispatcher setting, and works for every build kind (not only Pipeline 2.0). The dispatcher's on/off switch stays as is. Tests, report, PR.",
+   "status": "split",
+   "hidden": false,
+   "flow": "pipeline-2",
+   "source": "console",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "priority": "P1",
+   "createdAt": "2026-11-28T12:41:10.484Z",
+   "updatedAt": "2026-11-28T13:36:45.868Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Split by Claude into 3 steps (3 Fable).",
+     "at": "2026-11-28T13:20:36.600Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T13:31:01.172Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (3 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T13:34:02.266Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (5 min past its budget).",
+     "at": "2026-11-28T13:36:02.300Z",
+     "by": "watchdog"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "I need a way to have the dispatcher off and be able to send them through manually. Context menu or something.",
+    "at": "2026-11-28T12:41:10.484Z",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "",
+    "brief": "",
+    "verbatim": true,
+    "from": "",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "- Start-now core: add a manual start path to the dispatcher (apps/console-web/plugins/build-orchestrator/pipeline.mjs, new `start <id...>` command) that launches the named build(s) on a free agent slot and an account that runs the next phase's model through deploy/claude-headless.sh --account. It ignores the dispatcher's auto-start switch, which stays as it is. It works for every build kind and status that has steps left (pending, queued, paused, legacy orchestrator builds, not only Pipeline 2.0). The model gate and step pins still apply. With no slot free it queues the build at the front with a\n- API parity for Start now. REST: add POST /api/plugins/build-orchestrator/start {ids:[…]} plus a state read GET …/start/status?id= in the plugin server routes. MCP: plugin command `pipeline-start` with a description, read statically by plugin-commands. CLI: `axf builds start <id…>`. Voice/console action `build.start` that resolves 'start the X build' by title/id fuzzy match through the console-control action registry. Register control@1 targets appended last. Context menu: add a multi-select aware 'Start now' item on build rows in the Build orchestrator view and Plan Studio 2.0 build rows, as a\n- Tests, report, THREADS row and PR. Run check-build-start-now.mjs, check-console-control.mjs, check-toolbars.mjs, check-theme.mjs, check-controls.mjs, the plugin-commands and lifecycle checks, and the build-orchestrator plugin tests. Submit 3 UI Review options for the context-menu item (desktop + phone shots, choices file, group '<build id> - <time>'). Write _claude/builds/reports/start-build-hand-dispatcher-off-right.md covering the before/after and how each feature is reached (deep link, state read, REST, MCP, CLI, voice). Add the THREADS row, link the branch/PR with builds-live.mjs link, and",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "45 min",
+     "files": [
+      "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+      "framework/spec/check-build-start-now.mjs",
+      "apps/console-web/plugins/build-orchestrator/",
+      "apps/console-web/plugins/plan-studio-2/",
+      "framework/cli/axf.mjs",
+      "framework/spec/",
+      "_claude/builds/reports/start-build-hand-dispatcher-off-right.md",
+      "_claude/THREADS.md",
+      "apps/console-web/plugins/build-orchestrator/assets/"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "Part 1: 3 plan steps in one session (they touch the same files).",
+     "uid": "st-mx0gf1sq1lnrfb",
+     "createdAt": "2026-11-28T13:36:43.226Z"
+    }
+   ]
   },
   {
    "id": "pipeline-test-5-four-docs-edits-planted",

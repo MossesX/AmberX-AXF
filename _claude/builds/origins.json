@@ -1435,6 +1435,18 @@
    "from": "",
    "addenda": []
   },
+  "autonomous-fixer-watch-page-live-console": {
+   "said": "Um, I want a UI in the console to watch it.",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "",
+   "brief": "",
+   "verbatim": true,
+   "from": "",
+   "addenda": []
+  },
   "axf-data-postgres-real-tables-own": {
    "said": "Yeah, I want to migrate everything to a database in its own container. Land it, and then follow it up with Postgres.",
    "at": "2026-11-15T15:12:29.907Z",
@@ -6485,6 +6497,30 @@
    "from": "",
    "addenda": []
   },
+  "one-store-plans-builds-one-table-build": {
+   "said": "Let's move the build store and the Plan Studio into one. Move them to one table. Then save the build store as a build store profile, like old or something, and then start a fresh build store with just those four builds that we talked about, and all the completed builds that have been successfully completed.",
+   "at": "2026-11-28T12:36:04.529Z",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "",
+   "brief": "",
+   "verbatim": true,
+   "from": "",
+   "addenda": []
+  },
+  "one-store-plans-builds-one-table-build-2": {
+   "said": "Move the build store and the Plan Studio into one table. Then save the build store as a build store profile, like old, and start a fresh build store with just those four builds and all the builds that have been successfully completed.",
+   "at": "2026-11-28T12:39:16.737Z",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "",
+   "brief": "",
+   "verbatim": true,
+   "from": "",
+   "addenda": []
+  },
   "one-to-do-notes-and-tasks-plugin-in-the-console-take-it-out-of-amberx": {
    "said": "",
    "at": "",
@@ -9928,6 +9964,18 @@
   "standing-rule-in-every-brief-fix-problems-yourse": {
    "said": "From now on, you do whatever in your ability to fix any problem. I don't want to be bothered... just notify me of doing it, not for permission or veto. ... Every single build, put that in the brief... put it where you need to so that anything that's doing anything will be able to follow those rules.",
    "at": "2026-11-09T23:45:25.391Z",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "",
+   "brief": "",
+   "verbatim": true,
+   "from": "",
+   "addenda": []
+  },
+  "start-build-hand-dispatcher-off-right": {
+   "said": "I need a way to have the dispatcher off and be able to send them through manually. Context menu or something.",
+   "at": "2026-11-28T12:41:10.484Z",
    "source": "",
    "session": "",
    "link": "",

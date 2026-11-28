@@ -845,35 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `molly-native-expenses` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `demonstration-designer-plugin-new-standalone` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `approvals-page-auto-approve-toggle-1-h-2-h-until` note (all) · builds-live
-- 2026-11-27 19:10 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · builds-live
-- 2026-11-27 19:10 UTC · `appearance-skins-colour-themes-only-remove-design-packs` note (all) · builds-live
-- 2026-11-27 19:10 UTC · `fix-stale-running-counts-per-claude-account-not-cleared` → fixing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `skins-own-everything-colour-theme-swaps-independ` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · [demo] `demo-designer-finish-phase-2-s2-s3-resuming-from` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `retire-build-manager-the-orchestrator-is-the-onl` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `enforce-the-merge-queue-every-finished-build-goe` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `molly-gap-axhub-cors` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `console-commands-reliable` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `fix-axhub-36-pull-main-in-failed` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `axhub-web-app-live-at-axhub-amberxai-com-banner` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `orch-self-check-stuck` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `shipped-manifest-api` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `land-batch-1` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `maintenance-plugin-acct2` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `window-resize-fix-threads` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `axhub-veto-pass-web` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `md-studio-theme-editor-plan` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `walkthrough-view-fallback` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `xlayout-plan` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `claude-accounts-switch` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `one-look-opus` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `console-rename-gizmox-ai-studio` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `hub-look-all-assets` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `theme-sync-pane` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `leftovers` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `shot-groups` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `shots-tab` → landing, note (all) · builds-live
@@ -1245,6 +1216,35 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 10:29 UTC · `project-manager-plugin-lean-create` → queued, note (all) · console
 - 2026-11-28 10:29 UTC · `project-manager-plugin-lean-fable-create` added (0 steps) (all) · console
 - 2026-11-28 10:29 UTC · `project-manager-plugin-lean-fable-create` → queued, note (all) · console
+- 2026-11-28 10:30 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 10:30 UTC · `project-manager-plugin-lean-create` note (all) · orchestrator
+- 2026-11-28 10:31 UTC · `project-manager-plugin-lean-fable-create` note (all) · orchestrator
+- 2026-11-28 10:54 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 10:54 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 10:54 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 11:00 UTC · `emergency-finish-7mb-status-file` branch lander/emergency-finish-7mb-status-file, PR #943, note (all) · reconciler
+- 2026-11-28 11:44 UTC · `profile-manager` PR 942 (all) · lander
+- 2026-11-28 12:14 UTC · `profile-manager` PR 944 (all) · lander
+- 2026-11-28 12:36 UTC · `one-store-plans-builds-one-table-build` added (0 steps) (all) · console
+- 2026-11-28 12:39 UTC · `one-store-plans-builds-one-table-build-2` added (0 steps) (all) · console
+- 2026-11-28 12:39 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 12:39 UTC · `one-store-plans-builds-one-table-build-2` → queued, note (all) · console
+- 2026-11-28 12:41 UTC · `start-build-hand-dispatcher-off-right` added (0 steps) (all) · console
+- 2026-11-28 12:41 UTC · `one-store-plans-builds-one-table-build-2` note (all) · orchestrator
+- 2026-11-28 13:20 UTC · `start-build-hand-dispatcher-off-right` note (all) · orchestrator
+- 2026-11-28 13:25 UTC · `profile-manager` PR 945 (all) · lander
+- 2026-11-28 13:27 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
+- 2026-11-28 13:30 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
+- 2026-11-28 13:31 UTC · `one-store-plans-builds-one-table-build` → failed, note (all) · watchdog
+- 2026-11-28 13:31 UTC · `one-store-plans-builds-one-table-build` → split, note (all) · orchestrator
+- 2026-11-28 13:31 UTC · `walkthrough-random-look` note (all) · watchdog
+- 2026-11-28 13:31 UTC · `dock-engine` note (all) · watchdog
+- 2026-11-28 13:31 UTC · `md-studio` note (all) · watchdog
+- 2026-11-28 13:32 UTC · `start-build-hand-dispatcher-off-right` note (all) · watchdog
+- 2026-11-28 13:35 UTC · `start-build-hand-dispatcher-off-right` note (all) · watchdog
+- 2026-11-28 13:36 UTC · `start-build-hand-dispatcher-off-right` → failed, note (all) · watchdog
+- 2026-11-28 13:36 UTC · `start-build-hand-dispatcher-off-right` → split (all) · orchestrator
+- 2026-11-28 14:01 UTC · `rebake-console` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
