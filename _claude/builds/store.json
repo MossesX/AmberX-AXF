@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10549,
- "updatedAt": "2026-11-28T23:12:30.671Z",
+ "rev": 10550,
+ "updatedAt": "2026-11-28T23:12:59.567Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408154,7 +408154,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T23:11:35.002Z",
+   "updatedAt": "2026-11-28T23:12:46.447Z",
    "builtAt": "",
    "notes": [
     {
@@ -409647,13 +409647,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T23:10:21.820Z",
+     "at": "2026-11-28T23:12:20.245Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s8--rhonda",
+     "session": "axf-ci-skip-gate--s10--lenny",
      "phase": ""
     }
    },
@@ -411143,12 +411143,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 37,
+     "rev": 39,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:10:43.390Z",
-     "statusAt": "2026-11-28T23:10:43.304Z",
+     "updatedAt": "2026-11-28T23:12:46.535Z",
+     "statusAt": "2026-11-28T23:12:46.447Z",
      "statusBy": "orchestrator",
-     "attempt": 4,
+     "attempt": 5,
      "failedFrom": "building",
      "statusLog": [
       {
@@ -411388,6 +411388,20 @@
        "at": "2026-11-28T23:10:43.304Z",
        "by": "orchestrator",
        "attempt": 4,
+       "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:12:32.627Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T23:12:46.447Z",
+       "by": "orchestrator",
+       "attempt": 5,
        "why": "session exit 1"
       }
      ],
@@ -411967,8 +411981,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:12:06.276Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -411987,9 +412001,9 @@
        "priorFailures": 1
       }
      },
-     "rev": 19,
+     "rev": 20,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:09:48.422Z",
+     "updatedAt": "2026-11-28T23:12:07.158Z",
      "statusAt": "2026-11-28T23:09:48.336Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -412627,7 +412641,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 738,
+   "rev": 742,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -419427,7 +419441,7 @@
    "branch": "claude/plugin-removal-check--s2",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T23:12:06.376Z",
+   "updatedAt": "2026-11-28T23:12:31.246Z",
    "builtAt": "",
    "notes": [
     {
@@ -419676,7 +419690,7 @@
     "session": "",
     "link": "",
     "by": "Landin' Lenny",
-    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s2\n\nBuild plugin-removal-check (Pipeline 2.0), step s2 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s2 (already cut from main) · branch claude/plugin-removal-check--s2.\n\n## Your step\nREPORT ONLY, change no code. Audit plugins agent-slots, session-checkin, claude-handoff, axhub-handoff the same way: every import, capability service, route, MCP tool, CLI call (framework/cli/agent-slots.mjs, deploy/claude-headless.sh, deploy/claude-workers.mjs, the pipeline dispatcher), nav link, control@1 target, setting, notify type, data file and Postgres table that code outside the plugin's folder depends on, across framework/, apps/console-web/, deploy/, services/, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/02-agents-sessions.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.\n\nFiles: _claude/builds/reports/plugin-removal-check/02-agents-sessions.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s4\n\nBuild plugin-removal-check (Pipeline 2.0), step s4 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s4 (already cut from main) · branch claude/plugin-removal-check--s4.\n\n## Your step\nREPORT ONLY, change no code. Audit plugins build-breaker, builds-page, main-build-status, merge-queue-view: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target (e.g. view:merge-queue), banner chip / status widget, setting, notify type, data file and Postgres table that code outside the plugin's folder depends on, including the build-orchestrator plugin, deploy/lander/, framework/cli builds-*.mjs, landing-line and gate-rules checks, systems-check health items, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/04-build-views.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.\n\nFiles: _claude/builds/reports/plugin-removal-check/04-build-views.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "",
     "addenda": []
@@ -420718,7 +420732,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 159,
+   "rev": 160,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
