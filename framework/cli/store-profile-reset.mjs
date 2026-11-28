@@ -23,13 +23,18 @@
  *   node framework/cli/store-profile-reset.mjs counts          rows per profile, type and status, as they are now
  *   node framework/cli/store-profile-reset.mjs export [--out f]   the count manifest of the store as it is now (the
  *                                                              pre-migration export check-one-store.mjs compares with)
+ *   --source table     the one table whatever its mode (default: the table once it is in use, else legacy)
  *   --source legacy    read the builds store (builds@1) and the Plan Studio tree (plan-tree@1) as they were before the
  *                      one table (dry run and export only)
  *   --file <f>         a one-store@1 JSON file instead of the live table (tests; also AXF_ONE_STORE_FILE)
  *   --json             print JSON
  *
  * The plan itself (planReset) is pure: rows in, rows out. A row here is { type: 'plan' | 'build', id, status,
- * profile, doc }: `doc` is the stored record, never edited by this script.
+ * profile, doc }: `doc` is the stored record (a builds@1 record or a plan-tree@1 plan item), never edited by this script.
+ *
+ * The live table is build-item@1 (framework/cli/build-items.mjs): a profile is part of every row's key, so tagging a
+ * profile's rows `old` is a profile rename there (every row re-keyed, counted before and after), and a build that sits
+ * on its plan's row counts as a plan and as a build.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -93,14 +98,19 @@ export function isLanded(row) {
   return (typeof pr === 'number' || str(pr).trim() !== '') && merged !== '';
 }
 
-/** One of the four plans as a Plan Studio item (plan-tree@1 fields) with its origin (build-origin@1). */
+/**
+ * One of the four plans as a Plan Studio item (plan-tree@1). Plan Studio keeps only the fields it knows on an item, so
+ * Brett's words are in two places: the row's own `origin` (build-origin@1, originOf below) and the top of the body, in
+ * the block every brief carries ("## Brett said (verbatim)"), which no later edit of the row can drop.
+ */
 export function freshPlanDoc(p, order, now) {
   return {
-    id: p.id, parent: null, order, kind: 'plan', title: p.title, body: p.body, status: 'plan', done: false, priority: '', tags: [],
+    id: p.id, parent: null, order, kind: 'plan', title: p.title, body: `## Brett said (verbatim)\n> ${p.said}\n\n${p.body}`, status: 'draft', done: false, priority: '', tags: [],
     model: 'Fable', minutes: 0, links: [], collapsed: false, createdAt: now, updatedAt: now, by: BY,
-    origin: { said: p.said, at: p.saidAt, source: 'voice', session: '', link: '', by: BY, verbatim: true, from: '', addenda: [], saidFor: p.from },
   };
 }
+/** The origin (build-origin@1) of one of the four plans: Brett's words, when he said them, and the build they came from. */
+export const originOf = (p) => ({ said: p.said, at: p.saidAt, source: 'voice', session: '', link: '', by: BY, verbatim: true, from: '', addenda: [], saidFor: p.from });
 
 /**
  * The rows of the stores as they were before the one table: every builds@1 record (deleted ones too) and every Plan
@@ -134,8 +144,8 @@ export function manifestOf(rows, { at = new Date().toISOString(), source = '' } 
   const status = {}; for (const b of builds) { const k = b.doc?.deleted === true ? `deleted:${b.status}` : b.status; status[k] = (status[k] ?? 0) + 1; }
   return {
     $axf: 'one-store-export@1', at, source,
-    plans: { count: plans.length, idsSha256: idsHash(plans.map((r) => r.id)) },
-    builds: { count: builds.length, deleted: builds.filter((b) => b.doc?.deleted === true).length, landed: builds.filter(isLanded).length, idsSha256: idsHash(builds.map((r) => r.id)), status: Object.fromEntries(Object.entries(status).sort()) },
+    plans: { count: plans.length, idsSha256: idsHash(plans.map((r) => r.id)), ids: plans.map((r) => r.id).sort() },
+    builds: { count: builds.length, deleted: builds.filter((b) => b.doc?.deleted === true).length, landed: builds.filter(isLanded).length, idsSha256: idsHash(builds.map((r) => r.id)), status: Object.fromEntries(Object.entries(status).sort()), ids: builds.map((r) => r.id).sort() },
     landedIds: builds.filter(isLanded).map((r) => r.id).sort(),
   };
 }
@@ -156,7 +166,7 @@ export function planReset(rows, { now = new Date().toISOString(), old = OLD_PROF
   const landed = oldRows.filter(isLanded);
   const add = [];
   for (const r of landed) if (!have.has(`build:${r.id}`)) add.push({ type: 'build', id: r.id, status: r.status, profile: fresh, doc: r.doc, copiedFrom: old });
-  FRESH_PLANS.forEach((p, i) => { if (!have.has(`plan:${p.id}`)) add.push({ type: 'plan', id: p.id, status: 'plan', profile: fresh, doc: freshPlanDoc(p, i, now) }); });
+  FRESH_PLANS.forEach((p, i) => { if (!have.has(`plan:${p.id}`)) add.push({ type: 'plan', id: p.id, status: 'plan', profile: fresh, doc: freshPlanDoc(p, i, now), origin: originOf(p) }); });
   const next = [...oldRows, ...freshHave, ...add];
   const after = countsOf(next);
 
@@ -212,12 +222,73 @@ export async function legacyAdapter() {
   };
 }
 
+/**
+ * The one table (build-item@1). `items` = framework/cli/build-items.mjs. A row with a build part is a build here, a row
+ * with a plan part is a plan, a sent plan (both parts on one row) is both.
+ */
+export function tableAdapter(items) {
+  const rowsOf = (profile) => {
+    const out = [];
+    for (const i of items.snapshot({ profile }).items) {
+      const r = i.data; if (!r || !['plan', 'build'].includes(r.kind)) continue;
+      if (r.build) out.push({ type: 'build', id: r.build.id, status: str(r.build.status), profile, doc: r.build });
+      if (r.plan?.item) out.push({ type: 'plan', id: r.plan.item.id, status: 'plan', profile, doc: r.plan.item, ...(r.origin ? { origin: r.origin } : {}) });
+    }
+    return out;
+  };
+  const read = async () => {
+    const reg = items.listProfiles({ counts: false });
+    return { rows: reg.profiles.flatMap((p) => rowsOf(p.id)), profiles: reg.profiles, active: reg.active };
+  };
+  const must = (results) => { const bad = results.filter((r) => !r.ok); if (bad.length) throw new Error(`${bad.length} row(s) not written, first: ${bad[0].key}: ${bad[0].message}`); };
+  return {
+    name: `the one table (build-item@1, mode ${items.mode()})`, writable: items.tableOn(), read,
+    async apply(plan) {
+      const old = OLD_PROFILE; const fresh = FRESH_PROFILE;
+      // 1. everything that exists → `old`: the profile that holds it is renamed (its rows re-keyed), then counted
+      const from = [...new Set(plan.tag.map((r) => r.profile))];
+      if (from.length > 1) throw new Error(`rows sit in ${from.length} profiles (${from.join(', ')}): merge them into one before the reset`);
+      if (from.length) {
+        if (rowsOf(old).length) throw new Error(`profile ${old} holds rows already and ${from[0]} does too: nothing moved`);
+        const want = countsOf(plan.tag);
+        items.renameProfile(from[0], old, { by: BY });
+        const got = countsOf(rowsOf(old)); const left = rowsOf(from[0]).length;
+        if (got.plans !== want.plans || got.builds !== want.builds || left) throw new Error(`profile ${old} holds ${got.plans} plans and ${got.builds} builds after the move, expected ${want.plans} and ${want.builds} (${left} left behind in ${from[0]}): the active profile was not switched`);
+      }
+      // 2. `fresh`, with the store's own fields (rules, the build number counter) carried over
+      if (!items.listProfiles({ counts: false }).profiles.some((p) => p.id === fresh)) items.createProfile({ id: fresh, name: 'Fresh', description: plan.profiles.find((p) => p.id === fresh)?.description ?? '', by: BY });
+      const have = items.snapshot({ profile: fresh }).items;
+      const ops = [];
+      if (!have.some((i) => i.data?.kind === 'head')) { const head = items.snapshot({ profile: old, only: '_head' }).items[0]?.data?.head; if (head) ops.push({ op: 'put', key: items.headKey(fresh), data: items.headRow(fresh, head), create: true }); }
+      // 3. the landed builds, each on a row of its own, after the ones already there
+      let pos = Math.max(0, ...have.map((i) => Number(i.data?.pos) || 0));
+      for (const r of plan.add.filter((x) => x.type === 'build')) { pos += items.POS_GAP; ops.push({ op: 'put', key: items.rowKey(fresh, 'build', r.id), data: items.composeRow({ profile: fresh, build: r.doc, pos }), create: true }); }
+      // 4. the four plans, and the tree row that lists them
+      const plans = plan.add.filter((x) => x.type === 'plan');
+      for (const r of plans) ops.push({ op: 'put', key: items.rowKey(fresh, 'plan', r.id), data: { ...items.composeRow({ profile: fresh, plan: { item: r.doc, nodes: [] } }), origin: r.origin }, create: true });
+      if (plans.length) {
+        const tree = have.find((i) => i.data?.kind === 'tree');
+        const order = [...(tree?.data.order ?? []), ...plans.map((r) => r.id)];
+        ops.push({ op: 'put', key: items.treeKey(fresh), data: items.treeRow(fresh, { head: tree?.data.tree ?? { $axf: 'plan-tree@1', rev: 1, trash: [] }, order, loose: tree?.data.loose ?? [] }), ...(tree ? { ifMatch: tree.etag } : { create: true }) });
+      }
+      must(items.write(ops, { stop: false }));
+      // 5. the switch
+      items.switchProfile(fresh, { by: BY });
+    },
+  };
+}
+
+/** The live table when it is in use (shadow, cutover), else the stores it replaces, read-only. */
 async function openAdapter(o) {
   const file = o.file || process.env.AXF_ONE_STORE_FILE;
   if (file) return fileAdapter(resolve(file));
   if (o.source === 'legacy') return legacyAdapter();
-  const { oneStoreAdapter } = await import('./store-profile-reset-table.mjs');
-  return oneStoreAdapter();
+  let items = null;
+  try { items = await import('./build-items.mjs'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+  if (o.source === 'table' && !items) throw new Error('framework/cli/build-items.mjs (the one table) is not in this checkout');
+  if (items && (o.source === 'table' || items.mode() !== 'local')) return tableAdapter(items);
+  const legacy = await legacyAdapter();
+  return { ...legacy, name: `${legacy.name}; the one table is not in use here` };
 }
 
 // ── CLI ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

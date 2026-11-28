@@ -69,7 +69,8 @@ await t('the committed pre-migration export: at least the 181 plans, every build
   assert.equal(Object.entries(m.builds.status).filter(([k]) => k.startsWith('deleted:')).reduce((a, [, v]) => a + v, 0), m.builds.deleted);
   assert.equal(m.landedIds.length, m.builds.landed);
   assert.ok(m.builds.landed <= (m.builds.status.landed ?? 0) + (m.builds.status.complete ?? 0));
-  assert.match(m.plans.idsSha256, /^[0-9a-f]{64}$/); assert.match(m.builds.idsSha256, /^[0-9a-f]{64}$/);
+  assert.equal(m.plans.ids.length, m.plans.count); assert.equal(new Set(m.builds.ids).size, m.builds.count);
+  assert.equal(R.manifestOf([...m.plans.ids.map((id) => ({ type: 'plan', id })), ...m.builds.ids.map((id) => ({ type: 'build', id, status: '' }))]).builds.idsSha256, m.builds.idsSha256);
 });
 
 // ------------------------------------------------------------------ landed means merged
@@ -87,7 +88,7 @@ await t('a landed build: landed / complete, not deleted, with a PR and a merge t
 await t('status moves along one lifecycle, and the four plans start at its first status', () => {
   assert.deepEqual(R.LIFECYCLE, ['plan', 'pending', 'queued', 'building', 'built', 'landed']);
   const p = R.planReset(rows, { now: at });
-  for (const r of p.add.filter((x) => x.type === 'plan')) { assert.equal(r.status, R.LIFECYCLE[0]); assert.equal(r.doc.status, 'plan'); assert.equal(r.doc.kind, 'plan'); }
+  for (const r of p.add.filter((x) => x.type === 'plan')) { assert.equal(r.status, R.LIFECYCLE[0]); assert.equal(r.doc.status, 'draft'); assert.equal(r.doc.kind, 'plan'); }
 });
 
 await t('everything that exists goes to `old`, count unchanged per type and status', () => {
@@ -122,13 +123,15 @@ await t("each of the four plans carries Brett's words in origin.said, marked ver
   assert.equal(p.add.length, 4);
   for (const r of p.add) {
     const src = R.FRESH_PLANS.find((x) => x.id === r.id);
-    assert.equal(r.doc.origin.said, src.said); assert.ok(r.doc.origin.said.length > 40); assert.equal(r.doc.origin.verbatim, true);
-    assert.match(r.doc.origin.at, /^2026-11-2\dT/); assert.match(r.id, /^[a-z0-9][a-z0-9-]{0,39}$/);
+    assert.equal(r.origin.said, src.said); assert.ok(r.origin.said.length > 40); assert.equal(r.origin.verbatim, true);
+    assert.ok(r.doc.body.startsWith(`## Brett said (verbatim)\n> ${src.said}\n`), 'the words open the body too');
+    assert.equal(r.doc.origin, undefined, 'a plan-tree item carries only the fields Plan Studio keeps');
+    assert.match(r.origin.at, /^2026-11-2\dT/); assert.match(r.id, /^[a-z0-9][a-z0-9-]{0,39}$/);
   }
-  assert.match(p.add[0].doc.origin.said, /^The status change is only supposed to exist in the build store\./);
-  assert.match(p.add[1].doc.origin.said, /Switch it over, not run both\.$/);
-  assert.match(p.add[2].doc.origin.said, /I want to do that first\./);
-  assert.match(p.add[3].doc.origin.said, /continue with delete/);
+  assert.match(p.add[0].origin.said, /^The status change is only supposed to exist in the build store\./);
+  assert.match(p.add[1].origin.said, /Switch it over, not run both\.$/);
+  assert.match(p.add[2].origin.said, /I want to do that first\./);
+  assert.match(p.add[3].origin.said, /continue with delete/);
 });
 
 await t('running it again changes nothing; a build that lands in `old` later is not smuggled into a second copy', () => {
@@ -213,6 +216,169 @@ await t('CLI: export writes the count manifest', () => {
   assert.equal(m.plans.count, 3); assert.equal(m.builds.count, 12); assert.equal(m.builds.idsSha256, R.manifestOf(rows).builds.idsSha256);
 });
 
-// @@SURFACES@@
+// ------------------------------------------------------------------ the one table itself (build-item@1)
+// framework/cli/build-items.mjs is the table; its data-store calls go to a helper process, which this check replaces
+// with one that keeps the records in a file (AXF_BUILD_ITEMS_CALL), so the real row code runs with no server.
+const { existsSync } = await import('node:fs');
+if (!existsSync(join(ROOT, 'framework/cli/build-items.mjs'))) {
+  console.log('  (framework/cli/build-items.mjs is not in this checkout: the table checks run once it is)');
+} else {
+  const db = join(dir, 'table.json');
+  const helper = join(dir, 'fake-call.mjs');
+  writeFileSync(helper, `
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+const db = ${JSON.stringify(db)};
+let text = ''; for await (const c of process.stdin) text += c;
+const req = JSON.parse(text);
+const recs = existsSync(db) ? JSON.parse(readFileSync(db, 'utf8')) : {};
+const tag = (d) => createHash('sha256').update(JSON.stringify(d)).digest('hex').slice(0, 16);
+const item = (key) => (key in recs ? { key, etag: tag(recs[key]), data: recs[key] } : null);
+let result;
+if (req.op === 'snapshot') result = { items: Object.keys(recs).filter((k) => k.startsWith(req.ns + '/' + req.prefix)).sort().map(item) };
+else if (req.op === 'get') result = { items: (req.keys ?? []).map(item) };
+else {
+  const results = [];
+  for (const o of req.ops ?? []) {
+    const cur = item(o.key); let r;
+    if (o.ifMatch && (!cur || cur.etag !== o.ifMatch)) r = { key: o.key, ok: false, code: cur ? 'conflict' : 'not_found', message: 'changed since it was read' };
+    else if (o.create && cur) r = { key: o.key, ok: false, code: 'exists', message: 'exists already' };
+    else if (o.op === 'delete') { delete recs[o.key]; r = { key: o.key, ok: true, etag: '' }; }
+    else { recs[o.key] = o.data; r = { key: o.key, ok: true, etag: tag(o.data) }; }
+    results.push(r); if (!r.ok && req.stop !== false) break;
+  }
+  writeFileSync(db, JSON.stringify(recs));
+  result = { results };
+}
+process.stdout.write(JSON.stringify({ ok: true, result }) + '\\n');
+`);
+  const tableEnv = { AXF_BUILD_ITEMS_CALL: helper, AXF_BUILD_ITEMS_MODE: 'cutover', AXF_BUILD_ITEMS_CACHE: join(dir, 'cache'), AXF_ONE_STORE_FILE: '', AXF_BUILD_STORE_PROFILE: '', AXF_BUILDS_LIVE: '0' };
+  Object.assign(process.env, tableEnv);
+  const items = await import('../cli/build-items.mjs');
+  const P = await import('../core/build-pipeline.mjs');
+  const table = () => JSON.parse(readFileSync(db, 'utf8'));
+  const cli = (...args) => { const r = spawnSync(process.execPath, [CLI, '--source', 'table', '--json', ...args], { encoding: 'utf8', env: { ...process.env, ...tableEnv } }); let j = null; try { j = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { /* not JSON */ } return { code: r.status, j, out: r.stdout + r.stderr }; };
+  // the stores before the one table, without the build a session is on
+  const store0 = { ...legacyStore, builds: legacyStore.builds.filter((b) => b.id !== 'building-e') };
+  const first = items.DEFAULT_PROFILE;
+
+  await t('table: the migration copy holds every plan and build, field by field (no drift), under one profile', () => {
+    items.syncRows(first, { store: store0, tree: legacyTree });
+    const v = items.verify(first, { store: store0, tree: legacyTree });
+    assert.deepEqual(v.drift, []); assert.equal(v.ok, true);
+    assert.deepEqual(v.counts.table, { plans: 3, builds: store0.builds.length }); assert.deepEqual(v.counts.source, v.counts.table);
+    const back = items.exportProfile(first);
+    assert.deepEqual(back.store.builds, store0.builds); assert.deepEqual(back.tree.items, legacyTree.items);
+    assert.equal(items.listProfiles({ counts: false }).active, first);
+  });
+
+  await t('table: a row moves along by status (plan → pending → queued → building → built → landed), never backwards', () => {
+    assert.deepEqual([...P.STORE_FLOW], R.LIFECYCLE);
+    assert.equal(P.storeStatusOf(null), 'plan');
+    const seen = ['pending', 'queued', 'building', 'built', 'landed'].map((s) => P.storeStatusOf({ status: s }));
+    assert.deepEqual(seen, ['pending', 'queued', 'building', 'built', 'landed']);
+    assert.equal(P.storeStatusOf({ status: 'complete' }), 'landed');
+    for (let i = 1; i < R.LIFECYCLE.length; i += 1) { assert.equal(P.storeMoveOk(R.LIFECYCLE[i - 1], R.LIFECYCLE[i]), true); assert.equal(P.storeMoveOk(R.LIFECYCLE[i], R.LIFECYCLE[i - 1]), false); }
+    // a plan that is sent becomes the build on its own row: one row, a status move, not a copy
+    const rowsNow = () => Object.values(table()).filter((r) => r.kind === 'plan' || r.kind === 'build');
+    assert.equal(rowsNow().find((r) => r.id === 'plan-2').status, 'plan');
+    const n0 = rowsNow().length;
+    const send = (b, was) => { const { store, state } = items.readStore({ profile: first }); items.writeBuilds(state, { ...store, rev: store.rev + 1, builds: [...store.builds.filter((x) => x.id !== b.id), b] }, [{ id: b.id, before: was, after: b }]); };
+    const sentAs = build('sent-j', 'pending', { planRef: 'plan-2' });
+    send(sentAs, null);
+    const one = () => rowsNow().filter((r) => r.plan?.item.id === 'plan-2' || r.build?.id === 'sent-j');
+    assert.equal(rowsNow().length, n0, 'no second row'); assert.equal(one().length, 1); assert.equal(one()[0].status, 'pending'); assert.equal(one()[0].plan.item.id, 'plan-2');
+    const landedAs = { ...sentAs, status: 'landed', ...merged };
+    send(landedAs, sentAs);
+    assert.equal(one().length, 1); assert.equal(one()[0].status, 'landed'); assert.deepEqual(one()[0].build, landedAs);
+    // the row status follows the record on the next write
+    const { store, state } = items.readStore({ profile: first });
+    const before = store.builds.find((b) => b.id === 'queued-d'); const after = { ...before, status: 'building' };
+    items.writeBuilds(state, { ...store, rev: store.rev + 1, builds: store.builds.map((b) => (b.id === after.id ? after : b)) }, [{ id: after.id, before, after }]);
+    assert.equal(Object.values(table()).find((r) => r.buildId === 'queued-d').status, 'building');
+    items.writeBuilds(items.readStore({ profile: first }).state, { ...store, rev: store.rev + 2 }, [{ id: before.id, before: after, after: before }]);
+    assert.equal(Object.values(table()).find((r) => r.buildId === 'queued-d').status, 'queued');
+  });
+
+  let dry; let was0;
+  await t('table: the reset as a dry run counts the live rows and writes nothing', () => {
+    const was = readFileSync(db, 'utf8'); was0 = items.exportProfile(first);
+    dry = cli();
+    assert.equal(dry.code, 0, dry.out); assert.equal(dry.j.applied, false); assert.deepEqual(dry.j.problems, []);
+    assert.equal(dry.j.before.profiles[first].plans, 3); assert.equal(dry.j.before.profiles[first].builds, store0.builds.length + 1);
+    assert.deepEqual(dry.j.landed.sort(), ['complete-b', 'landed-a', 'sent-j']);
+    assert.equal(readFileSync(db, 'utf8'), was);
+  });
+
+  await t('table: --apply moves every row to `old` (count unchanged), fills `fresh`, switches, and reads back what it planned', () => {
+    const r = cli('--apply');
+    assert.equal(r.code, 0, r.out); assert.equal(r.j.applied, true);
+    assert.deepEqual(r.j.after, dry.j.after);
+    assert.deepEqual(r.j.after.profiles.old, dry.j.before.profiles[first]);
+    const reg = items.listProfiles();
+    assert.equal(reg.active, 'fresh'); assert.deepEqual(reg.profiles.map((p) => p.id).sort(), ['fresh', 'old']);
+    // nothing lost on the way: `old` still rebuilds both stores exactly
+    const now = items.exportProfile('old');
+    assert.deepEqual(now.store, was0.store); assert.deepEqual(now.tree, was0.tree); assert.deepEqual(now.counts, was0.counts);
+    assert.deepEqual(items.verify('old', { store: was0.store, tree: was0.tree }).drift, []);
+    assert.equal(Object.keys(table()).some((k) => k.includes(`/items/${first}/`)), false, 'no row left under the first profile');
+  });
+
+  await t('table: `fresh` holds only the landed builds and the four plans, each with what Brett said', () => {
+    const rows1 = Object.values(table()).filter((r) => r.profile === 'fresh' && (r.kind === 'plan' || r.kind === 'build'));
+    const builds = rows1.filter((r) => r.build);
+    assert.deepEqual(builds.map((r) => r.build.id).sort(), ['complete-b', 'landed-a', 'sent-j']);
+    assert.equal(builds.every((r) => r.status === 'landed' && !r.plan), true, 'a landed build is a build row, with no plan part');
+    assert.deepEqual(builds.find((r) => r.id === 'landed-a').build, legacyStore.builds[0]);
+    const plans = rows1.filter((r) => r.plan);
+    assert.deepEqual(plans.map((r) => r.title).sort(), R.FRESH_PLANS.map((p) => p.title).sort());
+    for (const r of plans) { const src = R.FRESH_PLANS.find((p) => p.id === r.id); assert.equal(r.status, 'plan'); assert.equal(r.kind, 'plan'); assert.equal(r.origin.said, src.said); assert.equal(r.origin.verbatim, true); assert.ok(r.plan.item.body.includes(src.said)); }
+    assert.equal(rows1.length, 7);
+    // what the readers get from the active profile now: Plan Studio the four plans, the orchestrator the landed builds
+    const tree = items.readTree().tree; const store = items.readStore().store;
+    assert.deepEqual(tree.items.map((i) => i.title), R.FRESH_PLANS.map((p) => p.title));
+    assert.deepEqual(store.builds.map((b) => b.id).sort(), ['complete-b', 'landed-a', 'sent-j']);
+    assert.equal(store.$axf, legacyStore.$axf, "the store's own fields came along");
+    assert.equal(items.readStore({ profile: 'old' }).store.builds.length, store0.builds.length + 1);
+  });
+
+  await t('table: a second --apply changes nothing', () => {
+    const was = table();
+    const r = cli('--apply');
+    assert.equal(r.code, 0, r.out); assert.equal(r.j.tagged, 0); assert.equal(r.j.copied, 0); assert.equal(r.j.plansAdded, 0);
+    const now = table(); delete was[items.ACTIVE_KEY]; delete now[items.ACTIVE_KEY];
+    assert.deepEqual(now, was);
+  });
+
+  await t('table: switching the profile switches what every reader sees, and back', () => {
+    assert.equal(items.switchProfile('old', { by: 'check' }).changed, true);
+    assert.equal(items.readStore().store.builds.length, store0.builds.length + 1); assert.equal(items.readTree().tree.items.length, legacyTree.items.length);
+    assert.equal(cli('counts').j.active, 'old');
+    assert.equal(items.switchProfile('Fresh', { by: 'check' }).active, 'fresh', 'by name too');
+    assert.equal(items.readStore().store.builds.length, 3);
+    assert.throws(() => items.switchProfile('nope'), /no build store profile/);
+    // one process may read another profile without changing the saved pick
+    assert.equal(items.activeProfile({ AXF_BUILD_STORE_PROFILE: 'old' }), 'old'); assert.equal(items.activeProfile({}), 'fresh');
+  });
+
+  // @@SWITCH-SURFACES@@
+}
+
+if (live) {
+  // the live stores against the export taken before the migration: every plan and every build of that day is still
+  // there, in whichever profile holds it now (`old` after the reset)
+  const m = JSON.parse(readFileSync(join(ROOT, '_claude/builds/one-store-pre-migration.json'), 'utf8'));
+  const r = spawnSync(process.execPath, [CLI, 'export', '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  await t('live: no plan and no build of the pre-migration export is missing', () => {
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const now = JSON.parse(r.stdout.trim().split('\n').pop());
+    const lostPlans = m.plans.ids.filter((id) => !now.plans.ids.includes(id)); const lostBuilds = m.builds.ids.filter((id) => !now.builds.ids.includes(id));
+    console.log(`  live (${now.source}): ${new Set(now.plans.ids).size} plans, ${new Set(now.builds.ids).size} builds · export of ${m.at}: ${m.plans.count} plans, ${m.builds.count} builds`);
+    assert.deepEqual(lostBuilds, [], `${lostBuilds.length} build(s) lost`);
+    // a plan can leave the tree for good reasons (Brett deletes it); it must then be in the tree's trash, which this check cannot see: report it
+    if (lostPlans.length) console.log(`  plans no longer in the tree (deleted since): ${lostPlans.join(', ')}`);
+    assert.ok(new Set(now.plans.ids).size >= 181, 'at least the 181 plans');
+  });
+}
 
 console.log(`✓ one-store@1: ${n} checks`);
