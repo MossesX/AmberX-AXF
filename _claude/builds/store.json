@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10501,
- "updatedAt": "2026-11-28T18:03:10.418Z",
+ "rev": 10502,
+ "updatedAt": "2026-11-28T18:03:34.923Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -406173,7 +406173,7 @@
    "branch": "claude/one-store-plans-builds-one-table-build--s1",
    "pr": "#950",
    "createdAt": "2026-11-28T12:36:04.530Z",
-   "updatedAt": "2026-11-28T18:02:23.610Z",
+   "updatedAt": "2026-11-28T18:03:01.408Z",
    "builtAt": "",
    "notes": [
     {
@@ -406238,8 +406238,11 @@
     },
     {
      "text": "Watchdog: step s1 failed at building, attempt 1: tmux session axf-one-store-plans-builds-one-table-build--s1--lenny is gone while the step was building.",
-     "at": "2026-11-28T18:02:23.610Z",
-     "by": "watchdog"
+     "at": "2026-11-28T18:02:23.610Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-28T18:03:01.408Z"
     }
    ],
    "approvals": [],
@@ -406350,13 +406353,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 8,
+     "rev": 10,
      "createdAt": "2026-11-28T13:31:41.924Z",
-     "updatedAt": "2026-11-28T18:02:40.053Z",
-     "statusAt": "2026-11-28T18:02:23.610Z",
+     "updatedAt": "2026-11-28T18:03:31.330Z",
+     "statusAt": "2026-11-28T18:03:01.408Z",
      "statusBy": "watchdog",
-     "attempt": 1,
-     "failedFrom": "building",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -406399,10 +406401,17 @@
        "by": "watchdog",
        "attempt": 1,
        "why": "tmux session axf-one-store-plans-builds-one-table-build--s1--lenny is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T18:03:01.408Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at building, attempt 2"
       }
      ],
-     "status": "failed",
-     "account": "mossesx-max-",
+     "status": "ready",
+     "account": "hulu0241",
      "worktree": "/root/axf-builds/one-store-plans-builds-one-table-build--s1",
      "branch": "claude/one-store-plans-builds-one-table-build--s1",
      "tmux": "axf-one-store-plans-builds-one-table-build--s1--lenny",
@@ -406536,7 +406545,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 47,
+   "rev": 51,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -407870,14 +407879,14 @@
    "title": "CI skip gate: when a build may land without CI",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.",
-   "status": "pulling-main",
+   "status": "ready",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T18:02:50.547Z",
+   "updatedAt": "2026-11-28T18:03:23.388Z",
    "builtAt": "",
    "notes": [
     {
@@ -407903,6 +407912,11 @@
     {
      "text": "Watchdog: build stuck at split (67 min past budget): re-ran the transition (1), the tick exited 1.",
      "at": "2026-11-28T17:54:02.162Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"ci failures\"); s2 Fable (Contracts: it touches framework/core/main-hold.mjs); s3 Fable (Contracts: it touches framework/schemas/data-store-paths.json); s4 Fable (Contracts: it touches framework/core/gate-rules.mjs); s5 Fable (CI failures: it says \"main is red\"); s6 Fable (CI failures: it says \"ci is red\"); s7 Fable (CI failures: it says \"main is red\"); s8 Fable (Merge clashes: it says \"merge conflict\"); s9 Fable (CI failures: it says \"main is red\"); s10 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s11 Fable (Contracts: it says \"specs\"); s12 Fable (Contracts: it touches framework/spec/check-ci-skip-flow.mjs); s13 Fable (Splitter's suggestion: marked Fable when it was split).",
+     "at": "2026-11-28T18:03:23.388Z",
+     "by": "triage-gate"
     }
    ],
    "approvals": [],
@@ -407939,20 +407953,21 @@
       "model": "Fable",
       "rule": "ci-fix",
       "why": "CI failures: it says \"ci failures\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Fable",
       "suggestedBy": "splitter",
       "facts": {
        "files": 4,
        "areas": 2,
        "minutes": 15,
+       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:56:08.714Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:56:08.620Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408010,20 +408025,21 @@
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/core/main-hold.mjs",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Fable",
       "suggestedBy": "splitter",
       "facts": {
        "files": 4,
        "areas": 2,
        "minutes": 15,
+       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:56:41.831Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:56:41.752Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408081,20 +408097,21 @@
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/schemas/data-store-paths.json",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 4,
        "areas": 3,
        "minutes": 12,
+       "dependents": 14,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:57:26.115Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:57:26.025Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408152,20 +408169,21 @@
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/core/gate-rules.mjs",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Fable",
       "suggestedBy": "splitter",
       "facts": {
        "files": 4,
        "areas": 2,
        "minutes": 15,
+       "dependents": 9,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:57:56.654Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:57:56.577Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408221,20 +408239,21 @@
       "model": "Fable",
       "rule": "ci-fix",
       "why": "CI failures: it says \"main is red\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 2,
        "areas": 2,
        "minutes": 15,
+       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:58:25.323Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:58:25.229Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408291,20 +408310,21 @@
       "model": "Fable",
       "rule": "ci-fix",
       "why": "CI failures: it says \"ci is red\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 3,
        "areas": 1,
        "minutes": 15,
+       "dependents": 28,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:58:53.814Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:58:53.738Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408360,20 +408380,21 @@
       "model": "Fable",
       "rule": "ci-fix",
       "why": "CI failures: it says \"main is red\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 2,
        "areas": 1,
        "minutes": 12,
+       "dependents": 57,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:59:17.753Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:59:17.679Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408430,20 +408451,21 @@
       "model": "Fable",
       "rule": "merge-clash",
       "why": "Merge clashes: it says \"merge conflict\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 3,
        "areas": 3,
        "minutes": 14,
+       "dependents": 61,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T17:59:43.962Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T17:59:43.879Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408500,20 +408522,21 @@
       "model": "Fable",
       "rule": "ci-fix",
       "why": "CI failures: it says \"main is red\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 3,
        "areas": 1,
        "minutes": 15,
+       "dependents": 14,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T18:00:25.642Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T18:00:25.551Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408570,20 +408593,21 @@
       "model": "Opus",
       "rule": "designer",
       "why": "Splitter's suggestion: the splitting stage judged it Opus work",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 3,
        "areas": 1,
        "minutes": 15,
+       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T18:00:58.930Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T18:00:58.854Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408642,8 +408666,8 @@
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it says \"specs\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
@@ -408653,9 +408677,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T18:01:46.994Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T18:01:46.919Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408712,20 +408736,21 @@
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/check-ci-skip-flow.mjs",
-      "lane": "orchestrator",
-      "at": "2026-11-28T16:36:29.696Z",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 3,
        "areas": 3,
        "minutes": 15,
+       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 3,
+     "rev": 4,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T18:02:15.215Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T18:02:15.134Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408774,9 +408799,23 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 3,
+     "triage": {
+      "model": "Fable",
+      "rule": "designer",
+      "why": "Splitter's suggestion: marked Fable when it was split",
+      "lane": "emergency",
+      "at": "2026-11-28T18:03:16.030Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 30,
+       "priorFailures": 0
+      }
+     },
+     "rev": 4,
      "createdAt": "2026-11-28T17:54:27.980Z",
-     "updatedAt": "2026-11-28T18:02:50.627Z",
+     "updatedAt": "2026-11-28T18:03:23.484Z",
      "statusAt": "2026-11-28T18:02:50.547Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -408816,7 +408855,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 37,
+   "rev": 39,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -408827,7 +408866,7 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T17:55:25.205Z",
+   "statusAt": "2026-11-28T18:03:23.388Z",
    "statusBy": "orchestrator",
    "attempt": 1,
    "statusLog": [
@@ -408858,6 +408897,20 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "emergency build: skips the line"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-28T18:03:05.439Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-28T18:03:23.388Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "models assigned by the triage gate"
     }
    ]
   },
@@ -408873,7 +408926,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T18:02:58.592Z",
+   "updatedAt": "2026-11-28T18:03:17.576Z",
    "builtAt": "",
    "notes": [
     {
@@ -408891,6 +408944,14 @@
     {
      "text": "Brett (voice, Nov 28): progress bar on EACH step too (plus section and whole project). Everything on the screen updates constantly in real time (push/stream, no manual refresh, no polling lag): bars, clocks, checklist, activity rows, terminal, costs.",
      "at": "2026-11-28T18:02:58.592Z"
+    },
+    {
+     "text": "Brett (voice, Nov 28): real time must NOT burn up or overload the server. One lightweight push stream (SSE/websocket) sending only changes (deltas), batched/throttled to a few updates per second; clocks and bars tick client-side between updates; terminal output tailed incrementally, never re-sent whole; no polling loops, no big file re-reads; log files rotated/capped so disk can't fill.",
+     "at": "2026-11-28T18:03:07.204Z"
+    },
+    {
+     "text": "Brett (voice, Nov 28): health gauges + self-healing, no approval. UI shows live gauges: VPS load (CPU, memory) and disk space. The runner watches them: on overload it slows itself down (fewer parallel sessions, pause heavy steps) and fixes the cause (kill runaway or stale processes, ghost sessions); on low disk it frees space by itself (stale build worktrees, node_modules, caches, old logs, Docker leftovers, Postgres vacuum) without asking, keeping a log of what it removed. Never asks Brett, never waits.",
+     "at": "2026-11-28T18:03:17.576Z"
     }
    ],
    "approvals": [],
@@ -408909,7 +408970,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 4,
+   "rev": 6,
    "deleted": false,
    "deletedAt": "",
    "pending": null,

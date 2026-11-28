@@ -845,11 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `stop-auto-lander-committing-tracking` → landing, note (all) · builds-live
-- 2026-11-27 19:20 UTC · `amberx-voice-center` → landed, note (all) · watchdog
-- 2026-11-27 19:20 UTC · `x.kernel` → fixing, note (all) · watchdog
-- 2026-11-27 19:21 UTC · `orch-pending-sync` note (all) · watchdog
-- 2026-11-27 19:21 UTC · `agent-voice` note (all) · watchdog
 - 2026-11-27 19:21 UTC · `veto-everywhere` note (all) · watchdog
 - 2026-11-27 19:23 UTC · `amberx-voice-center` → complete, note (all) · verify
 - 2026-11-27 19:31 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
@@ -1245,6 +1240,11 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 18:00 UTC · `pipeline-autofixer` note (all) · Brett
 - 2026-11-28 18:02 UTC · `pipeline-autofixer` note (all) · claude
 - 2026-11-28 18:02 UTC · `one-store-plans-builds-one-table-build` s1 undone, note (all) · watchdog
+- 2026-11-28 18:03 UTC · `ci-skip-gate` → assigning-models (all) · orchestrator
+- 2026-11-28 18:03 UTC · `pipeline-autofixer` note (all) · claude
+- 2026-11-28 18:03 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
+- 2026-11-28 18:03 UTC · `pipeline-autofixer` note (all) · claude
+- 2026-11-28 18:03 UTC · `ci-skip-gate` → ready, note (all) · orchestrator
 
 ## Token passes (log)
 
