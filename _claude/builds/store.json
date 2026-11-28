@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10533,
- "updatedAt": "2026-11-28T21:22:25.911Z",
+ "rev": 10534,
+ "updatedAt": "2026-11-28T21:22:46.895Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -411807,7 +411807,7 @@
    "branch": "claude/pipeline-autofixer--s1",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T21:22:16.674Z",
+   "updatedAt": "2026-11-28T21:22:23.714Z",
    "builtAt": "",
    "notes": [
     {
@@ -412957,6 +412957,10 @@
     {
      "text": "Headless run axf-pipeline-autofixer--s4--paulie: brief only · start 10.9K tokens ($0.03) · cost $1.96 · 24 turns · 6 tools, MCP none",
      "at": "2026-11-28T21:22:16.674Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 2 runs, $3.28",
+     "at": "2026-11-28T21:22:23.714Z"
     }
    ],
    "approvals": [
@@ -416136,7 +416140,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 721,
+   "rev": 722,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -416248,7 +416252,7 @@
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T21:22:09.680Z",
+   "updatedAt": "2026-11-28T21:22:32.685Z",
    "builtAt": "",
    "notes": [
     {
@@ -416728,10 +416732,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 13,
+     "rev": 14,
      "createdAt": "2026-11-28T20:43:28.220Z",
-     "updatedAt": "2026-11-28T21:21:49.937Z",
-     "statusAt": "2026-11-28T21:21:49.844Z",
+     "updatedAt": "2026-11-28T21:22:32.790Z",
+     "statusAt": "2026-11-28T21:22:32.685Z",
      "statusBy": "orchestrator",
      "attempt": 3,
      "statusLog": [
@@ -416804,12 +416808,20 @@
        "by": "orchestrator",
        "attempt": 3,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T21:22:32.685Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-fix-step-exit-lock-jam--s3--earl on mossesx-max-"
       }
      ],
-     "status": "sending",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/fix-step-exit-lock-jam--s3",
-     "branch": "claude/fix-step-exit-lock-jam--s3"
+     "branch": "claude/fix-step-exit-lock-jam--s3",
+     "tmux": "axf-fix-step-exit-lock-jam--s3--earl"
     },
     {
      "id": "s4",
@@ -416960,7 +416972,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 85,
+   "rev": 86,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
