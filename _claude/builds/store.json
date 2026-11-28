@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10492,
- "updatedAt": "2026-11-28T14:11:57.805Z",
+ "rev": 10493,
+ "updatedAt": "2026-11-28T14:12:23.107Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -52626,7 +52626,7 @@
    "title": "Fable rebuild: agent swarm (steps Opus built that were pinned to Fable)",
    "category": "Breakroom",
    "detail": "Fable suggested, Opus chosen rule: s1-s3, s11, s12, s15 of agent-swarm were pinned to Fable and built on Opus (branch claude/agent-swarm). The Fable build starts by reading and then replacing the Opus version.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -52634,7 +52634,7 @@
    "pr": "#247",
    "mergedAt": "2026-11-03T12:10:18Z",
    "createdAt": "2026-10-31T05:27:48.056Z",
-   "updatedAt": "2026-11-27T20:00:33.666Z",
+   "updatedAt": "2026-11-28T14:12:10.234Z",
    "builtAt": "2026-11-03T12:01:23.473Z",
    "notes": [
     {
@@ -52664,6 +52664,10 @@
     {
      "text": "Watchdog: PR #247 merged 2026-11-03 12:10 and the build never heard: the merge is recorded, CI on e1ced4d7c4 is next.",
      "at": "2026-11-27T20:00:33.666Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on e1ced4d7c4: landed.",
+     "at": "2026-11-28T14:12:10.234Z"
     }
    ],
    "approvals": [
@@ -52691,9 +52695,9 @@
     "pr": 247,
     "sha": "e1ced4d7c49ebd93c8211aff7ce5d03fec53bda4",
     "mergedAt": "2026-11-03T12:10:18Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-28T14:12:10.234Z",
+    "ciRun": "commit@e1ced4d7c49ebd93c8211aff7ce5d03fec53bda4",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -52873,11 +52877,11 @@
     "all"
    ],
    "order": {
-    "all": 299
+    "all": 293
    },
    "kind": "build",
    "planRef": "",
-   "rev": 53,
+   "rev": 56,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -56435,7 +56439,7 @@
    "title": "Walkthrough: random design package for stack chapters 5-10 (recording-only look)",
    "category": "Plugin",
    "detail": "Brett Nov 2 2026 14:36 ET: for the 90-minute walkthrough, change the design pack to a random one for chapters 5-10 (cli, console, plugins, builds, guardrails, agents). Chosen: recording-only look; the recorder rewrites only its own browser copy of the hub appearance document, the shared look on axHub never changes.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -56443,7 +56447,7 @@
    "pr": "#240",
    "mergedAt": "2026-11-02T19:54:16Z",
    "createdAt": "2026-11-02T19:41:22.804Z",
-   "updatedAt": "2026-11-28T13:31:48.203Z",
+   "updatedAt": "2026-11-28T14:11:57.646Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -56469,6 +56473,10 @@
     {
      "text": "Watchdog: PR #240 merged 2026-11-02 19:54 and the build never heard: the merge is recorded, CI on 4c8c0d524d is next.",
      "at": "2026-11-28T13:31:48.203Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on 4c8c0d524d: landed.",
+     "at": "2026-11-28T14:11:57.646Z"
     }
    ],
    "approvals": [],
@@ -56489,9 +56497,9 @@
     "pr": 240,
     "sha": "4c8c0d524d3f437c25a20463d5aefd32e4312987",
     "mergedAt": "2026-11-02T19:54:16Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-28T14:11:57.646Z",
+    "ciRun": "commit@4c8c0d524d3f437c25a20463d5aefd32e4312987",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -56556,7 +56564,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 46,
+   "rev": 47,
    "deleted": false,
    "deletedAt": "",
    "pending": {
