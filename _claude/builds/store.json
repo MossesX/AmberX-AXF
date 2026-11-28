@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10516,
- "updatedAt": "2026-11-28T19:40:50.778Z",
+ "rev": 10517,
+ "updatedAt": "2026-11-28T19:41:15.895Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408101,7 +408101,7 @@
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T19:40:41.443Z",
+   "updatedAt": "2026-11-28T19:40:49.565Z",
    "builtAt": "",
    "notes": [
     {
@@ -410809,10 +410809,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 5,
+     "rev": 6,
      "createdAt": "2026-11-28T17:54:27.980Z",
-     "updatedAt": "2026-11-28T19:39:58.913Z",
-     "statusAt": "2026-11-28T19:39:58.835Z",
+     "updatedAt": "2026-11-28T19:40:49.681Z",
+     "statusAt": "2026-11-28T19:40:49.565Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -410842,12 +410842,20 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T19:40:49.565Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-ci-skip-gate--s13--joey on mossesx-max-"
       }
      ],
-     "status": "sending",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s13",
-     "branch": "claude/ci-skip-gate--s13"
+     "branch": "claude/ci-skip-gate--s13",
+     "tmux": "axf-ci-skip-gate--s13--joey"
     }
    ],
    "profiles": [
@@ -410859,7 +410867,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 385,
+   "rev": 386,
    "deleted": false,
    "deletedAt": "",
    "pending": {
