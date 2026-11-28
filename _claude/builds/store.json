@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10539,
- "updatedAt": "2026-11-28T22:05:31.286Z",
+ "rev": 10540,
+ "updatedAt": "2026-11-28T22:06:12.704Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408144,7 +408144,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T22:04:50.228Z",
+   "updatedAt": "2026-11-28T22:05:07.813Z",
    "builtAt": "",
    "notes": [
     {
@@ -409266,6 +409266,10 @@
     {
      "text": "Worker accounts: mossesx-max-: 3 runs, $6.14",
      "at": "2026-11-28T22:02:26.294Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s5--lenny, shared account login)",
+     "at": "2026-11-28T22:05:07.813Z"
     }
    ],
    "approvals": [],
@@ -412026,7 +412030,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 622,
+   "rev": 623,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -412132,10 +412136,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "claude/pipeline-autofixer--s6",
+   "branch": "claude/pipeline-autofixer--s7",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T22:04:04.889Z",
+   "updatedAt": "2026-11-28T22:05:07.564Z",
    "builtAt": "",
    "notes": [
     {
@@ -413467,13 +413471,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T21:54:49.484Z",
+     "at": "2026-11-28T22:04:14.932Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-pipeline-autofixer--s4--paulie",
+     "session": "axf-pipeline-autofixer--s6--earl",
      "phase": ""
     }
    },
@@ -415103,8 +415107,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T22:04:29.242Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -415122,9 +415126,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 28,
+     "rev": 29,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T22:02:30.289Z",
+     "updatedAt": "2026-11-28T22:04:29.734Z",
      "statusAt": "2026-11-28T22:02:30.182Z",
      "statusBy": "orchestrator",
      "attempt": 2,
@@ -415322,10 +415326,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 25,
+     "rev": 26,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T22:03:14.863Z",
-     "statusAt": "2026-11-28T22:03:14.788Z",
+     "updatedAt": "2026-11-28T22:05:07.688Z",
+     "statusAt": "2026-11-28T22:05:07.564Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -415455,13 +415459,20 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T22:05:07.564Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-pipeline-autofixer--s8--rhonda on mossesx-max-"
       }
      ],
-     "status": "sending",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s8",
      "branch": "claude/pipeline-autofixer--s8",
-     "tmux": "axf-pipeline-autofixer--s8--earl"
+     "tmux": "axf-pipeline-autofixer--s8--rhonda"
     },
     {
      "id": "s9",
@@ -416728,7 +416739,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 789,
+   "rev": 793,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -416840,7 +416851,7 @@
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T22:04:04.940Z",
+   "updatedAt": "2026-11-28T22:05:01.544Z",
    "builtAt": "",
    "notes": [
     {
@@ -417070,6 +417081,16 @@
     {
      "text": "Watchdog: step s4 failed at building, attempt 2: tmux session axf-fix-step-exit-lock-jam--s4--sully is gone while the step was building.",
      "at": "2026-11-28T21:59:02.070Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T22:05:01.544Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T22:05:01.544Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [
@@ -417650,9 +417671,9 @@
        "priorFailures": 1
       }
      },
-     "rev": 14,
+     "rev": 15,
      "createdAt": "2026-11-28T20:43:28.221Z",
-     "updatedAt": "2026-11-28T22:03:15.379Z",
+     "updatedAt": "2026-11-28T22:05:07.697Z",
      "statusAt": "2026-11-28T22:03:15.306Z",
      "statusBy": "orchestrator",
      "attempt": 3,
@@ -417725,7 +417746,7 @@
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/fix-step-exit-lock-jam--s4",
      "branch": "claude/fix-step-exit-lock-jam--s4",
-     "tmux": "axf-fix-step-exit-lock-jam--s4--sully",
+     "tmux": "axf-fix-step-exit-lock-jam--s4--earl",
      "tried": [
       "mossesx-max-"
      ]
@@ -417809,7 +417830,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 145,
+   "rev": 147,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -417894,7 +417915,7 @@
    "branch": "claude/plugin-removal-check--s1",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T21:58:04.237Z",
+   "updatedAt": "2026-11-28T22:05:01.544Z",
    "builtAt": "",
    "notes": [
     {
@@ -417988,6 +418009,11 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $0.33",
      "at": "2026-11-28T21:58:04.237Z"
+    },
+    {
+     "text": "Watchdog: step s1 failed at building, attempt 3: tmux session axf-plugin-removal-check--s1--earl is gone while the step was building.",
+     "at": "2026-11-28T22:05:01.544Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -418063,8 +418089,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": true,
-     "doneAt": "2026-11-28T21:57:09.271Z",
+     "done": false,
+     "doneAt": "",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -418081,12 +418107,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 16,
+     "rev": 17,
      "createdAt": "2026-11-28T20:45:14.891Z",
-     "updatedAt": "2026-11-28T21:57:09.728Z",
-     "statusAt": "2026-11-28T21:55:04.237Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T22:05:24.445Z",
+     "statusAt": "2026-11-28T22:05:01.544Z",
+     "statusBy": "watchdog",
      "attempt": 3,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -418157,9 +418184,16 @@
        "by": "orchestrator",
        "attempt": 3,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T22:05:01.544Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "tmux session axf-plugin-removal-check--s1--earl is gone while the step was building"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s1",
      "branch": "claude/plugin-removal-check--s1",
@@ -418857,7 +418891,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 75,
+   "rev": 76,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
