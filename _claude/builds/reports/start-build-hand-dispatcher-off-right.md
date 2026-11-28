@@ -77,6 +77,8 @@ they were not photographed.
 | `check-console-control.mjs`, `check-toolbars.mjs`, `check-theme.mjs`, `check-controls.mjs` | pass |
 | `framework/spec/check-plugin-commands.mjs` | pass (59 checks) |
 | `plugin-lifecycle.mjs check` for both plugins | pass on a clean checkout of the branch; in the build worktree it also lists the launcher's own untracked scratch files (`.axf-brief.md`, `.axf-focus.json`) |
+| `help-coverage.mjs --check` | pass (one new entry: Plan Studio 2.0's Start now) |
+| `framework/spec/check-build-*.mjs` | pass, except `check-build-hook.mjs`, which crashes on this host on the base commit too (not touched) |
 | `axf validate --framework` | valid, 600 assets |
 | `tsc --noEmit` (console-web), `npm run build` | no errors in the changed files; build ok |
 
