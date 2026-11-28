@@ -108,6 +108,13 @@
           "framework/core"
         ],
         "why": "The recovery watchdog's settings file on top of build-watchdog@1's defaults: one file."
+      },
+      {
+        "stores": [
+          "deploy/lander",
+          "framework/core"
+        ],
+        "why": "The CI skip rules of the gate rule set (gate-rules@1 `ciSkip.rules`, the gate plugin's rules.json): framework/core holds the section's defaults, the lander keeps the same defaults for a rule set it cannot read. One file."
       }
     ],
     "differentSettings": {
