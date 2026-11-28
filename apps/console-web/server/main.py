@@ -1104,6 +1104,7 @@ from mcp_server import build_server  # noqa: E402
 from mcp_server import control_runner  # noqa: E402
 from mcp_server import console_runner  # noqa: E402
 from mcp_server import CALLER as _MCP_CALLER, feed_recorder, session_note_runner  # noqa: E402
+from mcp_server import PIPELINE_STATUS_PATH, pipeline_status_route  # noqa: E402
 _mcp = build_server(lambda op, **a: engine(op, "mcp", **a), terminal=lambda since: [l for l in _state["terminal"] if l["at"] > since],
                     control=control_runner(ROOT), console=console_runner(ROOT), notes=session_note_runner(), on_call=feed_recorder())
 # Stateless JSON responses: works behind Traefik/Coolify and across container restarts. Host checks are off because
@@ -1133,6 +1134,19 @@ class _McpEndpoint:
 app.router.routes.insert(0, Route("/mcp", endpoint=_McpEndpoint()))
 if not current_token():
     log("mcp", "AXF_TOKEN is not set — /mcp and the write routes are open; set it before exposing this server", "warn")
+
+
+# The REST twin of the pipeline_status MCP tool (mcp_server.pipeline_status_route): a small summary and a capped page of
+# build rows read from the builds store, never a status file. The gate is `auth`, the same as the build routes (the
+# console token, or an admin signed in at the hub), so the route's own bearer check is left off.
+_pipeline_status_rest = pipeline_status_route().endpoint
+
+
+@app.get(PIPELINE_STATUS_PATH, dependencies=[Depends(auth)])
+async def pipeline_status_rest(request: Request) -> Any:
+    """GET /api/pipeline-status?status=&project=&limit=&offset= → pipeline-status-summary@1 (400 on a bad limit or
+    offset, 503 when the builds store can't be read)."""
+    return await _pipeline_status_rest(request)
 
 
 @app.get("/api/mcp")
