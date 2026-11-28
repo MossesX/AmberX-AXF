@@ -19,12 +19,14 @@
  *          (android.yml), recorded per head so a repeated land never dispatches twice. It waits for the result. A red
  *          head stops here: it is never handed on and never merged. A green head is handed to the lander as a hand
  *          build (`autofix-<slug>`, at build-complete, its own PR on the branch), so the lander merges it pinned to
- *          that head. Only when the lander itself is the broken part (the cycle's probe is a lander probe, or the
- *          lander probes fail now) does land do ONE deliberate merge of that green PR, pinned to the head CI went
+ *          that head. Only when the lander itself is the broken part (a lander probe fails now in a way
+ *          that means it cannot merge: timer dead or not ticking, or the line held by a stuck build; never a paused
+ *          lander, a probe with no result or a build stopped on its own red checks) does land do ONE deliberate merge of that green PR, pinned to the head CI went
  *          green on, and record why (cycle record, PR comment, build note). Then it waits for the merge.
  * verify   re-runs the motivating probe and checks main's health: the CI run on main for the merge commit (else the
  *          ci-main probe). A failed verify opens a revert PR (revert-<slug>) through the same begin → land path, so main
- *          is never left broken. --no-revert reports only.
+ *          is never left broken. --no-revert reports only; a probe that could not run at all, with main healthy, fails
+ *          the verify but reverts nothing.
  * abandon  removes the worktree and the local branch, takes the hand build out of the merge line (archived) and keeps
  *          the pushed branch so the fix can be picked up again; exit 5 = move on, come back later.
  *
@@ -209,13 +211,26 @@ export function judgeChecks(runs, required = []) {
 
 async function probeOne(id) {
   const r = spawnSync(process.execPath, [PROBES_CLI, 'one', id, '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000, maxBuffer: 16 * 1024 * 1024 });
-  try { return JSON.parse(r.stdout); } catch { return { id, ok: false, severity: 'high', evidence: `probe ${id} gave no result: ${clip(r.stderr || r.error?.message, 300)}` }; }
+  try { const j = JSON.parse(r.stdout); if (j && typeof j.ok === 'boolean') return j; } catch { /* no result: below */ }
+  return { id, ok: false, noResult: true, severity: 'high', evidence: `probe ${id} gave no result: ${clip(r.stderr || r.error?.message || r.stdout, 300)}` };
 }
 
-/** Is the lander itself the broken part? The cycle was opened for a lander probe, or a lander probe fails now (on this host). */
+/**
+ * Does this failed lander probe say the lander cannot merge? Only a judged failure counts: a probe that gave no result,
+ * one that could not judge this host (severity low), a lander somebody paused (a decision, not a fault) and builds
+ * stopped on their own red checks (the lander did its job) never open the way to a deliberate merge.
+ */
+export function landerFault(r) {
+  if (!r || r.ok || r.noResult || r.severity === 'low') return false;
+  if (r.id === 'lander-timer') return !r.data?.paused;
+  if (r.id === 'lander-stuck') return (r.data?.slow?.length ?? 0) > 0;
+  return false;
+}
+
+/** Is the lander itself the broken part? A lander probe fails now, on this host, in a way that means it cannot merge. */
 async function landerBroken(rec) {
-  const results = await Promise.all(LANDER_PROBES.map(probeOne));
-  const failing = results.filter((r) => !r.ok && r.severity !== 'low');
+  const results = []; for (const id of LANDER_PROBES) results.push(await probeOne(id));
+  const failing = results.filter(landerFault);
   if (rec.probe && LANDER_PROBES.includes(rec.probe) && failing.length) return { broken: true, why: `the cycle fixes ${rec.probe} and the lander probes still fail: ${failing.map((r) => `${r.id}: ${clip(r.evidence, 200)}`).join('; ')}`, results };
   if (failing.length) return { broken: true, why: failing.map((r) => `${r.id}: ${clip(r.evidence, 200)}`).join('; '), results };
   return { broken: false, why: '', results };
@@ -422,6 +437,7 @@ export async function verify(slug, { probe = '', noRevert = false, ciWaitMin = 0
     if (rec.revertOf) note(`${slug} is itself a revert: not reverting a revert; main needs a fix cycle`);
     return EXIT.failed;
   }
+  if (mh.ok && pr?.noResult) { note(`probe ${id} could not run and main is healthy: nothing says the fix broke anything, not reverting`); return EXIT.failed; }
   return revert(rec, why);
 }
 
