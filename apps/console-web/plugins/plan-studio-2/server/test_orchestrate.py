@@ -138,6 +138,28 @@ with tempfile.TemporaryDirectory() as d:
     check(all(i["live"]["state"] == "building" and not i["done"] for i in orch) and row("Launch")["live"]["state"] == "building", "live: the steps are Building")
     check([h["steps"][0]["title"] for h in ps.history(plan)["history"]] == ["Write the page"], "the planning steps are kept in the plan's history")
 
+    # Start now (start-now@1): the rows' builds are looked up here and started by hand through the capability
+    check(hasattr(plugin_services.get(CAP), "start"), f"{CAP} offers start()")
+    code, why = call(ps.start_now, Req({"ids": []}))
+    check(code == 400 and "name at least one row" in str(why), "Start now with no row is refused (400)")
+    loose = ps.run({"op": "add", "kind": "plan", "title": "Not sent"})["item"]["id"]
+    code, why = call(ps.start_now, Req({"ids": [loose]}))
+    check(code == 400 and "send it to build first" in str(why), f"a row that was not sent to build cannot be started (400): {why}")
+    second = ps.run({"op": "add", "kind": "plan", "title": "Second"})["item"]["id"]
+    ps.run({"op": "add", "kind": "step", "title": "Its only step", "parent": second})
+    code, res = call(ps.build, Req({"id": second}))
+    check(code == 200 and res["build"]["id"] == "second", "a second plan is sent to build")
+    code, res = call(ps.start_now, Req({"ids": [second, orch[0]["id"], loose]}))
+    states = {r["id"]: r["state"] for r in res["results"]} if code == 200 else {}
+    check(code == 200 and res["builds"] == ["second", "launch"] and res["notSent"] == [loose], f"rows are turned into their builds, once each; the unsent row is named: {res}")
+    check(states.get("second") == "queued" and "launch has the active place" in next(r["why"] for r in res["results"] if r["id"] == "second"), f"behind the active build it is first in line: {res}")
+    check(states.get("launch") == "started" and "second" in res["queued"] and "launch" in res["started"], f"a step row of the build that is building answers for that build: {states}")
+    code, res = call(ps.orchestrate, Req({"id": second, "action": "cancel"}))
+    check(code == 200 and res["status"] == "archived", "the second build is cancelled again")
+    for it in (second, loose):
+        ps.run({"op": "delete", "id": it})
+    orch = [i for i in rows() if i.get("origin") == "orchestrator"]
+
     # a tap that does not fit is refused by the orchestrator, with its reason
     code, why = call(ps.orchestrate, Req({"id": plan, "action": "hold"}))
     check(code == 400 and "only a build still waiting its turn" in str(why), f"hold on a build that is being built is refused by the orchestrator: {why}")

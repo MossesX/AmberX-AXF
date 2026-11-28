@@ -1,0 +1,23 @@
+{
+ "$axf": "asset@1",
+ "type": "context-menu",
+ "id": "start-now-menu-first",
+ "name": "start-now-menu: Leads the menu",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Start now and Mark to start together are the first two items of a build row's menu, right under Console settings, above a separator. One right-click, one tap. The default in this build.",
+ "tags": [
+  "ui-choice",
+  "choice-set:start-now-menu",
+  "choice-option:first"
+ ],
+ "data": {
+  "variant": "compact",
+  "showIcons": true,
+  "showShortcuts": true,
+  "targets": {},
+  "startNow": {
+   "place": "first"
+  }
+ }
+}

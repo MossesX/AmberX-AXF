@@ -71,11 +71,9 @@ try {
     return { ctx, page };
   };
   const rowOf = (page, text) => page.locator('.st-page .axf-grid-row', { hasText: text }).first();
-  const menu = async (page, text) => {
-    const box = await rowOf(page, text).boundingBox();
-    await rowOf(page, text).dispatchEvent('contextmenu', { bubbles: true, cancelable: true, clientX: Math.round(box.x + Math.min(160, box.width / 3)), clientY: Math.round(box.y + box.height / 2), button: 2 });
-    await sleep(700);
-  };
+  // on the title cell: the "Doing now" cell of a waiting build is a link to the build it waits for
+  const AT = { x: 150, y: 14 };
+  const menu = async (page, text) => { await rowOf(page, text).click({ button: 'right', position: AT }); await sleep(700); };
   for (const place of PLACES) {
     for (const [device, viewport, mobile] of [['desktop', { width: 1440, height: 1000 }, false], ['phone', { width: 412, height: 915 }, true]]) {
       const { ctx, page } = await open(place, device, viewport, mobile);
@@ -90,7 +88,7 @@ try {
   // three rows marked (Ctrl-click): one tap starts them all
   {
     const { ctx, page } = await open('first', 'desktop', { width: 1440, height: 1000 }, false);
-    for (const t of [TARGET, 'Skins round two', 'Voice notes']) await rowOf(page, t).click({ modifiers: ['Control'] });
+    for (const t of [TARGET, 'Skins round two', 'Voice notes']) await rowOf(page, t).click({ modifiers: ['Control'], position: AT });
     await menu(page, TARGET);
     const file = join(OUT, 'opt-first--start-now-marked-desktop.png');
     await page.screenshot({ path: file });

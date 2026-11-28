@@ -1,0 +1,23 @@
+{
+ "$axf": "asset@1",
+ "type": "context-menu",
+ "id": "start-now-menu-last",
+ "name": "start-now-menu: After the build actions",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Start now and Mark to start together sit below the row's build actions (Open, Hold, Archive, Delete) under a separator, at the end of the menu. Nothing moves; on a phone it means scrolling the menu.",
+ "tags": [
+  "ui-choice",
+  "choice-set:start-now-menu",
+  "choice-option:last"
+ ],
+ "data": {
+  "variant": "compact",
+  "showIcons": true,
+  "showShortcuts": true,
+  "targets": {},
+  "startNow": {
+   "place": "last"
+  }
+ }
+}

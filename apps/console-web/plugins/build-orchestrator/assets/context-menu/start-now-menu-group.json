@@ -1,0 +1,23 @@
+{
+ "$axf": "asset@1",
+ "type": "context-menu",
+ "id": "start-now-menu-group",
+ "name": "start-now-menu: Inside a Build submenu",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "A Build submenu holds Start now, Mark to start together and the row's other build actions (Hold, Archive, Delete). The top of the menu stays as it is; starting a build is two taps.",
+ "tags": [
+  "ui-choice",
+  "choice-set:start-now-menu",
+  "choice-option:group"
+ ],
+ "data": {
+  "variant": "compact",
+  "showIcons": true,
+  "showShortcuts": true,
+  "targets": {},
+  "startNow": {
+   "place": "group"
+  }
+ }
+}
