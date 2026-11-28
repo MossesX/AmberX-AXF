@@ -845,54 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 02:06 UTC · `voicevault-voice-notes` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `settings-asset` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `hub-status-badge` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `appearance-asset-tokens` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `context-menu-designer` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `shared-settings-interface` → archived (all) · claude-overnight
-- 2026-11-28 02:06 UTC · `voice-notes-tab` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `voicevault-mic-actions` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `build-manager-sessions` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `axhub-pages-console-style` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `axhub-oauth` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `approval-reasons-go-pass` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `no-login-questions-headless-terminal` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `x.windows` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `x.terminal` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `x.android.modules` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `x.android.showcase` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `x.web.core` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `x.web.templates` → archived (all) · claude-overnight
-- 2026-11-28 02:07 UTC · `x.engine.cli` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.engine.install` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.libs.browser` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.librarytemplates` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.console.web` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.console.api` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.console.plan` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.console.panel` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.ci` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.deploy.site` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.web.demo` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.console.build` → archived (all) · claude-overnight
-- 2026-11-28 02:08 UTC · `x.console.mcp` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `x.projects` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `plugin-manager` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `help-mode` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `xlayout` note (all) · watchdog
-- 2026-11-28 02:09 UTC · `amberx-voice-echo-fix` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `profiles-all-finish` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `build-pipeline-v2` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `amber-chat-asset` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `style-override-rule` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `maintenance-redundancy-scan` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `orchestrator-dup-check` → archived (all) · claude-overnight
-- 2026-11-28 02:09 UTC · `plan-designer` → archived (all) · claude-overnight
-- 2026-11-28 02:10 UTC · `approve-button-fix` → archived (all) · claude-overnight
-- 2026-11-28 02:10 UTC · `orchestrator-start-a-build-through-the-api-mcp-and-cli` → archived (all) · claude-overnight
-- 2026-11-28 02:10 UTC · `fix-stale-running-counts-per-claude-account-not-cleared` → archived (all) · claude-overnight
-- 2026-11-28 02:10 UTC · `prompt-caching-and-batch-api-support-in-the-buil` → archived (all) · claude-overnight
 - 2026-11-28 02:10 UTC · `merge-main-land-one-source-truth-console` → archived (all) · claude-overnight
 - 2026-11-28 02:10 UTC · `hide-any-ui-asset-global-context-menu` → archived (all) · claude-overnight
 - 2026-11-28 10:20 UTC · `project-manager-plugin-list-create` added (0 steps) (all) · console
@@ -1245,6 +1197,54 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 18:59 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
 - 2026-11-28 18:59 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 18:59 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 18:59 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 19:00 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:00 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:01 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:01 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:02 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:02 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:03 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:04 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 19:05 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 19:05 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:06 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:06 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:06 UTC · `pipeline-autofixer` s4 undone, note (all) · watchdog
+- 2026-11-28 19:06 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:07 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:07 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:09 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:09 UTC · `pipeline-autofixer` s3 done (all) · headless
+- 2026-11-28 19:11 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:11 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:11 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:12 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:12 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:12 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:13 UTC · `pipeline-autofixer` s5 done (all) · headless
+- 2026-11-28 19:13 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:13 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:13 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:15 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:15 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:16 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:17 UTC · `pipeline-autofixer` s2 undone (all) · orchestrator
+- 2026-11-28 19:17 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:18 UTC · `ci-skip-gate` s9 undone, note (all) · watchdog
+- 2026-11-28 19:18 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:18 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:18 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:19 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:19 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:19 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:20 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:21 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:21 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:21 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:21 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:22 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:23 UTC · `ci-skip-gate` note (all) · watchdog
 
 ## Token passes (log)
 
