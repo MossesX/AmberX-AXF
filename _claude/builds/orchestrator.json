@@ -1,7 +1,7 @@
 {
  "$export": "builds@1 export (read-only): generated from _claude/builds/store.json after every write. Change builds through the orchestrator, Pending builds, the build queue or the Builds page; a direct edit here is taken into the store, then this file is regenerated.",
  "$axf": "orchestrator@1",
- "updatedAt": "2026-11-28T14:01:50.464Z",
+ "updatedAt": "2026-11-28T14:02:14.665Z",
  "rules": {
   "sameSession": true,
   "subAgents": false,
@@ -56852,144 +56852,6 @@
    ]
   },
   {
-   "id": "apply-all-levels",
-   "title": "Banner look Apply to all (Simple/Basic/Pro/Advanced), settings levels, Sliders section",
-   "category": "App",
-   "detail": "Undid #107 Apply to all pane. New look@1 engine (core/engines/looktokens.ts): look, design, behaviour and tone tokens by level and category; only changed tokens stored, CSS over the inherited theme, Compact down to no space. Banner settings: collapsible Apply to all with Simple/Basic/Pro/Advanced, collapsible categories, Reset. settings-ui@1 levels; settings/console 1.3.0 tags its items; Settings → Sliders (Simple, collapsible, Reset) applied app-wide. Branch claude/apply-all-levels.",
-   "status": "landing",
-   "hidden": false,
-   "source": "chat",
-   "pendingId": "apply-all-levels",
-   "branch": "claude/apply-all-levels",
-   "pr": "#115",
-   "mergedAt": "2026-10-27T03:33:15Z",
-   "createdAt": "2026-10-27T03:19:49.625Z",
-   "updatedAt": "2026-11-27T18:09:32.387Z",
-   "builtAt": "2026-10-27T03:19:49.625Z",
-   "notes": [
-    {
-     "text": "Imported from Main framework (Brett, Oct 27 2026: refactoring and upgrading work from today's sessions).",
-     "at": "2026-10-27T19:30:00.000Z"
-    },
-    {
-     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
-     "at": "2026-10-28T00:47:31.318Z"
-    },
-    {
-     "text": "Reconciler: branch claude/apply-all-levels (PR #115); PR #115; PR #115 merged",
-     "at": "2026-11-03T13:57:06.541Z"
-    },
-    {
-     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-apply-all-levels rev 1 sent to Shipped features (backfill): landed 4edceb422, 63 file(s), 0 test line(s), 0 open.",
-     "at": "2026-11-12T03:27:41Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    },
-    {
-     "text": "Watchdog: PR #115 merged 2026-10-27 03:33 and the build never heard: the merge is recorded, CI on 4edceb422a is next.",
-     "at": "2026-11-27T18:09:32.387Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "refactoring and upgrading work from today's sessions).",
-    "at": "2026-10-27",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "",
-    "verbatim": false,
-    "from": "notes",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "Undo #107 pane; look@1 engine + check",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:19:49.625Z",
-     "note": "",
-     "uid": "st-18cwakd",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s2",
-     "text": "Banner Apply to all section + fallback + stylesheet",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:19:49.625Z",
-     "note": "",
-     "uid": "st-1a8ksnv",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s3",
-     "text": "settings-ui@1 levels + level switch + filtering",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:19:49.625Z",
-     "note": "",
-     "uid": "st-cfihkp",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s4",
-     "text": "Sliders section, asset tags, copies into every app, checks",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "30 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:19:49.625Z",
-     "note": "",
-     "uid": "st-lqiap7",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    }
-   ]
-  },
-  {
    "id": "amberx-assistant-agents",
    "title": "AmberX: install the AI assistant + agent manager plugins",
    "category": "AmberX app",
@@ -57062,148 +56924,6 @@
      "doneAt": "2026-10-28T15:41:17.287Z",
      "note": "",
      "uid": "st-xl9cam",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    }
-   ]
-  },
-  {
-   "id": "amberx-empty-shell",
-   "title": "AmberX as an empty shell for building and testing plugins",
-   "category": "Plugin",
-   "detail": "apps/amberx-droid: keep banner, toolbar, nav menu, app menu, a basic context menu, settings interface, theme/layout/style assets, voice plugin, Approvals page + alerts, the whole monitor plugin and native WatchService; remove Hub, Apps, Manage pages and trim the chrome assets; README plugin how-to.",
-   "status": "landing",
-   "hidden": false,
-   "source": "chat",
-   "pendingId": "amberx-empty-shell",
-   "branch": "claude/amberx-empty-shell",
-   "pr": "#118",
-   "mergedAt": "2026-10-27T03:54:31Z",
-   "createdAt": "2026-10-27T03:48:42.596Z",
-   "updatedAt": "2026-11-27T18:09:39.567Z",
-   "builtAt": "2026-10-27T03:48:42.596Z",
-   "notes": [
-    {
-     "text": "Built Oct 26 2026 on Opus (claude.ai): branch claude/amberx-empty-shell, PR #118. test.mjs 157, tsc, vite build, axf validate 83 assets.",
-     "at": "2026-10-27T03:48:42.596Z"
-    },
-    {
-     "text": "Imported from Main framework (Brett, Oct 27 2026: refactoring and upgrading work from today's sessions).",
-     "at": "2026-10-27T19:30:00.000Z"
-    },
-    {
-     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
-     "at": "2026-10-28T00:47:31.318Z"
-    },
-    {
-     "text": "Reconciler: branch claude/amberx-empty-shell (PR #118); PR #118; PR #118 merged",
-     "at": "2026-11-03T13:57:06.541Z"
-    },
-    {
-     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-amberx-empty-shell rev 1 sent to Shipped features (backfill): landed c97552679, 19 file(s), 0 test line(s), 0 open.",
-     "at": "2026-11-12T03:27:42Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    },
-    {
-     "text": "Watchdog: PR #118 merged 2026-10-27 03:54 and the build never heard: the merge is recorded, CI on c975526792 is next.",
-     "at": "2026-11-27T18:09:39.567Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "refactoring and upgrading work from today's sessions).",
-    "at": "2026-10-27",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "",
-    "verbatim": false,
-    "from": "notes",
-    "addenda": []
-   },
-   "steps": [
-    {
-     "id": "s1",
-     "text": "Remove Hub, Apps, Manage, Asset studio, Account views and demo dialogs",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "15 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:48:42.596Z",
-     "note": "",
-     "uid": "st-vn3j6l",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s2",
-     "text": "Trim nav, app menu, toolbar, context menu assets",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "15 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:48:42.596Z",
-     "note": "",
-     "uid": "st-1wozlob",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s3",
-     "text": "README plugin how-to, CLAUDE.md status, test.mjs shell checks",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "15 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:48:42.596Z",
-     "note": "",
-     "uid": "st-yvxal5",
-     "createdAt": "2026-10-31T23:41:15.585Z"
-    },
-    {
-     "id": "s4",
-     "text": "tsc, vite build, axf validate, PR, THREADS",
-     "model": "Opus",
-     "why": "",
-     "phase": "",
-     "group": "",
-     "estimate": "15 min",
-     "files": [],
-     "checks": [],
-     "session": "same",
-     "agent": false,
-     "skip": false,
-     "done": true,
-     "doneAt": "2026-10-27T03:48:42.596Z",
-     "note": "",
-     "uid": "st-18jao3v",
      "createdAt": "2026-10-31T23:41:15.585Z"
     }
    ]
@@ -57374,71 +57094,6 @@
      "createdAt": "2026-11-04T21:31:37.967Z"
     }
    ]
-  },
-  {
-   "id": "design-packages-10",
-   "title": "10 more AmberX Design Packages",
-   "category": "App",
-   "detail": "Brett, Oct 27 2026: make 10 more design packages from existing themes, framework + all 5 web apps. Themes-only packages (no extras); app copies keep the app own layout.",
-   "status": "landing",
-   "hidden": false,
-   "source": "chat",
-   "pendingId": "design-packages-10",
-   "branch": "claude/design-packages-10",
-   "pr": "#124",
-   "mergedAt": "2026-10-27T17:59:47Z",
-   "createdAt": "2026-10-27T17:25:19.327Z",
-   "updatedAt": "2026-11-27T18:09:45.672Z",
-   "builtAt": "2026-10-27T17:25:19.327Z",
-   "notes": [
-    {
-     "text": "Built on branch claude/design-packages-10 (on top of PR #123).",
-     "at": "2026-10-27T17:25:19.393Z"
-    },
-    {
-     "text": "Imported from Main framework (Brett, Oct 27 2026: refactoring and upgrading work from today's sessions).",
-     "at": "2026-10-27T19:30:00.000Z"
-    },
-    {
-     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
-     "at": "2026-10-28T00:47:31.318Z"
-    },
-    {
-     "text": "Reconciler: branch claude/design-packages-10 (PR #124); PR #124; PR #124 merged",
-     "at": "2026-11-03T13:57:06.541Z"
-    },
-    {
-     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
-     "at": "2026-11-07T09:19:06.251Z"
-    },
-    {
-     "text": "Shipped manifest sm-design-packages-10 rev 1 sent to Shipped features (backfill): landed dcf5460ed, 227 file(s), 0 test line(s), 0 open.",
-     "at": "2026-11-12T03:27:47Z"
-    },
-    {
-     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
-     "at": "2026-11-27T18:05:44.558Z"
-    },
-    {
-     "text": "Watchdog: PR #124 merged 2026-10-27 17:59 and the build never heard: the merge is recorded, CI on dcf5460ed2 is next.",
-     "at": "2026-11-27T18:09:45.672Z"
-    }
-   ],
-   "approvals": [],
-   "upgradeRequests": [],
-   "origin": {
-    "said": "make 10 more design packages from existing themes, framework + all 5 web apps. Themes-only packages (no extras); app copies keep the app own layout.",
-    "at": "2026-10-27",
-    "source": "",
-    "session": "",
-    "link": "",
-    "by": "backfill",
-    "brief": "",
-    "verbatim": false,
-    "from": "detail",
-    "addenda": []
-   },
-   "steps": []
   },
   {
    "id": "amberx-claude-tokens",
@@ -59589,6 +59244,148 @@
    ]
   },
   {
+   "id": "apply-all-levels",
+   "title": "Banner look Apply to all (Simple/Basic/Pro/Advanced), settings levels, Sliders section",
+   "category": "App",
+   "detail": "Undid #107 Apply to all pane. New look@1 engine (core/engines/looktokens.ts): look, design, behaviour and tone tokens by level and category; only changed tokens stored, CSS over the inherited theme, Compact down to no space. Banner settings: collapsible Apply to all with Simple/Basic/Pro/Advanced, collapsible categories, Reset. settings-ui@1 levels; settings/console 1.3.0 tags its items; Settings → Sliders (Simple, collapsible, Reset) applied app-wide. Branch claude/apply-all-levels.",
+   "status": "landed",
+   "hidden": false,
+   "source": "chat",
+   "pendingId": "apply-all-levels",
+   "branch": "claude/apply-all-levels",
+   "pr": "#115",
+   "mergedAt": "2026-10-27T03:33:15Z",
+   "createdAt": "2026-10-27T03:19:49.625Z",
+   "updatedAt": "2026-11-28T14:01:49.970Z",
+   "builtAt": "2026-10-27T03:19:49.625Z",
+   "notes": [
+    {
+     "text": "Imported from Main framework (Brett, Oct 27 2026: refactoring and upgrading work from today's sessions).",
+     "at": "2026-10-27T19:30:00.000Z"
+    },
+    {
+     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
+     "at": "2026-10-28T00:47:31.318Z"
+    },
+    {
+     "text": "Reconciler: branch claude/apply-all-levels (PR #115); PR #115; PR #115 merged",
+     "at": "2026-11-03T13:57:06.541Z"
+    },
+    {
+     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-apply-all-levels rev 1 sent to Shipped features (backfill): landed 4edceb422, 63 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-12T03:27:41Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #115 merged 2026-10-27 03:33 and the build never heard: the merge is recorded, CI on 4edceb422a is next.",
+     "at": "2026-11-27T18:09:32.387Z"
+    },
+    {
+     "text": "Watchdog: merged, and main is green at d8f61e68cf with 4edceb422a in it (CI on the merge commit itself: red, fixed on main since): landed.",
+     "at": "2026-11-28T14:01:49.970Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "refactoring and upgrading work from today's sessions).",
+    "at": "2026-10-27",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "",
+    "verbatim": false,
+    "from": "notes",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Undo #107 pane; look@1 engine + check",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:19:49.625Z",
+     "note": "",
+     "uid": "st-18cwakd",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s2",
+     "text": "Banner Apply to all section + fallback + stylesheet",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:19:49.625Z",
+     "note": "",
+     "uid": "st-1a8ksnv",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s3",
+     "text": "settings-ui@1 levels + level switch + filtering",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:19:49.625Z",
+     "note": "",
+     "uid": "st-cfihkp",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s4",
+     "text": "Sliders section, asset tags, copies into every app, checks",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:19:49.625Z",
+     "note": "",
+     "uid": "st-lqiap7",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    }
+   ]
+  },
+  {
    "id": "mosses-build-tools",
    "title": "Mosses builds in the AI assistant: Edit/Write/Bash in the /axf git checkout + push/PR tools (token stays in the host)",
    "category": "assistant",
@@ -59703,6 +59500,152 @@
      "doneAt": "2026-10-29T03:53:16.932Z",
      "note": "",
      "uid": "st-1narkg0",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    }
+   ]
+  },
+  {
+   "id": "amberx-empty-shell",
+   "title": "AmberX as an empty shell for building and testing plugins",
+   "category": "Plugin",
+   "detail": "apps/amberx-droid: keep banner, toolbar, nav menu, app menu, a basic context menu, settings interface, theme/layout/style assets, voice plugin, Approvals page + alerts, the whole monitor plugin and native WatchService; remove Hub, Apps, Manage pages and trim the chrome assets; README plugin how-to.",
+   "status": "landed",
+   "hidden": false,
+   "source": "chat",
+   "pendingId": "amberx-empty-shell",
+   "branch": "claude/amberx-empty-shell",
+   "pr": "#118",
+   "mergedAt": "2026-10-27T03:54:31Z",
+   "createdAt": "2026-10-27T03:48:42.596Z",
+   "updatedAt": "2026-11-28T14:01:56.446Z",
+   "builtAt": "2026-10-27T03:48:42.596Z",
+   "notes": [
+    {
+     "text": "Built Oct 26 2026 on Opus (claude.ai): branch claude/amberx-empty-shell, PR #118. test.mjs 157, tsc, vite build, axf validate 83 assets.",
+     "at": "2026-10-27T03:48:42.596Z"
+    },
+    {
+     "text": "Imported from Main framework (Brett, Oct 27 2026: refactoring and upgrading work from today's sessions).",
+     "at": "2026-10-27T19:30:00.000Z"
+    },
+    {
+     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
+     "at": "2026-10-28T00:47:31.318Z"
+    },
+    {
+     "text": "Reconciler: branch claude/amberx-empty-shell (PR #118); PR #118; PR #118 merged",
+     "at": "2026-11-03T13:57:06.541Z"
+    },
+    {
+     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-amberx-empty-shell rev 1 sent to Shipped features (backfill): landed c97552679, 19 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-12T03:27:42Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #118 merged 2026-10-27 03:54 and the build never heard: the merge is recorded, CI on c975526792 is next.",
+     "at": "2026-11-27T18:09:39.567Z"
+    },
+    {
+     "text": "Watchdog: merged, and main is green at d8f61e68cf with c975526792 in it (CI on the merge commit itself: red, fixed on main since): landed.",
+     "at": "2026-11-28T14:01:56.446Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "refactoring and upgrading work from today's sessions).",
+    "at": "2026-10-27",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "",
+    "verbatim": false,
+    "from": "notes",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "text": "Remove Hub, Apps, Manage, Asset studio, Account views and demo dialogs",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:48:42.596Z",
+     "note": "",
+     "uid": "st-vn3j6l",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s2",
+     "text": "Trim nav, app menu, toolbar, context menu assets",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:48:42.596Z",
+     "note": "",
+     "uid": "st-1wozlob",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s3",
+     "text": "README plugin how-to, CLAUDE.md status, test.mjs shell checks",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:48:42.596Z",
+     "note": "",
+     "uid": "st-yvxal5",
+     "createdAt": "2026-10-31T23:41:15.585Z"
+    },
+    {
+     "id": "s4",
+     "text": "tsc, vite build, axf validate, PR, THREADS",
+     "model": "Opus",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-10-27T03:48:42.596Z",
+     "note": "",
+     "uid": "st-18jao3v",
      "createdAt": "2026-10-31T23:41:15.585Z"
     }
    ]
@@ -59919,6 +59862,75 @@
      "createdAt": "2026-11-01T07:17:49.321Z"
     }
    ]
+  },
+  {
+   "id": "design-packages-10",
+   "title": "10 more AmberX Design Packages",
+   "category": "App",
+   "detail": "Brett, Oct 27 2026: make 10 more design packages from existing themes, framework + all 5 web apps. Themes-only packages (no extras); app copies keep the app own layout.",
+   "status": "landed",
+   "hidden": false,
+   "source": "chat",
+   "pendingId": "design-packages-10",
+   "branch": "claude/design-packages-10",
+   "pr": "#124",
+   "mergedAt": "2026-10-27T17:59:47Z",
+   "createdAt": "2026-10-27T17:25:19.327Z",
+   "updatedAt": "2026-11-28T14:02:09.210Z",
+   "builtAt": "2026-10-27T17:25:19.327Z",
+   "notes": [
+    {
+     "text": "Built on branch claude/design-packages-10 (on top of PR #123).",
+     "at": "2026-10-27T17:25:19.393Z"
+    },
+    {
+     "text": "Imported from Main framework (Brett, Oct 27 2026: refactoring and upgrading work from today's sessions).",
+     "at": "2026-10-27T19:30:00.000Z"
+    },
+    {
+     "text": "Added to the orchestrator from Pending builds (Brett, Oct 27 2026 20:46: all builds go through the orchestrator).",
+     "at": "2026-10-28T00:47:31.318Z"
+    },
+    {
+     "text": "Reconciler: branch claude/design-packages-10 (PR #124); PR #124; PR #124 merged",
+     "at": "2026-11-03T13:57:06.541Z"
+    },
+    {
+     "text": "Merged from build profile \"refactor\" into \"all\" (one profile for everything).",
+     "at": "2026-11-07T09:19:06.251Z"
+    },
+    {
+     "text": "Shipped manifest sm-design-packages-10 rev 1 sent to Shipped features (backfill): landed dcf5460ed, 227 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-12T03:27:47Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #124 merged 2026-10-27 17:59 and the build never heard: the merge is recorded, CI on dcf5460ed2 is next.",
+     "at": "2026-11-27T18:09:45.672Z"
+    },
+    {
+     "text": "Watchdog: merged, and main is green at d8f61e68cf with dcf5460ed2 in it (CI on the merge commit itself: no finished run): landed.",
+     "at": "2026-11-28T14:02:09.210Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "make 10 more design packages from existing themes, framework + all 5 web apps. Themes-only packages (no extras); app copies keep the app own layout.",
+    "at": "2026-10-27",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "backfill",
+    "brief": "",
+    "verbatim": false,
+    "from": "detail",
+    "addenda": []
+   },
+   "steps": []
   },
   {
    "id": "shared-look-fix",

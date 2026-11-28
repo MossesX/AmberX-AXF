@@ -845,9 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `leftovers` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `shot-groups` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `shots-tab` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `angel-screens-compact` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `angel-app-compact` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `build-breaker` → landing, note (all) · builds-live
@@ -1245,6 +1242,9 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 13:36 UTC · `start-build-hand-dispatcher-off-right` → failed, note (all) · watchdog
 - 2026-11-28 13:36 UTC · `start-build-hand-dispatcher-off-right` → split (all) · orchestrator
 - 2026-11-28 14:01 UTC · `rebake-console` → landed, note (all) · watchdog
+- 2026-11-28 14:01 UTC · `apply-all-levels` → landed, note (all) · watchdog
+- 2026-11-28 14:01 UTC · `amberx-empty-shell` → landed, note (all) · watchdog
+- 2026-11-28 14:02 UTC · `design-packages-10` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
