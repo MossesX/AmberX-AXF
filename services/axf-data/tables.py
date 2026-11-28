@@ -790,12 +790,24 @@ SESSIONS = HeadItemsTable('sessions', 'sessions', r'^archive/.+\.json$', SESSION
 CODEBASE_CHANGES = RecordTable('codebase_changes', 'changes', CHANGE_COLS, 'the codebase change log (change-log@1, changes/<yyyy>/<mm>/<id>.json): one row per change',
                                r'^\d{4}/\d{2}/[^/]+\.json$')
 
+# ci-skip@1 / main-hold@1 (namespace `ci-skip`): every decision to land a build without CI, and the hold on main that
+# follows a skip (nothing new builds or lands until main is green again)
+CI_SKIP_COLS = [Col('schema', '$axf'), Col('id'), Col('build'), Col('pr', type='int'), Col('rule'), Col('verdict'), Col('decided_by', 'decidedBy'),
+                Col('at'), Col('head_sha', 'headSha'), Col('main_sha', 'mainSha')]
+MAIN_HOLD_COLS = [Col('at'), Col('state'), Col('event'), Col('sha'), Col('conclusion'), Col('build'), Col('by')]
+CI_SKIPS = RecordTable('ci_skips', 'ci-skip', CI_SKIP_COLS, 'CI skip decisions (ci-skip@1, ci-skip/skips/<id>.json): one row per decision to land a build without CI; reasons in extra',
+                       r'^skips/[^/]+\.json$')
+MAIN_HOLD = DocTable('main_hold', 'ci-skip', 'main-hold.json', {'history': ListSpec('main_hold', MAIN_HOLD_COLS, 'history')},
+                     'the hold on main after a CI skip (main-hold@1, ci-skip/main-hold.json): the one state document (state, since, skip, fix, patchedSha, repull) '
+                     'in store_heads; one row per entry of its history list')
+
 TABLES: list = [BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
+                 CI_SKIPS, MAIN_HOLD,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree'}
+BACKFILL = {'ci_skips', 'main_hold', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree'}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',
