@@ -846,10 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 20:06 UTC · `ci-skip-gate` s12 undone (all) · orchestrator
-- 2026-11-28 20:07 UTC · `pipeline-autofixer` note (all) · watchdog
-- 2026-11-28 20:07 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 20:08 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 20:08 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 20:10 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 20:11 UTC · `pipeline-autofixer` note (all) · orchestrator
@@ -1246,6 +1242,10 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 23:10 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 23:11 UTC · `pipeline-autofixer` s8 undone, note (all) · watchdog
 - 2026-11-28 23:11 UTC · `ci-skip-gate` s8 done (all) · headless
+- 2026-11-28 23:11 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 23:11 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-28 23:11 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 23:11 UTC · `plugin-removal-check` note (all) · orchestrator
 
 ## Token passes (log)
 

@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10547,
- "updatedAt": "2026-11-28T23:11:28.351Z",
+ "rev": 10548,
+ "updatedAt": "2026-11-28T23:12:00.936Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408154,7 +408154,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T23:11:14.150Z",
+   "updatedAt": "2026-11-28T23:11:35.002Z",
    "builtAt": "",
    "notes": [
     {
@@ -409587,18 +409587,23 @@
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T23:10:46.599Z",
-     "by": "watchdog"
+     "at": "2026-11-28T23:10:46.599Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T23:10:46.599Z",
-     "by": "watchdog"
+     "at": "2026-11-28T23:10:46.599Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T23:10:46.599Z",
-     "by": "watchdog"
+     "at": "2026-11-28T23:10:46.599Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 2 runs, $1.08",
+     "at": "2026-11-28T23:11:22.844Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s8--rhonda: brief only · start 11.4K tokens ($0.05) · cost $0.70 · 6 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:11:35.002Z"
     }
    ],
    "approvals": [],
@@ -412622,7 +412627,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 736,
+   "rev": 738,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -419422,7 +419427,7 @@
    "branch": "claude/plugin-removal-check--s2",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T23:09:09.289Z",
+   "updatedAt": "2026-11-28T23:11:45.417Z",
    "builtAt": "",
    "notes": [
     {
@@ -419648,6 +419653,18 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s2--lenny, shared account login)",
      "at": "2026-11-28T23:09:09.289Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:10:46.599Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.28",
+     "at": "2026-11-28T23:11:34.862Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s2--lenny: brief only · start 12.5K tokens ($0.00) · cost $0.28 · 4 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:11:45.417Z"
     }
    ],
    "approvals": [],
@@ -419691,13 +419708,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T23:04:46.312Z",
+     "at": "2026-11-28T23:10:50.988Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-plugin-removal-check--s3--lenny",
+     "session": "axf-plugin-removal-check--s2--lenny",
      "phase": ""
     }
    },
@@ -419888,8 +419905,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:10:22.043Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -419906,9 +419923,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 23,
+     "rev": 24,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T23:08:56.027Z",
+     "updatedAt": "2026-11-28T23:10:23.055Z",
      "statusAt": "2026-11-28T23:08:16.199Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -420693,7 +420710,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 152,
+   "rev": 158,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
