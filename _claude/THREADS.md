@@ -845,31 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 15:36 UTC · `fix-ci-pr945-profile-manager` note (all) · watchdog
-- 2026-11-28 15:36 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:38 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:38 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:39 UTC · `emergency-finish-7mb-status-file` s3 done (all) · headless
-- 2026-11-28 15:39 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:39 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:41 UTC · `emergency-finish-7mb-status-file` s2 done (all) · headless
-- 2026-11-28 15:41 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:41 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:42 UTC · `emergency-finish-7mb-status-file` s4 done (all) · headless
-- 2026-11-28 15:46 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:50 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:50 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:51 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:51 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:52 UTC · `emergency-finish-7mb-status-file` s5 done (all) · headless
-- 2026-11-28 15:52 UTC · `emergency-finish-7mb-status-file` → build-complete (all) · headless
-- 2026-11-28 15:52 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:54 UTC · `emergency-finish-7mb-status-file` → merging-pr, note (all) · lander
-- 2026-11-28 15:54 UTC · `emergency-finish-7mb-status-file` → failed, note (all) · lander
-- 2026-11-28 15:54 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:54 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:55 UTC · `emergency-finish-7mb-status-file` → merging-pr, note (all) · lander
-- 2026-11-28 15:56 UTC · `emergency-finish-7mb-status-file` → pr-pulling-main (all) · lander
 - 2026-11-28 15:56 UTC · `emergency-finish-7mb-status-file` → running-ci (all) · lander
 - 2026-11-28 16:10 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
 - 2026-11-28 16:12 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
@@ -1245,6 +1220,31 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 20:22 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 20:22 UTC · `pipeline-autofixer` s14 undone (all) · orchestrator
 - 2026-11-28 20:23 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:25 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:25 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:25 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:27 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:27 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:27 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:28 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:29 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:29 UTC · `pipeline-autofixer` s13 undone, note (all) · watchdog
+- 2026-11-28 20:30 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:30 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:30 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:32 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:32 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:33 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:34 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:35 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:35 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:35 UTC · `ci-skip-gate` note (all) · console
+- 2026-11-28 20:36 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:36 UTC · `pipeline-autofixer` note (all) · console
+- 2026-11-28 20:37 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:38 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:38 UTC · `fix-step-exit-lock-jam` added (0 steps) (all) · claude-overnight
+- 2026-11-28 20:38 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 
