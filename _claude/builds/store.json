@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10530,
- "updatedAt": "2026-11-28T20:57:49.795Z",
+ "rev": 10531,
+ "updatedAt": "2026-11-28T20:58:17.640Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408105,7 +408105,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T20:56:56.214Z",
+   "updatedAt": "2026-11-28T20:58:03.508Z",
    "builtAt": "",
    "notes": [
     {
@@ -409047,6 +409047,14 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s2--rhonda, shared account login)",
      "at": "2026-11-28T20:56:56.214Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s1--rhonda: brief only · start 11.6K tokens ($0.00) · cost $0.28 · 6 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:57:46.606Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 2 runs, $0.46",
+     "at": "2026-11-28T20:58:03.508Z"
     }
    ],
    "approvals": [],
@@ -409090,13 +409098,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T20:52:27.555Z",
+     "at": "2026-11-28T20:57:08.738Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s3--gina",
+     "session": "axf-ci-skip-gate--s1--rhonda",
      "phase": ""
     }
    },
@@ -409636,9 +409644,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 25,
+     "rev": 26,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T20:56:22.949Z",
+     "updatedAt": "2026-11-28T20:57:31.198Z",
      "statusAt": "2026-11-28T20:56:01.470Z",
      "statusBy": "watchdog",
      "attempt": 2,
@@ -411527,7 +411535,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 513,
+   "rev": 517,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -411636,7 +411644,7 @@
    "branch": "claude/pipeline-autofixer--s1",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T20:57:16.940Z",
+   "updatedAt": "2026-11-28T20:58:07.941Z",
    "builtAt": "",
    "notes": [
     {
@@ -412727,8 +412735,8 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "Greenlight Gina",
-    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s7\n\nBuild pipeline-autofixer (Pipeline 2.0), step s7 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s7 (already cut from main) · branch claude/pipeline-autofixer--s7.\n\n## Your step\nTranscript tailer for the live terminal and cost: apps/console-web/plugins/pipeline-autofixer/transcript.mjs (only this file). `transcript.mjs follow --run <id> --file <stream-json log>` tails the headless claude session's stream-json output, turns every event into terminal chunks {runId, seq, stream: in|out, text, at} (prompts and tool inputs = in; assistant text, tool results and errors = out; secrets masked with the same masking the console terminal uses) written as rows to autofix_terminal through framework/core/data-files.mjs (batched, never a JSON file), and keeps the run's costUsd / tokens current from usage events (framework/schemas/model-pricing.json). `transcript.mjs tail --run <id> --after <seq>` prints chunks for tests. Survives log rotation and a restarted session (continues seq). Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/transcript.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "Landin' Lenny",
+    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s1\n\nBuild pipeline-autofixer (Pipeline 2.0), step s1 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s1 (already cut from main) · branch claude/pipeline-autofixer--s1.\n\n## Your step\nContract autofix@1 (cross-port, web only now). Write framework/core/pipeline-autofix.mjs: pure shapes + validators + reducers for (a) run {id, state: starting|running|stuck|restarting|waiting-missing|passed|stopped, startedAt, lastSeenAt, session, model, costUsd, lastTaskReadAt}, (b) task memory {doing, done[], next[], notes, updatedAt, rereadDueAt} with the 20-minute re-read rule (rereadDue(now), also due when stuck), (c) activity {id, runId, kind: action|check|test|fix|ci|merge|restart, title, state: running|pass|fail|skipped, startedAt, endedAt, durationMs, costUsd, details {commands[], output, errors[], files[], prs[], ciRuns[]}}, (d) missing {id, what, kind: token|key|tool|other, why, at, notified}, (e) totals(run, activities, task) -> {progressPct, pass, fail, running, costUsd, next}. Add framework/spec/PIPELINE-AUTOFIX.md, the golden fixture framework/spec/fixtures/pipeline-autofix.json and framework/spec/check-pipeline-autofix.mjs (--write regenerates). Record the Kotlin twin as a deferred gap in framework/spec/PORTING.md. Commit.\n\nFiles: framework/core/pipeline-autofix.mjs, framework/spec/PIPELINE-AUTOFIX.md, framework/spec/fixtures/pipeline-autofix.json, framework/spec/check-pipeline-autofix.mjs, framework/spec/PORTING.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -412815,12 +412823,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 34,
+     "rev": 36,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:57:17.016Z",
-     "statusAt": "2026-11-28T20:57:16.940Z",
+     "updatedAt": "2026-11-28T20:57:47.259Z",
+     "statusAt": "2026-11-28T20:57:47.171Z",
      "statusBy": "orchestrator",
      "attempt": 3,
+     "failedFrom": "sending",
      "statusLog": [
       {
        "status": "pending",
@@ -412990,9 +412999,16 @@
        "by": "orchestrator",
        "attempt": 3,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:57:47.171Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "launch on mossesx-max-: refused: pipeline-autofixer--s1 already has a live session: lock launching (heartbeat 2026-11-28T20:57:28.191Z)"
       }
      ],
-     "status": "sending",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s1",
      "branch": "claude/pipeline-autofixer--s1",
@@ -413458,9 +413474,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 55,
+     "rev": 56,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:51:37.325Z",
+     "updatedAt": "2026-11-28T20:57:31.198Z",
      "statusAt": "2026-11-28T20:51:01.381Z",
      "statusBy": "watchdog",
      "attempt": 2,
@@ -413950,9 +413966,9 @@
        "priorFailures": 2
       }
      },
-     "rev": 33,
+     "rev": 34,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:52:15.001Z",
+     "updatedAt": "2026-11-28T20:57:31.198Z",
      "statusAt": "2026-11-28T20:52:01.210Z",
      "statusBy": "watchdog",
      "attempt": 2,
@@ -415487,9 +415503,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 17,
+     "rev": 18,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-28T20:49:12.713Z",
+     "updatedAt": "2026-11-28T20:57:31.198Z",
      "statusAt": "2026-11-28T20:49:02.075Z",
      "statusBy": "watchdog",
      "attempt": 4,
@@ -415626,9 +415642,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 13,
+     "rev": 14,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-28T20:55:27.341Z",
+     "updatedAt": "2026-11-28T20:57:31.198Z",
      "statusAt": "2026-11-28T20:55:01.256Z",
      "statusBy": "watchdog",
      "attempt": 3,
@@ -415716,7 +415732,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 661,
+   "rev": 664,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -415828,7 +415844,7 @@
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T20:57:25.662Z",
+   "updatedAt": "2026-11-28T20:58:08.089Z",
    "builtAt": "",
    "notes": [
     {
@@ -415919,13 +415935,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 8,
+     "rev": 9,
      "createdAt": "2026-11-28T20:43:28.220Z",
-     "updatedAt": "2026-11-28T20:57:02.386Z",
-     "statusAt": "2026-11-28T20:57:02.108Z",
+     "updatedAt": "2026-11-28T20:58:08.177Z",
+     "statusAt": "2026-11-28T20:58:08.089Z",
      "statusBy": "orchestrator",
-     "attempt": 1,
-     "failedFrom": "sending",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -415961,12 +415976,20 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "launch on mossesx-max-: refused: fix-step-exit-lock-jam--s1 already has a live session: lock launching (heartbeat 2026-11-28T20:56:48.348Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:58:08.089Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-fix-step-exit-lock-jam--s1--gina on mossesx-max-"
       }
      ],
-     "status": "failed",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/fix-step-exit-lock-jam--s1",
-     "branch": "claude/fix-step-exit-lock-jam--s1"
+     "branch": "claude/fix-step-exit-lock-jam--s1",
+     "tmux": "axf-fix-step-exit-lock-jam--s1--gina"
     },
     {
      "id": "s2",
@@ -416253,7 +416276,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 31,
+   "rev": 32,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -416328,10 +416351,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "",
-   "pr": "",
+   "branch": "lander/plugin-removal-check",
+   "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T20:57:35.816Z",
+   "updatedAt": "2026-11-28T20:57:55.957Z",
    "builtAt": "",
    "notes": [
     {
@@ -416349,6 +416372,11 @@
     {
      "text": "Clash: 11 steps of 11 touch files that B-3397 (One store: plans and builds in one table, build store profiles, fresh store) has not landed yet (_claude/builds/reports/plugin-removal-check/01-change-log.md, _claude/builds/reports/plugin-removal-check/02-agents-sessions.md, _claude/builds/reports/plugin-removal-check/03-ai-features.md, _claude/builds/reports/plugin-removal-check/04-build-views.md, +7 more). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Defer all 11 steps (defer).",
      "at": "2026-11-28T20:45:14.860Z"
+    },
+    {
+     "text": "Draft PR #954 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/954.",
+     "at": "2026-11-28T20:57:55.958Z",
+     "by": "orchestrator"
     }
    ],
    "approvals": [],
@@ -416939,7 +416967,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 7,
+   "rev": 8,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
