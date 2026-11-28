@@ -845,8 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 12:41 UTC · `start-build-hand-dispatcher-off-right` added (0 steps) (all) · console
-- 2026-11-28 12:41 UTC · `one-store-plans-builds-one-table-build-2` note (all) · orchestrator
 - 2026-11-28 13:20 UTC · `start-build-hand-dispatcher-off-right` note (all) · orchestrator
 - 2026-11-28 13:25 UTC · `profile-manager` PR 945 (all) · lander
 - 2026-11-28 13:27 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
@@ -1245,6 +1243,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 19:40 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 19:40 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
 - 2026-11-28 19:40 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:41 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:41 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 
