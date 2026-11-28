@@ -520,10 +520,10 @@ function ProfileActions({ p, state, view }: { p: Profile; state: State; view?: b
 
 /* ---------------- manager page ---------------- */
 
-type SortKey = 'activity' | 'name' | 'builds' | 'spent' | 'created';
+type SortKey = 'recent' | 'name' | 'builds' | 'spent' | 'created';
 type ShowKey = 'all' | 'active' | 'archived' | 'removed';
 const SORTS: { value: SortKey; label: string }[] = [
-  { value: 'activity', label: 'Last activity' }, { value: 'name', label: 'Name' }, { value: 'builds', label: 'Most builds' },
+  { value: 'recent', label: 'Last activity' }, { value: 'name', label: 'Name' }, { value: 'builds', label: 'Most builds' },
   { value: 'spent', label: 'Most spent' }, { value: 'created', label: 'Newest' },
 ];
 const SHOWS: { value: ShowKey; label: string }[] = [
@@ -535,7 +535,7 @@ const oneOf = <T extends string>(v: unknown, list: { value: T }[], fallback: T):
 
 function sortProfiles(list: Profile[], sort: SortKey, effective: string): Profile[] {
   const by: Record<SortKey, (a: Profile, b: Profile) => number> = {
-    activity: (a, b) => activityOf(b).localeCompare(activityOf(a)),
+    recent: (a, b) => activityOf(b).localeCompare(activityOf(a)),
     name: (a, b) => a.name.localeCompare(b.name),
     builds: (a, b) => (b.stats?.builds ?? b.counts?.orchestrator ?? 0) - (a.stats?.builds ?? a.counts?.orchestrator ?? 0),
     spent: (a, b) => (b.stats?.cost?.spentUsd ?? 0) - (a.stats?.cost?.spentUsd ?? 0),
@@ -586,10 +586,10 @@ function Manager() {
   const rt = useRuntime();
   const s = useProfiles();
   const [q, setQ] = useState('');
-  const [sort, setSortState] = useState<SortKey>(() => oneOf(rt.settings.get(SORT_KEY), SORTS, 'activity'));
+  const [sort, setSortState] = useState<SortKey>(() => oneOf(rt.settings.get(SORT_KEY), SORTS, 'recent'));
   const [show, setShowState] = useState<ShowKey>(() => oneOf(rt.settings.get(SHOW_FILTER_KEY), SHOWS, 'all'));
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const setSort = (v: string) => { const k = oneOf(v, SORTS, 'activity'); setSortState(k); rt.settings.set(SORT_KEY, k); };
+  const setSort = (v: string) => { const k = oneOf(v, SORTS, 'recent'); setSortState(k); rt.settings.set(SORT_KEY, k); };
   const setShow = (v: string) => { const k = oneOf(v, SHOWS, 'all'); setShowState(k); rt.settings.set(SHOW_FILTER_KEY, k); };
   useEffect(() => { void loadProfiles(); }, []);
 
@@ -620,9 +620,13 @@ function Manager() {
   const hasStats = on.some((p) => p.stats);
   return (
     <div className="fx-stack axp-build-profiles-page">
-      <p className="fx-small fx-muted axp-build-profiles__p">
-        Each profile has its own plan, build queue, pending builds, tracking and orchestrator builds. The pick is saved for every device and session.
-      </p>
+      <header className="fx-pagehead">
+        <div>
+          <p className="fx-eyebrow">Builds</p>
+          <h1>Build profiles</h1>
+          <p className="fx-muted">Each profile has its own plan, build queue, pending builds, tracking and orchestrator builds. The pick is saved for every device and session.</p>
+        </div>
+      </header>
       <div className="axp-build-profiles__totals">
         <span><strong>{on.length}</strong> on the list</span>
         {on.some((p) => p.archived) && <span><strong>{on.filter((p) => p.archived).length}</strong> archived</span>}

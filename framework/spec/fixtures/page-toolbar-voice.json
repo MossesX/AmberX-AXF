@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 171,
+  "count": 176,
   "phrases": [
     {
       "phrase": "press hire on the breakroom toolbar",
@@ -128,6 +128,41 @@
       "button": "status",
       "address": "toolbar:build-orchestrator.pipeline/button:status",
       "asset": "build-orchestrator-pipeline"
+    },
+    {
+      "phrase": "press new profile on the build profiles toolbar",
+      "toolbar": "build-profiles",
+      "button": "new",
+      "address": "toolbar:build-profiles/button:new",
+      "asset": "build-profiles"
+    },
+    {
+      "phrase": "press reload on the build profiles toolbar",
+      "toolbar": "build-profiles",
+      "button": "reload",
+      "address": "toolbar:build-profiles/button:reload",
+      "asset": "build-profiles"
+    },
+    {
+      "phrase": "press expand all on the build profiles toolbar",
+      "toolbar": "build-profiles",
+      "button": "expand",
+      "address": "toolbar:build-profiles/button:expand",
+      "asset": "build-profiles"
+    },
+    {
+      "phrase": "press collapse all on the build profiles toolbar",
+      "toolbar": "build-profiles",
+      "button": "collapse",
+      "address": "toolbar:build-profiles/button:collapse",
+      "asset": "build-profiles"
+    },
+    {
+      "phrase": "press clear filters on the build profiles toolbar",
+      "toolbar": "build-profiles",
+      "button": "clear",
+      "address": "toolbar:build-profiles/button:clear",
+      "asset": "build-profiles"
     },
     {
       "phrase": "press select all on the steps selection toolbar",
