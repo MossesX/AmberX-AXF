@@ -845,44 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 13:20 UTC · `start-build-hand-dispatcher-off-right` note (all) · orchestrator
-- 2026-11-28 13:25 UTC · `profile-manager` PR 945 (all) · lander
-- 2026-11-28 13:27 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
-- 2026-11-28 13:30 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
-- 2026-11-28 13:31 UTC · `one-store-plans-builds-one-table-build` → failed, note (all) · watchdog
-- 2026-11-28 13:31 UTC · `one-store-plans-builds-one-table-build` → split, note (all) · orchestrator
-- 2026-11-28 13:31 UTC · `walkthrough-random-look` note (all) · watchdog
-- 2026-11-28 13:31 UTC · `dock-engine` note (all) · watchdog
-- 2026-11-28 13:31 UTC · `md-studio` note (all) · watchdog
-- 2026-11-28 13:32 UTC · `start-build-hand-dispatcher-off-right` note (all) · watchdog
-- 2026-11-28 13:35 UTC · `start-build-hand-dispatcher-off-right` note (all) · watchdog
-- 2026-11-28 13:36 UTC · `start-build-hand-dispatcher-off-right` → failed, note (all) · watchdog
-- 2026-11-28 13:36 UTC · `start-build-hand-dispatcher-off-right` → split (all) · orchestrator
-- 2026-11-28 14:01 UTC · `rebake-console` → landed, note (all) · watchdog
-- 2026-11-28 14:01 UTC · `apply-all-levels` → landed, note (all) · watchdog
-- 2026-11-28 14:01 UTC · `amberx-empty-shell` → landed, note (all) · watchdog
-- 2026-11-28 14:02 UTC · `design-packages-10` → landed, note (all) · watchdog
-- 2026-11-28 14:02 UTC · `build-profiles` → landed, note (all) · watchdog
-- 2026-11-28 14:02 UTC · `rebake-console` → complete, note (all) · verify
-- 2026-11-28 14:02 UTC · `apply-all-levels` → complete, note (all) · verify
-- 2026-11-28 14:02 UTC · `amberx-empty-shell` → complete, note (all) · verify
-- 2026-11-28 14:02 UTC · `design-packages-10` → complete, note (all) · verify
-- 2026-11-28 14:04 UTC · `build-profiles` → complete, note (all) · verify
-- 2026-11-28 14:11 UTC · `agent-swarm` → landed, note (all) · watchdog
-- 2026-11-28 14:11 UTC · `walkthrough-random-look` → landed, note (all) · watchdog
-- 2026-11-28 14:12 UTC · `agent-swarm-fable-rebuild` → landed, note (all) · watchdog
-- 2026-11-28 14:12 UTC · `orch-live-sync` note (all) · watchdog
-- 2026-11-28 14:12 UTC · `notes-vault` note (all) · watchdog
-- 2026-11-28 14:12 UTC · `agent-swarm` → complete, note (all) · verify
-- 2026-11-28 14:13 UTC · `agent-swarm-fable-rebuild` → complete, note (all) · verify
-- 2026-11-28 14:13 UTC · `walkthrough-random-look` → complete, note (all) · verify
-- 2026-11-28 14:18 UTC · `fix-ci-pr945-profile-manager` added (0 steps) (all) · claude-overnight
-- 2026-11-28 14:18 UTC · `fix-ci-pr945-profile-manager` → splitting (all) · orchestrator
-- 2026-11-28 14:19 UTC · `fix-ci-pr945-profile-manager` → split, note (all) · orchestrator
-- 2026-11-28 14:21 UTC · `kill-patches-pilot` note (all) · watchdog
-- 2026-11-28 14:21 UTC · `headless-tabs` note (all) · watchdog
-- 2026-11-28 14:21 UTC · `whats-new-banner` note (all) · watchdog
-- 2026-11-28 14:21 UTC · `token-control` note (all) · watchdog
 - 2026-11-28 14:31 UTC · `theme-editor` note (all) · watchdog
 - 2026-11-28 14:31 UTC · `md-studio` → landed, note (all) · watchdog
 - 2026-11-28 14:31 UTC · `crew-retrain` note (all) · watchdog
@@ -1245,6 +1207,44 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 19:40 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 19:41 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 19:41 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:42 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:42 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:42 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:43 UTC · `pipeline-autofixer` s8 undone (all) · orchestrator
+- 2026-11-28 19:44 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:44 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:44 UTC · `pipeline-autofixer` s10 undone (all) · orchestrator
+- 2026-11-28 19:45 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:45 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:46 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:46 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:46 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
+- 2026-11-28 19:47 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:47 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:48 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:48 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:48 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:49 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:50 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:51 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
+- 2026-11-28 19:51 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:51 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:51 UTC · `pipeline-autofixer` s8 undone (all) · orchestrator
+- 2026-11-28 19:51 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:51 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:52 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:52 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:53 UTC · `pipeline-autofixer` s10 undone (all) · orchestrator
+- 2026-11-28 19:55 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:56 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:56 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:56 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:57 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:57 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:57 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:58 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:59 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:59 UTC · `pipeline-autofixer` note (all) · orchestrator
 
 ## Token passes (log)
 
