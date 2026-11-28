@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10502,
- "updatedAt": "2026-11-28T18:03:34.923Z",
+ "rev": 10503,
+ "updatedAt": "2026-11-28T18:04:02.807Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -407879,14 +407879,14 @@
    "title": "CI skip gate: when a build may land without CI",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.",
-   "status": "ready",
+   "status": "sending",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T18:03:23.388Z",
+   "updatedAt": "2026-11-28T18:03:47.780Z",
    "builtAt": "",
    "notes": [
     {
@@ -407965,10 +407965,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 4,
+     "rev": 5,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T18:03:23.484Z",
-     "statusAt": "2026-11-28T17:56:08.620Z",
+     "updatedAt": "2026-11-28T18:03:40.157Z",
+     "statusAt": "2026-11-28T18:03:40.058Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -407992,9 +407992,17 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T18:03:40.058Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s1",
      "branch": "claude/ci-skip-gate--s1"
     },
@@ -408855,7 +408863,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 39,
+   "rev": 41,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -408866,7 +408874,7 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T18:03:23.388Z",
+   "statusAt": "2026-11-28T18:03:47.780Z",
    "statusBy": "orchestrator",
    "attempt": 1,
    "statusLog": [
@@ -408911,6 +408919,13 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-28T18:03:47.780Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "sending s1"
     }
    ]
   },
@@ -408919,14 +408934,14 @@
    "title": "Pipeline Autofixer: VPS fixes the pipeline by itself until it works",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.",
-   "status": "pending",
+   "status": "splitting",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T18:03:17.576Z",
+   "updatedAt": "2026-11-28T18:03:31.710Z",
    "builtAt": "",
    "notes": [
     {
@@ -408970,7 +408985,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 6,
+   "rev": 7,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -408981,8 +408996,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T17:59:26.165Z",
-   "statusBy": "claude",
+   "statusAt": "2026-11-28T18:03:31.710Z",
+   "statusBy": "orchestrator",
    "attempt": 1,
    "statusLog": [
     {
@@ -408991,6 +409006,13 @@
      "by": "claude",
      "attempt": 1,
      "why": "Send to orchestrator"
+    },
+    {
+     "status": "splitting",
+     "at": "2026-11-28T18:03:31.710Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "Fable is designing its steps"
     }
    ]
   }

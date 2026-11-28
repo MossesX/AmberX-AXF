@@ -845,8 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:21 UTC · `veto-everywhere` note (all) · watchdog
-- 2026-11-27 19:23 UTC · `amberx-voice-center` → complete, note (all) · verify
 - 2026-11-27 19:31 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
 - 2026-11-27 19:31 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
 - 2026-11-27 19:31 UTC · `amberx-handsfree` → landed, note (all) · watchdog
@@ -1245,6 +1243,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 18:03 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
 - 2026-11-28 18:03 UTC · `pipeline-autofixer` note (all) · claude
 - 2026-11-28 18:03 UTC · `ci-skip-gate` → ready, note (all) · orchestrator
+- 2026-11-28 18:03 UTC · `pipeline-autofixer` → splitting (all) · orchestrator
+- 2026-11-28 18:03 UTC · `ci-skip-gate` → sending (all) · orchestrator
 
 ## Token passes (log)
 
