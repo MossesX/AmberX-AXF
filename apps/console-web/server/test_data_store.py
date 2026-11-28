@@ -218,13 +218,57 @@ ds.builds_clear()
 set_mode("builds", "cutover")
 ds.REMOTE.put_latest("builds/store.json", json.dumps(STORE).encode(), "application/json")
 check(ds.builds_on_tables() and ds.builds_page(status="queued", fresh=True)["total"] == 2, "after the cut the page comes from axf-data")
+# An axf-data with the row routes (GET /v1/rows/builds) is asked through them: one row read, one row patched. One from
+# before them gets data-patch@1 on the store's key, which also moves the store's own rev. Both are checked below.
+ROW_ROUTES = client.get("/v1/rows/builds", params={"limit": 1}, headers={"authorization": "Bearer t"}).status_code == 200
+sent = []
+
+
+def watched(method, url, headers, body):
+    sent.append((method, url.replace("http://axf-data:7700", "").split("?")[0]))
+    return transport(method, url, headers, body)
+
+
+ds.set_remote(ds.Remote("http://axf-data:7700", "t", watched))
 b = ds.build_update("b6", {"status": "landed", "branch": "claude/b6"}, by="lander")
 got = json.loads(client.get("/v1/builds/store.json", headers={"authorization": "Bearer t"}).content)
 row = [x for x in got["builds"] if x["id"] == "b6"][0]
-check(row["status"] == "landed" and row["branch"] == "claude/b6" and row["rev"] == 2 and row["statusBy"] == "lander" and got["rev"] == 8
-      and row["steps"] == [{"id": "s1", "status": "pending"}], "a row update is a data-patch on that build")
+check(row["status"] == "landed" and row["branch"] == "claude/b6" and row["rev"] == 2 and row["statusBy"] == "lander"
+      and row["steps"] == [{"id": "s1", "status": "pending"}] and b["status"] == "landed" and b["rev"] == 2, "a row update changes that build's row")
+if ROW_ROUTES:
+    check(("PATCH", "/v1/rows/builds/b6") in sent and ("GET", "/v1/builds/store.json") not in sent and not [x for x in sent if x[1].endswith(":patch")],
+          "with the row routes it is one row patch: the store is never read whole")
+else:
+    check(("POST", "/v1/builds/store.json:patch") in sent and got["rev"] == 8, "without the row routes it is a data-patch on that build")
 check([x for x in got["builds"] if x["id"] != "b6"] == [x for x in STORE["builds"] if x["id"] != "b6"], "…and the other builds are untouched")
 check(ds.builds_page(status="queued")["total"] == 1 and ds.builds_counts()["landed"] == 5, "the next read sees it")
+if ROW_ROUTES:
+    # another writer changes the row between our read and our patch: the patch carries only our fields, theirs stay
+    raced = []
+
+    def racing_rows(method, url, headers, body):
+        if method == "PATCH" and "/rows/builds/" in url and not raced:
+            raced.append(1)
+            other = dict(row, rev=3, title="renamed elsewhere")
+            client.post("/v1/builds/store.json:patch", headers={"authorization": "Bearer t"}, json={"lists": {"builds": [{"key": "b6", "ifRev": 2, "item": other}]}})
+        return transport(method, url, headers, body)
+
+    ds.set_remote(ds.Remote("http://axf-data:7700", "t", racing_rows))
+    b = ds.build_update("b6", {"branch": "claude/b6-again"})
+    check(raced and b["branch"] == "claude/b6-again" and b["title"] == "renamed elsewhere", "a row patch keeps what another writer changed in between")
+    row = ds.build_row("b6", fresh=True)
+
+
+# An axf-data from before the row routes (it answers 404 for /rows): PR 932's path, data-patch@1 guarded by the row's rev.
+def no_row_routes(method, url, headers, body):
+    if "/rows/" in url.replace("http://axf-data:7700", "").split("?")[0] + "/":
+        return 404, {"content-type": "application/json"}, b'{"code":"not_found","message":"Not Found"}'
+    return transport(method, url, headers, body)
+
+
+ds.set_remote(ds.Remote("http://axf-data:7700", "t", no_row_routes))
+ds.builds_clear()
+rev0 = row["rev"]
 # another writer changes the row between our read and our patch: the patch is refused once, re-read, applied
 real_patch, raced = ds.REMOTE.patch, []
 
@@ -232,15 +276,15 @@ real_patch, raced = ds.REMOTE.patch, []
 def racing_patch(key, body):
     if not raced:
         raced.append(1)
-        other = dict(row, rev=3, title="renamed elsewhere")
-        real_patch(key, {"lists": {"builds": [{"key": "b6", "ifRev": 2, "item": other}]}})
+        other = dict(row, rev=rev0 + 1, title="renamed again")
+        real_patch(key, {"lists": {"builds": [{"key": "b6", "ifRev": rev0, "item": other}]}})
     return real_patch(key, body)
 
 
 ds.REMOTE.patch = racing_patch
 b = ds.build_update("b6", {"pr": "44"})
 ds.REMOTE.patch = real_patch
-check(b["pr"] == "44" and b["title"] == "renamed elsewhere" and b["rev"] == 4, "a conflict re-reads the row and keeps the other writer's change")
+check(raced and b["pr"] == "44" and b["title"] == "renamed again" and b["rev"] == rev0 + 2, "a conflict re-reads the row and keeps the other writer's change")
 try:
     ds.build_update("nope", {"status": "landed"})
     check(False, "an unknown build is not_found")
