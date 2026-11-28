@@ -61,6 +61,7 @@ import * as P2 from '../../../../framework/core/pipeline-status.mjs';
 import * as BS from '../../../../framework/cli/builds-store.mjs';
 import * as core from '../../../../framework/plan/builds-store-core.mjs';
 import * as dataFiles from '../../../../framework/core/data-files.mjs';
+import * as items from '../../../../framework/cli/build-items.mjs';
 import { persistRoot, readProfiles, activeProfile } from '../../../../framework/cli/persist.mjs';
 import { projectDataDir } from '../../../../framework/cli/projects.mjs';
 import { ownerFrom, sendToEmergency } from '../../../../framework/cli/emergency-builds.mjs';
@@ -88,8 +89,33 @@ export function storeDir() {
 export const onHub = () => !process.env.AXF_PLAN_TREE_DIR && !!persistRoot();
 const file = () => join(storeDir(), FILE);
 
-export function load() { return tc.normalize(readJson(file(), tc.emptyState())); }
-export function save(state) { const s = tc.normalize(tc.stored(state)); writeJson(file(), s); handBack(file()); return s; }
+/*
+ * The one table (build-item@1, framework/cli/build-items.mjs): once it is cut over, the tree is rows, not a file. Every
+ * plan is one row of the active build store profile (`builds/items/<profile>/p-<id>.json`, status `plan`) holding the
+ * plan and the items under it; a plan that was sent is the SAME row with its build on it and a later status. load()
+ * assembles plan-tree@1 from those rows; save() writes only the plans that changed. In shadow the file stays the truth
+ * and every save is also made on the table. Only the main project's tree is in the table (other projects keep files).
+ */
+const baseDir = () => { const root = persistRoot(); return root ? join(root, FOLDER) : join(ROOT, '.axf-console/plugins', FOLDER); };
+const tableHere = () => (process.env.AXF_PLAN_TREE_DIR ? process.env.AXF_PLAN_TREE_TABLE === '1' : storeDir() === baseDir());
+export const onTable = () => items.tableOn() && tableHere();
+let tableState = null;
+export function load() {
+  if (onTable()) { const r = items.readTree(); tableState = r.state; return tc.normalize(r.exists ? r.tree : tc.emptyState()); }
+  return tc.normalize(readJson(file(), tc.emptyState()));
+}
+export function save(state) {
+  const s = tc.normalize(tc.stored(state));
+  if (onTable()) {
+    if (items.mode() === 'rollback') throw new tc.TreeError('read_only', 'the builds table is rolling back: plans can be changed again in a moment');
+    const st = tableState; tableState = null;
+    items.writeTree(s, st ? { state: st } : {});
+    return s;
+  }
+  writeJson(file(), s); handBack(file());
+  if (items.shadowOn() && tableHere()) { try { items.writeTree(s); } catch (e) { dataFiles.logDrift('write', items.ACTIVE_KEY, 'write-failed', null, null, `plan tree shadow: ${e.code || 'error'}: ${e.message}`); } }
+  return s;
+}
 const historyFile = () => join(storeDir(), HISTORY_FILE);
 /** The planning steps sends replaced (plan-history@1): its own file, so a writer that only knows the tree cannot drop it. */
 export function loadHistory() { return live.normHistory(readJson(historyFile(), live.emptyHistory())); }
@@ -297,7 +323,8 @@ export function sendToBuild(state, ref, { profile = '', id = '', preview = false
   if (emergency) sendToEmergency(plan.id, { env });
   refreshBuilds(); // the new build locks the plan from the next read on
   const linked = tc.link(state, it.id, { type: 'build', ref: `${prof}:${plan.id}`, label: plan.title });
-  return { ok: true, state: linked.state, build: { profile: prof, id: plan.id }, planning: plan.steps.length, plan, emergency: !!emergency };
+  // the one table: the build was written onto this plan's own row (its status moved plan → pending); nothing was copied
+  return { ok: true, state: linked.state, build: { profile: prof, id: plan.id }, planning: plan.steps.length, plan, emergency: !!emergency, ...(onTable() ? { row: { id: it.id, status: 'pending', moved: true } } : {}) };
 }
 
 /* ------------------------------------------------------------------ one op → one change (the server, the CLI, voice) */
