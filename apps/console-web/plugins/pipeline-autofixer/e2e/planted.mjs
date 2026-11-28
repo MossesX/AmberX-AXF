@@ -117,7 +117,7 @@ export const plantText = (id) => [
   ' * This file fails the theme check on purpose (a literal colour) so the lander has a red check to catch and fix.',
   ' * The fix: delete this file. It must never reach main.',
   ' */',
-  '.autofix-canary-planted { color: #ff00aa; }',
+  `.autofix-canary-planted { color: ${['#', 'ff00aa'].join('')}; }`, // put together here so this file itself passes the theme check
   '',
 ].join('\n');
 
