@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10552,
- "updatedAt": "2026-11-28T23:28:21.296Z",
+ "rev": 10553,
+ "updatedAt": "2026-11-28T23:28:54.049Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408229,7 +408229,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T23:28:04.958Z",
+   "updatedAt": "2026-11-28T23:28:27.535Z",
    "builtAt": "",
    "notes": [
     {
@@ -412357,8 +412357,8 @@
      "session": "same",
      "agent": false,
      "skip": true,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:28:14.383Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -412375,11 +412375,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 25,
+     "rev": 26,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:27:43.277Z",
-     "statusAt": "2026-11-28T23:27:43.190Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T23:28:14.468Z",
+     "statusAt": "2026-11-28T23:28:14.383Z",
+     "statusBy": "headless",
      "attempt": 2,
      "statusLog": [
       {
@@ -412529,9 +412529,16 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:28:14.383Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s11",
      "branch": "claude/ci-skip-gate--s11",
@@ -412748,13 +412755,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 22,
+     "rev": 23,
      "createdAt": "2026-11-28T17:54:27.980Z",
-     "updatedAt": "2026-11-28T23:25:41.728Z",
-     "statusAt": "2026-11-28T23:25:41.590Z",
+     "updatedAt": "2026-11-28T23:28:27.681Z",
+     "statusAt": "2026-11-28T23:28:27.535Z",
      "statusBy": "orchestrator",
-     "attempt": 1,
-     "failedFrom": "sending",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -412888,9 +412894,16 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the dispatch token is not ci-skip-gate's. Only the orchestrator starts builds. Queue it (Build orchestrator → Pending → Queue, or its pipeline-queue command: console API, MCP, or the orchestrator plugin CLI `pipeline.mjs queue ci-ski"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:28:27.535Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "failed",
+     "status": "sending",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s13",
      "branch": "claude/ci-skip-gate--s13",
@@ -412906,7 +412919,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 781,
+   "rev": 783,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -419887,7 +419900,7 @@
    "branch": "claude/plugin-removal-check--s2",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T23:28:00.344Z",
+   "updatedAt": "2026-11-28T23:28:29.570Z",
    "builtAt": "",
    "notes": [
     {
@@ -420177,6 +420190,10 @@
     {
      "text": "Headless run axf-plugin-removal-check--s6--rhonda: brief only · start 12.5K tokens ($0.06) · cost $2.52 · 24 turns · 6 tools, MCP none",
      "at": "2026-11-28T23:27:51.852Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.52",
+     "at": "2026-11-28T23:28:14.894Z"
     }
    ],
    "approvals": [],
@@ -420187,8 +420204,8 @@
     "source": "",
     "session": "",
     "link": "",
-    "by": "plugin-removal-check--s6",
-    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s6\n\nBuild plugin-removal-check (Pipeline 2.0), step s6 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s6 (already cut from main) · branch claude/plugin-removal-check--s6.\n\n## Your step\nREPORT ONLY, change no code. Audit plugins notes-browser, notes-tasks, todo-manager, voice-notes: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target, setting, notify type, data file and Postgres table (notes / tasks / voice tables in services/axf-data/tables.py, data-store-paths.json) that code outside the plugin's folder depends on, across framework/, apps/console-web/, deploy/, services/, apps/phone-connect, apps/voicevault and other apps, and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/06-notes-tasks.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.\n\nFiles: _claude/builds/reports/plugin-removal-check/06-notes-tasks.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "Janitor Joey",
+    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s7\n\nBuild plugin-removal-check (Pipeline 2.0), step s7 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s7 (already cut from main) · branch claude/plugin-removal-check--s7.\n\n## Your step\nREPORT ONLY, change no code. Audit plugins theme-editor, theme-manager, skin-editor, skin-gallery: every import, capability service, route (the theme-manager routes used by skins and MCP), MCP tool, CLI call (framework/cli/skins.mjs), nav link, control@1 target and console action (skin.*, chrome.*), setting, uiEditor clash logic, data file and Postgres table that code outside the plugin's folder depends on, including framework/libs/settings AppearancePanel, framework/react, the appearance@1 / app-look@1 documents, axHub web and other apps, and CI checks (check-skin, check-skin-coverage, theme-swap.mjs). Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/07-themes-skins.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.\n\nFiles: _claude/builds/reports/plugin-removal-check/07-themes-skins.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "",
     "addenda": []
@@ -421341,7 +421358,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 194,
+   "rev": 196,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
