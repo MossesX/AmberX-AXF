@@ -845,105 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:10 UTC · `project-thread-qwqfp4` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-i70ntv` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-24jq9j` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-c4xw4s` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-lmyb8k` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-l3b0qo` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-85vrhz` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-u82s3d` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-5gc822` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-k6ckjv` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-76ubmk` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-y6pzy7` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-jflo9d` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-a21f46` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-tpor29` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-2ijgui` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-1xk0js` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-aaet0t` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-2ijgui-resume` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-2ijgui-patches` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-2ijgui-aikeys` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-2ijgui-restore` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-vfc6wi` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-jx0w7u` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-9jsom2` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-g27t3y` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-1f6dcd` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-1nc43b` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-b088wy` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-7hzl6f` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-28v1xw` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-jg1stb` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-u0oyjm` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-55oakl` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-c4954d` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-farg39` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-tbz3ro` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `axhub-web-wall-msg` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-v9io2i` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-j1ri9d` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-1d9f6k` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-32ym2e` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-t9zktq` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `axhub-web-on-hub` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `framework-walkthrough-video-builder-qocfr1` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `laughing-thompson-eqfjw1` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `project-thread-eew3jm` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `amberx-cloning-plugin-hzcj78` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `amberx-approval-pop-up-not-showing-only-the-android-notification` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `new-project-start-fresh-with-its-own-builds-notes-to-dos-and-plans` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `add-a-tap-to-confirm-option-to-every-settings-in` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `one-account-picker-choose-the-single-claude-account-the-console-and-vps-builds` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `one-to-do-notes-and-tasks-plugin-in-the-console-take-it-out-of-amberx` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `fix-conflicts-and-land-build-plan-1-skins-one-row-tables-backgrounds-asset-o` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `stop-the-molly-guide-from-popping-up-and-talking-every-time-the-console-loads-n` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `everything-on-tokens-before-skins-fix-the-27-open-check-theme-problems-and-the` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `change-to-one-to-do-notes-and-tasks-plugin-pr-527-brett-notes-tasks-and-to` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `full-voice-and-ai-control-of-everything-in-the-console-before-the-android-app` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `10-minute-steps-the-splitter-cuts-every-build-into-steps-of-10-minutes-or-less` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `full-api-and-voice-control-of-the-entire-console-every-tab-screen-setting-bu` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `android-approval-overlay-a-small-always-on-float` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `overlay-opens-pages-the-floating-toolbar-expands` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `every-skin-ships-light-dark-colour-theme` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `fix-build-whose-session-finishes-phase-e` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `orchestrator-hold-status-archive-tab` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `owner-recognized-everywhere-veto` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `per-instance-settings-window-picker` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `tab-groups-choose-how-many-rows-tabs` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `all-settings-interfaces-open-floating` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `transparency-token-works-every-dialog` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `console-app-part-2-native-floating` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `orchestrator-custom-groups-custom-tabs` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `skin-axhub-override-switch-greyed-out` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `per-instance-settings-picker-merge-main` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `skins-plugin-merge-main-and-land` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `skin-animations-swatches-skin-switch` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `dispatcher-gate-never-launch-build` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `per-toolbar-settings-fix-failing-chrome` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `hotfix-desktop-console-draws-app-menu` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `main-ci-red-test-sandbox-profile-export` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `land-batch-merge-main-each-finished` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `voice-listener-use-claude-when-connected` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `builds-share-one-claude-login-write` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `merge-main-land-change-to-move-amberx` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `merge-main-land-voice-listener-use` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `data-container-axf-data-holds-all` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `gate-rules-plugin-in-the-console` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `build-rules-tab-gate-rules-vps-owns` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `urgent-land-gizmo-chat-report` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `hotfix-launcher-splitter` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `overlay-float` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `overlay-pages` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `orch-build-id-40-chars` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `notes-tasks-r2-land` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `context-menu-console-settings` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `test-project-seed` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `hotfix-console-deploy-build-id` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `console-skin-axhub-only` → landing, note (all) · builds-live
-- 2026-11-27 19:10 UTC · `fable-rebuild-plan-studio-cleared-out` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `server-auto-lander-fixes-lands` → landing, note (all) · builds-live
 - 2026-11-27 19:10 UTC · `stop-auto-lander-committing-tracking` → landing, note (all) · builds-live
 - 2026-11-27 19:20 UTC · `amberx-voice-center` → landed, note (all) · watchdog
@@ -1245,6 +1146,105 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 15:10 UTC · `fix-ci-pr945-profile-manager` note (all) · admin
 - 2026-11-28 15:12 UTC · `crew-retrain` → landed, note (all) · watchdog
 - 2026-11-28 15:12 UTC · `crew-retrain` → complete, note (all) · verify
+- 2026-11-28 15:14 UTC · `profile-manager` → archived (all) · claude-overnight
+- 2026-11-28 15:14 UTC · `start-build-hand-dispatcher-off-right` → pulling-main (all) · orchestrator
+- 2026-11-28 15:15 UTC · `start-build-hand-dispatcher-off-right` branch lander/start-build-hand-dispatcher-off-right, PR 948, note (all) · orchestrator
+- 2026-11-28 15:15 UTC · `start-build-hand-dispatcher-off-right` → assigning-models (all) · orchestrator
+- 2026-11-28 15:16 UTC · `start-build-hand-dispatcher-off-right` → ready, note (all) · orchestrator
+- 2026-11-28 15:16 UTC · `start-build-hand-dispatcher-off-right` → sending (all) · orchestrator
+- 2026-11-28 15:17 UTC · `start-build-hand-dispatcher-off-right` note (all) · watchdog
+- 2026-11-28 15:17 UTC · `start-build-hand-dispatcher-off-right` → building (all) · orchestrator
+- 2026-11-28 15:17 UTC · `start-build-hand-dispatcher-off-right` note (all) · orchestrator
+- 2026-11-28 15:19 UTC · `fix-ci-pr945-profile-manager` note (all) · console
+- 2026-11-28 15:21 UTC · `model-upgrade-approval` note (all) · watchdog
+- 2026-11-28 15:22 UTC · `fix-ci-pr945-profile-manager` note (all) · console
+- 2026-11-28 15:23 UTC · `start-build-hand-dispatcher-off-right` → archived (all) · claude
+- 2026-11-28 15:24 UTC · `emergency-finish-7mb-status-file` → pulling-main (all) · orchestrator
+- 2026-11-28 15:24 UTC · `emergency-finish-7mb-status-file` PR 943, note (all) · orchestrator
+- 2026-11-28 15:25 UTC · `fix-ci-pr945-profile-manager` note (all) · Brett
+- 2026-11-28 15:26 UTC · `emergency-finish-7mb-status-file` → assigning-models (all) · orchestrator
+- 2026-11-28 15:26 UTC · `emergency-finish-7mb-status-file` → ready, note (all) · orchestrator
+- 2026-11-28 15:26 UTC · `fix-ci-pr945-profile-manager` → pulling-main (all) · orchestrator
+- 2026-11-28 15:27 UTC · `fix-ci-pr945-profile-manager` branch lander/fix-ci-pr945-profile-manager, PR 949, note (all) · orchestrator
+- 2026-11-28 15:27 UTC · `emergency-finish-7mb-status-file` → sending (all) · orchestrator
+- 2026-11-28 15:28 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:28 UTC · `emergency-finish-7mb-status-file` → building (all) · orchestrator
+- 2026-11-28 15:29 UTC · `fix-ci-pr945-profile-manager` → assigning-models (all) · orchestrator
+- 2026-11-28 15:29 UTC · `fix-ci-pr945-profile-manager` → ready, note (all) · orchestrator
+- 2026-11-28 15:29 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:30 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:30 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:30 UTC · `fix-ci-pr945-profile-manager` → sending (all) · orchestrator
+- 2026-11-28 15:32 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:32 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:32 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:33 UTC · `emergency-finish-7mb-status-file` s1 done (all) · headless
+- 2026-11-28 15:33 UTC · `fix-ci-pr945-profile-manager` → building (all) · orchestrator
+- 2026-11-28 15:33 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:33 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:35 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:36 UTC · `fix-ci-pr945-profile-manager` note (all) · watchdog
+- 2026-11-28 15:36 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:38 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:38 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:39 UTC · `emergency-finish-7mb-status-file` s3 done (all) · headless
+- 2026-11-28 15:39 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:39 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:41 UTC · `emergency-finish-7mb-status-file` s2 done (all) · headless
+- 2026-11-28 15:41 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:41 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:42 UTC · `emergency-finish-7mb-status-file` s4 done (all) · headless
+- 2026-11-28 15:46 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:50 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:50 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:51 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:51 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:52 UTC · `emergency-finish-7mb-status-file` s5 done (all) · headless
+- 2026-11-28 15:52 UTC · `emergency-finish-7mb-status-file` → build-complete (all) · headless
+- 2026-11-28 15:52 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
+- 2026-11-28 15:54 UTC · `emergency-finish-7mb-status-file` → merging-pr, note (all) · lander
+- 2026-11-28 15:54 UTC · `emergency-finish-7mb-status-file` → failed, note (all) · lander
+- 2026-11-28 15:54 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:54 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 15:55 UTC · `emergency-finish-7mb-status-file` → merging-pr, note (all) · lander
+- 2026-11-28 15:56 UTC · `emergency-finish-7mb-status-file` → pr-pulling-main (all) · lander
+- 2026-11-28 15:56 UTC · `emergency-finish-7mb-status-file` → running-ci (all) · lander
+- 2026-11-28 16:10 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 16:12 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 16:13 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 16:15 UTC · `fix-ci-pr945-profile-manager` note (all) · watchdog
+- 2026-11-28 16:15 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 16:16 UTC · `fix-ci-pr945-profile-manager` note (all) · watchdog
+- 2026-11-28 16:16 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 16:17 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 16:19 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 16:20 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
+- 2026-11-28 16:22 UTC · `emergency-finish-7mb-status-file` → archived, note (all) · console
+- 2026-11-28 16:23 UTC · `one-store-plans-builds-one-table-build` → pulling-main (all) · orchestrator
+- 2026-11-28 16:24 UTC · `one-store-plans-builds-one-table-build` branch lander/one-store-plans-builds-one-table-build, PR 950, note (all) · orchestrator
+- 2026-11-28 16:24 UTC · `one-store-plans-builds-one-table-build` → assigning-models (all) · orchestrator
+- 2026-11-28 16:25 UTC · `one-store-plans-builds-one-table-build` → ready, note (all) · orchestrator
+- 2026-11-28 16:25 UTC · `one-store-plans-builds-one-table-build` → sending (all) · orchestrator
+- 2026-11-28 16:26 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 16:26 UTC · `one-store-plans-builds-one-table-build` → building (all) · orchestrator
+- 2026-11-28 16:26 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 16:27 UTC · `one-store-plans-builds-one-table-build` note (all) · watchdog
+- 2026-11-28 16:27 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
+- 2026-11-28 16:33 UTC · `ci-skip-gate` added (0 steps) (all) · claude
+- 2026-11-28 16:34 UTC · `fix-ci-pr945-profile-manager` → archived, note (all) · console
+- 2026-11-28 16:35 UTC · `ci-skip-gate` → splitting (all) · orchestrator
+- 2026-11-28 16:36 UTC · `ci-skip-gate` → split, note (all) · orchestrator
+- 2026-11-28 17:05 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 17:05 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 17:53 UTC · `ci-skip-gate` note (all) · Brett
+- 2026-11-28 17:55 UTC · `ci-skip-gate` → pulling-main (all) · orchestrator
+- 2026-11-28 17:55 UTC · `ci-skip-gate` branch lander/ci-skip-gate, PR 951, note (all) · orchestrator
+- 2026-11-28 17:56 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 17:58 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 17:58 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
+- 2026-11-28 17:59 UTC · `pipeline-autofixer` added (0 steps) (all) · claude
+- 2026-11-28 18:00 UTC · `pipeline-autofixer` note (all) · Brett
+- 2026-11-28 18:02 UTC · `pipeline-autofixer` note (all) · claude
 
 ## Token passes (log)
 
