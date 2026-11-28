@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10520,
- "updatedAt": "2026-11-28T19:59:48.713Z",
+ "rev": 10521,
+ "updatedAt": "2026-11-28T20:22:49.378Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408098,10 +408098,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "lander/ci-skip-gate",
+   "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T19:56:43.359Z",
+   "updatedAt": "2026-11-28T20:17:01.789Z",
    "builtAt": "",
    "notes": [
     {
@@ -408835,6 +408835,116 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $0.19",
      "at": "2026-11-28T19:56:43.359Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T19:58:01.431Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T19:58:01.431Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T19:58:01.431Z"
+    },
+    {
+     "text": "Watchdog: step s8 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T19:58:01.431Z"
+    },
+    {
+     "text": "Watchdog: step s10 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T19:58:01.431Z"
+    },
+    {
+     "text": "Watchdog: step s11 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T19:58:01.431Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s12--sully: brief only · start 11.6K tokens ($0.05) · cost $4.73 · 32 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:01:33.540Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $4.73",
+     "at": "2026-11-28T20:01:40.524Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s13--gina, shared account login)",
+     "at": "2026-11-28T20:02:07.327Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s8 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s10 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s11 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.15",
+     "at": "2026-11-28T20:03:57.348Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s13--gina: brief only · start 11.2K tokens ($0.00) · cost $0.15 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:04:05.217Z"
+    },
+    {
+     "text": "Watchdog: step s13 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-28T20:08:01.466Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s12--joey, shared account login)",
+     "at": "2026-11-28T20:08:26.942Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s12--joey: brief only · start 11.6K tokens ($0.05) · cost $0.30 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:10:50.585Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.30",
+     "at": "2026-11-28T20:11:02.772Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s13--rhonda, shared account login)",
+     "at": "2026-11-28T20:11:15.867Z"
+    },
+    {
+     "text": "Watchdog: step s12 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:14:01.972Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s13--rhonda: brief only · start 11.2K tokens ($0.00) · cost $0.16 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:14:46.499Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.16",
+     "at": "2026-11-28T20:14:57.161Z"
+    },
+    {
+     "text": "Watchdog: step s13 failed at building, attempt 5: tmux session axf-ci-skip-gate--s13--rhonda is gone while the step was building.",
+     "at": "2026-11-28T20:16:01.988Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s13 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:17:01.789Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -408845,7 +408955,7 @@
     "source": "",
     "session": "",
     "link": "",
-    "by": "ci-skip-gate--s13",
+    "by": "Reel Rhonda",
     "brief": "# CI skip gate: when a build may land without CI: step s13\n\nBuild ci-skip-gate (Pipeline 2.0), step s13 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s13 (already cut from main) · branch claude/ci-skip-gate--s13.\n\n## Your step\nBrett's rule (Nov 28 voice): CI never runs right after a build finishes. The lander's order is: build done -> wait its turn to land -> pull latest main into the branch right before merging -> run CI once -> merge. Remove any CI trigger that fires when a build or step finishes; CI runs only in the lander's pre-merge pass. Tests, report.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
@@ -408878,13 +408988,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T19:56:20.538Z",
+     "at": "2026-11-28T20:13:31.622Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s13--paulie",
+     "session": "axf-ci-skip-gate--s13--rhonda",
      "phase": ""
     }
    },
@@ -410773,12 +410883,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 11,
+     "rev": 17,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T19:40:12.059Z",
-     "statusAt": "2026-11-28T19:40:11.975Z",
+     "updatedAt": "2026-11-28T20:13:22.548Z",
+     "statusAt": "2026-11-28T20:13:22.443Z",
      "statusBy": "orchestrator",
-     "attempt": 3,
+     "attempt": 5,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -410849,13 +410960,48 @@
        "by": "orchestrator",
        "attempt": 3,
        "why": "axf-ci-skip-gate--s12--sully on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:06:02.448Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:07:06.777Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:07:47.121Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:08:08.907Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "axf-ci-skip-gate--s12--joey on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:13:22.443Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "session exit 1"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s12",
      "branch": "claude/ci-skip-gate--s12",
-     "tmux": "axf-ci-skip-gate--s12--sully"
+     "tmux": "axf-ci-skip-gate--s12--joey"
     },
     {
      "id": "s13",
@@ -410889,12 +411035,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 9,
+     "rev": 19,
      "createdAt": "2026-11-28T17:54:27.980Z",
-     "updatedAt": "2026-11-28T19:55:13.838Z",
-     "statusAt": "2026-11-28T19:54:51.651Z",
-     "statusBy": "orchestrator",
-     "attempt": 2,
+     "updatedAt": "2026-11-28T20:16:17.150Z",
+     "statusAt": "2026-11-28T20:16:01.988Z",
+     "statusBy": "watchdog",
+     "attempt": 5,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -410943,13 +411090,79 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:00:16.922Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:00:50.424Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:01:12.108Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:01:52.894Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "axf-ci-skip-gate--s13--gina on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:06:14.381Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "session exit 1"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:08:01.466Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "retry forward at building, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:09:14.327Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:10:40.489Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "axf-ci-skip-gate--s13--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:16:01.988Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "tmux session axf-ci-skip-gate--s13--rhonda is gone while the step was building"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s13",
      "branch": "claude/ci-skip-gate--s13",
-     "tmux": "axf-ci-skip-gate--s13--paulie"
+     "tmux": "axf-ci-skip-gate--s13--rhonda",
+     "tried": [
+      "mossesx-max-"
+     ]
     }
    ],
    "profiles": [
@@ -410961,7 +411174,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 403,
+   "rev": 443,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -411067,10 +411280,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "claude/pipeline-autofixer--s13",
+   "branch": "claude/pipeline-autofixer--s11",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T19:59:44.027Z",
+   "updatedAt": "2026-11-28T20:22:44.582Z",
    "builtAt": "",
    "notes": [
     {
@@ -411740,6 +411953,177 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s14--lenny, shared account login)",
      "at": "2026-11-28T19:59:44.027Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s8 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s10 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s12 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s13 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s12--rhonda, shared account login)",
+     "at": "2026-11-28T20:04:51.747Z"
+    },
+    {
+     "text": "Watchdog: step s15 stuck at ready (48 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Watchdog: step s16 stuck at ready (48 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-28T20:03:01.548Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s12--rhonda: brief only · start 10.8K tokens ($0.02) · cost $0.09 · 4 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:07:28.647Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.09",
+     "at": "2026-11-28T20:07:47.112Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s14--lenny: brief only · start 10.9K tokens ($0.02) · cost $2.58 · 42 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:11:00.956Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s13--paulie, shared account login)",
+     "at": "2026-11-28T20:11:52.030Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s11--earl: brief only · start 12.4K tokens ($0.06) · cost $4.59 · 40 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:12:03.261Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $4.59",
+     "at": "2026-11-28T20:12:14.917Z"
+    },
+    {
+     "text": "Watchdog: step s15 stuck at ready (53 min past budget): re-ran the transition (2), the tick exited 1.",
+     "at": "2026-11-28T20:08:01.466Z"
+    },
+    {
+     "text": "Watchdog: step s16 stuck at ready (53 min past budget): re-ran the transition (2), the tick exited 1.",
+     "at": "2026-11-28T20:08:01.466Z"
+    },
+    {
+     "text": "Watchdog: step s14 failed at building, attempt 1: tmux session axf-pipeline-autofixer--s14--lenny is gone while the step was building.",
+     "at": "2026-11-28T20:13:02.090Z"
+    },
+    {
+     "text": "Watchdog: step s15 failed at ready, attempt 1: ready did not move after 2 re-run(s) of the transition (58 min past its budget).",
+     "at": "2026-11-28T20:13:02.090Z"
+    },
+    {
+     "text": "Watchdog: step s16 failed at ready, attempt 1: ready did not move after 2 re-run(s) of the transition (58 min past its budget).",
+     "at": "2026-11-28T20:13:02.090Z"
+    },
+    {
+     "text": "Watchdog: step s11 failed at building, attempt 3: tmux session axf-pipeline-autofixer--s11--earl is gone while the step was building.",
+     "at": "2026-11-28T20:14:01.972Z"
+    },
+    {
+     "text": "Watchdog: step s14 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-28T20:14:01.972Z"
+    },
+    {
+     "text": "Watchdog: step s15 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-28T20:14:01.972Z"
+    },
+    {
+     "text": "Watchdog: step s16 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-28T20:14:01.972Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s12--rhonda, shared account login)",
+     "at": "2026-11-28T20:14:30.723Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s13--paulie: brief only · start 10.8K tokens ($0.02) · cost $0.10 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:14:38.749Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.10",
+     "at": "2026-11-28T20:15:07.206Z"
+    },
+    {
+     "text": "Watchdog: step s11 retried at ready, attempt 4 on hulu0241.",
+     "at": "2026-11-28T20:15:01.562Z"
+    },
+    {
+     "text": "Watchdog: step s13 failed at building, attempt 2: tmux session axf-pipeline-autofixer--s13--paulie is gone while the step was building.",
+     "at": "2026-11-28T20:17:01.789Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s11--sully, shared account login)",
+     "at": "2026-11-28T20:17:45.382Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s14--paulie, shared account login)",
+     "at": "2026-11-28T20:17:52.960Z"
+    },
+    {
+     "text": "Watchdog: step s13 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-28T20:18:01.449Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s11--sully: brief only · start 12.4K tokens ($0.06) · cost $0.21 · 2 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:19:30.133Z"
+    },
+    {
+     "text": "Watchdog: step s15 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-28T20:20:02.597Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 2 runs, $0.87",
+     "at": "2026-11-28T20:20:29.855Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.11",
+     "at": "2026-11-28T20:20:52.450Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s14--paulie: brief only · start 10.9K tokens ($0.02) · cost $0.11 · 4 turns · 6 tools, MCP none",
+     "at": "2026-11-28T20:21:09.060Z"
+    },
+    {
+     "text": "Watchdog: step s11 failed at building, attempt 4: tmux session axf-pipeline-autofixer--s11--sully is gone while the step was building.",
+     "at": "2026-11-28T20:21:01.283Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s13 retried at ready, attempt 4 on hulu0241.",
+     "at": "2026-11-28T20:21:01.283Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s11 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-28T20:22:02.169Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [
@@ -411777,8 +412161,8 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "pipeline-autofixer--s14",
-    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s14\n\nBuild pipeline-autofixer (Pipeline 2.0), step s14 of 16. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s14 (already cut from main) · branch claude/pipeline-autofixer--s14.\n\n## Your step\nFull pipeline test driver, no human: apps/console-web/plugins/pipeline-autofixer/e2e/full-pipeline-test.mjs + e2e/README.md (only this folder, not planted.mjs). Puts a real small build (a docs-only canary, id prefix autofix-canary-) through the whole pipeline and asserts each stage with a timeout, writing every stage as an autofix activity (`autofixer.mjs activity open/close`): created in the orchestrator -> split by pipeline.mjs intake (steps exist, each <= 30 min) -> Pending -> queued (as the autofixer run, the canary is the one build it may queue itself) -> dispatcher gives it a slot and an account -> building with a live session -> steps tick and reach main through builds-live -> built with one PR -> CI ran once -> lander merges with the head pinned -> complete; at each stage it also checks the status, priority tag and badge the console API returns for the build. Exit 0 only when all pass; prints a JSON result per stage {stage, ok, tookMs, evidence}; `--stage <name>` re-runs one; cleans its canary up at the end. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/e2e/full-pipeline-test.mjs, apps/console-web/plugins/pipeline-autofixer/e2e/README.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "pipeline-autofixer--s13",
+    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s13\n\nBuild pipeline-autofixer (Pipeline 2.0), step s13 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s13 (already cut from main) · branch claude/pipeline-autofixer--s13.\n\n## Your step\nLive activity list: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx + web/ActivityRow.tsx + web/activity-list.css (only these files). `export function ActivityList({ runId }: { runId: string })`: reads GET /api/plugins/pipeline-autofixer/activities and updates in real time from GET events (SSE); every action, check, test, fix, CI run, merge and restart is a row with a pass / fail / running / skipped badge (framework Chip with valid tones; running animates), kind icon, title, start time, end time, live-ticking duration and cost. Rows expand (ActivityRow) to show all details: commands, output, errors, files, PR links, CI run links. Filter by state and kind with framework controls, newest first with the running ones pinned on top, keeps expanded rows open across updates, fixed cell widths so rows don't jump. Tokens only, framework controls, each row carries data-axf-target `row:<activity id>`. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx, apps/console-web/plugins/pipeline-autofixer/web/ActivityRow.tsx, apps/console-web/plugins/pipeline-autofixer/web/activity-list.css. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -411810,13 +412194,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T19:57:11.459Z",
+     "at": "2026-11-28T20:19:36.879Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-pipeline-autofixer--s13--lenny",
+     "session": "axf-pipeline-autofixer--s14--paulie",
      "phase": ""
     }
    },
@@ -413626,12 +414010,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 14,
+     "rev": 23,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:59:06.915Z",
-     "statusAt": "2026-11-28T19:59:06.834Z",
+     "updatedAt": "2026-11-28T20:22:32.960Z",
+     "statusAt": "2026-11-28T20:22:32.882Z",
      "statusBy": "orchestrator",
-     "attempt": 3,
+     "attempt": 5,
      "statusLog": [
       {
        "status": "pending",
@@ -413702,20 +414086,72 @@
        "by": "orchestrator",
        "attempt": 3,
        "why": "axf-pipeline-autofixer--s11--earl on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:14:01.972Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "tmux session axf-pipeline-autofixer--s11--earl is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:15:01.562Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "retry forward at building, attempt 4"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:16:08.937Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:17:24.209Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "axf-pipeline-autofixer--s11--sully on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:21:01.283Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "tmux session axf-pipeline-autofixer--s11--sully is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:22:02.169Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "retry forward at building, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:22:32.882Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "building",
+     "status": "sending",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s11",
      "branch": "claude/pipeline-autofixer--s11",
-     "tmux": "axf-pipeline-autofixer--s11--earl"
+     "tmux": "axf-pipeline-autofixer--s11--earl",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s12",
      "uid": "st-mx0q08zs1wktyt",
      "title": "",
      "text": "Live terminal pane: apps/console-web/plugins/pipeline-autofixer/web/TerminalPane.tsx + web/terminal-pane.css (only these files). `export function TerminalPane({ runId }: { runId: string })`: streams GET /api/plugins/pipeline-autofixer/terminal/stream (SSE, chunks {seq, stream: 'in'|'out', text, at}; back-fill with GET terminal?after=<seq>, reconnect from the last seq), shows the headless session's full input and output in a monospace scrollback with input and output told apart by theme tokens, ANSI colours mapped to tokens, follow-tail that pauses when Brett scrolls up with a 'Jump to live' button, search, copy, wrap toggle, a live / reconnecting / ended indicator, and virtualised rows so hours of output stay smooth on the phone. Toolbar is role=toolbar with aria-label; tokens only, framework controls (Button, fx-iconbtn), data-axf-target on controls, no hardcoded sizes or colours. Commit.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "1",
      "group": "",
@@ -413729,14 +414165,15 @@
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "2026-11-28T19:56:15.553Z",
+     "doneAt": "2026-11-28T20:20:40.794Z",
      "note": "",
      "triage": {
-      "model": "Opus",
-      "rule": "designer",
-      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
+      "model": "Fable",
+      "rule": "second-try",
+      "why": "Second try: 2 failed tries (limit 1)",
       "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
+      "at": "2026-11-28T20:12:28.008Z",
+      "from": "Opus",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
@@ -413744,15 +414181,15 @@
        "areas": 1,
        "minutes": 15,
        "dependents": 6,
-       "priorFailures": 0
+       "priorFailures": 2
       }
      },
-     "rev": 10,
+     "rev": 23,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:56:16.078Z",
-     "statusAt": "2026-11-28T19:50:30.863Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-28T20:20:40.941Z",
+     "statusAt": "2026-11-28T20:20:40.794Z",
+     "statusBy": "headless",
+     "attempt": 5,
      "statusLog": [
       {
        "status": "pending",
@@ -413788,20 +414225,90 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "axf-pipeline-autofixer--s12--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:02:15.030Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "session exit 1"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:03:01.548Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:03:35.406Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:03:49.980Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: refused: pipeline-autofixer--s12 already has a live session: lock launching (heartbeat 2026-11-28T20:03:47.338Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:04:42.467Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-pipeline-autofixer--s12--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:11:27.745Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "session exit 1"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:12:27.143Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:12:45.887Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "launch on mossesx-max-: refused: pipeline-autofixer--s12 already has a live session: lock launching (heartbeat 2026-11-28T20:12:34.807Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:13:52.829Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T20:20:40.794Z",
+       "by": "headless",
+       "attempt": 5,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s12",
      "branch": "claude/pipeline-autofixer--s12",
-     "tmux": "axf-pipeline-autofixer--s12--lenny"
+     "tmux": "axf-pipeline-autofixer--s12--rhonda"
     },
     {
      "id": "s13",
      "uid": "st-mx0q08zs1xrir5",
      "title": "",
      "text": "Live activity list: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx + web/ActivityRow.tsx + web/activity-list.css (only these files). `export function ActivityList({ runId }: { runId: string })`: reads GET /api/plugins/pipeline-autofixer/activities and updates in real time from GET events (SSE); every action, check, test, fix, CI run, merge and restart is a row with a pass / fail / running / skipped badge (framework Chip with valid tones; running animates), kind icon, title, start time, end time, live-ticking duration and cost. Rows expand (ActivityRow) to show all details: commands, output, errors, files, PR links, CI run links. Filter by state and kind with framework controls, newest first with the running ones pinned on top, keeps expanded rows open across updates, fixed cell widths so rows don't jump. Tokens only, framework controls, each row carries data-axf-target `row:<activity id>`. Commit.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "1",
      "group": "",
@@ -413815,15 +414322,16 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": true,
-     "doneAt": "2026-11-28T19:56:41.743Z",
+     "done": false,
+     "doneAt": "",
      "note": "",
      "triage": {
-      "model": "Opus",
-      "rule": "designer",
-      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
+      "model": "Fable",
+      "rule": "second-try",
+      "why": "Second try: 1 failed try (limit 1)",
       "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
+      "at": "2026-11-28T20:17:51.154Z",
+      "from": "Opus",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
@@ -413831,15 +414339,15 @@
        "areas": 1,
        "minutes": 15,
        "dependents": 0,
-       "priorFailures": 0
+       "priorFailures": 1
       }
      },
-     "rev": 10,
+     "rev": 21,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:56:42.578Z",
-     "statusAt": "2026-11-28T19:51:19.585Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-28T20:21:25.309Z",
+     "statusAt": "2026-11-28T20:21:01.283Z",
+     "statusBy": "watchdog",
+     "attempt": 4,
      "statusLog": [
       {
        "status": "pending",
@@ -413875,13 +414383,79 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "axf-pipeline-autofixer--s13--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:02:28.117Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "session exit 1"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:03:01.548Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:09:56.899Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:11:36.658Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-pipeline-autofixer--s13--paulie on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:17:01.789Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "tmux session axf-pipeline-autofixer--s13--paulie is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:18:01.449Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at building, attempt 3"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:18:28.041Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:19:41.644Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: axf-pipeline-autofixer--s9--lenny, axf-afxtest-3081799, axf-pipeline-autofixer--s14--paulie, axf-afxtest-3090984, axf-pipeline-autofixer--s11--sully,"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:21:01.283Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "retry forward at building, attempt 4"
       }
      ],
-     "status": "building",
-     "account": "mossesx-max-",
+     "status": "ready",
+     "account": "hulu0241",
      "worktree": "/root/axf-builds/pipeline-autofixer--s13",
      "branch": "claude/pipeline-autofixer--s13",
-     "tmux": "axf-pipeline-autofixer--s13--lenny"
+     "tmux": "axf-pipeline-autofixer--s13--lenny",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s14",
@@ -413920,12 +414494,13 @@
        "priorFailures": 0
       }
      },
-     "rev": 9,
+     "rev": 17,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:59:39.411Z",
-     "statusAt": "2026-11-28T19:59:39.327Z",
+     "updatedAt": "2026-11-28T20:22:44.668Z",
+     "statusAt": "2026-11-28T20:22:44.582Z",
      "statusBy": "orchestrator",
-     "attempt": 1,
+     "attempt": 2,
+     "failedFrom": "building",
      "statusLog": [
       {
        "status": "pending",
@@ -413961,13 +414536,51 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "axf-pipeline-autofixer--s14--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:13:02.090Z",
+       "by": "watchdog",
+       "attempt": 1,
+       "why": "tmux session axf-pipeline-autofixer--s14--lenny is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:14:01.972Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:16:36.646Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T20:17:33.070Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-pipeline-autofixer--s14--paulie on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:22:44.582Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "session exit 1"
       }
      ],
-     "status": "building",
+     "status": "failed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s14",
      "branch": "claude/pipeline-autofixer--s14",
-     "tmux": "axf-pipeline-autofixer--s14--lenny"
+     "tmux": "axf-pipeline-autofixer--s14--paulie",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s15",
@@ -414005,12 +414618,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 12,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-28T18:16:10.558Z",
-     "statusAt": "2026-11-28T18:14:58.864Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-28T20:20:19.616Z",
+     "statusAt": "2026-11-28T20:20:02.597Z",
+     "statusBy": "watchdog",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -414032,9 +414645,45 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:13:02.090Z",
+       "by": "watchdog",
+       "attempt": 1,
+       "why": "ready did not move after 2 re-run(s) of the transition (58 min past its budget)"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:14:01.972Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at ready, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T20:18:05.339Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:19:08.595Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: axf-pipeline-autofixer--s9--lenny, axf-pipeline-autofixer--s12--rhonda, axf-afxtest-3081799, axf-pipeline-autofixer--s14--paulie, axf-afxtest-3090984"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:20:02.597Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at sending, attempt 3"
       }
      ],
      "status": "ready",
+     "account": "hulu0241",
      "worktree": "/root/axf-builds/pipeline-autofixer--s15",
      "branch": "claude/pipeline-autofixer--s15"
     },
@@ -414076,12 +414725,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 9,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-28T18:16:10.558Z",
-     "statusAt": "2026-11-28T18:15:25.788Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-28T20:14:18.949Z",
+     "statusAt": "2026-11-28T20:14:01.972Z",
+     "statusBy": "watchdog",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -414103,9 +414752,24 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T20:13:02.090Z",
+       "by": "watchdog",
+       "attempt": 1,
+       "why": "ready did not move after 2 re-run(s) of the transition (58 min past its budget)"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T20:14:01.972Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at ready, attempt 2"
       }
      ],
      "status": "ready",
+     "account": "hulu0241",
      "worktree": "/root/axf-builds/pipeline-autofixer--s16",
      "branch": "claude/pipeline-autofixer--s16"
     }
@@ -414119,7 +414783,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 456,
+   "rev": 530,
    "deleted": false,
    "deletedAt": "",
    "pending": {

@@ -845,50 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 14:31 UTC · `theme-editor` note (all) · watchdog
-- 2026-11-28 14:31 UTC · `md-studio` → landed, note (all) · watchdog
-- 2026-11-28 14:31 UTC · `crew-retrain` note (all) · watchdog
-- 2026-11-28 14:32 UTC · `md-studio` → complete, note (all) · verify
-- 2026-11-28 14:41 UTC · `console-commands` note (all) · watchdog
-- 2026-11-28 15:10 UTC · `fix-ci-pr945-profile-manager` note (all) · admin
-- 2026-11-28 15:12 UTC · `crew-retrain` → landed, note (all) · watchdog
-- 2026-11-28 15:12 UTC · `crew-retrain` → complete, note (all) · verify
-- 2026-11-28 15:14 UTC · `profile-manager` → archived (all) · claude-overnight
-- 2026-11-28 15:14 UTC · `start-build-hand-dispatcher-off-right` → pulling-main (all) · orchestrator
-- 2026-11-28 15:15 UTC · `start-build-hand-dispatcher-off-right` branch lander/start-build-hand-dispatcher-off-right, PR 948, note (all) · orchestrator
-- 2026-11-28 15:15 UTC · `start-build-hand-dispatcher-off-right` → assigning-models (all) · orchestrator
-- 2026-11-28 15:16 UTC · `start-build-hand-dispatcher-off-right` → ready, note (all) · orchestrator
-- 2026-11-28 15:16 UTC · `start-build-hand-dispatcher-off-right` → sending (all) · orchestrator
-- 2026-11-28 15:17 UTC · `start-build-hand-dispatcher-off-right` note (all) · watchdog
-- 2026-11-28 15:17 UTC · `start-build-hand-dispatcher-off-right` → building (all) · orchestrator
-- 2026-11-28 15:17 UTC · `start-build-hand-dispatcher-off-right` note (all) · orchestrator
-- 2026-11-28 15:19 UTC · `fix-ci-pr945-profile-manager` note (all) · console
-- 2026-11-28 15:21 UTC · `model-upgrade-approval` note (all) · watchdog
-- 2026-11-28 15:22 UTC · `fix-ci-pr945-profile-manager` note (all) · console
-- 2026-11-28 15:23 UTC · `start-build-hand-dispatcher-off-right` → archived (all) · claude
-- 2026-11-28 15:24 UTC · `emergency-finish-7mb-status-file` → pulling-main (all) · orchestrator
-- 2026-11-28 15:24 UTC · `emergency-finish-7mb-status-file` PR 943, note (all) · orchestrator
-- 2026-11-28 15:25 UTC · `fix-ci-pr945-profile-manager` note (all) · Brett
-- 2026-11-28 15:26 UTC · `emergency-finish-7mb-status-file` → assigning-models (all) · orchestrator
-- 2026-11-28 15:26 UTC · `emergency-finish-7mb-status-file` → ready, note (all) · orchestrator
-- 2026-11-28 15:26 UTC · `fix-ci-pr945-profile-manager` → pulling-main (all) · orchestrator
-- 2026-11-28 15:27 UTC · `fix-ci-pr945-profile-manager` branch lander/fix-ci-pr945-profile-manager, PR 949, note (all) · orchestrator
-- 2026-11-28 15:27 UTC · `emergency-finish-7mb-status-file` → sending (all) · orchestrator
-- 2026-11-28 15:28 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:28 UTC · `emergency-finish-7mb-status-file` → building (all) · orchestrator
-- 2026-11-28 15:29 UTC · `fix-ci-pr945-profile-manager` → assigning-models (all) · orchestrator
-- 2026-11-28 15:29 UTC · `fix-ci-pr945-profile-manager` → ready, note (all) · orchestrator
-- 2026-11-28 15:29 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:30 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:30 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:30 UTC · `fix-ci-pr945-profile-manager` → sending (all) · orchestrator
-- 2026-11-28 15:32 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
-- 2026-11-28 15:32 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:32 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:33 UTC · `emergency-finish-7mb-status-file` s1 done (all) · headless
-- 2026-11-28 15:33 UTC · `fix-ci-pr945-profile-manager` → building (all) · orchestrator
-- 2026-11-28 15:33 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
-- 2026-11-28 15:33 UTC · `fix-ci-pr945-profile-manager` note (all) · orchestrator
 - 2026-11-28 15:35 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
 - 2026-11-28 15:36 UTC · `fix-ci-pr945-profile-manager` note (all) · watchdog
 - 2026-11-28 15:36 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
@@ -1245,6 +1201,50 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 19:58 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 19:59 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 19:59 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:01 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:01 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:02 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:02 UTC · `pipeline-autofixer` s12 undone (all) · orchestrator
+- 2026-11-28 20:02 UTC · `pipeline-autofixer` s13 undone (all) · orchestrator
+- 2026-11-28 20:03 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:04 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:04 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:06 UTC · `ci-skip-gate` s12 undone (all) · orchestrator
+- 2026-11-28 20:07 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:07 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:08 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 20:08 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:10 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:11 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:11 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:11 UTC · `pipeline-autofixer` s12 undone (all) · orchestrator
+- 2026-11-28 20:11 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:12 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:12 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:12 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:13 UTC · `pipeline-autofixer` s14 undone, note (all) · watchdog
+- 2026-11-28 20:14 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 20:14 UTC · `pipeline-autofixer` s11 undone, note (all) · watchdog
+- 2026-11-28 20:14 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:14 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:14 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 20:15 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:15 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:16 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 20:17 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 20:17 UTC · `pipeline-autofixer` s13 undone, note (all) · watchdog
+- 2026-11-28 20:17 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:17 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:18 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:19 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:20 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:20 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:20 UTC · `pipeline-autofixer` s12 done (all) · headless
+- 2026-11-28 20:20 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:21 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 20:21 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:22 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 20:22 UTC · `pipeline-autofixer` s14 undone (all) · orchestrator
 
 ## Token passes (log)
 
