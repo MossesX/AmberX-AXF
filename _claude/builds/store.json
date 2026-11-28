@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10540,
- "updatedAt": "2026-11-28T22:06:12.704Z",
+ "rev": 10541,
+ "updatedAt": "2026-11-28T22:06:37.979Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408144,7 +408144,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T22:05:07.813Z",
+   "updatedAt": "2026-11-28T22:05:39.675Z",
    "builtAt": "",
    "notes": [
     {
@@ -409270,6 +409270,11 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s5--lenny, shared account login)",
      "at": "2026-11-28T22:05:07.813Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T22:05:01.544Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -410735,11 +410740,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 20,
+     "rev": 21,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T20:34:34.069Z",
-     "statusAt": "2026-11-28T20:34:34.014Z",
-     "statusBy": "console",
+     "updatedAt": "2026-11-28T22:05:39.754Z",
+     "statusAt": "2026-11-28T22:05:39.675Z",
+     "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
       {
@@ -410875,9 +410880,16 @@
        "attempt": 1,
        "why": "Retry by console: Steps were falsely failed by the pipeline-lock jam; DB cleaned, retry",
        "reset": true
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T22:05:39.675Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
+     "status": "sending",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s6",
      "branch": "claude/ci-skip-gate--s6",
@@ -412030,7 +412042,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 623,
+   "rev": 625,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -416851,7 +416863,7 @@
    "branch": "lander/fix-step-exit-lock-jam",
    "pr": "953",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T22:05:01.544Z",
+   "updatedAt": "2026-11-28T22:05:55.879Z",
    "builtAt": "",
    "notes": [
     {
@@ -417084,13 +417096,15 @@
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T22:05:01.544Z",
-     "by": "watchdog"
+     "at": "2026-11-28T22:05:01.544Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-28T22:05:01.544Z",
-     "by": "watchdog"
+     "at": "2026-11-28T22:05:01.544Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-step-exit-lock-jam--s4--earl, shared account login)",
+     "at": "2026-11-28T22:05:55.879Z"
     }
    ],
    "approvals": [
@@ -417830,7 +417844,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 147,
+   "rev": 148,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
