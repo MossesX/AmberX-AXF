@@ -845,7 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 15:35 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
 - 2026-11-28 15:36 UTC · `fix-ci-pr945-profile-manager` note (all) · watchdog
 - 2026-11-28 15:36 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
 - 2026-11-28 15:38 UTC · `emergency-finish-7mb-status-file` note (all) · orchestrator
@@ -1245,6 +1244,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 20:21 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 20:22 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 20:22 UTC · `pipeline-autofixer` s14 undone (all) · orchestrator
+- 2026-11-28 20:23 UTC · `pipeline-autofixer` note (all) · orchestrator
 
 ## Token passes (log)
 
