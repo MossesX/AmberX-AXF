@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10548,
- "updatedAt": "2026-11-28T23:12:00.936Z",
+ "rev": 10549,
+ "updatedAt": "2026-11-28T23:12:30.671Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -419427,7 +419427,7 @@
    "branch": "claude/plugin-removal-check--s2",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T23:11:45.417Z",
+   "updatedAt": "2026-11-28T23:12:06.376Z",
    "builtAt": "",
    "notes": [
     {
@@ -420192,10 +420192,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 6,
+     "rev": 7,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T21:04:02.015Z",
-     "statusAt": "2026-11-28T21:00:36.282Z",
+     "updatedAt": "2026-11-28T23:12:06.468Z",
+     "statusAt": "2026-11-28T23:12:06.376Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -420219,9 +420219,17 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:12:06.376Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s4",
      "branch": "claude/plugin-removal-check--s4"
     },
@@ -420710,7 +420718,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 158,
+   "rev": 159,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
