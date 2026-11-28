@@ -132,6 +132,7 @@ test('CI running or not started: the build waits in running-ci, CI is started on
   const opts = base(r, gh, store, now);
   let out = await tick(opts);
   assert.equal(store.list[0].status, 'running-ci'); assert.match(out.waiting, /not started/);
+  assert.equal(gh.calls.filter((c) => c.includes('/dispatches')).length, 1, 'started in the same pass: nothing else starts CI on a build branch');
   now.add(11); await tick(opts); now.add(1); await tick(opts);
   assert.equal(gh.calls.filter((c) => c.includes('/dispatches')).length, 1, 'dispatched once per head');
   state = 'running'; out = await tick(opts); assert.equal(out.waiting, 'CI is running');

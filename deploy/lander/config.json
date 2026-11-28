@@ -5,7 +5,7 @@
   "backoffBaseMin": 2,
   "backoffFactor": 2,
   "backoffMaxMin": 30,
-  "ciNoneKickMin": 10,
+  "ciNoneKickMin": 0,
   "ciTimeoutMin": 120,
   "fixTimeoutMin": 60,
   "notifyAfterAttempts": 3,
