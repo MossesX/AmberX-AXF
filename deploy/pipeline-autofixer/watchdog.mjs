@@ -90,9 +90,11 @@ export function world(env = process.env) {
     taskDue() { return af('task', 'due').code === EXIT.due; },
     af,
     sessions() {
-      const r = run('tmux', ['ls', '-F', '#{session_name}\t#{session_created}']);
+      // creation time first, then a space: without a UTF-8 locale (systemd, a clean env) tmux prints a tab in -F as '_'
+      const r = run('tmux', ['ls', '-F', '#{session_created} #{session_name}']);
       if (r.code !== 0) return [];
-      return r.out.split('\n').map((l) => l.split('\t')).filter(([n]) => n && re.test(n)).map(([n, c]) => ({ name: n, createdAt: Number(c) * 1000 || 0 }));
+      return r.out.split('\n').map((l) => { const i = l.indexOf(' '); return i < 0 ? ['', ''] : [l.slice(i + 1), l.slice(0, i)]; })
+        .filter(([n]) => n && re.test(n)).map(([n, c]) => ({ name: n, createdAt: Number(c) * 1000 || 0 }));
     },
     kill(name) { return run('tmux', ['kill-session', '-t', `=${name}`]).code === 0; },
     queued() {
