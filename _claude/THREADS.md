@@ -845,78 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-27 19:31 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
-- 2026-11-27 19:31 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
-- 2026-11-27 19:31 UTC · `amberx-handsfree` → landed, note (all) · watchdog
-- 2026-11-27 19:31 UTC · `mosses-build-tools` → landed, note (all) · watchdog
-- 2026-11-27 19:31 UTC · `assistant-no-subagents` → landed, note (all) · watchdog
-- 2026-11-27 19:31 UTC · `refactor-all` → landed, note (all) · watchdog
-- 2026-11-27 19:31 UTC · `enterprise-branding` → landed, note (all) · watchdog
-- 2026-11-27 19:32 UTC · `enterprise-branding` → complete, note (all) · verify
-- 2026-11-27 19:32 UTC · `amberx-handsfree` → complete, note (all) · verify
-- 2026-11-27 19:32 UTC · `refactor-all` → complete, note (all) · verify
-- 2026-11-27 19:32 UTC · `mosses-build-tools` → complete, note (all) · verify
-- 2026-11-27 19:32 UTC · `assistant-no-subagents` → complete, note (all) · verify
-- 2026-11-27 19:41 UTC · `plan-studio` note (all) · watchdog
-- 2026-11-27 19:41 UTC · `x.conformance` → fixing, note (all) · watchdog
-- 2026-11-27 19:41 UTC · `live-key-checks` note (all) · watchdog
-- 2026-11-27 19:41 UTC · `ui-review` note (all) · watchdog
-- 2026-11-27 19:41 UTC · `audio-extract` note (all) · watchdog
-- 2026-11-27 19:51 UTC · `settings-compact` → landed, note (all) · watchdog
-- 2026-11-27 19:51 UTC · `ui-all-assets` → landed, note (all) · watchdog
-- 2026-11-27 19:51 UTC · `x.windows` → fixing, note (all) · watchdog
-- 2026-11-27 19:51 UTC · `audio-output-recorder` note (all) · watchdog
-- 2026-11-27 19:51 UTC · `layout-repeating-slots` note (all) · watchdog
-- 2026-11-27 19:55 UTC · `settings-compact` → complete, note (all) · verify
-- 2026-11-27 19:55 UTC · `ui-all-assets` → complete, note (all) · verify
-- 2026-11-27 20:00 UTC · `x.terminal` → fixing, note (all) · watchdog
-- 2026-11-27 20:00 UTC · `agent-swarm` note (all) · watchdog
-- 2026-11-27 20:00 UTC · `agent-swarm-fable-rebuild` note (all) · watchdog
-- 2026-11-27 20:00 UTC · `ai-keys` note (all) · watchdog
-- 2026-11-27 20:00 UTC · `builds-share-one-claude-login-write` note (all) · watchdog
-- 2026-11-27 20:10 UTC · `x.android.modules` → fixing, note (all) · watchdog
-- 2026-11-27 20:10 UTC · `every-skin-ships-light-dark-colour-theme` note (all) · watchdog
-- 2026-11-27 20:10 UTC · `skins-plugin-merge-main-and-land` note (all) · watchdog
-- 2026-11-27 20:10 UTC · `console-skin-axhub-only` note (all) · watchdog
-- 2026-11-27 20:10 UTC · `hotfix-desktop-console-draws-app-menu` note (all) · watchdog
-- 2026-11-27 20:12 UTC · `toolbar-widgets-in-any-banner-style` note (all) · orchestrator
-- 2026-11-27 20:12 UTC · `toolbar-widgets-in-any-banner-style` note (all) · orchestrator
-- 2026-11-27 20:20 UTC · `x.android.showcase` → fixing, note (all) · watchdog
-- 2026-11-27 20:20 UTC · `voice-listener-use-claude-when-connected` note (all) · watchdog
-- 2026-11-27 20:20 UTC · `gate-rules-plugin-in-the-console` note (all) · watchdog
-- 2026-11-27 20:20 UTC · `build-rules-tab-gate-rules-vps-owns` note (all) · watchdog
-- 2026-11-27 20:20 UTC · `all-settings-interfaces-open-floating` note (all) · watchdog
-- 2026-11-27 20:23 UTC · `approvals-page-auto-approve-toggle-1-h-2-h-until` note (all) · orchestrator
-- 2026-11-27 20:24 UTC · `approvals-page-auto-approve-toggle-1-h-2-h-until` note (all) · orchestrator
-- 2026-11-27 20:30 UTC · `x.web.core` → fixing, note (all) · watchdog
-- 2026-11-27 20:30 UTC · `layout-repeating-slots` → landed, note (all) · watchdog
-- 2026-11-27 20:30 UTC · `owner-recognized-everywhere-veto` note (all) · watchdog
-- 2026-11-27 20:30 UTC · `data-container-axf-data-holds-all` note (all) · watchdog
-- 2026-11-27 20:30 UTC · `get-main-green-unblock-lander-land-axf` note (all) · watchdog
-- 2026-11-27 20:31 UTC · `layout-repeating-slots` → complete, note (all) · verify
-- 2026-11-27 20:39 UTC · `x.web.templates` → fixing, note (all) · watchdog
-- 2026-11-27 20:40 UTC · `stack-walkthrough` note (all) · watchdog
-- 2026-11-27 20:40 UTC · `ai-keys` → landed, note (all) · watchdog
-- 2026-11-27 20:40 UTC · `fable-rebuild-plan-studio-cleared-out` note (all) · watchdog
-- 2026-11-27 20:43 UTC · `ai-keys` → complete, note (all) · verify
-- 2026-11-27 20:50 UTC · `x.engine.cli` → fixing, note (all) · watchdog
-- 2026-11-27 20:50 UTC · `molly-opus` note (all) · watchdog
-- 2026-11-27 21:00 UTC · `x.engine.install` → fixing, note (all) · watchdog
-- 2026-11-27 21:10 UTC · `x.libs.browser` → fixing, note (all) · watchdog
-- 2026-11-27 21:20 UTC · `x.librarytemplates` → fixing, note (all) · watchdog
-- 2026-11-27 21:30 UTC · `x.console.web` → fixing, note (all) · watchdog
-- 2026-11-27 21:40 UTC · `x.console.api` → fixing, note (all) · watchdog
-- 2026-11-27 21:50 UTC · `x.console.plan` → fixing, note (all) · watchdog
-- 2026-11-27 22:00 UTC · `x.console.panel` → fixing, note (all) · watchdog
-- 2026-11-27 22:10 UTC · `x.ci` → fixing, note (all) · watchdog
-- 2026-11-27 22:20 UTC · `x.deploy.site` → fixing, note (all) · watchdog
-- 2026-11-27 22:30 UTC · `x.web.demo` → fixing, note (all) · watchdog
-- 2026-11-27 22:37 UTC · `emergency-remove-every-leftover-json` added (3 steps) (all) · claude-voice
-- 2026-11-27 22:37 UTC · `emergency-remove-every-leftover-json` → queued, note (all) · console
-- 2026-11-27 22:38 UTC · `emergency-remove-every-leftover-json` note (all) · claude-voice
-- 2026-11-27 22:42 UTC · `x.console.build` → fixing, note (all) · watchdog
-- 2026-11-27 22:50 UTC · `x.console.mcp` → fixing, note (all) · watchdog
-- 2026-11-27 23:00 UTC · `x.projects` → fixing, note (all) · watchdog
 - 2026-11-28 01:06 UTC · `claude-emergency-access` note (all) · watchdog
 - 2026-11-28 01:06 UTC · `emergency-remove-every-leftover-js` note (all) · watchdog
 - 2026-11-28 01:06 UTC · `emergency-check-can-these-plugins-` note (all) · watchdog
@@ -1245,6 +1173,78 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 18:03 UTC · `ci-skip-gate` → ready, note (all) · orchestrator
 - 2026-11-28 18:03 UTC · `pipeline-autofixer` → splitting (all) · orchestrator
 - 2026-11-28 18:03 UTC · `ci-skip-gate` → sending (all) · orchestrator
+- 2026-11-28 18:04 UTC · `pipeline-autofixer` note (all) · claude
+- 2026-11-28 18:04 UTC · `pipeline-autofixer` note (all) · claude
+- 2026-11-28 18:04 UTC · `pipeline-autofixer` note (all) · claude
+- 2026-11-28 18:05 UTC · `pipeline-autofixer` note (all) · claude
+- 2026-11-28 18:05 UTC · `pipeline-autofixer` → split, note (all) · orchestrator
+- 2026-11-28 18:05 UTC · `ci-skip-gate` → building (all) · orchestrator
+- 2026-11-28 18:05 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:06 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:07 UTC · `pipeline-autofixer` → pulling-main (all) · orchestrator
+- 2026-11-28 18:07 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:07 UTC · `pipeline-autofixer` branch lander/pipeline-autofixer, PR 952, note (all) · orchestrator
+- 2026-11-28 18:08 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:08 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:10 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:11 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:11 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:11 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:12 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:12 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:12 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:12 UTC · `grids-get-their-own-full-token-set` → fixing, note (all) · watchdog
+- 2026-11-28 18:12 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:14 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:14 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:14 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:15 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:15 UTC · `pipeline-autofixer` → assigning-models (all) · orchestrator
+- 2026-11-28 18:15 UTC · `pipeline-autofixer` → ready, note (all) · orchestrator
+- 2026-11-28 18:15 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:16 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:16 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:16 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:16 UTC · `pipeline-autofixer` → sending (all) · orchestrator
+- 2026-11-28 18:17 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:18 UTC · `pipeline-autofixer` → building (all) · orchestrator
+- 2026-11-28 18:18 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:19 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:19 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:19 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:20 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:20 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:20 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:21 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:21 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:21 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:22 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:22 UTC · `fast-stale-check-page-load-build-store` → fixing, note (all) · watchdog
+- 2026-11-28 18:23 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:23 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 18:24 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:24 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:24 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:24 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:24 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:24 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:24 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:25 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:25 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:26 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:26 UTC · `pipeline-autofixer` s3 undone, note (all) · watchdog
+- 2026-11-28 18:26 UTC · `pipeline-autofixer` s3 done (all) · foreign-write
+- 2026-11-28 18:26 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:26 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 18:27 UTC · `pipeline-autofixer` s3 undone, note (all) · watchdog
+- 2026-11-28 18:28 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:28 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 18:28 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:29 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:29 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 18:29 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 18:30 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 18:30 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 
