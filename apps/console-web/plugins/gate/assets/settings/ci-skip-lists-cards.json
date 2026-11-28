@@ -1,0 +1,22 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "ci-skip-lists-cards",
+  "name": "ci-skip-lists: Cards",
+  "version": "0.1.0",
+  "author": "UI Review choices",
+  "description": "One card per skip: build and reason on top, PR, rule, verdict, who decided and when as labels and values, Approve and Deny in the card. Reads best on a phone.",
+  "tags": [
+    "ui-choice",
+    "choice-set:ci-skip-lists",
+    "choice-option:cards"
+  ],
+  "data": {
+    "view": "cards",
+    "settingKey": "gate.view",
+    "appliesTo": [
+      "gate.ci-skip"
+    ],
+    "builtFor": "plugin:gate"
+  }
+}
