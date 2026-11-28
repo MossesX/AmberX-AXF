@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10513,
- "updatedAt": "2026-11-28T19:23:44.221Z",
+ "rev": 10514,
+ "updatedAt": "2026-11-28T19:24:10.063Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408101,7 +408101,7 @@
    "branch": "lander/ci-skip-gate",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T19:23:29.643Z",
+   "updatedAt": "2026-11-28T19:23:55.091Z",
    "builtAt": "",
    "notes": [
     {
@@ -408634,7 +408634,7 @@
     "session": "",
     "link": "",
     "by": "Snap Sully",
-    "brief": "# CI skip gate: when a build may land without CI: step s8\n\nBuild ci-skip-gate (Pipeline 2.0), step s8 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s8 (already cut from main) · branch claude/ci-skip-gate--s8.\n\n## Your step\nRe-pull main before a build continues. Add framework/cli/main-repull.mjs (new, with header comment): `check <build>` asks framework/cli/main-hold.mjs `repull-needed <build>` (parallel step; treat a missing module as not needed); `apply <build> [--worktree <dir>]` fetches origin, merges origin/main into the build's branch in its worktree, then calls `repulled <build>`; on a merge conflict it stops, writes a build note and exits 5 so the session's brief starts with 'resolve the merge of main first'. In deploy/claude-headless.sh call `main-repull.mjs apply` before a session is started or resumed on an existing build branch. Add framework/spec/check-main-repull.mjs with a temp git repo covering clean merge, conflict and not needed. Commit.\n\nFiles: framework/cli/main-repull.mjs, deploy/claude-headless.sh, framework/spec/check-main-repull.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "brief": "# CI skip gate: when a build may land without CI: step s9\n\nBuild ci-skip-gate (Pipeline 2.0), step s9 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s9 (already cut from main) · branch claude/ci-skip-gate--s9.\n\n## Your step\nServer side of the skip gate in the gate plugin (apps/console-web/plugins/gate/server/, new file ci_skip.py plus its registration in the plugin's router file): routes under /api/plugins/gate/ci-skip: GET `skips` (records from `ci-skip/skips` through server/data_store.py), GET `hold` (the main-hold state at `ci-skip/main-hold`), POST `decide` {id, decision: approve|deny} marked personOnly (Brett's own signed-in click only; refuse console-token, session and agent callers) and GET `rules` (the ciSkip section of the gate rule set). Register a health@1 check through plugin_services 'axf.health@1': 'Main is red after a CI skip' (what broke, since when, Fix = open the fix-forward session) and a waiting item for a skip that needs his decision. Declare both notifications in the plugin's notify.json (notify-types@1). Add tests in the plugin's test file. Commit.\n\nFiles: apps/console-web/plugins/gate/server/, apps/console-web/plugins/gate/notify.json, apps/console-web/plugins/gate/test.py. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -410097,10 +410097,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 10,
+     "rev": 11,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T19:23:22.696Z",
-     "statusAt": "2026-11-28T19:23:22.546Z",
+     "updatedAt": "2026-11-28T19:23:55.212Z",
+     "statusAt": "2026-11-28T19:23:55.091Z",
      "statusBy": "orchestrator",
      "attempt": 2,
      "statusLog": [
@@ -410159,12 +410159,20 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T19:23:55.091Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-ci-skip-gate--s9--sully on mossesx-max-"
       }
      ],
-     "status": "sending",
+     "status": "building",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s9",
      "branch": "claude/ci-skip-gate--s9",
+     "tmux": "axf-ci-skip-gate--s9--sully",
      "tried": [
       "mossesx-max-"
      ]
@@ -410546,7 +410554,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 321,
+   "rev": 323,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -410655,7 +410663,7 @@
    "branch": "claude/pipeline-autofixer--s2",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T19:22:05.906Z",
+   "updatedAt": "2026-11-28T19:23:56.569Z",
    "builtAt": "",
    "notes": [
     {
@@ -411057,6 +411065,10 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s7--paulie, shared account login)",
      "at": "2026-11-28T19:22:05.906Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T19:23:01.699Z"
     }
    ],
    "approvals": [
@@ -412310,10 +412322,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 8,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T18:16:10.558Z",
-     "statusAt": "2026-11-28T18:11:43.554Z",
+     "updatedAt": "2026-11-28T19:23:56.668Z",
+     "statusAt": "2026-11-28T19:23:56.569Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -412337,9 +412349,17 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T19:23:56.569Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s8",
      "branch": "claude/pipeline-autofixer--s8"
     },
@@ -412914,7 +412934,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 277,
+   "rev": 280,
    "deleted": false,
    "deletedAt": "",
    "pending": {
