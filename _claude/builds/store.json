@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10521,
- "updatedAt": "2026-11-28T20:22:49.378Z",
+ "rev": 10522,
+ "updatedAt": "2026-11-28T20:23:09.713Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -411283,7 +411283,7 @@
    "branch": "claude/pipeline-autofixer--s11",
    "pr": "952",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T20:22:44.582Z",
+   "updatedAt": "2026-11-28T20:22:51.640Z",
    "builtAt": "",
    "notes": [
     {
@@ -412161,8 +412161,8 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "pipeline-autofixer--s13",
-    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s13\n\nBuild pipeline-autofixer (Pipeline 2.0), step s13 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s13 (already cut from main) · branch claude/pipeline-autofixer--s13.\n\n## Your step\nLive activity list: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx + web/ActivityRow.tsx + web/activity-list.css (only these files). `export function ActivityList({ runId }: { runId: string })`: reads GET /api/plugins/pipeline-autofixer/activities and updates in real time from GET events (SSE); every action, check, test, fix, CI run, merge and restart is a row with a pass / fail / running / skipped badge (framework Chip with valid tones; running animates), kind icon, title, start time, end time, live-ticking duration and cost. Rows expand (ActivityRow) to show all details: commands, output, errors, files, PR links, CI run links. Filter by state and kind with framework controls, newest first with the running ones pinned on top, keeps expanded rows open across updates, fixed cell widths so rows don't jump. Tokens only, framework controls, each row carries data-axf-target `row:<activity id>`. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx, apps/console-web/plugins/pipeline-autofixer/web/ActivityRow.tsx, apps/console-web/plugins/pipeline-autofixer/web/activity-list.css. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "Ping Paulie",
+    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s11\n\nBuild pipeline-autofixer (Pipeline 2.0), step s11 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s11 (already cut from main) · branch claude/pipeline-autofixer--s11.\n\n## Your step\nUI shell + totals: apps/console-web/plugins/pipeline-autofixer/web/index.tsx, web/AutofixerView.tsx, web/Totals.tsx, web/useAutofix.ts, web/autofixer.css (only these files). useAutofix.ts = one hook over /api/plugins/pipeline-autofixer (status, events SSE with polling fallback) exporting typed Run, Activity, Task, Totals. AutofixerView lays out, with framework layout primitives, a totals strip on top (Totals: run state chip, overall progress bar, pass / fail / running counts, cost so far, elapsed, 'Doing now' and 'Next' from the task memory, open missing items, Start / Stop in a role=toolbar with aria-label), then two resizable panes: `import { TerminalPane } from './TerminalPane'` (props {runId}) and `import { ActivityList } from './ActivityList'` (props {runId}); those two files are written by other steps of this build with exactly those names, so don't create them. Phone = panes stacked behind a framework TabGroup with a stable settings id. Tokens only (--fx-*), framework controls, axp-pipeline-autofixer class names, data-axf-target on every control and row, view root in SkinScope. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/web/index.tsx, apps/console-web/plugins/pipeline-autofixer/web/AutofixerView.tsx, apps/console-web/plugins/pipeline-autofixer/web/Totals.tsx, apps/console-web/plugins/pipeline-autofixer/web/useAutofix.ts, apps/console-web/plugins/pipeline-autofixer/web/autofixer.css. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -414010,9 +414010,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 23,
+     "rev": 24,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:22:32.960Z",
+     "updatedAt": "2026-11-28T20:23:05.933Z",
      "statusAt": "2026-11-28T20:22:32.882Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -414342,9 +414342,9 @@
        "priorFailures": 1
       }
      },
-     "rev": 21,
+     "rev": 22,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:21:25.309Z",
+     "updatedAt": "2026-11-28T20:23:05.933Z",
      "statusAt": "2026-11-28T20:21:01.283Z",
      "statusBy": "watchdog",
      "attempt": 4,
@@ -414783,7 +414783,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 530,
+   "rev": 532,
    "deleted": false,
    "deletedAt": "",
    "pending": {
