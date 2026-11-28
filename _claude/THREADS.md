@@ -845,46 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 10:21 UTC · `project-manager-plugin-list-create` → queued, note (all) · console
-- 2026-11-28 10:21 UTC · `landing-gate-only-one-build-may-start` added (0 steps) (all) · console
-- 2026-11-28 10:22 UTC · `landing-gate-only-one-build-may-start` → queued, note (all) · console
-- 2026-11-28 10:23 UTC · `landing-gate-only-one-build-may-start` → archived, note (all) · console
-- 2026-11-28 10:23 UTC · `emergency-one-true-source-json` note (all) · console
-- 2026-11-28 10:24 UTC · `project-manager-plugin-list-create` note (all) · orchestrator
-- 2026-11-28 10:25 UTC · `emergency-remove-every-leftover-js` note, removed (all) · console
-- 2026-11-28 10:25 UTC · `emergency-check-can-these-plugins-` note, removed (all) · console
-- 2026-11-28 10:25 UTC · `emergency-rip-out-the-7-mb-status-` note, removed (all) · console
-- 2026-11-28 10:26 UTC · `xlayout` note, removed (all) · console
-- 2026-11-28 10:26 UTC · `emergency-one-true-source-json` note, removed (all) · console
-- 2026-11-28 10:26 UTC · `emergency-remove-every-leftover-json` → pending, note, removed (all) · console
-- 2026-11-28 10:26 UTC · `molly-opus` note, removed (all) · console
-- 2026-11-28 10:26 UTC · `ai-keys` note, removed (all) · console
-- 2026-11-28 10:26 UTC · `fable-rebuild-plan-studio-cleared-out` note, removed (all) · console
-- 2026-11-28 10:26 UTC · `stack-walkthrough` note, removed (all) · console
-- 2026-11-28 10:26 UTC · `layout-repeating-slots` note, removed (all) · console
-- 2026-11-28 10:27 UTC · `get-main-green-unblock-lander-land-axf` note, removed (all) · console
-- 2026-11-28 10:27 UTC · `data-container-axf-data-holds-all` note, removed (all) · console
-- 2026-11-28 10:27 UTC · `owner-recognized-everywhere-veto` note, removed (all) · console
-- 2026-11-28 10:27 UTC · `approvals-page-auto-approve-toggle-1-h-2-h-until` note, removed (all) · console
-- 2026-11-28 10:27 UTC · `profile-manager` PR 942, note (all) · orchestrator
-- 2026-11-28 10:28 UTC · `project-manager-plugin-list-create` → archived, note (all) · console
-- 2026-11-28 10:28 UTC · `project-manager-plugin-lean-create` added (0 steps) (all) · console
-- 2026-11-28 10:29 UTC · `project-manager-plugin-lean-create` → queued, note (all) · console
-- 2026-11-28 10:29 UTC · `project-manager-plugin-lean-fable-create` added (0 steps) (all) · console
-- 2026-11-28 10:29 UTC · `project-manager-plugin-lean-fable-create` → queued, note (all) · console
-- 2026-11-28 10:30 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
-- 2026-11-28 10:30 UTC · `project-manager-plugin-lean-create` note (all) · orchestrator
-- 2026-11-28 10:31 UTC · `project-manager-plugin-lean-fable-create` note (all) · orchestrator
-- 2026-11-28 10:54 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
-- 2026-11-28 10:54 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
-- 2026-11-28 10:54 UTC · `emergency-finish-7mb-status-file` note (all) · watchdog
-- 2026-11-28 11:00 UTC · `emergency-finish-7mb-status-file` branch lander/emergency-finish-7mb-status-file, PR #943, note (all) · reconciler
-- 2026-11-28 11:44 UTC · `profile-manager` PR 942 (all) · lander
-- 2026-11-28 12:14 UTC · `profile-manager` PR 944 (all) · lander
-- 2026-11-28 12:36 UTC · `one-store-plans-builds-one-table-build` added (0 steps) (all) · console
-- 2026-11-28 12:39 UTC · `one-store-plans-builds-one-table-build-2` added (0 steps) (all) · console
-- 2026-11-28 12:39 UTC · `one-store-plans-builds-one-table-build` note (all) · orchestrator
-- 2026-11-28 12:39 UTC · `one-store-plans-builds-one-table-build-2` → queued, note (all) · console
 - 2026-11-28 12:41 UTC · `start-build-hand-dispatcher-off-right` added (0 steps) (all) · console
 - 2026-11-28 12:41 UTC · `one-store-plans-builds-one-table-build-2` note (all) · orchestrator
 - 2026-11-28 13:20 UTC · `start-build-hand-dispatcher-off-right` note (all) · orchestrator
@@ -1245,6 +1205,46 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-28 19:23 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 19:24 UTC · `pipeline-autofixer` s4 undone (all) · orchestrator
 - 2026-11-28 19:24 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:24 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:25 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:25 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:26 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:26 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:28 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:29 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:30 UTC · `ci-skip-gate` s9 done (all) · headless
+- 2026-11-28 19:30 UTC · `pipeline-autofixer` s7 undone (all) · orchestrator
+- 2026-11-28 19:32 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
+- 2026-11-28 19:32 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:32 UTC · `pipeline-autofixer` s8 undone (all) · orchestrator
+- 2026-11-28 19:32 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:32 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:33 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:34 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:34 UTC · `pipeline-autofixer` note (all) · watchdog
+- 2026-11-28 19:34 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:34 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:34 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:35 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:35 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:35 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:35 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:36 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:36 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:37 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:37 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:38 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:38 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:39 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:39 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-28 19:39 UTC · `pipeline-autofixer` note (all) · orchestrator
+- 2026-11-28 19:40 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-28 19:40 UTC · `pipeline-autofixer` s6 undone (all) · orchestrator
+- 2026-11-28 19:40 UTC · `ci-skip-gate` note (all) · orchestrator
 
 ## Token passes (log)
 
