@@ -139,6 +139,7 @@ function Details({ activity }: { activity: ActivitySummary }) {
         <dt>Kind</dt><dd>{KIND_LABEL[activity.kind]}</dd>
         <dt>Started</dt><dd>{activity.startedAt || '—'}</dd>
         <dt>Ended</dt><dd>{activity.endedAt || (activity.state === 'running' ? 'still running' : '—')}</dd>
+        <dt>Cost</dt><dd>{fmtCost(activity.costUsd)}</dd>
         <dt>Id</dt><dd className="fx-mono">{activity.id}</dd>
       </dl>
       {empty && <p className="axp-autofix-acts__note fx-small fx-muted">No commands, output or links recorded yet.</p>}
