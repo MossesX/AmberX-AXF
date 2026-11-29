@@ -717,7 +717,7 @@ async function runStage(ctx, st) {
 
 // ------------------------------------------------------------------------------------------------- clean-up
 
-/** Take planted files that reached main off it again: a fix cycle (its own branch and PR, landed by the lander). */
+/** Take planted files that reached main off it again: a fix cycle (its own branch and PR, merged by the cycle itself on green CI). */
 function removeFromMain(files) {
   if (!existsSync(FIX_CYCLE)) return { ok: false, files, error: 'fix-cycle.mjs is not here: remove them in a PR' };
   const slug = `${PREFIX}rm-${Date.now().toString(36)}`;
@@ -725,10 +725,10 @@ function removeFromMain(files) {
   const wt = json(begin)?.worktree;
   if (begin.code !== 0 || !wt) return { ok: false, files, slug, error: `fix-cycle begin exited ${begin.code}: ${clip(begin.err || begin.out, 200)}` };
   for (const f of files) rmSync(join(wt, mustBeCanary(f.split('/').pop(), 'file') && f), { force: true });
-  const land = node(FIX_CYCLE, ['land', slug, '--title', 'Recovery drill clean-up: remove the planted canary file', '--ci-start-min', '3', '--ci-wait-min', '1', '--merge-wait-min', '1'], { timeoutSec: 900 });
+  const land = node(FIX_CYCLE, ['land', slug, '--title', 'Recovery drill clean-up: remove the planted canary file', '--ci-start-min', '3', '--ci-wait-min', '1'], { timeoutSec: 900 });
   const last = json(land) ?? {};
-  // exit 4 = CI or the lander is still busy with it: the PR is on its way, the same command finishes it
-  return { ok: [0, 4].includes(land.code), files, slug, pr: last.pr ?? null, state: land.code === 0 ? 'removed' : land.code === 4 ? 'removal PR is on its way through the lander' : `fix-cycle land exited ${land.code}: ${clip(last.error || land.err, 200)}`, next: land.code === 0 ? '' : `node apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs land ${slug} --title "Recovery drill clean-up: remove the planted canary file"` };
+  // exit 4 = CI is still busy with it (or main is held): the PR is on its way, the same command finishes it
+  return { ok: [0, 4].includes(land.code), files, slug, pr: last.pr ?? null, state: land.code === 0 ? 'removed' : land.code === 4 ? 'removal PR is waiting on CI' : `fix-cycle land exited ${land.code}: ${clip(last.error || land.err, 200)}`, next: land.code === 0 ? '' : `node apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs land ${slug} --title "Recovery drill clean-up: remove the planted canary file"` };
 }
 
 /** A canary and everything it made: the happy path's clean-up when it is here, else its sessions and its record. */
