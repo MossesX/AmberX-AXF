@@ -40,7 +40,9 @@
       "AXF_FIXER_WATCH_STOP",
       "AXF_FIXER_WATCH_MOUNT"
     ],
-    "mentions": []
+    "mentions": [
+      "_claude/THREADS.md"
+    ]
   },
   "commands": {
     "$axf": "plugin-commands@1",
