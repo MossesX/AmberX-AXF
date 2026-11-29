@@ -847,14 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `x.python.port` added (17 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.plugins` added (10 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.work` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.showcase.packs` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.lib.media` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.lib.location` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.lib.editor` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.lib.ai` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.lib.vps` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.lib.github` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.lib.notifications` added (6 steps) (all) · auto-migrate
@@ -1247,6 +1239,14 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 21:31 UTC · `home-cards-live` → landed, note (all) · watchdog
 - 2026-11-29 21:31 UTC · `terminal-sessions-nav` → landed, note (all) · watchdog
 - 2026-11-29 21:31 UTC · `build-prompt-origin` → landed, note (all) · watchdog
+- 2026-11-29 21:33 UTC · `toolbar-tap-confirm` → complete, note (all) · verify
+- 2026-11-29 21:33 UTC · `claude-settings` → complete, note (all) · verify
+- 2026-11-29 21:33 UTC · `home-cards-live` → complete, note (all) · verify
+- 2026-11-29 21:33 UTC · `terminal-sessions-nav` → complete, note (all) · verify
+- 2026-11-29 21:33 UTC · `build-prompt-origin` → complete, note (all) · verify
+- 2026-11-29 21:38 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · watchdog
+- 2026-11-29 21:38 UTC · `autofixer-runs-outside-the-build-slots` note (all) · watchdog
+- 2026-11-29 21:41 UTC · `banner-ref-links` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
