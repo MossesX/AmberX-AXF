@@ -237,12 +237,6 @@
         "kind": "screen"
       },
       {
-        "target": "view:project-wizard",
-        "title": "New project",
-        "text": "Make a new project: an AXF app, a GitHub repo or a folder, with its manifest and Claude files.",
-        "kind": "screen"
-      },
-      {
         "target": "view:session-checkin",
         "title": "Sessions",
         "text": "Every Claude session that checked in: where it ran, what it's doing.",
@@ -1124,6 +1118,12 @@
         "target": "remove-link",
         "title": "Remove link",
         "text": "Takes this link off the item. The page it points to is not touched.",
+        "kind": "button"
+      },
+      {
+        "target": "check-again",
+        "title": "Check again",
+        "text": "Asks axHub again whether you are signed in, then loads the page if you are.",
         "kind": "button"
       }
     ],

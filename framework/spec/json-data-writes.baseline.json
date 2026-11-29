@@ -45,7 +45,6 @@
   "apps/console-web/plugins/plugin-commands/commands.mjs": 1,
   "apps/console-web/plugins/plugin-commands/server/__init__.py": 1,
   "apps/console-web/plugins/plugin-manager/server/lazy.py": 2,
-  "apps/console-web/plugins/project-wizard/wizard.mjs": 2,
   "apps/console-web/plugins/push-banner/land/land.mjs": 2,
   "apps/console-web/plugins/push-banner/land/merge-queue.mjs": 1,
   "apps/console-web/plugins/session-checkin/lib.mjs": 1,
