@@ -21,6 +21,12 @@
  *   4. main's newer builds come back into this checkout (pull), and into the console's checkout (AXF_CONSOLE_ROOT,
  *      default /opt/axf, mounted live into the console) so the banners show the change now, not at the next update.
  *
+ * On the tables (Nov 29 2026): once the store is on axf-data (data-store@1 cutover, or rolling back from it) main holds
+ * no live copy of it. The publish writes the live log, the shipped manifests and new origins, and never store.json: that
+ * file was 18.9 MB, rewritten whole and committed for every landing (98 commits in one day), and nothing read it back
+ * but this module, which merged it into the tables again. main's store.json stays as it was at that point (the seed a
+ * checkout in local mode starts from); pull and sync take nothing from it.
+ *
  * Code still goes through the feature branch and its PR; only status data goes straight to main. A flush that can't reach GitHub keeps the outbox and says why (`status`); the next due write or `flush` retries.
  *
  *   node framework/cli/builds-live.mjs status [--json]   outbox size, whether it is due, last publish, last error
@@ -278,6 +284,12 @@ function authEnv() {
 /** A file's exact bytes at a revision (null when it isn't there). */
 const show = (rev, path) => { const r = spawnSync('git', ['show', `${rev}:${path}`], { cwd: gitRoot(), encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }); return r.status === 0 ? r.stdout : null; };
 
+/** What each build of the outbox was before its first queued change (the copy main last heard of; a new build has none). */
+function beforeOf(entries) {
+  const by = new Map();
+  for (const e of entries) for (const b of e.builds ?? []) if (!by.has(b.id)) by.set(b.id, b.before ?? null);
+  return [...by.values()].filter(Boolean);
+}
 /** The latest version of each build in the outbox (later entries win). */
 function recordsOf(entries) {
   const by = new Map();
@@ -316,10 +328,13 @@ export function publish(entries, { journalExtra = {} } = {}) {
     const f = git(['fetch', '-q', remote(), `+refs/heads/${branch()}:${ref}`], { timeout: 45000 });
     if (f.code !== 0) return { ok: false, error: `fetch ${remote()}/${branch()} failed: ${f.err.slice(-300)}` };
     const base = git(['rev-parse', ref]).out;
-    const mainText = show(base, STORE_REL);
-    const mainStore = mainText ? core.normalizeStore(JSON.parse(mainText)) : core.emptyStore();
-    let { store: merged, taken } = mergeLanded(mainStore, { ...core.emptyStore(), builds: records }, { ids });
-    let v = core.validateStore(merged);
+    // on the tables main's store.json is neither read nor written: what main last heard of a build is the `before` of
+    // its first queued entry, and the commit carries the live log, the manifests and new origins only
+    const onTables = storeOnTables();
+    const mainText = onTables ? null : show(base, STORE_REL);
+    const mainStore = onTables ? core.normalizeStore({ ...core.emptyStore(), builds: beforeOf(entries) }) : mainText ? core.normalizeStore(JSON.parse(mainText)) : core.emptyStore();
+    let { store: merged, taken } = onTables ? { store: core.normalizeStore({ ...core.emptyStore(), builds: JSON.parse(JSON.stringify(records)) }), taken: ids } : mergeLanded(mainStore, { ...core.emptyStore(), builds: records }, { ids });
+    let v = onTables ? { ok: true, errors: [] } : core.validateStore(merged);
     // a bad record stays out of this commit; the rest of the batch still goes (one poisoned copy used to stop every build)
     const skipped = v.ok ? [] : [...new Set(v.errors.map((e) => /^builds\[\d+\]\(([^)]+)\)/.exec(e.path)?.[1]))].filter((id) => ids.includes(id));
     if (skipped.length) {
@@ -335,7 +350,7 @@ export function publish(entries, { journalExtra = {} } = {}) {
     const real = taken.filter((id) => merge.realChanges(mainStore.builds.find((b) => b.id === id), merged.builds.find((b) => b.id === id)).length);
     if (real.length) { merged.rev = (mainStore.rev ?? 0) + 1; merged.updatedAt = now; }
     const files = {};
-    if (real.length || mainText === null) files[STORE_REL] = storeText(merged);
+    if (!onTables && (real.length || mainText === null)) files[STORE_REL] = storeText(merged);
     const months = new Map();
     for (const e of entries) { const m = String(e.at ?? now).slice(0, 7); if (!months.has(m)) months.set(m, []); months.get(m).push(JSON.stringify(e)); }
     for (const [m, lines] of Object.entries(journalExtra)) { if (!months.has(m)) months.set(m, []); months.get(m).unshift(...lines); }
@@ -403,7 +418,7 @@ export function retiredOnMain(rev) {
   return git(['ls-tree', '-r', '--name-only', rev, '--', '_claude/builds/profiles', '_claude/builds/orchestrator.json']).out.split('\n').filter((rel) => rel && isRetired(rel));
 }
 /** What main holds now for the builds files of a publish (the pull reads the store from it); removed files left out. */
-function allFiles(rev, files) { return Object.fromEntries(Object.entries(files).filter(([, text]) => text !== null)); }
+function allFiles(rev, files) { return Object.fromEntries(Object.entries(files).filter(([, text]) => text !== null && text !== undefined)); }
 /**
  * The commit message: the one change, or how many builds changed and which. A commit with no build change (a shipped
  * manifest, an origin or a journal line on its own) names its files; the subject never ends in an empty list.
@@ -440,6 +455,7 @@ const gitCfg = (k) => spawnSync('git', ['config', '--get', k], { cwd: gitRoot(),
 
 /** Take main's newer builds into this checkout's store (no journal line: nothing changed here). */
 export function pullFrom(files) {
+  if (storeOnTables()) return { ok: true, taken: [], skipped: 'tables' }; // the tables are the store: nothing comes back from main's file
   const text = files?.[STORE_REL]; if (!text) return { ok: false };
   const main = core.normalizeStore(JSON.parse(text));
   const local = readStoreNow();
@@ -463,17 +479,17 @@ export function pullFrom(files) {
 /** The console's checkout (mounted live into the console): its store and exports follow main now. */
 function toConsole(files) {
   const root = env('AXF_CONSOLE_ROOT', '/opt/axf');
-  if (!root || root === 'off' || !files?.[STORE_REL]) return;
+  if (!root || root === 'off' || !files) return;
   try {
     if (realpathSync(root) === realpathSync(REPO_ROOT) || !existsSync(join(root, STORE_REL))) return;
+    // on the tables the console's store is the tables: only the shipped manifests go to its checkout
+    if (storeOnTables()) { for (const [rel, t] of Object.entries(files)) if (rel.startsWith(`${SHIPPED_DIR_REL}/`) && t) { mkdirSync(join(root, SHIPPED_DIR_REL), { recursive: true }); writeFileSync(join(root, rel), t); } return; }
+    if (!files[STORE_REL]) return;
     const main = core.normalizeStore(JSON.parse(files[STORE_REL]));
     const theirs = core.normalizeStore(JSON.parse(readFileSync(join(root, STORE_REL), 'utf8')));
     const { store, taken } = mergeLanded(theirs, main);
     for (const [rel, t] of Object.entries(files)) if (rel.startsWith(`${SHIPPED_DIR_REL}/`) && t) { mkdirSync(join(root, SHIPPED_DIR_REL), { recursive: true }); writeFileSync(join(root, rel), t); }
     if (!taken.length) return;
-    // cutover: the console's store is the tables (this process's pullFrom already merged main into them); its checkout
-    // file is no longer read, and its exports are regenerated by the console's own writes from the record
-    if (storeOnTables()) return;
     const consoleOnly = mergeLanded(main, theirs).taken.length;
     const next = consoleOnly ? store : main;
     // build-hook@1: these builds changed in this checkout, not in the console's; their events go to the console's outbox
@@ -498,6 +514,8 @@ export function syncAll({ now = false } = {}) {
   if (!now && !outboxDue()) { const p = pullMain(); return { ...p, pushed: [], held: readOutbox().length }; }
   const flushed = flushLive();
   if (!flushed.ok) return flushed;
+  // on the tables there is no copy on main to compare with: what is queued has gone out, and nothing comes back
+  if (storeOnTables()) return { ok: true, pushed: [], taken: [], commits: flushed.commits ?? [], skipped: 'tables' };
   const ref = `refs/remotes/${remote()}/${branch()}`;
   const f = git(['fetch', '-q', remote(), `+refs/heads/${branch()}:${ref}`], { timeout: 45000 });
   if (f.code !== 0) return { ok: false, error: f.err.slice(-300) };
@@ -534,6 +552,7 @@ function localJournalMonths() {
 /** `pull`: fetch main and take its newer builds (session start, before reading). */
 export function pullMain() {
   if (!liveOn()) return { ok: true, skipped: 'off' };
+  if (storeOnTables()) return { ok: true, taken: [], skipped: 'tables' }; // no fetch, no 18.9 MB read: the tables are the store
   const ref = `refs/remotes/${remote()}/${branch()}`;
   const f = git(['fetch', '-q', remote(), `+refs/heads/${branch()}:${ref}`], { timeout: 45000 });
   if (f.code !== 0) return { ok: false, error: f.err.slice(-300) };

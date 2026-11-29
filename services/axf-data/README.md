@@ -59,6 +59,13 @@ each checked against the rev it was read at, the head fields given and one journ
 only those rows (`SELECT … FOR UPDATE`). It is how `framework/cli/builds-store.mjs` writes the builds store after the cut
 (`node framework/cli/builds-data.mjs cutover --apply`). The SQLite engine answers the same patch on the document.
 
+`GET /v1/rows/<namespace>` answers one page of a store's rows (`?id=`, `?where=field=value`, `?fields=`, `?order=`,
+`?limit=`, `?offset=`), filtered, ordered and paged in the database instead of in the caller's memory, and
+`PATCH /v1/rows/<namespace>/<id>` merges fields into one row (`?deep=1`: into the objects it holds). The builds are
+`build_store` (the active build store profile's plans and builds, one `build_items` row each; `where=build.project=…`,
+`fields=id,build.branch` reach into the build record) (`rows.py`; MCP `rows_query`, `row_patch`; spec DATA-STORE.md →
+Row queries).
+
 The two SQLite files the console still writes are mirrored table for table: the Shipped features ledger on every upload
 (`ledger_features`, `ledger_edits`, `ledger_manifests`…), the Chat viewer db nightly from the mounted file
 (`chats_sessions`, `chats_messages`; it is bigger than a blob may be). `mirror_runs` records each run and its counts;

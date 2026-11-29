@@ -85,7 +85,66 @@ test_read_only_in_rollback = T.test_read_only_in_rollback
 test_backup_routes = T.test_backup_routes
 test_mcp_tools = T.test_mcp_tools
 test_patch_document = T.test_patch_document
+test_rows_filter_projection_paging = T.test_rows_filter_projection_paging
+test_rows_patch = T.test_rows_patch
+test_rows_records_and_lists = T.test_rows_records_and_lists
+test_rows_mcp_tools = T.test_rows_mcp_tools
+test_rows_build_store = T.test_rows_build_store
+test_rows_builds_projection_is_read_only = T.test_rows_builds_projection_is_read_only
 
+
+def test_rows_run_in_the_database():
+    """A row query is SQL on the rows: it never assembles the document, and a child table is read for the page only."""
+    import tables as tables_mod
+    with PgEnv() as c:
+        st = c.app.state.store
+        T._rows_seed(c)
+        seen = []
+        real_read, real_all = tables_mod.DocTable.read, st.fetchall
+        tables_mod.DocTable.read = lambda *a, **k: (_ for _ in ()).throw(AssertionError('the whole document was assembled'))
+        st.fetchall = lambda sql, params=None: (seen.append((sql, list(params or []))), real_all(sql, params))[1]
+        try:
+            st._assembled.clear()
+            got = c.get('/v1/rows/builds?where=status=queued&order=-order&limit=1&offset=1', headers=H()).json()
+        finally:
+            tables_mod.DocTable.read, st.fetchall = real_read, real_all
+        assert ([r['id'] for r in got['rows']], got['total']) == (['a'], 3)
+        page = next(sql for sql, _ in seen if 'FROM "builds"' in sql)
+        assert all(k in page for k in ('WHERE', 'ORDER BY', 'LIMIT %s OFFSET %s'))
+        kids = [(sql, params) for sql, params in seen if 'FROM "build_steps"' in sql or 'FROM "build_notes"' in sql]
+        assert len(kids) == 2 and all(params == ['builds', ['a']] for _, params in kids), 'steps and notes of the page row only'
+        # the query reads the row itself: a row changed in the table (not through the document) is what comes back
+        st.q('UPDATE builds SET status=%s WHERE rid=%s', ('parked', 'e'))
+        assert [r['id'] for r in c.get('/v1/rows/builds?where=status=parked', headers=H()).json()['rows']] == ['e']
+        # a value that does not fit its column's type sits in extra: it still filters and comes back
+        assert c.patch('/v1/rows/builds/c', json={'pr': 'none', 'status': 7}, headers=H()).json()['pr'] == 'none'
+        assert [r['id'] for r in c.get('/v1/rows/builds?where=pr=none&where=status=7', headers=H()).json()['rows']] == ['c']
+
+
+def test_rows_build_store_runs_in_the_database():
+    """The active profile's builds as one SQL page of build_items: the profile, the kinds, a field inside the build
+    record and the projection are all in the statement; no other key is read and a patch writes one row."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        T._items_seed(c)
+        seen = []
+        real_all, real_get = st.fetchall, st.get
+        st.fetchall = lambda sql, params=None: (seen.append((sql, list(params or []))), real_all(sql, params))[1]
+        st.get = lambda *a, **k: (_ for _ in ()).throw(AssertionError(f'a key was read: {a}'))
+        try:
+            got = c.get('/v1/rows/build_store?where=build.project=axf&fields=id,build.status&order=-pos&limit=2', headers=H()).json()
+        finally:
+            st.fetchall, st.get = real_all, real_get
+        assert got == {'rows': [{'id': 'delta', 'build': {'status': 'landed'}, '_path': 'items/default/b-delta.json'},
+                                {'id': 'bravo', 'build': {'status': 'running'}, '_path': 'items/default/b-bravo.json'}], 'total': 3, 'limit': 2, 'offset': 0}
+        assert len(seen) == 1 and 'FROM "build_items"' in seen[0][0] and 'items/_store/active.json' in seen[0][1], seen
+        assert all(k in seen[0][0] for k in ('kind = ANY', 'extra#>>', 'extra#>%s::text[] AS', 'ORDER BY', 'LIMIT %s OFFSET %s'))
+        # the columns follow the patched build: the indexed status is what a status page filters on
+        c.patch('/v1/rows/build_store/alpha?deep=1', json={'build': {'status': 'running'}}, headers=H())
+        assert [r['path'] for r in st.fetchall("SELECT path FROM build_items WHERE profile='default' AND status='building' ORDER BY path")] == ['items/default/b-alpha.json', 'items/default/b-bravo.json']
+        assert st.fetchone("SELECT state, extra->'build'->'steps' AS steps FROM build_items WHERE path='items/default/b-alpha.json'") == \
+            {'state': 'running', 'steps': [{'id': 's1', 'title': 'Step 1', 'done': True}, {'id': 's2', 'title': 'Step 2'}]}
+        assert [r['id'] for r in st.fetchall('SELECT id FROM build_store ORDER BY path')] == [r['id'] for r in c.get('/v1/rows/build_store', headers=H()).json()['rows']], 'the SQL view and the rows source agree'
 
 def test_journal_append_only():
     with PgEnv() as c:

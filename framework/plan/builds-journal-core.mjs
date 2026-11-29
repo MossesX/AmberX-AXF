@@ -3,8 +3,8 @@
  *
  * A journal line used to hold every changed build whole, before and after: one status tick of a build with a 30 KB
  * brief wrote 60 KB+. Now a change to an existing build is stored as a diff (the fields that changed, the steps that
- * changed, list items that were added), with a full copy every FULL_EVERY build revisions and on every add, delete and
- * restore. Readers rebuild the full record by walking a build's lines in order (expandHistory / expandJournal); a
+ * changed, list items that were added), with a full copy every FULL_EVERY build revisions (unless only its place in
+ * a list moved) and on every add, delete and restore. Readers rebuild the full record by walking a build's lines in order (expandHistory / expandJournal); a
  * diff whose base is missing or whose result does not hash to what the writer saw is reported as `broken`, never
  * guessed. The writer only stores a diff when it knows the base is in the journal (the build's `journalHash`, set by
  * builds-store.mjs saveStore, still matches the record), so a broken diff means journal lines were lost. Old lines
@@ -66,9 +66,20 @@ export function applyDiff(a, d = {}) {
 
 const isDiff = (b) => !!b && b.diff !== undefined && b.after === undefined;
 
+/** The fields a renumber of a profile's list changes on a build that is otherwise untouched. */
+export const PLACE_FIELDS = Object.freeze(['rev', 'order', 'journalHash', 'updatedAt']);
+/** Does a diff move a build's place and nothing else. */
+export const placeOnly = (d) => !!d && !d.unset && !d.append && !d.steps && Object.keys(d.set ?? {}).every((k) => PLACE_FIELDS.includes(k));
+
 /**
  * The line to store for a journal entry: each changed build as a diff where that is safe (an existing build changed,
  * not at a full-copy revision, and the diff provably rebuilds `after`), whole otherwise. The entry itself is not changed.
+ *
+ * A change that only moves a build's place (PLACE_FIELDS) is a diff at a full-copy revision too (Nov 29 2026): taking
+ * one build out of a profile's list renumbers every build after it, and one in FULL_EVERY of those was written whole,
+ * before and after. On the live store that was 462 full copies (11 MB) in six lines next to 5,820 diffs (1.1 MB), each
+ * line a builds/journal-large record: 18 GB in a day. The build's next full copy comes with its next real change at a
+ * full-copy revision; the diff chain in between is as provable as any other (base rev and hash on every item).
  */
 export function slimEntry(entry, { fullEvery = FULL_EVERY, chained = () => true } = {}) {
   if (!Array.isArray(entry?.builds) || !(fullEvery > 1)) return entry;
@@ -76,8 +87,10 @@ export function slimEntry(entry, { fullEvery = FULL_EVERY, chained = () => true 
     ...entry,
     builds: entry.builds.map((c) => {
       // `chained(c)`: the writer knows that `before` is exactly what this build's last journal line left (else: whole)
-      if (c.op !== 'change' || !c.before || !c.after || !Number.isInteger(c.after.rev) || c.after.rev % fullEvery === 0 || !chained(c)) return c;
+      if (c.op !== 'change' || !c.before || !c.after || !Number.isInteger(c.after.rev) || !chained(c)) return c;
       const diff = diffBuild(c.before, c.after); const hash = hashOf(c.after);
+      // a full-copy revision: whole, unless only the build's place moved (a renumber touches every build of a profile)
+      if (c.after.rev % fullEvery === 0 && !placeOnly(diff)) return c;
       if (hashOf(applyDiff(c.before, diff)) !== hash) return c;
       return { id: c.id, op: c.op, rev: c.rev, base: c.before.rev ?? null, hash, diff };
     }),
