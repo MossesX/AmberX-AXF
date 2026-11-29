@@ -310,18 +310,28 @@ finally:
     srv.subprocess.run = _real_run
 
 # console-focus@1 (console-commands-reliable, Nov 11 2026): a build named in a console command opens here, focused on it
+import os  # noqa: E402
+
+# the ids come from the builds store: a scratch one here (AXF_BUILDS_STORE), so the checks never lean on whatever
+# store the checkout happens to hold (the real one lives on the axf-data tables)
 fx = srv.ConsoleFocus()
 _store = Path(tempfile.mkdtemp()) / "store.json"
-_store.write_text(json.dumps({"builds": [{"id": "console-commands-reliable"}, {"id": "plan-studio"}]}))
-fx.store = lambda: _store  # type: ignore[method-assign]
-check(fx.resolve("build:Any-Build") == {"screen": "build-orchestrator", "focus": "Any-Build", "explicit": True}, "build:<id> is always a build")
-check(fx.resolve("console-commands-reliable") == {"screen": "build-orchestrator", "focus": "console-commands-reliable", "explicit": False}, "a bare build id from the store")
-check(fx.resolve("plan studio") is None and fx.resolve("no-such-build") is None and fx.resolve("build:") is None, "anything else is not a build")
+_store.write_text(json.dumps({"$axf": "builds@1", "rev": 1, "builds": [{"id": "console-commands-reliable"}, {"id": "plan-studio"}]}))
+_had_store = os.environ.get("AXF_BUILDS_STORE")
+os.environ["AXF_BUILDS_STORE"] = str(_store)
+try:
+    check(fx.resolve("build:Any-Build") == {"screen": "build-orchestrator", "focus": "Any-Build", "explicit": True}, "build:<id> is always a build")
+    check(fx.resolve("console-commands-reliable") == {"screen": "build-orchestrator", "focus": "console-commands-reliable", "explicit": False}, "a bare build id from the store")
+    check(fx.resolve("plan studio") is None and fx.resolve("no-such-build") is None and fx.resolve("build:") is None, "anything else is not a build")
+finally:
+    if _had_store is None:
+        os.environ.pop("AXF_BUILDS_STORE", None)
+    else:
+        os.environ["AXF_BUILDS_STORE"] = _had_store
 check(srv.plugin_services.get("console-focus@1") is not None, "provided as console-focus@1")
 
 # custom groups and custom tabs (Nov 13 2026): the routes run groups.mjs on a scratch store and pipeline dir
 import asyncio  # noqa: E402
-import os  # noqa: E402
 
 _gd = Path(tempfile.mkdtemp())
 (_gd / "store.json").write_text(json.dumps({"$axf": "builds@1", "rev": 1, "builds": [
