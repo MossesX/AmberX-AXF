@@ -168,6 +168,10 @@ const rec = (tok) => ({ hash: createHash('sha256').update(tok).digest('hex'), ac
 ok(G.verdict({ b: { id: 'q', status: 'queued' }, name: 'q', token: 'axd_t', rec: rec('axd_t') }).ok, 'dispatch gate: a Queued build with its token passes');
 const pend = G.verdict({ b: { id: 'p', status: 'pending' }, name: 'p', token: 'axd_t', rec: rec('axd_t') });
 ok(!pend.ok && /only a Queued build takes a slot/.test(pend.why), 'dispatch gate: a Pending build is refused even with a valid token');
+const fix = G.verdict({ b: { id: 'f', status: 'fixing' }, name: 'f', token: 'axd_t', rec: rec('axd_t') });
+ok(fix.ok, `dispatch gate: a Fixing build relaunched by the retry ladder with its token passes (${fix.why})`);
+ok(!G.verdict({ b: { id: 'f', status: 'fixing' }, name: 'f', token: '', rec: rec('axd_t') }).ok, 'dispatch gate: a Fixing build without a dispatch token is still refused');
+ok(G.still({ build: 'f', store: { builds: [{ id: 'f', status: 'fixing' }] } }).ok, 'still: a Fixing build that waited for a slot may start');
 eq([G.still({ build: 'p', store: { builds: [{ id: 'p', status: 'pending' }] } }).ok, G.still({ build: 'r', store: { builds: [{ id: 'r', status: 'running' }] } }).ok, G.still({ name: 'chat-x', store: { builds: [] } }).ok], [false, true, true], 'still: Pending stops, Running and non-builds pass');
 // agent-slots: a waiting entry whose build went back to Pending leaves the queue instead of starting
 rmSync(join(process.env.AXF_SLOTS_DIR, 'state.json'), { force: true });

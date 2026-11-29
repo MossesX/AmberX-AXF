@@ -44,7 +44,9 @@ export const SCHEMA = 'dispatch-tokens@1';
 export const DISPATCH_TTL_MS = 24 * 3600e3;
 /** The statuses a build may hold a slot in: Queued (the dispatcher takes it) and Running (that dispatch, started). */
 /** builds@1: Queued / Running. pipeline-2@1 (framework/spec/PIPELINE-2.md): a step goes out while its build is sending / building (or failed there, retrying forward). */
-export const SLOT_STATUSES = Object.freeze(['queued', 'running', 'sending', 'building']);
+/** done-means-merged@1: Fixing = the retry ladder relaunches it (pipeline.mjs retryFixing, with its own dispatch token).
+ * Without it every retry was refused at this gate and the ladder looped on the same refusal every minute (Nov 28 2026). */
+export const SLOT_STATUSES = Object.freeze(['queued', 'running', 'sending', 'building', 'fixing']);
 export const mayHoldSlot = (b) => !b || SLOT_STATUSES.includes(b.status) || (b.flow === 'pipeline-2' && b.status === 'failed' && ['sending', 'building'].includes(b.failedFrom));
 /**
  * The token a launch spends: the build's, or for a Pipeline 2.0 step its own (`<build>--<step>`, from AXF_BUILD_STEP or
