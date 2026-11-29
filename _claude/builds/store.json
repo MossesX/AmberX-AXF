@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10574,
- "updatedAt": "2026-11-29T08:32:29.743Z",
+ "rev": 10575,
+ "updatedAt": "2026-11-29T08:51:55.155Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -60541,7 +60541,7 @@
    "title": "Console wake: console commands always reach a console (queue + deliver on reconnect, wake via AmberX when closed)",
    "category": "Urgent",
    "detail": "Brett Nov 3 2026 (voice): console commands fail with not_found when the tab is not connected (approval inside the console dropped client cc-cq7hakm3a02p for 2 s at 17:18:49 UTC; redeploys; tab sleep; browser closed). Rule: no matter what, a console command must reach a console; if the browser is closed, open it. Agent: Ping Paulie.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -60550,7 +60550,7 @@
    "mergedAt": "2026-11-04T12:05:58.906Z",
    "priority": "P0",
    "createdAt": "2026-11-03T17:22:15.174Z",
-   "updatedAt": "2026-11-28T23:22:24.864Z",
+   "updatedAt": "2026-11-29T08:51:49.230Z",
    "builtAt": "2026-11-03T17:45:06.485Z",
    "notes": [
     {
@@ -60572,6 +60572,10 @@
     {
      "text": "Watchdog: PR #288 merged 2026-11-04 12:05 and the build never heard: the merge is recorded, CI on b14674b5b8 is next.",
      "at": "2026-11-28T23:22:24.864Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on b14674b5b8: landed.",
+     "at": "2026-11-29T08:51:49.230Z"
     }
    ],
    "approvals": [],
@@ -60592,9 +60596,9 @@
     "pr": 288,
     "sha": "b14674b5b8aefd473a506a5ac45f33506fa56f6a",
     "mergedAt": "2026-11-04T12:05:58.906Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-29T08:51:49.230Z",
+    "ciRun": "commit@b14674b5b8aefd473a506a5ac45f33506fa56f6a",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -60747,7 +60751,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 62,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -61768,7 +61772,7 @@
    "title": "Scrollable menus that stay on screen",
    "category": "Framework > Menus",
    "detail": "Brett, Nov 3 2026 (voice): application menus need to be scrollable when they reach beyond the screen. Framework level: menubar dropdowns, submenus, context and overflow menus cap to the available viewport height (safe areas, banner, keyboard via visualViewport), scroll inside with fade hints, flip/shift before scrolling, submenus open left at the right edge. Tokens only. Agent: Janitor Joey.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -61777,7 +61781,7 @@
    "mergedAt": "2026-11-04T01:22:37Z",
    "priority": "P0",
    "createdAt": "2026-11-03T17:56:44.297Z",
-   "updatedAt": "2026-11-29T08:32:04.800Z",
+   "updatedAt": "2026-11-29T08:32:40.694Z",
    "builtAt": "2026-11-03T18:16:08.260Z",
    "notes": [
     {
@@ -61807,6 +61811,10 @@
     {
      "text": "Watchdog: merged and CI is green on f18333c726: landed.",
      "at": "2026-11-29T08:32:04.800Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-29T08:32:40.694Z"
     }
    ],
    "approvals": [],
@@ -61830,9 +61838,9 @@
     "ci": "success",
     "ciAt": "2026-11-29T08:32:04.800Z",
     "ciRun": "commit@f18333c726665895198dcb4a515892213be87cde",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-29T08:32:40.694Z",
+    "verifyHow": "deploy",
+    "verifyLog": "No verify command: CI green on the merge commit is the verify."
    },
    "shipped": {
     "id": "sm-menu-scroll",
@@ -61982,7 +61990,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 60,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -62325,7 +62333,7 @@
    "mergedAt": "2026-11-04T03:23:06Z",
    "priority": "P0",
    "createdAt": "2026-11-03T18:15:23.310Z",
-   "updatedAt": "2026-11-12T03:29:26Z",
+   "updatedAt": "2026-11-29T08:41:37.418Z",
    "builtAt": "2026-11-03T19:01:09.967Z",
    "notes": [
     {
@@ -62347,6 +62355,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #273 merged 2026-11-04 03:23 and the build never heard: the merge is recorded, CI on e0363c32bb is next.",
+     "at": "2026-11-29T08:41:37.418Z"
     }
    ],
    "approvals": [],
@@ -62362,6 +62374,17 @@
     "verbatim": false,
     "from": "detail",
     "addenda": []
+   },
+   "landed": {
+    "pr": 273,
+    "sha": "e0363c32bbe80272bde25921e1fd9f5c6d700bd1",
+    "mergedAt": "2026-11-04T03:23:06Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-crew-live",
@@ -62529,11 +62552,11 @@
     "all"
    ],
    "order": {
-    "all": 258
+    "all": 263
    },
    "kind": "build",
    "planRef": "",
-   "rev": 51,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -62576,7 +62599,7 @@
    "mergedAt": "2026-11-04T04:11:27Z",
    "priority": "P0",
    "createdAt": "2026-11-03T18:23:45.044Z",
-   "updatedAt": "2026-11-12T03:29:27Z",
+   "updatedAt": "2026-11-29T08:42:05.212Z",
    "builtAt": "2026-11-04T14:40:45.811Z",
    "notes": [
     {
@@ -62622,6 +62645,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #272 merged 2026-11-04 04:11 and the build never heard: the merge is recorded, CI on 9959d5db19 is next.",
+     "at": "2026-11-29T08:42:05.212Z"
     }
    ],
    "approvals": [
@@ -62656,6 +62683,17 @@
       "verbatim": true
      }
     ]
+   },
+   "landed": {
+    "pr": 272,
+    "sha": "9959d5db19a4cb30128fae7cb8e6e9dade1c4ef6",
+    "mergedAt": "2026-11-04T04:11:27Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-toolbar-tap-confirm",
@@ -63131,11 +63169,11 @@
     "all"
    ],
    "order": {
-    "all": 259
+    "all": 264
    },
    "kind": "build",
    "planRef": "",
-   "rev": 57,
+   "rev": 68,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -63192,7 +63230,7 @@
    "mergedAt": "2026-11-04T04:52:23Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:02:12.964Z",
-   "updatedAt": "2026-11-12T03:29:29Z",
+   "updatedAt": "2026-11-29T08:51:39.013Z",
    "builtAt": "2026-11-03T19:50:31.855Z",
    "notes": [
     {
@@ -63226,6 +63264,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #275 merged 2026-11-04 04:52 and the build never heard: the merge is recorded, CI on 70cdd0ba66 is next.",
+     "at": "2026-11-29T08:51:39.013Z"
     }
    ],
    "approvals": [],
@@ -63241,6 +63283,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 275,
+    "sha": "70cdd0ba667361d09de7be8dd4b8d62c9902db7c",
+    "mergedAt": "2026-11-04T04:52:23Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-claude-settings",
@@ -63408,11 +63461,11 @@
     "all"
    ],
    "order": {
-    "all": 260
+    "all": 266
    },
    "kind": "build",
    "planRef": "",
-   "rev": 52,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -63455,7 +63508,7 @@
    "mergedAt": "2026-11-04T03:44:30Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:02:35.761Z",
-   "updatedAt": "2026-11-12T03:29:30Z",
+   "updatedAt": "2026-11-29T08:41:44.152Z",
    "builtAt": "2026-11-03T20:26:39.090Z",
    "notes": [
     {
@@ -63485,6 +63538,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #280 merged 2026-11-04 03:44 and the build never heard: the merge is recorded, CI on ab4ffe2005 is next.",
+     "at": "2026-11-29T08:41:44.152Z"
     }
    ],
    "approvals": [],
@@ -63500,6 +63557,17 @@
     "verbatim": false,
     "from": "detail",
     "addenda": []
+   },
+   "landed": {
+    "pr": 280,
+    "sha": "ab4ffe2005b592d45e485ea1a932386b8cc08270",
+    "mergedAt": "2026-11-04T03:44:30Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-follow-amber",
@@ -63667,11 +63735,11 @@
     "all"
    ],
    "order": {
-    "all": 262
+    "all": 268
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -63714,7 +63782,7 @@
    "mergedAt": "2026-11-04T04:11:51Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:04:24.442Z",
-   "updatedAt": "2026-11-12T03:29:32Z",
+   "updatedAt": "2026-11-29T08:51:33.193Z",
    "builtAt": "2026-11-03T19:55:39.343Z",
    "notes": [
     {
@@ -63736,6 +63804,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #276 merged 2026-11-04 04:11 and the build never heard: the merge is recorded, CI on 363485d7de is next.",
+     "at": "2026-11-29T08:51:33.193Z"
     }
    ],
    "approvals": [],
@@ -63751,6 +63823,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 276,
+    "sha": "363485d7deb35db4b5b669a636b64bfef1cb5cca",
+    "mergedAt": "2026-11-04T04:11:51Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-agent-pick",
@@ -63962,11 +64045,11 @@
     "all"
    ],
    "order": {
-    "all": 264
+    "all": 270
    },
    "kind": "build",
    "planRef": "",
-   "rev": 52,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -64242,7 +64325,7 @@
    "pr": "#274",
    "mergedAt": "2026-11-04T03:59:20Z",
    "createdAt": "2026-11-03T19:31:10.365Z",
-   "updatedAt": "2026-11-12T03:29:34Z",
+   "updatedAt": "2026-11-29T08:41:50.444Z",
    "builtAt": "2026-11-03T19:40:51.453Z",
    "notes": [
     {
@@ -64268,6 +64351,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #274 merged 2026-11-04 03:59 and the build never heard: the merge is recorded, CI on f424591c8e is next.",
+     "at": "2026-11-29T08:41:50.444Z"
     }
    ],
    "approvals": [],
@@ -64283,6 +64370,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 274,
+    "sha": "f424591c8e267f6d52bf2b8feff6aa45508511b9",
+    "mergedAt": "2026-11-04T03:59:20Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-terminal-vps-host",
@@ -64406,11 +64504,11 @@
     "all"
    ],
    "order": {
-    "all": 132
+    "all": 138
    },
    "kind": "build",
    "planRef": "",
-   "rev": 48,
+   "rev": 60,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -64636,7 +64734,7 @@
    "mergedAt": "2026-11-04T04:52:23Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:43:04.673Z",
-   "updatedAt": "2026-11-12T03:29:36Z",
+   "updatedAt": "2026-11-29T08:51:44.092Z",
    "builtAt": "2026-11-03T21:17:53.520Z",
    "notes": [
     {
@@ -64674,6 +64772,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #283 merged 2026-11-04 04:52 and the build never heard: the merge is recorded, CI on b73e893f82 is next.",
+     "at": "2026-11-29T08:51:44.092Z"
     }
    ],
    "approvals": [],
@@ -64689,6 +64791,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 283,
+    "sha": "b73e893f822874fb6f9df6d2f319a2bf998149fe",
+    "mergedAt": "2026-11-04T04:52:23Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-home-cards-live",
@@ -64834,11 +64947,11 @@
     "all"
    ],
    "order": {
-    "all": 267
+    "all": 273
    },
    "kind": "build",
    "planRef": "",
-   "rev": 52,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -65227,7 +65340,7 @@
    "mergedAt": "2026-11-04T04:01:29Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:54:18.485Z",
-   "updatedAt": "2026-11-12T03:29:38Z",
+   "updatedAt": "2026-11-29T08:41:57.179Z",
    "builtAt": "2026-11-03T21:58:23.579Z",
    "notes": [
     {
@@ -65257,6 +65370,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #285 merged 2026-11-04 04:01 and the build never heard: the merge is recorded, CI on ee9b7b6639 is next.",
+     "at": "2026-11-29T08:41:57.179Z"
     }
    ],
    "approvals": [],
@@ -65272,6 +65389,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 285,
+    "sha": "ee9b7b6639fed528240e26bf2e3c81dc61daefe4",
+    "mergedAt": "2026-11-04T04:01:29Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-ui-review-predicted",
@@ -65417,11 +65545,11 @@
     "all"
    ],
    "order": {
-    "all": 268
+    "all": 274
    },
    "kind": "build",
    "planRef": "",
-   "rev": 52,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -170270,7 +170398,7 @@
    "title": "banner-fix-fallback-done",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -170278,8 +170406,8 @@
    "pr": "",
    "mergedAt": "2026-10-28T10:19:39Z",
    "createdAt": "2026-10-28T10:19:39Z",
-   "updatedAt": "2026-11-27T18:39:05.834Z",
-   "builtAt": "2026-10-28T10:19:39Z",
+   "updatedAt": "2026-11-29T08:43:56.082Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 78a599b9a.",
@@ -170296,6 +170424,10 @@
     {
      "text": "Watchdog: PR #0 merged 2026-10-28 10:19 and the build never heard: the merge is recorded, CI on 78a599b9a6 is next.",
      "at": "2026-11-27T18:39:05.834Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:43:56.082Z"
     }
    ],
    "approvals": [],
@@ -170334,16 +170466,16 @@
     "all"
    ],
    "order": {
-    "all": 105
+    "all": 113
    },
    "kind": "build",
    "planRef": "",
-   "rev": 52,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-10-28T10:19:39Z",
-    "createdAt": "2026-10-28T10:19:39Z",
+    "builtAt": "2026-10-28T10:19:39.000Z",
+    "createdAt": "2026-10-28T10:19:39.000Z",
     "estimate": "",
     "model": "Opus",
     "planId": "",
@@ -172612,7 +172744,7 @@
    "title": "project-thread-85vrhz",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -172620,8 +172752,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T20:36:11Z",
    "createdAt": "2026-10-25T20:36:11Z",
-   "updatedAt": "2026-11-12T03:32:36Z",
-   "builtAt": "2026-10-25T20:36:11Z",
+   "updatedAt": "2026-11-29T08:49:23.450Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as f9528105b.",
@@ -172634,6 +172766,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:49:23.450Z"
     }
    ],
    "approvals": [],
@@ -172661,11 +172797,11 @@
     "all"
    ],
    "order": {
-    "all": 75
+    "all": 83
    },
    "kind": "build",
    "planRef": "",
-   "rev": 51,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -172691,7 +172827,7 @@
    "title": "project-thread-u82s3d",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -172699,8 +172835,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T20:29:54Z",
    "createdAt": "2026-10-25T20:29:54Z",
-   "updatedAt": "2026-11-12T03:32:38Z",
-   "builtAt": "2026-10-25T20:29:54Z",
+   "updatedAt": "2026-11-29T08:49:17.191Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 7951ef4ce.",
@@ -172713,6 +172849,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:49:17.191Z"
     }
    ],
    "approvals": [],
@@ -172740,11 +172880,11 @@
     "all"
    ],
    "order": {
-    "all": 73
+    "all": 81
    },
    "kind": "build",
    "planRef": "",
-   "rev": 51,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -172770,7 +172910,7 @@
    "title": "project-thread-5gc822",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -172778,8 +172918,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T18:36:06Z",
    "createdAt": "2026-10-25T18:36:06Z",
-   "updatedAt": "2026-11-12T03:32:39Z",
-   "builtAt": "2026-10-25T18:36:06Z",
+   "updatedAt": "2026-11-29T08:49:11.944Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as d5bd3b7f2.",
@@ -172792,6 +172932,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:49:11.944Z"
     }
    ],
    "approvals": [],
@@ -172819,11 +172963,11 @@
     "all"
    ],
    "order": {
-    "all": 72
+    "all": 80
    },
    "kind": "build",
    "planRef": "",
-   "rev": 51,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -172932,7 +173076,7 @@
    "title": "project-thread-76ubmk",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -172940,8 +173084,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T18:20:58Z",
    "createdAt": "2026-10-25T18:20:58Z",
-   "updatedAt": "2026-11-12T03:32:41Z",
-   "builtAt": "2026-10-25T18:20:58Z",
+   "updatedAt": "2026-11-29T08:49:06.710Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 762039523.",
@@ -172954,6 +173098,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:49:06.710Z"
     }
    ],
    "approvals": [],
@@ -172981,11 +173129,11 @@
     "all"
    ],
    "order": {
-    "all": 70
+    "all": 78
    },
    "kind": "build",
    "planRef": "",
-   "rev": 51,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173094,7 +173242,7 @@
    "title": "project-thread-jflo9d",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173102,8 +173250,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T18:12:37Z",
    "createdAt": "2026-10-25T18:12:37Z",
-   "updatedAt": "2026-11-12T03:32:45Z",
-   "builtAt": "2026-10-25T18:12:37Z",
+   "updatedAt": "2026-11-29T08:49:00.533Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 1af872b58.",
@@ -173116,6 +173264,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:49:00.533Z"
     }
    ],
    "approvals": [],
@@ -173143,11 +173295,11 @@
     "all"
    ],
    "order": {
-    "all": 68
+    "all": 76
    },
    "kind": "build",
    "planRef": "",
-   "rev": 51,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173173,7 +173325,7 @@
    "title": "project-thread-a21f46",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173181,8 +173333,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T17:14:34Z",
    "createdAt": "2026-10-25T17:14:34Z",
-   "updatedAt": "2026-11-12T03:32:46Z",
-   "builtAt": "2026-10-25T17:14:34Z",
+   "updatedAt": "2026-11-29T08:48:54.408Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 6231434a5.",
@@ -173195,6 +173347,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:54.408Z"
     }
    ],
    "approvals": [],
@@ -173222,11 +173378,11 @@
     "all"
    ],
    "order": {
-    "all": 67
+    "all": 75
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173252,7 +173408,7 @@
    "title": "project-thread-tpor29",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173260,8 +173416,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T11:55:45Z",
    "createdAt": "2026-10-25T11:55:45Z",
-   "updatedAt": "2026-11-12T03:32:47Z",
-   "builtAt": "2026-10-25T11:55:45Z",
+   "updatedAt": "2026-11-29T08:48:48.523Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 86cd385ba.",
@@ -173274,6 +173430,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:48.523Z"
     }
    ],
    "approvals": [],
@@ -173301,11 +173461,11 @@
     "all"
    ],
    "order": {
-    "all": 66
+    "all": 74
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173331,7 +173491,7 @@
    "title": "project-thread-2ijgui",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173339,8 +173499,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T11:50:37Z",
    "createdAt": "2026-10-25T11:50:37Z",
-   "updatedAt": "2026-11-12T03:32:49Z",
-   "builtAt": "2026-10-25T11:50:37Z",
+   "updatedAt": "2026-11-29T08:48:42.644Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as efef42192.",
@@ -173353,6 +173513,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:42.644Z"
     }
    ],
    "approvals": [],
@@ -173380,11 +173544,11 @@
     "all"
    ],
    "order": {
-    "all": 65
+    "all": 73
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173410,7 +173574,7 @@
    "title": "project-thread-1xk0js",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173418,8 +173582,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T11:43:36Z",
    "createdAt": "2026-10-25T11:43:36Z",
-   "updatedAt": "2026-11-12T03:32:50Z",
-   "builtAt": "2026-10-25T11:43:36Z",
+   "updatedAt": "2026-11-29T08:48:37.156Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 3333ab267.",
@@ -173432,6 +173596,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:37.156Z"
     }
    ],
    "approvals": [],
@@ -173459,11 +173627,11 @@
     "all"
    ],
    "order": {
-    "all": 64
+    "all": 72
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173489,7 +173657,7 @@
    "title": "project-thread-aaet0t",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173497,8 +173665,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T11:29:54Z",
    "createdAt": "2026-10-25T11:29:54Z",
-   "updatedAt": "2026-11-12T03:32:51Z",
-   "builtAt": "2026-10-25T11:29:54Z",
+   "updatedAt": "2026-11-29T08:48:30.796Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as cfd411ddd.",
@@ -173511,6 +173679,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:30.796Z"
     }
    ],
    "approvals": [],
@@ -173538,11 +173710,11 @@
     "all"
    ],
    "order": {
-    "all": 63
+    "all": 71
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173568,7 +173740,7 @@
    "title": "project-thread-2ijgui-resume",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173576,8 +173748,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T11:29:41Z",
    "createdAt": "2026-10-25T11:29:41Z",
-   "updatedAt": "2026-11-12T03:32:52Z",
-   "builtAt": "2026-10-25T11:29:41Z",
+   "updatedAt": "2026-11-29T08:48:24.222Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 0ea292cf9.",
@@ -173590,6 +173762,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:24.222Z"
     }
    ],
    "approvals": [],
@@ -173617,11 +173793,11 @@
     "all"
    ],
    "order": {
-    "all": 62
+    "all": 70
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173647,7 +173823,7 @@
    "title": "project-thread-2ijgui-patches",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173655,8 +173831,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T10:33:42Z",
    "createdAt": "2026-10-25T10:33:42Z",
-   "updatedAt": "2026-11-12T03:32:53Z",
-   "builtAt": "2026-10-25T10:33:42Z",
+   "updatedAt": "2026-11-29T08:48:19.044Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 71b9775cd.",
@@ -173669,6 +173845,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:19.044Z"
     }
    ],
    "approvals": [],
@@ -173696,11 +173876,11 @@
     "all"
    ],
    "order": {
-    "all": 61
+    "all": 69
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173726,7 +173906,7 @@
    "title": "project-thread-2ijgui-aikeys",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173734,8 +173914,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T10:26:08Z",
    "createdAt": "2026-10-25T10:26:08Z",
-   "updatedAt": "2026-11-12T03:32:54Z",
-   "builtAt": "2026-10-25T10:26:08Z",
+   "updatedAt": "2026-11-29T08:48:13.672Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 61d785f93.",
@@ -173748,6 +173928,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:13.672Z"
     }
    ],
    "approvals": [],
@@ -173775,11 +173959,11 @@
     "all"
    ],
    "order": {
-    "all": 60
+    "all": 68
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173805,7 +173989,7 @@
    "title": "project-thread-2ijgui-restore",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173813,8 +173997,8 @@
    "pr": "",
    "mergedAt": "2026-10-25T10:24:36Z",
    "createdAt": "2026-10-25T10:24:36Z",
-   "updatedAt": "2026-11-12T03:32:55Z",
-   "builtAt": "2026-10-25T10:24:36Z",
+   "updatedAt": "2026-11-29T08:48:07.583Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as b4b95a8e9.",
@@ -173827,6 +174011,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:07.583Z"
     }
    ],
    "approvals": [],
@@ -173854,11 +174042,11 @@
     "all"
    ],
    "order": {
-    "all": 59
+    "all": 67
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -173967,7 +174155,7 @@
    "title": "project-thread-jx0w7u",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -173975,8 +174163,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T21:59:56Z",
    "createdAt": "2026-10-24T21:59:56Z",
-   "updatedAt": "2026-11-12T03:32:58Z",
-   "builtAt": "2026-10-24T21:59:56Z",
+   "updatedAt": "2026-11-29T08:48:00.615Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as ea1ccb55d.",
@@ -173989,6 +174177,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:48:00.615Z"
     }
    ],
    "approvals": [],
@@ -174016,11 +174208,11 @@
     "all"
    ],
    "order": {
-    "all": 57
+    "all": 65
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174046,7 +174238,7 @@
    "title": "project-thread-9jsom2",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174054,8 +174246,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T18:52:35Z",
    "createdAt": "2026-10-24T18:52:35Z",
-   "updatedAt": "2026-11-12T03:33:00Z",
-   "builtAt": "2026-10-24T18:52:35Z",
+   "updatedAt": "2026-11-29T08:47:54.222Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 8053e4c0a.",
@@ -174068,6 +174260,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:47:54.222Z"
     }
    ],
    "approvals": [],
@@ -174095,11 +174291,11 @@
     "all"
    ],
    "order": {
-    "all": 56
+    "all": 64
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174125,7 +174321,7 @@
    "title": "project-thread-g27t3y",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174133,8 +174329,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T18:35:44Z",
    "createdAt": "2026-10-24T18:35:44Z",
-   "updatedAt": "2026-11-12T03:33:04Z",
-   "builtAt": "2026-10-24T18:35:44Z",
+   "updatedAt": "2026-11-29T08:47:48.082Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 0074aee41.",
@@ -174147,6 +174343,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:47:48.082Z"
     }
    ],
    "approvals": [],
@@ -174174,11 +174374,11 @@
     "all"
    ],
    "order": {
-    "all": 55
+    "all": 63
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174204,7 +174404,7 @@
    "title": "project-thread-1f6dcd",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174212,8 +174412,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T18:04:14Z",
    "createdAt": "2026-10-24T18:04:14Z",
-   "updatedAt": "2026-11-12T03:33:06Z",
-   "builtAt": "2026-10-24T18:04:14Z",
+   "updatedAt": "2026-11-29T08:47:42.034Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as e34741a2f.",
@@ -174226,6 +174426,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:47:42.034Z"
     }
    ],
    "approvals": [],
@@ -174253,11 +174457,11 @@
     "all"
    ],
    "order": {
-    "all": 54
+    "all": 62
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174283,7 +174487,7 @@
    "title": "project-thread-1nc43b",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174291,8 +174495,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T17:49:16Z",
    "createdAt": "2026-10-24T17:49:16Z",
-   "updatedAt": "2026-11-12T03:33:08Z",
-   "builtAt": "2026-10-24T17:49:16Z",
+   "updatedAt": "2026-11-29T08:47:34.819Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as ac5d2e76a.",
@@ -174305,6 +174509,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:47:34.819Z"
     }
    ],
    "approvals": [],
@@ -174332,11 +174540,11 @@
     "all"
    ],
    "order": {
-    "all": 53
+    "all": 61
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174362,7 +174570,7 @@
    "title": "project-thread-b088wy",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174370,8 +174578,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T16:26:51Z",
    "createdAt": "2026-10-24T16:26:51Z",
-   "updatedAt": "2026-11-12T03:33:09Z",
-   "builtAt": "2026-10-24T16:26:51Z",
+   "updatedAt": "2026-11-29T08:47:28.835Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 4444f0787.",
@@ -174384,6 +174592,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:47:28.835Z"
     }
    ],
    "approvals": [],
@@ -174411,11 +174623,11 @@
     "all"
    ],
    "order": {
-    "all": 52
+    "all": 60
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174441,7 +174653,7 @@
    "title": "project-thread-7hzl6f",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174449,8 +174661,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T16:24:00Z",
    "createdAt": "2026-10-24T16:24:00Z",
-   "updatedAt": "2026-11-12T03:33:11Z",
-   "builtAt": "2026-10-24T16:24:00Z",
+   "updatedAt": "2026-11-29T08:47:23.015Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as fd7a000f2.",
@@ -174463,6 +174675,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:47:23.015Z"
     }
    ],
    "approvals": [],
@@ -174490,11 +174706,11 @@
     "all"
    ],
    "order": {
-    "all": 51
+    "all": 59
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174599,7 +174815,7 @@
    "title": "project-thread-jg1stb",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174607,8 +174823,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T15:37:10Z",
    "createdAt": "2026-10-24T15:37:10Z",
-   "updatedAt": "2026-11-12T03:33:14Z",
-   "builtAt": "2026-10-24T15:37:10Z",
+   "updatedAt": "2026-11-29T08:45:40.337Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 95ebf4b1b.",
@@ -174621,6 +174837,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:45:40.337Z"
     }
    ],
    "approvals": [],
@@ -174648,11 +174868,11 @@
     "all"
    ],
    "order": {
-    "all": 49
+    "all": 57
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174678,7 +174898,7 @@
    "title": "project-thread-u0oyjm",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174686,8 +174906,8 @@
    "pr": "",
    "mergedAt": "2026-10-24T15:29:34Z",
    "createdAt": "2026-10-24T15:29:34Z",
-   "updatedAt": "2026-11-12T03:33:15Z",
-   "builtAt": "2026-10-24T15:29:34Z",
+   "updatedAt": "2026-11-29T08:45:34.388Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as d5ab7cae4.",
@@ -174700,6 +174920,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:45:34.388Z"
     }
    ],
    "approvals": [],
@@ -174727,11 +174951,11 @@
     "all"
    ],
    "order": {
-    "all": 48
+    "all": 56
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174757,7 +174981,7 @@
    "title": "project-thread-55oakl",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174765,8 +174989,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T23:24:50Z",
    "createdAt": "2026-10-23T23:24:50Z",
-   "updatedAt": "2026-11-12T03:33:16Z",
-   "builtAt": "2026-10-23T23:24:50Z",
+   "updatedAt": "2026-11-29T08:45:29.408Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 2e487e348.",
@@ -174779,6 +175003,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:45:29.408Z"
     }
    ],
    "approvals": [],
@@ -174806,11 +175034,11 @@
     "all"
    ],
    "order": {
-    "all": 47
+    "all": 55
    },
    "kind": "build",
    "planRef": "",
-   "rev": 50,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174919,7 +175147,7 @@
    "title": "project-thread-farg39",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -174927,8 +175155,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T23:02:50Z",
    "createdAt": "2026-10-23T23:02:50Z",
-   "updatedAt": "2026-11-12T03:33:19Z",
-   "builtAt": "2026-10-23T23:02:50Z",
+   "updatedAt": "2026-11-29T08:45:23.320Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 53eb6832d.",
@@ -174941,6 +175169,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:45:23.320Z"
     }
    ],
    "approvals": [],
@@ -174968,11 +175200,11 @@
     "all"
    ],
    "order": {
-    "all": 45
+    "all": 53
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -174998,7 +175230,7 @@
    "title": "project-thread-tbz3ro",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175006,8 +175238,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T23:02:47Z",
    "createdAt": "2026-10-23T23:02:47Z",
-   "updatedAt": "2026-11-12T03:33:21Z",
-   "builtAt": "2026-10-23T23:02:47Z",
+   "updatedAt": "2026-11-29T08:45:16.828Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 52a8094e4.",
@@ -175020,6 +175252,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:45:16.828Z"
     }
    ],
    "approvals": [],
@@ -175047,11 +175283,11 @@
     "all"
    ],
    "order": {
-    "all": 44
+    "all": 52
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -175077,7 +175313,7 @@
    "title": "axhub-web-wall-msg",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175085,8 +175321,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T22:59:06Z",
    "createdAt": "2026-10-23T22:59:06Z",
-   "updatedAt": "2026-11-12T03:33:22Z",
-   "builtAt": "2026-10-23T22:59:06Z",
+   "updatedAt": "2026-11-29T08:45:11.658Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 18c21915a.",
@@ -175099,6 +175335,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:45:11.658Z"
     }
    ],
    "approvals": [],
@@ -175126,11 +175366,11 @@
     "all"
    ],
    "order": {
-    "all": 43
+    "all": 51
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -175239,7 +175479,7 @@
    "title": "project-thread-j1ri9d",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175247,8 +175487,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T18:22:40Z",
    "createdAt": "2026-10-23T18:22:40Z",
-   "updatedAt": "2026-11-12T03:33:24Z",
-   "builtAt": "2026-10-23T18:22:40Z",
+   "updatedAt": "2026-11-29T08:45:06.033Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as f8b815ec0.",
@@ -175261,6 +175501,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:45:06.033Z"
     }
    ],
    "approvals": [],
@@ -175288,11 +175532,11 @@
     "all"
    ],
    "order": {
-    "all": 41
+    "all": 49
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -175318,7 +175562,7 @@
    "title": "project-thread-1d9f6k",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175326,8 +175570,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T18:05:44Z",
    "createdAt": "2026-10-23T18:05:44Z",
-   "updatedAt": "2026-11-12T03:33:25Z",
-   "builtAt": "2026-10-23T18:05:44Z",
+   "updatedAt": "2026-11-29T08:44:58.794Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as c21123883.",
@@ -175340,6 +175584,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:58.794Z"
     }
    ],
    "approvals": [],
@@ -175367,11 +175615,11 @@
     "all"
    ],
    "order": {
-    "all": 40
+    "all": 48
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -175397,7 +175645,7 @@
    "title": "project-thread-32ym2e",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175405,8 +175653,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T17:56:14Z",
    "createdAt": "2026-10-23T17:56:14Z",
-   "updatedAt": "2026-11-12T03:33:26Z",
-   "builtAt": "2026-10-23T17:56:14Z",
+   "updatedAt": "2026-11-29T08:44:52.753Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as b5dd21f03.",
@@ -175419,6 +175667,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:52.753Z"
     }
    ],
    "approvals": [],
@@ -175446,11 +175698,11 @@
     "all"
    ],
    "order": {
-    "all": 39
+    "all": 47
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -175476,7 +175728,7 @@
    "title": "project-thread-t9zktq",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175484,8 +175736,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T16:42:15Z",
    "createdAt": "2026-10-23T16:42:15Z",
-   "updatedAt": "2026-11-12T03:33:27Z",
-   "builtAt": "2026-10-23T16:42:15Z",
+   "updatedAt": "2026-11-29T08:44:46.423Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as d428cac3d.",
@@ -175498,6 +175750,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:46.423Z"
     }
    ],
    "approvals": [],
@@ -175525,11 +175781,11 @@
     "all"
    ],
    "order": {
-    "all": 38
+    "all": 46
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -175555,7 +175811,7 @@
    "title": "axhub-web-on-hub",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175563,8 +175819,8 @@
    "pr": "",
    "mergedAt": "2026-10-23T02:19:55Z",
    "createdAt": "2026-10-23T02:19:55Z",
-   "updatedAt": "2026-11-12T03:33:28Z",
-   "builtAt": "2026-10-23T02:19:55Z",
+   "updatedAt": "2026-11-29T08:44:40.133Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 370ebc8eb.",
@@ -175577,6 +175833,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:40.133Z"
     }
    ],
    "approvals": [],
@@ -175604,11 +175864,11 @@
     "all"
    ],
    "order": {
-    "all": 36
+    "all": 44
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -175884,7 +176144,7 @@
    "title": "amberx-cloning-plugin-hzcj78",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -175892,8 +176152,8 @@
    "pr": "",
    "mergedAt": "2026-10-22T15:45:12Z",
    "createdAt": "2026-10-22T15:45:12Z",
-   "updatedAt": "2026-11-12T03:33:33Z",
-   "builtAt": "2026-10-22T15:45:12Z",
+   "updatedAt": "2026-11-29T08:44:33.809Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (backfill): it was started outside the builds store and landed as 3f8ecca17.",
@@ -175906,6 +176166,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:33.809Z"
     }
    ],
    "approvals": [],
@@ -175933,11 +176197,11 @@
     "all"
    ],
    "order": {
-    "all": 32
+    "all": 40
    },
    "kind": "build",
    "planRef": "",
-   "rev": 49,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -253197,7 +253461,7 @@
    "title": "overlay-float",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -253205,8 +253469,8 @@
    "pr": "",
    "mergedAt": "2026-11-13T17:20:15Z",
    "createdAt": "2026-11-13T17:20:15Z",
-   "updatedAt": "2026-11-16T14:08:55Z",
-   "builtAt": "2026-11-13T17:20:15Z",
+   "updatedAt": "2026-11-29T08:44:27.723Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (api): it was started outside the builds store and landed as 5497cc657.",
@@ -253219,6 +253483,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:27.723Z"
     }
    ],
    "approvals": [],
@@ -253246,11 +253514,11 @@
     "all"
    ],
    "order": {
-    "all": 30
+    "all": 38
    },
    "kind": "build",
    "planRef": "",
-   "rev": 35,
+   "rev": 48,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -253276,7 +253544,7 @@
    "title": "overlay-pages",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -253284,8 +253552,8 @@
    "pr": "",
    "mergedAt": "2026-11-13T17:20:32Z",
    "createdAt": "2026-11-13T17:20:32Z",
-   "updatedAt": "2026-11-16T14:09:09Z",
-   "builtAt": "2026-11-13T17:20:32Z",
+   "updatedAt": "2026-11-29T08:44:22.385Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (api): it was started outside the builds store and landed as 038e4fb02.",
@@ -253298,6 +253566,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:22.385Z"
     }
    ],
    "approvals": [],
@@ -253325,11 +253597,11 @@
     "all"
    ],
    "order": {
-    "all": 26
+    "all": 34
    },
    "kind": "build",
    "planRef": "",
-   "rev": 34,
+   "rev": 47,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -253355,7 +253627,7 @@
    "title": "orch-build-id-40-chars",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -253363,8 +253635,8 @@
    "pr": "",
    "mergedAt": "2026-11-13T17:22:23Z",
    "createdAt": "2026-11-13T17:22:23Z",
-   "updatedAt": "2026-11-16T14:09:27Z",
-   "builtAt": "2026-11-13T17:22:23Z",
+   "updatedAt": "2026-11-29T08:44:16.151Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (api): it was started outside the builds store and landed as f9391678a.",
@@ -253377,6 +253649,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:16.151Z"
     }
    ],
    "approvals": [],
@@ -253404,11 +253680,11 @@
     "all"
    ],
    "order": {
-    "all": 27
+    "all": 35
    },
    "kind": "build",
    "planRef": "",
-   "rev": 34,
+   "rev": 47,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -253434,7 +253710,7 @@
    "title": "notes-tasks-r2-land",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -253442,8 +253718,8 @@
    "pr": "",
    "mergedAt": "2026-11-13T18:42:32Z",
    "createdAt": "2026-11-13T18:42:32Z",
-   "updatedAt": "2026-11-16T14:09:33Z",
-   "builtAt": "2026-11-13T18:42:32Z",
+   "updatedAt": "2026-11-29T08:44:09.535Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (api): it was started outside the builds store and landed as 5b8fb0e4c.",
@@ -253456,6 +253732,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:09.535Z"
     }
    ],
    "approvals": [],
@@ -253483,11 +253763,11 @@
     "all"
    ],
    "order": {
-    "all": 28
+    "all": 36
    },
    "kind": "build",
    "planRef": "",
-   "rev": 34,
+   "rev": 47,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -253513,7 +253793,7 @@
    "title": "context-menu-console-settings",
    "category": "",
    "detail": "",
-   "status": "landing",
+   "status": "archived",
    "hidden": false,
    "source": "shipped",
    "pendingId": "",
@@ -253521,8 +253801,8 @@
    "pr": "",
    "mergedAt": "2026-11-13T18:54:20Z",
    "createdAt": "2026-11-13T18:54:20Z",
-   "updatedAt": "2026-11-16T14:09:41Z",
-   "builtAt": "2026-11-13T18:54:20Z",
+   "updatedAt": "2026-11-29T08:44:02.449Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Recorded from its shipped manifest (api): it was started outside the builds store and landed as 05d23b6f3.",
@@ -253535,6 +253815,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Moved to the Archive from landing (pipeline-autofixer).",
+     "at": "2026-11-29T08:44:02.449Z"
     }
    ],
    "approvals": [],
@@ -253562,11 +253846,11 @@
     "all"
    ],
    "order": {
-    "all": 23
+    "all": 31
    },
    "kind": "build",
    "planRef": "",
-   "rev": 33,
+   "rev": 46,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -423388,7 +423672,7 @@
    "pr": "971",
    "mergedAt": "2026-11-29T08:28:17Z",
    "createdAt": "2026-11-28T21:40:48.596Z",
-   "updatedAt": "2026-11-29T08:31:33.567Z",
+   "updatedAt": "2026-11-29T08:32:40Z",
    "builtAt": "",
    "notes": [
     {
@@ -423782,6 +424066,10 @@
     {
      "text": "Store: refused a write by claude, nothing of it was kept: s9 step s9 was added: lander-fallback is past the split (failed, attempt 3): no step is added to a build that is being built",
      "at": "2026-11-29T07:05:35.836Z"
+    },
+    {
+     "text": "Shipped manifest sm-lander-fallback rev 1 sent to Shipped features (orchestrator): landed 58e6843cb, 2 file(s), 9 test line(s), 0 open.",
+     "at": "2026-11-29T08:32:40Z"
     }
    ],
    "approvals": [
@@ -423887,6 +424175,12 @@
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
+   },
+   "shipped": {
+    "id": "sm-lander-fallback",
+    "rev": 1,
+    "at": "2026-11-29T08:32:40Z",
+    "landedCommit": "58e6843cba93b1ac65752a46c9e2eb23f8edb887"
    },
    "steps": [
     {
@@ -425197,7 +425491,7 @@
    },
    "kind": "build",
    "planRef": "lander-fallback-combine-step-bra-smyu",
-   "rev": 340,
+   "rev": 341,
    "deleted": false,
    "deletedAt": "",
    "pending": null,

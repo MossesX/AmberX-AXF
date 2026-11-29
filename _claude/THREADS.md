@@ -846,56 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 23:19 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:19 UTC · `ci-skip-gate` s7 done (all) · headless
-- 2026-11-28 23:19 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:20 UTC · `plugin-removal-check` note (all) · watchdog
-- 2026-11-28 23:20 UTC · `plugin-removal-check` s4 done (all) · headless
-- 2026-11-28 23:21 UTC · `theme-veto-pass` note (all) · watchdog
-- 2026-11-28 23:21 UTC · `pass-all` note (all) · watchdog
-- 2026-11-28 23:22 UTC · `plugin-commands-auto` note (all) · watchdog
-- 2026-11-28 23:22 UTC · `menu-scroll` note (all) · watchdog
-- 2026-11-28 23:22 UTC · `console-wake` note (all) · watchdog
-- 2026-11-28 23:22 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:22 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:23 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:24 UTC · `plugin-removal-check` s5 done (all) · headless
-- 2026-11-28 23:24 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:24 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:27 UTC · `ci-skip-gate` s11 undone (all) · orchestrator
-- 2026-11-28 23:27 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:27 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:28 UTC · `ci-skip-gate` s11 done (all) · headless
-- 2026-11-28 23:28 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:28 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:29 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:29 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:30 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:31 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:32 UTC · `ci-skip-gate` s12 done (all) · headless
-- 2026-11-28 23:32 UTC · `ci-skip-gate` s12 undone (all) · orchestrator
-- 2026-11-28 23:32 UTC · `molly-console-commands` note (all) · watchdog
-- 2026-11-28 23:32 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:32 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:33 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:33 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:34 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:34 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:35 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:35 UTC · `ci-skip-gate` s12 done, note (all) · watchdog
-- 2026-11-28 23:35 UTC · `pipeline-autofixer` note (all) · watchdog
-- 2026-11-28 23:36 UTC · `ci-skip-gate` s13 done (all) · headless
-- 2026-11-28 23:36 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:36 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:36 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:37 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:37 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:38 UTC · `pipeline-autofixer` s13 done (all) · headless
-- 2026-11-28 23:38 UTC · `plugin-removal-check` s8 done (all) · headless
-- 2026-11-28 23:38 UTC · `watchdog-keep-landed` added (0 steps) (old) · claude
-- 2026-11-28 23:42 UTC · `watchdog-keep-landed` → splitting (old) · orchestrator
-- 2026-11-28 23:43 UTC · `watchdog-keep-landed` → split, note (old) · orchestrator
-- 2026-11-28 23:50 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 23:51 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 23:52 UTC · `banner-one-line` merged, note (all) · cron
 - 2026-11-28 23:53 UTC · `pipeline-autofixer` s16 undone (all) · orchestrator
@@ -1246,6 +1196,56 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 08:32 UTC · `emergency-finish-7mb-status-file` PR 943 (all) · builds-live
 - 2026-11-29 08:32 UTC · `start-build-hand-dispatcher-off-right` branch claude/start-build-hand-dispatcher-off-right--s1 (all) · builds-live
 - 2026-11-29 08:32 UTC · `plugin-removal-part-1-safe-plugins-no` branch lander/plugin-removal-part-1-safe-plugins-no, PR #969, note (all) · builds-live
+- 2026-11-29 08:32 UTC · `menu-scroll` → complete, note (all) · verify
+- 2026-11-29 08:32 UTC · `lander-fallback` note (all) · orchestrator
+- 2026-11-29 08:41 UTC · `crew-live` note (all) · watchdog
+- 2026-11-29 08:41 UTC · `follow-amber` note (all) · watchdog
+- 2026-11-29 08:41 UTC · `terminal-vps-host` note (all) · watchdog
+- 2026-11-29 08:41 UTC · `ui-review-predicted` note (all) · watchdog
+- 2026-11-29 08:42 UTC · `toolbar-tap-confirm` note (all) · watchdog
+- 2026-11-29 08:43 UTC · `banner-fix-fallback-done` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `context-menu-console-settings` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `notes-tasks-r2-land` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `orch-build-id-40-chars` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `overlay-pages` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `overlay-float` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `amberx-cloning-plugin-hzcj78` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `axhub-web-on-hub` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `project-thread-t9zktq` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `project-thread-32ym2e` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:44 UTC · `project-thread-1d9f6k` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:45 UTC · `project-thread-j1ri9d` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:45 UTC · `axhub-web-wall-msg` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:45 UTC · `project-thread-tbz3ro` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:45 UTC · `project-thread-farg39` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:45 UTC · `project-thread-55oakl` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:45 UTC · `project-thread-u0oyjm` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:45 UTC · `project-thread-jg1stb` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:47 UTC · `project-thread-7hzl6f` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:47 UTC · `project-thread-b088wy` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:47 UTC · `project-thread-1nc43b` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:47 UTC · `project-thread-1f6dcd` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:47 UTC · `project-thread-g27t3y` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:47 UTC · `project-thread-9jsom2` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-jx0w7u` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-2ijgui-restore` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-2ijgui-aikeys` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-2ijgui-patches` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-2ijgui-resume` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-aaet0t` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-1xk0js` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-2ijgui` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-tpor29` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:48 UTC · `project-thread-a21f46` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:49 UTC · `project-thread-jflo9d` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:49 UTC · `project-thread-76ubmk` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:49 UTC · `project-thread-5gc822` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:49 UTC · `project-thread-u82s3d` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:49 UTC · `project-thread-85vrhz` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:51 UTC · `agent-pick` note (all) · watchdog
+- 2026-11-29 08:51 UTC · `claude-settings` note (all) · watchdog
+- 2026-11-29 08:51 UTC · `home-cards-live` note (all) · watchdog
+- 2026-11-29 08:51 UTC · `console-wake` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
