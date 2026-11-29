@@ -847,16 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 13:01 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
-- 2026-11-29 13:01 UTC · `emergency-finish-ripping-out-7-mb-status` → failed, note (all) · lander
-- 2026-11-29 13:02 UTC · `step-rule-run-plugin-lifecycle-check` → pending, note (all) · watchdog
-- 2026-11-29 13:02 UTC · `step-rule-run-plugin-lifecycle-check` → splitting (all) · orchestrator
-- 2026-11-29 13:03 UTC · `step-rule-run-plugin-lifecycle-check` → split (all) · orchestrator
-- 2026-11-29 13:05 UTC · `autofix-fix-cycle-gh-retry` → merging-pr, note (all) · lander
-- 2026-11-29 13:05 UTC · `autofix-fix-cycle-gh-retry` PR 981 (all) · lander
-- 2026-11-29 13:05 UTC · `autofix-fix-cycle-gh-retry` → pr-pulling-main (all) · lander
-- 2026-11-29 13:06 UTC · `autofix-fix-cycle-gh-retry` → running-ci (all) · lander
-- 2026-11-29 13:07 UTC · `autofix-fix-cycle-gh-retry` → merging-main (all) · lander
 - 2026-11-29 13:08 UTC · `autofix-fix-cycle-gh-retry` → landed, merged, note (all) · lander
 - 2026-11-29 13:09 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
 - 2026-11-29 13:09 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
@@ -1247,6 +1237,16 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 17:41 UTC · `headless-tabs` → landed, note (all) · watchdog
 - 2026-11-29 17:41 UTC · `fix-untrack-store-json-ci-check-builds` s1 undone (all) · orchestrator
 - 2026-11-29 17:42 UTC · `whats-new-banner` → landed, note (all) · watchdog
+- 2026-11-29 17:42 UTC · `autofixer-merges-own-fixes-no-lander` note (all) · watchdog
+- 2026-11-29 17:42 UTC · `orch-live-sync` → complete, note (all) · verify
+- 2026-11-29 17:42 UTC · `notes-vault` → complete, note (all) · verify
+- 2026-11-29 17:42 UTC · `kill-patches-pilot` → complete, note (all) · verify
+- 2026-11-29 17:42 UTC · `headless-tabs` → complete, note (all) · verify
+- 2026-11-29 17:42 UTC · `whats-new-banner` → complete, note (all) · verify
+- 2026-11-29 17:42 UTC · `autofixer-merges-own-fixes-no-lander` → merging-pr, note (all) · lander
+- 2026-11-29 17:43 UTC · `autofixer-merges-own-fixes-no-lander` → pr-pulling-main (all) · lander
+- 2026-11-29 17:43 UTC · `autofixer-merges-own-fixes-no-lander` → running-ci (all) · lander
+- 2026-11-29 17:51 UTC · `urgent-main-ci-green` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
