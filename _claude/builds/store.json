@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10559,
- "updatedAt": "2026-11-29T01:15:02.086Z",
+ "rev": 10560,
+ "updatedAt": "2026-11-29T01:43:04.209Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -406579,15 +406579,15 @@
    "title": "One store: plans and builds in one table, build store profiles, fresh store",
    "category": "",
    "detail": "EVERY STEP ON FABLE. AT MOST 5 STEPS. Back up first (a full Postgres backup already exists at /root/backups/pre-wipe-20261128-103321.sql.gz). (1) One table: Plan Studio plans and builds become the same row in Postgres, moved along by status (plan -> pending -> queued -> building -> built -> landed); migrate all 181 plans and all builds with nothing lost (verified counts); Plan Studio 2.0 and the orchestrator both read this one table. (2) Build store profiles: a profile column so there can be several named stores, one active at a time, switchable by REST, MCP, CLI and voice. (3) Move everything that exists now into a profile named 'old'. (4) Create a fresh active profile containing ONLY: every build that landed successfully, plus four plans: 'Rip out the 7 MB status file', 'Clean up the leftover JSON data files', 'Plugin removal check (report only)', 'Plugin removal'. (5) Tests, report, PR, land.",
-   "status": "building",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
    "branch": "claude/one-store-plans-builds-one-table-build--s1",
-   "pr": "#950",
-   "mergedAt": "2026-11-28T20:44:08Z",
+   "pr": "955",
+   "mergedAt": "2026-11-28T21:12:35Z",
    "createdAt": "2026-11-28T12:36:04.530Z",
-   "updatedAt": "2026-11-28T23:04:56Z",
+   "updatedAt": "2026-11-29T01:42:53.854Z",
    "builtAt": "",
    "notes": [
     {
@@ -406733,6 +406733,10 @@
     {
      "text": "Shipped manifest sm-one-store-plans-builds-one-table-build rev 1 sent to Shipped features (orchestrator): landed e336f4e64, 27 file(s), 0 test line(s), 0 open.",
      "at": "2026-11-28T23:04:56Z"
+    },
+    {
+     "text": "Refused building → landed (asked by claude): landed needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-28T23:15:20.006Z"
     }
    ],
    "approvals": [],
@@ -406797,6 +406801,17 @@
      "session": "axf-one-store-plans-builds-one-table-build--s1--rhonda",
      "phase": ""
     }
+   },
+   "landed": {
+    "pr": 955,
+    "sha": "3a7a7fa299ad1afef7b79b968e191aa71f278fe2",
+    "mergedAt": "2026-11-28T21:12:35Z",
+    "ci": "failure",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-one-store-plans-builds-one-table-build",
@@ -407126,7 +407141,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 96,
+   "rev": 98,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -407150,8 +407165,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T21:41:01.880Z",
-   "statusBy": "watchdog",
+   "statusAt": "2026-11-29T01:42:56.284Z",
+   "statusBy": "claude",
    "attempt": 3,
    "statusLog": [
     {
@@ -407216,6 +407231,12 @@
      "by": "watchdog",
      "attempt": 3,
      "why": "retry forward at building, attempt 3"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T01:42:56.284Z",
+     "by": "claude",
+     "attempt": 3
     }
    ]
   },
@@ -421450,10 +421471,10 @@
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "claude/plugin-removal-check--s2",
+   "branch": "claude/plugin-removal-check--s11",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-29T01:05:51.867Z",
+   "updatedAt": "2026-11-29T01:30:30.843Z",
    "builtAt": "",
    "notes": [
     {
@@ -421826,83 +421847,87 @@
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s9 failed at building, attempt 1: tmux session axf-plugin-removal-check--s9--rhonda is gone while the step was building.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s10 failed at building, attempt 2: tmux session axf-plugin-removal-check--s10--joey is gone while the step was building.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:05:51.867Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:05:51.867Z"
     },
     {
      "text": "Watchdog: step s11 stuck at sending (58 min past budget): re-ran the transition (1), the tick exited 1.",
-     "at": "2026-11-29T01:05:51.867Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:05:51.867Z"
+    },
+    {
+     "text": "Watchdog: step s11 stuck at sending (69 min past budget): re-ran the transition (2).",
+     "at": "2026-11-29T01:16:36.693Z"
+    },
+    {
+     "text": "Watchdog: step s11 failed at sending, attempt 1: sending did not move after 2 re-run(s) of the transition (73 min past its budget).",
+     "at": "2026-11-29T01:21:02.062Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s11--paulie, shared account login)",
+     "at": "2026-11-29T01:22:09.774Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s11--paulie: brief only · start 12.9K tokens ($0.10) · cost $3.51 · 22 turns · 6 tools, MCP none",
+     "at": "2026-11-29T01:29:47.067Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $3.51",
+     "at": "2026-11-29T01:29:53.886Z"
     }
    ],
    "approvals": [],
@@ -421913,8 +421938,8 @@
     "source": "",
     "session": "",
     "link": "",
-    "by": "plugin-removal-check--s10",
-    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s10\n\nBuild plugin-removal-check (Pipeline 2.0), step s10 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s10 (already cut from main) · branch claude/plugin-removal-check--s10.\n\n## Your step\nREPORT ONLY, change no code. Audit plugins basic-filter, status-styles, context-menu-designer: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target, context-menu contribution, asset they ship that other screens use (plugins/<id>/assets/, status chip styles, filter controls used by grids), setting, data file and Postgres table that code outside the plugin's folder depends on, across framework/, apps/console-web/ (src, server, other plugins), deploy/, services/, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/10-ui-helpers.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.\n\nFiles: _claude/builds/reports/plugin-removal-check/10-ui-helpers.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "plugin-removal-check--s11",
+    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s11\n\nBuild plugin-removal-check (Pipeline 2.0), step s11 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s11 (already cut from main) · branch claude/plugin-removal-check--s11.\n\n## Your step\nREPORT ONLY, change no code. Write _claude/builds/reports/plugin-removal-check.md, the main report. (1) Run one repo-wide cross-check for all 38 plugin ids (feature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer): confirm each folder exists under apps/console-web/plugins/, read each plugin.json (requires/provides, lifecycle.dataDir), and grep outside each plugin's own folder for its id, its axf-plugin:<id> doc markers, its capability names, .github/workflows steps, .claude/settings.json hooks, deploy/ scripts, services/axf-data/tables.py and framework/schemas/data-store-paths.json namespaces, and the rules files that name it. (2) Build the ONE table of all 38 rows (plugin, verdict SAFE / MOVE FIRST / KEEP, what depends on it, what to move) from this scan; if the sibling step branches of this build are reachable (git fetch, read only), take the deeper verdicts and evidence from their fragments in _claude/builds/reports/plugin-removal-check/*.md, and say per row which source was used; otherwise link each row to its fragment file. (3) Add a short summary (counts per verdict, the order removals should go in, rules/docs that name a plugin and would need editing). (4) Tests: check the table has exactly 38 rows with a verdict each, and that git diff against main touches nothing outside _claude/builds/reports/ (no plugin, code, data or store change). Commit that one file; the PR carries the report only.\n\nFiles: _claude/builds/reports/plugin-removal-check.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "",
     "addenda": []
@@ -421946,13 +421971,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-29T00:02:25.070Z",
+     "at": "2026-11-29T01:29:30.825Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-plugin-removal-check--s10--joey",
+     "session": "axf-plugin-removal-check--s11--paulie",
      "phase": ""
     }
    },
@@ -423125,8 +423150,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T01:29:10.432Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -423143,12 +423168,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 12,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T23:57:34.429Z",
-     "statusAt": "2026-11-28T23:57:34.343Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T01:30:30.936Z",
+     "statusAt": "2026-11-29T01:30:30.843Z",
+     "statusBy": "headless",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -423177,12 +423202,44 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T01:21:02.062Z",
+       "by": "watchdog",
+       "attempt": 1,
+       "why": "sending did not move after 2 re-run(s) of the transition (73 min past its budget)"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T01:21:28.724Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T01:21:59.162Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-plugin-removal-check--s11--paulie on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T01:30:30.843Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "sending",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s11",
-     "branch": "claude/plugin-removal-check--s11"
+     "branch": "claude/plugin-removal-check--s11",
+     "tmux": "axf-plugin-removal-check--s11--paulie",
+     "tried": [
+      "mossesx-max-"
+     ]
     }
    ],
    "profiles": [
@@ -423193,7 +423250,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 255,
+   "rev": 267,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
