@@ -345,7 +345,19 @@ register({
     const [q, sl] = await Promise.all([ctx.builds(['queued']), ctx.slots()]);
     if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
     const free = sl.json?.free ?? null;
-    const waiting = (q.json.items || []).filter((b) => !b.heldAt && (rowAge(b, ctx.now) ?? 0) > T.queuedMin);
+    let waiting = (q.json.items || []).filter((b) => !b.heldAt && (rowAge(b, ctx.now) ?? 0) > T.queuedMin);
+    // one active build at a time (Pipeline 2.0, Brett Nov 19 2026): while a build holds the active place the dispatcher
+    // starts nothing else, so a build it says waits for that is waiting its turn, not stuck (watchdog P1-01). A
+    // "Builds at once" wait in the same round counts too when the round launched nothing: the slots it counted were
+    // booked by launches the active place then held back. Only the dispatcher's own plan from its last few minutes says so.
+    const st = readJson(join(DATA, 'pipeline', 'state.json'));
+    const fresh = (ageMin(st?.at, ctx.now) ?? 1e9) <= 10;
+    const waits = fresh && Array.isArray(st?.plan?.waits) ? st.plan.waits : [];
+    const oneActive = waits.find((w) => /^one active build at a time/.test(String(w.why || '')));
+    const held = new Set(oneActive ? waits.filter((w) => /^one active build at a time/.test(String(w.why || '')) || (!(st.plan.launches || []).length && /^Builds at once reached/.test(String(w.why || '')))).map((w) => w.id) : []);
+    const turn = waiting.filter((b) => held.has(b.id));
+    waiting = waiting.filter((b) => !held.has(b.id));
+    if (!waiting.length && turn.length) return pass(`${turn.length} queued build(s) wait their turn: ${clip(String(oneActive.why), 160)}`, { queued: (q.json.items || []).map((b) => b.id), free, turn: turn.map((b) => b.id) });
     if (!waiting.length || free === 0) return pass(`${(q.json.items || []).length} queued, ${waiting.length} past ${T.queuedMin} min, ${free ?? '?'} slot(s) free`, { queued: (q.json.items || []).map((b) => b.id), free });
     return standing(waiting, ctx.now, { what: `queued build(s) waiting over ${T.queuedMin} min with ${free ?? '?'} slot(s) free`, severity: 'high',
       fix: 'Ask the dispatcher why: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` and `… launch-state <build>` (launch crashes, no account for its model, a hold). A dispatcher that is not ticking explains all of them at once: see probe dispatcher-tick.' }); // axf-plugin:build-orchestrator
