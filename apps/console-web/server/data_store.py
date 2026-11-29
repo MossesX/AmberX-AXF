@@ -28,6 +28,12 @@ Build status has one home, the builds store (builds@1, the `builds/store.json` k
     ds.builds_page(status=…, project=…, limit=…, offset=…)   builds-page@1: one page of builds plus counts per status
     ds.build_row(build_id)                                    one build, or None
     ds.build_update(build_id, {"status": …, "pr": …})         data-patch@1 on that build's row only
+    ds.rows_query("builds", where={"status": "queued"})       axf-data's row query: filter, order and page in the database
+
+After the cut all three are row reads (GET /v1/rows/builds): a short index of every build for the filters, the counts
+and the order, then only the rows asked for. The store is never read whole, and an update reads and writes one row.
+An axf-data from before the row query is read through the store's key instead (logged once, asked again after five
+minutes); AXF_BUILDS_ROWS=0 forces that path.
 
 The retired pipeline status file (_claude/builds/orchestrator.json and each profile's copy) is not a data file any
 more: it has no key, a read answers as if it were missing, a write raises DataStoreError('gone'), and nothing here
@@ -37,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import queue
 import re
@@ -61,7 +68,10 @@ _FOLDER = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _STATUS_FILE = re.compile(r"(^|/)_claude/builds/(profiles/[^/]+/)?orchestrator\.json$")
 BUILDS_KEY = "builds/store.json"
 BUILDS_REL = Path("_claude") / "builds" / "store.json"
+BUILDS_NS = "builds"  # the builds store's rows on axf-data (services/axf-data/rows.py)
 PAGE_MAX = 200
+ROWS_MAX = 500  # the most rows (and ids) axf-data takes in one row query
+log = logging.getLogger("axf.data_store")
 
 
 class DataStoreError(Exception):
@@ -230,10 +240,13 @@ class Remote:
     def configured(self) -> bool:
         return bool(self.url)
 
-    def _send(self, method: str, path: str, *, headers: dict | None = None, body: bytes | None = None, q: dict | None = None) -> tuple[int, dict, bytes]:
+    def _send(self, method: str, path: str, *, headers: dict | None = None, body: bytes | None = None,
+              q: dict | list[tuple[str, Any]] | None = None) -> tuple[int, dict, bytes]:
+        """One call. `q` is a dict, or pairs when a parameter repeats (the row query's `id` and `where`)."""
         if not self.configured:
             raise DataStoreError("unavailable", "axf-data isn't configured (AXF_DATA_URL)")
-        qs = "?" + urllib.parse.urlencode({k: v for k, v in (q or {}).items() if v not in (None, "")}) if q else ""
+        pairs = [(k, v) for k, v in (q.items() if isinstance(q, dict) else q or []) if v not in (None, "")]
+        qs = "?" + urllib.parse.urlencode(pairs) if pairs else ""
         h = {"accept": "application/json", "authorization": f"Bearer {self.token}", **({"x-axf-actor": self.actor} if self.actor else {}), **(headers or {})}
         last: Exception | None = None
         for attempt in range(5):
@@ -306,6 +319,10 @@ class Remote:
     def json(self, method: str, path: str, body: Any = None, q: dict | None = None) -> Any:
         b = json.dumps(body).encode() if body is not None else None
         return json.loads(self._send(method, path, headers={"content-type": "application/json"} if b else None, body=b, q=q)[2] or b"null")
+
+    def rows(self, namespace: str, q: list[tuple[str, Any]]) -> dict:
+        """GET /v1/rows/{namespace}: { rows, total, limit, offset }, filtered, ordered and paged on axf-data."""
+        return json.loads(self._send("GET", "rows/" + urllib.parse.quote(namespace, safe=""), q=q)[2])
 
 
 REMOTE = Remote()
@@ -658,11 +675,89 @@ def sqlite_upload(path: str | os.PathLike[str], conn: Any) -> bool:
         raise
 
 
+# ── the row query: filter, order and page on axf-data ─────────────────────────────────────────────────────────────────
+
+_ROWS_RETRY_S = 300.0  # an axf-data without the row query is asked again after this long (it may have been upgraded)
+_rows_lock = threading.Lock()
+_rows_state: dict[str, Any] = {"remote": None, "missing_at": 0.0, "logged": False}
+
+
+class RowsUnsupported(DataStoreError):
+    """This axf-data has no row query (GET /v1/rows): the caller reads the store's key instead."""
+
+    def __init__(self, message: str = ""):
+        super().__init__("rows_unsupported", message or "this axf-data has no row query (GET /v1/rows)", 404)
+
+
+def rows_clear() -> None:
+    """Forget what is known about axf-data's row query (tests, and after axf-data is upgraded)."""
+    with _rows_lock:
+        _rows_state.update(remote=None, missing_at=0.0, logged=False)
+
+
+def _where_value(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return "" if v is None else str(v)
+
+
+def rows_query(namespace: str, ids: list[str] | tuple[str, ...] | str | None = None, where: dict[str, Any] | None = None,
+               fields: list[str] | tuple[str, ...] | str | None = None, order: str | None = None, limit: int = 50, offset: int = 0) -> dict:
+    """Rows of a store on axf-data (GET /v1/rows/{namespace}), filtered, ordered and paged there.
+
+    `ids` are exact row ids (any of them), `where` equality on fields (all of them), `fields` the fields to answer
+    (the whole row when empty), `order` a field or `-field`, `limit` at most ROWS_MAX. Answers { rows, total, limit,
+    offset }: `total` counts every match, not only this page. Raises RowsUnsupported when this axf-data has no row
+    query (found out once, remembered for five minutes) and DataStoreError('not_found') for an unknown namespace."""
+    if not isinstance(namespace, str) or not re.match(r"^[a-z0-9][a-z0-9_-]*$", namespace):
+        raise DataStoreError("invalid_key", f"bad rows namespace {namespace!r}", 400)
+    limit = max(0, min(int(limit or 0), ROWS_MAX))
+    offset = max(0, int(offset or 0))
+    q: list[tuple[str, Any]] = [("id", str(i)) for i in ([ids] if isinstance(ids, str) else ids or [])]
+    q += [("where", f"{k}={_where_value(v)}") for k, v in (where or {}).items()]
+    q += [("fields", ",".join([fields] if isinstance(fields, str) else fields or [])), ("order", order), ("limit", str(limit)), ("offset", str(offset))]
+    with _rows_lock:
+        if _rows_state["remote"] is not REMOTE:  # another axf-data (a test's, a re-pointed one): nothing is known yet
+            _rows_state.update(remote=REMOTE, missing_at=0.0)
+        if _rows_state["missing_at"] and time.time() - _rows_state["missing_at"] < _ROWS_RETRY_S:
+            raise RowsUnsupported()
+    try:
+        r = REMOTE.rows(namespace, q)
+    except DataStoreError as e:
+        # an axf-data from before the route answers 404 / 405, or reads /v1/rows/<x> as a key in a namespace "rows"
+        if (e.status in (404, 405) or e.code == "invalid_key") and "rows namespace" not in str(e):
+            with _rows_lock:
+                _rows_state["missing_at"] = time.time()
+                first, _rows_state["logged"] = not _rows_state["logged"], True
+            if first:
+                log.warning("axf-data has no row query (GET /v1/rows/%s): reading the store's key until it is upgraded", namespace)
+            raise RowsUnsupported() from e
+        raise
+    rows = r.get("rows") if isinstance(r, dict) else None
+    if not isinstance(rows, list):
+        raise DataStoreError("internal", f"axf-data answered no rows list for {namespace}", 502)
+    rows = [x for x in rows if isinstance(x, dict)]
+    return {"rows": rows, "total": int(r["total"]) if isinstance(r.get("total"), int) else len(rows), "limit": limit, "offset": offset}
+
+
+def rows_all(namespace: str, where: dict[str, Any] | None = None, fields: list[str] | tuple[str, ...] | str | None = None, order: str | None = None) -> list[dict]:
+    """Every matching row, ROWS_MAX at a time (meant for a short `fields` list, not whole rows)."""
+    out: list[dict] = []
+    while True:
+        r = rows_query(namespace, where=where, fields=fields, order=order, limit=ROWS_MAX, offset=len(out))
+        out.extend(r["rows"])
+        if not r["rows"] or len(out) >= r["total"]:
+            return out
+
+
 # ── build status: rows of the builds store (builds@1), never a status file ────────────────────────────────────────────
 
 _BUILDS_CACHE_S = 3.0
 _builds_lock = threading.Lock()
 _builds_cache: dict[str, tuple[float, str, Any]] = {}
+_builds_index_cache: dict[str, tuple[float, list[dict]]] = {}
+# what a page is filtered, counted and ordered by: a few short fields of every build, never a build's body
+_BUILDS_INDEX_FIELDS = ("id", "status", "project", "profile", "profiles", "deleted", "statusAt", "updatedAt", "createdAt", "rev")
 
 
 def _builds_file() -> Path:
@@ -716,6 +811,51 @@ def builds_clear() -> None:
     """Forget the shared read (tests, and after a write made elsewhere that must be seen at once)."""
     with _builds_lock:
         _builds_cache.clear()
+        _builds_index_cache.clear()
+
+
+def builds_rows_on() -> bool:
+    """True when build reads are row queries: the store is on axf-data's tables (AXF_BUILDS_ROWS=0 turns it off)."""
+    return builds_on_tables() and os.environ.get("AXF_BUILDS_ROWS") != "0"
+
+
+def _builds_index(fresh: bool = False) -> list[dict] | None:
+    """The short fields of every build from the row query (shared for a few seconds), or None when build reads are not
+    row queries here (before the cut, or an axf-data without the route): the caller reads the store instead."""
+    if not builds_rows_on():
+        return None
+    now = time.time()
+    with _builds_lock:
+        hit = _builds_index_cache.get("tables")
+        if hit and not fresh and now - hit[0] < _BUILDS_CACHE_S:
+            return hit[1]
+    try:
+        rows = rows_all(BUILDS_NS, fields=_BUILDS_INDEX_FIELDS)
+    except RowsUnsupported:
+        return None
+    with _builds_lock:
+        _builds_index_cache["tables"] = (now, rows)
+    return rows
+
+
+def _builds_by_id(ids: list[str]) -> list[dict] | None:
+    """Whole builds for these ids, in the order given (a build gone since the index was read is left out); None when
+    build reads are not row queries here."""
+    if not builds_rows_on():
+        return None
+    got: dict[str, dict] = {}
+    try:
+        for i in range(0, len(ids), ROWS_MAX):
+            chunk = ids[i:i + ROWS_MAX]
+            for b in rows_query(BUILDS_NS, ids=chunk, limit=len(chunk))["rows"]:
+                got[str(b.get("id"))] = b
+    except RowsUnsupported:
+        return None
+    return [got[i] for i in ids if i in got]
+
+
+def _int_rev(b: dict) -> int:
+    return b["rev"] if isinstance(b.get("rev"), int) and not isinstance(b.get("rev"), bool) else 1
 
 
 def _in_project(build: dict, project: str) -> bool:
@@ -738,12 +878,18 @@ def builds_page(status: str | list[str] | tuple[str, ...] | None = None, project
     for the project filter alone (so the tabs can show every status while one is open), `total` the builds that match
     both filters, `items` at most `limit` (capped at PAGE_MAX) of them from `offset`, `next` the offset of the page
     after this one (None on the last). Deleted builds are left out unless asked for. `ok` is False when the store
-    can't be read before the cut (no file)."""
+    can't be read before the cut (no file).
+
+    After the cut the filters, the counts and the order come from the index (a few short fields of every build) and
+    only the page's own builds are read whole; `rev` is then the sum of the builds' revs (the store's own rev is a
+    head field no row carries), which moves on every change just the same."""
     limit = max(0, min(int(limit or 0), PAGE_MAX))
     offset = max(0, int(offset or 0))
     want = _statuses(status)
-    doc = _builds_doc(fresh)
-    rows = [b for b in ((doc or {}).get("builds") or []) if isinstance(b, dict) and (deleted or not b.get("deleted"))]
+    index = _builds_index(fresh)
+    doc = _builds_doc(fresh) if index is None else None
+    every = index if index is not None else [b for b in ((doc or {}).get("builds") or []) if isinstance(b, dict)]
+    rows = [b for b in every if deleted or not b.get("deleted")]
     if project:
         rows = [b for b in rows if _in_project(b, project)]
     counts: dict[str, int] = {}
@@ -754,6 +900,18 @@ def builds_page(status: str | list[str] | tuple[str, ...] | None = None, project
         rows = [b for b in rows if str(b.get("status") or "") in want]
     rows.sort(key=lambda b: str(b.get("statusAt") or b.get("updatedAt") or b.get("createdAt") or ""), reverse=True)
     items = rows[offset:offset + limit]
+    if index is not None:
+        whole = _builds_by_id([str(b.get("id")) for b in items]) if items else []
+        if whole is None:  # axf-data was swapped for one without the route between the two reads
+            builds_clear()
+            return builds_page(status, project, limit, offset, deleted=deleted, fresh=fresh)
+        gone = len(items) - len(whole)  # deleted between the two reads: the page is shorter, the totals follow
+        items, rev = whole, sum(_int_rev(b) for b in every)
+        total = len(rows) - gone
+        return {"$axf": "builds-page@1", "ok": True, "rev": rev,
+                "status": sorted(want) if want is not None else None, "project": project or None, "limit": limit, "offset": offset,
+                "total": total, "counts": dict(sorted(counts.items())), "all": sum(counts.values()), "items": items,
+                "next": offset + len(items) if items and offset + len(items) < total else None}
     return {"$axf": "builds-page@1", "ok": doc is not None, "rev": int(doc.get("rev") or 0) if doc is not None else -1,
             "status": sorted(want) if want is not None else None, "project": project or None, "limit": limit, "offset": offset,
             "total": len(rows), "counts": dict(sorted(counts.items())), "all": sum(counts.values()), "items": items,
@@ -766,7 +924,10 @@ def builds_counts(project: str | None = None, *, fresh: bool = False) -> dict[st
 
 
 def build_row(build_id: str, *, fresh: bool = False) -> dict | None:
-    """One build of the store by its id (deleted ones too), or None."""
+    """One build of the store by its id (deleted ones too), or None. After the cut it is one row read."""
+    one = _builds_by_id([build_id]) if isinstance(build_id, str) and build_id else None
+    if one is not None:
+        return one[0] if one else None
     for b in (_builds_doc(fresh) or {}).get("builds") or []:
         if isinstance(b, dict) and b.get("id") == build_id:
             return b
@@ -777,7 +938,9 @@ def build_update(build_id: str, fields: dict, *, by: str = "console", tries: int
     """Change some fields of one build (status, step, note, branch, pr, …) as a row update; returns the build as stored.
 
     After the cut this is data-patch@1 on axf-data: only that build's row is locked and rewritten, guarded by the rev
-    it was read at; another writer's change in between is re-read and the fields applied again. Before the cut the
+    it was read at; another writer's change in between is re-read and the fields applied again. The build is read as
+    one row, so the store is never loaded; the head then gets the new `updatedAt` and keeps its `rev` (a counter of
+    whole-store writes that no reader guards on; a page's rev is the sum of the builds' revs). Before the cut the
     store's local file is the store and is rewritten atomically. `id` can't be changed; an unknown build raises
     DataStoreError('not_found'); in rollback the store is read-only."""
     if not isinstance(fields, dict) or ("id" in fields and fields["id"] != build_id):
@@ -787,18 +950,22 @@ def build_update(build_id: str, fields: dict, *, by: str = "console", tries: int
         raise DataStoreError("read_only", "builds is rolling back: writes wait until it is local again", 423)
     tries = max(1, tries)
     for attempt in range(tries):
-        doc = _builds_doc(fresh=True)
-        cur = next((b for b in (doc or {}).get("builds") or [] if isinstance(b, dict) and b.get("id") == build_id), None)
+        one = _builds_by_id([build_id]) if on_tables and build_id else None
+        doc = _builds_doc(fresh=True) if one is None else None
+        if one is not None:
+            cur = one[0] if one else None
+        else:
+            cur = next((b for b in (doc or {}).get("builds") or [] if isinstance(b, dict) and b.get("id") == build_id), None)
         if cur is None:
             raise DataStoreError("not_found", f"no build {build_id} in the builds store", 404)
         now = _now()
-        rev = cur.get("rev") if isinstance(cur.get("rev"), int) and not isinstance(cur.get("rev"), bool) else 1
+        rev = _int_rev(cur)
         new = {**cur, **fields, "id": build_id, "rev": rev + 1, "updatedAt": now}
         if "status" in fields and fields["status"] != cur.get("status"):
             new["statusAt"] = fields.get("statusAt") or now
             new["statusBy"] = fields.get("statusBy") or by
         new.pop("pipelineView", None)  # worked out on read (pipeline-status@1), never stored
-        head = {"rev": int(doc.get("rev") or 0) + 1, "updatedAt": now}
+        head = {"updatedAt": now} if doc is None else {"rev": int(doc.get("rev") or 0) + 1, "updatedAt": now}
         if on_tables:
             try:
                 REMOTE.patch(BUILDS_KEY, {"head": head, "lists": {"builds": [{"key": build_id, "ifRev": rev, "item": new}]}})

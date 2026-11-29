@@ -465,7 +465,11 @@ engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/
 nothing points at, and history copies that duplicate a live record over 1 MiB. `--apply` deletes the blobs, `--apply
 --history` also drops the duplicate copies (what a start does), `--vacuum` lets Postgres reuse the space at once. The client side sends less too:
 `sqliteUpload` spaces shadow uploads (`AXF_DATA_SQLITE_UPLOAD_GAP_S`, 300) and the builds store's status reads are row
-queries (`framework/cli/builds-store.mjs` `rowsOn`).
+queries (`framework/cli/builds-store.mjs` `rowsOn`). The console server reads builds the same way
+(`apps/console-web/server/data_store.py`: `builds_page` takes a short index of every build and then the page's own
+rows, `build_row` and `build_update` read one row, `rows_query` is the call itself), and the dispatcher's one-build
+lookups are row queries by id, alias or pending id (`findBuildRow`, `build-rows.mjs` `readBuild`). An axf-data without
+the route is found out once and read through the store's key; `AXF_BUILDS_ROWS=0` forces that path on both sides.
 
 **Engine move** (`services/axf-data/engine.py`, `data-engine@1`): `sqlite → shadow → postgres`, inside the service.
 `migrate_pg.py` copies a SQLite axf-data over (backup first, every key with its rev / etag / at / by, journal lines

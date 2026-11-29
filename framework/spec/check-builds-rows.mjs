@@ -85,6 +85,19 @@ try {
     assert.equal(io.readBuild('nope'), null);
     assert.equal(wholeReads(), 0);
   });
+  await t('the dispatcher (build-rows.mjs readBuild): a build by id, alias or pending id is row queries, never the store', async () => {
+    io.withBuild('b007', (b) => { b.alias = 'seven-alias'; });
+    const rowsMod = await import('../../apps/console-web/plugins/build-orchestrator/build-rows.mjs');
+    reset();
+    assert.equal(rowsMod.readBuild('b042').notes[0].text, 'note 42');
+    assert.equal(rowReads(), 1);
+    assert.equal(rowsMod.readBuild('seven-alias').id, 'b007');
+    assert.equal(rowsMod.readBuild('no-such-build'), null);
+    assert.equal(wholeReads(), 0);
+    assert.equal(io.findBuildRow('seven-alias').alias, 'seven-alias');
+    whole.store = (() => { process.env.AXF_BUILDS_ROWS = '0'; try { return strip(io.loadStore()); } finally { delete process.env.AXF_BUILDS_ROWS; } })();
+    assert.deepEqual(strip(rowsMod.readBuild('seven-alias')), whole.store.builds.find((x) => x.id === 'b007'));
+  });
   await t('queryBuilds: the same page, total, counts and order as the whole-store answer, from the index and one page of rows', async () => {
     reset();
     const got = io.queryBuilds({ status: 'queued,running', limit: 20, offset: 40 });

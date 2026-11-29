@@ -1023,10 +1023,27 @@ export function queryBuilds({ status = '', project = '', limit = 50, offset = 0 
 export function readBuild(id) {
   if (rowsOn() && typeof id === 'string' && id) {
     const r = rowsCall({ id: [id], limit: 2 });
-    // the row as a store read gives it: normalised, unknown fields kept, its origin healed from the sidecar
-    if (r) return r.rows.length ? healOrigins(normKeeping({ ...core.emptyStore(), builds: [r.rows[0]] })).builds[0] ?? null : null;
+    if (r) return r.rows.length ? asStored(r.rows[0]) : null;
   }
   return readStore().builds.find((b) => b.id === id) ?? null;
+}
+// the row as a store read gives it: normalised, unknown fields kept, its origin healed from the sidecar
+const asStored = (row) => healOrigins(normKeeping({ ...core.emptyStore(), builds: [row] })).builds[0] ?? null;
+/**
+ * One build by any name it answers to (core.findBuild: its id, then its alias, then the pending id it was added
+ * under), or null. On axf-data that is one row query per name tried, never the store; no `pipelineView`.
+ */
+export function findBuildRow(name) {
+  if (rowsOn() && typeof name === 'string' && name) {
+    let ok = true;
+    for (const q of [{ id: [name] }, { where: [`alias=${name}`] }, { where: [`pendingId=${name}`] }]) {
+      const r = rowsCall({ ...q, limit: 1 });
+      if (!r) { ok = false; break; }
+      if (r.rows.length) return asStored(r.rows[0]);
+    }
+    if (ok) return null;
+  }
+  return core.findBuild(readStore(), name);
 }
 /**
  * Read one build, change it, save it: fn(build) changes it in place or returns the new record. Every guard of a store

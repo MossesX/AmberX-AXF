@@ -217,12 +217,42 @@ ds.builds_clear()
 
 set_mode("builds", "cutover")
 ds.REMOTE.put_latest("builds/store.json", json.dumps(STORE).encode(), "application/json")
+# after the cut every build read is a row query: the store's key is never fetched
+sent: list[tuple[str, str]] = []
+real_transport = ds.REMOTE.transport
+
+
+def recording(method, url, headers, body):
+    sent.append((method, url.split("?")[0].replace("http://axf-data:7700", "")))
+    return real_transport(method, url, headers, body)
+
+
+ds.REMOTE.transport = recording
+STORE_GET = ("GET", "/v1/builds/store.json")
 check(ds.builds_on_tables() and ds.builds_page(status="queued", fresh=True)["total"] == 2, "after the cut the page comes from axf-data")
+pg = ds.builds_page(status="landed", limit=3, fresh=True)
+check([b["id"] for b in pg["items"]] == ["b8", "b7", "b3"] and pg["total"] == 4 and pg["next"] == 3 and pg["counts"] == {"landed": 4, "pending": 2, "queued": 2, "running": 2}
+      and pg["items"][0]["steps"] == [{"id": "s1", "status": "pending"}] and pg["rev"] == 11, "a status page from rows: whole builds, counts from the index, rev the sum of the builds' revs")
+pg = ds.builds_page(status=["running", "queued"], project="axf", fresh=True)
+check(sorted(b["id"] for b in pg["items"]) == ["b1", "b5"] and pg["all"] == 5 and ds.builds_page(deleted=True, fresh=True)["total"] == 11, "project filter and deleted builds from rows")
+check(ds.build_row("b3")["title"] == "Build 3" and ds.build_row("old")["deleted"] is True and ds.build_row("nope") is None, "one build is one row read")
+check(STORE_GET not in sent and all(u == "/v1/rows/builds" for _m, u in sent) and len(sent) >= 6, "no read fetched the store's key")
+r = ds.rows_query("builds", where={"status": "queued"}, fields=["id", "status"], order="-id", limit=1)
+check(r["total"] == 2 and r["rows"] == [{"id": "b6", "status": "queued"}], "rows_query filters, orders and pages on axf-data")
+try:
+    ds.rows_query("no-such-store")
+    check(False, "an unknown rows namespace is not_found")
+except ds.RowsUnsupported:
+    check(False, "an unknown rows namespace is not_found")
+except ds.DataStoreError as e:
+    check(e.code == "not_found", "an unknown rows namespace is not_found, not a missing route")
+sent.clear()
 b = ds.build_update("b6", {"status": "landed", "branch": "claude/b6"}, by="lander")
 got = json.loads(client.get("/v1/builds/store.json", headers={"authorization": "Bearer t"}).content)
 row = [x for x in got["builds"] if x["id"] == "b6"][0]
-check(row["status"] == "landed" and row["branch"] == "claude/b6" and row["rev"] == 2 and row["statusBy"] == "lander" and got["rev"] == 8
+check(row["status"] == "landed" and row["branch"] == "claude/b6" and row["rev"] == 2 and row["statusBy"] == "lander" and got["updatedAt"] == b["updatedAt"]
       and row["steps"] == [{"id": "s1", "status": "pending"}], "a row update is a data-patch on that build")
+check(sent == [("GET", "/v1/rows/builds"), ("POST", "/v1/builds/store.json:patch")], "…that read one row and wrote one row: the store was not loaded")
 check([x for x in got["builds"] if x["id"] != "b6"] == [x for x in STORE["builds"] if x["id"] != "b6"], "…and the other builds are untouched")
 check(ds.builds_page(status="queued")["total"] == 1 and ds.builds_counts()["landed"] == 5, "the next read sees it")
 # another writer changes the row between our read and our patch: the patch is refused once, re-read, applied
@@ -253,6 +283,39 @@ try:
 except ds.DataStoreError as e:
     check(e.code == "read_only", "rollback refuses a row update")
 check(ds.builds_page(status="landed")["total"] == 5, "rollback still reads the rows")
+
+print("data_store: an axf-data without the row query is read through the store's key")
+set_mode("builds", "cutover")
+ds.builds_clear()
+ds.rows_clear()
+sent.clear()
+
+
+def no_rows(method, url, headers, body):
+    if "/v1/rows/" in url:
+        sent.append((method, "rows"))
+        return 404, {}, json.dumps({"code": "not_found", "message": "no key rows/builds"}).encode()
+    return recording(method, url, headers, body)
+
+
+ds.REMOTE.transport = no_rows
+pg = ds.builds_page(status="landed", limit=2, fresh=True)
+check(pg["ok"] and pg["total"] == 5 and len(pg["items"]) == 2 and STORE_GET in sent, "the page falls back to the store's key")
+check(ds.build_row("b3")["title"] == "Build 3" and sent.count(("GET", "rows")) == 1, "the missing route is found out once, not asked on every read")
+b = ds.build_update("b3", {"pr": "9"})
+got = json.loads(client.get("/v1/builds/store.json", headers={"authorization": "Bearer t"}).content)
+check(b["pr"] == "9" and [x for x in got["builds"] if x["id"] == "b3"][0]["pr"] == "9" and sent.count(("GET", "rows")) == 1, "an update still lands as a data-patch")
+ds.rows_clear()
+ds.builds_clear()
+ds.REMOTE.transport = recording
+sent.clear()
+check(ds.build_row("b3")["pr"] == "9" and sent == [("GET", "/v1/rows/builds")], "once the route is there again the read is a row query")
+os.environ["AXF_BUILDS_ROWS"] = "0"
+ds.builds_clear()
+sent.clear()
+check(ds.builds_page(status="landed", fresh=True)["total"] == 5 and sent == [STORE_GET], "AXF_BUILDS_ROWS=0 forces the store read")
+del os.environ["AXF_BUILDS_ROWS"]
+ds.REMOTE.transport = real_transport
 
 journal.unlink(missing_ok=True)
 print(f"data_store: {'all ok' if not fails else f'{fails} failed'}")
