@@ -557,6 +557,24 @@ Autofixer card in AmberX), it ports `normRun`, `normTask`, `normActivity`, `norm
 (readers only, the reducer stays on the VPS) and replays the `runs`, `tasks`, `activities`, `missing`, `reread` and
 `totals` blocks of the fixture; the final `state` of each `timelines` case is a ready document to parse.
 
+## Deferred: fixer-run@1, the live stream of an autonomous fixer run (Nov 29 2026)
+
+Build autonomous-fixer-watch-page-live-console s1 to s3 (Fable, web only) adds the contract
+`framework/spec/FIXER-RUN.md` (schema `framework/schemas/fixer-run.json`) and its reference reducer
+`framework/core/fixer-run.mjs`: folding (`step` / `reduce` / `replay`, `snapshotOf`, with `seq` the only ordering key:
+a duplicate is dropped, a gap is not applied, a snapshot replaces the document), the document and its parts
+(`normState`, `normRun`, `normNode`, `normDetail` / `mergeDetail`, `normTimer`, `normHealth`, `normKill`, `rollup`),
+the views the watch page draws (`tree`, `flatRows`, `branchIds`, `planCosts`, `totals`, `healthOf`, `counts`) and the
+strict side for emitters (`validateEvent`). Fixture `framework/spec/fixtures/fixer-run.json`
+(`spec/check-fixer-run.mjs`, `--write` regenerates): `scripts` (one stream event by event, with the final document),
+`deliveries` (the same stream replayed, overlapped, out of order, with a hole, resumed from a snapshot), `views`,
+`details`, `rollups`, `states` and `events`. **Kotlin twin deferred** (no new Android work): the fixer runs on the VPS
+and its watch page is a console-web screen; nothing on Android reads this stream. When a Kotlin reader is needed (a
+live fixer card in AmberX), it ports the reader side only (`step`, `replay`, `normState`, `mergeDetail`, `rollup`,
+`totals`, `flatRows`, `planCosts`, `healthOf`; `validateEvent` and `snapshotOf` stay on the VPS) and replays the
+fixture's `scripts`, `deliveries`, `views`, `details`, `rollups` and `states` blocks; a `{ snapshotAt }` delivery item
+is the snapshot of the document its script folds to at that seq, which the port builds from its own `step`. The
+`events` block (emitter validation) is skipped until an Android emitter exists, which is not planned.
 ## Deferred: landed-no-downgrade@1 (Nov 29 2026)
 
 Build watchdog-keep-landed s2 (Fable, web only) adds the landed rules to `framework/core/build-pipeline.mjs`:
