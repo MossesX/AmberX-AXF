@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `data-container-axf-data-holds-all` added (28 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `get-main-green-unblock-lander-land-axf` added (19 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `fable-rebuild-plan-studio-cleared-out` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `attach-widgets-to-any-toolbar-banner` added (19 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 21:50 UTC · `autofixer-runs-outside-the-build-slots` note (all) · watchdog
 - 2026-11-29 21:51 UTC · `land-merge-queue-first` → landed, note (all) · watchdog
 - 2026-11-29 21:51 UTC · `priority-tags` → landed, note (all) · watchdog
+- 2026-11-29 21:51 UTC · `ai-keys-new-format` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
