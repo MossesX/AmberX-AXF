@@ -121,6 +121,48 @@
         "kind": "card"
       },
       {
+        "target": "bring-back",
+        "title": "Bring back",
+        "text": "Takes this account back into the job rotation now, e.g. after you signed it in or topped it up. Its phone alert closes. A login signed in again comes back by itself within a minute anyway.",
+        "kind": "button"
+      },
+      {
+        "target": "move-a-build-when-its-account-stops-it",
+        "title": "Move a build when its account stops it",
+        "text": "When a build dies on an account's login, usage limit or credits, the account is taken out and the build starts again on the next account the routing rules allow. Off = the build stops there.",
+        "kind": "toggle"
+      },
+      {
+        "target": "most-moves-per-build",
+        "title": "Most moves per build",
+        "text": "How many times one build may move to another account before it stops (0 to 20).",
+        "kind": "field"
+      },
+      {
+        "target": "wait-for-an-account-minutes",
+        "title": "Wait for an account (minutes)",
+        "text": "When every account is out, the build waits this long for one to come back instead of stopping. 0 = stop at once.",
+        "kind": "field"
+      },
+      {
+        "target": "phone-alert-on-every-account-problem",
+        "title": "Phone alert on every account problem",
+        "text": "Sends an AmberX alert when an account stops a build: which account, what failed, where the build moved and what to do. It closes when the account works again.",
+        "kind": "toggle"
+      },
+      {
+        "target": "also-for-limits-that-end-by-themselves",
+        "title": "Also for limits that end by themselves",
+        "text": "Off = a usage limit that resets on its own doesn't buzz your phone; dead logins, no credits and builds with nowhere to go still do.",
+        "kind": "toggle"
+      },
+      {
+        "target": "check-where-each-login-is-kept",
+        "title": "Check where each login is kept",
+        "text": "Lists every place a Claude login is kept on the VPS (its home, the shared login its builds run on, the console's login, any older per-build copy) and whether each is in step with its home. Shows token hashes only.",
+        "kind": "button"
+      },
+      {
         "target": "console-account-takes-headless-jobs",
         "title": "Console account takes headless jobs",
         "text": "Turns “Console account takes headless jobs” on or off. It takes effect straight away and is remembered. Part of Claude accounts.",
@@ -285,6 +327,12 @@
         "title": "One Claude account",
         "text": "Pick one account and the console and every VPS build use only it; every other account is off for builds. Off means every worker takes builds. It applies from the next build on; running builds keep their account.",
         "kind": "field"
+        },
+        {
+        "target": "settings-panel:claude-accounts.failover",
+        "title": "Failover & alerts",
+        "text": "Which Claude accounts are out, why and until when, what moved where, each login's last token refresh, and what happens when an account stops a build: move it, wait for an account, phone alerts.",
+        "kind": "card"
       }
     ]
   }
