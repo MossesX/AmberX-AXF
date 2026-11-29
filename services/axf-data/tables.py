@@ -790,12 +790,46 @@ SESSIONS = HeadItemsTable('sessions', 'sessions', r'^archive/.+\.json$', SESSION
 CODEBASE_CHANGES = RecordTable('codebase_changes', 'changes', CHANGE_COLS, 'the codebase change log (change-log@1, changes/<yyyy>/<mm>/<id>.json): one row per change',
                                r'^\d{4}/\d{2}/[^/]+\.json$')
 
+# The pipeline autofixer (plugin data dir pipeline-autofixer, namespace plugins/pipeline-autofixer, no-json-data@1):  # axf-plugin:pipeline-autofixer
+# the headless session that fixes the pipeline keeps everything it shows as rows. Keys under plugins/pipeline-autofixer/:
+#   runs.json                       autofix_runs        one row per run (list `runs`, keyed by id); the rest in store_heads
+#   task.json                       autofix_task        the task memory: one row per entry, section = doing | done | next | notes;
+#                                                       updatedAt, rereadDueAt (and any of the four kept as plain text) in store_heads
+#   activities/<runId>/<id>.json    autofix_activities  one row per action, check or test; `details` (commands, output, PRs, CI) in extra
+#   terminal/<runId>/<seq>.json     autofix_terminal    one row per chunk of the session's input or output
+#   missing/<id>.json               autofix_missing     one row per thing the session could not get itself
+_AUTOFIX = 'pipeline-autofixer/'                                                                                    # axf-plugin:pipeline-autofixer
+AUTOFIX_RUN_COLS = [Col('id'), Col('title'), Col('state'), Col('model'), Col('session'), Col('doing'), Col('next'), Col('started_at', 'startedAt'),
+                    Col('ended_at', 'endedAt'), Col('updated_at', 'updatedAt'), Col('progress', type='num'), Col('cost_usd', 'costUsd', 'num')]
+AUTOFIX_TASK_COLS = [Col('id'), Col('text'), Col('state'), Col('at'), Col('done_at', 'doneAt')]
+AUTOFIX_ACTIVITY_COLS = [Col('id'), Col('run_id', 'runId'), Col('kind'), Col('title'), Col('state'), Col('started_at', 'startedAt'), Col('ended_at', 'endedAt'),
+                         Col('duration_ms', 'durationMs', 'int'), Col('cost_usd', 'costUsd', 'num')]
+AUTOFIX_TERMINAL_COLS = [Col('run_id', 'runId'), Col('seq', type='int'), Col('stream'), Col('text'), Col('at')]
+AUTOFIX_MISSING_COLS = [Col('what'), Col('kind'), Col('why'), Col('at'), Col('notified', type='bool')]
+AUTOFIX_RUNS = DocTable('autofix_runs', 'plugins', _AUTOFIX + 'runs.json', {'runs': ListSpec('autofix_runs', AUTOFIX_RUN_COLS, 'runs', key='id')},
+                        'pipeline autofixer runs (autofix-runs@1): one row per run of the headless session, keyed by its id')
+AUTOFIX_TASK = DocTable('autofix_task', 'plugins', _AUTOFIX + 'task.json',
+                        {k: ListSpec('autofix_task', AUTOFIX_TASK_COLS, k, key='id') for k in ('doing', 'done', 'next', 'notes')},
+                        'pipeline autofixer task memory (autofix-task@1): one row per entry (section = doing, done, next or notes); updatedAt and rereadDueAt in store_heads')
+AUTOFIX_ACTIVITIES = RecordTable('autofix_activities', 'plugins', AUTOFIX_ACTIVITY_COLS,
+                                 'pipeline autofixer activities (autofix-activity@1): one row per action, check or test (state running, pass, fail or skipped); details in extra',
+                                 r'^pipeline-autofixer/activities/.+\.json$')
+AUTOFIX_TERMINAL = RecordTable('autofix_terminal', 'plugins', AUTOFIX_TERMINAL_COLS,
+                               'pipeline autofixer terminal (autofix-terminal@1): one row per chunk of the session input (in) or output (out), ordered by run and seq',
+                               r'^pipeline-autofixer/terminal/.+\.json$')
+AUTOFIX_MISSING = RecordTable('autofix_missing', 'plugins', AUTOFIX_MISSING_COLS,
+                              'pipeline autofixer missing things (autofix-missing@1): one row per token, key or tool the session could not get itself, and whether Brett was told',
+                              r'^pipeline-autofixer/missing/.+\.json$')
+AUTOFIX_TABLES = [AUTOFIX_RUNS, AUTOFIX_TASK, AUTOFIX_ACTIVITIES, AUTOFIX_TERMINAL, AUTOFIX_MISSING]
+
 TABLES: list = [BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
-                 PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE]
+                 PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
+                 *AUTOFIX_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree'}
+BACKFILL = {'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
+            *(t.name for t in AUTOFIX_TABLES)}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',
@@ -882,6 +916,11 @@ CREATE OR REPLACE VIEW build_journal AS
 CREATE INDEX IF NOT EXISTS plan_items_status ON plan_items (status);
 CREATE INDEX IF NOT EXISTS sessions_started ON sessions (started_at);
 CREATE INDEX IF NOT EXISTS codebase_changes_created ON codebase_changes (created_at);
+CREATE INDEX IF NOT EXISTS autofix_runs_state ON autofix_runs (state);
+CREATE INDEX IF NOT EXISTS autofix_activities_run ON autofix_activities (run_id, started_at);
+CREATE INDEX IF NOT EXISTS autofix_activities_state ON autofix_activities (state);
+CREATE INDEX IF NOT EXISTS autofix_terminal_run ON autofix_terminal (run_id, seq);
+CREATE INDEX IF NOT EXISTS autofix_missing_notified ON autofix_missing (notified);
 CREATE OR REPLACE VIEW tracker AS
   SELECT path, rid AS id, status, wave, module, COALESCE(notes, note) AS notes, extra
   FROM catalog_features WHERE ns = 'console' AND list = '*';
