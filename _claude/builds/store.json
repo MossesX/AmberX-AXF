@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10566,
- "updatedAt": "2026-11-29T04:35:58.622Z",
+ "rev": 10567,
+ "updatedAt": "2026-11-29T04:36:30.213Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -424154,9 +424154,9 @@
    "pendingId": "",
    "branch": "claude/fix-red-main-ci--s1",
    "pr": "967",
-   "mergedAt": "2026-11-29T04:34:40.000Z",
+   "mergedAt": "2026-11-29T04:34:40Z",
    "createdAt": "2026-11-28T21:50:43.762Z",
-   "updatedAt": "2026-11-29T04:35:01.500Z",
+   "updatedAt": "2026-11-29T04:35:27.797Z",
    "builtAt": "",
    "notes": [
     {
@@ -424349,8 +424349,8 @@
    "landed": {
     "pr": 967,
     "sha": "c50ddaebb06557e4ef0fa1b851a09ee07419f3f3",
-    "mergedAt": "2026-11-29T04:34:40.000Z",
-    "ci": "success",
+    "mergedAt": "2026-11-29T04:34:40Z",
+    "ci": "failure",
     "ciAt": "2026-11-29T04:34:40.000Z",
     "ciRun": "",
     "verifiedAt": "",
@@ -424611,7 +424611,7 @@
    },
    "kind": "build",
    "planRef": "fix-red-main-android-framework-c-xxmz",
-   "rev": 94,
+   "rev": 95,
    "deleted": false,
    "deletedAt": "",
    "pending": null,

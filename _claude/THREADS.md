@@ -846,7 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 22:27 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 22:28 UTC · `plugin-removal-check` note (all) · orchestrator
 - 2026-11-28 22:28 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
 - 2026-11-28 22:28 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
@@ -1246,6 +1245,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 04:26 UTC · `fix-red-main-ci` note (all) · lander
 - 2026-11-29 04:34 UTC · `fix-main-ci-red-plugin-lifecycle-stale` added (1 steps) (all) · claude
 - 2026-11-29 04:35 UTC · `fix-red-main-ci` → landed, PR 967, merged, note (all) · watchdog
+- 2026-11-29 04:35 UTC · `fix-red-main-ci` merged (all) · claude
 
 ## Token passes (log)
 
