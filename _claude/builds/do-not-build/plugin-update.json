@@ -1,0 +1,19 @@
+{
+  "id": "plugin-update",
+  "kind": "plugin",
+  "name": "Plugin Update",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s3",
+  "reason": "Web-only screen for plugin updates and the Replace / rebuild flow. Nothing kept imported it, called it or read its data.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 22, verdict SAFE)",
+  "doNotRebuild": [
+    "The Plugin Update screen (view:plugin-update), its settings tab and its action",
+    "The Replace confirm dialog and the \"Rebuild with <model>\" button as a screen"
+  ],
+  "stillKept": [
+    "The plugin catalog install and swap flow in the console server (POST /api/plugin-catalog/install, /swap) and the plugin-catalog CLI",
+    "Plugin Manager",
+    "Shipped-build records, change-log entries and reports that name the plugin (history only)"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s3-20261129-142651/plugin-update (plugin folder as it was on main; the plugin had no stored data on the live console)"
+}
