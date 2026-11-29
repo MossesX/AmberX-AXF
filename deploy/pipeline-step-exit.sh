@@ -27,7 +27,7 @@
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PIPE_JS="${AXF_PIPELINE_JS:-$HERE/../apps/console-web/plugins/build-orchestrator/pipeline.mjs}"
+PIPE_JS="${AXF_PIPELINE_JS:-$HERE/../apps/console-web/plugins/build-orchestrator/pipeline.mjs}"  # axf-plugin:build-orchestrator
 lock="${AXF_PIPELINE_LOCK:-/run/axf-pipeline.lock}"
 waiting="${AXF_PIPELINE_TICK_WAITING:-${lock%.lock}.tick-waiting}"
 spool="${AXF_PIPELINE_EXIT_SPOOL:-${lock%.lock}-exits}"

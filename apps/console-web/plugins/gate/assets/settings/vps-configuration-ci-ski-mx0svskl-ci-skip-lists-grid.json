@@ -1,21 +1,22 @@
 {
- "$axf": "asset@1",
- "type": "settings",
- "id": "vps-configuration-ci-ski-mx0svskl-ci-skip-lists-grid",
- "name": "vps-configuration-ci-ski-mx0svskl: Grid, two lines a row",
- "version": "0.1.0",
- "author": "UI Review choices",
- "description": "DataGrid: each skip's build with the rule's reason under it; sortable PR / Rule / Verdict / When; Approve and Deny at the end of a waiting row, waiting rows first.",
- "tags": [
-  "ui-choice",
-  "choice-set:vps-configuration-ci-ski-mx0svskl",
-  "choice-option:ci-skip-lists-grid"
- ],
- "data": {
-  "view": "grid",
-  "settingKey": "gate.view",
-  "appliesTo": [
-   "gate.ci-skip"
-  ]
- }
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "vps-configuration-ci-ski-mx0svskl-ci-skip-lists-grid",
+  "name": "vps-configuration-ci-ski-mx0svskl: Grid, two lines a row",
+  "version": "0.1.0",
+  "author": "UI Review choices",
+  "description": "DataGrid: each skip's build with the rule's reason under it; sortable PR / Rule / Verdict / When; Approve and Deny at the end of a waiting row, waiting rows first.",
+  "tags": [
+    "ui-choice",
+    "choice-set:vps-configuration-ci-ski-mx0svskl",
+    "choice-option:ci-skip-lists-grid"
+  ],
+  "data": {
+    "view": "grid",
+    "settingKey": "gate.view",
+    "appliesTo": [
+      "gate.ci-skip"
+    ],
+    "builtFor": "plugin:gate"
+  }
 }

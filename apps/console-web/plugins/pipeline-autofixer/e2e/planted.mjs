@@ -239,7 +239,7 @@ let activityWarned = false;
 function activity(ctx, sub, args) {
   if (ctx.opts.noActivity) return '';
   if (!existsSync(AUTOFIXER)) { if (!activityWarned) process.stderr.write('planted: autofixer.mjs is not here; drills are not written as activities\n'); activityWarned = true; return ''; }
-  const r = node(AUTOFIXER, ['activity', sub, ...args], { timeoutSec: 60 });
+  const r = node(AUTOFIXER, ['activity', sub, ...args], { timeoutSec: 60 }); // axf-not-plugin:activity (a CLI command)
   if (r.code !== 0) { process.stderr.write(`planted: autofixer activity ${sub} refused: ${clip(r.err || r.out, 300)}\n`); return ''; }
   return r.out.trim().split('\n').pop();
 }
@@ -319,7 +319,7 @@ async function stuckSlot(ctx) {
   const slots = (...args) => node(SLOTS, args, { env, timeoutSec: 60 });
   const stamp = Date.now().toString(36);
   const holder = `${PREFIX}${stamp}-holder`; const waiter = `${PREFIX}${stamp}-waiter`;
-  writeFileSync(join(dir, 'build-limit.json'), `${JSON.stringify({ maxBuilds: 1 })}\n`); // one slot: the dead holder fills the sandbox
+  writeFileSync(join(dir, 'build-limit.json'), `${JSON.stringify({ maxBuilds: 1 })}\n`); // axf-data: not data (test sandbox setup). One slot: the dead holder fills the sandbox
   const dead = deadPid();
   const h = json(slots('enqueue', '--name', mustBeCanary(holder), '--pid', String(dead), '--json'));
   const w = json(slots('enqueue', '--name', mustBeCanary(waiter), '--pid', String(process.pid), '--json'));
@@ -328,7 +328,7 @@ async function stuckSlot(ctx) {
   const stateFile = join(dir, 'state.json');
   const st = readJson(stateFile); const old = iso(Date.now() - 10 * 60e3);
   for (const e of st.running) if (e.id === h.id) { e.startedAt = old; e.enqueuedAt = old; }
-  writeFileSync(stateFile, `${JSON.stringify(st, null, 2)}\n`);
+  writeFileSync(stateFile, `${JSON.stringify(st, null, 2)}\n`); // axf-data: not data (test sandbox setup)
   const before = readJson(stateFile);
   const held = before.running.find((e) => e.id === h.id);
   const stuck = { slotHeldBy: held ? { id: held.id, name: held.name, pid: held.pid, pidAlive: pidAlive(held.pid), startedAt: held.startedAt } : null, queue: before.queue.map((e) => e.name), cap: w.cap };
@@ -411,7 +411,7 @@ async function heldOutboxLine(ctx) {
   const store = core.emptyStore(now); store.migratedAt = now;
   store.builds.push(core.normBuild({ id, title: 'Recovery drill: held outbox line', profiles: ['all'], steps: [1, 2].map((n) => ({ id: `s${n}`, text: `step ${n}`, model: 'Opus' })) }, { now, seed: id }));
   mkdirSync(join(seed, '_claude/builds/journal'), { recursive: true });
-  writeFileSync(join(seed, STORE_REL), `${JSON.stringify(core.compactStore(store), null, 1)}\n`);
+  writeFileSync(join(seed, STORE_REL), `${JSON.stringify(core.compactStore(store), null, 1)}\n`); // axf-data: not data (test sandbox seed)
   writeFileSync(join(seed, '_claude/THREADS.md'), '# Threads\n\n## Active\n\n| Thread | State |\n|---|---|\n');
   git(seed, 'checkout', '-q', '-B', 'main'); git(seed, 'add', '-A'); git(seed, 'commit', '-q', '-m', 'seed'); git(seed, 'push', '-q', 'origin', 'main');
   git(T, 'clone', '-q', remote, 'work');
@@ -818,7 +818,7 @@ export async function main(argv = process.argv.slice(2)) {
     const parent = process.ppid;
     const out = await runStage(ctx, drillByName('dead-autofixer'));
     mustBeCanary(dirname(opts.result).split('/').at(-2) ?? '', 'folder');
-    try { mkdirSync(dirname(opts.result), { recursive: true }); writeFileSync(`${opts.result}.tmp`, JSON.stringify(out)); renameSync(`${opts.result}.tmp`, opts.result); } catch { /* the activity has it */ }
+    try { mkdirSync(dirname(opts.result), { recursive: true }); writeFileSync(`${opts.result}.tmp`, JSON.stringify(out)); renameSync(`${opts.result}.tmp`, opts.result); } catch { /* the activity has it */ } // axf-data: not data (the test run's result file for its caller)
     await sleep(10000); // the starter reads the result; when the kill took the starter too, nobody will: remove it
     if (!pidAlive(parent) || process.ppid !== parent) rmSync(dirname(dirname(opts.result)), { recursive: true, force: true });
     return out.ok ? 0 : 1;

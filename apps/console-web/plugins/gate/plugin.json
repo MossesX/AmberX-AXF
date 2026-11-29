@@ -62,7 +62,10 @@
       "framework/spec/DONE-MEANS-MERGED.md",
       "deploy/lander/run.mjs",
       "deploy/systemd/axf-lander.service",
-      "deploy/watchdog/audits.mjs"
+      "deploy/watchdog/audits.mjs",
+      "_claude/memory/docs/ci-skip-gate.md",
+      "_claude/shared/rules/RULES.md",
+      "deploy/lander/ci-skip.mjs"
     ]
   },
   "commands": {

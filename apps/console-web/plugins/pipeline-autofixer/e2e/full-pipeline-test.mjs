@@ -233,7 +233,7 @@ let activityWarned = false;
 function activity(ctx, sub, args) {
   if (ctx.opts.noActivity) return '';
   if (!existsSync(AUTOFIXER)) { if (!activityWarned) process.stderr.write('full-pipeline-test: autofixer.mjs is not here; stages are not written as activities\n'); activityWarned = true; return ''; }
-  const r = node(AUTOFIXER, ['activity', sub, ...args], { timeoutSec: 60 });
+  const r = node(AUTOFIXER, ['activity', sub, ...args], { timeoutSec: 60 }); // axf-not-plugin:activity (a CLI command)
   if (r.code !== 0) { process.stderr.write(`full-pipeline-test: autofixer activity ${sub} refused: ${clip(r.err || r.out, 300)}\n`); return ''; }
   return r.out.trim().split('\n').pop();
 }

@@ -1,21 +1,22 @@
 {
- "$axf": "asset@1",
- "type": "settings",
- "id": "vps-configuration-ci-ski-mx0svskl-ci-skip-lists-compact",
- "name": "vps-configuration-ci-ski-mx0svskl: Compact grid, one line a row",
- "version": "0.1.0",
- "author": "UI Review choices",
- "description": "One line per skip, reason left out; fits the most records.",
- "tags": [
-  "ui-choice",
-  "choice-set:vps-configuration-ci-ski-mx0svskl",
-  "choice-option:ci-skip-lists-compact"
- ],
- "data": {
-  "view": "compact",
-  "settingKey": "gate.view",
-  "appliesTo": [
-   "gate.ci-skip"
-  ]
- }
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "vps-configuration-ci-ski-mx0svskl-ci-skip-lists-compact",
+  "name": "vps-configuration-ci-ski-mx0svskl: Compact grid, one line a row",
+  "version": "0.1.0",
+  "author": "UI Review choices",
+  "description": "One line per skip, reason left out; fits the most records.",
+  "tags": [
+    "ui-choice",
+    "choice-set:vps-configuration-ci-ski-mx0svskl",
+    "choice-option:ci-skip-lists-compact"
+  ],
+  "data": {
+    "view": "compact",
+    "settingKey": "gate.view",
+    "appliesTo": [
+      "gate.ci-skip"
+    ],
+    "builtFor": "plugin:gate"
+  }
 }

@@ -21,7 +21,7 @@ export const PANES_ID = 'pipeline-autofixer.panes';
 /** The terminal pane's share of the width (0–1), per device. */
 export const SPLIT_KEY = 'pipeline-autofixer.split';
 
-type PaneTab = 'terminal' | 'activity';
+type PaneTab = 'terminal' | 'activity'; // axf-not-plugin:activity (a pane tab)
 
 const SPLIT_DEFAULT = 0.5;
 const SPLIT_MIN = 0.2;
@@ -95,8 +95,8 @@ function SplitPanes({ runId }: { runId: string }) {
 function TabbedPanes({ runId, running }: { runId: string; running: number }) {
   const [tab, setTab] = useState<PaneTab>('terminal');
   return (
-    <TabGroup<PaneTab> id={PANES_ID} label="Autofixer panes" className="axp-pipeline-autofixer__tabs" value={tab} onChange={setTab}
-      tabs={[{ value: 'terminal', label: 'Terminal', icon: 'terminal' }, { value: 'activity', label: 'Activity', icon: 'list', badge: running }]}>
+    <TabGroup<PaneTab> id="pipeline-autofixer.panes" label="Autofixer panes" className="axp-pipeline-autofixer__tabs" value={tab} onChange={setTab}
+      tabs={[{ value: 'terminal', label: 'Terminal', icon: 'terminal' }, { value: 'activity', label: 'Activity', icon: 'list', badge: running } /* axf-not-plugin:activity (a pane tab) */]}>
       <div className="axp-pipeline-autofixer__pane axp-pipeline-autofixer__pane--tab" data-axf-target={`pane:autofix.${tab}`}>
         {tab === 'terminal' ? <TerminalPane runId={runId} /> : <ActivityList runId={runId} />}
       </div>
@@ -112,7 +112,7 @@ export function AutofixerView() {
   return (
     <SkinScope kind="plugin" id={PLUGIN_ID} className="axp-pipeline-autofixer" attrs={{ 'data-axf-target': `view:${VIEW_ID}` }}>
       <header className="fx-pagehead axp-pipeline-autofixer__pagehead">
-        <div><p className="fx-eyebrow">Builds</p><h1>Pipeline Autofixer</h1></div>
+        <div><p className="fx-eyebrow">Builds</p><h1>Pipeline Autofixer</h1><p className="fx-muted">Watch the headless session on the VPS fix the build pipeline by itself: what it reads and writes, every action with its result, and the cost so far.</p></div>
       </header>
       <Totals autofix={autofix} />
       {phone ? <TabbedPanes runId={runId} running={autofix.totals.running} /> : <SplitPanes runId={runId} />}
