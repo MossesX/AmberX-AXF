@@ -88,6 +88,27 @@
         "text": "Shows the “Brand library” part of this screen. Part of Brand library.",
         "kind": "tab",
         "draft": true
+      },
+      {
+        "target": "close-the-preview",
+        "title": "Close the preview",
+        "text": "Closes the preview. Part of Brand library.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "small",
+        "title": "Small",
+        "text": "Shows the “Small” part of this screen. Part of Brand library.",
+        "kind": "tab",
+        "draft": true
+      },
+      {
+        "target": "medium",
+        "title": "Medium",
+        "text": "Shows the “Medium” part of this screen. Part of Brand library.",
+        "kind": "tab",
+        "draft": true
       }
     ],
     "intros": []

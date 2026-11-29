@@ -801,6 +801,34 @@
         "text": "Hides the \"New version of the console\" notice until the next load. Nothing reloads: part of the console may still fail to load until you press Reload.",
         "kind": "button",
         "draft": true
+      },
+      {
+        "target": "mark-built",
+        "title": "Mark built",
+        "text": "Marks built.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "replace",
+        "title": "Replace",
+        "text": "Replaces the text you searched for.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "browse",
+        "title": "Browse",
+        "text": "Opens a picker to choose a folder or file.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "tone",
+        "title": "Tone",
+        "text": "Where you set “Tone”. Change it and the app uses the new value.",
+        "kind": "field",
+        "draft": true
       }
     ],
     "intros": []

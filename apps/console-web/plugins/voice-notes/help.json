@@ -256,6 +256,13 @@
         "text": "Shows the “Voice notes” part of this screen. Part of Voice notes.",
         "kind": "tab",
         "draft": true
+      },
+      {
+        "target": "tap-again-to-delete",
+        "title": "Tap again to delete",
+        "text": "Shows “Tap again to delete”. Part of Voice notes.",
+        "kind": "button",
+        "draft": true
       }
     ],
     "intros": []
