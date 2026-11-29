@@ -847,8 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `hotfix-get-main-ci-green-theme-swap` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `banner-widget-shapes-more-than-circle` added (28 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `ui-directory-plugin-self-updating-data` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `launch-landing-page-waitlist-referral` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · [demo] `demo-video-series-three-minute-browser` added (24 steps) (all) · auto-migrate
@@ -1247,6 +1245,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:50 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
 - 2026-11-29 22:50 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
 - 2026-11-29 22:51 UTC · `badges-notify-followup` → landed, note (all) · watchdog
+- 2026-11-29 22:51 UTC · `account-failover-notify` → fixing, note (all) · watchdog
+- 2026-11-29 22:51 UTC · `every-skin-ships-light-dark-colour-theme` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
