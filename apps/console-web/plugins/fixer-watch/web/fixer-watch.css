@@ -1,0 +1,168 @@
+/* Fixer Watch: layout of the page. Tokens only; every control keeps the framework's look. */
+
+.axp-fixer-watch {
+  --axp-fixer-watch-indent: calc(var(--fx-space) * 2.5);
+  display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0;
+  min-height: calc(100dvh - var(--fx-row-h) * 4)
+}
+.axp-fixer-watch__sr { position: absolute; inline-size: var(--fx-border-w); block-size: var(--fx-border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+/* ---- header: title, run picker ---- */
+.axp-fixer-watch__pagehead { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--fx-dens-gap-xl) }
+.axp-fixer-watch__heading { min-width: 0 }
+.axp-fixer-watch__picker { flex: 0 1 calc(var(--fx-row-h) * 12); min-width: calc(var(--fx-row-h) * 6) }
+
+/* ---- status line: the run's state and how the page is kept current ---- */
+.axp-fixer-watch__status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-lg); min-width: 0 }
+.axp-fixer-watch__status .fx-chip { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs) }
+.axp-fixer-watch__feed-dot { flex: none; inline-size: var(--fx-dens-gap-md); block-size: var(--fx-dens-gap-md); border-radius: 999px; background: var(--fx-muted) }
+.axp-fixer-watch__feed-dot.is-live { background: var(--fx-success); animation: axp-fixer-watch-pulse calc(var(--fx-motion) * 10) var(--fx-ease) infinite }
+.axp-fixer-watch__feed-dot.is-reconnecting,
+.axp-fixer-watch__feed-dot.is-connecting { background: var(--fx-warning); animation: axp-fixer-watch-pulse calc(var(--fx-motion) * 4) linear infinite }
+.axp-fixer-watch__runline { min-width: 0; overflow-wrap: anywhere }
+.axp-fixer-watch__runtitle { color: var(--fx-text); font-weight: var(--fx-type-weights-medium) }
+.axp-fixer-watch__runid { font-family: var(--fx-font-mono) }
+.axp-fixer-watch__why { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; color: var(--fx-text) }
+
+/* ---- strips: timer, cost, health ---- */
+.axp-fixer-watch__strips { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 4fr); gap: var(--fx-dens-gap-xl); align-items: stretch }
+.axp-fixer-watch__strip {
+  display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; padding: var(--fx-card-pad);
+  background: var(--fx-surface); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md)
+}
+.axp-fixer-watch__striphead { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs); margin: 0; font-weight: var(--fx-type-weights-medium); letter-spacing: 0.04em; text-transform: uppercase }
+.axp-fixer-watch__figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--fx-dens-gap-xl); margin: 0; min-width: 0; flex: 1 1 auto }
+.axp-fixer-watch__figure { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0 }
+.axp-fixer-watch__figure > dt { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.axp-fixer-watch__figure > dd { margin: 0; min-width: 0 }
+.axp-fixer-watch__value { font-size: var(--fx-type-scale-xl); font-weight: var(--fx-type-weights-strong); font-variant-numeric: tabular-nums; line-height: var(--fx-type-line-normal); color: var(--fx-text); white-space: nowrap }
+.axp-fixer-watch__value--chip .fx-chip { font-size: var(--fx-type-scale-lg); font-variant-numeric: tabular-nums }
+.axp-fixer-watch__figure.is-low .axp-fixer-watch__value { color: var(--fx-danger) }
+.axp-fixer-watch__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.axp-fixer-watch__classes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); white-space: normal }
+.axp-fixer-watch__classes b { color: var(--fx-text); font-variant-numeric: tabular-nums; font-weight: var(--fx-type-weights-medium) }
+
+.axp-fixer-watch__strip--health .axp-fixer-watch__sub { white-space: normal; overflow-wrap: anywhere }
+.axp-fixer-watch__healthrow { display: flex; align-items: flex-start; gap: var(--fx-dens-gap-xl); min-width: 0; flex: 1 1 auto }
+.axp-fixer-watch__healthrow > .axp-fixer-watch__empty { flex: 1 1 auto }
+.axp-fixer-watch__kill { flex: none; align-self: center; padding-inline-start: var(--fx-dens-gap-xl); border-inline-start: var(--fx-border-w) solid var(--fx-border) }
+.axp-fixer-watch__killask { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); padding-top: var(--fx-dens-gap-md); border-top: var(--fx-border-w) solid var(--fx-border) }
+.axp-fixer-watch__killnote { margin: 0 }
+
+/* ---- tabs and their panes ---- */
+.axp-fixer-watch__tabs { min-width: 0; flex: 1 1 auto }
+.axp-fixer-watch__pane {
+  display: flex; flex-direction: column; min-width: 0; min-height: calc(var(--fx-row-h) * 10); height: calc(100dvh - var(--fx-row-h) * 13);
+  background: var(--fx-surface); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); overflow: hidden
+}
+.axp-fixer-watch__bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); min-width: 0 }
+.axp-fixer-watch__pane > .axp-fixer-watch__bar,
+.axp-fixer-watch__treebar { padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); border-bottom: var(--fx-border-w) solid var(--fx-border); background: var(--fx-surface) }
+.axp-fixer-watch__barnote { margin-inline-start: auto; font-variant-numeric: tabular-nums; white-space: nowrap }
+.axp-fixer-watch__empty { margin: 0; padding: var(--fx-dens-gap-2xl) var(--fx-dens-gap-xl); text-align: center }
+
+/* ---- Terminal ---- */
+.axp-fixer-watch__screen { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--fx-bg); overscroll-behavior: contain }
+.axp-fixer-watch__screen:focus-visible,
+.axp-fixer-watch__feed:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: calc(var(--fx-border-w) * -2) }
+.axp-fixer-watch__older { display: flex; justify-content: center; padding: var(--fx-dens-gap-sm) }
+.axp-fixer-watch__out { margin: 0; padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); font-family: var(--fx-font-mono); font-size: var(--fx-type-mono-size); line-height: var(--fx-type-line-normal); color: var(--fx-text); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4 }
+.axp-fixer-watch__chunk.is-in { color: var(--fx-accent) }
+.axp-fixer-watch__chunk.is-err { color: var(--fx-danger) }
+.axp-fixer-watch__chunk.is-marked { background: var(--fx-accent-soft) }
+
+/* ---- Plain English ---- */
+.axp-fixer-watch__feed { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.axp-fixer-watch__says { list-style: none; margin: 0; padding: var(--fx-dens-gap-md) 0; display: flex; flex-direction: column }
+.axp-fixer-watch__say { display: grid; grid-template-columns: 11ch auto minmax(0, 1fr); align-items: baseline; gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-xl); min-width: 0 }
+.axp-fixer-watch__say + .axp-fixer-watch__say { border-top: var(--fx-border-w) solid var(--fx-border) }
+.axp-fixer-watch__saytime { font-variant-numeric: tabular-nums; white-space: nowrap }
+.axp-fixer-watch__sayicon { display: inline-flex; align-self: center; color: var(--fx-muted) }
+.axp-fixer-watch__say.is-good .axp-fixer-watch__sayicon { color: var(--fx-success) }
+.axp-fixer-watch__say.is-warn .axp-fixer-watch__sayicon { color: var(--fx-warning) }
+.axp-fixer-watch__say.is-bad .axp-fixer-watch__sayicon { color: var(--fx-danger) }
+.axp-fixer-watch__saytext { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--fx-type-root-lg); line-height: var(--fx-type-line-normal); color: var(--fx-text) }
+/* a line about a tree row is a whole row you tap (data-fx-row); `button.` outranks the framework row reset */
+button.axp-fixer-watch__saytext { all: unset; box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; font-size: var(--fx-type-root-lg); line-height: var(--fx-type-line-normal); color: var(--fx-text); cursor: pointer }
+button.axp-fixer-watch__saytext:hover { text-decoration: underline }
+button.axp-fixer-watch__saytext:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: var(--fx-border-w) }
+
+/* ---- Plan tree ---- */
+.axp-fixer-watch__treebar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl) }
+.axp-fixer-watch__counts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); margin: 0; font-variant-numeric: tabular-nums }
+.axp-fixer-watch__tree { list-style: none; margin: 0; padding: var(--fx-dens-gap-sm) 0; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.axp-fixer-watch__node { min-width: 0 }
+.axp-fixer-watch__line { display: grid; grid-template-columns: var(--fx-row-h) minmax(0, 1fr); align-items: center; min-width: 0; padding-inline-end: var(--fx-dens-gap-md) }
+.axp-fixer-watch__node.is-selected > .axp-fixer-watch__line { background: var(--fx-accent-soft) }
+.axp-fixer-watch__twisty { justify-self: center }
+.axp-fixer-watch__twisty--none { display: block; inline-size: var(--fx-row-h) }
+button.axp-fixer-watch__row {
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 12ch 8ch; align-items: center;
+  gap: var(--fx-dens-gap-md); min-width: 0; min-height: var(--fx-row-h); padding: var(--fx-dens-gap-xs) var(--fx-dens-gap-sm); border-radius: var(--fx-radius-sm); cursor: pointer
+}
+button.axp-fixer-watch__row:hover { background: var(--fx-surface2) }
+button.axp-fixer-watch__row:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: calc(var(--fx-border-w) * -2) }
+.axp-fixer-watch__type { display: inline-flex; color: var(--fx-muted) }
+.axp-fixer-watch__node.is-plan > .axp-fixer-watch__line .axp-fixer-watch__type { color: var(--fx-accent) }
+.axp-fixer-watch__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fx-text) }
+.axp-fixer-watch__node.is-plan > .axp-fixer-watch__line .axp-fixer-watch__title { font-weight: var(--fx-type-weights-strong) }
+.axp-fixer-watch__node.is-decision > .axp-fixer-watch__line .axp-fixer-watch__title { font-weight: var(--fx-type-weights-medium) }
+.axp-fixer-watch__node.is-skipped > .axp-fixer-watch__line .axp-fixer-watch__title { color: var(--fx-muted) }
+.axp-fixer-watch__badge { display: inline-flex }
+.axp-fixer-watch__badge .fx-chip { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-2xs); white-space: nowrap }
+.axp-fixer-watch__node.is-running > .axp-fixer-watch__line .axp-fixer-watch__badge svg { animation: axp-fixer-watch-spin calc(var(--fx-motion) * 8) linear infinite }
+.axp-fixer-watch__time,
+.axp-fixer-watch__cost { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap }
+.axp-fixer-watch__cost.is-plan { color: var(--fx-text); font-weight: var(--fx-type-weights-medium) }
+
+/* ---- a row's details, inline ---- */
+.axp-fixer-watch__detailwrap { margin-block: var(--fx-dens-gap-xs) var(--fx-dens-gap-md); margin-inline-end: var(--fx-dens-gap-xl); min-width: 0 }
+.axp-fixer-watch__details { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); margin: 0; padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); background: var(--fx-surface2); border-inline-start: calc(var(--fx-border-w) * 3) solid var(--fx-accent); border-radius: var(--fx-radius-sm); min-width: 0 }
+.axp-fixer-watch__block { display: grid; grid-template-columns: 14ch minmax(0, 1fr); gap: var(--fx-dens-gap-md); align-items: baseline; min-width: 0 }
+.axp-fixer-watch__block > dt { margin: 0 }
+.axp-fixer-watch__blockbody { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--fx-text) }
+.axp-fixer-watch__blockbody > p { margin: 0 }
+.axp-fixer-watch__prose { white-space: pre-wrap }
+.axp-fixer-watch__steps { margin: 0; padding-inline-start: var(--fx-dens-gap-2xl) }
+.axp-fixer-watch__options,
+.axp-fixer-watch__files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs) }
+.axp-fixer-watch__files code { font-family: var(--fx-font-mono); font-size: var(--fx-type-mono-size); overflow-wrap: anywhere }
+.axp-fixer-watch__code { margin: 0; padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); background: var(--fx-bg); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-sm); font-family: var(--fx-font-mono); font-size: var(--fx-type-mono-size); line-height: var(--fx-type-line-normal); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fx-text) }
+.axp-fixer-watch__code.is-error { border-color: var(--fx-danger); color: var(--fx-danger) }
+.axp-fixer-watch__code--tail { max-height: calc(var(--fx-row-h) * 8); overflow: auto }
+
+@keyframes axp-fixer-watch-pulse { 50% { opacity: var(--fx-opacity-muted) } }
+@keyframes axp-fixer-watch-spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) {
+  .axp-fixer-watch__feed-dot,
+  .axp-fixer-watch__badge svg { animation: none !important }
+}
+
+/* ---- narrow: tablets stack the strips, phones fold the figures and the row ---- */
+:where([data-fx-medium]) .axp-fixer-watch__strips { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+:where([data-fx-medium]) .axp-fixer-watch__strip--health { grid-column: 1 / -1 }
+:where([data-fx-tiny]) .axp-fixer-watch { gap: var(--fx-dens-gap-md) }
+:where([data-fx-tiny]) .axp-fixer-watch__heading { display: none }
+:where([data-fx-tiny]) .axp-fixer-watch__picker { flex: 1 1 100% }
+:where([data-fx-tiny]) .axp-fixer-watch__strips { grid-template-columns: minmax(0, 1fr); gap: var(--fx-dens-gap-md) }
+:where([data-fx-tiny]) .axp-fixer-watch__strip { padding: var(--fx-dens-gap-xl) }
+:where([data-fx-tiny]) .axp-fixer-watch__strip--health { grid-column: auto }
+:where([data-fx-tiny]) .axp-fixer-watch__figures { gap: var(--fx-dens-gap-md) }
+:where([data-fx-tiny]) .axp-fixer-watch__value { font-size: var(--fx-type-scale-lg) }
+:where([data-fx-tiny]) .axp-fixer-watch__healthrow { flex-direction: column; align-items: stretch }
+:where([data-fx-tiny]) .axp-fixer-watch__kill { align-self: stretch; padding-inline-start: 0; border-inline-start: 0; padding-top: var(--fx-dens-gap-md); border-top: var(--fx-border-w) solid var(--fx-border) }
+:where([data-fx-tiny]) .axp-fixer-watch__kill > .fx-btn { width: 100% }
+:where([data-fx-tiny]) .axp-fixer-watch__pane { height: calc(100dvh - var(--fx-row-h) * 5); min-height: calc(var(--fx-row-h) * 9) }
+:where([data-fx-tiny]) .axp-fixer-watch { --axp-fixer-watch-indent: calc(var(--fx-space) * 1.5) }
+:where([data-fx-tiny]) button.axp-fixer-watch__row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "type title badge" ". meta meta"; row-gap: 0 }
+:where([data-fx-tiny]) .axp-fixer-watch__type { grid-area: type }
+:where([data-fx-tiny]) .axp-fixer-watch__title { grid-area: title; white-space: normal; overflow-wrap: anywhere }
+:where([data-fx-tiny]) .axp-fixer-watch__badge { grid-area: badge }
+:where([data-fx-tiny]) .axp-fixer-watch__time { grid-area: meta; text-align: start }
+:where([data-fx-tiny]) .axp-fixer-watch__cost { grid-area: meta; text-align: end }
+:where([data-fx-tiny]) .axp-fixer-watch__say { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon time" "text text"; row-gap: var(--fx-dens-gap-2xs) }
+:where([data-fx-tiny]) .axp-fixer-watch__saytime { grid-area: time }
+:where([data-fx-tiny]) .axp-fixer-watch__sayicon { grid-area: icon }
+:where([data-fx-tiny]) .axp-fixer-watch__saytext { grid-area: text }
+:where([data-fx-tiny]) .axp-fixer-watch__block { grid-template-columns: minmax(0, 1fr); gap: var(--fx-dens-gap-2xs) }
+:where([data-fx-tiny]) .axp-fixer-watch__barnote { display: none }
