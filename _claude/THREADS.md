@@ -846,16 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 20:56 UTC · `pipeline-autofixer` s2 undone (all) · orchestrator
-- 2026-11-28 20:56 UTC · `fix-step-exit-lock-jam` → sending (all) · orchestrator
-- 2026-11-28 20:56 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 20:57 UTC · `plugin-removal-check` → pulling-main (all) · orchestrator
-- 2026-11-28 20:57 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 20:57 UTC · `plugin-removal-check` branch lander/plugin-removal-check, PR 954, note (all) · orchestrator
-- 2026-11-28 20:58 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 20:58 UTC · `fix-step-exit-lock-jam` → building (all) · orchestrator
-- 2026-11-28 20:58 UTC · `plugin-removal-check` note (all) · watchdog
-- 2026-11-28 20:59 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 21:00 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 21:00 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 21:00 UTC · `pipeline-autofixer` note (all) · watchdog
@@ -1246,6 +1236,16 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 01:29 UTC · `plugin-removal-check` note (all) · orchestrator
 - 2026-11-29 01:42 UTC · `one-store-plans-builds-one-table-build` → landed, PR 955, merged (all) · claude
 - 2026-11-29 01:43 UTC · `plugin-removal-check` → landed, PR 959, merged (all) · claude
+- 2026-11-29 02:25 UTC · `fix-interface-scope-settings` → landed, note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `fix-hubsync-look-source` → landed, note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `fix-banner-snap` → landed, note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `amberx-push` → landed, note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `amberx-assistant-agents` → landed, note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `plugin-removal-check` note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `lander-fallback` s1 done, note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `fix-red-main-ci` note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `fix-tick-ingest-exit-spool` note (all) · foreign-write
+- 2026-11-29 02:25 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
 
 ## Token passes (log)
 

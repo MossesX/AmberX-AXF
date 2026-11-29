@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10561,
- "updatedAt": "2026-11-29T01:43:58.515Z",
+ "rev": 10562,
+ "updatedAt": "2026-11-29T02:25:23.691Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -34543,7 +34543,7 @@
    "title": "Fix: switches and tab buttons dead inside interface tabs",
    "category": "Fix",
    "detail": "Brett Oct 27 2026: Appearance switches in console settings and the layout (interface) buttons at the top do nothing. Cause: AxfRuntime.scoped() gives a scope settings = Object.create(base.settings), so set()/clear()/reload() assign this.values on the scoped object and the shared settings never change (Main tab cannot be reached again from GizmoX Night / AmberX Signature). Fix: scoped settings forward every member except get to the shared registry.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -34551,8 +34551,8 @@
    "pr": "#146",
    "mergedAt": "2026-10-28T04:36:45Z",
    "createdAt": "2026-10-28T03:03:09.005Z",
-   "updatedAt": "2026-11-27T18:29:06.557Z",
-   "builtAt": "2026-10-28T04:36:58.472Z",
+   "updatedAt": "2026-11-28T23:12:08.294Z",
+   "builtAt": "2026-11-29T02:25:16.860Z",
    "notes": [
     {
      "text": "Merged PR #146 (5cc390d), branch fix/interface-scope-settings",
@@ -34577,6 +34577,10 @@
     {
      "text": "Watchdog: PR #146 merged 2026-10-28 04:36 and the build never heard: the merge is recorded, CI on 5cc390d5d6 is next.",
      "at": "2026-11-27T18:29:06.557Z"
+    },
+    {
+     "text": "Failed: every option was used up (nothing left to try). CI is red: escalated by hand after 0 tries. It is on the systems check banner with Retry; one push went to the phone.",
+     "at": "2026-11-28T23:12:08.294Z"
     }
    ],
    "approvals": [],
@@ -34642,18 +34646,18 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 41,
+   "rev": 42,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-10-28T04:36:58.472Z",
+    "builtAt": "",
     "createdAt": "2026-10-28T03:03:09.005Z",
     "estimate": "",
     "model": "Opus",
     "planId": "",
     "prefixSteps": true,
     "source": "console",
-    "status": "complete",
+    "status": "pending",
     "stepAt": {
      "st-1nji859": "2026-10-28T03:03:09.005Z"
     }
@@ -34888,7 +34892,7 @@
    "title": "Fix: console look not saved to axHub (Hub sync replaced the console own hub source)",
    "category": "Fix",
    "detail": "Brett Oct 28 2026: either console isnt saving look to hub or other apps arent getting look from hub. Hub doc unchanged since 02:54 UTC. Cause: HubSync.stop() detached whatever appearance source the runtime had (the console own one too) on every restart and start() attached its own. Fix: runtime appearanceSourceIs; HubSync detaches only its own.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -34896,8 +34900,8 @@
    "pr": "#148",
    "mergedAt": "2026-10-28T05:19:35Z",
    "createdAt": "2026-10-28T05:10:31.665Z",
-   "updatedAt": "2026-11-27T18:29:11.469Z",
-   "builtAt": "2026-10-28T05:19:54.195Z",
+   "updatedAt": "2026-11-28T23:12:41.944Z",
+   "builtAt": "2026-11-29T02:25:16.860Z",
    "notes": [
     {
      "text": "Merged PR #148 (1359f5f), branch fix/hubsync-own-look-source",
@@ -34922,6 +34926,10 @@
     {
      "text": "Watchdog: PR #148 merged 2026-10-28 05:19 and the build never heard: the merge is recorded, CI on 1359f5f53b is next.",
      "at": "2026-11-27T18:29:11.469Z"
+    },
+    {
+     "text": "Failed: every option was used up (nothing left to try). CI is red: escalated by hand after 0 tries. It is on the systems check banner with Retry; one push went to the phone.",
+     "at": "2026-11-28T23:12:41.944Z"
     }
    ],
    "approvals": [],
@@ -34987,18 +34995,18 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 41,
+   "rev": 42,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-10-28T05:19:54.195Z",
+    "builtAt": "",
     "createdAt": "2026-10-28T05:10:31.665Z",
     "estimate": "",
     "model": "Opus",
     "planId": "",
     "prefixSteps": true,
     "source": "console",
-    "status": "complete",
+    "status": "pending",
     "stepAt": {
      "st-1uydgp9": "2026-10-28T05:10:31.665Z"
     }
@@ -35026,7 +35034,7 @@
    "title": "Fix: console banner items overlap on phones; attached widgets snap, never overlap",
    "category": "Fix",
    "detail": "Brett Oct 28 2026 (screenshot, console.amberxai.com on his phone): banner items clip and run into each other (Profile chip under the search bar, search squeezed to 'Se', axHub status, build dot and alerts bell cut off at the right edge). Rule: 'always make attached things snap so no overlap'. Fix in the framework (all apps): banner sides sized to their content (never clipped or drawn over a neighbour), the search bar shrinks to a minimum first, anything that still doesn't fit scrolls sideways with scroll snap; same for toolbar widget hosts and the menubar.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -35034,8 +35042,8 @@
    "pr": "#149",
    "mergedAt": "2026-10-28T09:54:53Z",
    "createdAt": "2026-10-28T05:01:49.680Z",
-   "updatedAt": "2026-11-27T18:29:16.576Z",
-   "builtAt": "2026-10-28T09:55:07.941Z",
+   "updatedAt": "2026-11-28T23:13:08.682Z",
+   "builtAt": "2026-11-29T02:25:16.860Z",
    "notes": [
     {
      "text": "Merged PR #149, branch fix/banner-snap",
@@ -35060,6 +35068,10 @@
     {
      "text": "Watchdog: PR #149 merged 2026-10-28 09:54 and the build never heard: the merge is recorded, CI on 5019ecc101 is next.",
      "at": "2026-11-27T18:29:16.576Z"
+    },
+    {
+     "text": "Failed: every option was used up (nothing left to try). CI is red: escalated by hand after 0 tries. It is on the systems check banner with Retry; one push went to the phone.",
+     "at": "2026-11-28T23:13:08.682Z"
     }
    ],
    "approvals": [],
@@ -35125,18 +35137,18 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 41,
+   "rev": 42,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-10-28T09:55:07.941Z",
+    "builtAt": "",
     "createdAt": "2026-10-28T05:01:49.680Z",
     "estimate": "",
     "model": "Opus",
     "planId": "",
     "prefixSteps": true,
     "source": "console",
-    "status": "complete",
+    "status": "pending",
     "stepAt": {
      "st-cb6fdc": "2026-10-28T05:01:49.680Z"
     }
@@ -35356,7 +35368,7 @@
    "title": "All axHub push notifications come from the AmberX Android app",
    "category": "AmberX app",
    "detail": "Brett Oct 28 2026: 'From now on all push notifications for approval or anything from axHub comes from amberx android app.' AmberX's WatchService already alerts on hub approvals (incl. merge approvals). Add the Dev Console's alerts (builds, CI, deploys, systems check; alert@1 via GET <console>/api/alerts) to AmberX's watcher, and make Patches and the AXHub app stay quiet while AmberX is installed (Brett approved the small AXHub app change despite the Android hold).",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -35364,8 +35376,8 @@
    "pr": "#154",
    "mergedAt": "2026-10-28T14:51:50Z",
    "createdAt": "2026-10-28T14:39:25.869Z",
-   "updatedAt": "2026-11-27T18:39:10.827Z",
-   "builtAt": "2026-10-28T14:52:00.612Z",
+   "updatedAt": "2026-11-28T23:13:38.345Z",
+   "builtAt": "2026-11-29T02:25:16.860Z",
    "notes": [
     {
      "text": "Merged PR #154, branch claude/amberx-push",
@@ -35390,6 +35402,10 @@
     {
      "text": "Watchdog: PR #154 merged 2026-10-28 14:51 and the build never heard: the merge is recorded, CI on 9cada4e27b is next.",
      "at": "2026-11-27T18:39:10.827Z"
+    },
+    {
+     "text": "Failed: every option was used up (nothing left to try). CI is red: escalated by hand after 0 tries. It is on the systems check banner with Retry; one push went to the phone.",
+     "at": "2026-11-28T23:13:38.345Z"
     }
    ],
    "approvals": [],
@@ -35499,22 +35515,22 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 41,
+   "rev": 42,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-10-28T14:52:00.612Z",
+    "builtAt": "",
     "createdAt": "2026-10-28T14:39:25.869Z",
     "estimate": "",
     "model": "Opus",
     "planId": "",
     "prefixSteps": true,
     "source": "console",
-    "status": "complete",
+    "status": "pending",
     "stepAt": {
-     "st-16nmgpt": "2026-10-28T14:39:25.869Z",
      "st-1tymlwl": "2026-10-28T14:39:25.869Z",
-     "st-vwaof7": "2026-10-28T14:39:25.869Z"
+     "st-vwaof7": "2026-10-28T14:39:25.869Z",
+     "st-16nmgpt": "2026-10-28T14:39:25.869Z"
     }
    },
    "queue": null,
@@ -36554,7 +36570,7 @@
    "title": "AmberX: install the AI assistant + agent manager plugins",
    "category": "AmberX app",
    "detail": "Brett Oct 28 2026: \"Install assistant and agent manager in amberx\" / \"Why take so much time installing an existing plugin\". The console plugins ai-assistant and agent-manager load in AmberX unchanged (same web code, @console aliases to an AmberX bridge); their server calls go through AmberX server /api/console/plugins/<folder>/* to the console (admins only, console token server-side). Same chats, agents and live sessions as the console; moves to axHub with axhub-agent-host.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -36562,8 +36578,8 @@
    "pr": "#156",
    "mergedAt": "2026-10-28T15:54:26Z",
    "createdAt": "2026-10-28T15:41:17.167Z",
-   "updatedAt": "2026-11-27T18:39:19.874Z",
-   "builtAt": "2026-10-28T15:54:37.523Z",
+   "updatedAt": "2026-11-28T23:14:04.273Z",
+   "builtAt": "2026-11-29T02:25:16.860Z",
    "notes": [
     {
      "text": "Merged PR #156, branch claude/amberx-assistant-agents",
@@ -36588,6 +36604,10 @@
     {
      "text": "Watchdog: PR #156 merged 2026-10-28 15:54 and the build never heard: the merge is recorded, CI on b7d2e17e49 is next.",
      "at": "2026-11-27T18:39:19.874Z"
+    },
+    {
+     "text": "Failed: every option was used up (nothing left to try). CI is red: escalated by hand after 0 tries. It is on the systems check banner with Retry; one push went to the phone.",
+     "at": "2026-11-28T23:14:04.273Z"
     }
    ],
    "approvals": [],
@@ -36653,18 +36673,18 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 41,
+   "rev": 42,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "2026-10-28T15:54:37.523Z",
+    "builtAt": "",
     "createdAt": "2026-10-28T15:41:17.167Z",
     "estimate": "",
     "model": "Opus",
     "planId": "",
     "prefixSteps": true,
     "source": "console",
-    "status": "complete",
+    "status": "pending",
     "stepAt": {
      "st-xl9cam": "2026-10-28T15:41:17.167Z"
     }
@@ -421475,7 +421495,7 @@
    "pr": "959",
    "mergedAt": "2026-11-29T01:43:38Z",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-29T01:43:47.233Z",
+   "updatedAt": "2026-11-29T01:46:44Z",
    "builtAt": "",
    "notes": [
     {
@@ -421929,6 +421949,10 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $3.51",
      "at": "2026-11-29T01:29:53.886Z"
+    },
+    {
+     "text": "Shipped manifest sm-plugin-removal-check rev 1 sent to Shipped features (orchestrator): PR #959, 61 file(s), 1 test line(s), 1 open.",
+     "at": "2026-11-29T01:46:44Z"
     }
    ],
    "approvals": [],
@@ -423262,10 +423286,32 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 268,
+   "rev": 269,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "complete",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "emergency-check-can-these-plugin-hjqr",
+    "createdAt": "2026-11-28T20:42:46.659Z",
+    "builtAt": "2026-11-29T01:46:44Z",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx0vq51o1l68m3": "2026-11-28T20:45:14.891Z",
+     "st-mx0vq51o1mr1do": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1nd0w9": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1oinv0": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1pyes7": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1qfe6n": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1rhuaw": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1s09od": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1t90wd": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1uwnfs": "2026-11-28T20:45:14.892Z",
+     "st-mx0vq51o1vrep0": "2026-11-28T20:45:14.892Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-28T20:45:24.941Z",
    "rearranged": false,
@@ -423367,7 +423413,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T21:40:48.596Z",
-   "updatedAt": "2026-11-28T21:42:59.808Z",
+   "updatedAt": "2026-11-29T02:25:04.205Z",
    "builtAt": "",
    "notes": [
     {
@@ -423381,10 +423427,70 @@
     {
      "text": "Clash: 1 step of 8 touches files that B-3397 (One store: plans and builds in one table, build store profiles, fresh store) has not landed yet (_claude/builds/reports/lander-fallback.md). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 7 clean steps now, defer 1 (defer).",
      "at": "2026-11-28T21:42:39.860Z"
+    },
+    {
+     "text": "Draft PR #963 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/963.",
+     "at": "2026-11-29T01:55:43.578Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Merge clashes: it says \"merge conflict\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"ci failed\"); s4 Fable (Contracts: it says \"schema\"); s5 Fable (CI failures: it says \"ci failure\"); s6 Fable (Contracts: it says \"contract\"); s7 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s8 Fable (CI failures: it says \"ci failure\").",
+     "at": "2026-11-29T02:00:38.019Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T02:05:02.161Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 4 on hulu0241.",
+     "at": "2026-11-29T02:13:01.714Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-lander-fallback--s1--lenny, shared account login)",
+     "at": "2026-11-29T02:15:40.888Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T02:18:01.219Z"
+    },
+    {
+     "text": "Headless run axf-lander-fallback--s1--lenny: brief only · start 12.5K tokens ($0.06) · cost $1.11 · 8 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:18:53.322Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $1.11",
+     "at": "2026-11-29T02:18:58.673Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-29T02:21:02.048Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-lander-fallback--s2--sully, shared account login)",
+     "at": "2026-11-29T02:22:40.493Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.00",
+     "at": "2026-11-29T02:22:59.405Z"
+    },
+    {
+     "text": "Watchdog: step s3 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T02:24:01.800Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "origin": {
+    "said": "make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.",
+    "at": "2026-11-28",
+    "source": "voice",
+    "session": "",
+    "link": "",
+    "by": "lander-fallback--s2",
+    "brief": "# Lander fallback: combine step branches and land through a fresh PR: step s2\n\nBuild lander-fallback (Pipeline 2.0), step s2 of 8. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-fallback--s2 (already cut from main) · branch claude/lander-fallback--s2.\n\n## Your step\nCreate the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.\n\nFiles: apps/console-web/server/builds/lander-fallback-conflict.js, apps/console-web/server/builds/lander-fallback-conflict.test.js. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": false,
+    "from": "brief",
+    "addenda": []
+   },
    "steps": [
     {
      "id": "s1",
@@ -423404,8 +423510,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T02:21:04.954Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -423422,9 +423528,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 2,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T02:25:18.320Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423444,7 +423550,7 @@
      "uid": "st-mx0xrz7e1mxueh",
      "title": "",
      "text": "Create the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "1",
      "group": "",
@@ -423475,9 +423581,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 2,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T02:25:18.320Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423820,10 +423926,29 @@
    },
    "kind": "build",
    "planRef": "lander-fallback-combine-step-bra-smyu",
-   "rev": 8,
+   "rev": 9,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "lander-fallback-combine-step-bra-smyu",
+    "createdAt": "2026-11-28T21:40:48.596Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx0xrz7e1lz1nd": "2026-11-28T21:42:39.866Z",
+     "st-mx0xrz7e1mxueh": "2026-11-28T21:42:39.866Z",
+     "st-mx0xrz7e1nuq59": "2026-11-28T21:42:39.866Z",
+     "st-mx0xrz7e1oqnft": "2026-11-28T21:42:39.866Z",
+     "st-mx0xrz7e1p0501": "2026-11-28T21:42:39.866Z",
+     "st-mx0xrz7e1qj9g9": "2026-11-28T21:42:39.866Z",
+     "st-mx0xrz7e1rlbvp": "2026-11-28T21:42:39.866Z",
+     "st-mx0xrz7e1snjn1": "2026-11-28T21:42:39.866Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-28T21:42:44.559Z",
    "rearranged": false,
@@ -423870,16 +423995,44 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T21:50:43.762Z",
-   "updatedAt": "2026-11-28T22:17:53.445Z",
+   "updatedAt": "2026-11-29T02:02:26.703Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Plan Studio 2.0 item: fix-red-main-android-framework-c-xxmz (Fixes › Fix red main: Android framework + console CI). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
      "at": "2026-11-28T21:50:43.762Z"
+    },
+    {
+     "text": "Draft PR #962 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/962.",
+     "at": "2026-11-29T01:52:39.359Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s2 Fable (Contracts: it says \"engine\"); s1 Fable (Contracts: it says \"engine\").",
+     "at": "2026-11-29T01:54:30.606Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-red-main-ci--s2--rhonda, shared account login)",
+     "at": "2026-11-29T01:59:33.447Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-red-main-ci--s1--rhonda, shared account login)",
+     "at": "2026-11-29T02:02:26.703Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "origin": {
+    "said": "main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.",
+    "at": "2026-11-28",
+    "source": "voice",
+    "session": "",
+    "link": "",
+    "by": "Reel Rhonda",
+    "brief": "# Fix red main: Android framework + console CI: step s1\n\nBuild fix-red-main-ci (Pipeline 2.0), step s1 of 2. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-red-main-ci--s1 (already cut from main) · branch claude/fix-red-main-ci--s1.\n\n## Your step\nRun 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs (one-store landed via fallback without CI). (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.\n\n## The build\nBrett, Nov 28 2026 (voice): main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": false,
+    "from": "brief",
+    "addenda": []
+   },
    "steps": [
     {
      "id": "s2",
@@ -423973,10 +424126,23 @@
    },
    "kind": "build",
    "planRef": "fix-red-main-android-framework-c-xxmz",
-   "rev": 7,
+   "rev": 8,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "fix-red-main-android-framework-c-xxmz",
+    "createdAt": "2026-11-28T21:50:43.762Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx0z1aat1l4s2z": "2026-11-28T22:17:53.445Z",
+     "st-mx0yb4661l6xci": "2026-11-28T21:52:02.264Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-28T21:52:02.264Z",
    "rearranged": false,
@@ -424023,7 +424189,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T22:56:11.926Z",
-   "updatedAt": "2026-11-28T23:01:05.535Z",
+   "updatedAt": "2026-11-29T02:17:01.705Z",
    "builtAt": "",
    "notes": [
     {
@@ -424039,10 +424205,58 @@
      "text": "Clash: 1 step of 1 touches files that B-3397 (One store: plans and builds in one table, build store profiles, fresh store), B-3404 (Fix: step-finish jams the pipeline lock (false failures, reruns)) have not landed yet (_claude/builds/reports/fix-tick-ingest-exit-spool.md, pipeline.mjs, step-exit-lock.test.mjs). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Defer the step (defer).",
      "at": "2026-11-28T23:00:58.429Z",
      "by": "orchestrator"
+    },
+    {
+     "text": "Draft PR #961 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/961.",
+     "at": "2026-11-29T01:52:02.994Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Blast radius: 91 files depend on what it touches (limit 10)).",
+     "at": "2026-11-29T01:53:06.870Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T01:56:02.455Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 4 on hulu0241.",
+     "at": "2026-11-29T02:05:02.161Z"
+    },
+    {
+     "text": "Watchdog: build stuck at sending (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-29T02:09:01.965Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T02:12:01.891Z"
+    },
+    {
+     "text": "Watchdog: build stuck at sending (4 min past budget): re-ran the transition (2).",
+     "at": "2026-11-29T02:13:01.714Z"
+    },
+    {
+     "text": "Watchdog: build failed at sending, attempt 1: sending did not move after 2 re-run(s) of the transition (6 min past its budget).",
+     "at": "2026-11-29T02:15:02.731Z"
+    },
+    {
+     "text": "Watchdog: build retried at sending, attempt 2.",
+     "at": "2026-11-29T02:16:01.411Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "origin": {
+    "said": "",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "fix-tick-ingest-exit-spool--s1",
+    "brief": "# Fix: dispatcher tick must ingest spooled step exits: step s1\n\nBuild fix-tick-ingest-exit-spool (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-tick-ingest-exit-spool--s1 (already cut from main) · branch claude/fix-tick-ingest-exit-spool--s1.\n\n## Your step\nMake the dispatcher cron tick ingest spooled step exits, then cover it with tests and write the report. In the build orchestrator scripts (find pipeline.mjs and orchestrator.mjs, likely under _claude/builds/ or scripts/), call ingestExitSpool() at the start of the exported tick() function in pipeline.mjs so both the cron path (orchestrator.mjs tick -> pipeline.mjs tick()) and the pipeline.mjs tick CLI command ingest /run/axf-pipeline-exits/*.json; remove the now-duplicate call from the pipeline.mjs tick command handler if it would double-ingest, and make sure ingestion is idempotent, runs before lock/state evaluation, and that a failure in ingestion (missing dir, malformed file) is caught and logged without aborting the tick. Only touch orchestrator.mjs if tick() cannot be the single call site. Then in step-exit-lock.test.mjs remove the todo left by PR 956 s5 and replace it with a real test: a spooled exit file is ingested and removed by tick() as invoked via the orchestrator/cron path, the step is marked complete, and a second tick is a no-op. Run the step-exit-lock tests and the related pipeline tests, fix any failures, and write _claude/builds/reports/fix-tick-ingest-exit-spool.md describing the change, the call site chosen, test results with actual output, and anything left open. Commit all of it.\n\nFiles: pipeline.mjs, orchestrator.mjs, step-exit-lock.test.mjs, _claude/builds/reports/fix-tick-ingest-exit-spool.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFollow-up to PR 956 (lock-jam fix). Its s5 report: the cron's tick (orchestrator.mjs tick -> pipeline.mjs tick()) never calls ingestExitSpool, which s1 put only in the pipeline.mjs tick command, so /run/axf-pipeline-exits/*.json is not ingested by the cron. Spooled steps are still completed by the session-end sweep, but spool files pile up. Fix: call ingestExitSpool() at the start of tick() (or in orchestrator.mjs tick), then drop the todo in step-exit-lock.test.mjs. One small step.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": false,
+    "from": "",
+    "addenda": []
+   },
    "steps": [
     {
      "id": "s1",
@@ -424108,10 +424322,22 @@
    },
    "kind": "build",
    "planRef": "fix-dispatcher-tick-must-ingest--7xqa",
-   "rev": 4,
+   "rev": 5,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "fix-dispatcher-tick-must-ingest--7xqa",
+    "createdAt": "2026-11-28T22:56:11.926Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx10kon51lqdmd": "2026-11-28T23:00:58.433Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-28T23:01:05.650Z",
    "rearranged": false,
@@ -424388,6 +424614,306 @@
      "why": "3 steps for 6 slots"
     }
    ]
+  },
+  {
+   "id": "autonomous-fixer-watch-page-live-console",
+   "title": "Autonomous fixer watch page (live console UI)",
+   "category": "",
+   "detail": "Console page to watch the autonomous VPS fixer live, no refresh (streaming). Professional look. Parts: 1) Terminal tab: raw live output like a terminal. 2) Plain English tab: what it's doing, no jargon. 3) Plan tree: every plan it makes is added; decision tree where each action/result nests (indents) under the decision that caused it; items show passed/failed/running/skipped live; collapse/expand per branch plus collapse all/expand all; good right-click context menu; single click on a row expands inline details. 4) Timer: total runtime, current action time, time left in cap. 5) Live cost meter in tokens and dollars, plus cost per plan in the tree. 6) Health strip: CPU/memory load, disk space, kill switch. Send design through UI Review before landing.",
+   "status": "pending",
+   "hidden": false,
+   "source": "mcp",
+   "pendingId": "autonomous-fixer-watch-page-live-console",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-28T13:32:22.748Z",
+   "updatedAt": "2026-11-29T02:15:33.835Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Split by Claude into 23 steps (21 Fable, 11 can run beside earlier steps).",
+     "at": "2026-11-28T13:34:01.407Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-28T13:44:01.954Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (4 min past budget): re-ran the transition (2).",
+     "at": "2026-11-28T13:48:02.087Z"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (6 min past its budget).",
+     "at": "2026-11-28T13:50:02.575Z"
+    },
+    {
+     "text": "Watchdog: build retried at pending, attempt 2.",
+     "at": "2026-11-28T13:51:01.693Z"
+    },
+    {
+     "text": "Watchdog: build stuck at split (140 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-28T16:23:01.629Z"
+    },
+    {
+     "text": "Draft PR #960 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/960.",
+     "at": "2026-11-29T01:44:09.215Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/spec/FIXER-RUN.md); s2 Fable (Contracts: it touches framework/core/fixer-run.mjs); s3 Fable (Contracts: it touches framework/spec/fixtures/fixer-run.json); s4 Fable (Blast radius: 58 files depend on what it touches (limit 10)); s5 Fable (Contracts: it touches framework/schemas/data-store-paths.json); s6 Fable (Work that might need Fable: \"fixture\" might need Fable).",
+     "at": "2026-11-29T01:47:22.154Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-autonomous-fixer-watch-page-live-console--s1--sully, shared account login)",
+     "at": "2026-11-29T01:48:45.246Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-autonomous-fixer-watch-page-live-console--s2--earl, shared account login)",
+     "at": "2026-11-29T01:49:25.539Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-autonomous-fixer-watch-page-live-console--s3--lenny, shared account login)",
+     "at": "2026-11-29T01:51:11.201Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-autonomous-fixer-watch-page-live-console--s4--gina, shared account login)",
+     "at": "2026-11-29T01:52:40.483Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-autonomous-fixer-watch-page-live-console--s5--rhonda, shared account login)",
+     "at": "2026-11-29T01:53:57.401Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 4 on hulu0241.",
+     "at": "2026-11-29T01:56:02.455Z"
+    },
+    {
+     "text": "Watchdog: step s3 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-29T01:56:02.455Z"
+    },
+    {
+     "text": "Watchdog: step s6 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T01:56:02.455Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $1.69",
+     "at": "2026-11-29T01:56:37.259Z"
+    },
+    {
+     "text": "Headless run axf-autonomous-fixer-watch-page-live-console--s1--sully: brief only · start 11.4K tokens ($0.05) · cost $1.69 · 10 turns · 6 tools, MCP none",
+     "at": "2026-11-29T01:56:44.708Z"
+    },
+    {
+     "text": "Headless run axf-autonomous-fixer-watch-page-live-console--s5--rhonda: brief only · start 11.4K tokens ($0.05) · cost $1.46 · 16 turns · 6 tools, MCP none",
+     "at": "2026-11-29T01:58:26.572Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $1.46",
+     "at": "2026-11-29T01:58:35.273Z"
+    },
+    {
+     "text": "Watchdog: step s5 failed at building, attempt 2: tmux session axf-autonomous-fixer-watch-page-live-console--s5--rhonda is gone while the step was building.",
+     "at": "2026-11-29T02:01:33.285Z"
+    },
+    {
+     "text": "Headless run axf-autonomous-fixer-watch-page-live-console--s2--earl: brief only · start 11.4K tokens ($0.05) · cost $4.62 · 32 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:08:51.732Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $4.62",
+     "at": "2026-11-29T02:08:58.705Z"
+    },
+    {
+     "text": "Headless run axf-autonomous-fixer-watch-page-live-console--s3--lenny: brief only · start 11.4K tokens ($0.05) · cost $4.50 · 18 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:15:23.483Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $4.50",
+     "at": "2026-11-29T02:15:33.835Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "Um, I want a UI in the console to watch it.",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "autonomous-fixer-watch-page-live-console--s1",
+    "brief": "# Autonomous fixer watch page (live console UI): step s1\n\nBuild autonomous-fixer-watch-page-live-console (Pipeline 2.0), step s1 of 6. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/autonomous-fixer-watch-page-live-console--s1 (already cut from main) · branch claude/autonomous-fixer-watch-page-live-console--s1.\n\n## Your step\nDesign the fixer-run@1 event contract: event kinds (output line, plain-English line, plan added, decision, action started/finished with passed/failed/running/skipped, tokens/cost delta, timer/cap, health sample, kill), parent ids for nesting under the causing decision, and ordering/resume rules for a live stream. Write framework/spec/FIXER-RUN.md and framework/schemas/fixer-run.json.\n\nFiles: framework/spec/FIXER-RUN.md, framework/schemas/fixer-run.json. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nConsole page to watch the autonomous VPS fixer live, no refresh (streaming). Professional look. Parts: 1) Terminal tab: raw live output like a terminal. 2) Plain English tab: what it's doing, no jargon. 3) Plan tree: every plan it makes is added; decision tree where each action/result nests (indents) under the decision that caused it; items show passed/failed/running/skipped live; collapse/expand per branch plus collapse all/expand all; good right-click context menu; single click on a row expands inline details. 4) Timer: total runtime, current action time, time left in cap. 5) Live cost meter in tokens and dollars, plus cost per plan in the tree. 6) Health strip: CPU/memory load, disk space, kill switch. Send design through UI Review before landing.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": true,
+    "from": "",
+    "addenda": []
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx17vfo42eqdu5",
+     "title": "",
+     "text": "Design the fixer-run@1 event contract: event kinds (output line, plain-English line, plan added, decision, action started/finished with passed/failed/running/skipped, tokens/cost delta, timer/cap, health sample, kill), parent ids for nesting under the causing decision, and ordering/resume rules for a live stream. Write framework/spec/FIXER-RUN.md and framework/schemas/fixer-run.json.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-28T13:34:01.407Z",
+     "updatedAt": "2026-11-29T02:25:16.860Z"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx17vfo42fmwkq",
+     "title": "",
+     "text": "Reference reducer framework/core/fixer-run.mjs. It folds events into one view state: the plan tree with nested decisions, actions and results; each node's status, start/end time and cost; per-plan cost rollups; run totals (runtime, current-action time, time left in cap, tokens, USD); and the latest health sample. Idempotent on replayed events.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-29T02:10:39.745Z",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-28T13:34:01.407Z",
+     "updatedAt": "2026-11-29T02:25:16.860Z"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx17vfo42g8fkl",
+     "title": "",
+     "text": "Golden fixture framework/spec/fixtures/fixer-run.json (event script → expected state, including replay and out-of-order cases) plus check script framework/spec/check-fixer-run.mjs. Record the Kotlin twin as a deferred gap in framework/spec/PORTING.md.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "12 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-28T13:34:01.407Z",
+     "updatedAt": "2026-11-29T02:25:16.860Z"
+    },
+    {
+     "id": "s4",
+     "uid": "st-mx17vfo42hh16u",
+     "title": "",
+     "text": "- Scaffold the plugin apps/console-web/plugins/fixer-watch/: plugin.json (builtWith, description, lifecycle.dataDir, settings sub-tab under Plugins), install.mjs, uninstall.mjs, README.md, and notify.json for kill-switch and run-failed alerts.\n- Wire the page: lay out the strips and tabs in web/FixerWatchView.tsx, register the console nav entry, and add the plugin settings sub-tab (stream buffer size, health interval, default tab) with the level toolbar.\n- Page shell web/FixerWatchView.tsx: deep link view:fixer-watch (console_show/console_open), SkinScope root, a header with the run picker, and a framework TabGroup on the tab-group asset (Terminal / Plain English / Plan tree) with a stable settings id. Add the useFixerStream hook (EventSource feeding the reducer, reconnect, no refresh).\n- Conformance pass: run check-theme, check-controls, check-toolbars, check-chrome-assets, check-console-control, check-json-data-writes and plugin-lifecycle check --after-uninstall. Fix every finding in the plugin folder.\n- Server ingest: apps/console-web/plugins/fixer-watch/server/ingest.py tails the autonomous fixer's output and plan log and turns them into fixer-run@1 events. Tokens and cost come from the session usage; the plain-English line comes from the fixer's own step summary, or a template per event kind. It writes the events through server/data_store.py.\n- REST routes in server/routes.py: GET runs, GET run/<id>/state (state folded on the server through the reducer port), GET run/<id>/stream (SSE that resumes from Last-Event-ID, with a heartbeat), and GET run/<id>/events?since=.\n- Health and kill routes: GET health (CPU load, memory, disk free, from /proc and statvfs) is sampled into the stream every few seconds. POST kill requires confirm and a reason, stops the fixer process, records a kill event and raises the alert through axf.notify@1.\n- API parity: plugin commands (list runs, state, events, health, kill with confirm, expand/collapse/expand-all/collapse-all, select row",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "235 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-28T13:52:32.314Z",
+     "updatedAt": "2026-11-29T02:25:16.860Z"
+    },
+    {
+     "id": "s5",
+     "uid": "st-mx17vfo42irrzt",
+     "title": "",
+     "text": "Add a fixer_run_events RecordTable (one row per event, keyed by run id + seq) in services/axf-data/tables.py. Register the namespace in framework/schemas/data-store-paths.json and add it to DATA-INVENTORY.md. No JSON files.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "12 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-29T02:02:48.588Z",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-28T13:34:01.407Z",
+     "updatedAt": "2026-11-29T02:25:16.860Z"
+    },
+    {
+     "id": "s6",
+     "uid": "st-mx17vfo42jj1wx",
+     "title": "",
+     "text": "Final: run all tests and the fixture checks. Write the report _claude/builds/reports/autonomous-fixer-watch-page-live-console.md, including how each part is reached by deep link, REST, MCP, CLI and voice. Add the THREADS row, open the PR stating it waits on UI Review, and link it with builds-live.mjs link.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "12 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-28T13:34:01.407Z",
+     "updatedAt": "2026-11-29T02:25:16.860Z"
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 1082
+   },
+   "kind": "build",
+   "planRef": "",
+   "rev": 1,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "mcp",
+    "planId": "",
+    "createdAt": "2026-11-28T13:32:22.748Z",
+    "builtAt": "",
+    "prefixSteps": false,
+    "stepAt": {
+     "st-mx17vfo42eqdu5": "2026-11-28T13:34:01.407Z",
+     "st-mx17vfo42fmwkq": "2026-11-28T13:34:01.407Z",
+     "st-mx17vfo42g8fkl": "2026-11-28T13:34:01.407Z",
+     "st-mx17vfo42hh16u": "2026-11-28T13:52:32.314Z",
+     "st-mx17vfo42irrzt": "2026-11-28T13:34:01.407Z",
+     "st-mx17vfo42jj1wx": "2026-11-28T13:34:01.407Z"
+    }
+   },
+   "queue": null,
+   "defaultAt": "2026-11-29T02:25:16.860Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": []
   }
  ]
 }
