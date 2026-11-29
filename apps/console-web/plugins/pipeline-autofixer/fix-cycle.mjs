@@ -203,7 +203,9 @@ export function judgeChecks(runs, required = []) {
   const pending = list.filter((c) => c.status !== 'completed').map((c) => c.name);
   const red = list.filter((c) => c.status === 'completed' && !['success', 'skipped', 'neutral'].includes(c.conclusion)).map((c) => `${c.name} (${c.conclusion})`);
   const missing = required.filter((n) => !latest.has(n));
-  const notGreen = required.filter((n) => latest.has(n) && latest.get(n).status === 'completed' && latest.get(n).conclusion !== 'success').map((n) => `${n} (${latest.get(n).conclusion})`);
+  // a required check the CI scope skipped has reported (lander-core ciOf): only a completed one that is neither
+  // success nor skipped is not green
+  const notGreen = required.filter((n) => latest.has(n) && latest.get(n).status === 'completed' && !['success', 'skipped'].includes(latest.get(n).conclusion)).map((n) => `${n} (${latest.get(n).conclusion})`);
   if (red.length || notGreen.length) return { state: 'red', why: [...new Set([...red, ...notGreen])].join(', ') };
   if (pending.length || missing.length) return { state: 'pending', why: [pending.length ? `running: ${pending.join(', ')}` : '', missing.length ? `not reported: ${missing.join(', ')}` : ''].filter(Boolean).join('; ') };
   return { state: 'green', why: `${list.length} check(s) green` };
