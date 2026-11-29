@@ -10,6 +10,9 @@
 //   6. the runaway guard still stops a cycle that keeps failing
 //   7. main's hold: only a cycle that fixes main merges while main is held
 //   8. sweep: an autofix-* build queued with the lander earlier leaves its line; its PR is merged by the autofixer
+//   9. verify: a healthy main keeps the fix; a main the fix turned red gets it reverted, through a held main too
+//  10. a failed merge whose pull of main clashes is left open to resolve; a merge loop trips the guard, and undo is
+//      still the way out
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -63,6 +66,7 @@ const gh = {
   redNext: 0,          // the next N heads CI sees for the first time go red
   onFirstRun: null,    // (sha) => void, once: called when CI first sees a head
   failMerges: [],      // [{ status, message, before? }]: scripted answers of the next merge calls
+  mainRed: new Set(),  // commits on main whose push run failed (what verify reads as main's health)
 };
 const prView = (p) => ({ number: p.number, title: p.title, state: p.state, merged: p.merged, merge_commit_sha: p.merge_commit_sha, merged_at: p.merged_at, merged_by: p.merged ? { login: 'someone' } : null, html_url: `http://github.invalid/pull/${p.number}`, base: { ref: 'main' }, head: { ref: p.ref, sha: originSha(p.ref) || p.lastHead } });
 function runFor(sha) {
@@ -73,6 +77,7 @@ function runFor(sha) {
   }
   const r = gh.runs.get(sha); r.asked += 1; return r;
 }
+const onMain = (sha) => /^[0-9a-f]{40}$/.test(sha || '') && gitOk(origin, 'merge-base', '--is-ancestor', sha, 'refs/heads/main');
 /** GitHub's side of a squash merge, on the bare origin. → { sha } or { status, message } */
 function squash(p, body) {
   const head = originSha(p.ref);
@@ -116,7 +121,12 @@ const server = createServer((req, res) => {
         return send(200, { sha: r.sha, merged: true, message: 'Pull Request successfully merged' });
       }
       if (req.method === 'GET' && /\/actions\/workflows\/[^/]+\/runs$/.test(path)) {
-        const sha = url.searchParams.get('head_sha'); const r = runFor(sha);
+        const sha = url.searchParams.get('head_sha');
+        if (onMain(sha)) { // a commit of main: its push run, which is not a PR head's run and is never counted as one
+          const red = gh.mainRed.has(sha);
+          return send(200, { workflow_runs: [{ id: 900000 + parseInt(sha.slice(0, 5), 16), head_sha: sha, head_branch: 'main', status: 'completed', conclusion: red ? 'failure' : 'success', created_at: new Date().toISOString(), html_url: 'http://github.invalid/runs/main', event: 'push' }] });
+        }
+        const r = runFor(sha);
         return send(200, { workflow_runs: [{ id: r.id, head_sha: sha, status: 'completed', conclusion: r.conclusion, created_at: new Date().toISOString(), html_url: `http://github.invalid/runs/${r.id}`, event: 'pull_request' }] });
       }
       if (req.method === 'POST' && /\/actions\/workflows\/[^/]+\/dispatches$/.test(path)) { gh.dispatches += 1; return send(204); }
@@ -417,6 +427,80 @@ try {
     assert.equal(done.code, 0, said(done));
     assert.equal(done.phase('merge').self, true);
     assert.equal(mainFile('old.txt'), 'queued before, landed by the autofixer\n');
+  });
+
+  await t('verify: a fix that left main healthy stays, and nothing is undone', async () => {
+    await beginWith('good-fix', 'good.txt', 'good\n');
+    const l = await fc(['land', 'good-fix', '--title', 'A good fix']); assert.equal(l.code, 0, said(l));
+    const prs = gh.prs.size;
+    const r = await fc(['verify', 'good-fix']);
+    assert.deepEqual([r.code, r.phases], [0, ['main-health:ok', 'verify:ok']], said(r));
+    assert.equal(r.phase('main-health').sha, l.phase('merge').sha, "main's own run on the merge commit judges");
+    assert.equal(gh.prs.size, prs, 'no revert PR');
+    assert.equal(mainFile('good.txt'), 'good\n');
+  });
+
+  await t('verify: a fix that turned main red is reverted by the autofixer itself, through a held main', async () => {
+    await beginWith('breaks-main', 'breaks.txt', 'this breaks main\n');
+    const l = await fc(['land', 'breaks-main', '--title', 'A fix that breaks main']); assert.equal(l.code, 0, said(l));
+    const merged = l.phase('merge').sha;
+    gh.mainRed.add(merged); // main's CI fails on the merge commit, and a red main is held
+    writeFileSync(holdFile, JSON.stringify({ $axf: 'main-hold@1', state: 'red', since: new Date().toISOString(), skip: null, redSha: merged, fix: { session: '', build: '', startedAt: '', attempts: 0 }, patchedSha: '', repull: { requiredSince: '', done: [] } }));
+    try {
+      const r = await fc(['verify', 'breaks-main']);
+      assert.equal(r.code, 1, `the verify failed, whatever the undo did: ${said(r)}`);
+      assert.deepEqual(r.phases, ['main-health:fail', 'verify:fail', 'begin:ok', 'revert:ok', 'commit:ok', 'pull-main:ok', 'push:ok', 'pr:ok', 'ci:ok', 'merge:ok']);
+      const m = r.phase('merge');
+      assert.deepEqual([m.slug, m.self, m.method], ['revert-breaks-main', true, 'squash'], 'the revert is merged by the autofixer, not queued');
+      assert.equal(mainFile('breaks.txt'), null, 'main no longer holds the change');
+      assert.match(git(origin, 'log', '-1', '--format=%s', 'main'), /^Revert autofix breaks-main \(PR #\d+\) \(#\d+\)$/);
+      const rec = (await fc(['show', 'breaks-main'])).phase('show').cycle;
+      assert.deepEqual([rec.phase, rec.revertedBy, rec.verify.ok], ['reverted', 'revert-breaks-main', false]);
+      const titles = rows().map((a) => `${a.kind} ${a.state} ${a.title}`);
+      assert.ok(titles.some((x) => /^fix pass Undo breaks-main: revert PR #\d+/.test(x)), 'the undo is a row');
+      assert.ok(titles.some((x) => /^merge pass Merge revert-breaks-main/.test(x)), 'and so is its merge');
+    } finally { rmSync(holdFile, { force: true }); }
+  });
+
+  await t('failed merge, and the pull of main clashes: left open in the worktree, resolved, then merged', async () => {
+    const base = mainFile('pipeline.txt');
+    const wt = await beginWith('race', 'pipeline.txt', base.replace('line three', 'line three, fixed by the autofixer'));
+    gh.failMerges.push({ status: 405, message: 'Base branch was modified. Review and try the merge again.', before: () => pushToMain('pipeline.txt', base.replace('line three', 'line three, changed by a build')) });
+    const r = await fc(['land', 'race', '--title', 'Fix line three']);
+    assert.equal(r.code, 1, said(r));
+    assert.deepEqual(r.phases, ['commit:ok', 'pull-main:ok', 'push:ok', 'pr:ok', 'ci:ok', 'merge:fail', 'retry:ok', 'pull-main:fail']);
+    assert.deepEqual([r.lines.at(-1).files, r.lines.at(-1).worktree], [['pipeline.txt'], wt]);
+    const greenHead = r.phase('ci').sha;
+    writeFileSync(join(wt, 'pipeline.txt'), base.replace('line three', 'line three, changed by a build and fixed by the autofixer'));
+    const done = await fc(['land', 'race', '--title', 'Fix line three']);
+    assert.equal(done.code, 0, said(done));
+    assert.deepEqual(done.phases, ['commit:ok', 'pull-main:ok', 'push:ok', 'pr:ok', 'ci:ok', 'merge:ok']);
+    assert.equal(done.phase('commit').resolved, 'merge');
+    assert.notEqual(done.phase('ci').sha, greenHead, 'the resolved head is a new head with its own CI run');
+    assert.equal(done.phase('pr').pr, r.phase('pr').pr, 'the same PR carries it');
+    assert.match(mainFile('pipeline.txt'), /line three, changed by a build and fixed by the autofixer/);
+  });
+
+  await t('the guard stops a merge loop too, and undo is still the way out', async () => {
+    await beginWith('jam', 'jam.txt', 'jam\n');
+    const g = { AXF_AUTOFIX_GUARD_MAX: '2' }; const refuse = { status: 405, message: 'Required status check is expected' };
+    gh.failMerges.push(refuse, { ...refuse });
+    for (const n of [1, 2]) {
+      const r = await fc(['land', 'jam', '--title', 'A fix that never merges', '--retries', '0'], g);
+      assert.deepEqual([r.code, r.lines.at(-1).phase, r.phases.includes('retry:ok')], [1, 'merge', false], `land ${n}: ${said(r)}`);
+    }
+    const merges = gh.merges.length; const runs = gh.runs.size;
+    const stopped = await fc(['land', 'jam', '--title', 'A fix that never merges'], g);
+    assert.deepEqual([stopped.code, stopped.phases], [5, ['guard:fail']], said(stopped));
+    assert.deepEqual([gh.merges.length, gh.runs.size], [merges, runs], 'a stopped cycle tries no merge and starts no CI');
+    assert.equal(gh.failMerges.length, 0);
+    const pr = (await fc(['show', 'jam'], g)).phase('show').pr;
+    const out = await fc(['undo', 'jam', '--why', 'another approach'], g);
+    assert.deepEqual([out.code, gh.prs.get(pr).state, gh.prs.get(pr).merged], [0, 'closed', false], `the guard never blocks an undo: ${said(out)}`);
+    await beginWith('jam-again', 'jam.txt', 'jam, another way\n');
+    const other = await fc(['land', 'jam-again', '--title', 'The same fix another way'], g);
+    assert.equal(other.code, 0, `another approach is its own cycle and lands: ${said(other)}`);
+    assert.equal(mainFile('jam.txt'), 'jam, another way\n');
   });
 
   await t('nothing ever pushes to main, skips CI or leaves a row running', async () => {
