@@ -75,6 +75,9 @@ Fixed in this final step (left behind by the merges of the step branches):
 - Two help packs carried an empty entry from a conflict resolution (`fcc2098f5`).
 - The toolbar voice fixture was regenerated for the combined removals (`c6da27aae`).
 - `framework/spec/json-data-writes.baseline.json`: locked in the four files that dropped below the baseline.
+- `apps/walkthrough-studio/src/studio/seed.ts`: the walkthrough pieces for `fable-rebuilds`, `main-build-status`,
+  `project-wizard` and `session-checkin` dropped (s3 had dropped the `feature-assist` one). The studio test passes
+  (38 of 38) and its typecheck is clean.
 
 Kept on purpose (they share a name with a removed plugin but are not the plugin):
 
