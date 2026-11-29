@@ -19,6 +19,9 @@
  *   The gate's build rules run inside running-ci, once per green head, in a worktree of the PR branch; rules that
  *   could not run are a failure, never a pass.
  *   An emergency build is picked first (front of the line).
+ *   When CI runs (Brett, Nov 28 2026): never because a build or a step finished. The order is: build done → wait its
+ *   turn to land → the latest main pulled into the branch → CI once (the lander starts it: workflow_dispatch on the
+ *   head, at once; the workflow has no pull_request trigger, so opening or pushing a PR starts nothing) → merge.
  *   The merge rule (Brett, Nov 24 2026): a green PR is always merged as it is first, pinned to the head CI went green
  *   on. Main having moved is no reason to pull it in or to run CI again; only a merge GitHub refuses (a conflict, a
  *   head that changed) makes the lander pull main into the PR and run CI again, by itself. A build that already has
@@ -543,6 +546,13 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       return pr;
     };
 
+    /** Has CI already run (or started) on this head? An answer GitHub does not give counts as yes: the PR is left as it is. */
+    const ciSeenOn = async (head) => {
+      if (!head) return true;
+      try { const runs = await checksOf(head); return L.lightOnly(runs) || L.ciOf(runs, { required: cfg.requiredChecks }).ci !== 'none'; }
+      catch (e) { log(L.say(b, `CI on ${head.slice(0, 9)} can't be read (${str(e.message, 200)}): the PR is tried as it is`)); return true; }
+    };
+
     // ---------------------------------------------------------------- the phases
     const phases = {
       /** merging-pr: the next group's step branches into one PR; each step in-pr with its prNumber. */
@@ -604,7 +614,9 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const force = pullNow || repull || pr?.mergeable === false; pullNow = false;
         // the merge rule: a PR that was there already is tried as it is. Main goes into it only when GitHub says it
         // cannot merge, or after a merge that was refused
-        if (!L.isLanderBranch(branch) && !force) { act(`PR #${g.inFlight.pr} is tried as it is: main is pulled in only if the merge is refused`); return 'running-ci'; }
+        // (Nov 28 2026) "as it is" is for a head CI has already run on: its one run is spent. A PR whose head has no CI
+        // gets main first, so the one run the lander starts is on the code that merges
+        if (!L.isLanderBranch(branch) && !force && await ciSeenOn(str(pr?.head?.sha, 64) || git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${branch}`]).out)) { act(`PR #${g.inFlight.pr} is tried as it is: main is pulled in only if the merge is refused`); return 'running-ci'; }
         const r = G.pullMain({ s, git, branch, force, dry, log });
         if (r.conflicts) return fail('clash-main', { why: `merging main into ${branch} conflicts in code (${r.conflicts.slice(0, 4).join(', ')})`, pr: g.inFlight.pr });
         if (!r.ok) return fail('infra', { why: r.error, pr: g.inFlight.pr });

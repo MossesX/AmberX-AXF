@@ -9,12 +9,16 @@
  *   node framework/cli/ci-scope.mjs gha --event <e> --ref <r> [--before <sha>]   GitHub Actions outputs (key=value lines)
  *   node framework/cli/ci-scope.mjs light [--run]                     the light PR checks for this change (or run them)
  *
+ * When the workflow runs at all (Brett, Nov 28 2026): a push to main or a queue branch, or a workflow_dispatch. It has
+ * no pull_request trigger: a finished build or step starts no CI. The lander starts the one run on a build's branch
+ * (workflow_dispatch) after it pulled the latest main in, right before the merge.
+ *
  * Three modes:
- *   full   a queue branch (queue/batch, or queue/pr-<n> in stack mode), a workflow_dispatch, or any PR while the merge queue is off: every job the
- *          change touches (path filters below), nothing else;
- *   light  a PR while the merge queue is on (repo variable AXF_MERGE_QUEUE=on, set by the queue runner): the cheap
- *          checks only (framework validators, the console type-check, the touched plugins' own tests); the full set
- *          runs once, in the merge queue;
+ *   full   a queue branch (queue/batch, or queue/pr-<n> in stack mode) or a workflow_dispatch (the lander's run on a
+ *          build's branch): every job the change touches (path filters below), nothing else;
+ *   light  a pull_request event while the merge queue is on (repo variable AXF_MERGE_QUEUE=on). The workflow no longer
+ *          sends that event, so this mode is not reached from CI; `light --run` still runs the cheap checks by hand
+ *          (framework validators, the console type-check, the touched plugins' own tests);
  *   main   a push to main: when the merge queue already ran CI green on the same code (a queue/batch or queue/pr-* commit whose files
  *          match main's outside _claude/), nothing runs again except the Android publish when Android changed.
  */

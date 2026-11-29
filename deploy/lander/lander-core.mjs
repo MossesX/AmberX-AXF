@@ -66,8 +66,12 @@ export const DEFAULTS = Object.freeze({
   flakyReruns: 1,
   /** Minutes to wait before retry N: min(backoffMaxMin, backoffBaseMin × backoffFactor^(N−1)). */
   backoffBaseMin: 2, backoffFactor: 2, backoffMaxMin: 30,
-  /** No CI on the head for this long: start it (workflow_dispatch) once per head. */
-  ciNoneKickMin: 10,
+  /**
+   * Minutes the lander waits on a head with no CI before it starts the run (workflow_dispatch, once per head). 0: at
+   * once. Nothing else starts CI on a build's branch (Brett, Nov 28 2026: CI never runs because a build or a step
+   * finished; the workflow has no pull_request trigger), so the lander's pre-merge pass is the one place a run starts.
+   */
+  ciNoneKickMin: 0,
   /** CI still running after this long: counts as a failure (ci-timeout → re-run). */
   ciTimeoutMin: 120,
   /** A fix session that pushed nothing within this long is a failed attempt (a new one starts). */
@@ -399,8 +403,8 @@ export function ciOf(runs, { required = [] } = {}) {
 /** The jobs of a light PR run (ci-scope.mjs `light`, android.yml `scope` + "Light PR checks …"). */
 const LIGHT = /^(Light PR checks|scope)\b/i;
 /**
- * Only light PR checks ran on the head (a pull_request run while the repo variable AXF_MERGE_QUEUE is on): no full CI
- * yet. True when a light job is there and no other GitHub Actions job is.
+ * Only light PR checks ran on the head (a run from before Nov 28 2026, when a PR still started the workflow and the
+ * repo variable AXF_MERGE_QUEUE was on): no full CI yet. True when a light job is there and no other GitHub Actions job is.
  */
 export function lightOnly(runs) {
   const ours = (runs || []).filter((r) => (r?.app?.slug || 'github-actions') === 'github-actions' && r?.conclusion !== 'skipped');
@@ -540,8 +544,12 @@ export const shouldNotify = (attempt, cfg = DEFAULTS) => attempt >= normConfig(c
 /** Has a fix session had its time without pushing? */
 export const fixTimedOut = (fix, at, cfg = DEFAULTS) => !!fix?.at && minutesBetween(fix.at, at) >= normConfig(cfg).fixTimeoutMin;
 
-/** Should CI be started on a head that has none (once per head, after ciNoneKickMin in running-ci)? */
-export const ciKickDue = (since, at, cfg = DEFAULTS) => !since || minutesBetween(since, at) >= normConfig(cfg).ciNoneKickMin;
+/** Should CI be started on a head that has none (once per head, ciNoneKickMin after the head arrived in running-ci; 0 = at once)? */
+export const ciKickDue = (since, at, cfg = DEFAULTS) => {
+  const wait = normConfig(cfg).ciNoneKickMin;
+  // no wait: due in the pass that put the head there (the status is stamped a moment after the tick's own clock)
+  return !since || wait <= 0 || minutesBetween(since, at) >= wait;
+};
 /** Has CI on the head run past its timeout? */
 export const ciTimedOut = (since, at, cfg = DEFAULTS) => !!since && minutesBetween(since, at) >= normConfig(cfg).ciTimeoutMin;
 
