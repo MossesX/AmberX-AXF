@@ -1441,8 +1441,8 @@
    "source": "",
    "session": "",
    "link": "",
-   "by": "",
-   "brief": "",
+   "by": "autonomous-fixer-watch-page-live-console--s1",
+   "brief": "# Autonomous fixer watch page (live console UI): step s1\n\nBuild autonomous-fixer-watch-page-live-console (Pipeline 2.0), step s1 of 6. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/autonomous-fixer-watch-page-live-console--s1 (already cut from main) · branch claude/autonomous-fixer-watch-page-live-console--s1.\n\n## Your step\nDesign the fixer-run@1 event contract: event kinds (output line, plain-English line, plan added, decision, action started/finished with passed/failed/running/skipped, tokens/cost delta, timer/cap, health sample, kill), parent ids for nesting under the causing decision, and ordering/resume rules for a live stream. Write framework/spec/FIXER-RUN.md and framework/schemas/fixer-run.json.\n\nFiles: framework/spec/FIXER-RUN.md, framework/schemas/fixer-run.json. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nConsole page to watch the autonomous VPS fixer live, no refresh (streaming). Professional look. Parts: 1) Terminal tab: raw live output like a terminal. 2) Plain English tab: what it's doing, no jargon. 3) Plan tree: every plan it makes is added; decision tree where each action/result nests (indents) under the decision that caused it; items show passed/failed/running/skipped live; collapse/expand per branch plus collapse all/expand all; good right-click context menu; single click on a row expands inline details. 4) Timer: total runtime, current action time, time left in cap. 5) Live cost meter in tokens and dollars, plus cost per plan in the tree. 6) Health strip: CPU/memory load, disk space, kill switch. Send design through UI Review before landing.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
    "verbatim": true,
    "from": "",
    "addenda": []
@@ -4046,6 +4046,18 @@
    "from": "",
    "addenda": []
   },
+  "fix-red-main-ci": {
+   "said": "main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.",
+   "at": "2026-11-28",
+   "source": "voice",
+   "session": "",
+   "link": "",
+   "by": "Reel Rhonda",
+   "brief": "# Fix red main: Android framework + console CI: step s1\n\nBuild fix-red-main-ci (Pipeline 2.0), step s1 of 2. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-red-main-ci--s1 (already cut from main) · branch claude/fix-red-main-ci--s1.\n\n## Your step\nRun 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs (one-store landed via fallback without CI). (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.\n\n## The build\nBrett, Nov 28 2026 (voice): main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "brief",
+   "addenda": []
+  },
   "fix-refreshing-console-jumps-back": {
    "said": "when are we fixing the refresh bug",
    "at": "2026-11-17T21:36:54.206Z",
@@ -4115,6 +4127,18 @@
    "by": "",
    "brief": "",
    "verbatim": true,
+   "from": "",
+   "addenda": []
+  },
+  "fix-tick-ingest-exit-spool": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "fix-tick-ingest-exit-spool--s1",
+   "brief": "# Fix: dispatcher tick must ingest spooled step exits: step s1\n\nBuild fix-tick-ingest-exit-spool (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-tick-ingest-exit-spool--s1 (already cut from main) · branch claude/fix-tick-ingest-exit-spool--s1.\n\n## Your step\nMake the dispatcher cron tick ingest spooled step exits, then cover it with tests and write the report. In the build orchestrator scripts (find pipeline.mjs and orchestrator.mjs, likely under _claude/builds/ or scripts/), call ingestExitSpool() at the start of the exported tick() function in pipeline.mjs so both the cron path (orchestrator.mjs tick -> pipeline.mjs tick()) and the pipeline.mjs tick CLI command ingest /run/axf-pipeline-exits/*.json; remove the now-duplicate call from the pipeline.mjs tick command handler if it would double-ingest, and make sure ingestion is idempotent, runs before lock/state evaluation, and that a failure in ingestion (missing dir, malformed file) is caught and logged without aborting the tick. Only touch orchestrator.mjs if tick() cannot be the single call site. Then in step-exit-lock.test.mjs remove the todo left by PR 956 s5 and replace it with a real test: a spooled exit file is ingested and removed by tick() as invoked via the orchestrator/cron path, the step is marked complete, and a second tick is a no-op. Run the step-exit-lock tests and the related pipeline tests, fix any failures, and write _claude/builds/reports/fix-tick-ingest-exit-spool.md describing the change, the call site chosen, test results with actual output, and anything left open. Commit all of it.\n\nFiles: pipeline.mjs, orchestrator.mjs, step-exit-lock.test.mjs, _claude/builds/reports/fix-tick-ingest-exit-spool.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFollow-up to PR 956 (lock-jam fix). Its s5 report: the cron's tick (orchestrator.mjs tick -> pipeline.mjs tick()) never calls ingestExitSpool, which s1 put only in the pipeline.mjs tick command, so /run/axf-pipeline-exits/*.json is not ingested by the cron. Spooled steps are still completed by the session-end sweep, but spool files pile up. Fix: call ingestExitSpool() at the start of tick() (or in orchestrator.mjs tick), then drop the todo in step-exit-lock.test.mjs. One small step.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
    "from": "",
    "addenda": []
   },
@@ -5266,6 +5290,18 @@
    "brief": "",
    "verbatim": true,
    "from": "",
+   "addenda": []
+  },
+  "lander-fallback": {
+   "said": "make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.",
+   "at": "2026-11-28",
+   "source": "voice",
+   "session": "",
+   "link": "",
+   "by": "lander-fallback--s2",
+   "brief": "# Lander fallback: combine step branches and land through a fresh PR: step s2\n\nBuild lander-fallback (Pipeline 2.0), step s2 of 8. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-fallback--s2 (already cut from main) · branch claude/lander-fallback--s2.\n\n## Your step\nCreate the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.\n\nFiles: apps/console-web/server/builds/lander-fallback-conflict.js, apps/console-web/server/builds/lander-fallback-conflict.test.js. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "brief",
    "addenda": []
   },
   "lander-marks-each-part-merged-when-pr": {
@@ -11482,6 +11518,18 @@
    "brief": "# Watchdog catches lander PRs stuck in CI (running-ci) and gets them landed: step s2\n\nBuild watchdog-catches-lander-prs-stuck-ci (Pipeline 2.0), step s2 of 3. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/watchdog-catches-lander-prs-stuck-ci--s2 (already cut from main) · branch claude/watchdog-catches-lander-prs-stuck-ci--s2.\n\n## Your step\nSo what are we gonna do about this problem so it doesn't keep happening? Don't we have a watchdog for this?\n\n## The build\nToday refresh-fix part 7 (PR 915) sat in running-ci with mergeable_state 'unstable' until the build was marked failed and had to be merged by hand; part 8 (PR 916) is doing the same. The 'Stuck statuses' watchdog only watches landing/fixing/merging (watching: 0 for running-ci), and the 'Build sessions' watch is off. Add running-ci and lander one-part PRs to the stale watch with a short limit (10-15 min, a setting): read the PR's checks; if green, merge it; if a check is stuck/pending, re-run it; if red, hand it to a Fable fix session (never fix CI by hand), and after a second failure mark the part for removal (ties to drop-failed-part-remove-feature-whose). Also fix the lander's merge call (the 3:55 PM job sent merge_method at the top level instead of inside body). Notify Brett on each catch. Also check why the watchdog cron file shows installed: false.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
    "verbatim": true,
    "from": "",
+   "addenda": []
+  },
+  "watchdog-keep-landed": {
+   "said": "landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.",
+   "at": "",
+   "source": "voice",
+   "session": "",
+   "link": "",
+   "by": "watchdog-keep-landed--s3",
+   "brief": "# Watchdog: a build whose work is on main stays landed: step s3\n\nBuild watchdog-keep-landed (Pipeline 2.0), step s3 of 3. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/watchdog-keep-landed--s3 (already cut from main) · branch claude/watchdog-keep-landed--s3.\n\n## Your step\nTests and report: write a test for the two halves working together from the build's description alone, without editing the files the other steps own: a new script framework/spec/check-keep-landed-e2e.mjs that builds a temporary git repo and a temporary builds store (a build with two step branches merged into main, status building), and asserts the contract: a watchdog pass marks it landed with the merging PR, and a following stale step-exit write, builds-live sync and reconciler pass leave it landed. Import the other steps' modules dynamically and skip with a clear message when they are not present in this worktree, so the script passes alone and exercises everything once the branches are joined in the PR. Write the report _claude/builds/reports/watchdog-keep-landed.md: what Brett said (verbatim), the watchdog rule and when it marks a build landed, which writer was suspected of flipping landed back to building and how the guard stops it, the checks added and how to run them, known gaps. Commit.\n\nFiles: framework/spec/check-keep-landed-e2e.mjs, _claude/builds/reports/watchdog-keep-landed.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 6:15 PM (voice): landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "brief",
    "addenda": []
   },
   "watchdog-plugin-owns-every-vps": {
