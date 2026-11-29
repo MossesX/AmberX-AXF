@@ -107,6 +107,7 @@ export function FixerWatchView() {
         <div className="axp-fixer-watch__heading">
           <p className="fx-eyebrow">Builds</p>
           <h1>Fixer Watch</h1>
+          <p className="fx-muted">Follow the autonomous fixer live: what it is doing, what it has cost and how the host is holding up.</p>
         </div>
         <SelectField className="axp-fixer-watch__picker" label="Run" value={pick} options={options} onChange={setPick} />
       </header>

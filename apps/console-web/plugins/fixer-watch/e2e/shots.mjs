@@ -318,7 +318,7 @@ try {
       await ctx.close();
     }
   }
-  // the choice set beside its pictures: review.mjs submit --choices <out-dir>/choices.json
+  // the choice set beside its pictures: review.mjs submit --name "…" --choices <out-dir>/choices.json
   copyFileSync(join(HERE, '../choices.json'), join(OUT, 'choices.json'));
   console.log(shots.join('\n'));
   await browser.close(); browser = null;
