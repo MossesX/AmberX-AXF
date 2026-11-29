@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10587,
- "updatedAt": "2026-11-29T13:59:26.505Z",
+ "rev": 10588,
+ "updatedAt": "2026-11-29T13:59:43.878Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -434378,14 +434378,14 @@
    "title": "Fix: 7 MB redo CI (plugin lifecycle + plugin Python self-tests)",
    "category": "Fixes",
    "detail": "PR 980 (lander/emergency-finish-ripping-out-7-mb-status = the 7 MB status file redo + axf-data blob-churn fix) fails CI on: (1) Build engine sweep 'Plugin lifecycle': build-orchestrator stale reference framework/spec/check-builds-rows.mjs:90 (imports apps/console-web/plugins/build-orchestrator/build-rows.mjs); (2) Web Dev Console job step 'Plugin Python self-tests (every plugins/*/test.py)'. This build carries the redo: first `git merge origin/lander/emergency-finish-ripping-out-7-mb-status` into the step branch. Fix (1) per plugin-lifecycle@1 the way PRs 970/973 did (list the file in build-orchestrator plugin.json lifecycle.mentions and put the path on an axf-plugin:build-orchestrator marker line so an uninstall leaves a clean skip). For (2) run every apps/console-web/plugins/*/test.py exactly as android.yml does, find the failure and fix the code, not the test's intent. Run the plugin-lifecycle loop, all plugin test.py files and the axf-data tests; all must pass. Landing this build lands the redo too.",
-   "status": "building",
+   "status": "build-complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
    "branch": "claude/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
    "pr": "983",
    "createdAt": "2026-11-29T12:42:05.328Z",
-   "updatedAt": "2026-11-29T13:59:07.419Z",
+   "updatedAt": "2026-11-29T13:59:24.150Z",
    "builtAt": "",
    "notes": [
     {
@@ -434599,7 +434599,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 31,
+   "rev": 32,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -434610,8 +434610,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-29T13:22:25.433Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-29T13:59:24.150Z",
+   "statusBy": "headless",
    "attempt": 2,
    "statusLog": [
     {
@@ -434662,6 +434662,13 @@
      "by": "orchestrator",
      "attempt": 2,
      "why": "s1 is in a slot"
+    },
+    {
+     "status": "build-complete",
+     "at": "2026-11-29T13:59:24.150Z",
+     "by": "headless",
+     "attempt": 2,
+     "why": "every step completed"
     }
    ]
   },

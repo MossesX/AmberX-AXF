@@ -846,7 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 11:02 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
 - 2026-11-29 11:02 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
 - 2026-11-29 11:02 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
 - 2026-11-29 11:02 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
@@ -1246,6 +1245,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 13:57 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · orchestrator
 - 2026-11-29 13:58 UTC · `emergency-finish-ripping-out-7-mb-status` → merging-main (all) · lander
 - 2026-11-29 13:58 UTC · `emergency-finish-ripping-out-7-mb-status` → landed, merged, note (all) · lander
+- 2026-11-29 13:59 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → build-complete (all) · headless
 
 ## Token passes (log)
 
