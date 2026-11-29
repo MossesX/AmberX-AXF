@@ -1,0 +1,82 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-main-ci-red-plugin-lifecycle-stale",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T06:54:49Z",
+ "build": {
+  "id": "fix-main-ci-red-plugin-lifecycle-stale",
+  "title": "Fix: main CI red on Plugin lifecycle (stale build-orchestrator refs in check-keep-landed-e2e)",
+  "profile": "all",
+  "category": "Fixes",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "After PR 965 (watchdog-keep-landed) and PR 967 (fix-red-main-ci), main CI's Build engine sweep fails at 'Plugin lifecycle': node framework/cli/plugin-lifecycle.mjs check build-orchestrator reports two stale references in framework/spec/check-keep-landed-e2e.mjs lines 49-50 (PIPE_REL / PIPE2_REL path constants marked // axf-plugin:build-orchestrator). Make the check pass the right way (follow plugin-lifecycle@1: either the reference belongs in the plugin's lifecycle.mentions list or the marker/path form must change), without weakening the lifecycle check. Then run the whole Build engine sweep from .github/workflows/android.yml locally (every step after Plugin lifecycle too, since earlier failures hid them) and fix anything else red the same way. Commit with a short report in _claude/builds/reports/fix-plugin-lifecycle-ci.md.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Fix: main CI red on Plugin lifecycle (stale build-orchestrator refs in check-keep-landed-e2e): step s1\n\nBuild fix-main-ci-red-plugin-lifecycle-stale (Pipeline 2.0), step s1 of 1. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-main-ci-red-plugin-lifecycle-stale--s1 (already cut from main) · branch claude/fix-main-ci-red-plugin-lifecycle-stale--s1.\n\n## Your step\nFix the Plugin lifecycle stale-reference failure for build-orchestrator (framework/spec/check-keep-landed-e2e.mjs:49-50) per plugin-lifecycle@1, then run every remaining Build engine sweep step from android.yml locally and fix what is red; write the report and commit.\n\n## The build\nAfter PR 965 (watchdog-keep-landed) and PR 967 (fix-red-main-ci), main CI's Build engine sweep fails at 'Plugin lifecycle': node framework/cli/plugin-lifecycle.mjs check build-orchestrator reports two stale references in framework/spec/check-keep-landed-e2e.mjs lines 49-50 (PIPE_REL / PIPE2_REL path constants marked // axf-plugin:build-orchestrator). Make the check pass the right way (follow plugin-lifecycle@1: either the reference belongs in the plugin's lifecycle.mentions list or the marker/path form must change), without weakening the lifecycle check. Then run the whole Build engine sweep from .github/workflows/android.yml locally (every step after Plugin lifecycle too, since earlier failures hid them) and fix anything else red the same way. Commit with a short report in _claude/builds/reports/fix-plugin-lifecycle-ci.md.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Opus"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-main-ci-red-plugin-lifecycle-stale--s1--paulie",
+   "account": "hulu0241",
+   "model": "Opus",
+   "startedAt": "2026-11-29T05:08:16.701Z",
+   "endedAt": "2026-11-29T05:43:37.250Z",
+   "exit": 0,
+   "costUsd": 1.0933
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix the Plugin lifecycle stale-reference failure for build-orchestrator (framework/spec/check-keep-landed-e2e.mjs:49-50) per plugin-lifecycle@1, then run every remaining Build engine sweep step from android.yml locally and fix what is red; write the report and commit.",
+   "model": "Opus",
+   "estimate": "25 min",
+   "estimateMin": 25,
+   "startedAt": "2026-11-29T05:08:16.701Z",
+   "doneAt": "2026-11-29T05:42:57.742Z",
+   "actualMin": 35,
+   "done": true
+  }
+ ],
+ "branch": "claude/fix-main-ci-red-plugin-lifecycle-stale--s1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 972,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/972"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-11-29T06:51:56.423Z",
+ "landedAt": "2026-11-29T06:51:56.423Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 1.0933,
+  "estimated": false,
+  "tokens": {
+   "input": 80,
+   "output": 1088,
+   "cacheRead": 1613027,
+   "cacheWrite": 54077
+  }
+ },
+ "report": "",
+ "open": []
+}

@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10568,
- "updatedAt": "2026-11-29T06:53:58.541Z",
+ "rev": 10569,
+ "updatedAt": "2026-11-29T08:28:31.459Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -422507,7 +422507,7 @@
    "branch": "claude/lander-fallback--s5",
    "pr": "963",
    "createdAt": "2026-11-28T21:40:48.596Z",
-   "updatedAt": "2026-11-29T06:40:22.238Z",
+   "updatedAt": "2026-11-29T07:04:45.378Z",
    "builtAt": "",
    "notes": [
     {
@@ -422902,6 +422902,11 @@
      "text": "Lander: failed in running-ci, attempt 3: PR #963 was closed without merging. Reopen it and the lander goes on; or re-send the build (lander retry lander-fallback) and a new PR is opened. Stopped (the PR was closed without merging): needs Brett. Start it again: node deploy/lander/run.mjs retry lander-fallback",
      "at": "2026-11-29T06:39:39.681Z",
      "by": "lander"
+    },
+    {
+     "text": "Store: refused a write by claude, nothing of it was kept: s9 step s9 was added: lander-fallback is past the split (failed, attempt 3): no step is added to a build that is being built",
+     "at": "2026-11-29T07:05:35.836Z",
+     "by": "store"
     }
    ],
    "approvals": [
@@ -424306,7 +424311,7 @@
    },
    "kind": "build",
    "planRef": "lander-fallback-combine-step-bra-smyu",
-   "rev": 257,
+   "rev": 282,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -427153,7 +427158,7 @@
    "pr": "972",
    "mergedAt": "2026-11-29T06:51:56.423Z",
    "createdAt": "2026-11-29T04:34:46.579Z",
-   "updatedAt": "2026-11-29T06:53:52.556Z",
+   "updatedAt": "2026-11-29T06:54:49Z",
    "builtAt": "",
    "notes": [
     {
@@ -427327,6 +427332,10 @@
      "text": "Lander: landed (#972).",
      "at": "2026-11-29T06:53:52.556Z",
      "by": "lander"
+    },
+    {
+     "text": "Shipped manifest sm-fix-main-ci-red-plugin-lifecycle-stale rev 1 sent to Shipped features (orchestrator): PR #972, 0 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-29T06:54:49Z"
     }
    ],
    "approvals": [],
@@ -427413,6 +427422,12 @@
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
+   },
+   "shipped": {
+    "id": "sm-fix-main-ci-red-plugin-lifecycle-stale",
+    "rev": 1,
+    "at": "2026-11-29T06:54:49Z",
+    "landedCommit": ""
    },
    "steps": [
     {
@@ -427519,7 +427534,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 64,
+   "rev": 65,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -427635,6 +427650,416 @@
      "by": "lander",
      "attempt": 1,
      "why": "Lander: landed (#972)."
+    }
+   ]
+  },
+  {
+   "id": "fix-lander-fallback-ci-plugin-lifecycle",
+   "title": "Fix: lander-fallback CI (Plugin lifecycle stale builds-page ref)",
+   "category": "Fixes",
+   "detail": "PR 971 (land/lander-fallback = all 8 lander-fallback steps on green main) fails CI only at Build engine sweep 'Plugin lifecycle': stale reference for builds-page in apps/console-web/server/builds/lander-fallback.e2e.test.js:388. This build carries the lander-fallback code: first `git merge origin/land/lander-fallback` into the step branch, then fix the stale reference per plugin-lifecycle@1 the way PR 970 fixed build-orchestrator (list the file in builds-page plugin.json lifecycle.mentions and/or put the plugin path on its own axf-plugin:builds-page marker line so an uninstall leaves a clean skip). Do not weaken the check. Run the android.yml plugin-lifecycle loop for every lifecycle plugin and the lander-fallback tests (apps/console-web/server/builds/lander-fallback*.test.js); all must pass. Landing this build lands lander-fallback too.",
+   "status": "landed",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "",
+   "branch": "claude/fix-lander-fallback-ci-plugin-lifecycle--s1",
+   "pr": "973",
+   "mergedAt": "2026-11-29T08:26:32.200Z",
+   "createdAt": "2026-11-29T07:05:56.842Z",
+   "updatedAt": "2026-11-29T08:28:25.891Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-29T07:16:01.126Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-29T07:29:01.618Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (3 min past budget): re-ran the transition (2).",
+     "at": "2026-11-29T07:32:02.283Z"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (5 min past its budget).",
+     "at": "2026-11-29T07:34:01.933Z"
+    },
+    {
+     "text": "Watchdog: build retried at pending, attempt 2.",
+     "at": "2026-11-29T07:35:01.846Z"
+    },
+    {
+     "text": "Draft PR #973 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/973.",
+     "at": "2026-11-29T07:38:10.180Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Work that might need Fable: \"merge\" might need Fable).",
+     "at": "2026-11-29T07:39:49.967Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Work that might need Fable: \"merge\" might need Fable).",
+     "at": "2026-11-29T07:40:08.215Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Work that might need Fable: \"merge\" might need Fable).",
+     "at": "2026-11-29T07:40:18.404Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-fix-lander-fallback-ci-plugin-lifecycle--s1--rhonda, shared account login)",
+     "at": "2026-11-29T07:43:20.140Z"
+    },
+    {
+     "text": "Headless run axf-fix-lander-fallback-ci-plugin-lifecycle--s1--rhonda: brief only · start 11.7K tokens ($0.08) · cost $0.48 · 7 turns · 6 tools, MCP none",
+     "at": "2026-11-29T07:48:00.245Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 1 run, $0.48",
+     "at": "2026-11-29T07:48:16.097Z"
+    },
+    {
+     "text": "PR #973 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-29T07:49:59.711Z",
+     "by": "orchestrator"
+    },
+    {
+     "text": "Lander: PR 1 of 1 (s1)",
+     "at": "2026-11-29T07:55:16.577Z",
+     "by": "lander"
+    },
+    {
+     "text": "Lander: landed (#973).",
+     "at": "2026-11-29T08:28:25.891Z",
+     "by": "lander"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "origin": {
+    "said": "",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "fix-lander-fallback-ci-plugin-lifecycle--s1",
+    "brief": "# Fix: lander-fallback CI (Plugin lifecycle stale builds-page ref): step s1\n\nBuild fix-lander-fallback-ci-plugin-lifecycle (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-lander-fallback-ci-plugin-lifecycle--s1 (already cut from main) · branch claude/fix-lander-fallback-ci-plugin-lifecycle--s1.\n\n## Your step\ngit merge origin/land/lander-fallback; fix the builds-page stale reference in lander-fallback.e2e.test.js:388 per plugin-lifecycle@1; run the plugin-lifecycle check loop and the lander-fallback tests until green; commit and push.\n\n## The build\nPR 971 (land/lander-fallback = all 8 lander-fallback steps on green main) fails CI only at Build engine sweep 'Plugin lifecycle': stale reference for builds-page in apps/console-web/server/builds/lander-fallback.e2e.test.js:388. This build carries the lander-fallback code: first `git merge origin/land/lander-fallback` into the step branch, then fix the stale reference per plugin-lifecycle@1 the way PR 970 fixed build-orchestrator (list the file in builds-page plugin.json lifecycle.mentions and/or put the plugin path on its own axf-plugin:builds-page marker line so an uninstall leaves a clean skip). Do not weaken the check. Run the android.yml plugin-lifecycle loop for every lifecycle plugin and the lander-fallback tests (apps/console-web/server/builds/lander-fallback*.test.js); all must pass. Landing this build lands lander-fallback too.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": false,
+    "from": "",
+    "addenda": []
+   },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": {
+     "model": "Opus",
+     "account": "hulu0241",
+     "kind": "subscription",
+     "at": "2026-11-29T07:07:06.201Z",
+     "why": "subscription account hulu0241"
+    },
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-29T07:47:25.970Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "hulu0241",
+     "session": "axf-fix-lander-fallback-ci-plugin-lifecycle--s1--rhonda",
+     "phase": ""
+    }
+   },
+   "landing": {
+    "merged": [
+     973
+    ],
+    "lastMerge": {
+     "pr": 973,
+     "sha": "f92000aede0a5596d60fba6b0b04d39405fbf545",
+     "head": "5377a9fd27029dc8ef888d87c489222accffa0a7",
+     "at": "2026-11-29T08:26:32.200Z"
+    },
+    "state": "landed"
+   },
+   "landedAt": "2026-11-29T08:28:25.891Z",
+   "emergency": {
+    "at": "2026-11-29T07:37:01.700Z",
+    "by": "claude (Brett allowed the emergency lane, Nov 28)"
+   },
+   "landed": {
+    "pr": 973,
+    "sha": "f92000aede0a5596d60fba6b0b04d39405fbf545",
+    "mergedAt": "2026-11-29T08:26:32.200Z",
+    "ci": "success",
+    "ciAt": "2026-11-29T08:26:32.200Z",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx1izblb1l2tn5",
+     "title": "",
+     "text": "git merge origin/land/lander-fallback; fix the builds-page stale reference in lander-fallback.e2e.test.js:388 per plugin-lifecycle@1; run the plugin-lifecycle check loop and the lander-fallback tests until green; commit and push.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": true,
+     "doneAt": "2026-11-29T07:46:37.016Z",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "fable-words",
+      "why": "Work that might need Fable: \"merge\" might need Fable",
+      "lane": "emergency",
+      "at": "2026-11-29T07:39:43.063Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 14,
+     "createdAt": "2026-11-29T07:05:56.843Z",
+     "updatedAt": "2026-11-29T07:55:27.149Z",
+     "statusAt": "2026-11-29T07:55:27.081Z",
+     "statusBy": "lander",
+     "attempt": 3,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T07:36:14.440Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T07:38:35.896Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T07:38:55.839Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T07:40:56.621Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to hulu0241"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T07:41:43.689Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on hulu0241: refused: fix-lander-fallback-ci-plugin-lifecycle--s1 already has a live session: lock launching (heartbeat 2026-11-29T07:41:33.733Z)"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T07:42:24.012Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to hulu0241"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T07:42:46.918Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on hulu0241: refused: fix-lander-fallback-ci-plugin-lifecycle--s1 already has a live session: lock launching (heartbeat 2026-11-29T07:41:33.733Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T07:43:04.964Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-fix-lander-fallback-ci-plugin-lifecycle--s1--rhonda on hulu0241"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T07:49:00.538Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session ended cleanly"
+      },
+      {
+       "status": "in-pr",
+       "at": "2026-11-29T07:55:27.081Z",
+       "by": "lander",
+       "attempt": 1
+      }
+     ],
+     "status": "in-pr",
+     "account": "hulu0241",
+     "worktree": "/root/axf-builds/fix-lander-fallback-ci-plugin-lifecycle--s1",
+     "branch": "claude/fix-lander-fallback-ci-plugin-lifecycle--s1",
+     "tmux": "axf-fix-lander-fallback-ci-plugin-lifecycle--s1--rhonda",
+     "prNumber": 973
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 1061
+   },
+   "kind": "build",
+   "planRef": "",
+   "rev": 47,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": null,
+   "queue": null,
+   "defaultAt": "2026-11-29T07:05:56.843Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-29T08:28:25.891Z",
+   "statusBy": "lander",
+   "attempt": 2,
+   "statusLog": [
+    {
+     "status": "failed",
+     "at": "2026-11-29T07:34:01.933Z",
+     "by": "watchdog",
+     "attempt": 1,
+     "why": "pending did not move after 2 re-run(s) of the transition (5 min past its budget)"
+    },
+    {
+     "status": "pending",
+     "at": "2026-11-29T07:35:01.846Z",
+     "by": "watchdog",
+     "attempt": 2,
+     "why": "retry forward at pending, attempt 2"
+    },
+    {
+     "status": "splitting",
+     "at": "2026-11-29T07:35:55.321Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "the orchestrator is splitting it"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-29T07:36:27.805Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "1 step for 6 slots"
+    },
+    {
+     "status": "pulling-main",
+     "at": "2026-11-29T07:37:31.664Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "emergency build: skips the line"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-29T07:39:23.383Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-29T07:39:49.967Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-29T07:41:18.173Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "sending s1"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-29T07:43:43.411Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "s1 is in a slot"
+    },
+    {
+     "status": "build-complete",
+     "at": "2026-11-29T07:49:20.208Z",
+     "by": "headless",
+     "attempt": 2,
+     "why": "every step completed"
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-29T07:55:16.577Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: PR 1 of 1 (s1)"
+    },
+    {
+     "status": "pr-pulling-main",
+     "at": "2026-11-29T07:55:33.183Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "running-ci",
+     "at": "2026-11-29T07:55:45.910Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "merging-main",
+     "at": "2026-11-29T08:28:09.534Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T08:28:25.891Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: landed (#973)."
     }
    ]
   }

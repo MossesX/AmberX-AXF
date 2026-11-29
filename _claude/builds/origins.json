@@ -3926,6 +3926,18 @@
    "from": "",
    "addenda": []
   },
+  "fix-lander-fallback-ci-plugin-lifecycle": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "fix-lander-fallback-ci-plugin-lifecycle--s1",
+   "brief": "# Fix: lander-fallback CI (Plugin lifecycle stale builds-page ref): step s1\n\nBuild fix-lander-fallback-ci-plugin-lifecycle (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-lander-fallback-ci-plugin-lifecycle--s1 (already cut from main) · branch claude/fix-lander-fallback-ci-plugin-lifecycle--s1.\n\n## Your step\ngit merge origin/land/lander-fallback; fix the builds-page stale reference in lander-fallback.e2e.test.js:388 per plugin-lifecycle@1; run the plugin-lifecycle check loop and the lander-fallback tests until green; commit and push.\n\n## The build\nPR 971 (land/lander-fallback = all 8 lander-fallback steps on green main) fails CI only at Build engine sweep 'Plugin lifecycle': stale reference for builds-page in apps/console-web/server/builds/lander-fallback.e2e.test.js:388. This build carries the lander-fallback code: first `git merge origin/land/lander-fallback` into the step branch, then fix the stale reference per plugin-lifecycle@1 the way PR 970 fixed build-orchestrator (list the file in builds-page plugin.json lifecycle.mentions and/or put the plugin path on its own axf-plugin:builds-page marker line so an uninstall leaves a clean skip). Do not weaken the check. Run the android.yml plugin-lifecycle loop for every lifecycle plugin and the lander-fallback tests (apps/console-web/server/builds/lander-fallback*.test.js); all must pass. Landing this build lands lander-fallback too.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "fix-launcher-crash-duplicate-steps-brief": {
    "said": "That failed. Shouldn't the VPS be doing this on its own? Nothing should be sitting there.",
    "at": "2026-11-17T23:19:42.353Z",
