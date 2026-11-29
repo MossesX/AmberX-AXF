@@ -256,7 +256,6 @@ if (hasTmux) {
   for (const s of [`axf-${tag}-a`, `axf-${tag}-b`]) spawnSync('tmux', ['kill-session', '-t', `=${s}`]);
 } else console.log('(tmux missing: skipped the claude-headless.sh end-to-end checks)');
 
-// a killed session's last write can still land in the slot store while we remove it (ENOTEMPTY): rmSync retries
-rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+rmSync(tmp, { recursive: true, force: true });
 console.log(`agent-slots: ${n - failed}/${n} checks passed`);
 if (failed) process.exit(1);
