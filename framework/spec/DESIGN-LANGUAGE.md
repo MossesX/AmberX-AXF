@@ -147,7 +147,7 @@ so nothing has been switched off and every installed plugin runs — all 32 (`ac
 `changes-grid`, `claude-badge`, `claude-handoff`, `codebase-changes`, `console-terminal`, `container-access`,
 `context-menu-designer`, `fable-rebuilds`, `feature-assist`, `hub-sync`, `main-build-status`, `mcp-client`,
 `plugin-manager`, `plugin-switches`, `plugin-update`, `plugins-menu`, `project-wizard`, `push-banner`,
-`session-checkin`, `snapshot-manager`, `systems-check`, `theme-manager`, `todo-manager`, `voice-notes`) are in
+`snapshot-manager`, `systems-check`, `theme-manager`, `todo-manager`, `voice-notes`) are in
 scope; the seven banner plugins (`activity`, `approvals-banner`, `build-manager`, `claude-handoff`,
 `codebase-changes`, `push-banner`, `systems-check`) are among them.
 

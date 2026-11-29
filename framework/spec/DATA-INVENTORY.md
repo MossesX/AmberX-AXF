@@ -158,7 +158,7 @@ One table family per plugin, named `<folder>_<thing>` (dashes → underscores). 
 | todo-manager | `store.json`, `projects/*` | `todo_items`, `todo_projects` |
 | pipeline-autofixer | `runs.json`, `task.json`, `activities/<runId>/<id>.json`, `terminal/<runId>/<seq>.json`, `missing/<id>.json` (namespace `plugins/pipeline-autofixer`; born in Postgres, no file was ever the source) | `autofix_runs`, `autofix_task`, `autofix_activities`, `autofix_terminal`, `autofix_missing` (exist, `tables.py`) <!-- axf-plugin:pipeline-autofixer --> |
 | fixer-watch | `events/<run>/<seq>.json` (namespace `plugins/fixer-watch`; born in Postgres, no file was ever the source) | `fixer_run_events` (exists, `tables.py`) <!-- axf-plugin:fixer-watch --> |
-| demonstration-designer, molly, molly-guide, plan-studio (local), snapshot-manager, brand-library, follow-amber, agent-voice, wake-listener, claude-badge, claude-session, output-recorder, plugin-manager, skin-editor, github-app, auto-browser, ai-keys | each < 15 kB | `plugin_settings` rows, except `snapshot_manager` snaps → `snapshots` and `ai-keys/keys.json` / `auto-browser/host-token` (secrets: stay out of the DB, move to env / axHub keys) |
+| molly, molly-guide, plan-studio (local), snapshot-manager, brand-library, follow-amber, agent-voice, wake-listener, claude-badge, claude-session, output-recorder, plugin-manager, github-app, auto-browser, ai-keys | each < 15 kB | `plugin_settings` rows, except `snapshot_manager` snaps → `snapshots` and `ai-keys/keys.json` / `auto-browser/host-token` (secrets: stay out of the DB, move to env / axHub keys) |
 
 ## 5. Hub console data — `/projects/amberx-axf/_data/` (namespace `console/*`)
 

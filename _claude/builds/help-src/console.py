@@ -41,7 +41,6 @@ S("view:plan-studio", "Plan Studio", "Every plan in one place. 'Put it in a plan
 S("view:plugin-manager", "Plugin Manager", "Every plugin: what it does, its switch, logs, settings and what it needs. Turn one off and it's gone from every screen.", "Tap a plugin, then its Settings.")
 S("view:plugin-update", "Plugin Update", "New versions of your plugins, and replacing one built by another model.")
 S("view:project-wizard", "New project", "Make a new project: an AXF app, a GitHub repo or a folder, with its manifest and Claude files.")
-S("view:session-checkin", "Sessions", "Every Claude session that checked in: where it ran, what it's doing.")
 S("view:theme-manager", "Theme manager", "Make and edit colour and style themes.")
 S("view:todo-manager", "Todos", "Your to-do list.")
 S("view:voice-notes", "Voice notes", "Record a note out loud; it's transcribed and kept.")

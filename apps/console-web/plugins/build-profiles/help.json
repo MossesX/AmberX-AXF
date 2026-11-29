@@ -125,6 +125,12 @@
         "title": "Delete its data",
         "text": "Deletes the profile's files and the builds that live only in it. It can't be undone.",
         "kind": "button"
+      },
+      {
+        "target": "view",
+        "title": "View",
+        "text": "Opens the removed profile's builds read-only, so you can look before you restore it or delete its data.",
+        "kind": "button"
       }
     ],
     "intros": []

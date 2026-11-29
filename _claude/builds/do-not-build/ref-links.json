@@ -1,0 +1,18 @@
+{
+  "id": "ref-links",
+  "kind": "plugin",
+  "name": "Reference links",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s5",
+  "reason": "Added build, PR, plugin and agent targets plus a settings tab to the framework reference links. service:ref-links@1 had no reader.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 29, verdict SAFE)",
+  "doNotRebuild": [
+    "The Reference links settings tab and the ref-links@1 service",
+    "The plugin targets source (builds store touches, PRs, plugins, agents) and the /api/plugins/ref-links routes"
+  ],
+  "stillKept": [
+    "Reference links themselves: framework RefText (framework/react/components/RefText.tsx) and engines/refs.mjs (ref@1) with fixture refs.json and check-refs.mjs",
+    "The refs.open / window / review / build / copy actions, which RefText registers itself"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s5-20261129-143256/ref-links (plugin folder)"
+}
