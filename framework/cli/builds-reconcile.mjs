@@ -11,6 +11,9 @@
  * session axf-<build>--<step>, no agent slot holding it) is reset to ready, its worktree and branch kept for the retry;
  * step branches (`<build-branch>--<step>`) are never matched as builds or orphans; and a build counts as built only when
  * every step branch has merged back (a merged one is deleted), else it stays running with a note.
+ * Landed stays landed (landed-no-downgrade@1, Nov 29 2026): on a build at rest in landed / complete the reconciler only
+ * fills blank fields and ticks steps. It never sets a status, never swaps the PR the build landed with for another one,
+ * never blanks its merge time, never resets a step claim, and a step branch left on the remote does not reopen it.
  *
  *   node framework/cli/builds-reconcile.mjs              dry run: what it would change (nothing written)
  *   … --apply                                           write the changes (live to main) and the report; Pending builds
@@ -36,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import * as core from '../plan/builds-store-core.mjs';
 import * as merge from '../plan/builds-merge-core.mjs';
 import { aliveIds, idlePlan, plan } from '../plan/builds-reconcile-core.mjs';
-import { claimLive, isParallelStep, releaseStep, stepBranch } from '../core/build-pipeline.mjs';
+import { LANDED_KEEPS, claimLive, isLanded, isParallelStep, releaseStep, stepBranch } from '../core/build-pipeline.mjs';
 import { REPO_ROOT, persistRoot } from './persist.mjs';
 import { loadStore, withStore } from './builds-store.mjs';
 import { liveStatus, syncAll, install } from './builds-live.mjs';
@@ -184,9 +187,12 @@ export function applyPlan(p, by = 'reconciler') {
     const now = new Date().toISOString();
     for (const c of p.changes) {
       const b = s.builds.find((x) => x.id === c.id); if (!b) continue;
+      // landed-no-downgrade@1: a landed build keeps its status, the PR it landed with and its merge time; another PR
+      // found on its branch later (a follow-up, a reused branch name) is a note, never a reason to reopen it
+      const rest = isLanded(b) ? { status: b.status, pr: b.pr, mergedAt: b.mergedAt, builtAt: b.builtAt } : null;
       // a new PR on the build: its merged time is that PR's (blank while open)
-      if (c.set.pr && c.set.pr !== b.pr) b.mergedAt = '';
-      for (const [k, v] of Object.entries(c.set)) b[k] = v;
+      if (!rest && c.set.pr && c.set.pr !== b.pr) b.mergedAt = '';
+      for (const [k, v] of Object.entries(c.set)) { if (rest && (k === 'status' || (['pr', 'mergedAt'].includes(k) && rest[k]))) continue; b[k] = v; }
       for (const id of c.steps) { const st = b.steps.find((x) => x.id === id); if (st && !st.done) { st.done = true; st.doneAt = now; if (!st.note) st.note = c.stepNotes[id] ?? ''; } }
       { const text = `Reconciler: ${c.why.join('; ')}`.slice(0, 2000); if (b.notes.at(-1)?.text !== text) b.notes.push({ text, at: now }); } // the same finding twice in a row is one note
       b.updatedAt = now;
@@ -194,11 +200,13 @@ export function applyPlan(p, by = 'reconciler') {
       if (c.steps.length && (b.status === 'pending' || b.status === 'queued')) b.status = 'running';
       // built only once every step branch is merged back
       const open = p.stepBranches?.get?.(b.id) ?? [];
-      if ((b.status === 'complete' || b.status === 'built') && open.length) { b.status = 'running'; b.notes.push({ text: `Reconciler: every step is done but ${open.map((x) => x.branch).join(', ')} not merged back yet: stays running until the dispatcher merges ${open.length === 1 ? 'it' : 'them'}.`, at: now }); }
+      if (!rest && (b.status === 'complete' || b.status === 'built') && open.length) { b.status = 'running'; b.notes.push({ text: `Reconciler: every step is done but ${open.map((x) => x.branch).join(', ')} not merged back yet: stays running until the dispatcher merges ${open.length === 1 ? 'it' : 'them'}.`, at: now }); }
       if ((b.status === 'complete' || b.status === 'built') && !b.builtAt) b.builtAt = now;
+      // whatever the status derived to from the ticks above: a build that was landed is still landed
+      if (rest && !LANDED_KEEPS.includes(b.status)) Object.assign(b, { status: rest.status, mergedAt: rest.mergedAt || b.mergedAt, builtAt: rest.builtAt || b.builtAt });
     }
     for (const r of p.stepResets ?? []) {
-      const b = s.builds.find((x) => x.id === r.id); if (!b) continue;
+      const b = s.builds.find((x) => x.id === r.id); if (!b || isLanded(b)) continue; // a landed build's steps are left as they are
       const rel = releaseStep(b, r.step, { runId: r.runId, now, note: `Reconciler: ${r.why}` });
       if (rel.ok && rel.released) { Object.assign(b, rel.build); b.notes.push({ text: `Reconciler: ${r.why}`, at: now }); b.updatedAt = now; }
     }
@@ -252,7 +260,8 @@ export async function reconcile({ apply = false, gh, repo } = {}) {
   p.stepBranches = error ? new Map() : stepBr;
   for (const [id, list] of p.stepBranches) {
     const b = builds.find((x) => x.id === id);
-    if (!b || !['built', 'complete'].includes(b.status) || p.changes.some((c) => c.id === id)) continue;
+    // only `built` (every step done, not merged): a `complete` build is at rest on main and a leftover step branch never reopens it
+    if (!b || b.status !== 'built' || p.changes.some((c) => c.id === id)) continue;
     p.changes.push({ id, set: { status: 'running' }, steps: [], stepNotes: {}, why: [`step branch${list.length === 1 ? '' : 'es'} ${list.map((x) => x.branch).join(', ')} not merged back: not built yet`] });
   }
   // running = a live process runs it (zero tokens: tmux, agent slots and build-log heartbeats on this host)
