@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10563,
- "updatedAt": "2026-11-29T03:02:59.535Z",
+ "rev": 10564,
+ "updatedAt": "2026-11-29T03:36:04.020Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -422500,14 +422500,14 @@
    "title": "Lander fallback: combine step branches and land through a fresh PR",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.",
-   "status": "split",
+   "status": "building",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "lander-fallback",
-   "branch": "",
-   "pr": "",
+   "pendingId": "",
+   "branch": "lander/lander-fallback",
+   "pr": "963",
    "createdAt": "2026-11-28T21:40:48.596Z",
-   "updatedAt": "2026-11-29T03:00:38.148Z",
+   "updatedAt": "2026-11-29T03:32:41.139Z",
    "builtAt": "",
    "notes": [
     {
@@ -422613,6 +422613,55 @@
     {
      "text": "Watchdog: step s3 retried at ready, attempt 3 on hulu0241.",
      "at": "2026-11-29T02:49:01.841Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-lander-fallback--s1--rhonda, shared account login)",
+     "at": "2026-11-29T03:02:50.684Z"
+    },
+    {
+     "text": "Headless run axf-lander-fallback--s1--rhonda: brief only · start 12.5K tokens ($0.06) · cost $0.24 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-29T03:07:00.775Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.24",
+     "at": "2026-11-29T03:07:36.470Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-lander-fallback--s3--lenny, shared account login)",
+     "at": "2026-11-29T03:14:25.555Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-lander-fallback--s4--lenny, shared account login)",
+     "at": "2026-11-29T03:18:12.204Z"
+    },
+    {
+     "text": "Headless run axf-lander-fallback--s3--lenny: brief only · start 12.5K tokens ($0.06) · cost $0.34 · 5 turns · 6 tools, MCP none",
+     "at": "2026-11-29T03:18:49.972Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.34",
+     "at": "2026-11-29T03:19:14.159Z"
+    },
+    {
+     "text": "Watchdog: step s5 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T03:22:40.932Z"
+    },
+    {
+     "text": "Headless run axf-lander-fallback--s4--lenny: brief only · start 12.5K tokens ($0.06) · cost $1.53 · 13 turns · 6 tools, MCP none",
+     "at": "2026-11-29T03:23:30.216Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $1.53",
+     "at": "2026-11-29T03:23:55.577Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-lander-fallback--s5--paulie, shared account login)",
+     "at": "2026-11-29T03:27:16.510Z"
+    },
+    {
+     "text": "Watchdog: step s6 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T03:32:41.139Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -422623,24 +422672,68 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "Reel Rhonda",
-    "brief": "# Lander fallback: combine step branches and land through a fresh PR: step s3\n\nBuild lander-fallback (Pipeline 2.0), step s3 of 8. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-fallback--s3 (already cut from main) · branch claude/lander-fallback--s3.\n\n## Your step\nCreate the fresh-PR landing module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-pr.js). Export async landViaFreshPr({buildId, branch, worktree, title}) which: pushes land/<buildId> to origin (force-with-lease, since the branch is owned by the fallback); opens a new PR against main, reusing an open PR for that branch if one exists; asks the existing CI skip gate whether CI may be skipped (import the gate, do not edit it); otherwise runs or waits for CI exactly once with no re-runs; merges the PR when CI passed or was skipped. Use the same GitHub helper (gh or API wrapper) the lander already uses. Return {ok, prNumber, prUrl, ci:'passed'|'skipped'|'failed', merged:boolean, error?} and never throw. Add unit tests in lander-fallback-pr.test.js with the GitHub and CI helpers stubbed (CI skipped, CI passed, CI failed so no merge, push rejected, existing PR reused). Touch only these two files. Commit.\n\nFiles: apps/console-web/server/builds/lander-fallback-pr.js, apps/console-web/server/builds/lander-fallback-pr.test.js. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "lander-fallback--s6",
+    "brief": "# Lander fallback: combine step branches and land through a fresh PR: step s6\n\nBuild lander-fallback (Pipeline 2.0), step s6 of 8. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-fallback--s6 (already cut from main) · branch claude/lander-fallback--s6.\n\n## Your step\nWire the fallback into the existing lander and the orchestrator's landing tick. Find them under apps/console-web/server/builds/ (the lander file and the orchestrator loop that moves finished builds to landing) and edit only those existing files. Track the regular path's failed landing tries per build (persist a counter such as landTries on the build record if one does not already exist). After each failed regular try, and on each tick for builds that are finished but not in landing, call shouldFallback({build, failedTries, landerPr, lastError, now}) from ./lander-fallback; when it returns fallback:true, call runLanderFallback({build, reason}) and do not retry the regular path at the same time. ./lander-fallback is built in a parallel step and is not on main yet: require it lazily inside the call site, with the contract shouldFallback(...) -> {fallback, reason} and async runLanderFallback({build, reason}) -> {ok, landed, attempt}. The regular path must stay first and unchanged while it succeeds, and a thrown fallback must never crash the tick (catch and log). Leave the autofixer's own fallback in place. Extend the lander's existing test file with cases, stubbing ./lander-fallback: no fallback while the regular path succeeds, fallback fires after N failures, stuck-finished build is picked up by the tick, fallback error is swallowed. Commit.\n\nFiles: apps/console-web/server/builds/lander.js, apps/console-web/server/builds/orchestrator.js, apps/console-web/server/builds/lander.test.js. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
    },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": null,
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-29T03:22:02.682Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "mossesx-max-",
+     "session": "axf-lander-fallback--s4--lenny",
+     "phase": ""
+    }
+   },
+   "emergency": {
+    "at": "2026-11-29T01:50:16.788Z",
+    "by": "claude (Brett allowed the emergency lane, Nov 28)"
+   },
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx197izl1oo7ug",
+     "uid": "st-mx0xrz7e1lz1nd",
      "title": "",
      "text": "Create the combine module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-combine.js; find the lander first and put it in the same folder). Export async combineStepBranches({buildId, repoDir, stepBranches, onConflict}) which: fetches origin, cuts land/<buildId> from current origin/main in a fresh temporary worktree (deleting any stale local land/<buildId> first), then merges every step branch claude/<buildId>--sN in step order with --no-ff. If stepBranches is not passed, list them from origin by the claude/<buildId>--s* pattern. On a merge conflict call onConflict({buildId, worktree, branch, stepBranch, files}) and expect {resolved:boolean, sessionId?}; if it is not resolved, abort the merge and stop. Return {ok, branch, worktree, merged:[...], conflicts:[{stepBranch, files, resolved, sessionId}], error?}. No pushing and no PR work here. Read the pipeline autofixer's existing landing fallback for reference, but do not edit it or the lander. Add unit tests in lander-fallback-combine.test.js beside it using throwaway git repos (clean merge, conflict resolved by stub, conflict unresolved). Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "15 min",
-     "files": [],
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-combine.js",
+      "apps/console-web/server/builds/lander-fallback-combine.test.js"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -422648,12 +422741,27 @@
      "done": true,
      "doneAt": "2026-11-29T02:21:04.954Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "merge-clash",
+      "why": "Merge clashes: it says \"merge conflict\"",
+      "lane": "orchestrator",
+      "at": "2026-11-28T21:42:39.860Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 20,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T02:27:22.405Z",
+     "statusAt": "2026-11-29T02:21:04.954Z",
+     "statusBy": "headless",
+     "attempt": 4,
      "statusLog": [
       {
        "status": "pending",
@@ -422661,21 +422769,119 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:55:50.067Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:56:12.694Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:01:47.291Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:02:42.840Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: refused: lander-fallback--s1 already has a live session: lock launching (heartbeat 2026-11-29T02:02:28.378Z)"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:05:02.161Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:10:58.181Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:11:26.513Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s3--lenny, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:11:58.231Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:12:10.992Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "launch on mossesx-max-: refused: lander-fallback--s1 already has a live session: lock launching (heartbeat 2026-11-29T02:12:06.615Z)"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:13:01.714Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "retry forward at sending, attempt 4"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:14:45.429Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:15:13.518Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "axf-lander-fallback--s1--lenny on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T02:21:04.954Z",
+       "by": "headless",
+       "attempt": 4,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/lander-fallback--s1",
+     "branch": "claude/lander-fallback--s1",
+     "tmux": "axf-lander-fallback--s1--lenny"
     },
     {
      "id": "s2",
-     "uid": "st-mx197izl1p1g4g",
+     "uid": "st-mx0xrz7e1mxueh",
      "title": "",
      "text": "Create the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "12 min",
-     "files": [],
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-conflict.js",
+      "apps/console-web/server/builds/lander-fallback-conflict.test.js"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -422683,10 +422889,27 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "second-try",
+      "why": "Second try: 1 failed try (limit 1)",
+      "lane": "emergency",
+      "at": "2026-11-29T02:24:47.786Z",
+      "from": "Opus",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 12,
+       "dependents": 0,
+       "priorFailures": 1
+      }
+     },
+     "rev": 24,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
+     "updatedAt": "2026-11-29T03:07:23.727Z",
+     "statusAt": "2026-11-29T03:07:23.569Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -422696,34 +422919,183 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:56:29.776Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:56:45.867Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:16:38.758Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:17:12.086Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s2--rhonda, axf-fix-red"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:18:01.219Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:19:26.136Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:19:50.819Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s2--rhonda, axf-fix-red"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:21:02.048Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at sending, attempt 3"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:21:51.252Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:22:25.736Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-lander-fallback--s2--sully on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:23:51.036Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session exit 3"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:24:50.030Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:25:19.547Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (9/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s2--rhonda, axf-fix-red"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:26:02.136Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "retry forward at building, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:29:38.181Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:30:52.502Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s2--rhonda, axf-fix-red"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T03:00:38.148Z",
+       "by": "claude",
+       "attempt": 1,
+       "why": "never started: build limit full; retry",
+       "reset": true
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T03:07:23.569Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "pending"
+     "status": "sending",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/lander-fallback--s2",
+     "branch": "claude/lander-fallback--s2"
     },
     {
      "id": "s3",
-     "uid": "st-mx197izl1qbkxk",
+     "uid": "st-mx0xrz7e1nuq59",
      "title": "",
      "text": "Create the fresh-PR landing module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-pr.js). Export async landViaFreshPr({buildId, branch, worktree, title}) which: pushes land/<buildId> to origin (force-with-lease, since the branch is owned by the fallback); opens a new PR against main, reusing an open PR for that branch if one exists; asks the existing CI skip gate whether CI may be skipped (import the gate, do not edit it); otherwise runs or waits for CI exactly once with no re-runs; merges the PR when CI passed or was skipped. Use the same GitHub helper (gh or API wrapper) the lander already uses. Return {ok, prNumber, prUrl, ci:'passed'|'skipped'|'failed', merged:boolean, error?} and never throw. Add unit tests in lander-fallback-pr.test.js with the GitHub and CI helpers stubbed (CI skipped, CI passed, CI failed so no merge, push rejected, existing PR reused). Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "15 min",
-     "files": [],
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-pr.js",
+      "apps/console-web/server/builds/lander-fallback-pr.test.js"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T03:20:10.124Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"ci failed\"",
+      "lane": "emergency",
+      "at": "2026-11-29T02:00:38.787Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "dependents": 0,
+       "priorFailures": 0
+      }
+     },
+     "rev": 18,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T03:20:10.274Z",
+     "statusAt": "2026-11-29T03:20:10.124Z",
+     "statusBy": "headless",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -422731,34 +423103,144 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:56:59.710Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:57:12.789Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:22:04.540Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:22:34.005Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s2--rhonda, axf-fix-red"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:24:01.800Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:36:42.809Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:38:08.791Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-lander-fallback--s3--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:48:02.078Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "tmux session axf-lander-fallback--s3--rhonda is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:49:01.841Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at building, attempt 3"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T03:11:53.065Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T03:14:00.015Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-lander-fallback--s3--lenny on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T03:20:10.124Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/lander-fallback--s3",
+     "branch": "claude/lander-fallback--s3",
+     "tmux": "axf-lander-fallback--s3--lenny",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s4",
-     "uid": "st-mx197izl1rc3zo",
+     "uid": "st-mx0xrz7e1oqnft",
      "title": "",
      "text": "Create the attempt log module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-log.js). Export recordAttempt(buildId, attempt) and listAttempts(buildId). An attempt is {n, at (ISO time), reason:'empty-lander-pr'|'main-gate-refused'|'stuck-finished', stage:'combine'|'conflict'|'push'|'pr'|'ci'|'merge'|'landed', ok:boolean, branch, prNumber?, prUrl?, ci?, conflicts?, error?}. Persist attempts on the build's record in the one store, under the field landerFallback: {attempts:[...], lastAt, landed:boolean}, through the store's existing build-update API (no schema change, no new table). Cap the list at the latest 50 and also write one line per attempt to the pipeline log. Add unit tests in lander-fallback-log.test.js against a temp or stubbed store (append, numbering, cap, unknown build). Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "10 min",
-     "files": [],
+     "files": [
+      "apps/console-web/server/builds/lander-fallback-log.js",
+      "apps/console-web/server/builds/lander-fallback-log.test.js"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T03:26:20.832Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"schema\"",
+      "lane": "emergency",
+      "at": "2026-11-29T02:00:38.787Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 10,
+       "dependents": 0,
+       "priorFailures": 0
+      }
+     },
+     "rev": 12,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T03:26:20.924Z",
+     "statusAt": "2026-11-29T03:26:20.832Z",
+     "statusBy": "headless",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -422766,21 +423248,70 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:57:24.639Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:57:36.779Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T03:15:19.959Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T03:17:41.923Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-lander-fallback--s4--lenny on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T03:25:32.622Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "session exit 1"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T03:26:20.832Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly with its commit pushed (the exit arrived after the step was failed)"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/lander-fallback--s4",
+     "branch": "claude/lander-fallback--s4",
+     "tmux": "axf-lander-fallback--s4--lenny"
     },
     {
      "id": "s5",
-     "uid": "st-mx197izl1skt59",
+     "uid": "st-mx0xrz7e1p0501",
      "title": "",
      "text": "Create the fallback orchestration module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback.js). Sibling modules are built in parallel and are not on main yet, so code against these contracts with lazy requires and an injectable deps parameter for tests: ./lander-fallback-combine exports combineStepBranches({buildId, repoDir, stepBranches, onConflict}) -> {ok, branch, worktree, merged, conflicts, error}; ./lander-fallback-conflict exports resolveConflict({buildId, worktree, branch, stepBranch, files}) -> {resolved, sessionId, error}; ./lander-fallback-pr exports landViaFreshPr({buildId, branch, worktree, title}) -> {ok, prNumber, prUrl, ci, merged, error}; ./lander-fallback-log exports recordAttempt(buildId, attempt) and listAttempts(buildId). Export (1) shouldFallback({build, failedTries, landerPr, lastError, now}) -> {fallback:boolean, reason}. It is true only when all steps are done and the regular path has failed at least LANDER_FALLBACK_AFTER tries (default 3, constant plus env override), with reason 'empty-lander-pr' (lander PR holds only the empty 'started' commit), 'main-gate-refused' (main gate refused a direct push), or 'stuck-finished' (build finished and not moved to landing for over 15 minutes). (2) async runLanderFallback({build, reason, deps}) which runs combine (with resolveConflict as onConflict), then landViaFreshPr, then on success marks the build landed through the lander's or store's existing mark-landed function so it frees the active place. It records an attempt for every stage outcome, guards with a per-build in-progress lock, caps fallback attempts at 3 per build, and returns {ok, landed, attempt}. Do not edit the existing lander file. Add unit tests in lander-fallback.test.js with all deps stubbed (each reason, not before N tries, success marks landed, combine failure, CI failure, lock, cap). Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "15 min",
-     "files": [],
+     "files": [
+      "apps/console-web/server/builds/lander-fallback.js",
+      "apps/console-web/server/builds/lander-fallback.test.js"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -422788,12 +423319,28 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"ci failure\"",
+      "lane": "emergency",
+      "at": "2026-11-29T02:00:38.787Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 1,
+       "minutes": 15,
+       "dependents": 0,
+       "priorFailures": 0
+      }
+     },
+     "rev": 13,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
+     "updatedAt": "2026-11-29T03:26:44.542Z",
+     "statusAt": "2026-11-29T03:26:44.312Z",
      "statusBy": "orchestrator",
-     "attempt": 1,
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -422801,21 +423348,78 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:57:48.714Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:58:04.304Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T03:16:19.146Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T03:18:33.550Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s1--rhonda, axf-lander-"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T03:22:40.932Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T03:24:37.403Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T03:26:44.312Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-lander-fallback--s5--paulie on mossesx-max-"
       }
      ],
-     "status": "pending"
+     "status": "building",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/lander-fallback--s5",
+     "branch": "claude/lander-fallback--s5",
+     "tmux": "axf-lander-fallback--s5--paulie"
     },
     {
      "id": "s6",
-     "uid": "st-mx197izl1toywr",
+     "uid": "st-mx0xrz7e1qj9g9",
      "title": "",
      "text": "Wire the fallback into the existing lander and the orchestrator's landing tick. Find them under apps/console-web/server/builds/ (the lander file and the orchestrator loop that moves finished builds to landing) and edit only those existing files. Track the regular path's failed landing tries per build (persist a counter such as landTries on the build record if one does not already exist). After each failed regular try, and on each tick for builds that are finished but not in landing, call shouldFallback({build, failedTries, landerPr, lastError, now}) from ./lander-fallback; when it returns fallback:true, call runLanderFallback({build, reason}) and do not retry the regular path at the same time. ./lander-fallback is built in a parallel step and is not on main yet: require it lazily inside the call site, with the contract shouldFallback(...) -> {fallback, reason} and async runLanderFallback({build, reason}) -> {ok, landed, attempt}. The regular path must stay first and unchanged while it succeeds, and a thrown fallback must never crash the tick (catch and log). Leave the autofixer's own fallback in place. Extend the lander's existing test file with cases, stubbing ./lander-fallback: no fallback while the regular path succeeds, fallback fires after N failures, stuck-finished build is picked up by the tick, fallback error is swallowed. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "15 min",
-     "files": [],
+     "files": [
+      "apps/console-web/server/builds/lander.js",
+      "apps/console-web/server/builds/orchestrator.js",
+      "apps/console-web/server/builds/lander.test.js"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -422823,12 +423427,28 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"contract\"",
+      "lane": "emergency",
+      "at": "2026-11-29T02:00:38.787Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 3,
+       "areas": 1,
+       "minutes": 15,
+       "dependents": 28,
+       "priorFailures": 0
+      }
+     },
+     "rev": 11,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T03:32:58.923Z",
+     "statusAt": "2026-11-29T03:32:41.139Z",
+     "statusBy": "watchdog",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -422836,21 +423456,62 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:58:26.011Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:58:43.536Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T03:28:11.049Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T03:29:06.774Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: refused: lander-fallback--s6 already has a live session: lock launching (heartbeat 2026-11-29T03:28:39.295Z)"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T03:32:41.139Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
       }
      ],
-     "status": "pending"
+     "status": "ready",
+     "account": "hulu0241",
+     "worktree": "/root/axf-builds/lander-fallback--s6",
+     "branch": "claude/lander-fallback--s6"
     },
     {
      "id": "s7",
-     "uid": "st-mx197izl1uxajk",
+     "uid": "st-mx0xrz7e1rlbvp",
      "title": "",
      "text": "Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, prNumber, prUrl, ci, conflicts, error}], lastAt, landed}. List each attempt with time, reason in plain words (lander PR was empty / main gate refused the push / finished but never moved to landing), stage reached, ok or failed, PR link, CI passed/skipped/failed, conflict count and error text. Show a small 'landed by fallback' or 'fallback failed' badge on the build row. Hide the section when there are no attempts. If the builds API route whitelists build fields, add landerFallback to that route's payload (the builds route under apps/console-web/server/routes/; this step is the only one touching it). Do not touch apps/console-web/server/builds/. Add or extend the plugin's UI test for the section (no attempts, failed attempt, landed attempt). Commit.",
      "model": "Opus",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "13 min",
-     "files": [],
+     "files": [
+      "apps/console-web/plugins/builds/",
+      "apps/console-web/server/routes/builds.js"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -422858,10 +423519,26 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Opus",
+      "rule": "designer",
+      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
+      "lane": "emergency",
+      "at": "2026-11-29T02:00:38.787Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 2,
+       "minutes": 13,
+       "dependents": 6,
+       "priorFailures": 0
+      }
+     },
+     "rev": 8,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
+     "updatedAt": "2026-11-29T02:01:59.589Z",
+     "statusAt": "2026-11-29T01:59:08.702Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -422871,21 +423548,40 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:58:53.252Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:59:08.702Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
       }
      ],
-     "status": "pending"
+     "status": "ready",
+     "worktree": "/root/axf-builds/lander-fallback--s7",
+     "branch": "claude/lander-fallback--s7"
     },
     {
      "id": "s8",
-     "uid": "st-mx197izl1vy5hz",
+     "uid": "st-mx0xrz7e1snjn1",
      "title": "",
      "text": "Tests and report. Add one end-to-end test as a new file apps/console-web/server/builds/lander-fallback.e2e.test.js that drives the whole fallback through the injected deps contract of ./lander-fallback: shouldFallback and runLanderFallback({build, reason, deps}), with deps combineStepBranches, resolveConflict, landViaFreshPr, recordAttempt, listAttempts and mark-landed. Use throwaway git repos with a bare 'origin' and two or three claude/<build>--sN branches, and a stubbed GitHub/CI layer. Cover: regular path fails 3 times then fallback lands and the build is marked landed and frees the active place; a conflict resolved by a stubbed fix session; CI failure leaves the build unlanded with a logged attempt; CI skipped when the skip gate allows. The sibling modules land in the same PR, so require them lazily and skip the suite with a clear message if a module is missing in this worktree. Run the existing builds test suite and record the real results. Write the report _claude/builds/reports/lander-fallback.md: what the fallback does, when it triggers (the three reasons, after N tries), module map and contracts, how attempts are logged and shown, the settings (LANDER_FALLBACK_AFTER, attempt cap), test results as actually run, and anything skipped or left open. Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "15 min",
-     "files": [],
+     "files": [
+      "apps/console-web/server/builds/lander-fallback.e2e.test.js",
+      "_claude/builds/reports/lander-fallback.md"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -422893,10 +423589,26 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "ci-fix",
+      "why": "CI failures: it says \"ci failure\"",
+      "lane": "emergency",
+      "at": "2026-11-29T02:00:38.787Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 2,
+       "minutes": 15,
+       "dependents": 0,
+       "priorFailures": 0
+      }
+     },
+     "rev": 8,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:42:39.860Z",
+     "updatedAt": "2026-11-29T02:01:59.589Z",
+     "statusAt": "2026-11-29T01:59:37.602Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -422906,50 +423618,47 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:59:20.711Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:59:37.602Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
       }
      ],
-     "status": "pending"
+     "status": "ready",
+     "worktree": "/root/axf-builds/lander-fallback--s8",
+     "branch": "claude/lander-fallback--s8"
     }
    ],
    "profiles": [
     "all"
    ],
    "order": {
-    "all": 1084
+    "all": 3
    },
    "kind": "build",
-   "planRef": "",
-   "rev": 9,
+   "planRef": "lander-fallback-combine-step-bra-smyu",
+   "rev": 126,
    "deleted": false,
    "deletedAt": "",
-   "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "plan-studio-2",
-    "planId": "lander-fallback-combine-step-bra-smyu",
-    "createdAt": "2026-11-28T21:40:48.596Z",
-    "builtAt": "",
-    "prefixSteps": true,
-    "stepAt": {
-     "st-mx197izl1oo7ug": "2026-11-28T21:42:39.866Z",
-     "st-mx197izl1p1g4g": "2026-11-28T21:42:39.866Z",
-     "st-mx197izl1qbkxk": "2026-11-28T21:42:39.866Z",
-     "st-mx197izl1rc3zo": "2026-11-28T21:42:39.866Z",
-     "st-mx197izl1skt59": "2026-11-28T21:42:39.866Z",
-     "st-mx197izl1toywr": "2026-11-28T21:42:39.866Z",
-     "st-mx197izl1uxajk": "2026-11-28T21:42:39.866Z",
-     "st-mx197izl1vy5hz": "2026-11-28T21:42:39.866Z"
-    }
-   },
+   "pending": null,
    "queue": null,
-   "defaultAt": "2026-11-29T03:02:39.578Z",
+   "defaultAt": "2026-11-28T21:42:44.559Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T21:42:59.808Z",
+   "statusAt": "2026-11-29T02:15:32.437Z",
    "statusBy": "orchestrator",
    "attempt": 1,
    "statusLog": [
@@ -422973,6 +423682,41 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "8 steps for 6 slots"
+    },
+    {
+     "status": "pulling-main",
+     "at": "2026-11-29T01:55:27.539Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "emergency build: skips the line"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-29T01:59:48.129Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-29T02:00:38.019Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-29T02:02:15.185Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "sending s1"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-29T02:15:32.437Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "s1 is in a slot"
     }
    ]
   },
@@ -422981,14 +423725,14 @@
    "title": "Fix red main: Android framework + console CI",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.",
-   "status": "split",
+   "status": "building",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "fix-red-main-ci",
-   "branch": "",
-   "pr": "",
+   "pendingId": "",
+   "branch": "claude/fix-red-main-ci--s2",
+   "pr": "962",
    "createdAt": "2026-11-28T21:50:43.762Z",
-   "updatedAt": "2026-11-29T02:51:53.003Z",
+   "updatedAt": "2026-11-29T03:12:14.672Z",
    "builtAt": "",
    "notes": [
     {
@@ -423050,6 +423794,14 @@
     {
      "text": "overrun s1: sized 25 min, running 50 min with its session log still active (flagged only: not failed, not stopped)",
      "at": "2026-11-29T02:51:53.003Z"
+    },
+    {
+     "text": "Headless run axf-fix-red-main-ci--s2--lenny: brief only · start 10.7K tokens ($0.04) · cost $1.44 · 21 turns · 6 tools, MCP none",
+     "at": "2026-11-29T03:09:39.617Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $1.44",
+     "at": "2026-11-29T03:09:57.931Z"
     }
    ],
    "approvals": [],
@@ -423066,10 +423818,51 @@
     "from": "brief",
     "addenda": []
    },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": null,
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-29T03:08:42.828Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "mossesx-max-",
+     "session": "axf-fix-red-main-ci--s2--lenny",
+     "phase": ""
+    }
+   },
+   "emergency": {
+    "at": "2026-11-29T01:50:16.788Z",
+    "by": "claude (Brett allowed the emergency lane, Nov 28)"
+   },
    "steps": [
     {
-     "id": "s1",
-     "uid": "st-mx197iz71mqhmj",
+     "id": "s2",
+     "uid": "st-mx0z1aat1l4s2z",
      "title": "",
      "text": "Run 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs. (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.",
      "model": "Fable",
@@ -423082,28 +423875,133 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T03:07:25.912Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"engine\"",
+      "lane": "emergency",
+      "at": "2026-11-29T01:54:26.156Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
+     "rev": 19,
      "createdAt": "2026-11-28T22:17:53.445Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T22:17:53.898Z",
-     "statusBy": "claude",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T03:12:14.753Z",
+     "statusAt": "2026-11-29T03:12:14.672Z",
+     "statusBy": "headless",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
        "at": "2026-11-28T22:17:53.898Z",
        "by": "claude",
        "attempt": 1
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:52:56.341Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:53:13.413Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T01:58:19.852Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T01:59:20.002Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-fix-red-main-ci--s2--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:34:01.570Z",
+       "by": "watchdog",
+       "attempt": 1,
+       "why": "tmux session axf-fix-red-main-ci--s2--rhonda is gone while the step was building"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:35:01.498Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at building, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:38:08.066Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:39:27.906Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s1--rhonda, axf-watchdo"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:41:01.447Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at sending, attempt 3"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:45:26.923Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:46:55.667Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-fix-red-main-ci--s2--lenny on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T03:12:14.672Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/fix-red-main-ci--s2",
+     "branch": "claude/fix-red-main-ci--s2",
+     "tmux": "axf-fix-red-main-ci--s2--lenny",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
-     "id": "s2",
-     "uid": "st-mx197iz71nrzuv",
+     "id": "s1",
+     "uid": "st-mx0yb4661l6xci",
      "title": "",
      "text": "Run 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs (one-store landed via fallback without CI). (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.",
      "model": "Fable",
@@ -423119,10 +424017,24 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"engine\"",
+      "lane": "emergency",
+      "at": "2026-11-29T01:54:26.156Z",
+      "suggested": "Fable",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
+     "rev": 9,
      "createdAt": "2026-11-28T21:52:02.264Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T21:57:32.761Z",
+     "updatedAt": "2026-11-29T02:01:30.978Z",
+     "statusAt": "2026-11-29T02:01:30.725Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -423132,44 +424044,63 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:53:27.762Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:53:41.049Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T01:59:46.004Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:01:30.725Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-fix-red-main-ci--s1--rhonda on mossesx-max-"
       }
      ],
-     "status": "pending"
+     "status": "building",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/fix-red-main-ci--s1",
+     "branch": "claude/fix-red-main-ci--s1",
+     "tmux": "axf-fix-red-main-ci--s1--rhonda"
     }
    ],
    "profiles": [
     "all"
    ],
    "order": {
-    "all": 1083
+    "all": 2
    },
    "kind": "build",
-   "planRef": "",
-   "rev": 8,
+   "planRef": "fix-red-main-android-framework-c-xxmz",
+   "rev": 54,
    "deleted": false,
    "deletedAt": "",
-   "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "plan-studio-2",
-    "planId": "fix-red-main-android-framework-c-xxmz",
-    "createdAt": "2026-11-28T21:50:43.762Z",
-    "builtAt": "",
-    "prefixSteps": true,
-    "stepAt": {
-     "st-mx197iz71mqhmj": "2026-11-28T22:17:53.445Z",
-     "st-mx197iz71nrzuv": "2026-11-28T21:52:02.264Z"
-    }
-   },
+   "pending": null,
    "queue": null,
-   "defaultAt": "2026-11-29T03:02:39.578Z",
+   "defaultAt": "2026-11-28T21:52:02.264Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T21:57:40.307Z",
+   "statusAt": "2026-11-29T01:59:57.011Z",
    "statusBy": "orchestrator",
    "attempt": 1,
    "statusLog": [
@@ -423193,6 +424124,41 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "1 step for 6 slots"
+    },
+    {
+     "status": "pulling-main",
+     "at": "2026-11-29T01:52:26.402Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "emergency build: skips the line"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-29T01:54:10.738Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-29T01:54:30.606Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-29T01:58:36.849Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "sending s2"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-29T01:59:57.011Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "s2 is in a slot"
     }
    ]
   },
@@ -423201,14 +424167,15 @@
    "title": "Fix: dispatcher tick must ingest spooled step exits",
    "category": "",
    "detail": "Follow-up to PR 956 (lock-jam fix). Its s5 report: the cron's tick (orchestrator.mjs tick -> pipeline.mjs tick()) never calls ingestExitSpool, which s1 put only in the pipeline.mjs tick command, so /run/axf-pipeline-exits/*.json is not ingested by the cron. Spooled steps are still completed by the session-end sweep, but spool files pile up. Fix: call ingestExitSpool() at the start of tick() (or in orchestrator.mjs tick), then drop the todo in step-exit-lock.test.mjs. One small step.",
-   "status": "split",
+   "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "fix-tick-ingest-exit-spool",
-   "branch": "",
-   "pr": "",
+   "pendingId": "",
+   "branch": "claude/fix-tick-ingest-exit-spool--s1",
+   "pr": "961",
+   "mergedAt": "2026-11-29T03:34:52Z",
    "createdAt": "2026-11-28T22:56:11.926Z",
-   "updatedAt": "2026-11-29T02:59:52.044Z",
+   "updatedAt": "2026-11-29T03:35:05.152Z",
    "builtAt": "",
    "notes": [
     {
@@ -423282,6 +424249,22 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $2.08",
      "at": "2026-11-29T02:59:52.044Z"
+    },
+    {
+     "text": "PR #961 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-29T03:04:10.761Z"
+    },
+    {
+     "text": "Lander: PR 1 of 1 (s1)",
+     "at": "2026-11-29T03:05:34.669Z"
+    },
+    {
+     "text": "Lander: failed in running-ci, attempt 1: CI is red on 6e122d4da (Build engine sweep (Node), Web Dev Console (React/TS) + Python API)",
+     "at": "2026-11-29T03:22:55.982Z"
+    },
+    {
+     "text": "Lander: attempt 1: re-running the failed CI jobs on 6e122d4da (flaky check)",
+     "at": "2026-11-29T03:30:12.726Z"
     }
    ],
    "approvals": [],
@@ -423298,18 +424281,117 @@
     "from": "",
     "addenda": []
    },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": null,
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-29T02:58:32.168Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "mossesx-max-",
+     "session": "axf-fix-tick-ingest-exit-spool--s1--gina",
+     "phase": ""
+    }
+   },
+   "failure": {
+    "kind": "ci-red",
+    "status": "running-ci",
+    "why": "CI is red on 6e122d4da (Build engine sweep (Node), Web Dev Console (React/TS) + Python API)",
+    "head": "6e122d4da4ea365a41111c81c6f86f393c41e84a",
+    "pr": 961,
+    "at": "2026-11-29T03:20:39.156Z",
+    "attempt": 1,
+    "retry": "rerun",
+    "notBefore": "2026-11-29T03:20:39.156Z",
+    "failing": [
+     "Build engine sweep (Node)",
+     "Web Dev Console (React/TS) + Python API"
+    ],
+    "jobIds": [
+     141210873221,
+     141210873161
+    ],
+    "runIds": [
+     46218953030
+    ]
+   },
+   "landing": {
+    "attempt": 1,
+    "reruns": {
+     "head": "6e122d4da4ea365a41111c81c6f86f393c41e84a",
+     "n": 1
+    },
+    "ciKick": {
+     "head": "6e122d4da4ea365a41111c81c6f86f393c41e84a",
+     "at": "2026-11-29T03:03:18.893Z"
+    },
+    "state": "running-ci",
+    "mergeLine": {
+     "position": 2,
+     "waitingFor": {
+      "buildId": "watchdog-keep-landed",
+      "number": "B-3409",
+      "title": "Watchdog: a build whose work is on main stays landed"
+     }
+    }
+   },
+   "emergency": {
+    "at": "2026-11-29T01:50:16.788Z",
+    "by": "claude (Brett allowed the emergency lane, Nov 28)"
+   },
+   "landed": {
+    "pr": 961,
+    "sha": "73c3dc4d7214ba52fd02196939a7e0045b3a714a",
+    "mergedAt": "2026-11-29T03:34:52Z",
+    "ci": "failure",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx197iyt1lxkbr",
+     "uid": "st-mx10kon51lqdmd",
      "title": "",
      "text": "Make the dispatcher cron tick ingest spooled step exits, then cover it with tests and write the report. In the build orchestrator scripts (find pipeline.mjs and orchestrator.mjs, likely under _claude/builds/ or scripts/), call ingestExitSpool() at the start of the exported tick() function in pipeline.mjs so both the cron path (orchestrator.mjs tick -> pipeline.mjs tick()) and the pipeline.mjs tick CLI command ingest /run/axf-pipeline-exits/*.json; remove the now-duplicate call from the pipeline.mjs tick command handler if it would double-ingest, and make sure ingestion is idempotent, runs before lock/state evaluation, and that a failure in ingestion (missing dir, malformed file) is caught and logged without aborting the tick. Only touch orchestrator.mjs if tick() cannot be the single call site. Then in step-exit-lock.test.mjs remove the todo left by PR 956 s5 and replace it with a real test: a spooled exit file is ingested and removed by tick() as invoked via the orchestrator/cron path, the step is marked complete, and a second tick is a no-op. Run the step-exit-lock tests and the related pipeline tests, fix any failures, and write _claude/builds/reports/fix-tick-ingest-exit-spool.md describing the change, the call site chosen, test results with actual output, and anything left open. Commit all of it.",
      "model": "Fable",
      "why": "",
-     "phase": "",
+     "phase": "1",
      "group": "",
      "estimate": "12 min",
-     "files": [],
+     "files": [
+      "pipeline.mjs",
+      "orchestrator.mjs",
+      "step-exit-lock.test.mjs",
+      "_claude/builds/reports/fix-tick-ingest-exit-spool.md"
+     ],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423317,12 +424399,28 @@
      "done": true,
      "doneAt": "2026-11-29T02:57:56.178Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "blast-radius",
+      "why": "Blast radius: 91 files depend on what it touches (limit 10)",
+      "lane": "emergency",
+      "at": "2026-11-29T01:52:56.811Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 4,
+       "areas": 4,
+       "minutes": 12,
+       "dependents": 91,
+       "priorFailures": 0
+      }
+     },
+     "rev": 28,
      "createdAt": "2026-11-28T23:00:58.433Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z",
-     "statusAt": "2026-11-28T23:00:58.429Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T03:06:31.888Z",
+     "statusAt": "2026-11-29T03:06:31.800Z",
+     "statusBy": "lander",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -423330,44 +424428,212 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T01:52:24.290Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:52:34.497Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T01:53:30.439Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T01:54:58.452Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s1--sully, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T01:56:02.455Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T01:56:56.969Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T01:57:50.010Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s2--earl, axf-autonomous-fixer-watch-page-live-console"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:01:07.997Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:02:45.085Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s2--earl, axf-autonomous-fixer-watch-page-live-console"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:05:02.161Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "retry forward at sending, attempt 4"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:09:59.456Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:10:37.100Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s3--lenny, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:11:19.136Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:11:41.658Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s3--lenny, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:25:37.345Z",
+       "by": "claude",
+       "attempt": 1,
+       "why": "gave up at sending while all slots were busy; retry",
+       "reset": true
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:27:53.410Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:28:34.185Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s2--rhonda, axf-fix-red"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:30:02.876Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:33:14.444Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:35:07.604Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s1--rhonda, axf-watchdo"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:36:02.546Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at sending, attempt 3"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:47:43.416Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:49:08.094Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-fix-tick-ingest-exit-spool--s1--gina on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T03:02:25.627Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session ended cleanly"
+      },
+      {
+       "status": "in-pr",
+       "at": "2026-11-29T03:06:31.800Z",
+       "by": "lander",
+       "attempt": 1
       }
      ],
-     "status": "pending"
+     "status": "in-pr",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/fix-tick-ingest-exit-spool--s1",
+     "branch": "claude/fix-tick-ingest-exit-spool--s1",
+     "tmux": "axf-fix-tick-ingest-exit-spool--s1--gina",
+     "prNumber": 961
     }
    ],
    "profiles": [
     "all"
    ],
    "order": {
-    "all": 1082
+    "all": 1
    },
    "kind": "build",
-   "planRef": "",
-   "rev": 5,
+   "planRef": "fix-dispatcher-tick-must-ingest--7xqa",
+   "rev": 78,
    "deleted": false,
    "deletedAt": "",
-   "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "plan-studio-2",
-    "planId": "fix-dispatcher-tick-must-ingest--7xqa",
-    "createdAt": "2026-11-28T22:56:11.926Z",
-    "builtAt": "",
-    "prefixSteps": true,
-    "stepAt": {
-     "st-mx197iyt1lxkbr": "2026-11-28T23:00:58.433Z"
-    }
-   },
+   "pending": null,
    "queue": null,
-   "defaultAt": "2026-11-29T03:02:39.578Z",
+   "defaultAt": "2026-11-28T23:01:05.650Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T23:01:05.535Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-29T03:35:29.716Z",
+   "statusBy": "claude",
    "attempt": 1,
    "statusLog": [
     {
@@ -423390,6 +424656,101 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "1 step for 6 slots"
+    },
+    {
+     "status": "pulling-main",
+     "at": "2026-11-29T01:51:41.444Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "emergency build: skips the line"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-29T01:52:47.594Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-29T01:53:06.870Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-29T01:53:42.779Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "sending s1"
+    },
+    {
+     "status": "failed",
+     "at": "2026-11-29T02:15:02.731Z",
+     "by": "watchdog",
+     "attempt": 1,
+     "why": "sending did not move after 2 re-run(s) of the transition (6 min past its budget)"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-29T02:16:01.411Z",
+     "by": "watchdog",
+     "attempt": 2,
+     "why": "retry forward at sending, attempt 2"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-29T02:25:45.873Z",
+     "by": "claude",
+     "attempt": 2,
+     "why": "retry"
+    },
+    {
+     "status": "build-complete",
+     "at": "2026-11-29T03:03:01.775Z",
+     "by": "headless",
+     "attempt": 2,
+     "why": "every step completed"
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-29T03:05:34.669Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: PR 1 of 1 (s1)"
+    },
+    {
+     "status": "pr-pulling-main",
+     "at": "2026-11-29T03:06:49.782Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "running-ci",
+     "at": "2026-11-29T03:07:35.440Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "failed",
+     "at": "2026-11-29T03:22:55.982Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: failed in running-ci, attempt 1: CI is red on 6e122d4da (Build engine sweep (Node), Web Dev Console (React/TS) + Python API)"
+    },
+    {
+     "status": "running-ci",
+     "at": "2026-11-29T03:30:12.726Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: attempt 1: re-running the failed CI jobs on 6e122d4da (flaky check)"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T03:35:29.716Z",
+     "by": "claude",
+     "attempt": 1
     }
    ]
   },
@@ -423398,14 +424759,14 @@
    "title": "Watchdog: a build whose work is on main stays landed",
    "category": "",
    "detail": "Brett, Nov 28 6:15 PM (voice): landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.",
-   "status": "split",
+   "status": "build-complete",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
-   "branch": "",
-   "pr": "",
+   "branch": "lander/watchdog-keep-landed",
+   "pr": "964",
    "createdAt": "2026-11-28T23:38:14.873Z",
-   "updatedAt": "2026-11-28T23:43:12.545Z",
+   "updatedAt": "2026-11-29T03:33:31.786Z",
    "builtAt": "",
    "notes": [
     {
@@ -423414,17 +424775,173 @@
     },
     {
      "text": "Split by Fable into 3 steps (42 min). The triage gate assigns the models.",
-     "at": "2026-11-28T23:43:01.965Z",
-     "by": "orchestrator"
+     "at": "2026-11-28T23:43:01.965Z"
     },
     {
      "text": "Clash: 3 steps of 3 touch files that B-3402 (CI skip gate: when a build may land without CI), B-3397 (One store: plans and builds in one table, build store profiles, fresh store) have not landed yet (deploy/lander/ci-skip.mjs, deploy/lander/run.mjs, deploy/lander, framework/cli/builds-store.mjs, +2 more). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Defer all 3 steps (defer).",
-     "at": "2026-11-28T23:43:01.965Z",
+     "at": "2026-11-28T23:43:01.965Z"
+    },
+    {
+     "text": "Draft PR #964 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/964.",
+     "at": "2026-11-29T02:03:00.408Z"
+    },
+    {
+     "text": "Watchdog: build stuck at split (128 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-29T02:01:33.285Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/spec/check-watchdog-keep-landed.mjs); s2 Fable (Contracts: it touches framework/cli/builds-store.mjs); s3 Fable (Contracts: it touches framework/spec/check-keep-landed-e2e.mjs).",
+     "at": "2026-11-29T02:06:21.054Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/spec/check-watchdog-keep-landed.mjs); s2 Fable (Contracts: it touches framework/cli/builds-store.mjs); s3 Fable (Contracts: it touches framework/spec/check-keep-landed-e2e.mjs).",
+     "at": "2026-11-29T02:06:32.080Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/spec/check-watchdog-keep-landed.mjs); s2 Fable (Contracts: it touches framework/cli/builds-store.mjs); s3 Fable (Contracts: it touches framework/spec/check-keep-landed-e2e.mjs).",
+     "at": "2026-11-29T02:06:48.130Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/spec/check-watchdog-keep-landed.mjs); s2 Fable (Contracts: it touches framework/cli/builds-store.mjs); s3 Fable (Contracts: it touches framework/spec/check-keep-landed-e2e.mjs).",
+     "at": "2026-11-29T02:07:06.695Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it touches framework/spec/check-watchdog-keep-landed.mjs); s2 Fable (Contracts: it touches framework/cli/builds-store.mjs); s3 Fable (Contracts: it touches framework/spec/check-keep-landed-e2e.mjs).",
+     "at": "2026-11-29T02:07:18.415Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at pending (112 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-29T02:05:02.161Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-29T02:11:01.300Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-29T02:15:02.731Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T02:15:02.731Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-watchdog-keep-landed--s1--gina, shared account login)",
+     "at": "2026-11-29T02:16:51.678Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-29T02:22:02.117Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 4 on hulu0241.",
+     "at": "2026-11-29T02:24:01.800Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-watchdog-keep-landed--s2--rhonda, shared account login)",
+     "at": "2026-11-29T02:26:41.665Z"
+    },
+    {
+     "text": "Headless run axf-watchdog-keep-landed--s1--gina: brief only · start 11.2K tokens ($0.05) · cost $4.40 · 31 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:27:28.294Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $4.40",
+     "at": "2026-11-29T02:27:35.468Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-watchdog-keep-landed--s3--sully, shared account login)",
+     "at": "2026-11-29T02:33:54.976Z"
+    },
+    {
+     "text": "Headless run axf-watchdog-keep-landed--s3--sully: brief only · start 11.1K tokens ($0.05) · cost $3.95 · 31 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:43:56.103Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $3.95",
+     "at": "2026-11-29T02:44:20.657Z"
+    },
+    {
+     "text": "Headless run axf-watchdog-keep-landed--s2--rhonda: brief only · start 11.3K tokens ($0.05) · cost $8.90 · 72 turns · 6 tools, MCP none",
+     "at": "2026-11-29T03:05:10.057Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $8.90",
+     "at": "2026-11-29T03:05:31.351Z"
+    },
+    {
+     "text": "Watchdog: step s2 failed at building, attempt 4: tmux session axf-watchdog-keep-landed--s2--rhonda is gone while the step was building.",
+     "at": "2026-11-29T03:07:39.274Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "PR #964 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-29T03:09:38.941Z",
      "by": "orchestrator"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "origin": {
+    "said": "landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.",
+    "at": "",
+    "source": "voice",
+    "session": "",
+    "link": "",
+    "by": "watchdog-keep-landed--s3",
+    "brief": "# Watchdog: a build whose work is on main stays landed: step s3\n\nBuild watchdog-keep-landed (Pipeline 2.0), step s3 of 3. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/watchdog-keep-landed--s3 (already cut from main) · branch claude/watchdog-keep-landed--s3.\n\n## Your step\nTests and report: write a test for the two halves working together from the build's description alone, without editing the files the other steps own: a new script framework/spec/check-keep-landed-e2e.mjs that builds a temporary git repo and a temporary builds store (a build with two step branches merged into main, status building), and asserts the contract: a watchdog pass marks it landed with the merging PR, and a following stale step-exit write, builds-live sync and reconciler pass leave it landed. Import the other steps' modules dynamically and skip with a clear message when they are not present in this worktree, so the script passes alone and exercises everything once the branches are joined in the PR. Write the report _claude/builds/reports/watchdog-keep-landed.md: what Brett said (verbatim), the watchdog rule and when it marks a build landed, which writer was suspected of flipping landed back to building and how the guard stops it, the checks added and how to run them, known gaps. Commit.\n\nFiles: framework/spec/check-keep-landed-e2e.mjs, _claude/builds/reports/watchdog-keep-landed.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 6:15 PM (voice): landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": false,
+    "from": "brief",
+    "addenda": []
+   },
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": null,
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-29T03:03:44.570Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "mossesx-max-",
+     "session": "axf-watchdog-keep-landed--s2--rhonda",
+     "phase": ""
+    }
+   },
+   "landing": {
+    "state": "waiting-to-merge",
+    "mergeLine": {
+     "position": 1,
+     "waitingFor": ""
+    }
+   },
+   "emergency": {
+    "at": "2026-11-29T01:50:16.788Z",
+    "by": "claude (Brett allowed the emergency lane, Nov 28)"
+   },
    "steps": [
     {
      "id": "s1",
@@ -423445,30 +424962,31 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T02:30:16.034Z",
      "note": "",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/check-watchdog-keep-landed.mjs",
-      "lane": "orchestrator",
-      "at": "2026-11-28T23:43:01.965Z",
+      "lane": "emergency",
+      "at": "2026-11-29T02:06:14.927Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 3,
        "areas": 3,
        "minutes": 15,
+       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 20,
      "createdAt": "2026-11-28T23:43:01.971Z",
-     "updatedAt": "2026-11-28T23:43:01.971Z",
-     "statusAt": "2026-11-28T23:43:01.965Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T02:30:16.137Z",
+     "statusAt": "2026-11-29T02:30:16.034Z",
+     "statusBy": "headless",
+     "attempt": 5,
      "statusLog": [
       {
        "status": "pending",
@@ -423476,9 +424994,111 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T02:03:17.080Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:03:44.716Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "worktree for watchdog-keep-landed--s1: Preparing worktree (new branch 'claude/watchdog-keep-landed--s1')\nfatal: Unable to create '/opt/axf/.git/worktrees/watchdog-keep-landed--s11/index.lock': File exists.\n\nAnother git process seems to be running in this repository, e.g.\nan editor opened by 'git com"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:03:58.579Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:09:09.381Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:09:49.024Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s3--lenny, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:11:01.300Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at sending, attempt 3"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:11:46.085Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:12:12.158Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s3--lenny, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:12:37.230Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:13:06.805Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s3--lenny, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:15:02.731Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "retry forward at sending, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:16:07.452Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:16:44.524Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "axf-watchdog-keep-landed--s1--gina on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T02:30:16.034Z",
+       "by": "headless",
+       "attempt": 5,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/watchdog-keep-landed--s1",
+     "branch": "claude/watchdog-keep-landed--s1",
+     "tmux": "axf-watchdog-keep-landed--s1--gina"
     },
     {
      "id": "s2",
@@ -423501,30 +425121,31 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T03:08:14.736Z",
      "note": "",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/cli/builds-store.mjs",
-      "lane": "orchestrator",
-      "at": "2026-11-28T23:43:01.965Z",
+      "lane": "emergency",
+      "at": "2026-11-29T02:06:14.927Z",
       "suggested": "Fable",
       "suggestedBy": "splitter",
       "facts": {
        "files": 5,
        "areas": 3,
        "minutes": 15,
+       "dependents": 133,
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 21,
      "createdAt": "2026-11-28T23:43:01.973Z",
-     "updatedAt": "2026-11-28T23:43:01.973Z",
-     "statusAt": "2026-11-28T23:43:01.965Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T03:08:14.824Z",
+     "statusAt": "2026-11-29T03:08:14.736Z",
+     "statusBy": "headless",
+     "attempt": 5,
      "statusLog": [
       {
        "status": "pending",
@@ -423532,9 +425153,121 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T02:04:30.382Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:04:47.310Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:12:47.943Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:13:19.014Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (6/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s3--lenny, axf-autonomous-fixer-watch-page-live-consol"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:15:02.731Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "retry forward at sending, attempt 2"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:20:13.469Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:20:38.542Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "launch on mossesx-max-: launcher exit 3: claude-headless: refused: the VPS hard build limit is reached (7/6 builds running). Nothing started. Running: pid 376068 in /tmp/axf-login-test-ogKOzD/build3, axf-autonomous-fixer-watch-page-live-console--s4--gina, axf-fix-red-main-ci--s2--rhonda, axf-fix-red"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:22:02.117Z",
+       "by": "watchdog",
+       "attempt": 3,
+       "why": "retry forward at sending, attempt 3"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:23:00.867Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T02:23:13.660Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "launch on mossesx-max-: refused: watchdog-keep-landed--s2 already has a live session: lock launching (heartbeat 2026-11-29T02:23:09.547Z)"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:24:01.800Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "retry forward at sending, attempt 4"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:25:54.765Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:26:31.878Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "axf-watchdog-keep-landed--s2--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T03:07:39.274Z",
+       "by": "watchdog",
+       "attempt": 4,
+       "why": "tmux session axf-watchdog-keep-landed--s2--rhonda is gone while the step was building"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T03:08:14.736Z",
+       "by": "headless",
+       "attempt": 5,
+       "why": "session ended cleanly with its commit pushed (the exit arrived after the step was failed)"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/watchdog-keep-landed--s2",
+     "branch": "claude/watchdog-keep-landed--s2",
+     "tmux": "axf-watchdog-keep-landed--s2--rhonda",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s3",
@@ -423554,29 +425287,30 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T02:46:16.011Z",
      "note": "",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/check-keep-landed-e2e.mjs",
-      "lane": "orchestrator",
-      "at": "2026-11-28T23:43:01.965Z",
+      "lane": "emergency",
+      "at": "2026-11-29T02:06:14.927Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 2,
        "areas": 2,
        "minutes": 12,
+       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 1,
+     "rev": 11,
      "createdAt": "2026-11-28T23:43:01.973Z",
-     "updatedAt": "2026-11-28T23:43:01.973Z",
-     "statusAt": "2026-11-28T23:43:01.965Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-29T02:46:16.109Z",
+     "statusAt": "2026-11-29T02:46:16.011Z",
+     "statusBy": "headless",
      "attempt": 1,
      "statusLog": [
       {
@@ -423585,9 +425319,48 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T02:05:13.839Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T02:05:35.460Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T02:31:49.782Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T02:33:37.620Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-watchdog-keep-landed--s3--sully on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T02:46:16.011Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "pending"
+     "status": "completed",
+     "account": "mossesx-max-",
+     "worktree": "/root/axf-builds/watchdog-keep-landed--s3",
+     "branch": "claude/watchdog-keep-landed--s3",
+     "tmux": "axf-watchdog-keep-landed--s3--sully"
     }
    ],
    "profiles": [
@@ -423598,7 +425371,7 @@
    },
    "kind": "build",
    "planRef": "watchdog-a-build-whose-work-is-o-m5wt",
-   "rev": 3,
+   "rev": 72,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -423609,8 +425382,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T23:43:12.545Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-29T03:08:57.458Z",
+   "statusBy": "headless",
    "attempt": 1,
    "statusLog": [
     {
@@ -423633,6 +425406,48 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "3 steps for 6 slots"
+    },
+    {
+     "status": "pulling-main",
+     "at": "2026-11-29T02:02:13.749Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "emergency build: skips the line"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-29T02:05:52.494Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-29T02:06:21.053Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-29T02:09:18.038Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "sending s1"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-29T02:16:58.617Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "s1 is in a slot"
+    },
+    {
+     "status": "build-complete",
+     "at": "2026-11-29T03:08:57.458Z",
+     "by": "headless",
+     "attempt": 1,
+     "why": "every step completed"
     }
    ]
   },
@@ -423943,12 +425758,12 @@
   {
    "id": "plugin-removal-part-1-safe-plugins-no",
    "title": "Plugin removal, part 1: the safe plugins (no decisions needed)",
-   "category": "",
+   "category": "Fixes",
    "detail": "From the plugin removal check (PR 959, _claude/builds/reports/plugin-removal-check.md), in its 'Order for the removals'. Only SAFE plugins that wait on none of Brett's 8 open decisions. NOT in this build: claude-handoff, axhub-handoff (decision 5), activity (decision 8), glossary-index (decision 7, goes near the end), skin-gallery (decision 4), every MOVE FIRST and KEEP plugin, plugin-manager. Each step: check dependents again (other plugins, nav, menus, context menus, deep links, settings, stored data, tests, CI, hooks, docs), run node apps/console-web/plugins/<folder>/uninstall.mjs --all, then do the report's 'Shared clean-up' in the same commit (KNOWN_BANNERS in apps/console-web/src/lazyEngine.ts, framework/spec/token-manifest-baseline.json, regenerate framework/spec/fixtures/page-toolbar-voice.json, framework/spec/help-coverage.json and console.json help entries, android.yml CI lines, README lines, build rules naming it) and add the plugin to the Do Not Build list. Run the checks the report names for that plugin plus the orchestrator tests. Commit each step on its own branch. Wipe stored data only where the report lists it as safe (back it up first under /root/backups).",
-   "status": "pending",
+   "status": "split",
    "hidden": false,
    "source": "console",
-   "pendingId": "plugin-removal-part-1-safe-plugins-no",
+   "pendingId": "",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T02:27:48.417Z",
@@ -423974,10 +425789,43 @@
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": {
+     "model": "Opus",
+     "account": "mossesx-max-",
+     "kind": "subscription",
+     "at": "2026-11-29T02:41:54.984Z",
+     "why": "subscription account mossesx-max-"
+    },
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0
+   },
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx197j8149jsdr",
+     "uid": "st-mx18wgvd1l1s9m",
      "title": "",
      "text": "Host step + build-breaker. On the VPS: remove the session-checkin hooks for root (see report row and fragment 02-agents-sessions.md); leave codebase-changes and shipped-features hooks alone. Then remove build-breaker first (its Build menu links feature-matrix, changes-grid and fable-rebuilds) with the full shared clean-up.",
      "model": "Fable",
@@ -423993,13 +425841,40 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "default",
+      "why": "no rule matched: Fable by default",
+      "lane": "orchestrator",
+      "at": "2026-11-29T02:54:05.149Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T02:27:48.420Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z"
+     "updatedAt": "2026-11-29T02:45:18.855Z",
+     "statusAt": "2026-11-29T02:54:05.149Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T02:54:05.149Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     },
     {
      "id": "s2",
-     "uid": "st-mx197j814axi8t",
+     "uid": "st-mx18wgvd1mq26k",
      "title": "",
      "text": "Remove changes-grid, feature-matrix, fable-rebuilds (the three build-breaker linked to) with the shared clean-up for each.",
      "model": "Fable",
@@ -424015,13 +425890,40 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "default",
+      "why": "no rule matched: Fable by default",
+      "lane": "orchestrator",
+      "at": "2026-11-29T02:54:05.149Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T02:27:48.420Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z"
+     "updatedAt": "2026-11-29T02:45:18.855Z",
+     "statusAt": "2026-11-29T02:54:05.149Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T02:54:05.149Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     },
     {
      "id": "s3",
-     "uid": "st-mx197j814bxw86",
+     "uid": "st-mx18wgvd1nhhkw",
      "title": "",
      "text": "Remove feature-assist, basic-filter, context-menu-designer, plugin-update, plugins-menu with the shared clean-up for each (plugins-menu and the others are in KNOWN_BANNERS/baselines; fix wake-listener/test.mjs only if touched).",
      "model": "Fable",
@@ -424037,13 +425939,40 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "default",
+      "why": "no rule matched: Fable by default",
+      "lane": "orchestrator",
+      "at": "2026-11-29T02:54:05.149Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 30,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T02:27:48.420Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z"
+     "updatedAt": "2026-11-29T02:45:18.855Z",
+     "statusAt": "2026-11-29T02:54:05.149Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T02:54:05.149Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     },
     {
      "id": "s4",
-     "uid": "st-mx197j814c0nco",
+     "uid": "st-mx18wgvd1ogtpm",
      "title": "",
      "text": "Remove project-wizard (fix wake-listener/test.mjs assertion and its voice phrase), main-build-status, whats-shipped with the shared clean-up for each.",
      "model": "Fable",
@@ -424059,13 +425988,40 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "default",
+      "why": "no rule matched: Fable by default",
+      "lane": "orchestrator",
+      "at": "2026-11-29T02:54:05.149Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T02:27:48.420Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z"
+     "updatedAt": "2026-11-29T02:45:18.855Z",
+     "statusAt": "2026-11-29T02:54:05.149Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T02:54:05.149Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     },
     {
      "id": "s5",
-     "uid": "st-mx197j814d390m",
+     "uid": "st-mx18wgvd1pmamj",
      "title": "",
      "text": "Remove theme-editor, skin-editor (theme-editor before theme-manager, which stays for now), md-studio, ref-links (framework RefText and engines/refs.mjs stay), demonstration-designer (CI lines android.yml ~241), session-checkin, with the shared clean-up for each.",
      "model": "Fable",
@@ -424081,13 +426037,40 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"engines\"",
+      "lane": "orchestrator",
+      "at": "2026-11-29T02:54:05.149Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 35,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T02:27:48.420Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z"
+     "updatedAt": "2026-11-29T02:45:18.855Z",
+     "statusAt": "2026-11-29T02:54:05.149Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T02:54:05.149Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     },
     {
      "id": "s6",
-     "uid": "st-mx197j814ewvpx",
+     "uid": "st-mx18wgvd1qg9xs",
      "title": "",
      "text": "Final pass: run the whole sweep that CI runs (framework/spec checks, lazy-loader-check, token registry, toolbar voice, help coverage, console tests) on the combined branches; fix anything a removal left behind; write _claude/builds/reports/plugin-removal-part-1.md listing each plugin removed, what was cleaned, data wiped/backed up, test output, and what is left for part 2 (the decisions list).",
      "model": "Fable",
@@ -424103,46 +426086,90 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"spec\"",
+      "lane": "orchestrator",
+      "at": "2026-11-29T02:54:05.149Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T02:27:48.420Z",
-     "updatedAt": "2026-11-29T03:02:39.578Z"
+     "updatedAt": "2026-11-29T02:45:18.855Z",
+     "statusAt": "2026-11-29T02:54:05.149Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T02:54:05.149Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     }
    ],
    "profiles": [
     "all"
    ],
    "order": {
-    "all": 1090
+    "all": 1059
    },
    "kind": "build",
    "planRef": "",
-   "rev": 1,
+   "rev": 10,
    "deleted": false,
    "deletedAt": "",
-   "pending": {
-    "model": "Fable",
-    "status": "pending",
-    "estimate": "",
-    "source": "console",
-    "planId": "",
-    "createdAt": "2026-11-29T02:27:48.417Z",
-    "builtAt": "",
-    "prefixSteps": true,
-    "stepAt": {
-     "st-mx197j8149jsdr": "2026-11-29T02:27:48.420Z",
-     "st-mx197j814axi8t": "2026-11-29T02:27:48.420Z",
-     "st-mx197j814bxw86": "2026-11-29T02:27:48.420Z",
-     "st-mx197j814c0nco": "2026-11-29T02:27:48.420Z",
-     "st-mx197j814d390m": "2026-11-29T02:27:48.420Z",
-     "st-mx197j814ewvpx": "2026-11-29T02:27:48.420Z"
-    }
-   },
+   "pending": null,
    "queue": null,
-   "defaultAt": "2026-11-29T03:02:39.578Z",
+   "defaultAt": "2026-11-29T02:27:48.420Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
-   "copies": []
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-29T02:54:15.891Z",
+   "statusBy": "orchestrator",
+   "attempt": 2,
+   "statusLog": [
+    {
+     "status": "failed",
+     "at": "2026-11-29T02:45:01.458Z",
+     "by": "watchdog",
+     "attempt": 1,
+     "why": "pending did not move after 2 re-run(s) of the transition (7 min past its budget)"
+    },
+    {
+     "status": "pending",
+     "at": "2026-11-29T02:46:02.093Z",
+     "by": "watchdog",
+     "attempt": 2,
+     "why": "retry forward at pending, attempt 2"
+    },
+    {
+     "status": "splitting",
+     "at": "2026-11-29T02:53:51.210Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "the orchestrator is splitting it"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-29T02:54:15.891Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "6 steps for 6 slots"
+    }
+   ]
   }
  ]
 }
