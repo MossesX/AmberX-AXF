@@ -3974,6 +3974,18 @@
    "from": "",
    "addenda": []
   },
+  "fix-main-ci-red-plugin-lifecycle-stale": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "fix-main-ci-red-plugin-lifecycle-stale--s1",
+   "brief": "# Fix: main CI red on Plugin lifecycle (stale build-orchestrator refs in check-keep-landed-e2e): step s1\n\nBuild fix-main-ci-red-plugin-lifecycle-stale (Pipeline 2.0), step s1 of 1. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-main-ci-red-plugin-lifecycle-stale--s1 (already cut from main) · branch claude/fix-main-ci-red-plugin-lifecycle-stale--s1.\n\n## Your step\nFix the Plugin lifecycle stale-reference failure for build-orchestrator (framework/spec/check-keep-landed-e2e.mjs:49-50) per plugin-lifecycle@1, then run every remaining Build engine sweep step from android.yml locally and fix what is red; write the report and commit.\n\n## The build\nAfter PR 965 (watchdog-keep-landed) and PR 967 (fix-red-main-ci), main CI's Build engine sweep fails at 'Plugin lifecycle': node framework/cli/plugin-lifecycle.mjs check build-orchestrator reports two stale references in framework/spec/check-keep-landed-e2e.mjs lines 49-50 (PIPE_REL / PIPE2_REL path constants marked // axf-plugin:build-orchestrator). Make the check pass the right way (follow plugin-lifecycle@1: either the reference belongs in the plugin's lifecycle.mentions list or the marker/path form must change), without weakening the lifecycle check. Then run the whole Build engine sweep from .github/workflows/android.yml locally (every step after Plugin lifecycle too, since earlier failures hid them) and fix anything else red the same way. Commit with a short report in _claude/builds/reports/fix-plugin-lifecycle-ci.md.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "fix-merge-conflicts-on-pr-557-professional-skins": {
    "said": "Alright, land that shit.",
    "at": "2026-11-13T10:40:45.569Z",
