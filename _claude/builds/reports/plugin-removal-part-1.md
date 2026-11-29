@@ -161,6 +161,44 @@ Not run here (nothing in them names a removed plugin):
 - The Playwright "Theme swap" step and the Python API smoke.
 - The axf-data Postgres tests and the template / boilerplate init step of the engine sweep.
 
+## Landing branch (steps s2 to s6 in one PR)
+
+Build `land-plugin-removal-part-1-now-steps-2-6`. The lander's per-step PRs (991 and the others) each conflicted with
+main in the shared lists, so the step branches were merged in order onto one branch cut from main (`12268e6b3`).
+Step s2 was already on main; s3, s4, s5 and s6 each needed conflicts resolved.
+
+How each shared file was resolved:
+
+- `framework/spec/fixtures/page-toolbar-voice.json`: regenerated after every merge with
+  `check-page-toolbar-voice.mts --write` (138 phrases on 33 toolbars at the end).
+- `framework/spec/token-manifest-baseline.json`: the exempt list has no writer in the token registry CLI, so it was
+  resolved as "a folder stays only if both sides kept it" and then checked against the plugin folders
+  (every name left is a folder that exists) and with `token-registry.mjs check`.
+- `apps/console-web/src/assets/help/console.json`: **not** regenerated from `_claude/builds/help-src/console.py`.
+  The source is stale: on main it no longer reproduces the committed pack (it still carries the Build manager
+  entries and lacks later ones), so regenerating would have undone newer help text. Both files had the removed
+  `view:<plugin>` entries dropped by hand instead. Bringing the source back in line with the pack is separate work.
+- `console-web-drafts.json`, `build-profiles/help.json`: both sides added entries; all of them kept, no duplicate targets.
+- `console.py`, `plugins/README.md`, `android.yml`, `json-data-writes.baseline.json`, `lazyEngine.ts`: every removal
+  from both sides kept.
+
+Checks on the landing branch (session environment cleared, `AXF_BUILD_PROFILE=all`):
+
+- All 18 plugin folders are gone (the 17 of steps s2 to s5 plus `build-breaker`); `plugin-lifecycle check
+  --after-uninstall` is clean for all 18, and the lifecycle loop passes for the 63 kept plugins with a lifecycle.
+- Engine sweep, every single-line step (137 commands): 131 pass on the host (Node 20), 5 more pass in the `node:22`
+  container (`deploy/watchdog`, `claude-login.test.mjs`, `check-build-hook`, `shipped-features/test.mjs`,
+  `deploy/lander/test`). **1 fails: `deploy/claude-workers.test.mjs`** ("cost and runs per account"), the same
+  failure this report already records on untouched main; nothing it reads is changed here.
+- Console job: re-bake + `npm ci` + typecheck + Vite build with the template plugin installed: pass. Web / Python
+  block, plugin `test.py`, `toolbar.test.mjs` and `test.mts` (212 commands): 211 pass; `shipped-features/test.py`
+  needs Node 22 and the Python packages on one machine, and its Node half passes under Node 22.
+- Named checks: `lazy-loader-check.mts` 13 checks, token registry 326 registered / 299 read, toolbar voice 138 buttons
+  on 33 toolbars, `help-coverage --check`, `check-help`, `check-help-mode`, `menu-reach`, `plugins.mjs --check`,
+  `check-theme`, `check-controls`, `check-toolbars`, `check-chrome-assets`: all pass.
+- Not run: the Android / Gradle job, the Playwright theme swap, the Python API smoke, the axf-data Postgres tests and
+  the template / boilerplate init step.
+
 ## Left for part 2
 
 SAFE plugins not removed, each waiting on a decision from the check report:
