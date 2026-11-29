@@ -3782,6 +3782,18 @@
    "from": "brief",
    "addenda": []
   },
+  "fix-7-mb-redo-ci-plugin-lifecycle-plugin": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
+   "brief": "# Fix: 7 MB redo CI (plugin lifecycle + plugin Python self-tests): step s1\n\nBuild fix-7-mb-redo-ci-plugin-lifecycle-plugin (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1 (already cut from main) · branch claude/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1.\n\n## Your step\ngit merge origin/lander/emergency-finish-ripping-out-7-mb-status; fix the build-orchestrator stale ref (framework/spec/check-builds-rows.mjs:90) per plugin-lifecycle@1; run every plugins/*/test.py as android.yml does and fix what fails; run the lifecycle loop and axf-data tests until green; commit and push.\n\n## The build\nPR 980 (lander/emergency-finish-ripping-out-7-mb-status = the 7 MB status file redo + axf-data blob-churn fix) fails CI on: (1) Build engine sweep 'Plugin lifecycle': build-orchestrator stale reference framework/spec/check-builds-rows.mjs:90 (imports apps/console-web/plugins/build-orchestrator/build-rows.mjs); (2) Web Dev Console job step 'Plugin Python self-tests (every plugins/*/test.py)'. This build carries the redo: first `git merge origin/lander/emergency-finish-ripping-out-7-mb-status` into the step branch. Fix (1) per plugin-lifecycle@1 the way PRs 970/973 did (list the file in build-orchestrator plugin.json lifecycle.mentions and put the path on an axf-plugin:build-orchestrator marker line so an uninstall leaves a clean skip). For (2) run every apps/console-web/plugins/*/test.py exactly as android.yml does, find the failure and fix the code, not the test's intent. Run the plugin-lifecycle loop, all plugin test.py files and the axf-data tests; all must pass. Landing this build lands the redo too.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "fix-a-build-whose-session-finishes-its-phase-e-g-the-fable-steps-with-steps": {
    "said": "",
    "at": "",

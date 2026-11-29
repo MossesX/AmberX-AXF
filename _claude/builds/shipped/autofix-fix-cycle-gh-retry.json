@@ -1,0 +1,70 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-autofix-fix-cycle-gh-retry",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T13:11:29Z",
+ "build": {
+  "id": "autofix-fix-cycle-gh-retry",
+  "title": "pipeline-autofixer: fix-cycle retries a GitHub read that got no response",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Autofix fix cycle fix-cycle-gh-retry (probe ci-main): gh() has no retry: one 'fetch failed' on the first PR poll after handoff ends the land (PR 978, PR 979)",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "",
+ "models": [
+  "Opus"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "pipeline-autofixer: fix-cycle retries a GitHub read that got no response",
+   "model": "Opus",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": true
+  }
+ ],
+ "branch": "autofix/fix-cycle-gh-retry",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 981,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/981"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-11-29T13:05:05.522Z",
+ "landedAt": "2026-11-29T13:05:05.522Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "",
+ "open": []
+}

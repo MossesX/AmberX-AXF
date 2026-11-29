@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10585,
- "updatedAt": "2026-11-29T13:09:36.839Z",
+ "rev": 10586,
+ "updatedAt": "2026-11-29T13:59:05.735Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -428194,7 +428194,7 @@
    "branch": "lander/plugin-removal-part-1-safe-plugins-no",
    "pr": "#969",
    "createdAt": "2026-11-29T02:27:48.417Z",
-   "updatedAt": "2026-11-29T11:23:02.710Z",
+   "updatedAt": "2026-11-29T13:53:41.681Z",
    "builtAt": "",
    "notes": [
     {
@@ -428256,6 +428256,38 @@
     {
      "text": "Worker accounts: hulu0241: 2 runs, $0.00",
      "at": "2026-11-29T11:23:02.710Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-plugin-removal-part-1-safe-plugins-no--s1--lenny, shared account login)",
+     "at": "2026-11-29T13:26:19.851Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 1 run, $0.00",
+     "at": "2026-11-29T13:26:38.104Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-plugin-removal-part-1-safe-plugins-no--s2--lenny, shared account login)",
+     "at": "2026-11-29T13:26:50.326Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 1 run, $0.00",
+     "at": "2026-11-29T13:27:07.608Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-plugin-removal-part-1-safe-plugins-no--s1--gina, shared account login)",
+     "at": "2026-11-29T13:52:52.426Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-plugin-removal-part-1-safe-plugins-no--s2--gina, shared account login)",
+     "at": "2026-11-29T13:53:12.417Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 1 run, $0.00",
+     "at": "2026-11-29T13:53:24.146Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-plugin-removal-part-1-safe-plugins-no--s3--gina, shared account login)",
+     "at": "2026-11-29T13:53:41.681Z"
     }
    ],
    "approvals": [],
@@ -428597,7 +428629,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 24,
+   "rev": 32,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -429575,14 +429607,15 @@
    "title": "EMERGENCY: finish ripping out the 7 MB status file (redo on current main)",
    "category": "Fixes",
    "detail": "Run order item 3. The old build emergency-finish-7mb-status-file (PR 932/943, archived) pushed 5 step branches claude/emergency-finish-7mb-status-file--s1..s5 (Console API GET /api/pipeline-status; axf-data server-side row query + row patch GET/PATCH /v1/rows/<ns>; console data layer pages/patches builds through the row query; stop tracking the 12 MB orchestrator.json export; report) but they now conflict with main in android.yml, build-orchestrator/pipeline.mjs, framework/cli/builds-live.mjs, framework/cli/profiles.mjs, console server/data_store.py and its test. Redo the same intent on current main (one-store is landed: builds live in Postgres rows) using those branches and the s5 report (_claude/builds/reports/emergency-finish-7mb-status-file.md on the s5 branch) as reference: nothing reads or rewrites a whole multi-MB status/store document per change any more; callers page and patch rows. Also find what still writes large whole-document blobs into axf-data on every build change (the blobs table grew ~200 GB of unreferenced copies in 12 h on Nov 29; history ns=builds is 22 GB) and stop it, keeping history useful but small. Tests for every changed path, run the CI sweep locally, report with measured before/after blob growth.",
-   "status": "failed",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
    "branch": "claude/emergency-finish-ripping-out-7-mb-status--s3",
    "pr": "980",
+   "mergedAt": "2026-11-29T13:54:17.389Z",
    "createdAt": "2026-11-29T09:09:56.820Z",
-   "updatedAt": "2026-11-29T13:01:51.766Z",
+   "updatedAt": "2026-11-29T13:58:53.956Z",
    "builtAt": "",
    "notes": [
     {
@@ -429835,7 +429868,43 @@
     },
     {
      "text": "Lander: failed in running-ci, attempt 2: CI is red on e1be87326 (Build engine sweep (Node), Web Dev Console (React/TS) + Python API)",
-     "at": "2026-11-29T13:01:51.766Z",
+     "at": "2026-11-29T13:01:51.766Z"
+    },
+    {
+     "text": "Lander: attempt 2: fix session 1 of 2 on lander/emergency-finish-ripping-out-7-mb-status (fable, axf-lander-fix-pr980-1--lenny)",
+     "at": "2026-11-29T13:13:49.658Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-emergency-finish-ripping-out-7-mb-status--s1--lenny, shared account login)",
+     "at": "2026-11-29T13:23:41.678Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 1 run, $0.00",
+     "at": "2026-11-29T13:23:56.669Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-emergency-finish-ripping-out-7-mb-status--s2--lenny, shared account login)",
+     "at": "2026-11-29T13:24:18.043Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 1 run, $0.00",
+     "at": "2026-11-29T13:24:29.917Z"
+    },
+    {
+     "text": "Lander: the fix pushed d8588dee7; CI runs on it",
+     "at": "2026-11-29T13:25:42.863Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-emergency-finish-ripping-out-7-mb-status--s1--lenny, shared account login)",
+     "at": "2026-11-29T13:26:52.052Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 2 runs, $0.00",
+     "at": "2026-11-29T13:27:15.728Z"
+    },
+    {
+     "text": "Lander: landed (#980).",
+     "at": "2026-11-29T13:58:53.956Z",
      "by": "lander"
     }
    ],
@@ -429896,46 +429965,34 @@
      "phase": ""
     }
    },
-   "failure": {
-    "kind": "ci-red",
-    "status": "running-ci",
-    "why": "CI is red on e1be87326 (Build engine sweep (Node), Web Dev Console (React/TS) + Python API)",
-    "head": "e1be87326c3e1f8a4f0a1627cc010bb19dcb4b8f",
-    "pr": 980,
-    "at": "2026-11-29T12:58:54.180Z",
-    "attempt": 2,
-    "retry": "fix",
-    "notBefore": "2026-11-29T13:02:54.180Z",
-    "failing": [
-     "Build engine sweep (Node)",
-     "Web Dev Console (React/TS) + Python API"
-    ],
-    "jobIds": [
-     141347424669,
-     141347424374
-    ],
-    "runIds": [
-     46260099191
-    ]
-   },
    "landing": {
     "attempt": 2,
-    "reruns": {
-     "head": "e1be87326c3e1f8a4f0a1627cc010bb19dcb4b8f",
-     "n": 1
+    "merged": [
+     980
+    ],
+    "lastMerge": {
+     "pr": 980,
+     "sha": "eda9fc1d579eca9479d53795bce0894af83110ac",
+     "head": "d8588dee75eb7d5127eadeac99a34d1333304554",
+     "at": "2026-11-29T13:54:17.389Z"
     },
-    "ciKick": {
-     "head": "e1be87326c3e1f8a4f0a1627cc010bb19dcb4b8f",
-     "at": "2026-11-29T11:55:10.420Z"
-    },
-    "mergeLine": {
-     "position": 1,
-     "waitingFor": ""
-    }
+    "state": "landed"
    },
+   "landedAt": "2026-11-29T13:58:53.956Z",
    "emergency": {
     "at": "2026-11-29T09:31:58.605Z",
     "by": "claude (Brett allowed the emergency lane, Nov 28)"
+   },
+   "landed": {
+    "pr": 980,
+    "sha": "eda9fc1d579eca9479d53795bce0894af83110ac",
+    "mergedAt": "2026-11-29T13:54:17.389Z",
+    "ci": "success",
+    "ciAt": "2026-11-29T13:54:17.389Z",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "steps": [
     {
@@ -430481,7 +430538,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 155,
+   "rev": 171,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -430506,10 +430563,9 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-29T13:01:51.766Z",
+   "statusAt": "2026-11-29T13:58:53.956Z",
    "statusBy": "lander",
    "attempt": 2,
-   "failedFrom": "running-ci",
    "statusLog": [
     {
      "status": "failed",
@@ -430606,6 +430662,26 @@
      "by": "lander",
      "attempt": 2,
      "why": "Lander: failed in running-ci, attempt 2: CI is red on e1be87326 (Build engine sweep (Node), Web Dev Console (React/TS) + Python API)"
+    },
+    {
+     "status": "running-ci",
+     "at": "2026-11-29T13:25:42.863Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: the fix pushed d8588dee7; CI runs on it"
+    },
+    {
+     "status": "merging-main",
+     "at": "2026-11-29T13:58:18.641Z",
+     "by": "lander",
+     "attempt": 1
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T13:58:53.956Z",
+     "by": "lander",
+     "attempt": 1,
+     "why": "Lander: landed (#980)."
     }
    ]
   },
@@ -430730,32 +430806,83 @@
     },
     {
      "text": "Watchdog: build stuck at running-ci (23 min past budget): re-ran the transition (7).",
-     "at": "2026-11-29T12:47:01.251Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:47:01.251Z"
     },
     {
      "text": "Watchdog: build stuck at running-ci (26 min past budget): re-ran the transition (8).",
-     "at": "2026-11-29T12:50:01.666Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:50:01.666Z"
     },
     {
      "text": "Watchdog: build stuck at running-ci (31 min past budget): re-ran the transition (9).",
-     "at": "2026-11-29T12:55:01.877Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:55:01.877Z"
     },
     {
      "text": "Watchdog: build stuck at running-ci (34 min past budget): re-ran the transition (10).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: build stuck at running-ci (37 min past budget): re-ran the transition (11).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: build stuck at running-ci (41 min past budget): re-ran the transition (12).",
-     "at": "2026-11-29T13:05:02.130Z",
+     "at": "2026-11-29T13:05:02.130Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (46 min past budget): re-ran the transition (13).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (50 min past budget): re-ran the transition (14).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (54 min past budget): re-ran the transition (15).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (58 min past budget): re-ran the transition (16).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (61 min past budget): re-ran the transition (17).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (64 min past budget): re-ran the transition (18).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (68 min past budget): re-ran the transition (19).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (71 min past budget): re-ran the transition (20).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (75 min past budget): re-ran the transition (21).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (78 min past budget): re-ran the transition (22).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (82 min past budget): re-ran the transition (23).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (86 min past budget): re-ran the transition (24).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (89 min past budget): re-ran the transition (25).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (93 min past budget): re-ran the transition (26).",
+     "at": "2026-11-29T13:57:02.072Z",
      "by": "watchdog"
     }
    ],
@@ -430978,7 +431105,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 70,
+   "rev": 89,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -431420,62 +431547,164 @@
     },
     {
      "text": "Watchdog: step s1 stuck at completed (132 min past budget): re-ran the transition (38).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (152 min past budget): re-ran the transition (43).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (136 min past budget): re-ran the transition (39).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (156 min past budget): re-ran the transition (44).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (140 min past budget): re-ran the transition (40).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (160 min past budget): re-ran the transition (45).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (146 min past budget): re-ran the transition (41).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (166 min past budget): re-ran the transition (46).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (149 min past budget): re-ran the transition (42).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (169 min past budget): re-ran the transition (47).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (153 min past budget): re-ran the transition (43).",
-     "at": "2026-11-29T13:05:02.130Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:05:02.130Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (173 min past budget): re-ran the transition (48).",
-     "at": "2026-11-29T13:05:02.130Z",
+     "at": "2026-11-29T13:05:02.130Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (158 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (178 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (162 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (182 min past budget): re-ran the transition (50).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (166 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (186 min past budget): re-ran the transition (51).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (170 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (190 min past budget): re-ran the transition (52).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (173 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (193 min past budget): re-ran the transition (53).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (176 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (196 min past budget): re-ran the transition (54).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (180 min past budget): re-ran the transition (50).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (200 min past budget): re-ran the transition (55).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (183 min past budget): re-ran the transition (51).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (203 min past budget): re-ran the transition (56).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (187 min past budget): re-ran the transition (52).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (207 min past budget): re-ran the transition (57).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (190 min past budget): re-ran the transition (53).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (210 min past budget): re-ran the transition (58).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (194 min past budget): re-ran the transition (54).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (214 min past budget): re-ran the transition (59).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (198 min past budget): re-ran the transition (55).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (218 min past budget): re-ran the transition (60).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (201 min past budget): re-ran the transition (56).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (221 min past budget): re-ran the transition (61).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (205 min past budget): re-ran the transition (57).",
+     "at": "2026-11-29T13:57:02.072Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (225 min past budget): re-ran the transition (62).",
+     "at": "2026-11-29T13:57:02.072Z",
      "by": "watchdog"
     }
    ],
@@ -431550,7 +431779,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 70,
+   "rev": 89,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -431874,62 +432103,164 @@
     },
     {
      "text": "Watchdog: step s1 stuck at completed (111 min past budget): re-ran the transition (32).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (131 min past budget): re-ran the transition (38).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (115 min past budget): re-ran the transition (33).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (135 min past budget): re-ran the transition (39).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (119 min past budget): re-ran the transition (34).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (139 min past budget): re-ran the transition (40).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (125 min past budget): re-ran the transition (35).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (145 min past budget): re-ran the transition (41).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (128 min past budget): re-ran the transition (36).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (148 min past budget): re-ran the transition (42).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (132 min past budget): re-ran the transition (37).",
-     "at": "2026-11-29T13:05:02.130Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:05:02.130Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (152 min past budget): re-ran the transition (43).",
-     "at": "2026-11-29T13:05:02.130Z",
+     "at": "2026-11-29T13:05:02.130Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (137 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (157 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (141 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (161 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (145 min past budget): re-ran the transition (40).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (165 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (149 min past budget): re-ran the transition (41).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (169 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (152 min past budget): re-ran the transition (42).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (172 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (155 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (175 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (159 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (179 min past budget): re-ran the transition (50).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (162 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (182 min past budget): re-ran the transition (51).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (166 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (186 min past budget): re-ran the transition (52).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (169 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (189 min past budget): re-ran the transition (53).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (173 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (193 min past budget): re-ran the transition (54).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (177 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (197 min past budget): re-ran the transition (55).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (180 min past budget): re-ran the transition (50).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (200 min past budget): re-ran the transition (56).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (184 min past budget): re-ran the transition (51).",
+     "at": "2026-11-29T13:57:02.072Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (204 min past budget): re-ran the transition (57).",
+     "at": "2026-11-29T13:57:02.072Z",
      "by": "watchdog"
     }
    ],
@@ -432004,7 +432335,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 77,
+   "rev": 96,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -432308,62 +432639,164 @@
     },
     {
      "text": "Watchdog: step s1 stuck at completed (102 min past budget): re-ran the transition (30).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (122 min past budget): re-ran the transition (35).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (106 min past budget): re-ran the transition (31).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (126 min past budget): re-ran the transition (36).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (110 min past budget): re-ran the transition (32).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (130 min past budget): re-ran the transition (37).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (116 min past budget): re-ran the transition (33).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (136 min past budget): re-ran the transition (38).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (119 min past budget): re-ran the transition (34).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (139 min past budget): re-ran the transition (39).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (123 min past budget): re-ran the transition (35).",
-     "at": "2026-11-29T13:05:02.130Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:05:02.130Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (143 min past budget): re-ran the transition (40).",
-     "at": "2026-11-29T13:05:02.130Z",
+     "at": "2026-11-29T13:05:02.130Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (128 min past budget): re-ran the transition (36).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (148 min past budget): re-ran the transition (41).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (132 min past budget): re-ran the transition (37).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (152 min past budget): re-ran the transition (42).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (136 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (156 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (140 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (160 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (143 min past budget): re-ran the transition (40).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (163 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (146 min past budget): re-ran the transition (41).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (166 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (150 min past budget): re-ran the transition (42).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (170 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (153 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (173 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (157 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (177 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (160 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (180 min past budget): re-ran the transition (50).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (164 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (184 min past budget): re-ran the transition (51).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (168 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (188 min past budget): re-ran the transition (52).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (171 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (191 min past budget): re-ran the transition (53).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (175 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:57:02.072Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (195 min past budget): re-ran the transition (54).",
+     "at": "2026-11-29T13:57:02.072Z",
      "by": "watchdog"
     }
    ],
@@ -432438,7 +432871,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 62,
+   "rev": 81,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -432726,62 +433159,164 @@
     },
     {
      "text": "Watchdog: step s1 stuck at completed (95 min past budget): re-ran the transition (28).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (115 min past budget): re-ran the transition (33).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (99 min past budget): re-ran the transition (29).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (119 min past budget): re-ran the transition (34).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (103 min past budget): re-ran the transition (30).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (123 min past budget): re-ran the transition (35).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (109 min past budget): re-ran the transition (31).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (129 min past budget): re-ran the transition (36).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (112 min past budget): re-ran the transition (32).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (132 min past budget): re-ran the transition (37).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (116 min past budget): re-ran the transition (33).",
-     "at": "2026-11-29T13:05:02.130Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:05:02.130Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (136 min past budget): re-ran the transition (38).",
-     "at": "2026-11-29T13:05:02.130Z",
+     "at": "2026-11-29T13:05:02.130Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (121 min past budget): re-ran the transition (34).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (141 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (125 min past budget): re-ran the transition (35).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (145 min past budget): re-ran the transition (40).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (129 min past budget): re-ran the transition (36).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (149 min past budget): re-ran the transition (41).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (133 min past budget): re-ran the transition (37).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (153 min past budget): re-ran the transition (42).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (136 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (156 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (139 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (159 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (143 min past budget): re-ran the transition (40).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (163 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (146 min past budget): re-ran the transition (41).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (166 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (150 min past budget): re-ran the transition (42).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (170 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (153 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (173 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (157 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (177 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (161 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (181 min past budget): re-ran the transition (50).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (164 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (184 min past budget): re-ran the transition (51).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (168 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:57:02.072Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (188 min past budget): re-ran the transition (52).",
+     "at": "2026-11-29T13:57:02.072Z",
      "by": "watchdog"
     }
    ],
@@ -432856,7 +433391,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 57,
+   "rev": 76,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -433144,62 +433679,164 @@
     },
     {
      "text": "Watchdog: step s1 stuck at completed (94 min past budget): re-ran the transition (28).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (114 min past budget): re-ran the transition (33).",
-     "at": "2026-11-29T12:44:01.451Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:44:01.451Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (98 min past budget): re-ran the transition (29).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (118 min past budget): re-ran the transition (34).",
-     "at": "2026-11-29T12:48:01.592Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:48:01.592Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (102 min past budget): re-ran the transition (30).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (122 min past budget): re-ran the transition (35).",
-     "at": "2026-11-29T12:52:01.980Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:52:01.980Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (108 min past budget): re-ran the transition (31).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (128 min past budget): re-ran the transition (36).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (111 min past budget): re-ran the transition (32).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (131 min past budget): re-ran the transition (37).",
-     "at": "2026-11-29T13:01:02.094Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:01:02.094Z"
     },
     {
      "text": "Watchdog: step s1 stuck at completed (115 min past budget): re-ran the transition (33).",
-     "at": "2026-11-29T13:05:02.130Z",
-     "by": "watchdog"
+     "at": "2026-11-29T13:05:02.130Z"
     },
     {
      "text": "Watchdog: build stuck at build-complete (135 min past budget): re-ran the transition (38).",
-     "at": "2026-11-29T13:05:02.130Z",
+     "at": "2026-11-29T13:05:02.130Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (120 min past budget): re-ran the transition (34).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (140 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T13:10:02.636Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (124 min past budget): re-ran the transition (35).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (144 min past budget): re-ran the transition (40).",
+     "at": "2026-11-29T13:14:01.864Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (128 min past budget): re-ran the transition (36).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (148 min past budget): re-ran the transition (41).",
+     "at": "2026-11-29T13:18:02.077Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (132 min past budget): re-ran the transition (37).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (152 min past budget): re-ran the transition (42).",
+     "at": "2026-11-29T13:22:01.552Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (135 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (155 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:25:01.745Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (138 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (158 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:28:01.933Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (142 min past budget): re-ran the transition (40).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (162 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:32:01.779Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (145 min past budget): re-ran the transition (41).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (165 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:35:01.849Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (149 min past budget): re-ran the transition (42).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (169 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:39:01.359Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (152 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (172 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:42:01.748Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (156 min past budget): re-ran the transition (44).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (176 min past budget): re-ran the transition (49).",
+     "at": "2026-11-29T13:46:01.796Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (160 min past budget): re-ran the transition (45).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (180 min past budget): re-ran the transition (50).",
+     "at": "2026-11-29T13:50:01.772Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (163 min past budget): re-ran the transition (46).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (183 min past budget): re-ran the transition (51).",
+     "at": "2026-11-29T13:53:02.014Z"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (167 min past budget): re-ran the transition (47).",
+     "at": "2026-11-29T13:57:02.072Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (187 min past budget): re-ran the transition (52).",
+     "at": "2026-11-29T13:57:02.072Z",
      "by": "watchdog"
     }
    ],
@@ -433274,7 +433911,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 57,
+   "rev": 76,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -433318,7 +433955,7 @@
    "pr": "981",
    "mergedAt": "2026-11-29T13:05:05.522Z",
    "createdAt": "2026-11-29T11:04:42.134Z",
-   "updatedAt": "2026-11-29T13:08:50.424Z",
+   "updatedAt": "2026-11-29T13:11:29Z",
    "builtAt": "",
    "notes": [
     {
@@ -433570,6 +434207,10 @@
      "text": "Watchdog: build stuck at build-complete (110 min past budget): re-ran the transition (31).",
      "at": "2026-11-29T13:05:02.130Z",
      "by": "watchdog"
+    },
+    {
+     "text": "Shipped manifest sm-autofix-fix-cycle-gh-retry rev 1 sent to Shipped features (orchestrator): PR #981, 0 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-29T13:11:29Z"
     }
    ],
    "approvals": [],
@@ -433601,6 +434242,12 @@
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
+   },
+   "shipped": {
+    "id": "sm-autofix-fix-cycle-gh-retry",
+    "rev": 1,
+    "at": "2026-11-29T13:11:29Z",
+    "landedCommit": ""
    },
    "steps": [
     {
@@ -433663,7 +434310,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 61,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -433731,29 +434378,75 @@
    "title": "Fix: 7 MB redo CI (plugin lifecycle + plugin Python self-tests)",
    "category": "Fixes",
    "detail": "PR 980 (lander/emergency-finish-ripping-out-7-mb-status = the 7 MB status file redo + axf-data blob-churn fix) fails CI on: (1) Build engine sweep 'Plugin lifecycle': build-orchestrator stale reference framework/spec/check-builds-rows.mjs:90 (imports apps/console-web/plugins/build-orchestrator/build-rows.mjs); (2) Web Dev Console job step 'Plugin Python self-tests (every plugins/*/test.py)'. This build carries the redo: first `git merge origin/lander/emergency-finish-ripping-out-7-mb-status` into the step branch. Fix (1) per plugin-lifecycle@1 the way PRs 970/973 did (list the file in build-orchestrator plugin.json lifecycle.mentions and put the path on an axf-plugin:build-orchestrator marker line so an uninstall leaves a clean skip). For (2) run every apps/console-web/plugins/*/test.py exactly as android.yml does, find the failure and fix the code, not the test's intent. Run the plugin-lifecycle loop, all plugin test.py files and the axf-data tests; all must pass. Landing this build lands the redo too.",
-   "status": "pending",
+   "status": "building",
    "hidden": false,
    "source": "console",
    "pendingId": "",
-   "branch": "",
-   "pr": "",
+   "branch": "claude/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
+   "pr": "983",
    "createdAt": "2026-11-29T12:42:05.328Z",
-   "updatedAt": "2026-11-29T12:42:05.329Z",
+   "updatedAt": "2026-11-29T13:57:31.600Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Watchdog: build stuck at pending (1 min past budget): re-ran the transition (1).",
-     "at": "2026-11-29T12:53:01.331Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:53:01.331Z"
     },
     {
      "text": "Watchdog: build stuck at pending (6 min past budget): re-ran the transition (2).",
-     "at": "2026-11-29T12:58:02.074Z",
-     "by": "watchdog"
+     "at": "2026-11-29T12:58:02.074Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (1 min past budget): re-ran the transition (1).",
+     "at": "2026-11-29T13:11:01.978Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (5 min past budget): re-ran the transition (2).",
+     "at": "2026-11-29T13:15:01.447Z"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (7 min past its budget).",
+     "at": "2026-11-29T13:17:01.224Z"
+    },
+    {
+     "text": "Draft PR #983 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/983.",
+     "at": "2026-11-29T13:19:42.384Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it says \"spec\").",
+     "at": "2026-11-29T13:20:29.761Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Contracts: it says \"spec\").",
+     "at": "2026-11-29T13:20:36.490Z"
+    },
+    {
+     "text": "Claude account: hulu0241 (axf-fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1--gina, shared account login)",
+     "at": "2026-11-29T13:22:10.193Z"
+    },
+    {
+     "text": "Headless run axf-fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1--gina: brief only · start 11.3K tokens ($0.05) · cost $1.01 · 20 turns · 6 tools, MCP none",
+     "at": "2026-11-29T13:57:12.733Z"
+    },
+    {
+     "text": "Worker accounts: hulu0241: 1 run, $1.01",
+     "at": "2026-11-29T13:57:31.600Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "origin": {
+    "said": "",
+    "at": "",
+    "source": "",
+    "session": "",
+    "link": "",
+    "by": "fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
+    "brief": "# Fix: 7 MB redo CI (plugin lifecycle + plugin Python self-tests): step s1\n\nBuild fix-7-mb-redo-ci-plugin-lifecycle-plugin (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1 (already cut from main) · branch claude/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1.\n\n## Your step\ngit merge origin/lander/emergency-finish-ripping-out-7-mb-status; fix the build-orchestrator stale ref (framework/spec/check-builds-rows.mjs:90) per plugin-lifecycle@1; run every plugins/*/test.py as android.yml does and fix what fails; run the lifecycle loop and axf-data tests until green; commit and push.\n\n## The build\nPR 980 (lander/emergency-finish-ripping-out-7-mb-status = the 7 MB status file redo + axf-data blob-churn fix) fails CI on: (1) Build engine sweep 'Plugin lifecycle': build-orchestrator stale reference framework/spec/check-builds-rows.mjs:90 (imports apps/console-web/plugins/build-orchestrator/build-rows.mjs); (2) Web Dev Console job step 'Plugin Python self-tests (every plugins/*/test.py)'. This build carries the redo: first `git merge origin/lander/emergency-finish-ripping-out-7-mb-status` into the step branch. Fix (1) per plugin-lifecycle@1 the way PRs 970/973 did (list the file in build-orchestrator plugin.json lifecycle.mentions and put the path on an axf-plugin:build-orchestrator marker line so an uninstall leaves a clean skip). For (2) run every apps/console-web/plugins/*/test.py exactly as android.yml does, find the failure and fix the code, not the test's intent. Run the plugin-lifecycle loop, all plugin test.py files and the axf-data tests; all must pass. Landing this build lands the redo too.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "verbatim": false,
+    "from": "",
+    "addenda": []
+   },
    "pipeline": {
     "queuedAt": "",
     "queuedBy": "",
@@ -433785,15 +434478,29 @@
     "heldWhy": "",
     "maxParallel": 0,
     "budgetUsd": 0,
-    "spentUsd": 0
+    "spentUsd": 0,
+    "runEnd": {
+     "at": "2026-11-29T13:56:46.702Z",
+     "exit": 0,
+     "signal": "",
+     "kind": "phase-done",
+     "limit": "",
+     "account": "hulu0241",
+     "session": "axf-fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1--gina",
+     "phase": ""
+    }
+   },
+   "emergency": {
+    "at": "2026-11-29T13:18:07.604Z",
+    "by": "claude (Brett allowed the emergency lane, Nov 28)"
    },
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx1twnmk1motr5",
+     "uid": "st-mx1v6ctj1li5r3",
      "title": "",
      "text": "git merge origin/lander/emergency-finish-ripping-out-7-mb-status; fix the build-orchestrator stale ref (framework/spec/check-builds-rows.mjs:90) per plugin-lifecycle@1; run every plugins/*/test.py as android.yml does and fix what fails; run the lifecycle loop and axf-data tests until green; commit and push.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "",
      "group": "",
@@ -433803,12 +434510,78 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T13:56:04.526Z",
      "note": "",
-     "rev": 1,
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"spec\"",
+      "lane": "emergency",
+      "at": "2026-11-29T13:20:26.616Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 25,
+       "priorFailures": 0
+      }
+     },
+     "rev": 9,
      "createdAt": "2026-11-29T12:42:05.330Z",
-     "updatedAt": "2026-11-29T12:42:05.330Z"
+     "updatedAt": "2026-11-29T13:56:05.169Z",
+     "statusAt": "2026-11-29T13:21:55.761Z",
+     "statusBy": "orchestrator",
+     "attempt": 2,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T13:17:38.016Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      },
+      {
+       "status": "pulling-main",
+       "at": "2026-11-29T13:19:51.866Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "cutting its worktree and pulling main"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-29T13:20:00.849Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-29T13:20:53.542Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to hulu0241"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T13:21:18.833Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on hulu0241: refused: fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1 already has a live session: lock launching (heartbeat 2026-11-29T13:21:09.793Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-29T13:21:55.761Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1--gina on hulu0241"
+      }
+     ],
+     "status": "building",
+     "account": "hulu0241",
+     "worktree": "/root/axf-builds/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
+     "branch": "claude/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
+     "tmux": "axf-fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1--gina"
     }
    ],
    "profiles": [
@@ -433819,7 +434592,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 4,
+   "rev": 30,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -433828,7 +434601,62 @@
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
-   "copies": []
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-29T13:22:25.433Z",
+   "statusBy": "orchestrator",
+   "attempt": 2,
+   "statusLog": [
+    {
+     "status": "failed",
+     "at": "2026-11-29T13:17:01.224Z",
+     "by": "watchdog",
+     "attempt": 1,
+     "why": "pending did not move after 2 re-run(s) of the transition (7 min past its budget)"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-29T13:17:41.450Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "1 step for 6 slots"
+    },
+    {
+     "status": "pulling-main",
+     "at": "2026-11-29T13:19:29.285Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "emergency build: skips the line"
+    },
+    {
+     "status": "assigning-models",
+     "at": "2026-11-29T13:20:14.360Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "every step has main"
+    },
+    {
+     "status": "ready",
+     "at": "2026-11-29T13:20:29.761Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "models assigned by the triage gate"
+    },
+    {
+     "status": "sending",
+     "at": "2026-11-29T13:21:03.508Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "sending s1"
+    },
+    {
+     "status": "building",
+     "at": "2026-11-29T13:22:25.433Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "s1 is in a slot"
+    }
+   ]
   },
   {
    "id": "step-rule-run-plugin-lifecycle-check",
