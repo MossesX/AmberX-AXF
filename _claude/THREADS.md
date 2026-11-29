@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `x.libs.core` added (12 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.engine.uiport` added (5 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.engine.dev` added (4 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.session` added (7 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 21:26 UTC · `land-plugin-removal-part-1-now-steps-2-6` added (1 steps) (all) · claude
 - 2026-11-29 21:26 UTC · `autofixer-runs-outside-the-build-slots` added (1 steps) (all) · claude
 - 2026-11-29 21:31 UTC · `toolbar-tap-confirm` → landed, note (all) · watchdog
+- 2026-11-29 21:31 UTC · `claude-settings` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
