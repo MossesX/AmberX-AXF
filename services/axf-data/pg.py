@@ -41,7 +41,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from journal import KEEP, KEEP_LARGE, LARGE, Journal
+from journal import KEEP, KEEP_LARGE, LARGE, Journal, history_rev, keeps_copy, no_copy
 from store import (ETAG, LIMITS, NAMESPACES, ZERO16, Caller, DataError, _frame, _matches, canonical, etag_of, journal_line,
                    manifest_of, norm_if_match, now_iso, parse_namespace, sha)
 import tables as T
@@ -793,11 +793,31 @@ class PgJournal(Journal):
         if r['ns'] == '_meta' or r['kind'] == 'journal':
             return
         if r.get('content_type') == SQLITE_CT:
-            return  # a mirrored SQLite file is big and its rows are the history; the blob is kept once
+            # a mirrored SQLite file is big and its rows are the history: the blob is kept once. The copy this write
+            # replaced has no history row to hold it, so it goes now (it used to stay for good: 105 MB per upload)
+            if prev and prev.get('blob_sha') and prev['blob_sha'] != r.get('blob_sha'):
+                self._gc_blob(cur, prev['blob_sha'])
+            return
+        record = r['kind'] != 'blob' and not r['deleted']
+        large = record and (r['size'] or 0) > LARGE
+        if large:
+            # a large record (the builds store: 16 MB, patched several times a minute) keeps every rev's line and a
+            # full copy once per LARGE_EVERY_S; a copy per write was 16 MB of history for a one-build change
+            cur.execute('SELECT at FROM history WHERE ns=%s AND path=%s AND body IS NOT NULL ORDER BY rev DESC LIMIT 1', (r['ns'], r['path']))
+            last = cur.fetchone()
+            if not keeps_copy(r['size'], r['at'], last['at'] if last else None, created=not prev or bool(prev['deleted'])):
+                body = None
         cur.execute('INSERT INTO history (ns, path, rev, etag, at, actor, size, content_type, deleted, op, body, blob_sha) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) '
                     'ON CONFLICT (ns, path, rev) DO UPDATE SET etag=EXCLUDED.etag, at=EXCLUDED.at, actor=EXCLUDED.actor, size=EXCLUDED.size, content_type=EXCLUDED.content_type, deleted=EXCLUDED.deleted, op=EXCLUDED.op, body=EXCLUDED.body, blob_sha=EXCLUDED.blob_sha',
                     (r['ns'], r['path'], r['rev'], r['etag'], r['at'], r['by'], r['size'], r['content_type'], bool(r['deleted']), op,
-                     None if (r['kind'] == 'blob' or r['deleted']) else body, r.get('blob_sha')))
+                     body if record else None, r.get('blob_sha')))
+        if large:
+            for cond, keep in (('body IS NOT NULL', KEEP_LARGE), ('body IS NULL', KEEP)):
+                cur.execute(f'SELECT rev FROM history WHERE ns=%s AND path=%s AND blob_sha IS NULL AND {cond} ORDER BY rev DESC LIMIT 1 OFFSET %s', (r['ns'], r['path'], keep))
+                old = cur.fetchone()
+                if old:
+                    cur.execute(f'DELETE FROM history WHERE ns=%s AND path=%s AND blob_sha IS NULL AND {cond} AND rev <= %s', (r['ns'], r['path'], old['rev']))
+            return
         keep = KEEP_LARGE if (r['size'] or 0) > LARGE else KEEP
         cur.execute('SELECT rev, blob_sha FROM history WHERE ns=%s AND path=%s ORDER BY rev DESC OFFSET %s', (r['ns'], r['path'], keep))
         old = cur.fetchall()
@@ -816,11 +836,14 @@ class PgJournal(Journal):
         """Hook for listeners: a SQLite upload was exploded into rows (kept for later listeners)."""
 
     def history(self, ns: str, path: str) -> dict:
-        rows = self.st.fetchall('SELECT rev, etag, at, actor AS by, size, content_type, deleted, op FROM history WHERE ns=%s AND path=%s ORDER BY rev DESC', (ns, path))
-        if not rows and not self.st._row(ns, path):  # noqa: SLF001
+        rows = self.st.fetchall('SELECT rev, etag, at, actor AS by, size, content_type, deleted, op, (body IS NULL AND blob_sha IS NULL AND NOT deleted) AS thin FROM history WHERE ns=%s AND path=%s ORDER BY rev DESC', (ns, path))
+        live = self.st._row(ns, path)  # noqa: SLF001
+        if not rows and not live:
             raise DataError('not_found', f'{ns}/{path} has no history', ns=ns, path=path)
-        return {'$axf': 'data-history@1', 'ns': ns, 'path': path,
-                'revs': [{'rev': r['rev'], 'etag': r['etag'], 'at': r['at'], 'by': r['by'], 'size': r['size'], 'contentType': r['content_type'], 'deleted': bool(r['deleted']), 'op': r['op']} for r in rows]}
+        return {'$axf': 'data-history@1', 'ns': ns, 'path': path, 'revs': [history_rev(r, live['rev'] if live and not live['deleted'] else 0) for r in rows]}
+
+    def copies(self, ns: str, path: str) -> list[int]:
+        return [r['rev'] for r in self.st.fetchall('SELECT rev FROM history WHERE ns=%s AND path=%s AND NOT deleted AND (body IS NOT NULL OR blob_sha IS NOT NULL) ORDER BY rev DESC', (ns, path))]
 
     def one(self, ns: str, path: str, rev: int) -> dict:
         r = self.st.fetchone('SELECT ns, path, rev, etag, at, actor AS by, size, content_type, deleted, op, body, blob_sha FROM history WHERE ns=%s AND path=%s AND rev=%s', (ns, path, rev))
@@ -833,11 +856,42 @@ class PgJournal(Journal):
             return None
         if h.get('blob_sha'):
             return self.st.blob_bytes(h['blob_sha'])
-        return bytes(h['body']) if h.get('body') is not None else None
+        if h.get('body') is None:
+            return self.live_body(h)
+        return bytes(h['body'])
+
+    def sweep(self, apply: bool = False, history: bool = False, grace_s: int = 600) -> dict:
+        """What the store holds for nothing, and (apply) its removal. → { blobs: {count, bytes}, history: {count, bytes}, applied }
+
+        blobs    copies no key and no history row points at (older than `grace_s`: a write in flight is left alone).
+                 A replaced SQLite upload used to stay for good; on_row frees it now, this takes what was left before.
+        history  (only with history=True) the full copy a history row holds of a record over LARGE while that rev is
+                 still the live one: the record is the copy (live_body), so the row keeps its line and drops the body.
+        """
+        st = self.st
+        before = (datetime.now(timezone.utc) - timedelta(seconds=grace_s)).isoformat().replace('+00:00', 'Z')
+        unref = ('FROM blobs b WHERE b.at < %s AND NOT EXISTS (SELECT 1 FROM keys k WHERE k.blob_sha = b.sha) '
+                 'AND NOT EXISTS (SELECT 1 FROM history h WHERE h.blob_sha = b.sha)')
+        dup = ("FROM history h JOIN keys k ON k.ns = h.ns AND k.path = h.path AND k.rev = h.rev "
+               "WHERE h.body IS NOT NULL AND h.size > %s AND NOT k.deleted AND k.kind = 'record'")
+        with st.lock:
+            b = st.fetchone(f'SELECT COUNT(*) AS n, COALESCE(SUM(b.size), 0) AS bytes {unref}', (before,))
+            out = {'blobs': {'count': b['n'], 'bytes': int(b['bytes'])}, 'history': {'count': 0, 'bytes': 0}, 'applied': bool(apply)}
+            if history:
+                h = st.fetchone(f'SELECT COUNT(*) AS n, COALESCE(SUM(h.size), 0) AS bytes {dup}', (LARGE,))
+                out['history'] = {'count': h['n'], 'bytes': int(h['bytes'])}
+            if apply:
+                with st.tx() as cur:
+                    cur.execute(f'DELETE FROM blobs WHERE sha IN (SELECT b.sha {unref})', (before,))
+                    if history:
+                        cur.execute(f'UPDATE history SET body = NULL WHERE (ns, path, rev) IN (SELECT h.ns, h.path, h.rev {dup})', (LARGE,))
+        return out
 
     def restore(self, ns: str, path: str, rev: int, caller: Caller, if_match: str = '') -> dict:
         h = self.one(ns, path, rev)
         data = self.body(h)
+        if data is None and not h['deleted']:
+            raise no_copy(ns, path, rev, self.copies(ns, path))
         if data is None:
             raise DataError('invalid_body', f'{ns}/{path} rev {rev} is a delete: nothing to restore', ns=ns, path=path, rev=rev)
         with self.st.lock:

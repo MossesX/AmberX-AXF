@@ -217,6 +217,30 @@ try {
     assert.ok(io.journalOf('heavy').every((x) => x.after && !x.broken), 'every revision can be rebuilt');
   });
 
+  await t('B4-07 journal: a change of place only is a diff at a full-copy revision too; a real change there is still whole', () => {
+    reset(); process.env.AXF_BUILDS_JOURNAL_FULL = '2';
+    const ids = ['pa', 'pb', 'pc'];
+    io.withStore((s) => { for (const id of ids) s.builds.push({ id, title: id, detail: 'd'.repeat(6000), status: 'pending', profile: 'all', steps: [{ id: 's1', text: 'one' }] }); return s; }, { by: 'test', action: 'add' });
+    const orderOf = () => Object.fromEntries(io.loadStore().builds.filter((b) => ids.includes(b.id)).map((b) => [b.id, b.order.all]));
+    const o1 = orderOf();
+    // rev 2 of each build (a full-copy revision): only its place moves, as a renumber does to every build of a profile
+    io.withStore((s) => { for (const b of s.builds) if (ids.includes(b.id)) b.order.all = o1[b.id] + 10; return s; }, { by: 'test', action: 'renumber' });
+    const o2 = orderOf(); assert.deepEqual(o2, Object.fromEntries(ids.map((id) => [id, o1[id] + 10])));
+    const moved = JSON.parse(journalLines()[1]);
+    assert.deepEqual(moved.builds.map((x) => [x.rev, !!x.diff, !!x.after, !!x.before]), ids.map(() => [2, true, false, false]), 'three diffs, no full copy');
+    assert.ok(moved.builds.every((x) => JC.placeOnly(x.diff)) && Buffer.byteLength(journalLines()[1]) < 1500, `the line is small (${Buffer.byteLength(journalLines()[1])} bytes)`);
+    // rev 3: a diff; rev 4: a real change at a full-copy revision is whole
+    io.withStore((s) => { s.builds.find((b) => b.id === 'pa').title = 'three'; return s; }, { by: 'test', action: 'edit' });
+    io.withStore((s) => { s.builds.find((b) => b.id === 'pa').title = 'four'; return s; }, { by: 'test', action: 'edit' });
+    const items = journalLines().slice(2).map((l) => JSON.parse(l).builds[0]);
+    assert.deepEqual(items.map((x) => [x.rev, !!x.after]), [[3, false], [4, true]]);
+    // the history rebuilds every revision across the place-only diff, and none is broken
+    const h = io.journalOf('pa');
+    assert.deepEqual(h.map((x) => [x.buildRev, !!x.broken, x.after?.order?.all, x.after?.title]), [[1, false, o1.pa, 'pa'], [2, false, o2.pa, 'pa'], [3, false, o2.pa, 'three'], [4, false, o2.pa, 'four']]);
+    assert.equal(JC.placeOnly({ set: { rev: 2, title: 'x' } }), false); assert.equal(JC.placeOnly({ set: { rev: 2 }, steps: { set: [] } }), false);
+    delete process.env.AXF_BUILDS_JOURNAL_FULL;
+  });
+
   await t('B4-07 journal: parts older than 30 days are gzipped, byte for byte, and still read', () => {
     const before = io.journalOf('heavy').map((x) => JSON.stringify(x));
     const part = readdirSync(journalDir).find((f) => f.endsWith('.jsonl')); const plain = readFileSync(join(journalDir, part));

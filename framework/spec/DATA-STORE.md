@@ -114,6 +114,8 @@ Base path `/v1`. Namespaces and paths are URL segments as written above (`/v1/pl
 | list | `GET /v1/<ns>?prefix=&after=&limit=` | `data-list@1` | metadata only, path order, `limit` ≤ 1000, `after` is the last path seen; `?deleted=1` includes tombstones |
 | append | `POST /v1/<key>:append` | `{ $axf: 'data-append@1', ns, path, first, last, count }` | body `{ entries: [ … ] }` ≤ 4 MiB, each entry ≤ 256 KiB; the key becomes a journal on first append; `Idempotency-Key` header makes a retry safe (same key → same `first`) |
 | patch | `POST /v1/<key>:patch` | `data-patch@1` = `{ $axf, record: data-record@1, applied, added, journal: data-append@1 \| null }` | body `{ head?: { … }, lists: { <list>: [{ key, ifRev?, item }] }, journal?: { path, entry, idem? } }` on a table-backed record whose list has a key (the builds store: `builds` keyed by `id`). Only the named items are written and, on Postgres, only their rows are locked (`SELECT … FOR UPDATE`); `head` sets the record's other fields (rev, updatedAt, meta…); the journal line lands in the same transaction. `ifRev: n` = the item must still be at rev n (an item without a whole-number rev counts as 1), `null` = must not exist, absent = no check. A failed check is `409 conflict` naming the items and nothing is written. Needs `write` on the key and `append` on the journal path. The record's rev and etag move as on a put (the etag is of the assembled record), so readers using `If-Match` are unaffected |
+| rows | `GET /v1/rows/<namespace>?id=&where=&fields=&order=&limit=&offset=` | `{ rows: [ … ], total, limit, offset }` | one page of a table-backed store's rows, filtered, ordered and paged in the database: see Row queries below. Needs `read` on what holds the rows. `404 not_found` for a namespace without rows |
+| patch row | `PATCH /v1/rows/<namespace>/<id>` | the updated row | body: a JSON object merged into the one row `<id>` names (top-level fields replace, nothing is removed). Needs `write` on the key the row lives in. `404 not_found` for an unknown namespace or id |
 | read journal | `GET /v1/<key>?since=<seq>&limit=` | `{ $axf: 'data-entries@1', entries: [data-entry@1…], next }` | `since` exclusive, `limit` ≤ 5000; `?tail=n` for the last n |
 | watch | `GET /v1/watch?ns=a,b&prefix=&since=<cursor>` | SSE of `data-change@1`, event `change`, `id` = cursor | a reconnect sends `Last-Event-ID`; a `cursor` older than the retained feed (30 days) answers `cursor_expired` so the client lists instead |
 | snapshot | `POST /v1/snapshot` `{ namespaces?: [ns…] }` | `data-manifest@1` | writes `_meta/manifests/<id>` and `/v1/snapshot/<id>.tar` (every live body, one file per key, `manifest.json` inside); `GET /v1/snapshot/<id>` reads the manifest |
@@ -146,6 +148,70 @@ changed it gets `conflict` for that build only (re-read, re-apply, retry: `frame
 5 times). The SQLite engine answers the same patch on the document (`store.py` `Store.patch`): read, check each item's rev,
 replace, write with the etag read, append the line; same answers, no row locks. `services/axf-data/tables.py`
 (`check_patch`, `rev_conflicts`, `apply_patch_doc`) is the one definition both engines use.
+
+### Row queries (Nov 28 2026; the one table Nov 29 2026)
+
+Additive to data-store@1: two routes, no existing route changes meaning. A caller that wanted the queued builds, or one
+build, had to `GET builds/store.json` (every build, every step, every note) and filter in its own memory.
+`GET /v1/rows/<namespace>` answers one page of rows instead, and the filter, the order and the page run in the database
+(`services/axf-data/rows.py`): on Postgres as `WHERE` / `ORDER BY` / `LIMIT` / `OFFSET` against the rows `tables.py`
+keeps for a DocTable or a RecordTable, plus one query per child table for the rows of the page only (a build's steps
+and notes). The document is never assembled.
+
+`<namespace>` names the table: a data namespace that holds one such table (`ui-review`, `settings`, `planner`,
+`changes`) or the table's own name (`ui_review_items`, `settings`, `planner_items`, `codebase_changes`, `build_items`,
+`builds`, and the ones that share `console`, `plugins` or `ci-skip`: `agent_slots`, `control_targets`, `projects`,
+`autofix_runs`, `ci_skips`…). Anything else, including a namespace that exists but has no rows (`notes`), is
+`404 not_found`.
+
+The builds (the one table, build-item@1): a plan or a build is one `build_items` row, the builds@1 record under its
+`build` field, the summary (`status`, `state`, `title`, `priority`, `pos`, `profile`…) in lifted columns.
+
+| Name | Rows |
+|---|---|
+| `build_store` | the plan and build rows of the ACTIVE build store profile: what every reader of "the builds" wants. The twin of the SQL view `build_store`; it follows `builds/items/_store/active.json` |
+| `build_items` | the table itself: every profile's rows, and each profile's `_head` / `_tree` rows and the active-profile row. Narrow it with `where=profile=<id>` |
+| `builds` | the rows of the `builds/store.json` document. After the one-table cut that document is a sealed projection (`movedTo`): it still pages, and a patch to it is `409 conflict` naming `build_store` |
+
+The queued builds, lightest answer: `GET /v1/rows/build_store?where=status=queued&order=pos&fields=id,title,status,build.branch,build.pr`.
+
+| Param | Meaning |
+|---|---|
+| `id` | repeatable, exact match on the row's id: the list key of a keyed list (a build's `id`), the `id` field of an unkeyed list, the `id` field or the key's path of a RecordTable row |
+| `where` | repeatable `field=value`: equality on a top-level field, compared as text (`status=queued`, `rev=4`, `hidden=true`); terms are ANDed. A lifted column is used where there is one, `extra` otherwise. Strings, numbers and booleans only. A dotted name reaches into an object the row holds (`build.project=axf`); a top-level field of that exact name wins |
+| `fields` | comma list (or repeated): only these top-level fields come back; a child list (`steps`, `notes`) is read only when named. A dotted name brings back that one value inside its object (`build.branch` → `{ "build": { "branch": … } }`), so a page of builds need not carry their steps |
+| `order` | `field` ascending or `-field` descending (dotted names too); rows without the field come last; ties keep the stored order (list position, or the key's path), which is also the default order |
+| `limit` | default 50, at most 500 (a larger value is cut to 500); `0` answers the count alone |
+| `offset` | rows to skip, default 0 |
+
+The answer is `{ "rows": [ … ], "total": <n>, "limit": <n>, "offset": <n> }`: `total` counts every match, not the page.
+A row is the item exactly as it sits in the document. Two address fields are added where the item alone does not say
+where it lives, and both work in `where` and `order`: `_list` on a table that holds several lists (`agent_slots`:
+`running`, `queue`, `heavy`, `done`; `control_targets`) and `_path` on a RecordTable row (the key's path under its
+namespace). A known namespace with nothing stored answers no rows and `total: 0`.
+
+`PATCH /v1/rows/<namespace>/<id>` merges a JSON object into one row and answers the updated row. Top-level fields in
+the body replace the row's; nothing is removed; a child list is replaced only when the body names it. The id of a keyed
+row cannot change (`invalid_body`). An id that names rows in more than one list is `409 conflict` until the caller
+narrows it with `?where=_list=<list>` (a `build_items` id two profiles share: `?where=profile=<id>`, or the key's
+path as the id). `?deep=1` merges objects field by field instead of replacing them: `{ "build": { "status": "running" } }`
+sets one field of a build and leaves its steps and notes as they are; lists and scalars still replace. A `build_items`
+/ `build_store` row has its summary fields worked out again from its `plan` and `build` on every patch
+(`compose_row`, the twin of `framework/cli/build-items.mjs` `composeRow`), so `status` always follows `build.status`
+and cannot be set against it; `id`, `profile`, `build.id` cannot change and the build cannot be dropped
+(`invalid_body`). The write goes through the store's own write path, so the record's rev, etag,
+history and change feed move as on any write: `data-patch@1` for a keyed list (only that row is locked and rewritten),
+a put with the etag read for a RecordTable row or an unkeyed list (where only the rows whose content changed are
+rewritten). It carries no `ifRev`: a writer that must not overwrite a concurrent change uses `:patch`.
+
+Auth is the grant the same data needs on the key routes: `read` on the document (`builds/store.json`) or on the
+namespace of a RecordTable for the query, `write` on the document or on the row's key for the patch.
+
+The SQLite engine has no row tables, so there the same answers are computed from the document (the twin of the SQL,
+like `Store.patch`); in shadow mode a patch is mirrored like every other write. MCP: `rows_query` and `row_patch`
+(`services/axf-data/mcp.py`). Tests: `test_rows_*` in `services/axf-data/test_store.py`, replayed on Postgres by
+`test_pg.py`, where `test_rows_run_in_the_database` also checks that no document is assembled and
+`test_rows_build_store_runs_in_the_database` that a page of the active profile's builds is one statement on `build_items`.
 
 ## Errors
 
@@ -380,6 +446,38 @@ JSON, key order and `1.0` vs `1` never matter (canonical form, as everywhere in 
 kept once (no history copies) so `sqliteHydrate` still works. `chats.db` is bigger than a blob may be: `mirror_sync.py`
 (nightly cron, `POST /v1/_meta/tables/sync`, `axf data tables --sync chats`) reads the mounted file instead. Until those
 two plugins write rows themselves, their SQLite files stay the writers' truth and the rows are the queryable copy.
+
+**History stays small (Nov 29 2026).** Three things filled the store on every build change, and each is closed in the
+engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/axf-data/test_history_small.py`):
+
+- A SQLite upload keeps no history, so nothing freed the copy a new upload replaced: the 105 MB ledger, sent several
+  times a minute, left about 200 GB of unreferenced blobs in 12 hours. The replaced blob is freed in the same
+  transaction. At every start the server deletes unreferenced blobs and drops the second copy history holds of a live
+  record over 1 MiB (`AXF_DATA_SWEEP=0` turns that off).
+- A record over 1 MiB keeps every rev's line in `history` (newest `AXF_DATA_HISTORY_KEEP`, 50) but a full copy only once
+  per `AXF_DATA_HISTORY_LARGE_EVERY_S` (3600; the newest `AXF_DATA_HISTORY_KEEP_LARGE`, 10, stay). A one-build patch of
+  the builds store used to write a 16 MB copy. `GET <key>:history` marks a rev without a copy `snapshot: false`;
+  restoring one answers `invalid_body` and names the revs that can be restored. Records up to 1 MiB are unchanged.
+- The write that creates a record over 1 MiB keeps no second copy: while that rev is live the record is its copy
+  (`history?rev=` reads it). `builds/journal-large/*` records are written once and were held twice.
+
+- A journal line over 256 KiB is written as a `builds/journal-large/*` record (12,009 of them, 22 GB). What filled them
+  was not a build's change but its place: taking one build out of a profile's list renumbers every build after it
+  (1,070 builds in one line), and every 20th revision of a build was journalled whole, before and after. Six lines
+  sampled from Nov 26 held 5,820 diffs (1.1 MB) and 462 full copies (11 MB), every one of them a change of `order`
+  only. A change of place alone is now a diff at any revision (`framework/plan/builds-journal-core.mjs` `placeOnly`):
+  a renumber of 1,070 builds is one line of about 200 KB in the journal and no journal-large record. Records already
+  written stay (they are history; deleting them is an operator's call).
+
+`python3 sweep.py` (in the container: `docker exec axf-data python3 sweep.py`) reports what is already there: blobs
+nothing points at, and history copies that duplicate a live record over 1 MiB. `--apply` deletes the blobs, `--apply
+--history` also drops the duplicate copies (what a start does), `--vacuum` lets Postgres reuse the space at once. The client side sends less too:
+`sqliteUpload` spaces shadow uploads (`AXF_DATA_SQLITE_UPLOAD_GAP_S`, 300) and the builds store's status reads are row
+queries (`framework/cli/builds-store.mjs` `rowsOn`). The console server reads builds the same way
+(`apps/console-web/server/data_store.py`: `builds_page` takes a short index of every build and then the page's own
+rows, `build_row` and `build_update` read one row, `rows_query` is the call itself), and the dispatcher's one-build
+lookups are row queries by id, alias or pending id (`findBuildRow`, `build-rows.mjs` `readBuild`). An axf-data without
+the route is found out once and read through the store's key; `AXF_BUILDS_ROWS=0` forces that path on both sides.
 
 **Engine move** (`services/axf-data/engine.py`, `data-engine@1`): `sqlite → shadow → postgres`, inside the service.
 `migrate_pg.py` copies a SQLite axf-data over (backup first, every key with its rev / etag / at / by, journal lines

@@ -11,6 +11,9 @@ Routes (base /v1, spec framework/spec/DATA-STORE.md → Operations):
   DELETE /v1/<key>                          same preconditions; leaves a tombstone
   GET    /v1/<ns>                           data-list@1 (?prefix= &after= &limit= &deleted=1); `plugins/<folder>` too
   POST   /v1/<key>:append                   { entries } ; Idempotency-Key
+  GET    /v1/rows/<namespace>               one page of a store's rows (rows.py): ?id= &where=field=value &fields= &order= &limit= &offset=
+  PATCH  /v1/rows/<namespace>/<id>          merge a JSON object into one row (?deep=1: objects merge field by field); answers the updated row
+                                            (namespace: a table name, or `build_store` = the active build store profile's plans and builds)
   POST   /v1/<key>:patch                    data-patch@1: { head?, lists: { <list>: [{ key, ifRev?, item }] }, journal? } on a
                                             table-backed record (the builds store): only the named rows are locked and rewritten
   GET    /v1/<ns>:manifest                  one namespace of data-manifest@1
@@ -41,6 +44,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+import rows
 from auth import Auth, Principal
 from engine import open_store
 from store import Caller, DataError, Store, parse_key, parse_namespace
@@ -148,6 +152,25 @@ def create_app(data_dir: Path | str = DATA_DIR, store: Store | None = None) -> F
         p = who(req)
         p.need('admin', '_meta')
         return _revoke(st, jti, p.sub)
+
+    # row queries (rows.py): filter, order and page in the database instead of reading a whole store
+    @app.get('/v1/rows/{namespace}')
+    def rows_get(namespace: str, req: Request):
+        p = who(req)
+        t = rows.source(namespace)
+        rows.need_read(p, t)
+        q = req.query_params
+        return rows.query(st, t, rows.parse_query(q.getlist('id'), q.getlist('where'), ','.join(q.getlist('fields')), q.get('order'), q.get('limit'), q.get('offset')))
+
+    @app.patch('/v1/rows/{namespace}/{rid:path}')
+    async def rows_patch(namespace: str, rid: str, req: Request):
+        p = who(req)
+        t = rows.source(namespace)
+        rows.need_read(p, t)
+        if isinstance(t, rows.T.DocTable):
+            rows.need_write(p, t)
+        return rows.patch(st, t, rid, await _json(req), Caller(p.sub), where=req.query_params.getlist('where'), allow=lambda path: rows.need_write(p, t, path),
+                          deep=req.query_params.get('deep', '') in ('1', 'true'))
 
     @app.api_route('/v1/{rest:path}', methods=['GET', 'PUT', 'DELETE', 'POST'])
     async def data(rest: str, req: Request):

@@ -410,6 +410,11 @@ fixtures did not change, so there is nothing new to port; the Kotlin gap above i
 (`data-tables@1`, `data-engine@1`, `data-mirror-run@1`) are operator frames read by the console, the CLI and voice; no
 Android app renders them.
 
+Build emergency-finish-ripping-out-7-mb-status (Nov 29 2026) adds `rows(namespace, { id, where, fields, order, limit,
+offset })` to the Node client (`framework/core/data-store.mjs`, http backend: `GET /v1/rows/<namespace>`; an axf-data
+without the route answers `not_found` with `noRows`) and spaces shadow uploads in `sqliteUpload`
+(`framework/core/data-files.mjs`). No fixture changed. Kotlin twin deferred with the rest of the data-store@1 client.
+
 Build stop-auto-lander-committing-tracking adds `framework/core/tracking-paths.mjs` (tracking-paths@1: the files a build
 branch never commits) and the builds journal's hub home (builds-journal@1). Build tooling only (lander, CI, CLI): no
 Kotlin twin, none needed; the baked copies ride along unused.
