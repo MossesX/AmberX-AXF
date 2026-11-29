@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `launch-landing-page-waitlist-referral` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · [demo] `demo-video-series-three-minute-browser` added (24 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `group-chat-audio-hear-agents-talk-while` added (5 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `orchestrator-checks-shipped-features-2` added (0 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:51 UTC · `account-failover-notify` → fixing, note (all) · watchdog
 - 2026-11-29 22:51 UTC · `every-skin-ships-light-dark-colour-theme` → landed, note (all) · watchdog
 - 2026-11-29 22:51 UTC · `skins-plugin-merge-main-and-land` → landed, note (all) · watchdog
+- 2026-11-29 22:51 UTC · `hotfix-desktop-console-draws-app-menu` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
