@@ -846,61 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 23:51 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:52 UTC · `banner-one-line` merged, note (all) · cron
-- 2026-11-28 23:53 UTC · `pipeline-autofixer` s16 undone (all) · orchestrator
-- 2026-11-28 23:54 UTC · `pipeline-autofixer` s16 done (all) · headless
-- 2026-11-28 23:55 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-28 23:57 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 00:02 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 00:03 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 00:03 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 00:03 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 00:05 UTC · `plugin-removal-check` s9 undone, s10 undone, note (all) · watchdog
-- 2026-11-29 00:06 UTC · `plugin-removal-check` s9 done (all) · headless
-- 2026-11-29 00:06 UTC · `plugin-removal-check` s10 done (all) · headless
-- 2026-11-29 00:11 UTC · `grids-get-their-own-full-token-set` → queued, note (all) · watchdog
-- 2026-11-29 00:21 UTC · `fast-stale-check-page-load-build-store` → queued, note (all) · watchdog
-- 2026-11-29 00:31 UTC · `plan-studio-collapse-all-expand-all` → queued, note (all) · watchdog
-- 2026-11-29 00:40 UTC · `ci-skip-gate` s1 done, s2 done, s3 done, s4 done, s5 done, note (all) · reconciler
-- 2026-11-29 00:40 UTC · `pipeline-autofixer` s1 done, s2 done, s4 done, s6 done, s7 done, s11 done, s14 done, s15 done, note (all) · reconciler
-- 2026-11-29 00:56 UTC · `pipeline-autofixer` note (all) · claude
-- 2026-11-29 00:58 UTC · `pipeline-autofixer` → merging-pr (all) · claude
-- 2026-11-29 00:58 UTC · `pipeline-autofixer` note (all) · claude
-- 2026-11-29 00:59 UTC · `pipeline-autofixer` PR 958, merged, note (all) · claude
-- 2026-11-29 00:59 UTC · `pipeline-autofixer` note (all) · lander
-- 2026-11-29 00:59 UTC · `fix-step-exit-lock-jam` PR 956, merged, note (all) · claude
-- 2026-11-29 00:59 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-29 01:00 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
-- 2026-11-29 01:03 UTC · `pipeline-autofixer` → landed (all) · claude
-- 2026-11-29 01:03 UTC · `fix-step-exit-lock-jam` → landed (all) · claude
-- 2026-11-29 01:10 UTC · `ci-skip-gate` note (all) · watchdog
-- 2026-11-29 01:10 UTC · `plugin-removal-check` note (all) · watchdog
-- 2026-11-29 01:14 UTC · `ci-skip-gate` PR 957, merged, note (all) · claude
-- 2026-11-29 01:14 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-29 01:14 UTC · `ci-skip-gate` → landed (all) · claude
-- 2026-11-29 01:20 UTC · `plugin-removal-check` note (all) · watchdog
-- 2026-11-29 01:21 UTC · `plugin-removal-check` note (all) · watchdog
-- 2026-11-29 01:22 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 01:29 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 01:29 UTC · `plugin-removal-check` note (all) · orchestrator
-- 2026-11-29 01:42 UTC · `one-store-plans-builds-one-table-build` → landed, PR 955, merged (all) · claude
-- 2026-11-29 01:43 UTC · `plugin-removal-check` → landed, PR 959, merged (all) · claude
-- 2026-11-29 02:25 UTC · `fix-interface-scope-settings` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-hubsync-look-source` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-banner-snap` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `amberx-push` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `amberx-assistant-agents` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `plugin-removal-check` note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `lander-fallback` s1 done, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-red-main-ci` note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-tick-ingest-exit-spool` note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `emergency-finish-7mb-status-file` s1 done, s2 done, s3 done, s4 done, s5 done, note (all) · foreign-write
-- 2026-11-29 03:02 UTC · `fix-ci-pr945-profile-manager` s1 done, s2 done, note (all) · foreign-write
-- 2026-11-29 03:02 UTC · `fix-tick-ingest-exit-spool` added (1 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `fix-red-main-ci` added (2 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `lander-fallback` added (8 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `pipeline-autofixer` added (16 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `ci-skip-gate` added (13 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
@@ -1246,6 +1191,61 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 08:51 UTC · `claude-settings` note (all) · watchdog
 - 2026-11-29 08:51 UTC · `home-cards-live` note (all) · watchdog
 - 2026-11-29 08:51 UTC · `console-wake` → landed, note (all) · watchdog
+- 2026-11-29 08:52 UTC · `console-wake` → complete, note (all) · verify
+- 2026-11-29 08:57 UTC · `amberx-voice-fix` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:57 UTC · `axhub-web-app-live-at-axhub-amberxai-com-banner` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:57 UTC · `walkthrough-view-fallback` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:57 UTC · `claude-accounts-switch` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:57 UTC · `one-look-opus` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:57 UTC · `console-rename-gizmox-ai-studio` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:57 UTC · `hub-look-all-assets` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:57 UTC · `leftovers` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `shot-groups` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `shots-tab` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `angel-screens-compact` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `angel-app-compact` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `build-breaker` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `design-packs` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `feature-matrix-compact` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `plugin-theme-override` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `move-status-out-of-claude-md` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:58 UTC · `merge-approvals` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `install-tmux-ntfy-tailscale` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `design-package-thread` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `banner-apply-all-keys-recheck` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `amberx-router-name` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `approval-reasons` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `axhub-oauth-thread` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `project-thread-139zmj` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `project-thread-kxgzso` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `project-thread-usdp87` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 08:59 UTC · `project-thread-74063i` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:00 UTC · `project-thread-jjbcw6` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:00 UTC · `project-thread-qwqfp4` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:00 UTC · `project-thread-i70ntv` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:00 UTC · `project-thread-24jq9j` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:00 UTC · `project-thread-c4xw4s` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:00 UTC · `project-thread-lmyb8k` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:00 UTC · `project-thread-l3b0qo` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 09:01 UTC · `terminal-sessions-nav` note (all) · watchdog
+- 2026-11-29 09:09 UTC · `emergency-finish-ripping-out-7-mb-status` added (3 steps) (all) · claude
+- 2026-11-29 09:11 UTC · `auto-land` → landed, note (all) · watchdog
+- 2026-11-29 09:11 UTC · `ui-review-shots` → landed, note (all) · watchdog
+- 2026-11-29 09:13 UTC · `auto-land` → complete, note (all) · verify
+- 2026-11-29 09:13 UTC · `ui-review-shots` → complete, note (all) · verify
+- 2026-11-29 09:21 UTC · `crew-live` → landed, note (all) · watchdog
+- 2026-11-29 09:21 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 09:21 UTC · `terminal-vps-host` → landed, note (all) · watchdog
+- 2026-11-29 09:22 UTC · `build-prompt-origin` note (all) · watchdog
+- 2026-11-29 09:22 UTC · `banner-ref-links` note (all) · watchdog
+- 2026-11-29 09:23 UTC · `crew-live` → complete, note (all) · verify
+- 2026-11-29 09:24 UTC · `terminal-vps-host` → complete, note (all) · verify
+- 2026-11-29 09:26 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 09:27 UTC · `emergency-finish-ripping-out-7-mb-status` → failed, note (all) · watchdog
+- 2026-11-29 09:27 UTC · `emergency-finish-ripping-out-7-mb-status` → split (all) · orchestrator
+- 2026-11-29 09:31 UTC · `urgent-main-ci-green` note (all) · watchdog
+- 2026-11-29 09:31 UTC · `ui-review-predicted` → landed, note (all) · watchdog
+- 2026-11-29 09:32 UTC · `agent-pick` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
