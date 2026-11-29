@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `merge-main-land-voice-listener-use` added (10 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `gate-rules-plugin-in-the-console` added (23 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `build-rules-tab-gate-rules-vps-owns` added (25 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `merge-main-land-console-app-part-3` added (10 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 20:31 UTC · `dock-engine` → landed, note (all) · watchdog
 - 2026-11-29 20:31 UTC · `token-control` → landed, note (all) · watchdog
 - 2026-11-29 20:31 UTC · `console-commands` → landed, note (all) · watchdog
+- 2026-11-29 20:31 UTC · `theme-editor` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
