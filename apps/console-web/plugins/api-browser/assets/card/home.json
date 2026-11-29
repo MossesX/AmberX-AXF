@@ -1,0 +1,28 @@
+{
+  "$axf": "asset@1",
+  "type": "card",
+  "id": "api-browser-home",
+  "name": "API Browser",
+  "version": "1.0.0",
+  "description": "API Browser on Home: Every API path of the console.",
+  "author": "AmberX AXF (gate fixer home-card)",
+  "tags": [
+    "home",
+    "plugin-home"
+  ],
+  "data": {
+    "title": "API Browser",
+    "icon": "box",
+    "source": {
+      "kind": "command",
+      "plugin": "api-browser",
+      "command": "registry"
+    },
+    "view": "auto",
+    "refresh": {
+      "kind": "every",
+      "every": 60
+    },
+    "size": "m"
+  }
+}
