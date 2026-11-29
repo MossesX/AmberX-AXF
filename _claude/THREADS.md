@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `banner-apply-all-fable` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `design-package-fable` added (9 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `readme-rule-every-build` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `skins` added (11 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 19:10 UTC · `fix-autofixer-self-merge-ci-plugin` → running-ci (all) · lander
 - 2026-11-29 19:11 UTC · `fable-no-approval` note (all) · watchdog
 - 2026-11-29 19:37 UTC · `autofixer-merges-own-fixes-no-lander` → landed, PR 996, merged (all) · claude
+- 2026-11-29 19:37 UTC · `fix-autofixer-self-merge-ci-plugin` → landed, PR 996, merged (all) · claude
 
 ## Token passes (log)
 
