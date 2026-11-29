@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10555,
- "updatedAt": "2026-11-29T01:00:28.002Z",
+ "rev": 10556,
+ "updatedAt": "2026-11-29T01:00:53.571Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -419493,7 +419493,7 @@
    "pr": "956",
    "mergedAt": "2026-11-28T22:55:13Z",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-29T00:59:40.884Z",
+   "updatedAt": "2026-11-29T01:00:25Z",
    "builtAt": "",
    "notes": [
     {
@@ -420288,6 +420288,10 @@
     {
      "text": "Refused building → landed (asked by claude): landed needs CI green on the merge commit: landed.ci is failure. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-29T00:59:43.067Z"
+    },
+    {
+     "text": "Shipped manifest sm-fix-step-exit-lock-jam rev 1 sent to Shipped features (orchestrator): PR #956, 60 file(s), 3 test line(s), 9 open.",
+     "at": "2026-11-29T01:00:25Z"
     }
    ],
    "approvals": [
@@ -420364,6 +420368,12 @@
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
+   },
+   "shipped": {
+    "id": "sm-fix-step-exit-lock-jam",
+    "rev": 1,
+    "at": "2026-11-29T01:00:25Z",
+    "landedCommit": ""
    },
    "steps": [
     {
@@ -421170,7 +421180,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 259,
+   "rev": 260,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
