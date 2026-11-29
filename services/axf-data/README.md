@@ -61,8 +61,10 @@ only those rows (`SELECT … FOR UPDATE`). It is how `framework/cli/builds-store
 
 `GET /v1/rows/<namespace>` answers one page of a store's rows (`?id=`, `?where=field=value`, `?fields=`, `?order=`,
 `?limit=`, `?offset=`), filtered, ordered and paged in the database instead of in the caller's memory, and
-`PATCH /v1/rows/<namespace>/<id>` merges fields into one row (`rows.py`; MCP `rows_query`, `row_patch`; spec
-DATA-STORE.md → Row queries).
+`PATCH /v1/rows/<namespace>/<id>` merges fields into one row (`?deep=1`: into the objects it holds). The builds are
+`build_store` (the active build store profile's plans and builds, one `build_items` row each; `where=build.project=…`,
+`fields=id,build.branch` reach into the build record) (`rows.py`; MCP `rows_query`, `row_patch`; spec DATA-STORE.md →
+Row queries).
 
 The two SQLite files the console still writes are mirrored table for table: the Shipped features ledger on every upload
 (`ledger_features`, `ledger_edits`, `ledger_manifests`…), the Chat viewer db nightly from the mounted file

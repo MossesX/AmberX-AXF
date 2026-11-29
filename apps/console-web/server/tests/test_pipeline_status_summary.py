@@ -183,6 +183,27 @@ def test_rest_refuses_a_bad_page_and_a_missing_token() -> None:
     assert r.status_code == 200 and len(r.content) < BYTE_CAP
 
 
+def test_console_api_mounts_the_route_behind_its_token() -> None:
+    """GET /api/pipeline-status on the console API itself (main.py), gated like the build routes."""
+    import main
+    paths = [getattr(r, "path", "") for r in main.app.routes]
+    assert mcp_server.PIPELINE_STATUS_PATH in paths, "main.py serves the route"
+    assert paths.index(mcp_server.PIPELINE_STATUS_PATH) < len(paths) - 1, "ahead of the SPA fallback"
+    api = TestClient(main.app)
+    real = main.current_token
+    try:
+        main.current_token = lambda: ""
+        r = api.get(mcp_server.PIPELINE_STATUS_PATH, params={"status": "queued", "limit": 3})
+        assert r.status_code == 200 and r.json()["$axf"] == mcp_server.PIPELINE_STATUS_SCHEMA and len(r.json()["rows"]) == 3 and len(r.content) < BYTE_CAP
+        assert r.json() == _rest(status="queued", limit=3)[0], "the same answer as the route on the MCP app"
+        assert api.get(mcp_server.PIPELINE_STATUS_PATH, params={"limit": "many"}).status_code == 400
+        main.current_token = lambda: "secret"
+        assert api.get(mcp_server.PIPELINE_STATUS_PATH).status_code == 401
+        assert api.get(mcp_server.PIPELINE_STATUS_PATH, headers={"authorization": "Bearer secret"}).status_code == 200
+    finally:
+        main.current_token = real
+
+
 def test_no_status_file_on_disk_afterwards() -> None:
     before = STORE.read_bytes()
     _tool(status="pending", limit=50)

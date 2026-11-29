@@ -21,7 +21,7 @@ Tools (axHub shows them under its downstream prefix, e.g. `data.notes_list`):
                                    owner-only keys change only with Brett's own click in the console
   rows_query {namespace, id?, where?, fields?, order?, limit?, offset?}   one page of a store's rows, filtered, ordered
                                    and paged in the database (rows.py): the queued builds without reading every build
-  row_patch {namespace, id, patch, where?}   merge fields into one row; answers the updated row
+  row_patch {namespace, id, patch, where?, deep?}   merge fields into one row; answers the updated row
   data_get {key} · data_list {ns, prefix?} · data_append {key, entries}   the raw data-store@1 operations
 """
 from __future__ import annotations
@@ -54,11 +54,11 @@ TOOLS: list[dict] = [
     {'name': 'build_note', 'description': "Add a note to a build in the builds store (rev-checked, journalled): keeps builds' notes flowing with the console down.", 'inputSchema': _obj({'id': S, 'text': S}, ['id', 'text'])},
     {'name': 'settings_get', 'description': 'A settings document (path under settings/, e.g. claude/settings.json).', 'inputSchema': _obj({'path': S}, ['path']), 'annotations': {'readOnlyHint': True}},
     {'name': 'settings_set', 'description': "Write a settings document (path under settings/). Claude settings (claude/…) are refused: their owner-only keys change only with Brett's click in the console.", 'inputSchema': _obj({'path': S, 'value': {'type': 'object'}, 'etag': S}, ['path', 'value'])},
-    {'name': 'rows_query', 'description': "One page of a store's rows, filtered, ordered and paged in the database instead of reading the whole store. namespace: builds, ui-review, settings, planner, changes, or a table name (agent_slots, control_targets, projects). id: exact row ids. where: equality on top-level fields, e.g. {\"status\": \"queued\"}. fields: only these fields come back. order: a field, or -field for descending. limit: default 50, at most 500. Answers {rows, total, limit, offset}.",
+    {'name': 'rows_query', 'description': "One page of a store's rows, filtered, ordered and paged in the database instead of reading the whole store. namespace: build_store (the plans and builds of the active build store profile: one row each, the build record under `build`), ui-review, settings, planner, changes, or a table name (build_items, agent_slots, control_targets, projects). id: exact row ids. where: equality on fields, e.g. {\"status\": \"queued\"}; a dotted name reaches into an object ({\"build.status\": \"running\"}). fields: only these fields come back. order: a field, or -field for descending. limit: default 50, at most 500. Answers {rows, total, limit, offset}.",
      'inputSchema': _obj({'namespace': S, 'id': {'type': 'array', 'items': S}, 'where': {'type': 'object', 'additionalProperties': {'type': ['string', 'number', 'boolean']}}, 'fields': {'type': 'array', 'items': S},
                           'order': S, 'limit': {'type': 'integer', 'minimum': 0, 'maximum': 500}, 'offset': {'type': 'integer', 'minimum': 0}}, ['namespace']), 'annotations': {'readOnlyHint': True}},
-    {'name': 'row_patch', 'description': 'Merge fields into one row of a store (top-level fields replace, nothing is removed) and get the updated row back. where narrows a table that holds several lists, e.g. {"_list": "queue"}.',
-     'inputSchema': _obj({'namespace': S, 'id': S, 'patch': {'type': 'object'}, 'where': {'type': 'object', 'additionalProperties': {'type': ['string', 'number', 'boolean']}}}, ['namespace', 'id', 'patch'])},
+    {'name': 'row_patch', 'description': 'Merge fields into one row of a store (top-level fields replace, nothing is removed) and get the updated row back. where narrows a table that holds several lists, e.g. {"_list": "queue"}. deep: objects merge field by field ({"build": {"status": "running"}} sets one field of a build_store row and leaves its steps alone).',
+     'inputSchema': _obj({'namespace': S, 'id': S, 'patch': {'type': 'object'}, 'where': {'type': 'object', 'additionalProperties': {'type': ['string', 'number', 'boolean']}}, 'deep': {'type': 'boolean'}}, ['namespace', 'id', 'patch'])},
     {'name': 'data_get', 'description': 'Read any key (namespace/path) the token may read. Records come back as JSON, blobs as text when they are text.', 'inputSchema': _obj({'key': S}, ['key']), 'annotations': {'readOnlyHint': True}},
     {'name': 'data_list', 'description': 'List a namespace (optionally under a prefix).', 'inputSchema': _obj({'ns': S, 'prefix': S}, ['ns']), 'annotations': {'readOnlyHint': True}},
     {'name': 'data_append', 'description': 'Append entries to a journal key (append-only).', 'inputSchema': _obj({'key': S, 'entries': {'type': 'array', 'items': {'type': 'object'}}}, ['key', 'entries'])},
@@ -173,12 +173,12 @@ class Tools:
         rows.need_read(self.p, t)
         return rows.query(self.st, t, rows.parse_query(id or [], where or {}, fields or [], order, limit, offset))
 
-    def row_patch(self, namespace: str, id: str, patch: dict, where: dict | None = None) -> dict:
+    def row_patch(self, namespace: str, id: str, patch: dict, where: dict | None = None, deep: bool = False) -> dict:
         t = rows.source(namespace)
         rows.need_read(self.p, t)
         if isinstance(t, rows.T.DocTable):
             rows.need_write(self.p, t)
-        return rows.patch(self.st, t, id, patch, self.caller, where=where or {}, allow=lambda path: rows.need_write(self.p, t, path))
+        return rows.patch(self.st, t, id, patch, self.caller, where=where or {}, allow=lambda path: rows.need_write(self.p, t, path), deep=deep is True)
 
     def data_get(self, key: str) -> dict:
         ns, p = parse_key(key)
