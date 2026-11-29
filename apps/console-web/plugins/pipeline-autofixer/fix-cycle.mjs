@@ -548,12 +548,26 @@ async function finishMerged(rec, p, head, repo, { self = false, method = '' } = 
 
 // --------------------------------------------------------------------------------------------------------- verify
 
+/** The newest push run of `wf` on main created after `run` (it contains run's commit), or null. */
+async function newerMainRun(repo, wf, run) {
+  const j = await gh('GET', `/repos/${repo}/actions/workflows/${encodeURIComponent(wf)}/runs?branch=${BASE}&event=push&per_page=20`);
+  const later = (j?.workflow_runs || []).filter((x) => x.head_branch === BASE && Date.parse(x.created_at) > Date.parse(run.created_at));
+  return later.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
+}
+
 async function mainHealth(repo, wf, sha, waitMin) {
   const until = Date.now() + waitMin * 60e3;
   for (;;) {
     const runs = (await findRuns(repo, wf, sha)).filter((x) => x.event === 'push' && x.head_branch === BASE);
-    const r = runs.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-    if (r?.status === 'completed') return { ok: r.conclusion === 'success' || ['skipped', 'neutral'].includes(r.conclusion), ciRun: r.id, why: `${wf} on main at ${sha.slice(0, 9)}: ${r.conclusion}`, url: r.html_url };
+    let r = runs.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    let superseded = '';
+    // a pending main run is cancelled when a newer push queues behind it (concurrency group ci-<ref>): that is not red.
+    // The newer push run on main contains this commit, so it judges; until it finishes, keep waiting
+    if (r?.status === 'completed' && r.conclusion === 'cancelled') {
+      const later = await newerMainRun(repo, wf, r);
+      if (later) { superseded = ` (its run was cancelled by the newer push ${str(later.head_sha, 9)}: that run judges)`; r = later; } else r = { ...r, status: 'superseded-wait' };
+    }
+    if (r?.status === 'completed') return { ok: r.conclusion === 'success' || ['skipped', 'neutral'].includes(r.conclusion), ciRun: r.id, why: `${wf} on main at ${sha.slice(0, 9)}: ${r.conclusion}${superseded}`, url: r.html_url };
     if (Date.now() > until) {
       if (r) return { ok: null, ciRun: r.id, why: `${wf} on main at ${sha.slice(0, 9)} still ${r.status} after ${waitMin} min`, url: r.html_url };
       const p = await probeOne('ci-main'); // no run for the merge commit (main moved on, or [skip ci]): main's newest finished run judges
