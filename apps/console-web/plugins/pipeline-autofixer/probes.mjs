@@ -188,8 +188,10 @@ register({
     const r = await cli(CLI.live, ['status', '--json'], { timeoutSec: 30 });
     const s = r.json;
     if (!s) return fail(cliWhy(r, 'builds-live.mjs status'), `Run \`node ${CLI.live} status\` on the host and fix what it reports.`);
-    const error = s.lastError || s.error || '';
-    const data = { queued: s.queued, due: s.due, stuck: s.stuck, lastPublish: s.lastPublish || s.last || '', error: clip(error, 400), on: s.on };
+    // status.error is the last failure's message (cleared on a good publish); status.lastError is only when it happened.
+    const failedLast = !!s.lastError && (!s.lastOk || s.lastOk < s.lastError);
+    const error = failedLast ? (s.error || `publish failed at ${s.lastError}`) : '';
+    const data = { queued: s.queued, due: s.due, stuck: s.stuck, lastPublish: s.lastOk || s.lastPublish || '', lastError: s.lastError || '', error: clip(error, 400), on: s.on };
     if (s.on === false) return pass('builds-live is switched off (AXF_BUILDS_LIVE=0): nothing to publish', data);
     if (s.stuck || s.ok === false) return fail(`outbox stuck: ${s.queued ?? '?'} change(s) queued${s.due ? `, due (${s.due})` : ''}${error ? `; last error: ${clip(error, 240)}` : ''}`,
       `\`node ${CLI.live} flush\` and read the error. A push refused by GitHub: check the token (probe github-token) and branch protection. The same line failing every time is a poisoned entry: find it in the outbox next to the store and repair that build (\`node ${CLI.store} history <id>\`).`, { data });
