@@ -847,8 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:25 UTC · `orch-pending-sync` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `plugin-removal-check` added (11 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `autofix-fix-cycle-gh-retry` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `fix-tick-ingest-exit-spool` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `fix-red-main-ci` added (2 steps) (all) · auto-migrate
@@ -1247,6 +1245,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:01 UTC · `land-plugin-removal-part-1-now-steps-2-6` → building (all) · orchestrator
 - 2026-11-29 22:01 UTC · `autofixer-runs-outside-the-build-slots` → assigning-models (all) · orchestrator
 - 2026-11-29 22:01 UTC · `assistant-chat-mode` → landed, note (all) · watchdog
+- 2026-11-29 22:01 UTC · `autofixer-runs-outside-the-build-slots` → ready, note (all) · orchestrator
+- 2026-11-29 22:02 UTC · `claude-badge-vps` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
