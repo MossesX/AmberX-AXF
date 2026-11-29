@@ -33,10 +33,89 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 ## Active
 
 | Thread | State | Branch | PR | Queued / next | Updated |
+| Fixer Watch (`autonomous-fixer-watch-page-live-console`, Pipeline 2.0, six steps, Fable; Brett Nov 29) <!-- axf-plugin:fixer-watch -->: Builds → Fixer Watch, one console page that follows the autonomous VPS fixer live with no refresh. Terminal, Plain English and Plan tree tabs (nested decisions and actions, live badges, collapse / expand, right-click menu, inline details), timer, cost meter with cost per plan, health strip with the kill switch. Contract fixer-run@1 (`framework/spec/FIXER-RUN.md`, `framework/core/fixer-run.mjs`, fixture + `framework/spec/check-fixer-run.mjs`), plugin `apps/console-web/plugins/fixer-watch`, table `fixer_run_events`; REST / MCP `fixer-watch_<command>` / CLI `axf fixer-watch` / voice / deep link `view:fixer-watch`; Kotlin twin deferred (PORTING.md); report `_claude/builds/reports/autonomous-fixer-watch-page-live-console.md` | in-pr; waiting on UI Review (item `r-20261129-b9dd1ade`, three layout options) | `lander/autonomous-fixer-watch-page-live-console` | ##960 | Brett: approve or pick a layout in UI Review; then set a fixer source (`axf.fixer-source@1` or `AXF_FIXER_WATCH_OUTPUT`), the Systems check item has the steps | 2026-11-29 |
+| One store (`one-store-plans-builds-one-table-build`, Pipeline 2.0, Fable; Brett Nov 28): plans and builds as rows of one table (`build_items`, build-item@1), build store profiles (one active; REST / MCP / CLI `profiles.mjs store` / voice "switch build store to <name>" / deep link `view:builds/tab:store-profiles`), reset script `framework/cli/store-profile-reset.mjs` (everything → `old`, `fresh` = 48 landed builds + 4 plans), check `framework/spec/check-one-store.mjs` in CI; report `_claude/builds/reports/one-store-plans-builds-one-table-build.md` | in-pr; the live table is not in use yet and the reset has not run | `lander/one-store-plans-builds-one-table-build` | #950 | after landing: deploy axf-data, cut the table over, then `store-profile-reset.mjs --apply` | 2026-11-28 |
+| Clash fix + console app tabs (`clash-fix-console-app-tabs-2`) | in-pr | `claude/clash-fix-console-app-tabs-2` | ##925 |  | 2026-11-25 |
+| Fix: refreshing the console jumps back (`fix-refreshing-console-jumps-back`, Pipeline 2.0, 12 steps; Brett Nov 17): the console never saved the place, so every reload (pull-down, browser, pushed refresh, "Reload for the new version", Android shell) booted on Home at the top. Now a per-tab place store (`apps/console-web/src/place/`, sessionStorage `axf:console:place@1`) saves screen, tabs, selection and scroll and puts them back on load (deep links win); every console-started reload and a starting pull save first; banner stack no longer chains to pull-to-refresh, update notice has Hide, leftover locks and a stale dialog history entry cleared on load. Reached by REST `GET /api/console-control/place` + `POST …/place/restore`, MCP `console_control_place`, CLI `axf console place [get\|restore]`, voice "put me back". s1 to s9 merged on the s11 branch, typecheck + check-theme / controls / console-control / toolbars + four-driver parity pass; report `_claude/builds/reports/fix-refreshing-console-jumps-back.md` | ready to land; not seen in a browser (s10 tests not in), update notice Hide button needs UI Review shots | `claude/fix-refreshing-console-jumps-back--s11` | (lander opens it; supersedes #825) | lander opens the one PR; s10's Playwright run is the proof that counts | 2026-11-24 |
+| One true source: get the redundant settings out (`one-true-source-get-redundant-settings`, Fable; Brett Nov 21): every console setting audited (`node framework/cli/settings-audit.mjs`); four duplicate groups merged to one stored key each with the old keys as read aliases and a logged migration: Builds at once (`build-limit.json maxBuilds` ⟵ agent-slots `maxAgents`), Sessions per account (claude-workers `limits.building` ⟵ pipeline `parallelPerAccount`, account `parallel`, Claude `builds.maxParallel`), Launch builds without asking and Max launch brief size (the Claude settings ⟵ the pipeline file's copies, which had shadowed them); one wording on Agent cap, VPS Configuration → Build cap, Job routing and Pipeline accounts; the "0 of 6" live count fixed (the console container counted its own processes); registry `framework/schemas/settings-sources.json` + plugin parts, CI check `framework/cli/check-settings-sources.mjs`, spec `framework/spec/SETTINGS-SOURCES.md`; report `_claude/builds/reports/one-true-source-get-redundant-settings.md` | in-pr | `claude/one-true-source-get-redundant-settings` | #888 | merged once CI is green | 2026-11-21 |
+| Fill every slot: parallel steps, merge back, auto-queue (`always-fill-every-slot-when-slots-are`, Fable → Opus; Brett Nov 13: "Always fill every slot…") <!-- axf-plugin:build-orchestrator -->: dispatcher fill round launches ready dependsOn steps in their own worktrees (`claude-headless.sh --step`), merges them back, conflict → blocked retry, auto-queue Pending (owner setting); REST / MCP / CLI / voice / deep links; Slots strip, step deps editor, settings panel | in-pr; main merged in (Pipeline 2.0 status table: Slots strip above it, step deps in each expanded build) | claude/always-fill-every-slot-when-slots-are | #582 | merged once CI is green | 2026-11-22 |
+| Rip out Plan Studio 1, keep only Plan Studio 2.0 (`rip-out-plan-studio-1-keep-only-plan`, Fable; plan Removals, Brett Nov 20): the original `plan-studio` plugin is archived (git tag `archive/plan-studio-1`, hub data left as a read-only archive) and uninstalled; its 8 remaining plans moved into the 2.0 tree under "From Plan Studio 1" (counts checked); Plan Studio 2.0 now provides plans@1 (`plans.mjs`), so control@1 `planner.plans`, MCP `plan_park`, the voice plan phrases, the orchestrator's priority rows and the project seed CLI work on the tree; "plan studio" opens the 2.0 screen (screen aliases in `consoleResolve`); report `_claude/builds/reports/rip-out-plan-studio-1-keep-only-plan.md` | in-pr | `claude/rip-out-plan-studio-1-keep-only-plan` | #882 | merged once CI is green | 2026-11-21 |
+| Land audit steps s3 to s18 (`land-audit-s3-s18`, hand build, Fable; Brett Nov 21): the fourteen steps of `fable-full-audit-ui-overhaul-conso` that never reached main (s3, s4, s5, s6, s8 to s15, s17, s18) land as one PR in step order, from the tested integration branch merged onto main; nine clashes settled (main's pipeline repair work wins, s13's not-counted list re-applied on the emergency pools); two UI Review items waiting, s9, s11 and s17 still need shots; report `_claude/builds/reports/land-audit-s3-s18.md` | in-pr | `claude/land-audit-s3-s18` | #880 | merged by the hand build once CI is green; then #863 closed, audit steps marked in the store | 2026-11-21 |
+| Fix main CI, red after the s16 + s7 hand lands (`fix-main-ci-red-after-s16-s7-hand-`, Fable; Brett Nov 20, run 44801650701 on `7f12868`): the axhub-web fold left check-plugin-catalog crashing (axhub kind has no `into`) and axhub-approvals without a token-registry block; underneath, settings-iface defaults for the six axhub-* plugins, help for eight hub-page controls, hub-pages relay log through data_store, request page description, decision numbers in hubPages/test.mjs. s1–s4 fixed it in parallel, s5 merged them (three clashes, s4 side kept), every CI check that covers the changed files passes; report `_claude/builds/reports/fix-main-ci-red-after-s16-s7-hand-.md` | ready to land | `claude/fix-main-ci-red-after-s16-s7-hand---s5` |  | lander opens the one PR; its CI run is the green that counts | 2026-11-20 |
+| VPS reaper: the VPS kills its own ghosts (`vps-reaper-ghosts`): `framework/cli/reaper.mjs` (vps-reaper@1) every 2 min by cron (`deploy/cron/axf-reaper`) and before every dispatcher tick, launch, auto-land, auto-lander and merge-queue pass; kills finished `claude -p` still running (wrapper records a clean finish, run handed to the lander), dead tmux axf-*, ghost agent slots (host gone / pid reused / settled build), ownerless heavy locks, leftover test servers on ports, stale /tmp/axf-limit-* and leaked state tmp files; never a working build (log/meter within 20 min, background tasks up to 90 min); every kill in reaper.jsonl + AmberX Automatic fixes note + phone FYI (pipeline.reaper); first live pass cleared 27 ghosts + 326 temp files | review | `claude/vps-reaper-ghosts` | #840 | landing: CI on the PR, then the merge queue; the cron goes live with the next console deploy (install-console.sh) | 2026-11-18 |
+| Fix launcher crash: duplicate steps + brief too big (`fix-launcher-crash-duplicate-steps-brief`): steps merged by text + dedupe guard on every write (16 steps had grown to 2,682); live store cleaned (29 builds, 8,139 → 340 steps); launcher feeds the brief on stdin (no E2BIG); brief cap `builds.briefMaxBytes`; launch-crash auto-retry with backoff + systems check item; land-clash bounce (Phone Connect #787 requeued with a merge-main step); report `_claude/builds/reports/fix-launcher-crash-duplicate-steps-brief.md` | review | `claude/fix-launcher-crash-duplicate-steps-brief` | #827 | landing: CI on the PR, then merge; until it lands, writers on the old merge can re-add repeats (the guard here heals them) | 2026-11-18 |
+| VPS never gives up (`vps-never-gives-up-fix-land-every-build`, Opus): the retry ladder walks until every rung is tried (attempt caps lifted to the contract ceilings, `untilExhausted`), then the build is marked Failed in the same tick; FYI push on every attempt (`pipeline.attempt`) | in-pr | `claude/vps-never-gives-up-fix-land-every-build` | (VPS opens it) | landing: CI on the PR, then merge. Report `_claude/builds/reports/vps-never-gives-up-fix-land-every-build.md` | 2026-11-18 |
+| Fable rebuild: Plan Studio cleared out, unlimited nesting, context menus, full voice control (`fable-rebuild-plan-studio-cleared-out`): new plugin Plan Studio 2.0 (`plan-studio-2`) beside the untouched original, starts empty; layouts nav menu / tabs / IDE dockable panes (dock-layout@1); every action via REST, MCP, CLI, voice | in-pr | `claude/fable-rebuild-plan-studio-cleared-out` | (VPS opens it) | Live shots of each layout to UI Review → Screenshots; Brett decides whether the original Plan Studio retires. Report `_claude/builds/reports/fable-rebuild-plan-studio-cleared-out.md` | 2026-11-16 |
+| Rebuild fresh on main: Phone Connect (small Android companion + console plugin, retire AmberX) (`rebuild-fresh-main-phone-connect-small`) | in-pr | `claude/rebuild-fresh-main-phone-connect-small` |  |  | 2026-11-17 |
+| Land the APK CI fix (`ci-apk-clash-land`, Opus): `claude/fix-main-ci-apk` (#835) clashed with main in 25 files after #827. Merged origin/main taking main's version of every clash (plugin-lifecycle checker, systems-check actor markers, orchestrator-demo, phone-connect menu, maintenance clean-up: main skips a done build without done-means-merged proof, ours archived it — main's kept, CI template settings default via `settings-iface.mjs defaults --write`); help drafts are main's baked copies (all six identical). Kept from #835: axf-data last.json atomic write + backup status read guard + no None headers, test_data_store mirror-body race, plan-studio-2 command descriptions (glossary ratchet 388 → 384). New: main's red Android run 44272764276 was the agent-manager hub-runs check missing a run logged in the same millisecond; it now tells new runs apart by id. Supersedes #835 | review | `claude/ci-apk-clash-land` | #838 | Merge queue lands it; then APKs build on main | 2026-11-18 |
+| Fable rebuild 1/2: VPS host services (`fable-rebuild-1-2-vps-host-services-move`), a fresh redo on main of `move-server-side-console-parts-onto-vps` (PR #828, superseded): host-service@1, runner axf-hostd, axf-host user + generated sudo whitelist, installer (run by the console installer), 7 services + 12 adopted schedules (lander, orchestrator tick, watchdogs, reaper…), migrate/rollback, REST/MCP/CLI/voice, Host services view with the Host service down note; report `_claude/builds/reports/fable-rebuild-1-2-vps-host-services-move.md` | in-pr | `claude/fable-rebuild-1-2-vps-host-services-move` | (opened by the VPS) | Everything installs in container mode; cut-over per service with `deploy/host-services/migrate.mjs`. | 2026-11-21 |
+| Guided live demo test: watch the orchestrator do everything in real time, with an overlay, focus and Next/Pause (`guided-live-demo-test-watch-orchestrator`): plugin Orchestrator demo, 21 acts on throwaway demo-* builds, ≥30 s gaps, Next/Pause, stop cleanup; dry run 21/21 in both modes; report `_claude/builds/reports/guided-live-demo-test-watch-orchestrator.md` | review | `claude/guided-live-demo-test-watch-orchestrator` | #816 | UI Review hold (item saved in the worktree: post with --console); Start refuses until `live-build-status-real-time-grids-15` lands; Fable follow-up: demo-build@1 should require the tag, not the demo- prefix | 2026-11-17 |
+| Rebuild every toolbar with page-specific buttons (Fable) (`rebuild-every-toolbar-page-specific`) | in-progress | `claude/rebuild-every-toolbar-page-specific` |  | s27: option pictures + UI Review submit (headless capture needs an axHub session), then s28 PR | 2026-11-17 |
+| Fix: banner settings Interface tab changes the banner, not the settings window (`fix-banner-settings-interface-tab`, Opus; Brett Nov 17: "why does the settings interface tab of the banner change just the interface of the settings itself? what's the point of that") | review | `claude/fix-banner-settings-interface-tab` |  | s13: PR into the merge queue; UI Review r-20261117-c12zx01 (3 Interface tab layouts) waits on Brett | 2026-11-17 |
+| Server watchdog: the orchestrator auto-recovers stuck or killed builds (`server-watchdog-orchestrator-auto-recovers-stuck`, Fable → Opus; Brett Nov 13: "Never wait for Brett to notice."): run ends recorded on the build, `agent-slots alive`, `watchdog.mjs` (cron `axf-watchdog`) resets / requeues / retries (other account on a limit, cap → Pending + banner), fills idle slots, phone FYI per fix; Watchdog tab + settings, systems check items, REST / MCP / `axf watchdog` / voice / deep link | in-pr | `claude/server-watchdog-orchestrator-auto-recovers-stuck` | (see build) | UI Review: pick the Watchdog layout; merge queue; the cron goes live with the next console deploy. Report `_claude/builds/reports/server-watchdog-orchestrator-auto-recovers-stuck.md` | 2026-11-17 |
+| Fable rebuild: Plan Studio cleared out, unlimited nesting, context menus, full voice control (`fable-rebuild-plan-studio-cleared-out`): new plugin Plan Studio 2.0 (`plan-studio-2`) beside the untouched original, starts empty; layouts nav menu / tabs / IDE dockable panes (dock-layout@1); every action via REST, MCP, CLI, voice | in-pr | `claude/fable-rebuild-plan-studio-cleared-out` | (VPS opens it) | Live shots of each layout to UI Review → Screenshots; Brett decides whether the original Plan Studio retires. Report `_claude/builds/reports/fable-rebuild-plan-studio-cleared-out.md` | 2026-11-16 |
+| Console app overlay rebuild, fresh off main (`overlay-rebuild-2`, Opus): the overlay itself was already on main via #813, which matches `claude/console-app-part-2-native-floating`'s code; this adds the Phone Connect hand-off (console-overlay@1): Phone Connect's `open_url` with `where: overlay` opens the page in the console app's floating overlay (`PhoneConnectProvider` + `PhoneConnectRules`, JUnit incl. Kotlin twin parity; `ConsoleOverlay.kt`, `LinkRules.wantsOverlay`), and it falls back to the browser or full-screen notification. Parts 3/4 not ported (separate features) | PR open, CI running | `claude/overlay-rebuild-2` | [#839](https://github.com/MossesX/AmberX-AXF/pull/839) | Merge queue lands it; then a new APK for both apps, and test on a phone with both installed. No build record named `overlay-rebuild-2`, so the step ticks and link were skipped | 2026-11-18 |
+| Console app part 2: floating toolbar and approvals bar (`console-app-part-2-native-floating`, Fable s1 + Opus; Brett Nov 13: "split the console wrapper so it runs on four slots at the same time"): overlay-toolbar-v2 port (per-item countdowns, toolbar label, seen items, `overlayItems`), "Display over other apps" flow with explanation and return check, safe areas on every edge (`SafeArea`), help, main merged, four-part split map | PR open (s1–s7 done) | `claude/console-app-part-2-native-floating` | (see build) | New APK, then phone shots. Parts 3 (#791) and 4 (#792) land on their own. Report `_claude/builds/reports/console-app-part-2-native-floating.md` | 2026-11-17 |
+| Stop the auto-lander committing tracking files into builds (`stop-auto-lander-committing-tracking`) | in-pr | `claude/stop-auto-lander-committing-tracking` |  |  | 2026-11-17 |
+| Get main green, unblock the lander, land axf-data and Postgres (`get-main-green-unblock-lander-land-axf`, Opus; Brett Nov 16: "We gotta migrate to Postgres to get this going … Is the auto-lander fixed?"): main green since 11-16 21:01 (#724: 10 CI fixes; 33 h red before); the lander lands again (#724, #685, #723, #704, #713 on their own) with 5 lander fixes and 2 new health items (lander-idle, GitHub auto-merge bypass); axf-data (#704) and Postgres (#713) landed through the queue; axf-data runs on Postgres, console data copied and verified, 43/47 namespaces in shadow (builds/console/activity local: disk, hot files); #769 (axf-data image + data-migrate live-data fixes) queued. Disk 99%: Docker build cache + build worktrees, red disk item. Report `_claude/builds/reports/get-main-green-unblock-lander-land-axf.md` | phase 1 done | `claude/get-main-green-unblock-lander-land-axf` | #723 (merged), #724, #704, #713, #769 | cutover per namespace after the shadow window; builds → shadow once disk allows; host writers → axf-data | 2026-11-17 |
+| axf-data on Postgres: real tables in its own container (`axf-data-postgres-real-tables-own`, Fable + Opus; Brett Nov 15: "Yeah, I want to migrate everything to a database in its own container. Land it, and then follow it up with Postgres."): Postgres 16 in `axf-data-db` (private volume), builds/steps, UI Review, planner, settings, notes, control registry as real tables, ledger + chats mirrored, SQLite → shadow → postgres engine move, pg_dump backups; data-store@1 unchanged | review | `claude/axf-data-postgres-real-tables-own` | #713 | lands after #704; then `sudo bash deploy/install-data.sh` on the VPS (fresh install starts on Postgres), migrate + shadow one namespace at a time; ledger + chat viewer onto rows is a follow-up | Nov 17 2026 |
+| Data container: axf-data holds all console data (`data-container-axf-data-holds-all`, Fable contract + Opus; Brett Nov 15: "the console goes down, all the data is still available, all the notes are available, and the builds keep running."): `services/axf-data` (data-store@1, backups, MCP for axHub), data layer on every writer, data-migrate + data-mode (staged: shadow, then cutover at zero drift), Settings → Plugins → Data store, console-down drill passed | review (UI Review waiting: 3 layouts) | `claude/data-container-axf-data-holds-all` | #704 | VPS install after merge; axHub repo registers the downstream; migrate + shadow one namespace at a time | Nov 15 2026 |
+| Land duplicate projects and templates (`land-project-duplicate-boilerplate`, Opus; Brett Nov 13: "land duplicate projects and templates"): main merged into #621 clean (status.json / PORTING.md clash already settled, checked: no duplicate keys, one PORTING entry); project-templates 45 checks, project-wizard test, theme, controls, tracker, fixtures green | done | `claude/project-duplicate-boilerplate` | #621 | Lands through the merge queue. Report `_claude/builds/reports/land-project-duplicate-boilerplate.md` | 2026-11-14 |
+| Get main green, unblock the lander, land axf-data and Postgres (`get-main-green-unblock-lander-land-axf`) | in-pr | `claude/get-main-green-unblock-lander-land-axf` |  |  | 2026-11-16 |
+| Every plugin screen gets a settings gear (`every-plugin-screen-gets-a-settings-gear`, Opus; Brett Nov 16: "Every one has a gear icon to open its settings, right? Yeah, check and fix."): one host gear on all 44 plugin screens (was 4), default settings panel (`settingsTab.default`), `plugin.settings.open`, REST/MCP/CLI/voice/control@1 `console.pluginsettings`, CI `check-plugin-settings.mjs`; placement (icon / label / ⋯ menu) waiting in UI Review `r-20261117-5e4c1d9c` | in-pr | `claude/every-plugin-screen-gets-a-settings-gear` |  | UI Review pick of the placement | 2026-11-17 |
+| Stale-row watchdog on the VPS (Opus phase 2; Brett Nov 16: "I want a server fucking watchdog on the VPS to do that."): cron every 5 min cleans Pending / Queue / Building, merge queue and UI Review rows whose PR merged or closed; log, notes, FYI, health item, REST/MCP/CLI/voice, Settings → Plugins → Build orchestrator → Watchdog (`orchestrator-stale-row-watchdog-vps`) | in-pr | `claude/orchestrator-stale-row-watchdog-vps` | #780 | UI Review shots of the card after deploy; merge queue | 2026-11-17 |
+| Build rules tab in Gate & rules: the VPS owns and enforces the builder rules (Opus; Brett Nov 15: "Will the VPS make sure it builds the home card instead of Claude? … put them all in that plugin."): Builds → Gate & rules → Build rules, 118 rules (46 VPS, 72 session), runner + 7 fixers, dispatcher/lander wiring, REST/MCP/CLI/voice, VPS rules out of CLAUDE.md and briefs (`build-rules-tab-gate-rules-vps-owns`) | in-pr | `claude/build-rules-tab-gate-rules-vps-owns` | #715 | UI Review r-20261115-0969e483 waiting (3 list views); then the merge queue; claude-sync sync from main after landing | 2026-11-15 |
+| Molly gap: axHub CORS with credentials on /auth/api/* (`molly-gap-axhub-cors`, Opus; Brett Nov 10: "Standalone apps keep working until Molly covers them; list gaps as pending builds."): hub answers an allow-list (`AXHUB_API_ORIGINS`, default Molly) with the origin echoed, credentials true, Vary Origin, 204 preflight allowing content-type / accept / x-axhub-csrf; unlisted origins unchanged; writes still need CSRF | phase 1 done (s1–s3); axHub PR open | `claude/molly-gap-axhub-cors` (AXF + axHub) | [axHub#45](https://github.com/MossesX/axHub/pull/45) | Merge + redeploy the hub, then pending build `molly-gap-axhub-cors-live`. Report `_claude/builds/reports/molly-gap-axhub-cors.md` | 2026-11-15 |
+| Gate & rules plugin in the console (`gate-rules-plugin-in-the-console`, Fable → Opus; Brett Nov 15: "Where is the gate and rules plugin, open it on my screen."): Builds → Gate & rules with Rules, Auto-lander (one Merge queue on/off switch, off = one at a time) and History tabs; REST, MCP `gate_*` / `lander_*`, `axf gate …`, voice; gate-rules@1 default no longer forces the merge queue | built, UI Review `r-20261115-re9pm01` waiting | `claude/gate-rules-plugin-in-the-console` | (see build) | Merge queue for landing; Brett picks a list layout in UI Review. Report `_claude/builds/reports/gate-rules-plugin-in-the-console.md` | 2026-11-15 |
+| Land all skin builds (`land-all-skin-builds`, Opus; Brett Nov 14: "land the skin builds", then "We gotta get rid of that merge tier and start landing them one at a time"): all 8 on main and live: #647 Skins plugin, #648 skin config panel, #590 light + dark for every skin, #618 console skin from axHub only, #641 axHub override switch, #652 skin animations + swatches, #657 token registry + skin editor + sandbox, #654 grid / tab-group token sets (merge commits in the report). Superseded #649 and #612 archived (`archive/<name>` tags). Console redeployed (deploy@1 `7de17c4`), Brett notified on AmberX | complete; this supersedes the older skins rows below (#553, #547, #618, #641, #652) | `claude/land-all-skin-builds` | (status PR) | Open: professional skins #604 / #591 (about 16k lines never reached main) need their own Fable build; one-banner / one-Skins-panel check needs a signed-in browser (headless can't reach axHub). Report `_claude/builds/reports/land-all-skin-builds.md` | 2026-11-14 |
+| Fix axHub #36 pull main in (`fix-axhub-36-pull-main-in-failed`, Opus): merged `origin/main` into axHub `claude/claude-sync-hold` (PR #36), `claude/amberx-open-url` and `go-pass`; all clean, no conflicts, 593 tests green (Node 22), pushed; PR #36 CI green | done | `claude/fix-axhub-36-pull-main-in-failed` | — | Nothing open. Report `_claude/builds/reports/fix-axhub-36-pull-main-in-failed.md` | 2026-11-15 |
+| Voice listener: use Claude when connected (`voice-listener-use-claude-when-connected`, Opus; Brett Nov 13: "can we have a setting to make it use Claude if Claude's connected"): setting `axf.voice.useClaude` (default on) + 8 s wait; Claude picks the command through axf.llm@1, asks for missing fields, confirms destructive ones; scripted fallback with the same words; off sends nothing; approvals stay spoken; offline-mode chip; history with mode; REST / MCP / `axf voice claude` / voice <!-- axf-plugin:wake-listener --> | PR open (Phase 1 s1–s14 done), UI Review waiting (no console token: not submitted) | `claude/voice-listener-use-claude-when-connected` | [#666](https://github.com/MossesX/AmberX-AXF/pull/666) | Stacked on #643 (wake-listener). Shots + `review.mjs submit --choices plugins/wake-listener/review/offline-indicator-choices.json --console`. Report `_claude/builds/reports/voice-listener-use-claude-when-connected.md` | 2026-11-14 |
+| Data container: axf-data holds all console data (`data-container-axf-data-holds-all`, Fable contract + Opus; Brett Nov 15: "the console goes down, all the data is still available, all the notes are available, and the builds keep running."): `services/axf-data` (data-store@1, backups, MCP for axHub), data layer on every writer, data-migrate + data-mode (staged: shadow, then cutover at zero drift), Settings → Plugins → Data store, console-down drill passed | review (UI Review waiting: 3 layouts) | `claude/data-container-axf-data-holds-all` | #704 | VPS install after merge; axHub repo registers the downstream; migrate + shadow one namespace at a time | Nov 15 2026 |
+| Land batch: merge main into each finished build and land (`land-batch-merge-main-each-finished`, Opus; Brett Nov 13: "what else finished; land it"): `/opt/axf-batch/resolve.py` → `framework/cli/land-resolve.py` (generated-files@1: generated clashes regenerated, real source clashes stop), `framework/spec/check-land-resolve.mjs`; 13 branches merged with main and swept | landed #665; batch: #641 #648 #647 #652 landed, #646 #644 #655 #662 #658 re-merged and back in CI / queue | `claude/land-batch-merge-main-each-finished-report` | [#687](https://github.com/MossesX/AmberX-AXF/pull/687) | Held back (open feature steps): #656, #664, #657, #643. Report `_claude/builds/reports/land-batch-merge-main-each-finished.md` | 2026-11-14 |
+| Console Android app (`console-android-app-thin-webview-wrapper`, Opus; Brett Nov 13: "make the console an Android app, just a wrapper for the web app, keep it floating on top; AmberX's banner was behind the camera, the clock and the notification panel"): `apps/console-droid` WebView shell of the live console replacing AmberX; floating toolbar expands to the console; safe area via `--fx-safe-*` (nothing under the clock/camera/shade); `window.axfNative` + `native.*` actions (REST, MCP, CLI, voice); web content auto-updates; axHub `amberx.open_url` answered by the app | phase 1 done, PR open; safe-area shots in UI Review | `claude/console-android-app-thin-webview-wrapper` | (see build) | Recorder still in AmberX (needs a Java toolchain session); first Gradle compile of s6/s7 in CI; phone test with the CI APK. Report `_claude/builds/reports/console-android-app-thin-webview-wrapper.md` | 2026-11-13 |
+| Land console app part 2 (`merge-main-land-console-app-part-2`, Opus; Brett Nov 15: "split the console wrapper so it runs on four slots at the same time"): merged main into PR #639; the failing Web Dev Console + Python API check (unregistered `--fx-safe-*` tokens) is fixed on the branch, and the full CI step passes locally on the merged head | done, waiting for auto-land | `claude/console-app-part-2-native-floating-2` | #639 | Auto-land lands it. Report `_claude/builds/reports/merge-main-land-console-app-part-2.md` | 2026-11-15 |
+| Dispatch gate: one live session per build (`dispatcher-gate-never-launch-build`, Opus; Brett Nov 13: "what's up with the parallel build that breaks a build up to run on multiple sessions"): build-lock@1 (`framework/cli/build-lock.mjs`: tmux `axf-<id>*`, claude pids in the worktree, heartbeat lock that expires after 20 min); the dispatcher refuses a second launch, the self-check never releases a live build, the launcher refuses instead of renaming; double-dispatch tests | PR open (s1–s3 done) | `claude/dispatcher-gate-never-launch-build` | [#651](https://github.com/MossesX/AmberX-AXF/pull/651) | Parallel split (`orchestrator-settings-collapsible-split`, PR #636) not live: s1 contract done, s2–s8 open, back in Pending; requeue after this lands. #636's light check fails on main's axhub-web `veto.ts` missing `overlayCommand`. Report `_claude/builds/reports/dispatcher-gate-never-launch-build.md` | 2026-11-13 |
+| Merge main into console-axhub-retry-failed-calls (`merge-main-land-console-axhub-retry`, Opus; Brett Nov 15: "Merging main into claude/console-axhub-retry-failed-calls clashes in code"): android.yml, mcp_server.py, PORTING.md, claude-accounts help.json resolved keeping both sides; tests green | landing | `claude/console-axhub-retry-failed-calls` | [#589](https://github.com/MossesX/AmberX-AXF/pull/589) | Auto-land / merge queue. Report `_claude/builds/reports/merge-main-land-console-axhub-retry.md` | 2026-11-15 |
+| Tab groups: choose how many rows (`tab-groups-choose-how-many-rows-tabs`, Opus; Brett Nov 13: "you can say three and it will list three rows of tabs"): every tab group has a per-row Rows setting (1 default, 2–6, Auto), the tabs share the rows evenly with no sideways scrolling; `chrome.set:tab-group:<id>:rows:<n>`, `tabs.rows:<name>:<n>`, voice "make the settings tabs three rows" | review | `claude/tab-groups-choose-how-many-rows-tabs` | #623 | UI Review (shots local only: no console token in the session) | 2026-11-13 |
+| Skin animations: swatches, skin-switch ripple, picker fan (`skin-animations-swatches-skin-switch`, Opus; Brett Nov 13: "where can I put some cool animations, like color swatches"): behaviour-theme `motion.swatches / skinSwitch / picker / animSpeed / animIntensity` → `--fx-anim-*` tokens, per-skin sets, Swatches rows on skin cards, View Transitions ripple from the tap, SwatchFan pickers, Settings → Appearance → Animations; `animations.*` actions + `framework/cli/animations.mjs` | landed | `claude/skin-animations-swatches-skin-switch` | [#652](https://github.com/MossesX/AmberX-AXF/pull/652) | Merged Nov 14 20:51 by the merge queue (land batch). Report `_claude/builds/reports/skin-animations-swatches-skin-switch.md`. Kotlin twin deferred | 2026-11-14 |
+| Transparency token on every dialog and settings window (`transparency-token-works-every-dialog`, Fable s1, Opus s2–s4; Brett Nov 13: "how come I can't see the transparency of a settings interface dialog? Everything needs to have a token"): style theme `opacityDialog` / `opacitySettings` / `opacityPanel` / `opacityMenu` / `opacityToolbar` / `opacityBanner` (default 1) → `--fx-opacity-<kind>` + frosted `--fx-backdrop-<kind>`; every surface root reads its own; the tab group inside a settings window no longer paints over it; per window Window settings → Background + `windows.background:<id>:<v>`; check-theme rule *surface* | PR open | `claude/transparency-token-works-every-dialog` | (see build) | Report `_claude/builds/reports/transparency-token-works-every-dialog.md`. Kotlin twin deferred (PORTING.md) | 2026-11-13 |
+| Full API and voice control of the console (`full-api-and-voice-control-of-the-entire-console-every-tab-screen-setting-bu`, Fable s1–s8 then Opus s9–s31): console-control@1 gives every screen, tab, setting, button, function, plugin, grid row and build step an address, driven the same through REST `/api/console-control`, the `console_control_*` MCP tools, `axf console …` and AmberX voice; plugin on/off with effects; Ctrl+K search palette; coverage ratchet in CI; e2e 23 checks, parity 14 cases across the four channels | phase 2 done; palette waiting in UI Review (`r-20261113-3lor001`) | `claude/full-api-and-voice-control-of-the-entire-console-every-tab-screen-setting-bu` | #556 | merge queue; Kotlin twin deferred (PORTING.md). Report `_claude/builds/reports/full-api-and-voice-control-of-the-entire-console-every-tab-screen-setting-bu.md` | 2026-11-13 |
+| Settings open in a floating dialog (`all-settings-interfaces-open-floating`, Opus; Brett Nov 13: "I want by default all settings interfaces, whether they're built already or not built, to default to open in a dialogue"): `app.settings` / `settings.open[:tab]` open a glass dialog over the current screen (engine `core/engines/settingsopen.ts`), per-user Settings open in = page, Open as page (`settings.page`), every settings dialog glass by default, console-control `view:settings` through the dialog, CI `check-settings-open.mts` fails code that navigates to the Settings page | phase 1 done, PR open, UI Review waiting | `claude/all-settings-interfaces-open-floating` | (see build) | Report `_claude/builds/reports/all-settings-interfaces-open-floating.md`; redeploy console / axHub web / AmberX after merge | 2026-11-13 |
+| Skin from axHub: Override switch + greyed-out editors (`skin-axhub-override-switch-greyed-out`, Opus; Brett Nov 13: "an override switch … you only have one or the other; every screen where you'd change properties is greyed out with a note"): Override axHub (`axf.lock.hubskin.override`) under Get my skin only from axHub, mutually exclusive; skin/asset editors disabled under HubSkinLockNote with "Click here to override" (one confirm); edits marked Overridden; action `appearance.hubskin.override`, settings.set, voice | landed | `claude/skin-axhub-override-switch-greyed-out` | [#641](https://github.com/MossesX/AmberX-AXF/pull/641) | Merged Nov 14 20:15 by the merge queue (land batch). Report `_claude/builds/reports/skin-axhub-override-switch-greyed-out.md` | 2026-11-14 |
+| Orchestrator custom groups and custom tabs (`orchestrator-custom-groups-custom-tabs`, Opus, phase 1): user-made and smart groups on the builds board, sorted partial → pending → queued → running → failed → done → landed with counts, pinned as custom tabs next to Pending and the other stages, drag / select / voice / API assign, group actions (queue, land, archive, priority), saved per project; REST `/groups`, plugin commands `groups-*`, console actions `build-orchestrator.groups` / `group-add` / `group-remove` / `group-action` <!-- axf-plugin:build-orchestrator --> | phase 1 done; PR draft until UI Review shots | `claude/orchestrator-custom-groups-custom-tabs` | (see build) | Desktop + phone shots of the Groups board and a custom Pending tab to UI Review (scratch console didn't load the orchestrator's web part). Report `_claude/builds/reports/orchestrator-custom-groups-custom-tabs.md` | 2026-11-13 |
+| Skin from axHub: Override switch + greyed-out editors (`skin-axhub-override-switch-greyed-out`, Opus; Brett Nov 13: "an override switch … you only have one or the other; every screen where you'd change properties is greyed out with a note"): Override axHub (`axf.lock.hubskin.override`) under Get my skin only from axHub, mutually exclusive; skin/asset editors disabled under HubSkinLockNote with "Click here to override" (one confirm); edits marked Overridden; action `appearance.hubskin.override`, settings.set, voice | phase 1 done, PR open; builds on #618 | `claude/skin-axhub-override-switch-greyed-out` | #641 | land #618 first; UI Review item local only (no console token): re-send. Report `_claude/builds/reports/skin-axhub-override-switch-greyed-out.md` | 2026-11-13 |
+| Per-instance settings interface picker (`per-instance-settings-window-picker`, Opus, phase 1; Brett Nov 13: "every tab group and toolbar has its own settings interface, and within it you can select our settings interface"): every tab group / toolbar / banner / nav / menu bar picks its own settings interface inside its own dialog (`axf.chrome.<type>.<instance>.interface`, shared default preselected), action `chrome.instance-interface` (REST, MCP, CLI, voice); workspace toolbars + All toolbars list open each toolbar's own dialog | phase 1 done (s1–s3); PR draft until UI Review shots | `claude/per-instance-settings-window-picker` | [#622](https://github.com/MossesX/AmberX-AXF/pull/622) | Desktop + phone shots of a toolbar and a tab-group dialog to UI Review (Playwright not installed on the VPS). Report `_claude/builds/reports/per-instance-settings-window-picker.md` | 2026-11-13 |
+| Locked default settings interface for every asset and plugin (`settings-iface-default-all`, Opus; Brett Nov 18): settings-iface@1, required `builtFor` on every settings asset (backfilled), `default-<name>` per asset type (55) and console plugin (75), locked greyed row + checkbox + picker dialog filtered on builtFor on every plugin tab and Settings → Appearance → Asset types; actions `settings.iface` / `settings.iface.choose` | done; PR ready, waiting in UI Review (r-20261118-67d6cc51) | `claude/settings-iface-default-all-2` | [#834](https://github.com/MossesX/AmberX-AXF/pull/834) | Android twin deferred (PORTING.md). Report `_claude/builds/reports/settings-iface-default-all.md` | 2026-11-18 |
+| Every app gets its own locked default nav + app menu (`every-app-gets-own-locked-default`, Opus): app-menus@1, `default-<app>-nav` / `default-<app>-appmenu` per web app (`data.builtFor: app:<app>`, manifests point at them, old per-app menus folded in), runtime refuses shared / other apps' menus everywhere a slot is set, Settings → Appearance locked rows + checkbox + picker listing only the app's menus; actions `menus.pick` / `menus.choose` / `menus.state` | phase 1 done, PR opened by the VPS | `claude/every-app-gets-own-locked-default` | — | Android twin deferred (PORTING.md); demo needs a rebake to enforce. Report `_claude/builds/reports/every-app-gets-own-locked-default.md` | 2026-11-18 |
+| Per-instance settings picker: merge main and land (`per-instance-settings-picker-merge-main`, Opus, phase 1; Brett Nov 13: "every tab group, application menu, navigation menu, toolbar can have its own settings interface that changes only it, and they all have transparency"): #622 merged onto main (Overlays imports from both sides, console copy re-baked, lock rehashed for the branch's files only); coverage check done | phase 1 done (s1–s3); PR open | `claude/per-instance-settings-picker-merge-main` | [#642](https://github.com/MossesX/AmberX-AXF/pull/642) | Follow-up (Fable): per-instance transparency field on every chrome kind + a `dialog` chrome kind. Report `_claude/builds/reports/per-instance-settings-picker-merge-main.md` | 2026-11-13 |
+| Per-toolbar settings: fix failing chrome-settings check and land (`per-toolbar-settings-fix-failing-chrome`, Fable s1; Brett Nov 13: "land the per-toolbar, tab group and menu settings"): #642 plus latest main; `gen-fixtures.mts` now writes the per-instance fixture sections (`keys.instanceInterface`, `instancePicks`, `instanceInterfaces`, `prefixTargets`, `instanceSlugs`) that the hand-edited fixture lost on regeneration; `check-chrome-settings` green (304) next to main's tab rows | landed: #650 merged Nov 13 20:44 UTC (also lands #642); s2–s3 done (Opus) | `claude/per-toolbar-settings-fix-failing-chrome` | [#650](https://github.com/MossesX/AmberX-AXF/pull/650) | Report `_claude/builds/reports/per-toolbar-settings-fix-failing-chrome.md`. On main: `check-chrome-settings` 304 green, `check-toolbars`, `check-chrome-assets` green. Still open (Fable): per-instance transparency field on every chrome kind + a `dialog` chrome kind | 2026-11-14 |
+| HOTFIX desktop console draws app menu, banners and nav twice (`hotfix-desktop-console-draws-app-menu`, Opus; Brett Nov 13: "there's two app menus, two banners, two navigation menus; I don't want to lose the toolbar settings"): not a code defect, a stale cached bundle (Brett: fine after hard refresh); per-toolbar settings kept, nothing reverted. Added `apps/console-web/scripts/chrome-once.e2e.mjs` (counts menubar / banner / app nav, desktop + phone, standalone + embedded): 29 checks pass on the console redeployed Nov 14 22:38, which carries the per-instance settings | s1-s3 done; PR open (test + report only) | `claude/hotfix-desktop-console-draws-app-menu` | [#658](https://github.com/MossesX/AmberX-AXF/pull/658) | Toolbar settings not applying: build `hotfix-toolbar-settings-still-change` | 2026-11-14 |
+| Per-toolbar settings: fix failing chrome-settings check and land (`per-toolbar-settings-fix-failing-chrome`, Fable s1; Brett Nov 13: "land the per-toolbar, tab group and menu settings"): #642 plus latest main; `gen-fixtures.mts` now writes the per-instance fixture sections (`keys.instanceInterface`, `instancePicks`, `instanceInterfaces`, `prefixTargets`, `instanceSlugs`) that the hand-edited fixture lost on regeneration; `check-chrome-settings` green (304) next to main's tab rows | s1 done; PR open, supersedes #642 | `claude/per-toolbar-settings-fix-failing-chrome` | [#650](https://github.com/MossesX/AmberX-AXF/pull/650) | Still open (Fable): per-instance transparency field on every chrome kind + a `dialog` chrome kind. Pre-existing on main: `check-help` gizmo-guide tab, baked `framework-drafts.json` drift, stale bake lock | 2026-11-13 |
+| Full voice and AI control of everything in the console (`full-voice-and-ai-control-of-everything-in-the-console-before-the-android-app`, Opus, phase 1): every single setting is a console `field` (open / read value / `settings.set:<key>:<value>`) through control@1 `console.settings` + `console.actions` (REST, MCP, CLI, voice); Plan Studio find by content down to the item ("the plan about X, the step that mentions Y": `plan-studio/find`, `plan-studio.focus:<plan>/<item>`, `console_open "plan-studio <words>"`) | phase 1 done; PR draft until UI Review shots | `claude/full-voice-and-ai-control-of-everything-in-the-console-before-the-android-app` | (see build) | Shots of Plan Studio with a found step marked (desktop + phone) to UI Review; next: find inside builds. Report `_claude/builds/reports/full-voice-and-ai-control-of-everything-in-the-console-before-the-android-app.md` | 2026-11-13 |
+| Phase done goes back to the Queue (`fix-build-whose-session-finishes-phase-e`, Fable → Opus): a session that finishes its phase with steps left returns to the Queue at its place and the next phase launches at once (`claude-headless.sh` → `pipeline.mjs exit`, one in-process tick under the cron lock); Pending only when Brett is needed; `requeue-stuck` repairs parked builds (REST, MCP/voice `pipeline-requeue-stuck`, CLI, reconcile); Pipeline tab shows the next phase and Back to Queue <!-- axf-plugin:build-orchestrator --> | PR open; 4 stuck builds requeued Nov 16 | `claude/fix-build-whose-session-finishes-phase-e` | [#685](https://github.com/MossesX/AmberX-AXF/pull/685) | Pipeline tab shots after merge. Report `_claude/builds/reports/fix-build-whose-session-finishes-phase-e.md` | 2026-11-16 |
+| Notes & tasks: one item type, nested to any depth (`change-to-one-to-do-notes-and-tasks-plugin-pr-527-brett-notes-tasks-and-to`, Opus; Brett Nov 13: notes, tasks and to-dos are ONE item type, any item holds any other to any depth): notes-tasks@1 design + schema revised (looks instead of kinds, `parent` = any item, legacy rows still read); supersedes #527 | PR open | `claude/change-to-one-to-do-notes-and-tasks-plugin-pr-527-brett-notes-tasks-and-to` | #545 | next: engine step (Fable) per DESIGN.md | 2026-11-13 |
+| Android approval overlay (`android-approval-overlay-a-small-always-on-float`, Opus; Brett Nov 13: "A little overlay, like a little toolbar, but it expands when I need an approval."): AmberX floating toolbar over every app (Java `ApprovalOverlay`) opens into the full card (what, why, countdown, Approve / Deny / Shelve) when an approval or held call arrives, shrinks back after; settings `approvals-banner.overlay.*` (on, opens for, shows, size, side, height, idle, opacity, shrink) in Settings → Plugins → Approvals banner, action `approvals.overlay:<what>:<value>` / `expand` / `collapse` (REST, MCP, CLI, voice) <!-- axf-plugin:approvals-banner --> | phase 1 done, PR open; phone shots after the new APK | `claude/android-approval-overlay-a-small-always-on-float` | (see build) | New AmberX APK, then phone shots to UI Review. Report `_claude/builds/reports/android-approval-overlay-a-small-always-on-float.md` | 2026-11-13 |
+| Overlay opens pages (`overlay-opens-pages-the-floating-toolbar-expands`, Opus; Brett Nov 13: "I want it to be just a floating toolbar unless you call it to open something. When you close the browser, it's just a floating toolbar again."): AmberX's floating toolbar becomes a full-screen browser window when a page opens (AXPP `browser.open` from open_url / console_show, Page button, `approvals.overlay:page[:<url>]`), only Brett's own sites inside, Chrome fallback; ✕ / back / `approvals.overlay:close` make it the toolbar again; setting `approvals-banner.overlay.pages` (overlay / Chrome) <!-- axf-plugin:approvals-banner --> | phase 1 done, PR open; phone shots after the new APK | `claude/overlay-opens-pages-the-floating-toolbar-expands` | (see build) | New AmberX APK, then phone shots to UI Review. Report `_claude/builds/reports/overlay-opens-pages-the-floating-toolbar-expands.md` | 2026-11-13 |
+| Guide stops popping up; Molly → Gizmo (`stop-the-molly-guide-from-popping-up-and-talking-every-time-the-console-loads-n`, Opus): the console guide never opens or talks on load (auto-open opt-in, default off, never older than the page), asks agent Gizmo (Molly add-on fallback), Gizmo labels/actions (`gizmo.*`, `molly.*` aliases), AmberX server + walkthrough narration texts; Android twin deferred in PORTING | PR open (s1-s4 done) | `claude/stop-the-molly-guide-from-popping-up-and-talking-every-time-the-console-loads-n` | (see live log) | Report `_claude/builds/reports/stop-the-molly-guide-from-popping-up-and-talking-every-time-the-console-loads-n.md`. After deploy: UI Review shots; re-record the AmberX video so it says Gizmo | 2026-11-13 |
+| Skin configuration panel (`skin-configuration-panel-before-ai-makes`, Fable → Opus): before AI makes a skin, Brett picks what it may change. skin-config@1 permission tree from the registry (allow / lock / ask per category, group, option; menu depth and toolbar group limits), the current look saved as the protected Default skin, the AI skin maker held to the config (anything outside it dropped and listed), Settings → Appearance → Skin config (tree / two columns / chips), REST + MCP + `skins.mjs config` + actions `skin.config.*`, deep link `settings:appearance/skin-config` | PR open, UI Review r-20261113-46228a31 waiting | `claude/skin-configuration-panel-before-ai-makes` | [#547](https://github.com/MossesX/AmberX-AXF/pull/547) | Brett picks a layout in UI Review. Report `_claude/builds/reports/skin-configuration-panel-before-ai-makes.md`. Kotlin twin deferred | 2026-11-13 |
+| Tap to confirm in every settings interface (`add-a-tap-to-confirm-option-to-every-settings-in`, Opus; Brett Nov 12 voice: "put tap to confirm option in all of them. In all their settings interfaces." + Addenda 1–2): tap to confirm on touch now covers tab groups, nav menus, app menus, context menus and banners as well as toolbars (framework `react/tapConfirm.ts` `tapSurfaceOf`); every chrome settings dialog and every custom settings interface has Behaviour → Tap to confirm (chrome-settings@1 `tapConfirm`, instance-only); per-kind switches in Settings → Plugins → Toolbars; first tap tip = what it is + "Tap again to confirm"; actions `tapconfirm.item / kind / window` | PR open, UI Review r-20261112-55e4690f waiting | `claude/add-a-tap-to-confirm-option-to-every-settings-in` | [#524](https://github.com/MossesX/AmberX-AXF/pull/524) | Report `_claude/builds/reports/add-a-tap-to-confirm-option-to-every-settings-in.md`. walkthrough-studio + demo get it on their next rebake | 2026-11-12 |
+| Skins plugin: removable plugin and screen for changing skins (`skins-plugin-own-removable-console`, Fable + Opus): skin-switch@1 engine + check; plugin `skin-gallery` (Skins): gallery with coverage, desktop + phone previews, Use / Back / Restore / Undo with snackbar, scope picker (hub, app, screen, plugin) with Inherit / Follow hub, banner chip, context menu, settings sub-tab, AppearancePanel through skin-switch@1 (capability); REST, MCP commands, CLI, voice actions skin.*, deep links skin/ scope/ preview/; test.py 37/37 | phase 2 done; UI Review waiting (gallery layout, banner chip: 3 options each) | `claude/skins-plugin-own-removable-console` | [#553](https://github.com/MossesX/AmberX-AXF/pull/553) | Brett picks the layout and chip in UI Review. Report `_claude/builds/reports/skins-plugin-own-removable-console.md` | 2026-11-13 |
+| Everything on tokens before skins (`everything-on-tokens-before-skins-fix-the-27-open-check-theme-problems-and-the`, Opus): conform-baseline 1,209 → 286, apps/expenses fully on --fx-* tokens (MUI-aware adopt, vendored token sheet `framework/cli/vendor-tokens.mjs`), check-theme `theme-ok-begin/-end` blocks; 286 Kotlin findings deferred (PORTING.md) | PR open | `claude/everything-on-tokens-before-skins-fix-the-27-open-check-theme-problems-and-the` | [#538](https://github.com/MossesX/AmberX-AXF/pull/538) | Report `_claude/builds/reports/everything-on-tokens-before-skins-fix-the-27-open-check-theme-problems-and-the.md`. Kotlin burn-down when Android resumes | 2026-11-13 |
+| An employee for every section, all in the group chat (`employee-for-every-section`, Opus; Brett Nov 11 voice: "Every everything has to have an employee so she can communicate in the group chat."): 11 sections that act on their own (orchestrator, dispatcher, watchdog, shipped, account failover, landing, merge queue, nightly deploy, backups, health monitor, notification rules), one crew owner each in `agents/sections.json` (crew-sections@1), Settings → Agent swarm → Section owners; start/done/failed/blocked/waiting posted as the owner through `framework/cli/crew-say.mjs` (chat switch respected, deduped); CI `crew-say.mjs check` fails a section that posts without an owner <!-- axf-plugin:agent-swarm --> | built, committed on the branch, not pushed | `claude/employee-for-every-section` | – | Brett approves the merge; UI Review shots of the Section owners panel. Not in the builds store: file it to track. Report `_claude/builds/reports/employee-for-every-section.md` | 2026-11-12 |
+| Orchestrator Hold status, Archive and Deleted tabs (`orchestrator-hold-status-archive-tab-deleted-tab`, Opus; Brett Nov 10: "Make a hold status … A deleted tab where all deleted builds stay saved forever."): On hold (stays in the Queue, dispatcher skips it), Back to Pending / Hold / Release / Archive / Unarchive / Delete (soft, kept forever) / Restore on any build, bulk select, Archive tab (complete + archived), Deleted tab; REST `pipeline/action`, MCP `pipeline-build-action`, console actions, CLI | PR open; screenshots + UI Review still to do (scratch console blocked on axHub) | `claude/orchestrator-hold-status-archive-tab-deleted-tab` | [#463](https://github.com/MossesX/AmberX-AXF/pull/463) | Report `_claude/builds/reports/orchestrator-hold-status-archive-tab-deleted-tab.md` | Nov 10 2026 |
+| Land all built PRs, skins first (`land-all-97-built-but-unmerged-builds-skins-firs`, Opus; Brett Nov 10: "Merge them all. Start with the skins"): main is red (stray breakroom profile, menu-reach, Kotlin appearance twin), which kept the merge queue empty since Nov 7. #455 fixed up (main merged, Kotlin NEVER list) and put first in the queue. Skins #409 #429 #355 #376 merged with main, conflicts kept both sides, pushed. #432 #440 #269 closed (superseded by #450). Drafts #430 #472 #469 #377 wait for their builds; #446 #466 wait for Brett in UI Review | phase 1 done, s1/s2 continue | `claude/land-all-97-built-but-unmerged-builds-skins-firs` | (report PR) | after #455 lands: one fresh check run on every open PR, then the kicked-out conflicts. Report `_claude/builds/reports/land-all-97-built-but-unmerged-builds-skins-firs.md` | 2026-11-10 |
+| Headless sessions get the brief only (brief-only-headless) | built, waiting on UI Review (r-20261108-66e8c903) | claude/brief-only-headless | #388 | merge queue; then PR #360 / #362 rebase onto it (report → Reused) | Nov 8 2026 |
+| Skins own everything; colour theme swaps inside the skin (skins-own-everything-colour-theme-swaps-independ) | built, waiting on UI Review (Phase 1 shots) | claude/skins-own-everything-colour-theme-swaps-independ | #429 | merge queue; fixed dead control@1 propagation in token-control | Nov 10 2026 |
+| Retire the Build manager; the orchestrator is the only builds browser (`retire-build-manager-the-orchestrator-is-the-onl`, Opus): plugin uninstalled, jobs handed over, tabs Pending / Queue / Active / Incomplete / Complete / Errors + Accounts, plan at split, final pick subscriptions first then any API, account health every 5 min | PR open; screenshots + UI Review still to do | `claude/retire-build-manager-the-orchestrator-is-the-onl` | (see live log) | Report `_claude/builds/reports/retire-build-manager-the-orchestrator-is-the-onl.md` | 2026-11-10 |
+| Demo Designer phase 2: cloud narrator voices recorded into exported videos (`demo-designer-finish-phase-2-s2-s3-resuming-from`, Opus; adopts `demonstration-designer-plugin-new-standalone`, PR #405 merged): Agent voice provides `axf.speech@1`; Demo Designer `GET narrators` / `POST narrate`, narrator `agent:<id>` plays through WebAudio into the export mix | built, waiting on UI Review (r-20261110-8f523a7c) | `claude/demo-designer-finish-phase-2-s2-s3-resuming-from` | #438 | Merge queue. The walkthrough-player build (page.tsx → pitch.tsx split) carries `narratorOptions` / `loadNarrators` over when it rebases. Report `_claude/builds/reports/demo-designer-finish-phase-2-s2-s3-resuming-from.md` | 2026-11-10 |
+| Workers + API routing (workers-api-routing) | built, waiting on UI Review | claude/workers-api-routing | (PR) | Brett: pick a Job routing layout in UI Review; save the Hulu API / Moses X API keys (`claude-account savekey <name>`); add routing rules | Nov 8 2026 |
+| Veto notice alarm + Approve straight through (`urgent-amberx-veto-notice-alarm-too-loud-approve`, Opus; Brett Nov 8: "The approve and deny dialogue is still saying open, and I received the alarm, so it's still stopping."): alarm off by default (new key), one normal notice per hold (sound / vibration / repeat switches, `approvals.notice` action), AmberX channels default importance + silent updates, console relay ported from approve-button-fix, AmberX server relay with the page's hub session | built, PR open | `claude/urgent-amberx-veto-notice-alarm-too-loud-approve` | (PR) | Lands through the merge queue; new AmberX APK for the channel change. Supersedes `rebase-land-approve-button-fix-approve-goes-stra`. Report `_claude/builds/reports/urgent-amberx-veto-notice-alarm-too-loud-approve.md` | 2026-11-08 |
+| Pipeline rebuild (`urgent-rebuild-pipeline-orchestrator-ids-splits-`, Fable, agent Ping Paulie; Brett Nov 8 voice: "start the pipeline over from scratch … he sends everything to the pending. And I have to send them from pending to queue" + "If he has slots open, he grabs the next build in the queue and starts the headless session"): `queued` status + build-pipeline@1 record, orchestrator split (Claude, ≤ 30 min, Fable only where needed), Pending → Queue (Brett) → dispatcher cron `axf-pipeline` launches on a Fable / Opus account when a slot is free, session-end outcomes, idle phone alert, Pipeline tab | review (all 8 steps done; PR open, UI Review waiting) | `claude/pipeline-rebuild` | [#384](https://github.com/MossesX/AmberX-AXF/pull/384) | Lands through the merge queue; the cron comes with the next console deploy. Report `_claude/builds/reports/pipeline-rebuild.md` | 2026-11-08 |
 | Worker accounts (multi-account-headless-workers) | built, waiting on UI Review | claude/multi-account-headless-workers | #382 | Brett: approve in UI Review, sign in a second subscription, tap Make worker | Nov 7 2026 |
 | Builds journal parts (hotfix) | in the merge queue | claude/builds-journal-parts | #381 | lands by itself | Nov 7 2026 |
-| Glossary, index + demonstrations (`glossary-index-demos`, s1 Opus, s2–s6 Fable (r3, agent Janitor Joey); Brett voice: "a glossary in an index … as if it's indexing an encyclopedia … generate a demonstration … write my own book with it … interactive HTML, TypeScript documentation … every time we generate a clip it needs to automatically attach a shitload of keywords") | built (branch pushed, PR to open; shots in UI Review → Screenshots "Glossary demos - Nov 7") | `claude/glossary-index-demos-r3` (r2's s1 merged in) | – | s2 contracts demonstration@1 / book@1 / clip@1 / docs@1 (`framework/core/engines/demo-rules.mjs`, fixture + `check-demo.mts`, starters, schemas, PORTING gap) + Demonstration Designer + player; s3 Book Builder (wizard, tree, drag, chapter editor, content picker, live sandbox preview, Preview book, Record video → Walkthrough producer job); s4 docs output (`docs.mjs`: markdown / html / interactive HTML + TS, live frames through `?axf-view=`); s5 `build-hooks.mjs` rebuilds the catalog on every build event + rule in RULES.md / BRIEF-TEMPLATE; s6 clips (`clip from-demo`, Register a clip, large keyword set). Report `_claude/builds/reports/glossary-index-demos.md`. To carry on: Brett's session lands the PR through the merge queue; gaps: recorder data-script input (build-docs) for a book's video, the formal UI Review submission with 3 asset options. Checks: `npx -y tsx framework/spec/check-demo.mts`, `npx -y tsx apps/console-web/plugins/glossary-index/test.mts`, `node apps/console-web/plugins/glossary-index/catalog.mjs --check`, help-coverage / check-theme / check-controls / plugin-lifecycle. | 2026-11-07 |
+| Glossary, index + demonstrations (`glossary-index-demos`, s1 Opus, s2–s6 Fable (r3, agent Janitor Joey); Brett voice: "a glossary in an index … as if it's indexing an encyclopedia … generate a demonstration … write my own book with it … interactive HTML, TypeScript documentation … every time we generate a clip it needs to automatically attach a shitload of keywords") | built (branch pushed, PR to open; shots in UI Review → Screenshots "Glossary demos - Nov 7") | `claude/glossary-index-demos-r3` (r2's s1 merged in) | – | s2 contracts demonstration@1 / book@1 / clip@1 / docs@1 (`framework/core/engines/demo-rules.mjs`, fixture + `check-demo.mts`, starters, schemas, PORTING gap) + Demonstration Designer + player; s3 Book Builder (wizard, tree, drag, chapter editor, content picker, live sandbox preview, Preview book, Record video → Walkthrough producer job); s4 docs output (`docs.mjs`: markdown / html / interactive HTML + TS, live frames through `?axf-view=`); s5 `build-hooks.mjs` rebuilds the catalog on every build event + rule in RULES.md / BRIEF-TEMPLATE; s6 clips (`clip from-demo`, Register a clip, large keyword set). Report `_claude/builds/reports/glossary-index-demos.md`. To carry on: Brett's session lands the PR through the merge queue; gaps: recorder data-script input (build-docs) for a book's video, the formal UI Review submission with 3 asset options. Checks: `npx -y tsx framework/spec/check-demo.mts`, `npx -y tsx apps/console-web/plugins/glossary-index/test.mts`, `node apps/console-web/plugins/glossary-index/catalog.mjs --check`, help-coverage / check-theme / check-controls / plugin-lifecycle. | 2026-11-07 | <!-- axf-plugin:glossary-index -->
 | Priority tags (`priority-tags`, Opus, agent Snap Sully; Brett Nov 5 voice: "Put a priority tag on everything in your building. And when you click on it, it shows everything waiting for it."): tag on every build, waiting-on list, both queues follow priority, Build queue shows the real agent queue | built, waiting on the merge queue, then deploy | `claude/priority-tags` | (see Live build log) | Report `_claude/builds/reports/priority-tags.md`. Open point for Brett: tone chips across the console are uncoloured (`.fx-chip { all: unset }` in axf.css), left alone | 2026-11-05 |
+| Skins cover every asset type, at any scope (Current `skins-asset-types`, Fable, agent Greenlight Gina; Brett Nov 7 voice: "Is skins gonna um, be upgraded since we've we've made um so many more asset types?" + the brief: "Upgrade the skins system so it styles EVERY asset type now in the registry … Skins apply at any scope: global/app/UI/plugin … add a CI check that fails if a registered asset type has no skin coverage"): skin-coverage@1 derived from the registry (51/51 types: slot / parts / reference / bundle / none), scope chain hub-wide → app → screen → plugin (child overrides parent), skin@1 iconPack + parts, Settings → Appearance Where / Covers in 3 layouts, CLI / API / MCP / voice parity, `check-skin-coverage.mjs` in CI; claude/skins-r4 (build `skins`) merged in and its s9–s11 closed. 4 UI Review items (group "skins-asset-types - Nov 7, 12:30 AM"). Report `_claude/builds/reports/skins-asset-types.md`. | review | claude/skins-asset-types | #383 | in the merge queue; UI Review approval of one of the 3 options (default: Rows) | Nov 7 2026 |
 | UI Review phone notifications + truthful wake + auto session recording and transcripts (`ui-review-notify-session-audio`) | built, waiting on UI Review | claude/ui-review-notify-audio | #365 | Brett approves 5 items, then the merge queue takes it; a new AmberX APK for the phone half | 2026-11-06 |
 | Fast talk: Gizmo and the console assistant answer plain chat without tools (`assistant-chat-mode`, Current, Opus; r1 and r2 hit the usage limit, r3 unpushed, r4 finished it) | built | `claude/assistant-chat-mode-r4` | see build | Report `_claude/builds/reports/assistant-chat-mode.md`. Plain talk: first word about 1 s, was about 8 s. Waiting on Brett's UI Review, then the merge queue | 2026-11-06 |
 | Every headless build keeps its own Claude login (Current `build-own-login`, Opus; Brett Nov 5 voice: "Yeah, it should be like that already."): per-build `CLAUDE_CONFIG_DIR` copy of the active saved account (`deploy/claude-login.mjs`), inherited OAuth token dropped, account recorded (log, tmux tag, event, build note), `--account` per launch, swarm runner too | built, in the merge queue | `claude/build-own-login-r2` | (see Live build log) | Report `_claude/builds/reports/build-own-login.md`. Brett: none | 2026-11-05 |
@@ -54,6 +133,11 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 | Land everything finished (Current `lenny-land-all`, freeze plan step two, Opus; agent Landin' Lenny; Brett Nov 3 voice: "Number two." "Give me Lenny."): 19 PRs landed (#270 first, then #268 #265 #277 #271 #273 #280 #274 #279 #285 #272 #276, and batch #303 = #275 #282 #283 #286 #287 #290 #292), #267 closed (superseded by #284), #251/#254 set to draft for Brett, older #207-#236 listed for him. Held with reasons: #266 #288 (racy console-wake test), #269 (AmberX build: @console/api), #289 (placement system vs #278), #281 (menu engines vs #268, Fable work), #291 (WIP, paused by Brett). Console was down ~12 min: stacked update installers; flock added | done | `claude/lenny-land-all` | (report PR) | Report `_claude/builds/reports/lenny-land-all.md`. Next: the held PRs' authors fix them; Brett decides #289 placement and reviews #251/#254 | 2026-11-04 |
 |---|---|---|---|---|---|
 | Terminal header responsive (`terminal-header-responsive`, Opus, 5 steps; agent Greenlight Gina; Brett Nov 8: "The header on Terminal windows that open when a headless session starts … gets squished on smaller screens: items overlap."): framework ⋯ overflow control (banner's, made generic), Terminal toolbar + chain bar on it, priorities (session/status first), pins + style setting, header-get/header-set | built (PR open, UI Review waiting) | `claude/terminal-header-responsive` | [#387](https://github.com/MossesX/AmberX-AXF/pull/387) | Report `_claude/builds/reports/terminal-header-responsive.md`. UI Review r-20261108-bb6d2835: Brett picks one of 3 header options | 2026-11-08 |
+| Approval rules in VPS Configuration: veto countdown only on VPS writes (`approval-rules-vps-configuration-veto`, Fable): axHub policy API landed and deployed with match-pattern rules (axHub PR #43, decisions 119 + 121); Builds → VPS Configuration → Approval rules lists, adds, edits, reorders and removes rules as a draft (REST, MCP `vps_approval_rules*`, `axf gate approvals`, voice `vps.approvals.*`); Save and Apply the default take Brett's own click; systems check item `vps-approval-default` until he applies it. Built on PR #881. Needs Brett: press Apply the default; rotate the Coolify API token (see report). Report `_claude/builds/reports/approval-rules-vps-configuration-veto.md` | in-pr | `claude/approval-rules-vps-configuration-veto` | #885 | Brett applies the default | 2026-11-21 |
+| Rename Gate & rules to VPS Configuration: build cap + veto passes live there (`rename-gate-rules-to-vps-configuration`, Fable): Builds → VPS Configuration (old addresses kept, `view:vps-configuration` + `vps.open` added); Build cap tab (hard cap, emergency slots, steps in parallel side by side, owner-only edits; REST, MCP, CLI, voice); Passes tab (veto passes moved from Token control, the axHub passes pages folded in with their addresses kept). Report `_claude/builds/reports/rename-gate-rules-to-vps-configuration.md` | in-pr | `claude/rename-gate-rules-to-vps-configuration` |  |  | 2026-11-21 |
+| Server rule: done means merged and working (`server-rule-done-means-merged-working`, Fable → Opus): store refuses built / complete without merge + green CI + verify; dispatcher classifies every failure (fixing) and retries on the ladder (different strategy each time); auto-lander shares the attempts log; verify after merge sets complete; escalation = one systems check item + one push with Retry; status chip + Attempts tab; REST / MCP / CLI / voice | review | `claude/server-rule-done-means-merged-working` | pending | UI Review item r-20261117-yj8u501 (3 options), then the merge queue. Report `_claude/builds/reports/server-rule-done-means-merged-working.md` | 2026-11-17 |
+| Orchestrator self-check (`orchestrator-self-check-when-stuck-verify-each-a`, Opus): console saw no accounts (container has no ~/.claude-accounts) → host account snapshot; tmux "no server" counted every old run as running → fixed; self-check per account + stale reaper + AmberX alert + `POST /pipeline/selfcheck` + Pipeline tab card | review | `claude/orch-self-check-stuck` | pending | UI Review, then the merge queue. Report `_claude/builds/reports/orchestrator-self-check-when-stuck-verify-each-a.md` | 2026-11-09 |
+| Fix owner check bug + dead start button (`fix-owner-check-bug-dead-start-button`, bug fix, P0, Opus): the console page sends its token, so Brett's signed-in admin session was labelled the shared token caller and every owner-only setting refused him; the server now treats token + signed admin session from the console's origin as the admin's session. Build Manager Queue on a pending build filed a duplicate and left the build Pending; it now queues that same build and logs a line | PR open | `claude/fix-owner-check-bug-dead-start-button` | [#416](https://github.com/MossesX/AmberX-AXF/pull/416) | Report `_claude/builds/reports/fix-owner-check-bug-dead-start-button.md`. Covers `owner-only-settings-brett-s-admin-console-login-counts-as-owner` | 2026-11-09 |
 | approvals-in-place-r2: console approvals in place, nightly deploy, refresh, UI Review choices | review | `claude/approvals-in-place-r2` | pending | Waits for UI Review, then the merge queue. Report `_claude/builds/reports/approvals-in-place-r2.md` | 2026-11-07 |
 | Finish the one-profile merge (`profiles-all-finish`, All, Opus; Brett approved: fold main-framework into all, delete the old profile folders everywhere): `all` is the one base profile, old folders gone from repo + hub, publisher/resolver/merge-all keep them gone, `postgres-console` added | built (committed, not pushed) | `claude/profiles-all-finish` | – | land through the merge queue (after `merge-profiles-one`); then `node framework/cli/profiles.mjs merge-all` once to prune the hub's `framework/plan/profiles/all/`; Fable review of s1 | 2026-11-07 |
 | Merge every build profile into one (`merge-profiles-one`, profile All, Opus; Brett: "combine every build profile into ONE new profile on main and delete the others"): current, urgent, angel, big-dog, breakroom, refactor → `all` (229 builds, `fromProfile` on each, Urgent → priority P0, old ids resolve to `all`); profile-manager superseded | built (committed, not pushed) | `claude/merge-profiles-one` | – | land with build_land; then clear the old hub profile folders (Brett's OK) | 2026-11-07 |
@@ -74,6 +158,7 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 | Terminal sessions nav (Current `terminal-sessions-nav`, Opus, agent Earl the Ear (router not on main); Brett Nov 3 voice: collapsible left nav in the Terminal listing live sessions incl. his own Claude sessions, mirror + jump in): rail (My sessions / Agents / Connections / Recent, drawer on phone), read-only tmux mirrors + Jump in, claude.ai chat feeds via MCP `console_session_note` + console MCP call recorder, live websocket, commands sessions-* | review (all steps done; PR open, merges after #274; UI Review r-20261103-107a9e61 waiting for Brett) | `claude/terminal-sessions-nav` (on `claude/terminal-vps-host` #274) | [#286](https://github.com/MossesX/AmberX-AXF/pull/286) | Report `_claude/builds/reports/terminal-sessions-nav.md`. Brett: approve the UI Review; allow `console_session_note` in axHub's tool policy | 2026-11-03 |
 | Merge queue: test once, never twice (Current `merge-queue`, Opus, 6 steps; Brett Nov 4 voice: "We're paying to do these CI checks twice."; agent Landin' Lenny): GitHub's merge queue needs an org-owned repo, so ours lives in auto-land (`push-banner/land/merge-queue.mjs`, zero tokens): ready PRs stacked on `queue/pr-<n>` branches, tested once, green head merges with no retest, red kicked out with a reason and the rest rebuilt; CI scope (`framework/cli/ci-scope.mjs`): path filters per job + app build, light PR checks while the queue is on, main skips what the queue ran; Merge queue view + banner chip + REST/MCP/CLI | review (s1–s5 done; PR + live round left; UI Review r-20261104-d7a77e5c) | `claude/merge-queue` | – | Report `_claude/builds/reports/merge-queue.md` | 2026-11-04 |
 | Terminal VPS host (Current `terminal-vps-host`, Opus, agent Ping Paulie; Brett Nov 3: console Terminal showed no headless tabs): set up the Terminal's VPS host live (console ed25519 key in the bind-mounted dataDir, host 172.16.1.1, key in root authorized_keys from Docker networks only) → `headless` ready:true with 6 sessions + meters with cost; health@1 item `terminal-vps-host` with Auto fix | review (all steps done; PR open, the push banner merges it) | `claude/terminal-vps-host` | [#274](https://github.com/MossesX/AmberX-AXF/pull/274) | Report `_claude/builds/reports/terminal-vps-host.md`. Brett: none needed | 2026-11-03 |
+| Owner-only settings: admin login counts as owner (Fix `owner-only-settings-brett-s-admin-console-login-counts-as-owner`, Opus; Brett Nov 6 voice: "It says … owner only … I'm logged in as admin."): `owner_approval()` in token-control also accepts axHub's signed admin wall session from the console origin (the browser's stored token hid it), and the console's new `ownerFetch` sends Brett's saves with his session and no token so the hub stamps it; bare token, forged signature, non-admin, cross-site and Claude sessions still refused; 12 new checks in claude-settings test.py | PR open (s1–s6 done, tests green) | `claude/owner-only-settings-brett-s-admin-console-login-counts-as-owner` | [#415](https://github.com/MossesX/AmberX-AXF/pull/415) | Start button part stays with `fix-owner-check-bug-dead-start-button`. Report `_claude/builds/reports/owner-only-settings-brett-s-admin-console-login-counts-as-owner.md` | 2026-11-09 |
 | Claude settings (Urgent `claude-settings`, Opus, agent Janitor Joey; Brett Nov 3 voice: "I need a plugin called Claude. Claude settings… that you check on axHub and then act accordingly."): Claude plugin, settings on axHub (`/projects/_shared/_data/claude/settings.json`), MCP `claude_settings_get`/`_set`, No wait = standing all-scope veto pass from Brett's click (off revokes), owner-only enforced, open registry, rule in RULES.md + CLAUDE.md | PR open (all 7 steps done; UI Review waiting) | `claude/claude-settings` | [#275](https://github.com/MossesX/AmberX-AXF/pull/275) (UI Review r-20261103-5bd8390c) | follow-amber should read `followAmber.enabled` instead of its own switch; follow-up: launcher/orchestrator enforce budget caps + max parallel. Report `_claude/builds/reports/claude-settings.md` | 2026-11-03 |
 | What Brett said on every build (Current `build-prompt-origin`, Opus, agent Janitor Joey; Brett Nov 3 voice: "I need it to show the prompt, what I said, the verbatim prompt that kicked it off"): build-origin@1 (`origin` on every build: verbatim `said`, at, source, session/link, by, brief, addenda) in the builds store + `_claude/builds/origins.json` sidecar, never lost on merge; launcher parses the brief's `## Brett said (verbatim)` block; orchestrator add / `pending_change` / Plan Studio take `said`; "What Brett said" block + subtitle in Build manager, Builds page, Pending, Orchestrator, UI Review; 136 builds backfilled (marked may be paraphrased) | review (all 5 steps done; PR open, waits for UI Review r-20261103-786e50e7) | `claude/build-prompt-origin` | [#282](https://github.com/MossesX/AmberX-AXF/pull/282) | Report `_claude/builds/reports/build-prompt-origin.md`. Not wired yet: Build queue, Build Breaker, What's New, Crew, Session browser, PR rows (`OriginFor` ready) | 2026-11-03 |
 | Home cards draw live data (Urgent `home-cards-live`, Opus, agent Ping Paulie; Brett Nov 3 voice: "I shouldn't need to build cards. I should draw dynamic data."; replaces Angel `home-cards`, archived): card@1 = a data binding to any plugin read (control@1) or console read, open view registry (number, list, meter, chart, feed, table, status, panel), Add card with live preview + smart view, drag reads/hooks onto Home, card menu, reorder, sizes, Show/Hide all, layout per user on axHub (`/api/home/layout`), Suggested cards from existing reads, zero tokens | built (s6 screenshots + PR in progress) | `claude/home-cards-live` | — | Report `_claude/builds/reports/home-cards-live.md`. To carry on: `node framework/spec/check-card.mjs`; console `npx tsc --noEmit -p apps/console-web`; push, open PR, submit UI Review (group `home-cards-live - Nov 3 …`). Gaps: approvals-banner has no read of waiting approvals (suggestion stays off); hook@1/drop-target@1 not on main (Home reads the same payloads itself) | 2026-11-03 |
@@ -210,12 +295,26 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 
 ## To carry on
 
+### Skins cover every asset type, at any scope (`skins-asset-types`)
+
+- **Asked (in full):** Brett (voice, Nov 7 2026): "What about skins? How's skins doing? Is skins gonna um, be upgraded since we've we've made um so many more asset types?" Brief: upgrade the skins system so it styles every asset type in the registry (embeddable widget, icon pack, composite assets, data set bar, embed, text blocks / labels); skins at any scope global / app / UI / plugin with child-overrides-parent inheritance (the design / icon pack model); a skin is a design pack that may reference an icon pack; the type list comes from the registry dynamically with a CI check that fails on an uncovered type; voice + API / MCP / CLI parity; at least 3 UI options to UI Review first.
+- **Model:** Fable (all steps). **Branch:** `claude/skins-asset-types` (contains `claude/skins-r4` = build `skins`, whose s9–s11 are closed by this build).
+- **Done:** skin-coverage@1 engine + fixtures + `check-skin-coverage.mjs` (CI), skin@1 iconPack + parts, app-look@1 scopes + follow, appearance@1 hub-wide skin, runtime `skinScoped` views + `<SkinScope>` on view and plugin roots, Settings → Appearance Where / Covers (rows / dialog / matrix), skins.mjs + theme-manager routes + actions, docs (APPEARANCE-SOURCE, PORTING, rules, README), help texts, re-bake of the four apps, report, 4 UI Review items.
+- **Left:** push, PR into the merge queue, link the PR on builds `skins-asset-types` and `skins`; after Brett picks an option in UI Review, make it the default of `axf.skin.whereLayout` (`framework/libs/settings/skinwhere.tsx`, `useWhereLayout`).
+- **Read first:** `framework/core/engines/skin-coverage.mjs`, `engines/skin.ts`, `engines/skin-rules.mjs`, `framework/libs/settings/skinwhere.tsx`, `framework/react/components/SkinScope.tsx`, `framework/spec/APPEARANCE-SOURCE.md` (skin-coverage@1 section), the report.
+- **Checks:** `npx -y tsx framework/spec/check-skin.mts`, `node framework/spec/check-skin-coverage.mjs`, `npx -y tsx framework/spec/check-customize.mts`, `node framework/cli/axf.mjs validate --framework`, console tsc.
+- **Waits on:** UI Review (which of the 3 layouts) and the merge queue.
+- **First message:** "Carry on build skins-asset-types on claude/skins-asset-types: read the To carry on block in _claude/THREADS.md, open the PR if it isn't open, and make Brett's UI Review pick the default layout."
+
 ### approvals-in-place-r2
 
 Asked: Approve / Deny in place in the console (never bounce to axHub), UI Review approve likewise, plus addenda 1-5 (full
 words on build `console-approvals-in-place`). Model Opus. Branch `claude/approvals-in-place-r2` has all of it. Left: Brett's UI
 Review pick, then the merge queue. After deploy, the first real tap proves the relay against the live hub. Gaps are
 in the report. Checks: the `test.py` of the approvals banner and UI Review plugins. First message: "Carry on approvals-in-place-r2: read its report and land it."
+### Workers + API routing (workers-api-routing)
+Asked: every subscription login is a worker (account-1, account-3, mossesx-max-), the console's account takes jobs too (setting), 3 building / 5 queued per account; Hulu API + Moses X API slots as API workers that only take jobs matching routing rules, with daily/weekly caps and alerts; a rules UI with order, on/off and a test-a-job preview; per-account status. Model Opus. Branch `claude/workers-api-routing`, all 6 steps built. Live data fix already written on the VPS (workers.json). Left: UI Review pick (3 layouts), then the merge queue. Waits on Brett: the two API keys (`claude-account savekey hulu-api` / `mossesx-api` in the VPS terminal). Report: `_claude/builds/reports/workers-api-routing.md`. Checks: `node deploy/worker-routing.test.mjs`, `node deploy/claude-workers.test.mjs`, `node deploy/claude-login.test.mjs`, the claude-accounts plugin's `test.py`. First message: "Carry on workers-api-routing from its report."
+
 ### Worker accounts (multi-account-headless-workers)
 Asked: the console signs into more than one subscription; one is interactive, the others only run headless jobs the orchestrator sends them. Model Opus. Branch `claude/multi-account-headless-workers`, PR #382, all steps built. Left: UI Review approval, then the merge queue. Report: `_claude/builds/reports/multi-account-headless-workers.md`. Check: `node deploy/claude-workers.test.mjs`. Waits on Brett: approve the look, sign a second subscription in, tap Make worker. First message: "Carry on multi-account-headless-workers from its report."
 ### Finish the one-profile merge (`profiles-all-finish`, All, Opus) — branch `claude/profiles-all-finish`
@@ -237,8 +336,6 @@ All 8 steps done on the branch. Waits on Brett's UI Review, then the merge queue
 
 ### Merge queue (`merge-queue`, Current, Opus) — branch `claude/merge-queue`
 - **Asked:** Brett (voice, Nov 4 2026): stop paying for CI twice; stacked merge queue; "how am I going to access this merge queue?" Full brief in the build's origin (`node framework/cli/build-origin.mjs get merge-queue`).
-- **On the branch:** `push-banner/land/merge-queue-core.mjs`, `merge-queue.mjs`, `merge-queue.test.mjs`; `land.mjs` (queue round in every run, no main merge-in while the queue is on); push banner server (`/queue` routes, `mergeQueue` + `queueDepth`, auto-merge skips AmberX-AXF), web `queue.tsx` (view + chip), help, plugin.json 0.7.0; `framework/cli/ci-scope.mjs`, `framework/spec/check-ci-scope.mjs`, `.github/workflows/android.yml` (scope + light jobs, `queue/**`). Report `_claude/builds/reports/merge-queue.md`. <!-- axf-plugin:push-banner -->
-- **Left:** s6 (PR open, live dry run of `node apps/console-web/plugins/push-banner/land/merge-queue.mjs run --dry-run` once the shared GitHub token has calls again). Brett approves UI Review r-20261104-d7a77e5c. After merge + console redeploy: `node <console plugins>/push-banner/land/land.mjs queue list`, `tail /var/log/axf-auto-land.log`; the first queue round sets repo variable `AXF_MERGE_QUEUE=on`. <!-- axf-plugin:push-banner -->
 - **First message:** "Carry on merge-queue (Current): read its To carry on block and `_claude/builds/reports/merge-queue.md`, finish s6."
 ### Console slow to load (`urgent-console-perf`, Urgent, Opus) — branch `claude/urgent-console-perf`
 - **Asked (Brett, Nov 4 2026, voice):** "How come console is taking forever to load? I thought lazy loader was in." … "Can we dig into it?" … "Yes."
@@ -476,7 +573,6 @@ Done (PR open). If a later session must carry on: read `_claude/builds/reports/o
 ### Every change through a PR (push banner 0.5.0)
 
 - **Asked (Oct 30 2026, Brett, voice):** "I want everything to need a PR and to pull against main before it's merged." Push banner 0.5.0: autoPr (a PR for every branch ahead of main, setting on), merge-branch refused (Open PR instead), auto-merge oldest first, pull main into a PR behind it and merge only when 0 behind + CI green on the new pinned head, one merge per round, conflicting pulls → Pull failed; branch protection on main where the token may (systems check item with Auto fix otherwise, never loosened).
-- **Done:** branch `claude/pr-only-merge` (on `claude/veto-everywhere`): `apps/console-web/plugins/push-banner/` server + web + test.py (132 checks), `systems-check/server/derive.py` reads `axf.syscheck.items@1:<name>` items, `boilerplate-shots.yml` pushes to `bot/boilerplate-shots` instead of main, shared rule "Automatic merge" widened, plugins README. Checks: test.py, console tsc, check-theme, check-controls, plugin-lifecycle check push-banner pass; systems-check test.py fails at "bad proposals rejected" on the base commit too (not this build). <!-- axf-plugin:push-banner -->
 - **Left:** CI on the PR → auto-merge (after #176). After deploy: watch the systems check for "Branch protection" rows (AmberX-AXF is private: protection may need GitHub Pro or a token with Administration write).
 - **First message to carry on:** "Check the push banner 0.5.0 PR (branch claude/pr-only-merge): CI state, fix any failure, report."
 ### Plan Studio (`plan-studio`, Angel, Opus)
@@ -485,7 +581,6 @@ Done (PR open). If a later session must carry on: read `_claude/builds/reports/o
 categorized; every plugin and app listed with its features checked off as have or planned (full brief: the orchestrator
 build `plan-studio` in the Angel profile and `_claude/memory/docs/plan-studio/README.md`). + plain-English AI (14:20) +
 AmberX voice planning (14:22).
-**Branch `claude/plans`:** all 12 steps built and committed (plugin `apps/console-web/plugins/plan-studio`, seeds, tests, <!-- axf-plugin:plan-studio -->
 docs, screenshots, shared rule "put it in a plan for later"). The build sandbox had no GitHub credentials, so the push
 was sent as one veto call (vps.run: `git push` from `/root/axf-builds/claude-plans`, `gh pr create`, `gh pr close 159`).
 **Left:** (1) if the veto call failed or was denied: from the VPS shell, `cd /root/axf-builds/claude-plans && git push -u
@@ -494,7 +589,6 @@ voice planning"), close draft PR #159 with the comment "Moved to Plan Studio as 
 branch). (2) CI green → merge approval (shared rule). (3) After merge: submit the screenshots to UI Review; `claude-sync
 sync` (shared RULES.md changed). (4) The console seeds the three plans into the hub's `_data/plan-studio/` on install
 (amberx-selling-it.json is already there).
-**Checks:** `python3 apps/console-web/plugins/plan-studio/test.py`, console `npx tsc --noEmit && npx vite build`, <!-- axf-plugin:plan-studio -->
 `npx -y tsx apps/amberx-droid/test.mjs`, `node framework/cli/check-theme.mjs`, `check-controls.mjs`,
 `check-plugin-pages.mjs`, `plugin-lifecycle.mjs check plan-studio`, `npx -y tsx apps/console-web/scripts/menu-reach.mts`.
 **First message:** `Carry on Plan Studio (Angel, orchestrator plan-studio) in AmberX-AXF on branch claude/plans: read
@@ -669,6 +763,7 @@ VPS). The session reads the rules and this file first, as usual.
 ## Done (recent)
 
 | Thread | Result | Updated |
+| 10-minute steps (`10-minute-steps-the-splitter-cuts-every-build-into-steps-of-10-minutes-or-less`, Opus): splitter cuts builds into ≤ 10-min steps (was 30); steps are checkpoints in one session (commit + push + tick each) | built on `claude/10-minute-steps-the-splitter-cuts-every-build-into-steps-of-10-minutes-or-less`, PR open; older steps keep 30 so the queue is not re-split; orchestrator 35/35, pipeline 45/45; report `_claude/builds/reports/10-minute-steps-the-splitter-cuts-every-build-into-steps-of-10-minutes-or-less.md` <!-- axf-plugin:build-orchestrator --> | 2026-11-13 |
 | Fix: axHub web approvals log — entries for tools that ran without approval (vps.build_*) opened an empty request page | fixed on main (Leftovers): tool, arguments, who ran it, when, result shown inline, The request only on approved calls; axhub-web test 276/276; UI Review `r-20261101-f74d2ada` waiting | 2026-11-01 |
 | Audio Output Recorder (Angel `audio-output-recorder`): phone playback → 30-min chunks → axHub, no mic (Opus) | merged (#194, e46b8079 + 08f84bf3): checked step by step against main by Leftovers, all 5 really built; test.mts 18/18 (Node 22) | 2026-11-01 |
 | Audio Extract plugin for AmberX (Angel `audio-extract`): audio out of screen recordings (lossless .m4a / WAV), batch, trim, track pick, Share → AmberX, new-recording cards, results list; built-in screen recorder with app playback audio, no mic (Opus) | merged (claude/audio-extract on main); test.mts 24/24, AmberX test.mjs + tsc green, lifecycle clean (Leftovers s7); install the new AmberX APK from CI | 2026-11-01 |
@@ -747,410 +842,412 @@ VPS). The session reads the rules and this file first, as usual.
 - **Read first:** apps/console-web/plugins/build-orchestrator (web/orchestrator-core.mjs), framework/cli/pending.mjs, framework/cli/build-queue.mjs, apps/console-web/plugins/build-manager, apps/console-web/plugins/changes-grid, orchestrator build share-search s1 (grid-attach@1). <!-- axf-plugin:build-orchestrator -->
 - **First message for the new chat (Fable):** "Start orchestrator build feature-matrix (refactor) in AmberX-AXF: Fable phase s1–s2 on branch fable/feature-matrix. Read the brief with orchestrator.mjs brief feature-matrix." <!-- axf-plugin:build-orchestrator -->
 
+- **claude-settings-tabs-veto** (Opus, Nov 7 2026): views + Approvals & veto tab built on `claude/claude-settings-tabs-veto`. To carry on: step s4 only, axHub's owner-only policy API, pinned to Fable (`framework/spec/AXHUB-POLICY-API.md`, a PR on MossesX/axHub). Until it lands the tab says the API is missing and no live policy changes. Report: `_claude/builds/reports/claude-settings-tabs-veto.md`.
+
 ## Live build log
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-07 04:02 UTC · `skins-asset-types` added (3 steps) (current) · claude-voice
-- 2026-11-07 04:02 UTC · `glossary-index-demos` added (6 steps) (current) · claude-voice
-- 2026-11-07 04:04 UTC · `library-harvest` note (current) · orchestrator
-- 2026-11-07 04:10 UTC · `assistant-chat-mode` → complete, merged, note (current) · reconciler
-- 2026-11-07 04:10 UTC · `ui-asset-designer` s7 done, s8 done, s9 done, s10 done, s11 done, s12 done, s13 done, s14 done, s15 done, s16 done, s17 done, s18 done, s19 done, s20 done, s21 done, s22 done, s23 done, s24 done, s25 done, s26 done, s27 done, s28 done, s29 done, s30 done, s31 done, s32 done, s33 done, s34 done, s35 done, s36 done, s37 done, s38 done, s39 done, s40 done, → built, note (current) · reconciler
-- 2026-11-07 04:20 UTC · `assistant-chat-mode` → complete, merged, note (current) · reconciler
-- 2026-11-07 04:20 UTC · `ui-asset-designer` s7 done, s8 done, s9 done, s10 done, s11 done, s12 done, s13 done, s14 done, s15 done, s16 done, s17 done, s18 done, s19 done, s20 done, s21 done, s22 done, s23 done, s24 done, s25 done, s26 done, s27 done, s28 done, s29 done, s30 done, s31 done, s32 done, s33 done, s34 done, s35 done, s36 done, s37 done, s38 done, s39 done, s40 done, → built, note (current) · reconciler
-- 2026-11-07 04:34 UTC · `assistant-chat-mode` note (current) · foreign-write
-- 2026-11-07 04:34 UTC · `claude-badge-vps` note (current) · foreign-write
-- 2026-11-07 04:34 UTC · `ui-asset-designer` s7 done, s8 done, s9 done, s10 done, s11 done, s12 done, s13 done, s14 done, s15 done, s16 done, s17 done, s18 done, s19 done, s20 done, s21 done, s22 done, s23 done, s24 done, s25 done, s26 done, s27 done, s28 done, s29 done, s30 done, s31 done, s32 done, s33 done, s34 done, s35 done, s36 done, s37 done, s38 done, s39 done, s40 done, → complete, note (current) · foreign-write
-- 2026-11-07 04:34 UTC · `icon-browser-manager` note (current) · foreign-write
-- 2026-11-07 04:40 UTC · `library-harvest` added (4 steps) (current) · foreign-write
-- 2026-11-07 04:40 UTC · `skins-asset-types` added (3 steps) (current) · foreign-write
-- 2026-11-07 04:40 UTC · `glossary-index-demos` added (6 steps) (current) · foreign-write
-- 2026-11-07 04:40 UTC · `assistant-chat-mode` → complete, merged, note (current) · reconciler
-- 2026-11-07 04:40 UTC · `claude-badge-vps` → complete, merged, note (current) · reconciler
-- 2026-11-07 04:45 UTC · `assistant-chat-mode` note (current) · foreign-write
-- 2026-11-07 04:45 UTC · `claude-badge-vps` note (current) · foreign-write
-- 2026-11-07 04:45 UTC · `ui-asset-designer` s7 done, s8 done, s9 done, s10 done, s11 done, s12 done, s13 done, s14 done, s15 done, s16 done, s17 done, s18 done, s19 done, s20 done, s21 done, s22 done, s23 done, s24 done, s25 done, s26 done, s27 done, s28 done, s29 done, s30 done, s31 done, s32 done, s33 done, s34 done, s35 done, s36 done, s37 done, s38 done, s39 done, s40 done, → complete, note (current) · foreign-write
-- 2026-11-07 04:45 UTC · `icon-browser-manager` note (current) · foreign-write
-- 2026-11-07 04:45 UTC · `library-harvest` added (4 steps) (current) · foreign-write
-- 2026-11-07 04:45 UTC · `skins-asset-types` added (3 steps) (current) · foreign-write
-- 2026-11-07 04:45 UTC · `glossary-index-demos` added (6 steps) (current) · foreign-write
-- 2026-11-07 04:45 UTC · `multi-account-headless-workers` added (5 steps) (current) · claude-voice
-- 2026-11-07 04:49 UTC · `multi-account-headless-workers` note (current) · orchestrator
-- 2026-11-07 04:53 UTC · `follow-amber-stay-connected` added (4 steps) (current) · claude-voice
-- 2026-11-07 04:55 UTC · `orchestrator-gate` added (4 steps) (current) · claude-voice
-- 2026-11-07 04:55 UTC · `voice-ui-edit-library` added (8 steps) (current) · claude-voice
-- 2026-11-07 04:56 UTC · `merge-conflict-alerts` added (5 steps) (current) · claude-voice
-- 2026-11-07 05:00 UTC · `assistant-chat-mode` note (current) · builds-live
-- 2026-11-07 05:00 UTC · `approvals-no-window-spam-on-approve-veto-only-for-vps-writes-and-account-switc` note (current) · builds-live
-- 2026-11-07 05:00 UTC · `claude-badge-vps` note (current) · builds-live
-- 2026-11-07 05:00 UTC · `ui-asset-designer` note (current) · builds-live
-- 2026-11-07 05:00 UTC · `icon-browser-manager` note (current) · builds-live
-- 2026-11-07 05:00 UTC · `dataset-bar` added (8 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `library-harvest` added (4 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `skins-asset-types` added (8 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `glossary-index-demos` added (6 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `multi-account-headless-workers` added (5 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `follow-amber-stay-connected` added (4 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `orchestrator-gate` added (4 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `voice-ui-edit-library` added (8 steps) (current) · builds-live
-- 2026-11-07 05:00 UTC · `merge-conflict-alerts` added (5 steps) (current) · builds-live
-- 2026-11-07 04:49 UTC · `assistant-chat-mode` → complete, merged, note (current) · reconciler
-- 2026-11-07 04:49 UTC · `approvals-no-window-spam-on-approve-veto-only-for-vps-writes-and-account-switc` → pending, note (current) · reconciler
-- 2026-11-07 04:49 UTC · `ui-review-notify-session-audio` → complete, merged, note (current) · reconciler
-- 2026-11-07 04:49 UTC · `claude-badge-vps` → complete, merged, note (current) · reconciler
-- 2026-11-07 04:49 UTC · `ui-asset-designer` s7 done, s8 done, s9 done, s10 done, s11 done, s12 done, s13 done, s14 done, s15 done, s16 done, s17 done, s18 done, s19 done, s20 done, s21 done, s22 done, s23 done, s24 done, s25 done, s26 done, s27 done, s28 done, s29 done, s30 done, s31 done, s32 done, s33 done, s34 done, s35 done, s36 done, s37 done, s38 done, s39 done, s40 done, → built, note (current) · reconciler
-- 2026-11-07 04:49 UTC · `icon-browser-manager` → pending, note (current) · reconciler
-- 2026-11-07 05:00 UTC · `gizmo-rebuild-fable` note (current) · foreign-write
-- 2026-11-07 05:00 UTC · `library-harvest` note (current) · foreign-write
-- 2026-11-07 05:00 UTC · `dataset-bar` note (current) · foreign-write
-- 2026-11-07 05:00 UTC · `multi-account-headless-workers` note (current) · orchestrator
-- 2026-11-07 05:02 UTC · `skins-asset-types` s4 done, s5 done, s7 done (current) · foreign-write
-- 2026-11-07 05:00 UTC · `gizmo-rebuild-fable` → complete, merged, note (current) · reconciler
-- 2026-11-07 05:00 UTC · `dataset-bar` → built, branch claude/dataset-bar, PR #380, note (current) · reconciler
-- 2026-11-07 05:00 UTC · `library-harvest` branch claude/library-harvest, PR #378, note (current) · reconciler
-- 2026-11-07 05:02 UTC · `multi-account-headless-workers` s1 done, → running (current) · orchestrator
-- 2026-11-07 05:02 UTC · `multi-account-headless-workers` s1 done (current) · foreign-write
-- 2026-11-07 05:02 UTC · `merge-conflict-alerts` note (current) · orchestrator
-- 2026-11-07 05:06 UTC · `merge-conflict-alerts` note (current) · foreign-write
-- 2026-11-07 05:07 UTC · `multi-account-headless-workers` s2 done (current) · orchestrator
-- 2026-11-07 05:07 UTC · `multi-account-headless-workers` s4 done (current) · orchestrator
-- 2026-11-07 05:07 UTC · `multi-account-headless-workers` s2 done, s4 done (current) · foreign-write
-- 2026-11-06 18:06 UTC · `running-builds-follow-the-active-claude-account-fail-over-when-it-dies` note (current) · foreign-write
-- 2026-11-06 18:06 UTC · `token-usage-log-accounts-plan-studio-control` s17 done (current) · foreign-write
-- 2026-11-06 18:06 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` s1 undone, s2 undone, s3 undone, s4 undone, s5 undone, s6 undone, s15 undone, s16 undone, note (current) · foreign-write
-- 2026-11-06 18:06 UTC · `first-refresh-token-saved-every-time-it-s-used-v` added (1 steps) (current) · foreign-write
-- 2026-11-07 05:03 UTC · `multi-account-headless-workers` s1 done (current) · foreign-write
-- 2026-11-07 05:03 UTC · `merge-conflict-alerts` note (current) · foreign-write
-- 2026-11-07 05:03 UTC · `merge-conflict-alerts` → running (current) · merge-conflict-alerts
-- 2026-11-07 05:12 UTC · `skins-asset-types` s8 done (current) · foreign-write
-- 2026-11-07 05:14 UTC · `skins-asset-types` s8 done (current) · foreign-write
-- 2026-11-07 05:14 UTC · `claude-accounts-edit` note (current) · orchestrator
-- 2026-11-07 05:14 UTC · `running-builds-follow-the-active-claude-account-fail-over-when-it-dies` note (current) · orchestrator
-- 2026-11-07 05:14 UTC · `console-account-picker` note (current) · orchestrator
-- 2026-11-07 05:14 UTC · `auto-switch-claude-account-when-the-active-one-r` note (current) · orchestrator
-- 2026-11-07 05:14 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` → running, note (current) · orchestrator
-- 2026-11-07 05:15 UTC · `multi-account-headless-workers` branch claude/multi-account-headless-workers, PR #382 (current) · builds-live
-- 2026-11-07 05:15 UTC · `multi-account-headless-workers` s3 done (current) · orchestrator
-- 2026-11-07 05:15 UTC · `multi-account-headless-workers` s5 done, → built (current) · orchestrator
-- 2026-11-07 05:14 UTC · `running-builds-follow-the-active-claude-account-fail-over-when-it-dies` note (current) · foreign-write
-- 2026-11-07 05:14 UTC · `claude-accounts-edit` note (current) · foreign-write
-- 2026-11-07 05:14 UTC · `console-account-picker` note (current) · foreign-write
-- 2026-11-07 05:20 UTC · `molly-ri-court-records` added (4 steps) (current) · claude-voice
-- 2026-11-07 05:27 UTC · `skins-asset-types` s10 done (current) · foreign-write
-- 2026-11-07 05:30 UTC · `grindr-ai-wingman` added (5 steps) (current) · claude-voice
-- 2026-11-07 05:34 UTC · `console-account-picker` note (current) · foreign-write
-- 2026-11-07 05:34 UTC · `auto-switch-claude-account-when-the-active-one-r` note (current) · foreign-write
-- 2026-11-07 05:34 UTC · `running-builds-follow-the-active-claude-account-fail-over-when-it-dies` note (current) · foreign-write
-- 2026-11-07 05:34 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` note (current) · foreign-write
-- 2026-11-07 05:34 UTC · `claude-accounts-edit` note (current) · foreign-write
-- 2026-11-07 05:34 UTC · `skins-asset-types` s8 done, s10 done (current) · foreign-write
-- 2026-11-07 05:34 UTC · `multi-account-headless-workers` s3 done, s5 done, → complete (current) · foreign-write
-- 2026-11-07 05:34 UTC · `molly-ri-court-records` added (4 steps) (current) · foreign-write
-- 2026-11-07 05:34 UTC · `grindr-ai-wingman` added (5 steps) (current) · foreign-write
-- 2026-11-07 05:34 UTC · `new-app-wizard` added (5 steps) (current) · foreign-write
-- 2026-11-07 05:31 UTC · `new-app-wizard` added (5 steps) (current) · claude-voice
-- 2026-11-07 05:34 UTC · `merge-conflict-alerts` note (current) · foreign-write
-- 2026-11-07 05:34 UTC · `skins-asset-types` s6 done (current) · foreign-write
-- 2026-11-07 05:34 UTC · `skins-asset-types` s9 done (current) · foreign-write
-- 2026-11-07 05:34 UTC · `new-app-wizard` note (current) · orchestrator
-- 2026-11-07 05:34 UTC · `merge-conflict-alerts` note (current) · merge-conflict-alerts
-- 2026-11-07 05:34 UTC · `merge-conflict-alerts` branch claude/merge-conflict-alerts (current) · builds-live
-- 2026-11-07 04:44 UTC · `skins-asset-types` branch claude/skins-asset-types (current) · builds-live
-- 2026-11-07 05:01 UTC · `skins-asset-types` s1 done, → running (current) · orchestrator
-- 2026-11-07 05:01 UTC · `skins-asset-types` s2 done (current) · orchestrator
-- 2026-11-07 05:01 UTC · `skins-asset-types` s4 done (current) · orchestrator
-- 2026-11-07 05:11 UTC · `skins-asset-types` s5 done (current) · orchestrator
-- 2026-11-07 05:26 UTC · `skins-asset-types` s7 done (current) · orchestrator
-- 2026-11-07 05:34 UTC · `skins-asset-types` s3 done (current) · orchestrator
-- 2026-11-07 05:34 UTC · `skins-asset-types` s6 done (current) · orchestrator
-- 2026-11-07 05:34 UTC · `skins` s9 done, → running (main-framework) · orchestrator
-- 2026-11-07 05:34 UTC · `skins` s10 done (main-framework) · orchestrator
-- 2026-11-07 05:34 UTC · `skins` s11 done, → complete (main-framework) · orchestrator
-- 2026-11-07 05:34 UTC · `skins` note (main-framework) · orchestrator
-- 2026-11-07 05:35 UTC · `skins` branch claude/skins-asset-types (main-framework) · builds-live
-- 2026-11-07 05:46 UTC · `skins-asset-types` PR #383 (current) · builds-live
-- 2026-11-07 05:46 UTC · `skins` → built, PR #383 (main-framework) · builds-live
-- 2026-11-07 06:00 UTC · `notifications-control-panel` → complete, merged, note (current) · reconciler
-- 2026-11-07 06:00 UTC · `badges-notify-followup` → complete, merged, note (current) · reconciler
-- 2026-11-07 06:10 UTC · `skins-asset-types` → pending, note (current) · reconciler
-- 2026-11-07 09:02 UTC · `grindr-ai-wingman` note, removed (current) · pending
-- 2026-11-06 18:40 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` s1 undone, s2 undone, s3 undone, s4 undone, s5 undone, s6 undone, s7 undone, s8 undone, s9 undone, s11 undone, s12 undone, s13 undone, s14 undone, s15 undone, s16 undone, s17 undone, s18 undone, s19 undone, s20 undone, note (current) · foreign-write
-- 2026-11-06 18:40 UTC · `first-refresh-token-saved-every-time-it-s-used-v` note (current) · foreign-write
-- 2026-11-06 18:45 UTC · `assistant-chat-mode` s5 done, → running (current) · orchestrator
-- 2026-11-06 18:45 UTC · `assistant-chat-mode` s6 done (current) · orchestrator
-- 2026-11-06 18:45 UTC · `assistant-chat-mode` branch claude/assistant-chat-mode-r4 (current) · builds-live
-- 2026-11-06 18:46 UTC · `first-refresh-token-saved-every-time-it-s-used-v` → complete, merged, note (current) · reconciler
-- 2026-11-07 03:28 UTC · `dataset-bar` added (8 steps) (current) · orchestrator
-- 2026-11-07 03:28 UTC · `dataset-bar` → running (current) · orchestrator
-- 2026-11-07 03:28 UTC · `dataset-bar` branch claude/dataset-bar (current) · builds-live
-- 2026-11-07 03:42 UTC · `ui-asset-designer` s7 done, s8 done, s9 done, s10 done, s11 done, s12 done, s13 done, s14 done, s15 done, s16 done, s17 done, s18 done, s19 done, s20 done, s21 done, s22 done, s23 done, s24 done, s25 done, s26 done, s27 done, s28 done, s29 done, s30 done, s31 done, s32 done, s33 done, s34 done, s35 done, s36 done, s37 done, s38 done, s39 done, s40 done, → complete, note (current) · foreign-write
-- 2026-11-07 03:42 UTC · `icon-browser-manager` added (10 steps) (current) · foreign-write
-- 2026-11-07 03:42 UTC · `dataset-bar` s1 done (current) · orchestrator
-- 2026-11-07 03:42 UTC · `dataset-bar` s2 done (current) · orchestrator
-- 2026-11-07 03:42 UTC · `dataset-bar` s3 done (current) · orchestrator
-- 2026-11-07 03:59 UTC · `icon-browser-manager` s4 done, s5 done, s6 done (current) · foreign-write
-- 2026-11-07 03:59 UTC · `dataset-bar` s4 done (current) · orchestrator
-- 2026-11-07 03:59 UTC · `dataset-bar` s5 done (current) · orchestrator
-- 2026-11-07 03:59 UTC · `dataset-bar` s6 done (current) · orchestrator
-- 2026-11-07 04:02 UTC · `dataset-bar` s1 undone, s1 undone, note (current) · foreign-write
-- 2026-11-07 04:02 UTC · `library-harvest` added (4 steps) (current) · foreign-write
-- 2026-11-07 04:02 UTC · `skins-asset-types` added (3 steps) (current) · foreign-write
-- 2026-11-07 04:02 UTC · `glossary-index-demos` added (6 steps) (current) · foreign-write
-- 2026-11-07 04:40 UTC · `assistant-chat-mode` note (current) · foreign-write
-- 2026-11-07 04:40 UTC · `claude-badge-vps` note (current) · foreign-write
-- 2026-11-07 04:40 UTC · `icon-browser-manager` note (current) · foreign-write
-- 2026-11-07 04:40 UTC · `dataset-bar` s1 done, s2-1 done, s3-2 done, s4-3 done, s5-4 done, s6-5 done, s7-6 done (current) · orchestrator
-- 2026-11-07 04:42 UTC · `dataset-bar` s1 done, s2-1 done, s3-2 done, s4-3 done, s5-4 done, s6-5 done, s7-6 done, PR #380 (current) · builds-live
-- 2026-11-07 04:42 UTC · `dataset-bar` s1 done, s2-1 done, s3-2 done, s4-3 done, s5-4 done, s6-5 done, s7-6 done, s8-7 done, → built (current) · orchestrator
-- 2026-11-07 04:42 UTC · `dataset-bar` note (current) · orchestrator
-- 2026-11-06 19:16 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` → pending, note (current) · reconciler
-- 2026-11-06 19:16 UTC · `headless-progress-file-lean-claude-md-chain` → pending, note (current) · reconciler
-- 2026-11-06 19:16 UTC · `first-refresh-token-saved-every-time-it-s-used-v` → complete, merged, note (current) · reconciler
-- 2026-11-05 11:19 UTC · `handoff-2-addenda-r2` s2 done, s3 done, s4 done (current) · foreign-write
-- 2026-11-05 11:19 UTC · `three-layouts-per-screen` s5 done, → complete (angel) · orchestrator
-- 2026-11-05 11:19 UTC · `three-layouts-per-screen` → built, PR #355 (angel) · builds-live
-- 2026-11-07 10:50 UTC · `build-pipeline-v2` added (15 steps) (all) · orchestrator
-- 2026-11-07 10:50 UTC · `glossary-index-demos` note (all) · orchestrator
-- 2026-11-07 10:50 UTC · `build-pipeline-v2` s1 done, → running (all) · orchestrator
-- 2026-11-07 10:53 UTC · `build-pipeline-v2` s2 done (all) · orchestrator
-- 2026-11-07 11:00 UTC · `multi-account-headless-workers` → complete, merged, note (all) · reconciler
-- 2026-11-07 11:00 UTC · `build-pipeline-v2` s3 done, note (all) · orchestrator
-- 2026-11-07 11:00 UTC · `build-pipeline-v2` s4 done (all) · orchestrator
-- 2026-11-07 11:07 UTC · `glossary-index-demos` s1 done, → running (all) · orchestrator
-- 2026-11-07 11:07 UTC · `glossary-index-demos` note (all) · orchestrator
-- 2026-11-07 11:07 UTC · `glossary-index-demos` branch claude/glossary-index-demos-r2 (all) · builds-live
-- 2026-11-07 11:09 UTC · `build-pipeline-v2` s5 done (all) · orchestrator
-- 2026-11-07 11:09 UTC · `build-pipeline-v2` s6 done (all) · orchestrator
-- 2026-11-07 11:09 UTC · `build-pipeline-v2` s8 done (all) · orchestrator
-- 2026-11-07 11:09 UTC · `build-pipeline-v2` s9 done (all) · orchestrator
-- 2026-11-07 11:09 UTC · `build-pipeline-v2` s10 done (all) · orchestrator
-- 2026-11-07 11:09 UTC · `build-pipeline-v2` s11 done (all) · orchestrator
-- 2026-11-07 11:17 UTC · `amberx-voice-echo-fix` s1 done, → running (all) · orchestrator
-- 2026-11-07 11:17 UTC · `amberx-voice-echo-fix` s2 done (all) · orchestrator
-- 2026-11-07 11:17 UTC · `amberx-voice-echo-fix` s3 done, → complete (all) · orchestrator
-- 2026-11-07 11:17 UTC · `gizmo-voice` s3 done, → complete (all) · orchestrator
-- 2026-11-07 11:17 UTC · `gizmo-voice` branch claude/gizmo-voice-fix (all) · builds-live
-- 2026-11-07 11:17 UTC · `amberx-voice-echo-fix` branch claude/gizmo-voice-fix (all) · builds-live
-- 2026-11-07 11:17 UTC · `gizmo-voice` note (all) · orchestrator
-- 2026-11-07 11:17 UTC · `amberx-voice-echo-fix` note (all) · orchestrator
-- 2026-11-07 11:29 UTC · `build-pipeline-v2` s7 done (all) · orchestrator
-- 2026-11-07 11:29 UTC · `build-pipeline-v2` s12 done (all) · orchestrator
-- 2026-11-07 11:30 UTC · `build-pipeline-v2` s13 done (all) · orchestrator
-- 2026-11-07 11:30 UTC · `glossary-index-demos` → pending, note (all) · reconciler
-- 2026-11-07 11:37 UTC · `build-pipeline-v2` s14 done (all) · orchestrator
-- 2026-11-07 11:37 UTC · `build-pipeline-v2` s15 done, → complete (all) · orchestrator
-- 2026-11-07 11:37 UTC · `build-pipeline-v2` branch claude/pipeline-v2 (all) · builds-live
-- 2026-11-07 11:37 UTC · `build-pipeline-v2` note (all) · orchestrator
-- 2026-11-07 12:10 UTC · `console-approvals-in-place` → complete, merged, note (all) · reconciler
-- 2026-11-07 12:30 UTC · `amber-chat-asset` added (5 steps) (all) · orchestrator
-- 2026-11-07 12:28 UTC · `plan-archive` added (7 steps) (all) · paulie
-- 2026-11-07 12:35 UTC · `plan-archive` s1 done, → running (all) · paulie
-- 2026-11-07 12:35 UTC · `plan-archive` s2 done (all) · paulie
-- 2026-11-07 12:35 UTC · `plan-archive` s3 done (all) · paulie
-- 2026-11-07 12:35 UTC · `plan-archive` s4 done (all) · paulie
-- 2026-11-07 12:35 UTC · `plan-archive` s5 done (all) · paulie
-- 2026-11-07 12:35 UTC · `plan-archive` s6 done (all) · paulie
-- 2026-11-07 12:36 UTC · `style-override-rule` added (8 steps) (all) · orchestrator
-- 2026-11-07 12:36 UTC · `style-override-rule` → running (all) · orchestrator
-- 2026-11-07 12:36 UTC · `style-override-rule` branch claude/style-override-rule (all) · builds-live
-- 2026-11-07 12:38 UTC · `style-override-rule` s1 done (all) · orchestrator
-- 2026-11-07 12:45 UTC · `style-override-rule` s2 done (all) · orchestrator
-- 2026-11-07 12:45 UTC · `plan-archive` s7 done, → complete (all) · paulie
-- 2026-11-07 12:46 UTC · `plan-archive` branch claude/plan-archive (all) · builds-live
-- 2026-11-07 12:46 UTC · `plan-archive` → built (all) · paulie
-- 2026-11-07 12:58 UTC · `style-override-rule` s3 done (all) · orchestrator
-- 2026-11-07 12:58 UTC · `style-override-rule` s4 done (all) · orchestrator
-- 2026-11-07 12:58 UTC · `style-override-rule` s5 done (all) · orchestrator
-- 2026-11-07 13:02 UTC · `amber-chat-asset` s1 done, → running (all) · orchestrator
-- 2026-11-07 13:02 UTC · `amber-chat-asset` s2 done (all) · orchestrator
-- 2026-11-07 13:02 UTC · `amber-chat-asset` branch claude/amber-chat-asset (all) · builds-live
-- 2026-11-07 13:03 UTC · `style-override-rule` s6 done (all) · orchestrator
-- 2026-11-07 13:07 UTC · `amber-chat-asset` s3 done (all) · orchestrator
-- 2026-11-07 13:10 UTC · `amber-chat-asset` s4 done (all) · orchestrator
-- 2026-11-07 13:10 UTC · `amber-chat-asset` note (all) · orchestrator
-- 2026-11-07 13:12 UTC · `amber-chat-asset` s5 done, → complete (all) · orchestrator
-- 2026-11-07 13:12 UTC · `amber-chat-asset` note (all) · orchestrator
-- 2026-11-07 13:13 UTC · `plan-blueprints` added (7 steps) (all) · gina
-- 2026-11-07 13:13 UTC · `plan-blueprints` → running (all) · gina
-- 2026-11-07 13:13 UTC · `plan-archive` → complete, note (all) · gina
-- 2026-11-07 13:13 UTC · `plan-archive` → archived (all) · gina
-- 2026-11-07 13:13 UTC · `plan-blueprints` branch claude/plan-blueprints (all) · builds-live
-- 2026-11-07 13:32 UTC · `plan-blueprints` s1 done (all) · gina
-- 2026-11-07 13:32 UTC · `plan-blueprints` s2 done (all) · gina
-- 2026-11-07 13:32 UTC · `orchestrator-gate` branch claude/orchestrator-vps-gate (all) · orchestrator
-- 2026-11-07 13:32 UTC · `orchestrator-gate` → running (all) · orchestrator
-- 2026-11-07 13:36 UTC · `plan-blueprints` s3 done (all) · gina
-- 2026-11-07 13:36 UTC · `plan-blueprints` s4 done (all) · gina
-- 2026-11-07 13:36 UTC · `plan-blueprints` s5 done (all) · gina
-- 2026-11-07 13:36 UTC · `plan-blueprints` s6 done (all) · gina
-- 2026-11-07 13:43 UTC · `plan-blueprints` s7 done, → complete (all) · gina
-- 2026-11-07 13:43 UTC · `plan-blueprints` → built (all) · gina
-- 2026-11-07 13:43 UTC · `plan-blueprints` → complete, note (all) · gina
-- 2026-11-07 13:44 UTC · `plan-blueprints` → built (all) · gina
-- 2026-11-07 13:44 UTC · `orchestrator-gate` s1 done (all) · orchestrator
-- 2026-11-07 13:50 UTC · `style-override-rule` s7 done (all) · orchestrator
-- 2026-11-07 13:51 UTC · `style-override-rule` s8 done, → complete (all) · orchestrator
-- 2026-11-07 13:51 UTC · `style-override-rule` note (all) · orchestrator
-- 2026-11-07 13:46 UTC · `maintenance-redundancy-scan` added (5 steps) (all) · earl
-- 2026-11-07 13:53 UTC · `maintenance-redundancy-scan` s1 done, → running (all) · earl
-- 2026-11-07 13:54 UTC · `maintenance-redundancy-scan` s2 done (all) · earl
-- 2026-11-07 13:57 UTC · `maintenance-redundancy-scan` s3 done (all) · earl
-- 2026-11-07 13:59 UTC · `orchestrator-gate` s2 done (all) · orchestrator
-- 2026-11-07 14:06 UTC · `maintenance-redundancy-scan` s4 done (all) · earl
-- 2026-11-07 14:10 UTC · `maintenance-redundancy-scan` s5 done, → complete (all) · earl
-- 2026-11-07 14:10 UTC · `maintenance-redundancy-scan` note (all) · earl
-- 2026-11-07 14:10 UTC · `maintenance-redundancy-scan` branch claude/maintenance-redundancy-scan (all) · builds-live
-- 2026-11-07 14:11 UTC · `maintenance-redundancy-scan` → built (all) · earl
-- 2026-11-07 14:11 UTC · `postgres-console` note (all) · orchestrator
-- 2026-11-07 14:11 UTC · `orchestrator-dup-check` added (5 steps) (all) · orchestrator-dup-check
-- 2026-11-07 14:11 UTC · `maintenance-redundancy-scan` → complete, note (all) · orchestrator-dup-check
-- 2026-11-07 14:13 UTC · `orchestrator-gate` s3 done (all) · orchestrator
-- 2026-11-07 14:17 UTC · `orchestrator-dup-check` s5 done, → complete (all) · orchestrator-dup-check
-- 2026-11-07 14:17 UTC · `orchestrator-dup-check` → built (all) · orchestrator-dup-check
-- 2026-11-07 14:17 UTC · `orchestrator-dup-check` → complete, note (all) · orchestrator-dup-check
-- 2026-11-07 14:21 UTC · `plan-designer` added (6 steps) (all) · claude-plan-designer
-- 2026-11-07 14:27 UTC · `plan-designer` s1 done, → running (all) · claude-plan-designer
-- 2026-11-07 14:27 UTC · `slotstest-2208251-a` added (0 steps) (all) · model-gate
-- 2026-11-07 14:27 UTC · `plan-designer` s2 done (all) · claude-plan-designer
-- 2026-11-07 14:27 UTC · `slotstest-2208251-b` added (0 steps) (all) · model-gate
-- 2026-11-07 14:29 UTC · `postgres-console` s1 done, → running (all) · orchestrator
-- 2026-11-07 14:29 UTC · `slotstest-2208251-a` removed (all) · orchestrator
-- 2026-11-07 14:29 UTC · `slotstest-2208251-b` removed (all) · orchestrator
-- 2026-11-07 14:36 UTC · `plan-designer` s3 done (all) · claude-plan-designer
-- 2026-11-07 14:36 UTC · `plan-designer` s4 done (all) · claude-plan-designer
-- 2026-11-07 14:36 UTC · `plan-designer` s5 done (all) · claude-plan-designer
-- 2026-11-07 14:42 UTC · `plan-designer` s6 done, → complete (all) · claude-plan-designer
-- 2026-11-07 14:42 UTC · `plan-designer` note (all) · claude-plan-designer
-- 2026-11-07 14:47 UTC · `postgres-console` s2 done (all) · orchestrator
-- 2026-11-07 14:51 UTC · `orchestrator-gate` s4 done (all) · orchestrator
-- 2026-11-07 14:45 UTC · `blueprint-notes-tasks` added (7 steps) (all) · orchestrator
-- 2026-11-07 14:52 UTC · `blueprint-notes-tasks` s1 done, → running (all) · orchestrator
-- 2026-11-07 14:55 UTC · `blueprint-notes-tasks` s2 done (all) · orchestrator
-- 2026-11-07 14:55 UTC · `blueprint-notes-tasks` s3 done (all) · orchestrator
-- 2026-11-07 14:55 UTC · `blueprint-notes-tasks` s4 done (all) · orchestrator
-- 2026-11-07 14:59 UTC · `postgres-console` s3 done (all) · orchestrator
-- 2026-11-07 14:59 UTC · `postgres-console` s4 done (all) · orchestrator
-- 2026-11-07 15:00 UTC · `blueprint-notes-tasks` s5 done (all) · orchestrator
-- 2026-11-07 15:09 UTC · `blueprint-notes-tasks` s6 done (all) · orchestrator
-- 2026-11-07 15:11 UTC · `blueprint-notes-tasks` s7 done, → complete (all) · orchestrator
-- 2026-11-07 15:11 UTC · `blueprint-notes-tasks` note (all) · orchestrator
-- 2026-11-07 15:11 UTC · `blueprint-notes-tasks` → built (all) · orchestrator
-- 2026-11-07 15:12 UTC · `console-android-app-tabs` note (all) · orchestrator
-- 2026-11-07 15:13 UTC · `postgres-console` s5 done (all) · orchestrator
-- 2026-11-07 15:13 UTC · `postgres-console` s7 done (all) · orchestrator
-- 2026-11-07 15:13 UTC · `postgres-console` note (all) · orchestrator
-- 2026-11-07 15:21 UTC · `orchestrator-gate` note (all) · orchestrator
-- 2026-11-07 15:22 UTC · `orchestrator-gate` s5 done, → complete (all) · orchestrator
-- 2026-11-07 15:22 UTC · `orchestrator-gate` → built (all) · orchestrator
-- 2026-11-07 15:14 UTC · `console-android-app-tabs` note (all) · orchestrator
-- 2026-11-07 15:14 UTC · `console-android-app-tabs` → running (all) · orchestrator
-- 2026-11-07 15:29 UTC · `console-android-app-tabs` s1 done (all) · orchestrator
-- 2026-11-07 15:29 UTC · `console-android-app-tabs` s2 done (all) · orchestrator
-- 2026-11-07 15:29 UTC · `console-android-app-tabs` s3 done (all) · orchestrator
-- 2026-11-07 15:29 UTC · `console-android-app-tabs` s4 done (all) · orchestrator
-- 2026-11-07 15:34 UTC · `console-android-app-tabs` s5 done (all) · orchestrator
-- 2026-11-07 15:34 UTC · `console-android-app-tabs` s6 done (all) · orchestrator
-- 2026-11-07 15:38 UTC · `console-android-app-tabs` s7 done, → complete (all) · orchestrator
-- 2026-11-07 15:38 UTC · `console-android-app-tabs` note (all) · orchestrator
-- 2026-11-07 15:38 UTC · `console-android-app-tabs` branch claude/console-android-wrapper (all) · builds-live
-- 2026-11-07 15:38 UTC · `console-android-app-tabs` → built (all) · orchestrator
-- 2026-11-07 15:40 UTC · `postgres-console` → pending, note (all) · reconciler
-- 2026-11-07 16:09 UTC · `full-api-control` added (6 steps) (all) · orchestrator
-- 2026-11-07 16:17 UTC · `full-api-control` s1 done, → running (all) · orchestrator
-- 2026-11-07 16:17 UTC · `full-api-control` s2 done (all) · orchestrator
-- 2026-11-07 16:34 UTC · `full-api-control` s3 done (all) · orchestrator
-- 2026-11-07 16:34 UTC · `full-api-control` s4 done (all) · orchestrator
-- 2026-11-07 16:34 UTC · `full-api-control` s3 done (all) · foreign-write
-- 2026-11-07 16:36 UTC · `full-api-control` s5 done (all) · orchestrator
-- 2026-11-07 16:36 UTC · `full-api-control` s6 done (all) · orchestrator
-- 2026-11-07 16:36 UTC · `approve-button-fix` added (5 steps) (all) · orchestrator
-- 2026-11-07 16:40 UTC · `shipped-features-r2` → complete, merged, note (all) · reconciler
-- 2026-11-07 16:40 UTC · `fable-review-shipped-features-build-hook-contrac` → complete, merged, note (all) · reconciler
-- 2026-11-07 16:48 UTC · `full-api-control` s7 done (all) · orchestrator
-- 2026-11-07 16:48 UTC · `full-api-control` s8 done (all) · orchestrator
-- 2026-11-07 16:49 UTC · `settings-placement-everywhere` note (all) · orchestrator
-- 2026-11-07 16:49 UTC · `full-api-control` note (all) · orchestrator
-- 2026-11-07 16:49 UTC · `approve-button-fix` s1 done, → running (all) · orchestrator
-- 2026-11-07 16:49 UTC · `approve-button-fix` s2 done (all) · orchestrator
-- 2026-11-07 16:49 UTC · `approve-button-fix` s3 done (all) · orchestrator
-- 2026-11-07 16:49 UTC · `approve-button-fix` s4 done (all) · orchestrator
-- 2026-11-07 16:50 UTC · `approve-button-fix` s5 done, → complete (all) · orchestrator
-- 2026-11-07 16:58 UTC · `full-api-control` s9 done, → complete (all) · orchestrator
-- 2026-11-07 16:58 UTC · `full-api-control` → waiting (all) · orchestrator
-- 2026-11-07 16:58 UTC · `full-api-control` → complete, note (all) · orchestrator
-- 2026-11-07 17:00 UTC · `amberx-full-ui-redesign-8-game-style-concepts-for-ui-review` added (8 steps) (all) · claude-ai-voice
-- 2026-11-07 17:01 UTC · `amberx-full-ui-redesign-8-game-style-concepts-for-ui-review` note (all) · claude-ai-voice
-- 2026-11-07 17:11 UTC · `amberx-full-ui-redesign-8-game-style-concepts-for-ui-review` note (all) · claude-ai-voice
-- 2026-11-07 17:15 UTC · `amberx-full-ui-redesign-8-game-style-concepts-for-ui-review` note (all) · claude-ai-voice
-- 2026-11-07 18:27 UTC · `orchestrator-start-a-build-through-the-api-mcp-and-cli` added (2 steps) (all) · claude-ai-voice
-- 2026-11-07 21:00 UTC · `fix-follow-amber-highlight-console-search-ignoring-its-text` added (2 steps) (all) · claude-ai-voice
-- 2026-11-07 21:09 UTC · `glossary-index-demos` → running, note (all) · orchestrator
-- 2026-11-07 21:33 UTC · `glossary-index-demos` s2 done, note (all) · orchestrator
-- 2026-11-07 21:33 UTC · `glossary-index-demos` note (all) · orchestrator
-- 2026-11-07 21:39 UTC · `investor-demo-player-shell-with-login-gate-skins` added (0 steps) (all) · pending
-- 2026-11-07 21:58 UTC · `glossary-index-demos` s3 done (all) · orchestrator
-- 2026-11-07 21:58 UTC · `glossary-index-demos` s4 done (all) · orchestrator
-- 2026-11-07 21:58 UTC · `glossary-index-demos` s5 done (all) · orchestrator
-- 2026-11-07 21:58 UTC · `glossary-index-demos` s6 done, → complete (all) · orchestrator
-- 2026-11-07 21:58 UTC · `glossary-index-demos` note (all) · orchestrator
-- 2026-11-07 21:59 UTC · `glossary-index-demos` branch claude/glossary-index-demos-r3 (all) · builds-live
-- 2026-11-07 22:04 UTC · `molly-ri-court-records` removed (all) · orchestrator
-- 2026-11-07 23:36 UTC · `idle-alert-phone-flag-when-nothing-is-building` added (0 steps) (all) · pending
-- 2026-11-07 23:57 UTC · `investor-demo-player-shell-with-login-gate-skins-and-branding` added (7 steps) (all) · Gizmo
-- 2026-11-07 23:59 UTC · `brief-approval-dialog-before-every-headless-sess` added (0 steps) (all) · pending
-- 2026-11-08 00:00 UTC · `investor-demo-player-shell-with-login-gate-skins-and-branding` → archived (all) · Gizmo
-- 2026-11-08 00:00 UTC · `investor-demo-player-shell-with-login-gate-skins-and-branding` → archived (all) · foreign-write
-- 2026-11-08 00:01 UTC · `orchestrator-chain-trace-brownie-molly-group-cha` added (0 steps) (all) · pending
-- 2026-11-08 00:01 UTC · `brief-approval-dialog-before-every-headless-sess` note (all) · pending
-- 2026-11-08 00:02 UTC · `brief-approval-dialog-before-every-headless-sess` note (all) · pending
-- 2026-11-08 00:23 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` added (0 steps) (all) · pending
-- 2026-11-08 00:32 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` → running (all) · orchestrator
-- 2026-11-08 00:32 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` branch claude/pipeline-rebuild (all) · builds-live
-- 2026-11-08 00:37 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s1 done (all) · orchestrator
-- 2026-11-08 00:44 UTC · `demo-sandbox-system-sandbox-settings-panel` added (6 steps) (all) · claude-voice
-- 2026-11-08 00:44 UTC · `glossary-walkthrough-generator-investor-demos` added (6 steps) (all) · claude-voice
-- 2026-11-08 00:45 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s2 done (all) · orchestrator
-- 2026-11-08 00:45 UTC · `orchestrator-full-api-control` added (5 steps) (all) · claude-voice
-- 2026-11-08 00:46 UTC · `universal-voice-api-control-everything-controllable` added (6 steps) (all) · claude-voice
-- 2026-11-08 00:47 UTC · `slot-aware-plan-optimizer-pre-launch` added (5 steps) (all) · claude-voice
-- 2026-11-08 00:52 UTC · `real-time-slot-tracking-stale-data-reaper` added (5 steps) (all) · claude-voice
-- 2026-11-08 00:54 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s3 done (all) · orchestrator
-- 2026-11-08 00:54 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s4 done (all) · orchestrator
-- 2026-11-08 00:54 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s5 done (all) · orchestrator
-- 2026-11-08 00:59 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s6 done (all) · orchestrator
-- 2026-11-08 00:59 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s7 done (all) · orchestrator
-- 2026-11-08 01:00 UTC · `idle-alert-phone-flag-when-nothing-is-building` note (all) · orchestrator
-- 2026-11-08 01:00 UTC · `idle-alert-phone-flag-when-nothing-is-building` → complete (all) · orchestrator
-- 2026-11-08 01:00 UTC · `orchestrator-start-a-build-through-the-api-mcp-and-cli` s1 done, → running (all) · orchestrator
-- 2026-11-08 01:00 UTC · `orchestrator-start-a-build-through-the-api-mcp-and-cli` s2 done, → complete (all) · orchestrator
-- 2026-11-08 01:00 UTC · `orchestrator-start-a-build-through-the-api-mcp-and-cli` note (all) · orchestrator
-- 2026-11-08 01:05 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` PR #384 (all) · builds-live
-- 2026-11-08 01:05 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` s8 done, → built (all) · orchestrator
-- 2026-11-08 02:31 UTC · `x.state` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.deploy.console` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.libs.core` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.uikits` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.engine.uiport` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.session` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.lib.notifications` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.engine.dev` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.lib.files` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `x.lib.hub` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `axhub-google` → pending (all) · claude-voice
-- 2026-11-08 02:31 UTC · `amberx-open-any-url` → pending (all) · claude-voice
-- 2026-11-08 02:35 UTC · `fix-owner-check-bug-dead-start-button` added (3 steps) (all) · claude-voice
-- 2026-11-08 02:45 UTC · `git-status-board` → running (all) · build-manager:start
-- 2026-11-08 02:45 UTC · `git-status-board` → pending (all) · build-manager test cleanup
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` → running (all) · orchestrator
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` s1 done (all) · orchestrator
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` s2 done (all) · orchestrator
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` s3 done (all) · orchestrator
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` s4 done (all) · orchestrator
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` s5 done (all) · orchestrator
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` note (all) · orchestrator
-- 2026-11-08 02:52 UTC · `glossary-walkthrough-generator-investor-demos` branch claude/glossary-walkthrough-generator (all) · builds-live
-- 2026-11-08 03:25 UTC · `glossary-walkthrough-generator-investor-demos` s6 done, → complete (all) · orchestrator
-- 2026-11-08 03:26 UTC · `glossary-walkthrough-generator-investor-demos` → built, PR #385 (all) · builds-live
+- 2026-11-29 22:22 UTC · `every-grid-1-2-rows-per-item-set-skin` added (23 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `gate-rules-plugin-in-the-console` added (23 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `shipped-features-organized-sortable` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `vps-sends-shipped-features-every-merge` added (17 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `axf-molly-container-orchestrator-gate` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `home-cards-follow-plugin-off-home-always` added (16 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `build-rules-tab-gate-rules-vps-owns` added (25 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `phone-connect-small-android-companion` added (35 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `shipped-features-open-button-views-each` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `axf-data-postgres-real-tables-own` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `duplicate-gate-vps-checks-shipped` added (20 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `voice-designer-plugin-built-each` added (30 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `remove-old-molly-app-project-keep-axf` added (16 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `get-main-green-unblock-lander-land-axf` added (19 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-red-ci-blocked-builds-they-land` added (24 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `re-sync-stuck-branches-lander-can-push` added (10 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-console-deep-links-open-page-lands` added (5 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `orchestrator-on-hold-status-and-tab` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `axhub-veto-countdown-setting-read-only` added (12 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `every-plugin-screen-gets-a-settings-gear` added (21 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `settings-interface-gear-every-plugin` added (28 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `hotfix-orchestrator-grid-columns-don-t` added (11 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `amberx-open-url-must-open-page-even-when` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `reset-all-button-every-asset-override` added (11 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `alert-every-time-build-falls-back-to` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `pending-banner-list-every-pending-build` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `auto-lander-grid-one-row-per-build` added (5 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbars-moved-to-side-become-vertical` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `every-settings-interface-gets` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `assets-menu-hide-any-asset-hidden-list` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `hide-any-ui-asset-global-context-menu` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `to-do-manager-fully-voice-mcp-controlled` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fable-rebuild-to-do-manager-unlimited` added (23 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fable-rebuild-plan-studio-cleared-out` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `plan-studio-collapse-all-expand-all` added (2 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `rebuild-ui-manager-floating-window-to` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `own-look-per-grid-and-tab-group` added (16 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbar-widgets-in-any-banner-style` added (19 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `attach-widgets-to-any-toolbar-banner` added (19 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `icon-packs-with-drag-drop-pack-designer` added (31 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `banner-widget-shapes-plus-change-icon` added (19 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `server-auto-lander-fixes-lands` added (25 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `orchestrator-runs-long-builds-across` added (22 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `stop-auto-lander-committing-tracking` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `auto-lander-status-tab-rest-mcp-settings` added (13 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `gate-auto-lander-tab-and-controls` added (18 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `server-rule-done-means-merged-working` added (17 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `shrink-git-history-drop-old-builds` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `builds-keep-their-slot-across-phases` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `maintenance-plugin-clear-docker-cache` added (1 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `move-server-side-console-parts-onto-vps` added (26 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `settings-opened-banners-nav-menu` added (12 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `rebuild-fresh-main-hide-any-asset` added (16 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `edit-ui-mode-inline-edit-anything-active` added (21 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `auto-lander-drag-rows-to-set-merge-order` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `live-hot-refresh-every-grid-list-re` added (20 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `rebuild-fresh-main-phone-connect-small` added (28 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `every-grid-select-highlight-all-rows` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `build-grids-full-column-set-date-time` added (18 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `context-menu-containers-show-hide-list` added (22 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-pop-up-windows-don-t-close-x-only` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-column-alignment-every-grid-table` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `grids-layout-control-voice-controlled` added (33 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `change-asset-only-assets-built-screen` added (20 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `rebuild-fresh-main-collapsible-sections` added (17 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `nothing-saved-browser-all-console` added (18 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `merge-queue-view-every-build-s-fully` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `grid-filter-plugin-one-filter-search` added (1 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `ci-run-only-what-changed-no-second-run` added (14 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `pending-optimizer-ai-finds-pending` added (20 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `separate-settings-per-plugin-reset` added (18 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `rebuild-every-toolbar-page-specific` added (28 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `notify-phone-when-queue-starts-building` added (10 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `rebuild-every-context-menu-toolbar-nav` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `live-build-status-real-time-grids-15` added (22 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `guided-live-demo-test-watch-orchestrator` added (24 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `right-click-running-build-open-headless` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `right-click-running-build-pop-open` added (14 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `terminal-main-tab-streaming-console-s` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `auto-lander-settings-log-placeholder` added (9 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbars-1-5-build-orchestrator-incl` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbars-3-5-settings-appearance-systems` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbars-2-5-plan-studio-ui-review` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbars-4-5-chat-viewer-codebase` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbars-2-5-plan-studio-ui-review-2` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `toolbars-5-5-claude-accounts-glossary` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `icon-picker-every-banner-settings-widget` added (12 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-banner-settings-interface-tab` added (13 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `land-pr-730-reset-all-button-far-right` added (5 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `flagship-professional-skin-covering` added (27 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `flagship-professional-skin-covering-2` added (28 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-refreshing-console-jumps-back` added (11 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `remove-amberx-app-code-once-phone` added (7 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `settings-fix-part-2-blank-toolbars` added (21 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `dispatcher-split-builds-evenly-across` added (13 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `move-everything-axhub-web-console` added (31 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `auto-lander-never-wait-missing-ui-review` added (17 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `one-true-source-for-every-setting` added (20 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `vps-sets-every-build-status-manifest` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `api-fully-drives-every-field-type-forms` added (18 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-launcher-crash-duplicate-steps-brief` added (16 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `active-tab-add-stop-button-per-running` added (13 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `active-tab-stop-button-grid-alignment` added (12 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `fix-ci-red-main-watchdog-test-vs-done` added (12 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `axhub-routes-for-console-hub` added (18 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `vps-frees-stale-build-slots-every-minute` added (14 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `vps-frees-stale-build-slots-every-2` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `watchdog-plugin-owns-every-vps` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `approval-pass-covers-every-call` added (12 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `one-landing-line-pull-main-merge-one` added (20 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `plan-studio-2-open-button-working-deep` added (15 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `land-watchdogs-pr-832-fix-two-red-ci` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `vps-never-gives-up-fix-land-every-build` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `every-app-gets-own-locked-default` added (6 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `every-plugin-gets-own-default-toolbar` added (7 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `server-gate-reject-any-build-without` added (5 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `one-build-time-always-split-split-id` added (9 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `one-build-time-always-split-to-fill` added (27 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `out-credits-account-failover-flag-dead` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `stop-push-storm-builds-live-pushes-build` added (2 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `urgent-all-data-to-postgres-builds-store` added (8 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `orchestrator-master-pause-switch-stop` added (2 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `host-phone-connect-apk-axhub-browser` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `console-app-text-way-too-big-system-font` added (6 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `deep-links-to-plugin-s-settings-don-t` added (5 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `postgres-part-c-console-state-settings` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `postgres-part-b-plan-plan-studio-catalog` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `queue-stall-detector-vps-spots-queued` added (10 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `load-spike-alarm-vps-detects-cpu-load` added (10 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `server-safe-mode-one-emergency-button` added (11 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `orchestrator-checks-shipped-features-before-spli` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `axhub-auto-approve-all` added (2 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `amberx-plugin-installer` added (5 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `axhub-connections` added (11 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `axhub-connections-fable` added (5 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `appearance-hidden-per-app-fable` added (4 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `patches-one-app` added (14 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `patches-one-app-fable` added (11 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `pilot-remove-console-duplicates` added (2 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `icon-picker-dialog` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `xselect-read-aloud` added (6 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `assistant-cli-errors` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `patches-app-tabs` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `walkthrough-deploy` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `key-manager` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `push-banner-merge-all` added (3 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `patches-approval-tap` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `banner-plugins-patches` added (6 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `banner-plugins-patches-fable` added (6 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `container-access-plugin` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `snapshot-manager-plugin` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `systems-check-plugin` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `terminal-plugin` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `feature-assist-plugin` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `theme-manager-plugin` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `claude-badge-plugin` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:22 UTC · `plugin-switches` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:02 UTC · `gizmo-rebuild-fable` note (all) · watchdog
+- 2026-11-29 22:02 UTC · `notifications-control-panel` note (all) · watchdog
+- 2026-11-29 22:02 UTC · `autofixer-runs-outside-the-build-slots` → sending (all) · orchestrator
+- 2026-11-29 22:02 UTC · `assistant-chat-mode` → complete, note (all) · verify
+- 2026-11-29 22:02 UTC · `ui-review-notify-session-audio` → complete, note (all) · verify
+- 2026-11-29 22:02 UTC · `claude-badge-vps` → complete, note (all) · verify
+- 2026-11-29 22:03 UTC · `autofixer-runs-outside-the-build-slots` → building (all) · orchestrator
+- 2026-11-29 22:03 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
+- 2026-11-29 22:11 UTC · `host-services-restart-new-code-after` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `badges-notify-followup` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `multi-account-headless-workers` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `full-api-control` → fixing, note (all) · watchdog
+- 2026-11-29 22:11 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` note (all) · watchdog
+- 2026-11-29 22:13 UTC · `host-services-restart-new-code-after` note (all) · watchdog
+- 2026-11-29 22:14 UTC · `host-services-restart-new-code-after` → failed, note (all) · watchdog
+- 2026-11-29 22:14 UTC · `host-services-restart-new-code-after` → split (all) · orchestrator
+- 2026-11-29 22:20 UTC · `orch-pending-sync` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `fix-interface-scope-settings` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `fix-banner-snap` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `fix-hubsync-look-source` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `amberx-push` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `amberx-assistant-agents` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `amberx-claude-tokens` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `agent-voice` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `veto-everywhere` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `pr-only-merge` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `ui-review` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `plan-studio` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` → pulling-main (all) · orchestrator
+- 2026-11-29 22:21 UTC · `live-key-checks` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `audio-extract` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` branch lander/host-services-restart-new-code-after, PR 1006, note (all) · orchestrator
+- 2026-11-29 22:21 UTC · `audio-output-recorder` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `glossary-walkthrough-generator-investor-demos` → fixing, note (all) · watchdog
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` → assigning-models (all) · orchestrator
+- 2026-11-29 22:21 UTC · `workers-api-routing` note (all) · watchdog
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` → ready, note (all) · orchestrator
+- 2026-11-29 22:21 UTC · `brief-only-headless` note (all) · watchdog
+- 2026-11-29 22:22 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:22 UTC · `demonstration-designer-plugin-new-standalone` note (all) · watchdog
+- 2026-11-29 22:22 UTC · `skins-asset-types` note (all) · watchdog
+- 2026-11-29 22:22 UTC · `host-services-restart-new-code-after` → sending (all) · orchestrator
+- 2026-11-29 22:22 UTC · `host-services-restart-new-code-after` → building (all) · orchestrator
+- 2026-11-29 22:23 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:23 UTC · `plugin-removal-part-1-safe-plugins-no` → pulling-main (all) · orchestrator
+- 2026-11-29 22:23 UTC · `plugin-removal-part-1-safe-plugins-no` PR 992, note (all) · orchestrator
+- 2026-11-29 22:23 UTC · `plugin-removal-part-1-safe-plugins-no` s1 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s2 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s3 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s4 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s5 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s6 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` → assigning-models (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` → ready, note (all) · orchestrator
+- 2026-11-29 22:25 UTC · `plan-blueprints` → queued, note (all) · cli
+- 2026-11-29 22:25 UTC · `plan-blueprints` → pending, note (all) · cli
+- 2026-11-29 22:25 UTC · `blueprint-notes-tasks` → queued, note (all) · cli
+- 2026-11-29 22:25 UTC · `blueprint-notes-tasks` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `land-project-create-mcp-resolve-clash` → queued, note (all) · cli
+- 2026-11-29 22:26 UTC · `land-project-create-mcp-resolve-clash` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `skin-animations-animated-colour-swatches` → queued, note (all) · cli
+- 2026-11-29 22:26 UTC · `skin-animations-animated-colour-swatches` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `grid-token-set-colours-hover-selected` → queued, note (all) · cli
+- 2026-11-29 22:26 UTC · `grid-token-set-colours-hover-selected` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `picker-dialog-plugin-replaces-all` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `picker-dialog-plugin-replaces-all` → pending, note (all) · cli
+- 2026-11-29 22:27 UTC · `icon-packs-with-drag-drop-pack-designer` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `icon-packs-with-drag-drop-pack-designer` → pending, note (all) · cli
+- 2026-11-29 22:27 UTC · `auto-lander-status-tab-rest-mcp-settings` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `auto-lander-status-tab-rest-mcp-settings` → pending, note (all) · cli
+- 2026-11-29 22:27 UTC · `gate-auto-lander-tab-and-controls` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `gate-auto-lander-tab-and-controls` → pending, note (all) · cli
+- 2026-11-29 22:28 UTC · `shrink-git-history-drop-old-builds` → queued, note (all) · cli
+- 2026-11-29 22:28 UTC · `shrink-git-history-drop-old-builds` → pending, note (all) · cli
+- 2026-11-29 22:28 UTC · `builds-keep-their-slot-across-phases` → queued, note (all) · cli
+- 2026-11-29 22:28 UTC · `builds-keep-their-slot-across-phases` → pending, note (all) · cli
+- 2026-11-29 22:28 UTC · `settings-opened-banners-nav-menu` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `settings-opened-banners-nav-menu` → pending, note (all) · cli
+- 2026-11-29 22:29 UTC · `edit-ui-mode-inline-edit-anything-active` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `edit-ui-mode-inline-edit-anything-active` → pending, note (all) · cli
+- 2026-11-29 22:29 UTC · `plugin-removal-part-1-safe-plugins-no` PR 1007 (all) · lander
+- 2026-11-29 22:29 UTC · `auto-lander-drag-rows-to-set-merge-order` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `auto-lander-drag-rows-to-set-merge-order` → pending, note (all) · cli
+- 2026-11-29 22:29 UTC · `live-hot-refresh-every-grid-list-re` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `live-hot-refresh-every-grid-list-re` → pending, note (all) · cli
+- 2026-11-29 22:30 UTC · `grids-layout-control-voice-controlled` → queued, note (all) · cli
+- 2026-11-29 22:30 UTC · `grids-layout-control-voice-controlled` → pending, note (all) · cli
+- 2026-11-29 22:30 UTC · `change-asset-only-assets-built-screen` → queued, note (all) · cli
+- 2026-11-29 22:30 UTC · `change-asset-only-assets-built-screen` → pending, note (all) · cli
+- 2026-11-29 22:31 UTC · `rebuild-fresh-main-collapsible-sections` → queued, note (all) · cli
+- 2026-11-29 22:31 UTC · `rebuild-fresh-main-collapsible-sections` → pending, note (all) · cli
+- 2026-11-29 22:31 UTC · `nothing-saved-browser-all-console` → queued, note (all) · cli
+- 2026-11-29 22:31 UTC · `nothing-saved-browser-all-console` → pending, note (all) · cli
+- 2026-11-29 22:32 UTC · `urgent-console-perf` → landed, note (all) · watchdog
+- 2026-11-29 22:32 UTC · `fable-no-approval` → landed, note (all) · watchdog
+- 2026-11-29 22:32 UTC · `merge-queue-view-every-build-s-fully` → queued, note (all) · cli
+- 2026-11-29 22:32 UTC · `tab-group-assets` → landed, note (all) · watchdog
+- 2026-11-29 22:32 UTC · `claude-account-switcher` → landed, note (all) · watchdog
+- 2026-11-29 22:32 UTC · `merge-queue-view-every-build-s-fully` → pending, note (all) · cli
+- 2026-11-29 22:32 UTC · `console-approvals-in-place` → landed, note (all) · watchdog
+- 2026-11-29 22:32 UTC · `grid-filter-plugin-one-filter-search` → queued, note (all) · cli
+- 2026-11-29 22:33 UTC · `grid-filter-plugin-one-filter-search` → pending, note (all) · cli
+- 2026-11-29 22:33 UTC · `ci-run-only-what-changed-no-second-run` → queued, note (all) · cli
+- 2026-11-29 22:33 UTC · `ci-run-only-what-changed-no-second-run` → pending, note (all) · cli
+- 2026-11-29 22:33 UTC · `pending-optimizer-ai-finds-pending` → queued, note (all) · cli
+- 2026-11-29 22:33 UTC · `pending-optimizer-ai-finds-pending` → pending, note (all) · cli
+- 2026-11-29 22:34 UTC · `separate-settings-per-plugin-reset` → queued, note (all) · cli
+- 2026-11-29 22:34 UTC · `separate-settings-per-plugin-reset` → pending, note (all) · cli
+- 2026-11-29 22:34 UTC · `notify-phone-when-queue-starts-building` → queued, note (all) · cli
+- 2026-11-29 22:34 UTC · `notify-phone-when-queue-starts-building` → pending, note (all) · cli
+- 2026-11-29 22:34 UTC · `rebuild-every-context-menu-toolbar-nav` → queued, note (all) · cli
+- 2026-11-29 22:35 UTC · `rebuild-every-context-menu-toolbar-nav` → pending, note (all) · cli
+- 2026-11-29 22:35 UTC · `live-build-status-real-time-grids-15` → queued, note (all) · cli
+- 2026-11-29 22:35 UTC · `live-build-status-real-time-grids-15` → pending, note (all) · cli
+- 2026-11-29 22:35 UTC · `right-click-running-build-open-headless` → queued, note (all) · cli
+- 2026-11-29 22:35 UTC · `fable-no-approval` → complete, note (all) · verify
+- 2026-11-29 22:36 UTC · `right-click-running-build-open-headless` → pending, note (all) · cli
+- 2026-11-29 22:36 UTC · `tab-group-assets` → complete, note (all) · verify
+- 2026-11-29 22:36 UTC · `urgent-console-perf` → complete, note (all) · verify
+- 2026-11-29 22:36 UTC · `right-click-running-build-pop-open` → queued, note (all) · cli
+- 2026-11-29 22:36 UTC · `claude-account-switcher` → complete, note (all) · verify
+- 2026-11-29 22:36 UTC · `right-click-running-build-pop-open` → pending, note (all) · cli
+- 2026-11-29 22:36 UTC · `console-approvals-in-place` → complete, note (all) · verify
+- 2026-11-29 22:36 UTC · `auto-lander-settings-log-placeholder` → queued, note (all) · cli
+- 2026-11-29 22:37 UTC · `auto-lander-settings-log-placeholder` → pending, note (all) · cli
+- 2026-11-29 22:37 UTC · `toolbars-2-5-plan-studio-ui-review` → queued, note (all) · cli
+- 2026-11-29 22:37 UTC · `toolbars-2-5-plan-studio-ui-review` → pending, note (all) · cli
+- 2026-11-29 22:37 UTC · `toolbars-3-5-settings-appearance-systems` → queued, note (all) · cli
+- 2026-11-29 22:37 UTC · `toolbars-3-5-settings-appearance-systems` → pending, note (all) · cli
+- 2026-11-29 22:38 UTC · `toolbars-4-5-chat-viewer-codebase` → queued, note (all) · cli
+- 2026-11-29 22:38 UTC · `toolbars-4-5-chat-viewer-codebase` → pending, note (all) · cli
+- 2026-11-29 22:38 UTC · `toolbars-2-5-plan-studio-ui-review-2` → queued, note (all) · cli
+- 2026-11-29 22:39 UTC · `toolbars-2-5-plan-studio-ui-review-2` → pending, note (all) · cli
+- 2026-11-29 22:39 UTC · `plan-blueprints` note (all) · watchdog
+- 2026-11-29 22:39 UTC · `toolbars-5-5-claude-accounts-glossary` → queued, note (all) · cli
+- 2026-11-29 22:39 UTC · `toolbars-5-5-claude-accounts-glossary` → pending, note (all) · cli
+- 2026-11-29 22:39 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · orchestrator
+- 2026-11-29 22:39 UTC · `fix-banner-settings-interface-tab` → queued, note (all) · cli
+- 2026-11-29 22:39 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · orchestrator
+- 2026-11-29 22:39 UTC · `fix-banner-settings-interface-tab` → pending, note (all) · cli
+- 2026-11-29 22:40 UTC · `land-pr-730-reset-all-button-far-right` → queued, note (all) · cli
+- 2026-11-29 22:40 UTC · `land-pr-730-reset-all-button-far-right` → pending, note (all) · cli
+- 2026-11-29 22:40 UTC · `flagship-professional-skin-covering` → queued, note (all) · cli
+- 2026-11-29 22:40 UTC · `flagship-professional-skin-covering` → pending, note (all) · cli
+- 2026-11-29 22:41 UTC · `settings-fix-part-2-blank-toolbars` → queued, note (all) · cli
+- 2026-11-29 22:41 UTC · `settings-fix-part-2-blank-toolbars` → pending, note (all) · cli
+- 2026-11-29 22:41 UTC · `dispatcher-split-builds-evenly-across` → queued, note (all) · cli
+- 2026-11-29 22:41 UTC · `dispatcher-split-builds-evenly-across` → pending, note (all) · cli
+- 2026-11-29 22:41 UTC · `gizmo-rebuild-fable` → landed, note (all) · watchdog
+- 2026-11-29 22:42 UTC · `vps-sets-every-build-status-manifest` → queued, note (all) · cli
+- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` s1 undone (all) · orchestrator
+- 2026-11-29 22:42 UTC · `terminal-header-responsive` → fixing, note (all) · watchdog
+- 2026-11-29 22:42 UTC · `vps-sets-every-build-status-manifest` → pending, note (all) · cli
+- 2026-11-29 22:42 UTC · `urgent-amberx-veto-notice-alarm-too-loud-approve` note (all) · watchdog
+- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` s1 done (all) · headless
+- 2026-11-29 22:42 UTC · `api-fully-drives-every-field-type-forms` → queued, note (all) · cli
+- 2026-11-29 22:42 UTC · `molly-native-expenses` note (all) · watchdog
+- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` → build-complete (all) · orchestrator
+- 2026-11-29 22:42 UTC · `api-fully-drives-every-field-type-forms` → pending, note (all) · cli
+- 2026-11-29 22:42 UTC · `builds-share-one-claude-login-write` → landed, note (all) · watchdog
+- 2026-11-29 22:42 UTC · `active-tab-add-stop-button-per-running` → queued, note (all) · cli
+- 2026-11-29 22:43 UTC · `active-tab-add-stop-button-per-running` → pending, note (all) · cli
+- 2026-11-29 22:43 UTC · `active-tab-stop-button-grid-alignment` → queued, note (all) · cli
+- 2026-11-29 22:43 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
+- 2026-11-29 22:43 UTC · `active-tab-stop-button-grid-alignment` → pending, note (all) · cli
+- 2026-11-29 22:43 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
+- 2026-11-29 22:43 UTC · `fix-ci-red-main-watchdog-test-vs-done` → queued, note (all) · cli
+- 2026-11-29 22:44 UTC · `fix-ci-red-main-watchdog-test-vs-done` → pending, note (all) · cli
+- 2026-11-29 22:44 UTC · `axhub-routes-for-console-hub` → queued, note (all) · cli
+- 2026-11-29 22:44 UTC · `axhub-routes-for-console-hub` → pending, note (all) · cli
+- 2026-11-29 22:44 UTC · `vps-frees-stale-build-slots-every-minute` → queued, note (all) · cli
+- 2026-11-29 22:44 UTC · `vps-frees-stale-build-slots-every-minute` → pending, note (all) · cli
+- 2026-11-29 22:44 UTC · `vps-frees-stale-build-slots-every-2` → queued, note (all) · cli
+- 2026-11-29 22:45 UTC · `vps-frees-stale-build-slots-every-2` → pending, note (all) · cli
+- 2026-11-29 22:45 UTC · `gizmo-rebuild-fable` → complete, note (all) · verify
+- 2026-11-29 22:45 UTC · `autofixer-runs-outside-the-build-slots` s1 done (all) · headless
+- 2026-11-29 22:45 UTC · `builds-share-one-claude-login-write` → complete, note (all) · verify
+- 2026-11-29 22:45 UTC · `watchdog-plugin-owns-every-vps` → queued, note (all) · cli
+- 2026-11-29 22:45 UTC · `autofixer-runs-outside-the-build-slots` → build-complete (all) · headless
+- 2026-11-29 22:45 UTC · `watchdog-plugin-owns-every-vps` → pending, note (all) · cli
+- 2026-11-29 22:45 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
+- 2026-11-29 22:46 UTC · `one-landing-line-pull-main-merge-one` → pending, note (all) · cli
+- 2026-11-29 22:46 UTC · `console-app-text-way-too-big-system-font` → queued, note (all) · cli
+- 2026-11-29 22:46 UTC · `console-app-text-way-too-big-system-font` → pending, note (all) · cli
+- 2026-11-29 22:46 UTC · `console-tabs-plugins-open-in-tabs-` → split, note (all) · cli
+- 2026-11-29 22:46 UTC · `deep-links-to-plugin-s-settings-don-t` → queued, note (all) · cli
+- 2026-11-29 22:46 UTC · `deep-links-to-plugin-s-settings-don-t` → pending, note (all) · cli
+- 2026-11-29 22:47 UTC · `host-phone-connect-apk-axhub-browser` → queued, note (all) · cli
+- 2026-11-29 22:47 UTC · `host-phone-connect-apk-axhub-browser` → pending, note (all) · cli
+- 2026-11-29 22:47 UTC · `land-watchdogs-pr-832-fix-two-red-ci` → queued, note (all) · cli
+- 2026-11-29 22:47 UTC · `land-watchdogs-pr-832-fix-two-red-ci` → pending, note (all) · cli
+- 2026-11-29 22:47 UTC · `load-spike-alarm-vps-detects-cpu-load` → queued, note (all) · cli
+- 2026-11-29 22:47 UTC · `load-spike-alarm-vps-detects-cpu-load` → pending, note (all) · cli
+- 2026-11-29 22:48 UTC · `orchestrator-master-pause-switch-stop` → queued, note (all) · cli
+- 2026-11-29 22:48 UTC · `orchestrator-master-pause-switch-stop` → pending, note (all) · cli
+- 2026-11-29 22:48 UTC · `out-credits-account-failover-flag-dead` → queued, note (all) · cli
+- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` → merging-pr, note (all) · lander
+- 2026-11-29 22:48 UTC · `out-credits-account-failover-flag-dead` → pending, note (all) · cli
+- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` PR 1003 (all) · lander
+- 2026-11-29 22:48 UTC · `queue-stall-detector-vps-spots-queued` → queued, note (all) · cli
+- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` → pr-pulling-main (all) · lander
+- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` → merging-pr, note (all) · orchestrator
+- 2026-11-29 22:48 UTC · `queue-stall-detector-vps-spots-queued` → pending, note (all) · cli
+- 2026-11-29 22:49 UTC · `land-plugin-removal-part-1-now-steps-2-6` → failed, note (all) · lander
+- 2026-11-29 22:49 UTC · `server-gate-reject-any-build-without` → queued, note (all) · cli
+- 2026-11-29 22:49 UTC · `server-gate-reject-any-build-without` → pending, note (all) · cli
+- 2026-11-29 22:49 UTC · `server-safe-mode-one-emergency-button` → queued, note (all) · cli
+- 2026-11-29 22:49 UTC · `server-safe-mode-one-emergency-button` → pending, note (all) · cli
+- 2026-11-29 22:49 UTC · `ci-speed-ci-failure-reports-lean` → split, note (all) · cli
+- 2026-11-29 22:50 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:50 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:51 UTC · `badges-notify-followup` → landed, note (all) · watchdog
+- 2026-11-29 22:51 UTC · `account-failover-notify` → fixing, note (all) · watchdog
+- 2026-11-29 22:51 UTC · `every-skin-ships-light-dark-colour-theme` → landed, note (all) · watchdog
+- 2026-11-29 22:51 UTC · `skins-plugin-merge-main-and-land` → landed, note (all) · watchdog
+- 2026-11-29 22:51 UTC · `hotfix-desktop-console-draws-app-menu` → landed, note (all) · watchdog
+- 2026-11-29 22:52 UTC · `badges-notify-followup` → complete, note (all) · verify
+- 2026-11-29 22:52 UTC · `every-skin-ships-light-dark-colour-theme` → complete, note (all) · verify
+- 2026-11-29 22:52 UTC · `skins-plugin-merge-main-and-land` → complete, note (all) · verify
+- 2026-11-29 22:52 UTC · `hotfix-desktop-console-draws-app-menu` → complete, note (all) · verify
+- 2026-11-29 22:53 UTC · `host-services-restart-new-code-after` s1 undone (all) · orchestrator
+- 2026-11-29 22:53 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · lander
+- 2026-11-29 22:53 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:54 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:55 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:55 UTC · `host-services-restart-new-code-after` → build-complete (all) · headless
+- 2026-11-29 22:56 UTC · `land-plugin-removal-part-1-now-steps-2-6` → running-ci, note (all) · lander
+- 2026-11-29 23:01 UTC · `ui-api-parity-rule` → fixing, note (all) · watchdog
+- 2026-11-29 23:01 UTC · `console-skin-axhub-only` → landed, note (all) · watchdog
+- 2026-11-29 23:03 UTC · `console-skin-axhub-only` → complete, note (all) · verify
+- 2026-11-29 23:11 UTC · `notifications-control-panel` → landed, note (all) · watchdog
+- 2026-11-29 23:11 UTC · `multi-account-headless-workers` → landed, note (all) · watchdog
+- 2026-11-29 23:11 UTC · `shipped-features-r2` → landed, note (all) · watchdog
+- 2026-11-29 23:12 UTC · `fable-review-shipped-features-build-hook-contrac` → landed, note (all) · watchdog
+- 2026-11-29 23:12 UTC · `account-health-failover` → fixing, note (all) · watchdog
+- 2026-11-29 23:14 UTC · `shipped-features-r2` → complete, note (all) · verify
+- 2026-11-29 23:15 UTC · `fable-review-shipped-features-build-hook-contrac` → complete, note (all) · verify
+- 2026-11-29 23:15 UTC · `notifications-control-panel` → complete, note (all) · verify
+- 2026-11-29 23:15 UTC · `multi-account-headless-workers` → complete, note (all) · verify
+- 2026-11-29 23:21 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` → fixing, note (all) · watchdog
+- 2026-11-29 23:21 UTC · `skins-own-everything-colour-theme-swaps-independ` note (all) · watchdog
+- 2026-11-29 23:21 UTC · `molly-native-expenses` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
@@ -1752,3 +1849,10 @@ One line per veto pass grant, change made under it, revoke, undo and end (Token 
 - Checks: `npx -y tsx framework/spec/check-tab-group.mts`, `check-chrome-settings.mts`, `check-customize.mts`, `check-settings-ui.mts`; `node framework/cli/chrome-settings.mjs check`, `check-chrome-assets.mjs`, `check-theme.mjs`, `check-controls.mjs`, `check-toolbars.mjs`, `axf.mjs validate --framework`.
 - Waits on: nothing from Brett (UI Review shots are non-blocking for this build).
 - First message to carry on: "Carry on tab-group-assets from the typecheck step on branch claude/tab-group-assets (see THREADS.md To carry on)."
+- 2026-11-13 10:56 UTC · `every-skin-ships-a-light-and-a-dark-colour-theme` s1 + s2: every skin has light + dark (skin-modes@1), check-skin-modes in CI, CLI/REST/MCP/voice `mode` (all) · claude
+- 2026-11-17 05:00 UTC · `server-auto-lander-fixes-lands` phase 2 (Opus): the VPS auto-lander runner (systemd timer, attempt log, clash resolver, red-CI reader, fix sessions through the pipeline, reconcile/backoff, escalation to systems check + one push), Gate → Auto-lander → Server tab + settings, REST/MCP/CLI/voice; absorbed fix-red-ci-blocked-builds-they-land + get-main-green-unblock-lander-land-axf · claude
+- 2026-11-17 00:55 UTC · `stop-auto-lander-committing-tracking` s2–s14: tracking files never committed by the lander (reset to main's base copy, take-main on conflict), build worktrees keep the store on the hub, worktree guard, journal moved to the hub (916 MB untracked, pointer + sha256), CI guard check-tracking-files, API land-tracking (REST/MCP/CLI/voice), tests (all) · claude
+- 2026-11-17 UTC · `rebuild-every-toolbar-page-specific` phase 2 (Opus) s8–s26: re-bake; 19 page toolbar assets on 18 console plugins (97 buttons bound to plugin commands, actions or page handlers), check-page-toolbars + voice inventory (97 phrases) + per-plugin toolbar tests in CI, check-toolbars page-asset ratchet (21 plugins left); s27 option assets (57) committed, pictures blocked (no hub session for headless capture); report `_claude/builds/reports/rebuild-every-toolbar-page-specific.md` (all) · claude
+- 2026-11-21 UTC · `phone-connect-open-straight-phone-no-tap` s1–s3 (Fable), PR #886: the console opens straight on the phone (wake asks for the console app first; either app's Display over other apps is enough; the console app answers only once on screen; notification only as the fallback, with why), a held approval floats on screen with Approve / Deny, open / wake results say opened vs notified honestly, app 0.3.0; report `_claude/builds/reports/phone-connect-open-straight-phone-no-tap.md` · claude
+- 2026-11-21 UTC · `fable-rebuild-2-2-both-watchdogs-one` s1–s4 (Fable): one build watchdog (`watchdog.mjs`, build-watchdogs@1) hosting the session watch (#772), the row cleaner (#780) and a new stale-status watch (landing / fixing / merging pushed along the done-means-merged line); one cron `axf-build-watchdog`, one caught log, one settings map, one Watchdog panel, REST/MCP/CLI/voice `watchdogs`, systems check item; session watch still off on the VPS by a saved setting (all) · claude
+- 2026-11-25 UTC · `clash-fix-console-app-tabs-2` s1–s3 (Fable): clashes never block (the pipeline answers a clash itself, old unanswered records are answered on the next pass, a conflicting main pull goes to the step's own session, Run all / Defer by hand: buttons, REST `pipeline/clash-answer`, MCP, CLI, voice); console app tab strip (+ / tap / x, one WebView per tab, `native.tabs`, deep links `axf-console://tab/…`); not yet seen on a phone; report `_claude/builds/reports/clash-fix-console-app-tabs-2.md` · claude

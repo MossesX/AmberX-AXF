@@ -1,0 +1,136 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-ci-pr945-profile-manager",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-28T16:27:10Z",
+ "build": {
+  "id": "fix-ci-pr945-profile-manager",
+  "title": "Fix CI on PR 945 (profile-manager)",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "PR 945 (profile-manager build) is red on head a8f2e2dbd: Build engine sweep (Node) and Web Dev Console (React/TS) + Python API. Fable: read the failing CI logs, fix the code on branch claude/profile-manager--s5 (lander/profile-manager) until CI is green, push, so the lander can merge it.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# fix-ci-pr945-profile-manager (Plan Studio build id: fix-ci-pr945-profile-manager, plan fix-ci-on-pr-945-profile-manager-n3nx)\n\nRuns DIRECTLY on the VPS, outside the Pipeline 2.0 orchestrator, with no human interaction. Its job is to get the pipeline working again. Do not wait for anyone; keep going until done.\n\n## Goal\nPR 945 (Build profiles manager, profile-manager) has red CI on head a8f2e2dbd: Build engine sweep (Node), Web Dev Console (React/TS) and Python API. Make CI fully green and land it.\n\n## Steps\n1. `gh pr view 945 --json headRefName,state` and check out that head branch in this worktree (git fetch origin <branch>; git checkout -B <branch> origin/<branch>). If PR 945 is closed, reopen it or recreate it from that branch.\n2. Merge origin/main into it and resolve any conflicts.\n3. Pull the failing CI logs (`gh run list --branch <branch>`, `gh run view <id> --log-failed`). Reproduce each failure locally (Node build-engine sweep tests, Web Dev Console React/TS typecheck+tests, Python API tests) and fix the real cause. Never skip, delete or disable tests to make them pass.\n4. Run all three suites locally until green. Commit, push to the PR branch.\n5. Watch CI with `gh pr checks 945 --watch`. If anything is red, fix and push again. Loop until every check is green.\n6. When green, merge PR 945 into main (`gh pr merge 945 --squash`). If main moved and it clashes, merge main again, fix, re-run CI, then merge.\n7. Write a short report to _claude/builds/reports/fix-ci-pr945-profile-manager.md: what broke, what fixed it, every attempt.\n\nDo not touch the orchestrator queue or other builds.",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "mossesx-max-"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-ci-pr945-profile-manager--s2--lenny",
+   "account": "mossesx-max-",
+   "model": "Opus",
+   "startedAt": "2026-11-28T15:32:49.059Z",
+   "endedAt": "2026-11-28T15:54:13.461Z",
+   "exit": 0,
+   "costUsd": 1.3727
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix the 'Build engine sweep (Node)' failures on PR 945 that live outside apps/console-web. Work from the PR head, not main: fetch origin and check out claude/profile-manager--s5 (the lander/profile-manager branch, head a8f2e2dbd). Read the failing job's log for that head (gh run view --log-failed, or the 'CI build errors' issue) and list each failing check. Reproduce them locally (AXF_DATA_DIR=off, CI's build profile env): axf.mjs validate --framework, tracker.mjs --check, check-build-steps, check-builds-store, check-json-data-writes, check-skin-coverage, check-model-policy, the fixture checks and any other sweep check the log names. Fix only causes in framework/** and root generated files: schemas and regenerated JSON Schemas, spec fixtures, control@1 registry order (append-only), baselines and ratchets (counts only go down), tracker.json, catalog/status. Do not edit anything under apps/console-web; if a sweep check points at a file there, leave it to the console step and say so in the commit message. Commit on the PR branch and push.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T15:32:49.059Z",
+   "doneAt": "2026-11-28T15:49:39.433Z",
+   "actualMin": 17,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Fix the 'Web Dev Console (React/TS) + Python API' failures on PR 945, plus any Node sweep check that points at files under apps/console-web. Work from the PR head, not main: fetch origin and check out claude/profile-manager--s5 (the lander/profile-manager branch, head a8f2e2dbd). Read the failing job's log for that head (gh run view --log-failed, or the 'CI build errors' issue). Reproduce in apps/console-web: re-bake the framework into src/axf as CI does, then run typecheck, npm run build, the server's Python tests and the plugin test.py files, wrapping heavy commands in agent-slots.mjs heavy. Fix the causes in the profile-manager plugin and the console code and server it touches: TS errors, plugin.json and lifecycle markers, plugin-commands routes, console-control targets, help and glossary entries, theme and controls conformance (tokens only, framework controls), notify.json, Python routes and tests. Do not edit framework/** by hand; the re-bake of src/axf is the only framework-derived change allowed. Commit on the PR branch and push.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T15:49:39.433Z",
+   "doneAt": "2026-11-28T15:53:44.338Z",
+   "actualMin": 4,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Tests and report. Fetch the latest head of claude/profile-manager--s5 and read PR 945's CI state for it (gh pr checks 945). Run the full Node sweep and the console build, typecheck and Python tests once locally as CI does, and record the results without changing any code. Write _claude/builds/reports/fix-ci-pr945-profile-manager.md: what was red on a8f2e2dbd (each failing check with its error), the root cause of each, what was changed and in which commit, checks before and after, and anything still red with the exact log lines. Commit only the report, and link the branch and PR to the build with builds-live.mjs link. Do not merge, update the PR from main or re-run CI to freshen it; the lander does that.",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": false
+  }
+ ],
+ "branch": "claude/fix-ci-pr945-profile-manager--s2",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 945,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/945"
+ },
+ "landedCommit": "",
+ "commits": [
+  "3591f6b9b07af21334e3c43d92787499d052a291",
+  "32be876ace9357721d3a2dcb1f2909e39cf40155"
+ ],
+ "mergedAt": "2026-11-28T16:23:43Z",
+ "landedAt": "2026-11-28T16:23:43Z",
+ "files": [
+  "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+  "apps/console-web/plugins/build-profiles/help.json",
+  "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+  "apps/console-web/plugins/build-profiles/web/index.tsx",
+  "apps/console-web/plugins/build-profiles/web/menu.ts",
+  "framework/spec/fixtures/page-toolbar-voice.json"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-profiles",
+   "files": [
+    "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+    "apps/console-web/plugins/build-profiles/help.json",
+    "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+    "apps/console-web/plugins/build-profiles/web/index.tsx",
+    "apps/console-web/plugins/build-profiles/web/menu.ts"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "spec",
+   "files": [
+    "framework/spec/fixtures/page-toolbar-voice.json"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 1.3727,
+  "estimated": false,
+  "tokens": {
+   "input": 110,
+   "output": 1437,
+   "cacheRead": 2405468,
+   "cacheWrite": 67504
+  }
+ },
+ "report": "",
+ "open": [
+  "s3: Tests and report. Fetch the latest head of claude/profile-manager--s5 and read PR 945's CI state for it (gh pr checks 945). Run the full Node sweep and the console build, typecheck and Python tests on"
+ ]
+}

@@ -1,0 +1,53 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "gate.lander-paused",
+      "label": "Auto-lander paused",
+      "group": "builds",
+      "app": "console",
+      "source": "VPS Configuration",
+      "description": "The auto-lander was paused (from the Auto-lander tab, the CLI, MCP or voice): nothing new lands until it is resumed. Resolved when it resumes.",
+      "match": { "source": "gate", "keyPrefix": "gate:lander-paused" },
+      "priority": "high"
+    },
+    {
+      "id": "gate.pr-held",
+      "label": "PR held by the gate",
+      "group": "builds",
+      "app": "console",
+      "source": "VPS Configuration",
+      "description": "A PR waiting to land fails a gate rule and needs a fix (red CI, a failing check, a code clash, UI Review changes). Once per PR and rule; resolved when it passes or leaves the line.",
+      "match": { "source": "gate", "keyPrefix": "gate:pr-held:" }
+    },
+    {
+      "id": "gate.auto-lander-escalated",
+      "label": "Auto-lander gave up on a build",
+      "group": "builds",
+      "app": "console",
+      "source": "VPS Configuration",
+      "description": "The server auto-lander tried to fix and land a build maxAttempts times and stopped: what broke, since when and the last attempt's log, with a Fix (reset and start a fix session). Retired with the auto-lander@1 runner (Nov 19 2026): the lander (deploy/lander/run.mjs) never gives up and never escalates, so this is no longer sent; repeated failures show on the systems check instead.",
+      "match": { "source": "gate", "keyPrefix": "gate:auto-lander-escalated:" },
+      "priority": "high"
+    },
+    {
+      "id": "gate.ci-skip-main-red",
+      "label": "Main is red after a CI skip",
+      "group": "builds",
+      "app": "console",
+      "source": "VPS Configuration",
+      "description": "CI on main failed after a build landed without CI: what broke and since when. Nothing new builds or lands until main is green; a Fable fix-forward session fixes it forward (Fix on the systems check opens it). Critical once three sessions did not fix it. Resolved when main is green again.",
+      "match": { "source": "gate", "keyPrefix": "gate:ci-skip-main-red" },
+      "priority": "high"
+    },
+    {
+      "id": "gate.ci-skip-ask",
+      "label": "A CI skip needs your decision",
+      "group": "builds",
+      "app": "console",
+      "source": "VPS Configuration",
+      "description": "A build qualifies to land without CI (docs only, or its only CI failure is on its last step) and the rule asks first. Once per build and head, with the rule's reasons; it waits until you approve or deny it with your own click. Resolved when you answer or the build moves on.",
+      "match": { "source": "gate", "keyPrefix": "gate:ci-skip-ask:" }
+    }
+  ]
+}

@@ -13,10 +13,22 @@ Source: voice · At: 2026-11-03T14:05:00Z · Session: <session or conversation i
 ## What to build
 Your paraphrase, the plan, the steps (s1 …), checks.
 
+Needs MCP: none
+Needs tools: none
+<!-- Optional. Headless runs start with NO MCP servers and only the built-in tools Bash, Read, Edit, Write, Glob, Grep
+     (brief only, headless-context@1). Name what this job truly needs, comma-separated: MCP servers (known: axhub),
+     extra tools (e.g. WebFetch, NotebookEdit, TodoWrite). Claude settings → Headless sessions sets both for every run. -->
+
+## Rules for this job
+<!-- Brief only (Nov 8 2026): a headless run loads NO CLAUDE.md, rules files, memory or settings-injected context. This
+     block is all the standing rules it gets. Since Nov 15 2026 it comes from the build rules store (build-rules@1,
+     Builds → VPS Configuration → Build rules): the dispatcher and `orchestrator.mjs brief <id>` write the session rules
+     that apply to this build (briefBlocks: Look / API / Checkpoints lines + these bullets); VPS rules (home card,
+     help stub, Shipped features, API-parity scaffolding, CI checks, THREADS rows, PR open + link, landing) never
+     appear: the VPS does them. Don't hand-write rule text here; change the rule in the tab. Size budget: Claude
+     settings headless.briefBudgetChars (default 24000 characters, brief and rules together). -->
+<!-- Build rules tab: Builds → VPS Configuration → Build rules. --> <!-- axf-plugin:gate -->
+
 ## Addendum 1 (Brett, Nov 4 2026 (voice))
 > A later change he asked for, verbatim. Each one is its own block, numbered, oldest first. Also:
 > node framework/cli/build-origin.mjs addendum <build-id> --said "…" --source voice
-
-## Glossary and catalog (every build)
-
-The Glossary, Index & Demos plugin rebuilds its catalog by itself on every build event (build-hook@1). Your part: describe what you add where it is defined (plugin.json `description`, each command's `description`, asset `description`, a CLI header comment), then `node apps/console-web/plugins/glossary-index/catalog.mjs --check` must pass (a new undescribed item fails CI). A UI you add can ship a demonstration (demonstration@1): `node apps/console-web/plugins/glossary-index/demos.mjs generate <entry id> --save`. <!-- axf-plugin:glossary-index -->

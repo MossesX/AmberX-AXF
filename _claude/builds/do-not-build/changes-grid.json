@@ -1,0 +1,20 @@
+{
+  "id": "changes-grid",
+  "kind": "plugin",
+  "name": "Changes & features grid",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s2",
+  "reason": "Redundant view. It stored nothing, provided no service, and nothing kept depended on it.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 24, verdict SAFE)",
+  "doNotRebuild": [
+    "The Changes & features grid screen (view:changes-grid), its settings tab and its toolbar",
+    "The changes-grid.open action and any menu item that opens it",
+    "Its /api/plugins/changes-grid/ routes"
+  ],
+  "stillKept": [
+    "The Codebase changes log and the axf.changes@1 service it read from",
+    "The plan and its features",
+    "Shipped-build records and reports that name the plugin (history only)"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s2-20261129-142530/apps/console-web/plugins/changes-grid (plugin folder; it had no stored data)"
+}

@@ -139,6 +139,12 @@
         "draft": true
       },
       {
+        "target": "features",
+        "title": "Features",
+        "text": "Opens the Catalog: every feature the framework has or plans, with its status.",
+        "kind": "button"
+      },
+      {
         "target": "libraries",
         "title": "Libraries",
         "text": "Shows “Libraries”.",
@@ -780,6 +786,61 @@
         "title": "Reload for the new version",
         "text": "The console was updated while this page was open. Reloads the page so the plugin loads from the new version.",
         "kind": "button"
+      },
+      {
+        "target": "action:skin.use:next",
+        "title": "Next skin",
+        "text": "Goes to the next skin.",
+        "kind": "menu-item",
+        "draft": true
+      },
+      {
+        "target": "action:skin.use:prev",
+        "title": "Previous skin",
+        "text": "Goes to the previous skin.",
+        "kind": "menu-item",
+        "draft": true
+      },
+      {
+        "target": "hide-this-notice",
+        "title": "Hide this notice",
+        "text": "Hides the \"New version of the console\" notice until the next load. Nothing reloads: part of the console may still fail to load until you press Reload.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "built",
+        "title": "Built count",
+        "text": "How many features in this group are built, out of all of them. Tap the row to fold or unfold the group.",
+        "kind": "button"
+      },
+      {
+        "target": "mark-built",
+        "title": "Mark built",
+        "text": "Marks built.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "replace",
+        "title": "Replace",
+        "text": "Replaces the text you searched for.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "browse",
+        "title": "Browse",
+        "text": "Opens a picker to choose a folder or file.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "tone",
+        "title": "Tone",
+        "text": "Where you set “Tone”. Change it and the app uses the new value.",
+        "kind": "field",
+        "draft": true
       }
     ],
     "intros": []

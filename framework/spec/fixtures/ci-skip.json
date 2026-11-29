@@ -1,0 +1,2939 @@
+{
+ "$axf": "ci-skip-fixture@1",
+ "schema": "ci-skip@1",
+ "recordFrame": "ci-skip-record@1",
+ "verdicts": [
+  "skip",
+  "ask",
+  "no"
+ ],
+ "decides": [
+  "ask",
+  "auto"
+ ],
+ "defaultDecide": "ask",
+ "fileKinds": [
+  "docs",
+  "code",
+  "schema",
+  "asset",
+  "workflow",
+  "other"
+ ],
+ "rules": [
+  {
+   "id": "docs-only",
+   "title": "Docs only",
+   "line": "Every changed file is docs (*.md, _claude/**, docs folders): no code, schema, asset or workflow.",
+   "decide": "ask",
+   "on": true
+  },
+  {
+   "id": "last-step-only-failure",
+   "title": "Only the last step fails",
+   "line": "The build's only CI failures come from files changed by its last step, and every earlier step's checks passed.",
+   "decide": "ask",
+   "on": true
+  }
+ ],
+ "files": [
+  {
+   "path": "README.md",
+   "kind": "docs"
+  },
+  {
+   "path": "./docs/guide.mdx",
+   "kind": "docs"
+  },
+  {
+   "path": "_claude/THREADS.md",
+   "kind": "docs"
+  },
+  {
+   "path": "_claude/builds/store.json",
+   "kind": "docs"
+  },
+  {
+   "path": "_claude/memory/docs/ui-review/x/shots/after/a.png",
+   "kind": "docs"
+  },
+  {
+   "path": "apps/console-web/docs/shots/home.png",
+   "kind": "docs"
+  },
+  {
+   "path": "framework/spec/CI-SKIP.md",
+   "kind": "docs"
+  },
+  {
+   "path": "notes.txt",
+   "kind": "docs"
+  },
+  {
+   "path": "_claude/tools/report.py",
+   "kind": "code"
+  },
+  {
+   "path": "docs/build.mjs",
+   "kind": "code"
+  },
+  {
+   "path": "framework/core/ci-skip.mjs",
+   "kind": "code"
+  },
+  {
+   "path": "apps/console-web/src/app.css",
+   "kind": "code"
+  },
+  {
+   "path": "package.json",
+   "kind": "code"
+  },
+  {
+   "path": ".github/workflows/android.yml",
+   "kind": "workflow"
+  },
+  {
+   "path": ".github/pull_request_template.md",
+   "kind": "workflow"
+  },
+  {
+   "path": "schemas/json/auto-lander-state.schema.json",
+   "kind": "schema"
+  },
+  {
+   "path": "framework/schemas/auto-lander.json",
+   "kind": "schema"
+  },
+  {
+   "path": "framework/spec/fixtures/ci-skip.json",
+   "kind": "schema"
+  },
+  {
+   "path": "framework/assets/action-button/help.json",
+   "kind": "asset"
+  },
+  {
+   "path": "apps/demo/src/assets/logo.png",
+   "kind": "asset"
+  },
+  {
+   "path": "docs/assets/diagram.png",
+   "kind": "docs"
+  },
+  {
+   "path": "data/thing.json",
+   "kind": "other"
+  },
+  {
+   "path": "LICENSE",
+   "kind": "other"
+  },
+  {
+   "path": "",
+   "kind": "other"
+  }
+ ],
+ "runs": [
+  {
+   "run": {
+    "name": "checks",
+    "step": "s1",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "status": "completed",
+    "conclusion": "success"
+   },
+   "norm": {
+    "name": "checks",
+    "step": "s1",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "status": "completed",
+    "conclusion": "success",
+    "state": "green",
+    "failures": []
+   }
+  },
+  {
+   "run": {
+    "name": "build",
+    "step": "",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "status": "completed",
+    "conclusion": "failure",
+    "failures": [
+     {
+      "check": "profiles view test",
+      "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+     },
+     {
+      "check": "lint",
+      "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+     }
+    ]
+   },
+   "norm": {
+    "name": "build",
+    "step": "",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "status": "completed",
+    "conclusion": "failure",
+    "state": "red",
+    "failures": [
+     {
+      "check": "profiles view test",
+      "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+     },
+     {
+      "check": "lint",
+      "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+     }
+    ]
+   }
+  },
+  {
+   "run": {
+    "name": "checks",
+    "step": "s3",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "status": "completed",
+    "conclusion": "timed_out",
+    "failures": [
+     "a/b.mjs"
+    ]
+   },
+   "norm": {
+    "name": "checks",
+    "step": "s3",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "status": "completed",
+    "conclusion": "timed_out",
+    "state": "red",
+    "failures": [
+     {
+      "check": "",
+      "file": "a/b.mjs"
+     }
+    ]
+   }
+  },
+  {
+   "run": {
+    "name": "build",
+    "status": "queued"
+   },
+   "norm": {
+    "name": "build",
+    "step": "",
+    "headSha": "",
+    "status": "queued",
+    "conclusion": "",
+    "state": "running",
+    "failures": []
+   }
+  },
+  {
+   "run": {
+    "name": "build",
+    "status": "completed",
+    "conclusion": "cancelled"
+   },
+   "norm": {
+    "name": "build",
+    "step": "",
+    "headSha": "",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "state": "retry",
+    "failures": []
+   }
+  },
+  {
+   "run": {
+    "name": "build",
+    "status": "completed"
+   },
+   "norm": {
+    "name": "build",
+    "step": "",
+    "headSha": "",
+    "status": "completed",
+    "conclusion": "",
+    "state": "retry",
+    "failures": []
+   }
+  },
+  {
+   "run": {
+    "name": "shots",
+    "status": "completed",
+    "conclusion": "skipped"
+   },
+   "norm": {
+    "name": "shots",
+    "step": "",
+    "headSha": "",
+    "status": "completed",
+    "conclusion": "skipped",
+    "state": "ignore",
+    "failures": []
+   }
+  },
+  {
+   "run": {
+    "name": "build",
+    "status": "completed",
+    "conclusion": "neutral"
+   },
+   "norm": {
+    "name": "build",
+    "step": "",
+    "headSha": "",
+    "status": "completed",
+    "conclusion": "neutral",
+    "state": "green",
+    "failures": []
+   }
+  },
+  {
+   "run": {
+    "name": "CodeRabbit",
+    "app": {
+     "slug": "coderabbitai"
+    },
+    "conclusion": "failure"
+   },
+   "norm": {
+    "name": "CodeRabbit",
+    "step": "",
+    "headSha": "",
+    "status": "",
+    "conclusion": "failure",
+    "state": "ignore",
+    "failures": []
+   }
+  },
+  {
+   "run": {
+    "name": "build",
+    "head_sha": "c0bd40844aa0000000000000000000000000beef",
+    "status": "completed",
+    "conclusion": "failure"
+   },
+   "norm": {
+    "name": "build",
+    "step": "",
+    "headSha": "c0bd40844aa0000000000000000000000000beef",
+    "status": "completed",
+    "conclusion": "failure",
+    "state": "ignore",
+    "failures": []
+   }
+  }
+ ],
+ "settings": [
+  {
+   "given": null,
+   "settings": {
+    "enabled": true,
+    "rules": {}
+   },
+   "rules": [
+    {
+     "id": "docs-only",
+     "title": "Docs only",
+     "line": "Every changed file is docs (*.md, _claude/**, docs folders): no code, schema, asset or workflow.",
+     "decide": "ask",
+     "on": true
+    },
+    {
+     "id": "last-step-only-failure",
+     "title": "Only the last step fails",
+     "line": "The build's only CI failures come from files changed by its last step, and every earlier step's checks passed.",
+     "decide": "ask",
+     "on": true
+    }
+   ]
+  },
+  {
+   "given": {},
+   "settings": {
+    "enabled": true,
+    "rules": {}
+   },
+   "rules": [
+    {
+     "id": "docs-only",
+     "title": "Docs only",
+     "line": "Every changed file is docs (*.md, _claude/**, docs folders): no code, schema, asset or workflow.",
+     "decide": "ask",
+     "on": true
+    },
+    {
+     "id": "last-step-only-failure",
+     "title": "Only the last step fails",
+     "line": "The build's only CI failures come from files changed by its last step, and every earlier step's checks passed.",
+     "decide": "ask",
+     "on": true
+    }
+   ]
+  },
+  {
+   "given": {
+    "enabled": false
+   },
+   "settings": {
+    "enabled": false,
+    "rules": {}
+   },
+   "rules": [
+    {
+     "id": "docs-only",
+     "title": "Docs only",
+     "line": "Every changed file is docs (*.md, _claude/**, docs folders): no code, schema, asset or workflow.",
+     "decide": "ask",
+     "on": true
+    },
+    {
+     "id": "last-step-only-failure",
+     "title": "Only the last step fails",
+     "line": "The build's only CI failures come from files changed by its last step, and every earlier step's checks passed.",
+     "decide": "ask",
+     "on": true
+    }
+   ]
+  },
+  {
+   "given": {
+    "enabled": "no",
+    "rules": {
+     "docs-only": {
+      "decide": "auto",
+      "on": true
+     },
+     "last-step-only-failure": {
+      "on": false,
+      "decide": "always"
+     },
+     "other": {
+      "decide": "ask"
+     },
+     "junk": "x",
+     "empty": {}
+    }
+   },
+   "settings": {
+    "enabled": true,
+    "rules": {
+     "docs-only": {
+      "on": true,
+      "decide": "auto"
+     },
+     "last-step-only-failure": {
+      "on": false
+     },
+     "other": {
+      "decide": "ask"
+     }
+    }
+   },
+   "rules": [
+    {
+     "id": "docs-only",
+     "title": "Docs only",
+     "line": "Every changed file is docs (*.md, _claude/**, docs folders): no code, schema, asset or workflow.",
+     "decide": "auto",
+     "on": true
+    },
+    {
+     "id": "last-step-only-failure",
+     "title": "Only the last step fails",
+     "line": "The build's only CI failures come from files changed by its last step, and every earlier step's checks passed.",
+     "decide": "ask",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "name": "docs only: asks",
+   "input": {
+    "build": {
+     "id": "notes",
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1"
+     ]
+    },
+    "changedFiles": [
+     "README.md",
+     "_claude/THREADS.md",
+     "docs/guide.md",
+     "_claude/memory/docs/shots/a.png"
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": true,
+     "reasons": [
+      "Every changed file is docs (4 files): no code, schema, asset or workflow."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "ask",
+    "rule": "docs-only",
+    "reasons": [
+     "Every changed file is docs (4 files): no code, schema, asset or workflow."
+    ]
+   }
+  },
+  {
+   "name": "docs only, rule set to auto: skips",
+   "input": {
+    "build": {
+     "id": "notes",
+     "steps": [
+      "s1"
+     ]
+    },
+    "changedFiles": [
+     "README.md",
+     "_claude/THREADS.md",
+     "docs/guide.md",
+     "_claude/memory/docs/shots/a.png"
+    ],
+    "settings": {
+     "rules": {
+      "docs-only": {
+       "decide": "auto"
+      }
+     }
+    }
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "auto",
+     "match": true,
+     "reasons": [
+      "Every changed file is docs (4 files): no code, schema, asset or workflow."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "skip",
+    "rule": "docs-only",
+    "reasons": [
+     "Every changed file is docs (4 files): no code, schema, asset or workflow."
+    ]
+   }
+  },
+  {
+   "name": "docs and one code file: no",
+   "input": {
+    "build": {
+     "id": "notes"
+    },
+    "changedFiles": [
+     "README.md",
+     "_claude/THREADS.md",
+     "docs/guide.md",
+     "_claude/memory/docs/shots/a.png",
+     "framework/core/ci-skip.mjs"
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 changed file is code: framework/core/ci-skip.mjs."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 1 changed file is code: framework/core/ci-skip.mjs.",
+     "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+    ]
+   }
+  },
+  {
+   "name": "docs and a workflow, a schema, an asset: no",
+   "input": {
+    "build": {
+     "id": "notes"
+    },
+    "changedFiles": [
+     "README.md",
+     "_claude/THREADS.md",
+     "docs/guide.md",
+     "_claude/memory/docs/shots/a.png",
+     ".github/workflows/android.yml",
+     "schemas/json/x.schema.json",
+     "framework/assets/card/help.json",
+     "data/thing.json"
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 changed file is schema: schemas/json/x.schema.json.",
+      "1 changed file is asset: framework/assets/card/help.json.",
+      "1 changed file is workflow: .github/workflows/android.yml.",
+      "1 changed file is not known to be docs: data/thing.json."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 1 changed file is schema: schemas/json/x.schema.json.",
+     "docs-only: 1 changed file is asset: framework/assets/card/help.json.",
+     "docs-only: 1 changed file is workflow: .github/workflows/android.yml.",
+     "docs-only: 1 changed file is not known to be docs: data/thing.json.",
+     "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+    ]
+   }
+  },
+  {
+   "name": "a script inside _claude is code: no",
+   "input": {
+    "build": {
+     "id": "notes"
+    },
+    "changedFiles": [
+     "_claude/THREADS.md",
+     "_claude/tools/report.py"
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 changed file is code: _claude/tools/report.py."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 1 changed file is code: _claude/tools/report.py.",
+     "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+    ]
+   }
+  },
+  {
+   "name": "no changed files: no",
+   "input": {
+    "build": {
+     "id": "notes"
+    },
+    "changedFiles": []
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "No changed files were given, so there is nothing to judge."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: No changed files were given, so there is nothing to judge.",
+     "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+    ]
+   }
+  },
+  {
+   "name": "only the last step fails (PR 945): asks",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": true,
+     "reasons": [
+      "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "Every earlier step's checks passed (s1, s2)."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "ask",
+    "rule": "last-step-only-failure",
+    "reasons": [
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   }
+  },
+  {
+   "name": "only the last step fails, rule set to auto: skips",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ],
+    "settings": {
+     "rules": {
+      "last-step-only-failure": {
+       "decide": "auto"
+      }
+     }
+    }
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "auto",
+     "match": true,
+     "reasons": [
+      "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "Every earlier step's checks passed (s1, s2)."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "skip",
+    "rule": "last-step-only-failure",
+    "reasons": [
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   }
+  },
+  {
+   "name": "the last step's own run is red, on its own files: asks",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s3",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "timed_out",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": true,
+     "reasons": [
+      "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "Every earlier step's checks passed (s1, s2)."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "ask",
+    "rule": "last-step-only-failure",
+    "reasons": [
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   }
+  },
+  {
+   "name": "step files read from the build's steps: asks",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      {
+       "id": "s1",
+       "files": [
+        "framework/core/profiles.mjs",
+        "framework/spec/check-profiles.mjs"
+       ]
+      },
+      {
+       "id": "s2",
+       "files": [
+        "apps/console-web/plugins/profiles/store.mjs"
+       ]
+      },
+      {
+       "id": "s3",
+       "files": [
+        "apps/console-web/plugins/profiles/view",
+        "apps/console-web/plugins/profiles/dialogs.mjs"
+       ]
+      }
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": true,
+     "reasons": [
+      "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "Every earlier step's checks passed (s1, s2)."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "ask",
+    "rule": "last-step-only-failure",
+    "reasons": [
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   }
+  },
+  {
+   "name": "an earlier step is red: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "store",
+        "file": "apps/console-web/plugins/profiles/store.mjs"
+       }
+      ]
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "An earlier step failed its checks: s2."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: An earlier step failed its checks: s2."
+    ]
+   }
+  },
+  {
+   "name": "an earlier step has no passed check: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "Not every earlier step has a passed check: s2."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: Not every earlier step has a passed check: s2."
+    ]
+   }
+  },
+  {
+   "name": "a failure on an earlier step's file: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       },
+       {
+        "check": "engine",
+        "file": "framework/core/profiles.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 failing file was not changed by the last step (s3): framework/core/profiles.mjs."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: 1 failing file was not changed by the last step (s3): framework/core/profiles.mjs."
+    ]
+   }
+  },
+  {
+   "name": "a failure on a file the build did not change: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "tsc",
+        "file": "framework/core/index.ts"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 failing file was not changed by the last step (s3): framework/core/index.ts."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: 1 failing file was not changed by the last step (s3): framework/core/index.ts."
+    ]
+   }
+  },
+  {
+   "name": "a failing file two steps changed: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 failing file was also changed by an earlier step: apps/console-web/plugins/profiles/dialogs.mjs."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: 1 failing file was also changed by an earlier step: apps/console-web/plugins/profiles/dialogs.mjs."
+    ]
+   }
+  },
+  {
+   "name": "a red run with no file named: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": []
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 failure could not be traced to a file: build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: 1 failure could not be traced to a file: build."
+    ]
+   }
+  },
+  {
+   "name": "CI still running: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "in_progress"
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "CI has not finished: build (in_progress)."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: CI has not finished: build (in_progress)."
+    ]
+   }
+  },
+  {
+   "name": "a cancelled run is not a result: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "cancelled"
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "CI has not finished: build (cancelled)."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: CI has not finished: build (cancelled)."
+    ]
+   }
+  },
+  {
+   "name": "everything green: no (nothing to skip)",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s3",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "CI has no failure: there is nothing to skip."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: CI has no failure: there is nothing to skip."
+    ]
+   }
+  },
+  {
+   "name": "a re-run turned the red green: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "CI has no failure: there is nothing to skip."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: CI has no failure: there is nothing to skip."
+    ]
+   }
+  },
+  {
+   "name": "runs for another head do not count: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "c0bd40844aa0000000000000000000000000beef",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "c0bd40844aa0000000000000000000000000beef",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "c0bd40844aa0000000000000000000000000beef",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "No CI run for this head was given."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: No CI run for this head was given."
+    ]
+   }
+  },
+  {
+   "name": "another app's check and a skipped job are ignored: asks",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     },
+     {
+      "name": "CodeRabbit",
+      "app": {
+       "slug": "coderabbitai"
+      },
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure"
+     },
+     {
+      "name": "shots",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "skipped"
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": true,
+     "reasons": [
+      "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "Every earlier step's checks passed (s1, s2)."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "ask",
+    "rule": "last-step-only-failure",
+    "reasons": [
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   }
+  },
+  {
+   "name": "a one-step build has no last step: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "engine",
+        "file": "framework/core/profiles.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "2 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 2 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs.",
+     "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+    ]
+   }
+  },
+  {
+   "name": "the last step's files not given: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The files step s3 changed were not given."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: The files step s3 changed were not given."
+    ]
+   }
+  },
+  {
+   "name": "a run for a step the build does not have: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     },
+     {
+      "name": "checks",
+      "step": "s9",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     }
+    ]
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "1 CI run names a step this build does not have: s9."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: 1 CI run names a step this build does not have: s9."
+    ]
+   }
+  },
+  {
+   "name": "the matching rule is off: no",
+   "input": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "changedFiles": [
+     "framework/core/profiles.mjs",
+     "framework/spec/check-profiles.mjs",
+     "apps/console-web/plugins/profiles/store.mjs",
+     "apps/console-web/plugins/profiles/view",
+     "apps/console-web/plugins/profiles/dialogs.mjs"
+    ],
+    "stepFiles": {
+     "s1": [
+      "framework/core/profiles.mjs",
+      "framework/spec/check-profiles.mjs"
+     ],
+     "s2": [
+      "apps/console-web/plugins/profiles/store.mjs"
+     ],
+     "s3": [
+      "apps/console-web/plugins/profiles/view",
+      "apps/console-web/plugins/profiles/dialogs.mjs"
+     ]
+    },
+    "ciRuns": [
+     {
+      "name": "checks",
+      "step": "s1",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "checks",
+      "step": "s2",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "success"
+     },
+     {
+      "name": "build",
+      "step": "",
+      "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+      "status": "completed",
+      "conclusion": "failure",
+      "failures": [
+       {
+        "check": "profiles view test",
+        "file": "apps/console-web/plugins/profiles/view/manager.mjs"
+       },
+       {
+        "check": "lint",
+        "file": "apps/console-web/plugins/profiles/dialogs.mjs"
+       }
+      ]
+     }
+    ],
+    "settings": {
+     "rules": {
+      "last-step-only-failure": {
+       "on": false
+      }
+     }
+    }
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+      "1 changed file is not known to be docs: apps/console-web/plugins/profiles/view."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": false,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The rule is off."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: 4 changed files are code: framework/core/profiles.mjs, framework/spec/check-profiles.mjs, apps/console-web/plugins/profiles/store.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "docs-only: 1 changed file is not known to be docs: apps/console-web/plugins/profiles/view.",
+     "last-step-only-failure: The rule is off."
+    ]
+   }
+  },
+  {
+   "name": "the gate is off: no",
+   "input": {
+    "build": {
+     "id": "notes"
+    },
+    "changedFiles": [
+     "README.md",
+     "_claude/THREADS.md",
+     "docs/guide.md",
+     "_claude/memory/docs/shots/a.png"
+    ],
+    "settings": {
+     "enabled": false
+    }
+   },
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": true,
+     "reasons": [
+      "Every changed file is docs (4 files): no code, schema, asset or workflow."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "The CI skip gate is off."
+    ]
+   }
+  },
+  {
+   "name": "nothing given: no",
+   "input": {},
+   "checked": [
+    {
+     "rule": "docs-only",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "No changed files were given, so there is nothing to judge."
+     ]
+    },
+    {
+     "rule": "last-step-only-failure",
+     "on": true,
+     "decide": "ask",
+     "match": false,
+     "reasons": [
+      "The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+     ]
+    }
+   ],
+   "result": {
+    "verdict": "no",
+    "rule": "",
+    "reasons": [
+     "docs-only: No changed files were given, so there is nothing to judge.",
+     "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+    ]
+   }
+  }
+ ],
+ "records": [
+  {
+   "given": {
+    "id": "ci-skip-build-profiles-1",
+    "build": "build-profiles",
+    "pr": 945,
+    "rule": "last-step-only-failure",
+    "verdict": "skip",
+    "decidedBy": "brett",
+    "at": "2026-11-28T16:23:43Z",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "f69c53b63aa0000000000000000000000000cafe",
+    "reasons": [
+     "Every CI failure is on the last step."
+    ]
+   },
+   "record": {
+    "id": "ci-skip-build-profiles-1",
+    "build": "build-profiles",
+    "pr": 945,
+    "rule": "last-step-only-failure",
+    "verdict": "skip",
+    "decidedBy": "brett",
+    "at": "2026-11-28T16:23:43.000Z",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "f69c53b63aa0000000000000000000000000cafe",
+    "reasons": [
+     "Every CI failure is on the last step."
+    ]
+   }
+  },
+  {
+   "given": {
+    "build": "notes",
+    "pr": "12",
+    "rule": "docs-only",
+    "verdict": "skip",
+    "decidedBy": "rule",
+    "at": 1795885200000,
+    "headSha": "DD9854B618458F8DDA5DF31B28D55C014A8CF967",
+    "mainSha": "f69c53b63"
+   },
+   "record": {
+    "id": "ci-skip-notes-dd9854b61845",
+    "build": "notes",
+    "pr": 12,
+    "rule": "docs-only",
+    "verdict": "skip",
+    "decidedBy": "rule",
+    "at": "2026-11-28T17:00:00.000Z",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "f69c53b63",
+    "reasons": []
+   }
+  },
+  {
+   "given": {
+    "build": "notes",
+    "rule": "docs-only",
+    "verdict": "ask",
+    "decidedBy": "brett",
+    "at": "soon",
+    "headSha": "not-a-sha",
+    "reasons": [
+     "  one  ",
+     "",
+     3,
+     null
+    ]
+   },
+   "record": {
+    "id": "ci-skip-notes",
+    "build": "notes",
+    "pr": null,
+    "rule": "docs-only",
+    "verdict": "ask",
+    "decidedBy": "",
+    "at": "",
+    "headSha": "",
+    "mainSha": "",
+    "reasons": [
+     "one",
+     "3"
+    ]
+   }
+  },
+  {
+   "given": {
+    "pr": 7,
+    "verdict": "maybe",
+    "reasons": "x"
+   },
+   "record": {
+    "id": "ci-skip-pr7",
+    "build": "",
+    "pr": 7,
+    "rule": "",
+    "verdict": "no",
+    "decidedBy": "",
+    "at": "",
+    "headSha": "",
+    "mainSha": "",
+    "reasons": []
+   }
+  },
+  {
+   "given": {
+    "buildId": "refused",
+    "verdict": "no",
+    "decidedBy": "brett",
+    "pr": -1
+   },
+   "record": {
+    "id": "ci-skip-refused",
+    "build": "refused",
+    "pr": null,
+    "rule": "",
+    "verdict": "no",
+    "decidedBy": "brett",
+    "at": "",
+    "headSha": "",
+    "mainSha": "",
+    "reasons": []
+   }
+  },
+  {
+   "given": null,
+   "record": {
+    "id": "ci-skip",
+    "build": "",
+    "pr": null,
+    "rule": "",
+    "verdict": "no",
+    "decidedBy": "",
+    "at": "",
+    "headSha": "",
+    "mainSha": "",
+    "reasons": []
+   }
+  }
+ ],
+ "recordsOf": [
+  {
+   "name": "only the last step fails (PR 945): asks",
+   "record": {
+    "id": "ci-skip-build-profiles-dd9854b61845",
+    "build": "build-profiles",
+    "pr": 945,
+    "rule": "last-step-only-failure",
+    "verdict": "ask",
+    "decidedBy": "",
+    "at": "2026-11-28T16:23:43.000Z",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "f69c53b63aa0000000000000000000000000cafe",
+    "reasons": [
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   }
+  },
+  {
+   "name": "only the last step fails, rule set to auto: skips",
+   "record": {
+    "id": "ci-skip-build-profiles-dd9854b61845",
+    "build": "build-profiles",
+    "pr": 945,
+    "rule": "last-step-only-failure",
+    "verdict": "skip",
+    "decidedBy": "rule",
+    "at": "2026-11-28T16:23:43.000Z",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "f69c53b63aa0000000000000000000000000cafe",
+    "reasons": [
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   }
+  },
+  {
+   "name": "docs and one code file: no",
+   "record": {
+    "id": "ci-skip-notes",
+    "build": "notes",
+    "pr": null,
+    "rule": "",
+    "verdict": "no",
+    "decidedBy": "rule",
+    "at": "2026-11-28T16:23:43.000Z",
+    "headSha": "",
+    "mainSha": "f69c53b63aa0000000000000000000000000cafe",
+    "reasons": [
+     "docs-only: 1 changed file is code: framework/core/ci-skip.mjs.",
+     "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
+    ]
+   }
+  }
+ ]
+}

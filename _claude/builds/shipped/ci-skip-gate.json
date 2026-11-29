@@ -1,0 +1,494 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-ci-skip-gate",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T01:14:29Z",
+ "build": {
+  "id": "ci-skip-gate",
+  "title": "CI skip gate: when a build may land without CI",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "CI never runs right after a build finishes. The lander's order is: build done -> wait its turn to land -> pull latest main into the branch right before merging -> run CI once -> merge. Remove any CI trigger that fires when a build or step finishes; CI runs only in the lander's pre-merge pass. Tests, report.",
+  "verbatim": false,
+  "at": "2026-11-28T00:00:00Z",
+  "source": "",
+  "by": "Reel Rhonda",
+  "addenda": []
+ },
+ "brief": "# CI skip gate: when a build may land without CI: step s12\n\nBuild ci-skip-gate (Pipeline 2.0), step s12 of 13. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-skip-gate--s12 (already cut from main) · branch claude/ci-skip-gate--s12.\n\n## Your step\nTests and report. Add framework/spec/check-ci-skip-flow.mjs (new): an end-to-end run with fakes and AXF_DATA_DIR=off covering docs-only skip, last-step-only failure (the PR 945 shape), 'ask' waiting for a decision, hold after a skip blocking the dispatcher and the lander, main red -> one Fable fix-forward launch, main green -> patched -> every open build re-pulls -> clear; it skips cleanly with a named reason for any module not present in this worktree. Register check-ci-skip.mjs, check-main-hold.mjs, check-main-hold-cli.mjs, check-main-repull.mjs and this flow check in the CI workflow (.github/workflows/android.yml, the step that runs the spec checks). Run check-json-data-writes.mjs, check-gate-rules.mjs and builds-store.mjs verify and record the results. Write _claude/builds/reports/ci-skip-gate.md: what was built per step, the contracts (ci-skip@1, main-hold@1), settings and defaults, tests with results, known gaps (Kotlin twin deferred, rules decided case by case). Commit.\n\nFiles: framework/spec/check-ci-skip-flow.mjs, .github/workflows/android.yml, _claude/builds/reports/ci-skip-gate.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "mossesx-max-"
+ ],
+ "runs": [
+  {
+   "session": "axf-ci-skip-gate--s12--sully",
+   "account": "mossesx-max-",
+   "model": "Fable",
+   "startedAt": "2026-11-28T19:40:07.790Z",
+   "endedAt": "2026-11-28T20:01:03.098Z",
+   "exit": 0,
+   "costUsd": 4.7277
+  },
+  {
+   "session": "axf-ci-skip-gate--s12--joey",
+   "account": "mossesx-max-",
+   "model": "Fable",
+   "startedAt": "2026-11-28T20:08:01.325Z",
+   "endedAt": "2026-11-28T23:28:53.342Z",
+   "exit": 0,
+   "costUsd": 0.5429
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Design the ci-skip@1 contract as a pure engine in framework/core/ci-skip.mjs (no I/O). Export `CI_SKIP_RULES` (open registry, starting with `docs-only`: every changed file is docs, i.e. *.md, _claude/**, docs folders, with no code, schema, asset or workflow; and `last-step-only-failure`: the build's only CI failures come from files changed by its last step and every earlier step's checks passed, as on PR 945), `evaluateCiSkip({build, changedFiles, stepFiles, ciRuns, rules, settings}) -> {verdict:'skip'|'ask'|'no', rule, reasons[]}` and `normSkipRecord(rec)` for a skip record {id, build, pr, rule, verdict, decidedBy, at, headSha, mainSha, reasons}. Each rule carries `decide: 'ask'|'auto'`, default 'ask' (skips are decided case by case for now); rules can be added later without changing the contract. Write framework/spec/CI-SKIP.md, the golden fixture framework/spec/fixtures/ci-skip.json and framework/spec/check-ci-skip.mjs (with --write to regenerate). Record the Kotlin twin as a deferred gap in the spec only; do not edit PORTING.md. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:36:19.772Z",
+   "doneAt": "2026-11-29T00:40:37.454Z",
+   "actualMin": 64,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Design the main-hold@1 contract as a pure state engine in framework/core/main-hold.mjs (no I/O). State {state:'clear'|'watching'|'red'|'fixing'|'patched', since, skip:{build, pr, mergeSha}, fix:{session, startedAt, attempts}, patchedSha, repull:{requiredSince, done:[buildIds]}}. Export `afterSkip(state, skip)` (a CI skip merged: hold starts, nothing new builds or lands until main is green), `onMainCi(state, {sha, conclusion})` (green -> clear, or patched when it was red; red -> red and a Fable fix-forward is wanted), `wantsFixForward(state)`, `onFixStarted(state, session)`, `blocksBuilding(state)` and `blocksLanding(state)` (true until main is green; the fix-forward build itself is exempt through `isFixForward(build)`), and `needsRepull(state, build)` / `markRepulled(state, buildId)` (once main is patched, every open build and branch merges main before it continues or lands). Write framework/spec/MAIN-HOLD.md, the fixture framework/spec/fixtures/main-hold.json and framework/spec/check-main-hold.mjs (with --write). Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:36:19.772Z",
+   "doneAt": "2026-11-29T00:40:37.454Z",
+   "actualMin": 64,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Add the Postgres tables for this build to axf-data (no-json-data@1): in services/axf-data/tables.py add a RecordTable `ci_skips` (one row per skip decision, keyed by id) and a DocTable `main_hold` (the single main-hold@1 state document), both under a new registry namespace `ci-skip`. Register the namespace and its paths (`ci-skip/skips`, `ci-skip/main-hold`) in framework/schemas/data-store-paths.json and add the two lines to framework/spec/DATA-INVENTORY.md. Add or extend the axf-data table test in services/axf-data for the two tables. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-11-28T23:36:19.772Z",
+   "doneAt": "2026-11-29T00:40:37.454Z",
+   "actualMin": 64,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Add the ci-skip rules to the gate's rule set (gate-rules@1). In framework/core/gate-rules.mjs (find the real file from framework/spec/check-gate-rules.mjs) add a `ciSkip` section to the default rule set: `enabled`, per-rule entries `docs-only` and `last-step-only-failure` each with `decide: 'ask'|'auto'` (default 'ask'), `holdMainUntilGreen: true`, `fixForwardModel: 'Fable'` and `repullAfterPatch: true`, with a migration that adds the defaults to an existing stored rule set and loses nothing. Regenerate the fixture with `node framework/spec/check-gate-rules.mjs --write` and update the gate rules spec doc. Do not touch framework/core/ci-skip.mjs or main-hold.mjs, which other steps create. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:36:19.772Z",
+   "doneAt": "2026-11-29T00:40:37.454Z",
+   "actualMin": 64,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Write the main-hold driver CLI, framework/cli/main-hold.mjs (new file, header comment describing it). It imports the pure engine `framework/core/main-hold.mjs` (built by a parallel step: exports afterSkip, onMainCi, wantsFixForward, onFixStarted, blocksBuilding, blocksLanding, needsRepull, markRepulled, isFixForward) and reads and writes state only through framework/core/data-files.mjs at namespace path `ci-skip/main-hold`. Commands: `status` (JSON and plain), `skip <build> --pr <n> --sha <sha>` (start the hold after a skipped landing), `tick` (read main's latest CI conclusion from GitHub with a token from framework/cli/github-token.mjs, apply onMainCi, and when main is red after a skip launch ONE fix-forward session on Fable through deploy/claude-headless.sh with a brief that names the red run, the skipped PR and 'fix forward, do not revert', taking an agent slot, 3 attempts at most), `blocks building|landing [--build <id>]` (exit 0 = free, 4 = held, reason printed), `repull-needed <build>` and `repulled <build>`. Also export these as functions for the lander and dispatcher to import. Add framework/spec/check-main-hold-cli.mjs running it with a fake GitHub reader and AXF_DATA_DIR=off. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:36:19.772Z",
+   "doneAt": "2026-11-29T00:40:37.454Z",
+   "actualMin": 64,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Wire the skip gate into the lander. Add deploy/lander/ci-skip.mjs (new) that gathers the inputs for a landing (changed files per step from the builds store and git, CI run results for the PR), calls `evaluateCiSkip` from framework/core/ci-skip.mjs (parallel step; signature `evaluateCiSkip({build, changedFiles, stepFiles, ciRuns, rules, settings}) -> {verdict:'skip'|'ask'|'no', rule, reasons}`) with the gate rule set's `ciSkip` section (read defensively, default: both rules on, decide 'ask'), and writes a skip record through framework/core/data-files.mjs to `ci-skip/skips`. In deploy/lander/run.mjs: (1) at the top of every run call `tick` from framework/cli/main-hold.mjs (parallel step) and land nothing while `blocks landing` holds, except the fix-forward build; (2) when a landing's CI is red or still pending and the verdict is 'skip', or 'ask' with a recorded decision of approved for that head sha, merge with the head pinned without waiting for CI, then call main-hold `skip <build> --pr --sha`; 'ask' with no decision keeps the build waiting with state `ci-skip-ask`; (3) when `repull-needed <build>` is true, merge main into the landing branch before anything else and mark `repulled`. Extend the lander's existing tests in deploy/lander for the three paths. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:11:14.150Z",
+   "doneAt": "2026-11-28T23:14:32.234Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "Hold the dispatcher while main is not green. In apps/console-web/plugins/build-orchestrator/pipeline.mjs `tick`: before starting the next Queue build, import the blocksBuilding check from framework/cli/main-hold.mjs (parallel step; `blocks building --build <id>` exits 0 = free, 4 = held, and exempts the fix-forward build) and start nothing while it holds; write one build note and one line in the tick output ('held: main is red after a CI skip'), and raise no 'nothing running while the Queue has work' alert during a hold. Load the module defensively so a missing file means not held. Add the case to the plugin's pipeline test. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-11-28T23:16:13.560Z",
+   "doneAt": "2026-11-28T23:19:23.695Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "Re-pull main before a build continues. Add framework/cli/main-repull.mjs (new, with header comment): `check <build>` asks framework/cli/main-hold.mjs `repull-needed <build>` (parallel step; treat a missing module as not needed); `apply <build> [--worktree <dir>]` fetches origin, merges origin/main into the build's branch in its worktree, then calls `repulled <build>`; on a merge conflict it stops, writes a build note and exits 5 so the session's brief starts with 'resolve the merge of main first'. In deploy/claude-headless.sh call `main-repull.mjs apply` before a session is started or resumed on an existing build branch. Add framework/spec/check-main-repull.mjs with a temp git repo covering clean merge, conflict and not needed. Commit.",
+   "model": "Fable",
+   "estimate": "14 min",
+   "estimateMin": 14,
+   "startedAt": "2026-11-28T19:30:23.419Z",
+   "doneAt": "2026-11-28T23:11:14.150Z",
+   "actualMin": 221,
+   "done": true
+  },
+  {
+   "id": "s9",
+   "text": "Server side of the skip gate in the gate plugin (apps/console-web/plugins/gate/server/, new file ci_skip.py plus its registration in the plugin's router file): routes under /api/plugins/gate/ci-skip: GET `skips` (records from `ci-skip/skips` through server/data_store.py), GET `hold` (the main-hold state at `ci-skip/main-hold`), POST `decide` {id, decision: approve|deny} marked personOnly (Brett's own signed-in click only; refuse console-token, session and agent callers) and GET `rules` (the ciSkip section of the gate rule set). Register a health@1 check through plugin_services 'axf.health@1': 'Main is red after a CI skip' (what broke, since when, Fix = open the fix-forward session) and a waiting item for a skip that needs his decision. Declare both notifications in the plugin's notify.json (notify-types@1). Add tests in the plugin's test file. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T19:40:07.790Z",
+   "doneAt": "2026-11-28T19:30:23.419Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s10",
+   "text": "Console UI for the skip gate in the gate plugin's web folder only (apps/console-web/plugins/gate/web/ or src/, not its server folder): a 'CI skip' panel in Builds → VPS Configuration with (a) the main-hold status line (clear / watching / red / fixing / patched, with the skipped PR and the fix session), (b) the list of skip records in a DataGrid (build, PR, rule, verdict, who decided, when), with Approve / Deny on rows waiting for a decision, calling POST /api/plugins/gate/ci-skip/decide (built by a parallel step; also GET skips, hold, rules under the same prefix), and (c) the rule switches (docs-only, last-step-only-failure: on/off, ask/auto). Framework controls and tokens only, console-control targets on every control (data-axf-target), help stub text. Follow the session brief's UI Review rule: 3 options as assets with desktop and phone shots. Run check-theme, check-controls and check-console-control. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:14:32.234Z",
+   "doneAt": "2026-11-28T23:16:13.560Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s12",
+   "text": "Tests and report. Add framework/spec/check-ci-skip-flow.mjs (new): an end-to-end run with fakes and AXF_DATA_DIR=off covering docs-only skip, last-step-only failure (the PR 945 shape), 'ask' waiting for a decision, hold after a skip blocking the dispatcher and the lander, main red -> one Fable fix-forward launch, main green -> patched -> every open build re-pulls -> clear; it skips cleanly with a named reason for any module not present in this worktree. Register check-ci-skip.mjs, check-main-hold.mjs, check-main-hold-cli.mjs, check-main-repull.mjs and this flow check in the CI workflow (.github/workflows/android.yml, the step that runs the spec checks). Run check-json-data-writes.mjs, check-gate-rules.mjs and builds-store.mjs verify and record the results. Write _claude/builds/reports/ci-skip-gate.md: what was built per step, the contracts (ci-skip@1, main-hold@1), settings and defaults, tests with results, known gaps (Kotlin twin deferred, rules decided case by case). Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s13",
+   "text": "Brett's rule (Nov 28 voice): CI never runs right after a build finishes. The lander's order is: build done -> wait its turn to land -> pull latest main into the branch right before merging -> run CI once -> merge. Remove any CI trigger that fires when a build or step finishes; CI runs only in the lander's pre-merge pass. Tests, report.",
+   "model": "Fable",
+   "estimate": "30 min",
+   "estimateMin": 30,
+   "startedAt": "2026-11-28T23:28:14.383Z",
+   "doneAt": "2026-11-28T23:36:19.772Z",
+   "actualMin": 8,
+   "done": true
+  }
+ ],
+ "branch": "claude/ci-skip-gate--s12",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 957,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/957"
+ },
+ "landedCommit": "",
+ "commits": [
+  "208d1c7d179672ceeead457417d0332e5abd72d2",
+  "f69c53b63e7a41c8b72cfc348f39caf5472a6d6c",
+  "dd9854b618458f8dda5df31b28d55c014a8cf967",
+  "c0bd4084463a6f37ee1712a2ff75ac90058fc589",
+  "7ce8816bf06320848d291ad151e4ae94f03f0878",
+  "3be50c9d63767267c407a286cc3924855e69880b",
+  "6df6c42494cf46c1cbef6bbde1d743b2c4a13414",
+  "b7300d5ac195efbabb624c461fd093e4b5f658fc",
+  "ff108e650c2f32b62cb86cc7463645ce16602251",
+  "ef545e18b5811bda2c1f4a94ed050fb6f6addeec",
+  "94bc3c714f36e3701e62863d07823b62c84e6383",
+  "133e9a602f467f9fc3e18776d4eb6f9f2ebb1756",
+  "be1057dba292ef6f30721222d1d5444cb4216913",
+  "2bdd363ab8e784fc5fb4a01446cdb5971d6d7a25",
+  "eb3b1557756daf94bc863748292aaddf37b010a2",
+  "645544a792fac35a60448e294a985193756dcff5",
+  "a6a36fb309f572c8e90cdc40830442ae5ce29421"
+ ],
+ "mergedAt": "2026-11-29T01:14:03Z",
+ "landedAt": "2026-11-29T01:14:03Z",
+ "files": [
+  ".gitattributes",
+  ".github/workflows/android.yml",
+  ".gitignore",
+  "_claude/THREADS.md",
+  "_claude/builds/README.md",
+  "_claude/builds/orchestrator.json",
+  "_claude/builds/origins.json",
+  "_claude/builds/reports/ci-skip-gate.md",
+  "_claude/builds/reports/emergency-rip-out-the-7-mb-status-.md",
+  "_claude/builds/store.json",
+  "apps/console-web/plugins/agent-swarm/swarm.mjs",
+  "apps/console-web/plugins/build-orchestrator/build-rows.mjs",
+  "apps/console-web/plugins/build-orchestrator/hooks.mjs",
+  "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+  "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+  "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+  "apps/console-web/plugins/build-orchestrator/server/paging.py",
+  "apps/console-web/plugins/build-orchestrator/server/test_paging.py",
+  "apps/console-web/plugins/build-orchestrator/web/Settings.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/SlotsStrip.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/StepDeps.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/fill.ts",
+  "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/paging.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/ui.tsx",
+  "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+  "apps/console-web/plugins/build-profiles/help.json",
+  "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+  "apps/console-web/plugins/build-profiles/web/index.tsx",
+  "apps/console-web/plugins/build-profiles/web/menu.ts",
+  "apps/console-web/plugins/feature-matrix/matrix.mjs",
+  "apps/console-web/plugins/feature-matrix/test-fixtures/tracker-builds.json",
+  "apps/console-web/plugins/feature-matrix/test.mjs",
+  "apps/console-web/server/data_store.py",
+  "apps/console-web/server/main.py",
+  "apps/console-web/server/mcp_server.py",
+  "apps/console-web/server/test_data_store.py",
+  "apps/console-web/server/tests/test_host_services.py",
+  "apps/console-web/server/tests/test_pipeline_status_summary.py",
+  "deploy/host-services/test-hostd.mjs",
+  "deploy/lander/git.mjs",
+  "deploy/lander/land-rules.mjs",
+  "deploy/lander/test/lander-core.test.mjs",
+  "framework/cli/builds-live.mjs",
+  "framework/cli/builds-store.mjs",
+  "framework/cli/land-resolve.py",
+  "framework/cli/profiles.mjs",
+  "framework/cli/worktree-setup.mjs",
+  "framework/core/data-files.mjs",
+  "framework/core/tracking-paths.mjs",
+  "framework/schemas/data-store-paths.json",
+  "framework/schemas/settings-sources.json",
+  "framework/spec/DATA-INVENTORY.md",
+  "framework/spec/check-builds-live.mjs",
+  "framework/spec/check-builds-store.mjs",
+  "framework/spec/check-ci-skip-flow.mjs",
+  "framework/spec/check-no-pipeline-status-file.mjs",
+  "framework/spec/check-pipeline-status-rows.mjs",
+  "framework/spec/check-store-encoding.mjs",
+  "framework/spec/pipeline-status-file.baseline.json"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-orchestrator",
+   "files": [
+    "apps/console-web/plugins/build-orchestrator/build-rows.mjs",
+    "apps/console-web/plugins/build-orchestrator/hooks.mjs",
+    "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+    "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+    "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+    "apps/console-web/plugins/build-orchestrator/server/paging.py",
+    "apps/console-web/plugins/build-orchestrator/server/test_paging.py",
+    "apps/console-web/plugins/build-orchestrator/web/Settings.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/SlotsStrip.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/StepDeps.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/fill.ts",
+    "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/paging.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/ui.tsx"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "spec",
+   "files": [
+    "framework/spec/DATA-INVENTORY.md",
+    "framework/spec/check-builds-live.mjs",
+    "framework/spec/check-builds-store.mjs",
+    "framework/spec/check-ci-skip-flow.mjs",
+    "framework/spec/check-no-pipeline-status-file.mjs",
+    "framework/spec/check-pipeline-status-rows.mjs",
+    "framework/spec/check-store-encoding.mjs",
+    "framework/spec/pipeline-status-file.baseline.json"
+   ]
+  },
+  {
+   "kind": "app",
+   "id": "console-web",
+   "files": [
+    "apps/console-web/server/data_store.py",
+    "apps/console-web/server/main.py",
+    "apps/console-web/server/mcp_server.py",
+    "apps/console-web/server/test_data_store.py",
+    "apps/console-web/server/tests/test_host_services.py",
+    "apps/console-web/server/tests/test_pipeline_status_summary.py"
+   ]
+  },
+  {
+   "kind": "builds",
+   "id": "builds",
+   "files": [
+    "_claude/builds/README.md",
+    "_claude/builds/orchestrator.json",
+    "_claude/builds/origins.json",
+    "_claude/builds/reports/ci-skip-gate.md",
+    "_claude/builds/reports/emergency-rip-out-the-7-mb-status-.md",
+    "_claude/builds/store.json"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "build-profiles",
+   "files": [
+    "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+    "apps/console-web/plugins/build-profiles/help.json",
+    "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+    "apps/console-web/plugins/build-profiles/web/index.tsx",
+    "apps/console-web/plugins/build-profiles/web/menu.ts"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "cli",
+   "files": [
+    "framework/cli/builds-live.mjs",
+    "framework/cli/builds-store.mjs",
+    "framework/cli/land-resolve.py",
+    "framework/cli/profiles.mjs",
+    "framework/cli/worktree-setup.mjs"
+   ]
+  },
+  {
+   "kind": "deploy",
+   "id": "deploy",
+   "files": [
+    "deploy/host-services/test-hostd.mjs",
+    "deploy/lander/git.mjs",
+    "deploy/lander/land-rules.mjs",
+    "deploy/lander/test/lander-core.test.mjs"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "feature-matrix",
+   "files": [
+    "apps/console-web/plugins/feature-matrix/matrix.mjs",
+    "apps/console-web/plugins/feature-matrix/test-fixtures/tracker-builds.json",
+    "apps/console-web/plugins/feature-matrix/test.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "core",
+   "files": [
+    "framework/core/data-files.mjs",
+    "framework/core/tracking-paths.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "schemas",
+   "files": [
+    "framework/schemas/data-store-paths.json",
+    "framework/schemas/settings-sources.json"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "agent-swarm",
+   "files": [
+    "apps/console-web/plugins/agent-swarm/swarm.mjs"
+   ]
+  },
+  {
+   "kind": "docs",
+   "id": "docs",
+   "files": [
+    "_claude/THREADS.md"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".gitattributes",
+   "files": [
+    ".gitattributes"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".github",
+   "files": [
+    ".github/workflows/android.yml"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".gitignore",
+   "files": [
+    ".gitignore"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "name": "Docs-only skip: with docs-only set to auto in the rule set, a docs build lands while CI is still running; the record is skip by rule; the hold is watching.",
+   "command": "",
+   "result": "skip",
+   "detail": ""
+  },
+  {
+   "name": "The hold blocks: the lander touches no build, the dispatcher starts none; a stale green run changes nothing; green on the skip merge → clear, no re-pull, both go on.",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "The PR 945 shape: CI red, failure traced to the last step's file → ask. The build waits in ci-skip-ask; nothing is merged, re-run, judged or asked twice; an approval for another head does not count; Brett's approval for this head lands it pinned to that head, and the hold starts again.",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "Main red: one fix-forward launch on claude-fable-5-2 at urgent priority, its brief naming the red run, the skipped build and \"fix forward, do not revert\". Five more ticks: still one launch. Only the fix-forward build gets through blocks building and blocks landing; the lander lands it while every ot",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "Main green on the fix → patched. The lander's waiting build gets main merged and lands with the patched commit in its head; a session's worktree is merged by main-repull apply and recorded; a queued build with no branch owes nothing; when none owes the merge → clear. One fix-forward launch in the wh",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  }
+ ],
+ "uiReview": [
+  {
+   "id": "r-20261128-dd7d14d9",
+   "name": "VPS Configuration: CI skip tab",
+   "status": "waiting",
+   "group": "g-20261128-10739d1c",
+   "url": "/review/r-20261128-dd7d14d9"
+  }
+ ],
+ "cost": {
+  "usd": 5.2706,
+  "estimated": false,
+  "tokens": {
+   "input": 72,
+   "output": 1739,
+   "cacheRead": 2703130,
+   "cacheWrite": 168893
+  }
+ },
+ "report": "_claude/builds/reports/ci-skip-gate.md",
+ "open": [
+  "Nothing closes the re-pull by itself. `settle` (patched → clear) exists in the engine and the driver, but no command and no caller: not the driver's `tick`, the lander, the dispatcher or the watchdog. After a patch the hold stays `patched`: nothing is blocked and every build merges main once, but the record never returns to `clear` and the Systems check keeps saying a re-pull is owed. The flow check calls the driver's `settle` directly. Wanted: a `settle` command fed with the open builds from th",
+  "A build that already has the active place keeps taking steps during a hold. The dispatcher asks the hold only before a build starts; the engine's `blocksBuilding` reads \"no new build and no next step\". Brett's words are \"nothing new builds\", so this follows them, but the two files disagree and one should be made to say what the other does.",
+  "Three settings are stored and shown but not read. `holdMainUntilGreen`, `fixForwardModel` and `repullAfterPatch` are validated, saved and drawn on the CI skip tab; the driver holds always, launches Fable always and the re-pull is always on. Changing them changes nothing yet.",
+  "Kotlin twin deferred. No Kotlin port of `ci-skip@1` or `main-hold@1` (Android port on hold, Brett, Oct 21 2026). `framework/spec/PORTING.md` says so inside the gate-rules row only; the two engines have no row of their own yet.",
+  "Rules are decided case by case. Both starting rules default to `ask`: every skip needs Brett's click until a rule is set to `auto`. There are two rules; a new one is one more row in `CI_SKIP_RULES` plus its id under `ciSkip.rules`.",
+  "Failures are traced by file path in the job log. CI runs once per PR, so the lander reads the one run per step from the changed-file paths the failing log names. A failure whose log names no changed path cannot be tied to a step and never qualifies for `last-step-only-failure`.",
+  "The fix-forward was not run for real. Every test uses a launcher that starts nothing. The first real red main after a skip is the first real launch through `deploy/claude-headless.sh`.",
+  "Step s13 (no CI trigger when a build or step finishes) is not covered by this report or by the flow check."
+ ]
+}

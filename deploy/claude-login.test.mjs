@@ -17,6 +17,8 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+process.env.AXF_LOGIN_NOTIFY ??= 'off'; process.env.AXF_LOGIN_VERIFY ??= 'off'; // login events (claude-login-notify.mjs) never reach the real phone or Anthropic
+process.env.AXF_CREW_SAY ??= 'off'; // group-chat posts (crew-say.mjs) stay out of the real Breakroom
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -80,25 +82,42 @@ const w = join(tmp, 'w1'); mkdirSync(w);
 const s = L.snapshot({ dir: w, session: 'axf-test/one', env });
 ok(s.dir === join(w, '.axf-claude', 'axf-test-one'), 'lives in <build>/.axf-claude/<session> (session name made safe)');
 ok(mode(join(w, '.axf-claude')) === 0o700 && mode(s.dir) === 0o700, 'both folders 0700');
-ok(mode(join(s.dir, '.credentials.json')) === 0o600 && !lstatSync(join(s.dir, '.credentials.json')).isSymbolicLink(), 'credentials: a real 0600 file');
-ok(read(join(s.dir, '.credentials.json')) === credsOf(SECRET_A), 'credentials: the active account\'s login');
-ok(lstatSync(join(s.dir, 'settings.json')).isSymbolicLink() && lstatSync(join(s.dir, 'projects')).isSymbolicLink(), 'settings + transcripts stay shared (symlinks)');
-const g = JSON.parse(read(join(s.dir, '.claude.json')));
+ok(s.shared && s.config === join(A, '.shared', 'account-a') && mode(s.config) === 0o700 && mode(join(A, '.shared')) === 0o700, 'a saved subscription runs in its account\'s one shared config dir (0700)');
+ok(!existsSync(join(s.dir, '.credentials.json')), 'no private credentials copy in the build folder');
+ok(mode(join(s.config, '.credentials.json')) === 0o600 && !lstatSync(join(s.config, '.credentials.json')).isSymbolicLink(), 'credentials: a real 0600 file');
+ok(JSON.stringify(JSON.parse(read(join(s.config, '.credentials.json')))) === credsOf(SECRET_A), 'credentials: the active account\'s login');
+ok(lstatSync(join(s.config, 'settings.json')).isSymbolicLink() && lstatSync(join(s.config, 'projects')).isSymbolicLink(), 'settings + transcripts stay shared (symlinks)');
+ok(!L.accounts(env).some((a) => a.name.startsWith('.')), 'the shared folder is never taken for an account');
+const g = JSON.parse(read(join(s.config, '.claude.json')));
 ok(!g.oauthAccount && g.mcpServers?.x, 'global config copied, minus the cached (stale) account');
-ok(read(join(s.dir, 'token.env')).trim() === 'unset CLAUDE_CODE_OAUTH_TOKEN' && mode(join(s.dir, 'token.env')) === 0o600, 'no saved token = token.env unsets the inherited one');
+ok(read(join(s.dir, 'token.env')).trim() === 'unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY' && mode(join(s.dir, 'token.env')) === 0o600, 'no saved token = token.env unsets the inherited one');
 const ce = L.childEnv(s, { PATH: '/bin', CLAUDE_CODE_OAUTH_TOKEN: INHERITED });
-ok(ce.CLAUDE_CONFIG_DIR === s.dir && !('CLAUDE_CODE_OAUTH_TOKEN' in ce) && ce.PATH === '/bin', 'childEnv: config dir set, inherited token dropped');
+ok(ce.CLAUDE_CONFIG_DIR === s.config && !('CLAUDE_CODE_OAUTH_TOKEN' in ce) && ce.PATH === '/bin', 'childEnv: config dir set, inherited token dropped');
 const sb = L.snapshot({ dir: w, session: 'two', account: 'account-b', env });
 ok(sb.token && L.childEnv(sb, { CLAUDE_CODE_OAUTH_TOKEN: INHERITED }).CLAUDE_CODE_OAUTH_TOKEN === TOKEN_B, 'account with a saved token: that token, never the inherited one');
-ok(/^export CLAUDE_CODE_OAUTH_TOKEN='/.test(read(join(sb.dir, 'token.env'))), 'token.env exports it (0600 file, never printed)');
+ok(/^unset ANTHROPIC_API_KEY\nexport CLAUDE_CODE_OAUTH_TOKEN='/.test(read(join(sb.dir, 'token.env'))), 'token.env exports it and drops any inherited API key (0600 file, never printed)');
+// API-key accounts (workers-api-routing, Nov 8 2026): only the key is exported, billed per token
+mkdirSync(join(A, 'hulu-api'), { recursive: true }); writeFileSync(join(A, 'hulu-api', 'apikey'), 'fake-api-key-hulu\n');
+ok(L.accounts(env).find((a) => a.name === 'hulu-api')?.kind === 'api', 'an apikey file makes an API-key account');
+const sk = L.snapshot({ dir: w, session: 'api-one', account: 'hulu-api', env });
+ok(sk.kind === 'api' && !existsSync(join(sk.dir, '.credentials.json')), 'no subscription login in its copy');
+ok(read(join(sk.dir, 'token.env')) === "unset CLAUDE_CODE_OAUTH_TOKEN\nexport ANTHROPIC_API_KEY='fake-api-key-hulu'\n" && mode(join(sk.dir, 'token.env')) === 0o600, 'token.env exports only the key (0600)');
+const ke = L.childEnv(sk, { CLAUDE_CODE_OAUTH_TOKEN: INHERITED });
+ok(ke.ANTHROPIC_API_KEY === 'fake-api-key-hulu' && !('CLAUDE_CODE_OAUTH_TOKEN' in ke), 'childEnv: the key, never an inherited subscription token');
+ok(!JSON.stringify(L.who({ dir: w, session: 'api-one' })).includes('fake-'), 'its record holds no key');
+const kcli = spawnSync(process.execPath, [join(HERE, 'claude-login.mjs'), 'snapshot', '--dir', w, '--session', 'api-two', '--account', 'hulu-api', '--sh'], { env, encoding: 'utf8' });
+ok(/ login_kind=api login_config='[^']+'$/.test(kcli.stdout.trim()) && !/fake-/.test(kcli.stdout + kcli.stderr), 'CLI --sh says api and never prints the key');
+L.release({ dir: w, session: 'api-one' }); L.release({ dir: w, session: 'api-two' });
+rmSync(join(A, 'hulu-api'), { recursive: true, force: true });
 ok(L.who({ dir: w, session: 'two' })?.account === 'account-b' && L.describe(L.who({ dir: w, session: 'two' })) === 'account-b (b@example.com)', 'who: account + email, nothing else');
 ok(!JSON.stringify(L.who({ dir: w, session: 'two' })).includes('fake-'), 'the record holds no credential');
 const cli = spawnSync(process.execPath, [join(HERE, 'claude-login.mjs'), 'snapshot', '--dir', w, '--session', 'three', '--account', 'account-b', '--sh'], { env, encoding: 'utf8' });
-ok(/^login_dir='.*' login_account='account-b' login_email='b@example.com' login_source=saved login_token=1$/.test(cli.stdout.trim()), `CLI --sh: one line of names: ${cli.stdout.trim()}`);
+ok(/^login_dir='.*' login_account='account-b' login_email='b@example.com' login_source=saved login_token=1 login_kind=subscription login_config='.*\/\.shared\/account-b'$/.test(cli.stdout.trim()), `CLI --sh: one line of names: ${cli.stdout.trim()}`);
 ok(!/fake-/.test(cli.stdout + cli.stderr), 'CLI never prints a credential');
 mkdirSync(join(w, '.axf-claude', 'foreign'));
 ok(!L.release({ dir: w, session: 'foreign' }).released && existsSync(join(w, '.axf-claude', 'foreign')), 'release leaves a folder it didn\'t make alone');
-ok(L.release({ dir: w, session: 'axf-test/one' }).released && !existsSync(s.dir), 'release deletes the copy');
+ok(L.release({ dir: w, session: 'axf-test/one' }).released && !existsSync(s.dir), 'release deletes the build\'s folder');
+ok(existsSync(join(s.config, '.credentials.json')), '…and keeps the account\'s shared login for the other builds');
 ok(existsSync(join(SH, 'settings.json')) && existsSync(join(SH, 'projects')), '…without following its symlinks into the shared config');
 const gi = spawnSync('git', ['check-ignore', '-q', '.axf-claude/x/.credentials.json'], { cwd: ROOT });
 ok(gi.status === 0, '.axf-claude/ is git-ignored');
@@ -124,7 +143,7 @@ echo '{"type":"result","result":"done"}'
   chmodSync(join(bin, 'claude'), 0o755);
   const sock = mkdtempSync(join(tmpdir(), 'axf-login-tmux-'));
   const runEnv = { ...env, PATH: `${bin}:${process.env.PATH}`, TMUX_TMPDIR: sock, AXF_SLOTS: 'off', AXF_AGENT_BOOK: 'off', AXF_WATCH_LIVE: 'off', AXF_LOOK_GATE: 'off',
-    AXF_ORIGIN: 'off', AXF_LOGIN_NOTE: 'off', AXF_ACCOUNT_SWITCHES: '0', AXF_HEADLESS_DIR: join(tmp, 'headless'), CLAUDE_CODE_OAUTH_TOKEN: INHERITED };
+    AXF_ORIGIN: 'off', AXF_LOGIN_NOTE: 'off', AXF_ACCOUNT_SWITCHES: '0', AXF_WORKERS: 'off', /* own login of the active account, not worker routing */ AXF_HEADLESS_DIR: join(tmp, 'headless'), CLAUDE_CODE_OAUTH_TOKEN: INHERITED };
   // HOME is a temp folder too: the launcher puts ~/.local/bin first on PATH, where the real claude lives
   runEnv.HOME = join(tmp, 'home'); mkdirSync(runEnv.HOME);
   for (const k of ['TMUX', 'CLAUDE_CONFIG_DIR', 'AXF_AGENT', 'AXF_AGENT_NAME', 'AXF_AGENT_BOOKED', 'AXF_SESSION', 'AXHUB_TOKEN']) delete runEnv[k];
@@ -138,22 +157,22 @@ echo '{"type":"result","result":"done"}'
   ok(/^started axf-logintest-/m.test(r1.stdout), `build starts: ${r1.stdout.trim()}${r1.stderr.trim()}`);
   ok(await until(() => existsSync(join(d1, 'fake', 'started'))), 'fake claude runs');
   const cfg = read(join(d1, 'fake', 'config_dir'));
-  ok(cfg.startsWith(join(d1, '.axf-claude') + '/'), 'claude runs with CLAUDE_CONFIG_DIR = the build\'s own copy');
+  ok(cfg === join(A, '.shared', 'account-a'), 'claude runs with CLAUDE_CONFIG_DIR = the account\'s shared login');
   ok(read(join(d1, 'fake', 'creds1')).trim() === sha(credsOf(SECRET_A)), 'on the active account\'s login');
   ok(read(join(d1, 'fake', 'token_sha')).trim() === sha(''), 'the inherited CLAUDE_CODE_OAUTH_TOKEN never reaches it');
   // Brett logs the VPS out, then switches the shared login to another account, while the build runs
   rmSync(join(SH, '.credentials.json'));
   writeFileSync(join(A, '.active'), 'account-b\n');
   writeFileSync(join(SH, '.credentials.json'), credsOf(SECRET_B));
-  ok(read(join(cfg, '.credentials.json')) === credsOf(SECRET_A), 'logout + switch on the shared login: the build\'s copy is untouched');
+  ok(read(join(cfg, '.credentials.json')) === credsOf(SECRET_A), 'logout + switch on the live login: the build\'s login is untouched');
   writeFileSync(join(d1, 'go'), '');
   ok(await until(() => existsSync(join(d1, 'fake', 'creds2'))), 'the build carries on');
-  ok(read(join(d1, 'fake', 'creds2')).trim() === sha(credsOf('fake-refreshed-by-build')), 'its token refresh landed in its own copy');
+  ok(read(join(d1, 'fake', 'creds2')).trim() === sha(credsOf('fake-refreshed-by-build')), 'its token refresh landed in the account\'s shared file');
   ok(await until(() => read(join(A, 'account-a', '.credentials.json')) === credsOf('fake-refreshed-by-build')), 'and is saved back to the login it came from (a spent token never stays saved)');
   ok(read(join(SH, '.credentials.json')) === credsOf(SECRET_B) && read(join(A, 'account-b', '.credentials.json')) === credsOf(SECRET_B), 'and to no other account (the shared login moved to account-b: untouched)');
-  ok(await until(() => !existsSync(cfg)), 'the copy is deleted when the session ends');
+  ok(await until(() => !existsSync(join(d1, '.axf-claude'))), 'the build\'s folder is deleted when the session ends');
   const log1 = read(join(d1, 'run.log'));
-  ok(/^# login account-a \(a@example\.com\) · own copy \(live\)$/m.test(log1), 'the log says which account it ran on');
+  ok(/^# login account-a \(a@example\.com\) · shared account login \(live\)$/m.test(log1), 'the log says which account it ran on');
   const ev = read(join(tmp, 'headless', 'events.jsonl')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
   ok(ev.some((e) => e.event === 'session-login' && e.account === 'account-a' && e.email === 'a@example.com'), 'session-login event names the account');
   ok(!/fake-secret|fake-token|fake-inherited/.test(log1 + read(join(d1, 'run.jsonl')) + r1.stdout + r1.stderr + JSON.stringify(ev)), 'no credential printed anywhere');
@@ -173,7 +192,7 @@ echo '{"type":"result","result":"done"}'
   ok(bad.status === 2 && /--account is a saved account name/.test(bad.stderr), 'a bad --account is refused before anything starts');
   ok(await until(() => !existsSync(join(d2, '.axf-claude')) && !existsSync(join(d3, '.axf-claude'))), 'their copies are gone too');
   spawnSync('tmux', ['kill-server'], { env: runEnv });
-  rmSync(sock, { recursive: true, force: true });
+  rmSync(sock, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 } else console.log('(tmux missing: skipped the claude-headless.sh end-to-end checks)');
 
 // ── the agent swarm runner gets its own copy too ─────────────────────────────────────────────────────────────────
@@ -189,12 +208,14 @@ const wd = join(tmp, 'swarm-wt'); mkdirSync(wd);
 process.env.CLAUDE_CODE_OAUTH_TOKEN = INHERITED;
 const { spawn } = await import('node:child_process');
 await runner.runJob({ id: 'j1', buildId: 'b', stepId: 's1', model: 'opus', estimate: '5m', budget: { tokens: 1e6, maxTurns: 1 } }, { id: 'paulie', tools: ['Read'] }, { prompt: 'hi', system: 'test' }, { cwd: wd, bin: join(sbin, 'claude'), spawn, ownLogin: true, timeoutMin: 1 });
-ok(read(join(wd, 'cfg')).startsWith(join(wd, '.axf-claude') + '/') && read(join(wd, 'had')).trim() === 'yes', 'a swarm job runs on its own login copy');
+ok(read(join(wd, 'cfg')) === join(A, '.shared', 'account-a') && read(join(wd, 'had')).trim() === 'yes', 'a swarm job runs on its account\'s shared login');
 ok(read(join(wd, 'tok')) === '', '…without the inherited token');
 ok(!existsSync(join(wd, '.axf-claude')), '…deleted when the job ends');
 delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
 } else console.log('(agent swarm not installed: skipped)');
 
-rmSync(tmp, { recursive: true, force: true });
+// a launched session (tmux, the fake claude) can still be writing in tmp: retry the removal, and a leftover temp dir
+// never fails the checks
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (e) { console.log(`(could not remove ${tmp}: ${e.code || e.message})`); }
 console.log(`claude-login: ${n - failed}/${n} checks passed`);
 if (failed) process.exit(1);

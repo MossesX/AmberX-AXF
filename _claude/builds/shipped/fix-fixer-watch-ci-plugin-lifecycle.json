@@ -1,0 +1,100 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-fixer-watch-ci-plugin-lifecycle",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T14:15:56Z",
+ "build": {
+  "id": "fix-fixer-watch-ci-plugin-lifecycle",
+  "title": "Fix: fixer-watch CI (Plugin lifecycle stale THREADS.md ref)",
+  "profile": "all",
+  "category": "Fixes",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "PR 974 (lander/autonomous-fixer-watch-page-live-console-2, the whole Fixer Watch build) fails CI only at Build engine sweep 'Plugin lifecycle': `plugin-lifecycle.mjs check fixer-watch` reports a stale reference at _claude/THREADS.md:36 (the THREADS row marked <!-- axf-plugin:fixer-watch -->). This build carries the Fixer Watch code: first `git merge origin/lander/autonomous-fixer-watch-page-live-console-2` into the step branch, then fix it per plugin-lifecycle@1 the way PRs 970 and 973 did (list _claude/THREADS.md in apps/console-web/plugins/fixer-watch/plugin.json lifecycle.mentions, or whatever the check expects for a marked line), without weakening the check. Run the android.yml plugin-lifecycle loop for every lifecycle plugin and the fixer-watch tests; all must pass. Landing this build lands Fixer Watch too.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Fix: fixer-watch CI (Plugin lifecycle stale THREADS.md ref): step s1\n\nBuild fix-fixer-watch-ci-plugin-lifecycle (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-fixer-watch-ci-plugin-lifecycle--s1 (already cut from main) · branch claude/fix-fixer-watch-ci-plugin-lifecycle--s1.\n\n## Your step\ngit merge origin/lander/autonomous-fixer-watch-page-live-console-2; fix the fixer-watch stale reference (_claude/THREADS.md:36) per plugin-lifecycle@1; run the plugin-lifecycle check loop and the fixer-watch tests until green; commit and push.\n\n## The build\nPR 974 (lander/autonomous-fixer-watch-page-live-console-2, the whole Fixer Watch build) fails CI only at Build engine sweep 'Plugin lifecycle': `plugin-lifecycle.mjs check fixer-watch` reports a stale reference at _claude/THREADS.md:36 (the THREADS row marked <!-- axf-plugin:fixer-watch -->). This build carries the Fixer Watch code: first `git merge origin/lander/autonomous-fixer-watch-page-live-console-2` into the step branch, then fix it per plugin-lifecycle@1 the way PRs 970 and 973 did (list _claude/THREADS.md in apps/console-web/plugins/fixer-watch/plugin.json lifecycle.mentions, or whatever the check expects for a marked line), without weakening the check. Run the android.yml plugin-lifecycle loop for every lifecycle plugin and the fixer-watch tests; all must pass. Landing this build lands Fixer Watch too.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-fixer-watch-ci-plugin-lifecycle--s1--paulie",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-11-29T10:40:35.520Z",
+   "endedAt": "2026-11-29T10:47:09.773Z",
+   "exit": 0,
+   "costUsd": 0.4222
+  },
+  {
+   "session": "axf-fix-fixer-watch-ci-plugin-lifecycle--s1--sully",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-11-29T10:51:27.432Z",
+   "endedAt": "2026-11-29T10:56:05.563Z",
+   "exit": 0,
+   "costUsd": 0.2727
+  },
+  {
+   "session": "axf-fix-fixer-watch-ci-plugin-lifecycle--s1--gina",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-11-29T11:00:54.385Z",
+   "endedAt": "2026-11-29T11:05:33.486Z",
+   "exit": 0,
+   "costUsd": 0.1918
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "git merge origin/lander/autonomous-fixer-watch-page-live-console-2; fix the fixer-watch stale reference (_claude/THREADS.md:36) per plugin-lifecycle@1; run the plugin-lifecycle check loop and the fixer-watch tests until green; commit and push.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T10:40:35.520Z",
+   "doneAt": "2026-11-29T11:09:17.340Z",
+   "actualMin": 29,
+   "done": true
+  }
+ ],
+ "branch": "claude/fix-fixer-watch-ci-plugin-lifecycle--s1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 982,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/982"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-11-29T14:10:42.042Z",
+ "landedAt": "2026-11-29T14:10:42.042Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0.8867,
+  "estimated": false,
+  "tokens": {
+   "input": 40,
+   "output": 1228,
+   "cacheRead": 315143,
+   "cacheWrite": 33995
+  }
+ },
+ "report": "",
+ "open": []
+}

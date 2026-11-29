@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as RKeyboardEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AgentAvatar, BuildOrigin, Button, Checkbox, Chip, Icon, IconButton, Meter, PriorityTag, Segmented, SelectField, Slot, Switch, originSubtitle, setBuildPriority, useRuntime } from '@console/axf/react';
+import { AgentAvatar, BuildOrigin, Button, Checkbox, Chip, Icon, IconButton, Meter, PageToolbar, PriorityTag, Section, Segmented, SelectField, Slot, Switch, originSubtitle, setBuildPriority, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { DataGrid, type GridColumn, type GridGroup } from '@console/axf/libs/datagrid';
 import { pluginApi } from '@console/plugins';
+import { fallbackBadge, fallbackSection } from './fallback-core.mjs';
 import './builds.css';
 
 /*
@@ -23,7 +24,7 @@ export const api = pluginApi(FOLDER, 'Builds', { unavailable: 'The Builds page i
 export type Progress = { total: number; done: number; pct: number; active: boolean; status?: string };
 type Priority = Parameters<typeof setBuildPriority>[1];
 export type StepV = { uid: string; id: string; title: string; text: string; model: 'Fable' | 'Opus'; why: string; phase: string; group: string; estimate: string; files: string[]; checks: string[]; done: boolean; doneAt: string; skip: boolean; note: string; rev: number; origin?: { build: string; step: string; how: string }; index: number; build: string; buildTitle: string; buildSaid?: string; kind: string; target: string; next: boolean };
-export type BuildV = { id: string; title: string; category: string; detail: string; status: string; kind: string; planRef: string; branch: string; pr: string; profiles: string[]; order: number; rev: number; createdAt: string; updatedAt: string; builtAt: string; hidden: boolean; rearranged: boolean; hasDefault: boolean; notes: { text: string; at: string }[]; pendingStatus: string; progress: Progress; minutesLeft: number; steps: StepV[]; origin?: unknown };
+export type BuildV = { id: string; title: string; category: string; detail: string; status: string; kind: string; planRef: string; branch: string; pr: string; profiles: string[]; order: number; rev: number; createdAt: string; updatedAt: string; builtAt: string; hidden: boolean; rearranged: boolean; hasDefault: boolean; notes: { text: string; at: string }[]; pendingStatus: string; progress: Progress; minutesLeft: number; steps: StepV[]; origin?: unknown; landerFallback?: unknown };
 type ProfileV = { id: string; name: string; base: boolean; builds: number; progress: Progress & { builds: number; complete: number } };
 export type Op = Record<string, unknown> & { op: string };
 type StateV = { ok: boolean; error?: string; rev: number; profile: string; active: string; profiles: ProfileV[]; progress: Progress & { builds: number; complete: number }; builds: BuildV[]; draft: { ops: Op[]; count: number; updatedAt: string; log: string[] }; log?: string[] };
@@ -230,6 +231,8 @@ export function BuildsPage() {
     addEventListener('focus', tick); document.addEventListener('visibilitychange', tick);
     return () => { window.clearInterval(t); removeEventListener('focus', tick); document.removeEventListener('visibilitychange', tick); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the shared framework toolbar (page-toolbar@1, assets/toolbar/builds.json)
+  useToolbarHandlers(VIEW, { 'builds.reload': async () => { await reload(); return { rev: s.state?.rev ?? null }; } });
   const state = s.state;
   if (!state) return <div className="fx-page axp-builds"><p className="fx-muted">{s.error || 'Loading the builds store…'}</p></div>;
   const prof = state.profiles.find((p) => p.id === state.profile);
@@ -244,11 +247,11 @@ export function BuildsPage() {
         </div>
       </header>
       <Meter value={state.progress.pct} active={state.progress.active} done={state.progress.pct === 100} label={`${prof?.name ?? state.profile}: ${state.progress.done} of ${state.progress.total} steps`} />
-      <div className="axp-builds__bar" role="toolbar" aria-label="Builds view">
+      <PageToolbar view="builds" label="Builds view" className="axp-builds__bar">
         <SelectField label="Profile" value={state.profile} options={state.profiles.map((p) => ({ value: p.id, label: `${p.name} — ${p.progress.pct}%` }))} onChange={(v) => { rt.settings.set(KEYS.profile, v); void reload(v); }} className="axp-builds__pick" />
         <Segmented label="View" value={view} onChange={setView} options={[{ value: 'builds', label: 'Builds', icon: 'list' }, { value: 'steps', label: 'Steps', icon: 'layers' }]} />
         <Segmented label="Show" size="sm" value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ ...f, label: `${f.label} ${state.builds.filter(keep(f.value)).length}` }))} />
-      </div>
+      </PageToolbar>
       <DraftBar state={state} />
       {/* other plugins' panels above the list (e.g. agent-slots: the queue of headless runs waiting for a slot) */}
       <Slot name="builds.top" props={{ profile: state.profile }} />
@@ -277,7 +280,7 @@ function DraftBar({ state }: { state: StateV }) {
   );
 }
 
-function StatusChip({ b }: { b: BuildV }) { return <Chip tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status] ?? b.status}</Chip>; }
+function StatusChip({ b }: { b: BuildV }) { return <span data-status={b.status}><Chip tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status] ?? b.status}</Chip></span>; }
 function Bar({ p, label }: { p: Progress; label: string }) {
   return <span className="axp-builds__bar-cell"><Meter small value={p.pct} active={p.active} done={p.pct === 100} label={label} /><span className="fx-small axp-builds__num" data-active={p.active || undefined}>{p.pct}%</span></span>;
 }
@@ -289,7 +292,7 @@ function BuildsView({ state, builds }: { state: StateV; builds: BuildV[] }) {
   const rename = (b: BuildV) => (title: string) => send('ops', { ops: [{ op: 'rename-build', id: b.id, title }] }, rt.toast);
   const columns: GridColumn<BuildV>[] = [
     { id: 'title', label: 'Build', width: 'minmax(calc(var(--fx-space) * 30), 4fr)', fixed: true, sortable: true, sortValue: (b) => b.title.toLowerCase(),
-      render: (b) => <span className="axp-builds__cell-title"><AgentAvatar inText={`${b.id}\n${b.detail}`} size="small" /><InlineName label="Build name" value={b.title} onSave={rename(b)} /><span className="fx-small fx-muted fx-mono">{b.id}{b.profiles.length > 1 ? ` · also in ${b.profiles.filter((p) => p !== state.profile).join(', ')}` : ''}</span>{originSubtitle(b.origin) && <span className="axf-origin-sub" title={originSubtitle(b.origin, 600)}>“{originSubtitle(b.origin)}”</span>}</span> },
+      render: (b) => <span className="axp-builds__cell-title"><AgentAvatar inText={`${b.id}\n${b.detail}`} size="small" /><InlineName label="Build name" value={b.title} onSave={rename(b)} /><span className="fx-small fx-muted fx-mono">{b.id}{b.profiles.length > 1 ? ` · also in ${b.profiles.filter((p) => p !== state.profile).join(', ')}` : ''}</span>{originSubtitle(b.origin) && <span className="axf-origin-sub" title={originSubtitle(b.origin, 600)}>“{originSubtitle(b.origin)}”</span>}<FallbackBadge b={b} /></span> },
     { id: 'priority', label: 'Priority', width: 'calc(var(--fx-space) * 16)', render: (b) => <PriorityTag build={b.id} /> },
     { id: 'status', label: 'Status', width: 'calc(var(--fx-space) * 14)', sortable: true, sortValue: (b) => b.status, render: (b) => <StatusChip b={b} /> },
     { id: 'progress', label: 'Progress', width: 'calc(var(--fx-space) * 22)', sortable: true, sortValue: (b) => b.progress.pct, render: (b) => <Bar p={b.progress} label={`${b.title}: ${b.progress.done} of ${b.progress.total} steps`} /> },
@@ -341,8 +344,48 @@ function BuildDetail({ b }: { b: BuildV }) {
           </li>
         ))}
       </ol>
+      <LandingFallback b={b} />
       {b.notes.length > 0 && <ul className="fx-small fx-muted axp-builds__notes">{b.notes.map((n, i) => <li key={i}>{n.text}</li>)}</ul>}
     </div>
+  );
+}
+
+/* ---------------- landing fallback (lander@1: the lander's own fallback when the regular landing path failed) ---------------- */
+
+/** The row badge: 'landed by fallback' or 'fallback failed'; nothing when the build never fell back. */
+export function FallbackBadge({ b }: { b: Pick<BuildV, 'landerFallback'> }) {
+  const x = fallbackBadge(b.landerFallback);
+  if (!x) return null;
+  return <span className="axp-builds__fallback-badge" data-fallback={x.tone === 'success' ? 'landed' : 'failed'}><Chip tone={x.tone}><Icon name={x.icon} size={12} /> {x.label}</Chip></span>;
+}
+
+/** The 'Landing fallback' section of the build detail: every attempt, newest first. Hidden when there are none. */
+export function LandingFallback({ b }: { b: Pick<BuildV, 'landerFallback'> }) {
+  const f = fallbackSection(b.landerFallback);
+  if (!f) return null;
+  return (
+    <Section title="Landing fallback" className="axp-builds__fallback" aside={<span className="fx-small fx-muted">{f.summary}{f.lastAt ? ` · last ${f.lastAt}` : ''}</span>}>
+      <ol className="axp-builds__fallback-list" aria-label="Landing fallback attempts">
+        {f.rows.map((r) => (
+          <li key={r.key} className="axp-builds__fallback-row" data-ok={r.result}>
+            <span className="axp-builds__fallback-head">
+              <span className="fx-mono fx-small">#{r.n}</span>
+              <Chip tone={r.tone}>{r.result}</Chip>
+              <span>{r.reason}</span>
+              {r.time && <span className="fx-small fx-muted">{r.time}</span>}
+            </span>
+            <span className="axp-builds__fallback-meta fx-small">
+              <span>stage: {r.stage}</span>
+              {r.pr && (r.prUrl ? <a className="fx-link" href={r.prUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{r.pr}</a> : <span>{r.pr}</span>)}
+              {r.ci && <Chip tone={r.ciTone}>{r.ci}</Chip>}
+              {r.conflicts && <span title={r.conflictFiles.join('\n')}>{r.conflicts}</span>}
+              {r.branch && <span className="fx-mono fx-muted">{r.branch}</span>}
+            </span>
+            {r.error && <span className="fx-small axp-builds__fallback-error" role="note">{r.error}</span>}
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }
 
@@ -395,21 +438,26 @@ function StepsView({ state, builds }: { state: StateV; builds: BuildV[] }) {
   const one = picked.length === 1 ? picked[0] : null;
   const scopedBuild = scope ? state.builds.find((b) => b.id === scope) ?? null : one ? state.builds.find((b) => b.id === one.build) ?? null : null;
   const rearranged = shown.filter((b) => b.rearranged && b.hasDefault);
+  const allSelected = !!all.length && sel.length === all.length;
+  // the Steps toolbar (page-toolbar@1, assets/toolbar/builds-steps.json; slot steps of the Builds page)
+  usePublishPageState(VIEW, { steps: { total: all.length, selected: picked.length, one: !!one, allSelected, restorable: scopedBuild ? !!scopedBuild.rearranged : rearranged.length > 0 } });
+  useToolbarHandlers(VIEW, {
+    'builds.select-all': () => { setSel(allSelected ? [] : all.map((x) => x.uid)); return { selected: allSelected ? 0 : all.length }; },
+    'builds.divide': () => { if (!one) return null; setDialog({ kind: 'divide', step: one }); return { step: one.uid }; },
+    'builds.harvest': () => { if (!picked.length) return null; setDialog({ kind: 'harvest' }); return { steps: picked.length }; },
+    'builds.restore': () => { setDialog({ kind: 'restore', id: scopedBuild?.id ?? null }); return { build: scopedBuild?.id ?? null }; },
+  });
   return (
     <div className="axp-builds__steps-view">
-      <div className="axp-builds__bar" role="toolbar" aria-label="Steps selection">
+      <PageToolbar view="builds" slot="steps" label="Steps selection" className="axp-builds__bar">
         <SelectField label="Scope" value={scope} empty="Every build in the profile" options={state.builds.map((b) => ({ value: b.id, label: b.title }))} onChange={(v) => { setScope(v); setSel([]); }} className="axp-builds__pick" />
         <span className="fx-small fx-muted">{sel.length ? `${sel.length} selected` : isPhone() ? 'Long-press or tap to select' : 'Ctrl+click to select more, Shift+click for a range'}</span>
         <span className="axp-builds__grow" />
-        <Button size="sm" icon="check-circle" disabled={!all.length} onClick={() => setSel(sel.length === all.length ? [] : all.map((s) => s.uid))}>{sel.length === all.length && all.length ? 'Select none' : 'Select all'}</Button>
         <SelectField label="Priority" value="" empty="Set priority…" disabled={!picked.length}
           options={[{ value: 'P0', label: 'Urgent' }, { value: 'P1', label: 'High' }, { value: 'P2', label: 'Normal' }, { value: 'P3', label: 'Low' }]}
           onChange={(p) => { if (p) void setBuildPriority([...new Set(shown.filter((b) => b.steps.some((s) => sel.includes(s.uid))).map((b) => b.id))], p as Priority).then(() => rt.toast('Priority set on the selected steps\' builds', 'success'), (e: Error) => rt.toast(e.message, 'danger')); }} />
-        <Button size="sm" icon="layout" disabled={!one} title="Divide the selected step further" onClick={() => one && setDialog({ kind: 'divide', step: one })}>Divide</Button>
-        <Button size="sm" icon="cut" disabled={!picked.length} title="Take the selected steps into a new build (or split them into N)" onClick={() => setDialog({ kind: 'harvest' })}>Harvest</Button>
         {scopedBuild && <span className="axp-builds__inline"><Icon name="edit" size={12} /><InlineName label="Build name" value={scopedBuild.title} onSave={(title) => draft({ op: 'rename-build', id: scopedBuild.id, title })} /></span>}
-        <Button size="sm" icon="refresh" disabled={scopedBuild ? !scopedBuild.rearranged : !rearranged.length} title="Put the build(s) back to the breakdown the orchestrator first made" onClick={() => setDialog({ kind: 'restore', id: scopedBuild?.id ?? null })}>Restore default</Button>
-      </div>
+      </PageToolbar>
       <DataGrid<StepV> id="builds.steps" label="Steps" groups={groups} columns={columns} rowId={(s) => s.uid} rowLabel={stepName} hidden={[]} multi={sel}
         onRowClick={click} expanded={expanded} onToggleExpand={(id) => setExpanded(expanded.includes(id) ? expanded.filter((x) => x !== id) : [...expanded, id])}
         onToggleGroup={(id) => setCollapsed(collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id])}
@@ -462,7 +510,7 @@ export function StorePanel() {
   useEffect(() => { if (!s.state) void reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="fx-stack">
-      <p className="fx-small" style={{ margin: 0 }}>One builds store for every profile: <code className="fx-mono">_claude/builds/store.json</code>, every write versioned in <code className="fx-mono">_claude/builds/journal/</code>. The old Pending, queue and orchestrator files are read-only exports of it.</p>
+      <p className="fx-small" style={{ margin: 0 }}>One builds store for every profile, on Postgres (axf-data): every build, step and note is a row, every write a journal line. Nothing reads a store.json file any more.</p>
       {s.state && <ul className="fx-small axp-builds__notes">{s.state.profiles.map((p) => <li key={p.id}><strong>{p.name}</strong> <span className="fx-mono">{p.id}</span>: {p.builds} builds, {p.progress.pct}% ({p.progress.done}/{p.progress.total} steps)</li>)}</ul>}
     </div>
   );

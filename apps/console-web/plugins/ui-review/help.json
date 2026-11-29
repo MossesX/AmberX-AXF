@@ -19,6 +19,12 @@
         "kind": "button"
       },
       {
+        "target": "changes",
+        "title": "Changes",
+        "text": "Asks for changes on this item. Its PR stays held until you approve it.",
+        "kind": "button"
+      },
+      {
         "target": "waiting",
         "title": "Waiting",
         "text": "Items still waiting for your decision.",
@@ -98,6 +104,13 @@
         "title": "Show everything",
         "text": "Clears the group a phone notification opened, so the whole queue shows again.",
         "kind": "button"
+      },
+      {
+        "target": "view:ui-review",
+        "title": "UI Review",
+        "text": "Every UI a build makes comes here for Brett's approval, one section per kind (open registry: Design packs, Whole apps / programs, Screens & pages, Settings interfaces, Dialogs & popups, Menus & toolbars, Banners & cards, Other).",
+        "kind": "screen",
+        "draft": true
       }
     ],
     "intros": []

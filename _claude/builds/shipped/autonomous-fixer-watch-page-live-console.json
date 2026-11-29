@@ -1,0 +1,134 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-autonomous-fixer-watch-page-live-console",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T07:51:04Z",
+ "build": {
+  "id": "autonomous-fixer-watch-page-live-console",
+  "title": "Autonomous fixer watch page (live console UI)",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Um, I want a UI in the console to watch it.",
+  "verbatim": true,
+  "at": "",
+  "source": "",
+  "by": "autonomous-fixer-watch-page-live-console--s1",
+  "addenda": []
+ },
+ "brief": "# Autonomous fixer watch page (live console UI): step s1\n\nBuild autonomous-fixer-watch-page-live-console (Pipeline 2.0), step s1 of 6. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/autonomous-fixer-watch-page-live-console--s1 (already cut from main) · branch claude/autonomous-fixer-watch-page-live-console--s1.\n\n## Your step\nDesign the fixer-run@1 event contract: event kinds (output line, plain-English line, plan added, decision, action started/finished with passed/failed/running/skipped, tokens/cost delta, timer/cap, health sample, kill), parent ids for nesting under the causing decision, and ordering/resume rules for a live stream. Write framework/spec/FIXER-RUN.md and framework/schemas/fixer-run.json.\n\nFiles: framework/spec/FIXER-RUN.md, framework/schemas/fixer-run.json. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nConsole page to watch the autonomous VPS fixer live, no refresh (streaming). Professional look. Parts: 1) Terminal tab: raw live output like a terminal. 2) Plain English tab: what it's doing, no jargon. 3) Plan tree: every plan it makes is added; decision tree where each action/result nests (indents) under the decision that caused it; items show passed/failed/running/skipped live; collapse/expand per branch plus collapse all/expand all; good right-click context menu; single click on a row expands inline details. 4) Timer: total runtime, current action time, time left in cap. 5) Live cost meter in tokens and dollars, plus cost per plan in the tree. 6) Health strip: CPU/memory load, disk space, kill switch. Send design through UI Review before landing.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Opus",
+  "Fable"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Design the fixer-run@1 event contract: event kinds (output line, plain-English line, plan added, decision, action started/finished with passed/failed/running/skipped, tokens/cost delta, timer/cap, health sample, kill), parent ids for nesting under the causing decision, and ordering/resume rules for a live stream. Write framework/spec/FIXER-RUN.md and framework/schemas/fixer-run.json.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T05:40:44.401Z",
+   "doneAt": "2026-11-29T05:42:27.481Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Reference reducer framework/core/fixer-run.mjs. It folds events into one view state: the plan tree with nested decisions, actions and results; each node's status, start/end time and cost; per-plan cost rollups; run totals (runtime, current-action time, time left in cap, tokens, USD); and the latest health sample. Idempotent on replayed events.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T02:02:48.588Z",
+   "doneAt": "2026-11-29T02:10:39.745Z",
+   "actualMin": 8,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Golden fixture framework/spec/fixtures/fixer-run.json (event script → expected state, including replay and out-of-order cases) plus check script framework/spec/check-fixer-run.mjs. Record the Kotlin twin as a deferred gap in framework/spec/PORTING.md.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-11-29T04:08:48.814Z",
+   "doneAt": "2026-11-29T05:40:44.401Z",
+   "actualMin": 92,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "- Scaffold the plugin apps/console-web/plugins/fixer-watch/: plugin.json (builtWith, description, lifecycle.dataDir, settings sub-tab under Plugins), install.mjs, uninstall.mjs, README.md, and notify.json for kill-switch and run-failed alerts.\n- Wire the page: lay out the strips and tabs in web/FixerWatchView.tsx, register the console nav entry, and add the plugin settings sub-tab (stream buffer size, health interval, default tab) with the level toolbar.\n- Page shell web/FixerWatchView.tsx: deep link view:fixer-watch (console_show/console_open), SkinScope root, a header with the run picker, and a framework TabGroup on the tab-group asset (Terminal / Plain English / Plan tree) with a stable settings id. Add the useFixerStream hook (EventSource feeding the reducer, reconnect, no refresh).\n- Conformance pass: run check-theme, check-controls, check-toolbars, check-chrome-assets, check-console-control, check-json-data-writes and plugin-lifecycle check --after-uninstall. Fix every finding in the plugin folder.\n- Server ingest: apps/console-web/plugins/fixer-watch/server/ingest.py tails the autonomous fixer's output and plan log and turns them into fixer-run@1 events. Tokens and cost come from the session usage; the plain-English line comes from the fixer's own step summary, or a template per event kind. It writes the events through server/data_store.py.\n- REST routes in server/routes.py: GET runs, GET run/<id>/state (state folded on the server through the reducer port), GET run/<id>/stream (SSE that resumes from Last-Event-ID, with a heartbeat), and GET run/<id>/events?since=.\n- Health and kill routes: GET health (CPU load, memory, disk free, from /proc and statvfs) is sampled into the stream every few seconds. POST kill requires confirm and a reason, stops the fixer process, records a kill event and raises the alert through axf.notify@1.\n- API parity: plugin commands (list runs, state, events, health, kill with confirm, expand/collapse/expand-all/collapse-all, select row",
+   "model": "Fable",
+   "estimate": "235 min",
+   "estimateMin": 235,
+   "startedAt": "2026-11-29T02:10:39.745Z",
+   "doneAt": "2026-11-29T04:01:30.750Z",
+   "actualMin": 111,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Add a fixer_run_events RecordTable (one row per event, keyed by run id + seq) in services/axf-data/tables.py. Register the namespace in framework/schemas/data-store-paths.json and add it to DATA-INVENTORY.md. No JSON files.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "",
+   "doneAt": "2026-11-29T02:02:48.588Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Final: run all tests and the fixture checks. Write the report _claude/builds/reports/autonomous-fixer-watch-page-live-console.md, including how each part is reached by deep link, REST, MCP, CLI and voice. Add the THREADS row, open the PR stating it waits on UI Review, and link it with builds-live.mjs link.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-11-29T04:01:30.750Z",
+   "doneAt": "2026-11-29T04:08:48.814Z",
+   "actualMin": 7,
+   "done": true
+  }
+ ],
+ "branch": "lander/autonomous-fixer-watch-page-live-console",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 960,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/960"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-11-29T07:45:46Z",
+ "landedAt": "2026-11-29T07:45:46Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [
+  {
+   "id": "r-20261129-b9dd1ade",
+   "name": "Fixer Watch: live page for the autonomous fixer",
+   "status": "waiting",
+   "group": "g-20261129-3a11ed5d",
+   "url": "/review/r-20261129-b9dd1ade"
+  }
+ ],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "",
+ "open": []
+}

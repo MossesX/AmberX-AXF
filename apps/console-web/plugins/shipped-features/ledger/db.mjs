@@ -11,6 +11,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../../../../../framework/core/feature-ledger.mjs';
+import { normManifest } from '../../../../../framework/core/shipped-manifest.mjs';
+import { sqliteHydrate, sqliteUpload } from '../../../../../framework/core/data-files.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../../..');
@@ -28,11 +30,13 @@ export const MIGRATIONS = readdirSync(join(HERE, 'migrations')).filter((f) => /^
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0;
 
 const cache = new Map();
+const files = new WeakMap(); // db → its file, for the axf-data upload after a write
 /** Open (and migrate) the ledger. `file` = ':memory:' for tests. */
 export function openDb(file = dbFile()) {
   if (cache.has(file)) return cache.get(file);
-  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
+  if (file !== ':memory:') { mkdirSync(dirname(file), { recursive: true }); sqliteHydrate(file); }  // data-store@1: newest copy from axf-data in cutover
   const db = new DatabaseSync(file);
+  if (file !== ':memory:') files.set(db, file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
   migrateDb(db);
   cache.set(file, db);
@@ -55,7 +59,11 @@ export function migrateDb(db) {
 
 export function tx(db, fn) {
   db.exec('BEGIN IMMEDIATE');
-  try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { try { db.exec('ROLLBACK'); } catch { /* already gone */ } throw e; }
+  let r;
+  try { r = fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch { /* already gone */ } throw e; }
+  // data-store@1: in shadow / cutover the committed ledger goes to axf-data as one blob (blob-sqlite)
+  if (files.has(db)) sqliteUpload(files.get(db), db);
+  return r;
 }
 export const getMeta = (db, key) => db.prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? '';
 export const setMeta = (db, key, value) => db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
@@ -161,6 +169,23 @@ export function putDeploy(db, deploy) {
 }
 export const listDeploys = (db) => db.prepare('SELECT doc FROM deploys ORDER BY at').all().map(parse);
 
+// ------------------------------------------------------------------ shipped manifests (shipped-manifest@1)
+
+/** Store a build's manifest (one row per manifest id; an older rev never replaces a newer one). Returns the stored one. */
+export function putManifest(db, manifest) {
+  const m = normManifest(manifest); if (!m) return null;
+  const old = getManifest(db, m.id);
+  if (old && old.rev > m.rev) return old;
+  db.prepare('INSERT OR REPLACE INTO manifests (id, build, rev, pr, landed_commit, landed_at, shipped_at, source, said, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(m.id, m.build.id, m.rev, m.pr.number, m.landedCommit, m.landedAt, m.shippedAt, m.source, m.said.text, JSON.stringify(m));
+  return m;
+}
+export const getManifest = (db, id) => parse(db.prepare('SELECT doc FROM manifests WHERE id = ?').get(id));
+export const manifestsOfBuild = (db, build) => db.prepare('SELECT doc FROM manifests WHERE build = ? ORDER BY rev DESC').all(L.slug(build)).map(parse);
+export const listManifests = (db) => db.prepare("SELECT doc FROM manifests ORDER BY CASE landed_at WHEN '' THEN shipped_at ELSE landed_at END DESC, build").all().map(parse);
+/** id → rev of every stored manifest (what the sync compares the sidecar against). */
+export const manifestRevs = (db) => Object.fromEntries(db.prepare('SELECT id, rev FROM manifests').all().map((r) => [r.id, r.rev]));
+
 // ------------------------------------------------------------------ events + the whole ledger
 
 export const seen = (db, id) => !!db.prepare('SELECT 1 FROM events_seen WHERE id = ?').get(id);
@@ -172,5 +197,5 @@ export function ledger(db) {
   if (!doc.since) { const d = doc.features.map((f) => f.plannedAt).filter(Boolean).sort(); doc.since = d[0] || ''; }
   return doc;
 }
-export const counts = (db) => Object.fromEntries(['features', 'edits', 'prs', 'builds', 'prompts', 'deploys', 'events_seen', 'feature_history', 'feature_builds'].map((t) => [t, db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n]));
+export const counts = (db) => Object.fromEntries(['features', 'edits', 'prs', 'builds', 'prompts', 'deploys', 'manifests', 'events_seen', 'feature_history', 'feature_builds'].map((t) => [t, db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n]));
 export const exists = () => existsSync(dbFile());

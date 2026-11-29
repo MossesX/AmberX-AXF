@@ -11,6 +11,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+process.env.AXF_LOGIN_NOTIFY ??= 'off'; process.env.AXF_LOGIN_VERIFY ??= 'off'; // login events (claude-login-notify.mjs) never reach the real phone or Anthropic
+process.env.AXF_CREW_SAY ??= 'off'; // group-chat posts (crew-say.mjs) stay out of the real Breakroom
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let passed = 0;
@@ -50,21 +52,128 @@ ok(X.hitOf('the docs say: please run /login', 0) === '', 'those words in a run t
 ok(X.hitOf('all done', 1) === '', 'a plain failure is not a limit');
 
 console.log('routing');
-ok(X.route({}, env, now) === '', 'no workers set up = no routing, the launcher behaves as before');
+// Nov 8 2026: every saved subscription login is a worker by default, and the console's account takes jobs after them
+ok(X.route({}, env, now) === 'w1', 'no config = every subscription login is a worker');
+const s00 = X.status(env, now);
+ok(s00.accounts.find((a) => a.name === 'keyonly').role === 'api-off', 'an API-key account is not a worker until it is set up as one');
+setWorkers(['w2', 'w1']);
+ok(X.route({}, env, now) === 'w2', 'workers.json orders them');
+setWorkers([]); writeFileSync(join(W, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, excluded: ['w1', 'w2', 'w3'] }));
+ok(X.route({}, env, now) === 'console', 'every worker stopped = the console\'s own account takes it (setting on)');
+writeFileSync(join(W, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, excluded: ['w1', 'w2', 'w3'], interactiveTakesJobs: false }));
+ok(X.route({}, env, now) === '', 'and nothing when that setting is off');
 setWorkers(['w1', 'w2', 'console', 'keyonly', 'ghost']);
 const s0 = X.status(env, now);
 ok(s0.accounts.find((a) => a.name === 'console').role === 'interactive', 'the active account is interactive, even if marked');
-ok(!s0.accounts.some((a) => a.name === 'keyonly'), 'an API-key-only account never shows up as a worker');
-ok(s0.free === 2 && X.route({}, env, now) === 'w1', 'first in the list when all are idle');
+ok(s0.accounts.find((a) => a.name === 'keyonly').role === 'api-off', 'an API key listed as a worker still is not one');
+ok(X.route({}, env, now) === 'w1', 'first in the list when all are idle');
 ok(X.route({ exclude: ['w1'] }, env, now) === 'w2', 'exclude');
 const l = X.markLimit('w1', { kind: 'usage', text: 'hit your limit · resets 3pm (UTC)' }, env, now);
 ok(l.until === '2026-11-07T15:00:00.000Z' && X.route({}, env, now) === 'w2', 'a limited worker is skipped until its reset');
 ok(X.route({}, env, Date.parse('2026-11-07T15:00:01Z')) === 'w1', 'and comes back by itself');
 ok(Date.parse(X.markLimit('w1', { kind: 'usage' }, env, now).until) === now + 5 * 3600e3, 'no time in the text = 5 hours');
 ok(Date.parse(X.markLimit('w1', { kind: 'auth' }, env, now).until) === now + 600e3, 'a dead login gets another try in 10 minutes');
-X.markLimit('w2', { kind: 'usage' }, env, now);
-ok(X.route({}, env, now) === '', 'every worker out = nothing free, never the console');
+X.markLimit('w2', { kind: 'usage' }, env, now); X.markLimit('w3', { kind: 'usage' }, env, now);
+ok(X.route({}, env, now) === 'console', 'every worker out = the console\'s own account');
+X.markLimit('console', { kind: 'usage' }, env, now);
+ok(X.route({}, env, now) === '', 'every account out = nothing free');
 rmSync(join(W, 'worker-state.json'));
+
+console.log('pipeline-2@1: the real reset, usage left, never an account marked out');
+ok(new Date(X.parseReset("You've hit your weekly limit · resets Nov 21, 3am (UTC)", now)).toISOString() === '2026-11-21T03:00:00.000Z', 'the weekly message of Nov 19 2026');
+ok(new Date(X.parseReset('resets 3pm (America/New_York)', now)).toISOString() === '2026-11-07T20:00:00.000Z', 'a time zone');
+ok(new Date(X.parseReset('resets Mon 9:30am', now)).toISOString() === '2026-11-09T09:30:00.000Z', 'a weekday');
+ok(new Date(X.parseReset('resets in 3 days', now)).toISOString() === '2026-11-10T12:00:00.000Z', 'in N days');
+ok(new Date(X.parseReset('Claude AI usage limit reached|1795503600', now)).getTime() === 1795503600e3, 'an epoch');
+{ const l2 = X.markLimit('w1', { kind: 'usage', text: "You've hit your weekly limit · resets Nov 21, 3am (UTC)" }, env, now);
+  ok(l2.until === '2026-11-21T03:00:00.000Z' && l2.resetFrom === 'message', 'benched until the real reset, days away (not 5 h)');
+  ok(Date.parse(X.markLimit('w1', { kind: 'usage', text: 'weekly limit' }, env, now).until) === now + 24 * 3600e3, 'a weekly limit with no reset = a day, not 5 h'); }
+{ const raw = JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', resetsAt: 1795503600, rateLimitType: 'seven_day', unifiedWindows: { seven_day: { utilization: 0.97, resetsAt: 1795503600, status: 'allowed' } } } });
+  const info = X.rateLimitOf(`x\n${raw}\n`); ok(info.utilization === 0.97 && info.window === 'seven_day' && info.resetsAt === 1795503600e3, 'the stream\'s rate_limit_event is read');
+  X.recordUsage('w2', info, env, now); ok(Math.abs(X.status(env, now).accounts.find((a) => a.name === 'w2').usageLeft - 0.03) < 1e-9, 'usage left on the status row');
+  X.recordUsage('w2', { ...info, utilization: 1 }, env, now);
+  ok(X.route({ exclude: ['w1', 'w3', 'console'] }, env, now) === '', 'no usage left = never routed (usage checked before routing)');
+  X.recordUsage('w2', { ...info, status: 'rejected' }, env, now);
+  ok(X.status(env, now).accounts.find((a) => a.name === 'w2').limited?.until === new Date(1795503600e3).toISOString(), 'a rejected rate_limit_event benches it until the reset');
+  // the CLI reads the wall clock, so bench w2 against it: the fixed reset above is a real date, and it passes
+  X.recordUsage('w2', { ...info, status: 'rejected', resetsAt: Date.now() + 24 * 3600e3 }, env);
+  const cli = (...a) => spawnSync(process.execPath, [join(HERE, 'claude-workers.mjs'), ...a], { env: { ...process.env }, encoding: 'utf8' });
+  ok(cli('out', 'w2').status === 0 && /out until/.test(cli('out', 'w2').stdout) && cli('out', 'w3').status === 1, 'CLI out: a marked-out account says so (the launcher skips it)'); }
+for (let i = 0; i < 5; i += 1) ok(!['w1', 'w2'].includes(X.claim(`never-${i}`, {}, {}, env, now).account), `claim ${i}: never an account marked out`);
+rmSync(join(W, 'worker-state.json'));
+
+console.log('one build account');
+writeFileSync(join(W, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, workers: ['w1', 'w2'] }));
+ok(X.setBuildAccount('w3', env) === 'w3' && X.route({}, env, now) === 'w3', 'build-account w3: every job goes to w3');
+const sOne = X.status(env, now);
+ok(sOne.buildAccount === 'w3' && sOne.accounts.every((a) => a.buildPick === 'w3') && sOne.accounts.find((a) => a.name === 'w3').buildAccount, 'status rows carry the pick (the dispatcher reads them)');
+ok(X.route({ exclude: ['w3'] }, env, now) === '', 'no other account takes over');
+let refused = ''; try { X.setBuildAccount('keyonly', env); } catch (e) { refused = e.message; }
+ok(/API key/.test(refused), 'an API key is refused');
+refused = ''; try { X.setBuildAccount('ghost', env); } catch (e) { refused = e.message; }
+ok(/no saved account/.test(refused), 'an unknown name is refused');
+const oneCli = spawnSync(process.execPath, [join(HERE, 'claude-workers.mjs'), 'build-account'], { env: { ...process.env }, encoding: 'utf8' });
+ok(oneCli.status === 0 && oneCli.stdout.trim() === 'w3', 'CLI: build-account prints the pick');
+const cliOff = spawnSync(process.execPath, [join(HERE, 'claude-workers.mjs'), 'build-account', 'off'], { env: { ...process.env }, encoding: 'utf8' });
+ok(cliOff.status === 0 && X.loadConfig(env).buildAccount === '' && X.route({}, env, now) === 'w1', 'CLI: build-account off = the normal routing again');
+rmSync(join(W, 'workers.json'));
+
+console.log('claims: 3 building per account, then a queue of 5, oldest first');
+writeFileSync(join(W, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, workers: ['w1', 'w2'], excluded: ['w3'], interactiveTakesJobs: false, limits: { building: 2, queue: 1 } }));
+process.env.AXF_WORKERS_ALIVE = 'j1,j2,j3,j4,j5,j6,j7';
+const envA = { ...process.env };
+const got = ['j1', 'j2', 'j3', 'j4'].map((j, i) => X.claim(j, {}, {}, envA, now + i));
+ok(got.map((d) => `${d.state}:${d.account}`).join() === 'run:w1,run:w2,run:w1,run:w2', 'jobs spread across the workers in parallel');
+const q5 = X.claim('j5', {}, {}, envA, now + 5); const q6 = X.claim('j6', {}, {}, envA, now + 6);
+ok(q5.state === 'queue' && q5.position === 1 && q6.state === 'queue' && q6.account !== q5.account, 'full = a place in an account\'s queue');
+ok(X.claim('j7', {}, {}, envA, now + 7).state === 'none', 'every queue full = none');
+ok(X.status(envA, now).accounts.find((a) => a.name === 'w1').running.length === 2, 'claims count as running');
+X.release('j1', envA);
+ok(X.claim('j6', {}, {}, envA, now + 8).state === (q6.account === 'w1' ? 'run' : 'queue'), 'a freed slot goes to the job waiting for that account');
+ok(X.claim('j5', {}, {}, envA, now + 9).state === (q5.account === 'w1' ? 'run' : 'queue'), 'a re-asked queue claim keeps its place');
+process.env.AXF_WORKERS_ALIVE = 'j2';
+ok(X.status({ ...process.env }, now).accounts.find((a) => a.name === 'w1').running.length === 0, 'a claim goes with its session');
+X.markLimit('w2', { kind: 'auth' }, { ...process.env }, now - 3600e3);
+const reaped = X.reap({ ...process.env }, now);
+ok(reaped.claims.length >= 1 && !reaped.claims.some((c) => c.session === 'j2') && reaped.limits.join() === 'w2', 'reap drops dead claims and expired limits, keeps the live one');
+ok(Object.keys(JSON.parse(readFileSync(join(W, 'worker-state.json'), 'utf8')).claims).join() === 'j2', 'only the live claim is left');
+ok(X.reap({ ...process.env }, now).claims.length === 0, 'a second reap finds nothing');
+delete process.env.AXF_WORKERS_ALIVE;
+rmSync(join(W, 'worker-state.json'));
+
+console.log('live sessions');
+ok(X.liveSessions(() => ({ status: 0, stdout: 'a\nb\n' })).size === 2, 'tmux answers: its sessions');
+ok(X.liveSessions(() => ({ status: 1, stdout: '', stderr: 'no server running on /tmp/tmux-0/default\n' })).size === 0, 'no tmux server = no session alive (was: unknown, so every unclosed run counted as running)');
+ok(X.liveSessions(() => ({ status: 1, stdout: '', stderr: 'error connecting to /tmp/tmux-0/default (No such file or directory)\n' })).size === 0, 'no socket = no session alive');
+ok(X.liveSessions(() => ({ error: new Error('ENOENT') })) === null, 'no tmux binary = unknown');
+
+console.log('config: rules, API workers, spend caps');
+const cli = (...a) => spawnSync(process.execPath, [join(HERE, 'claude-workers.mjs'), ...a], { env: process.env, encoding: 'utf8' });
+writeFileSync(join(W, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA }));
+ok(cli('api', 'add', 'keyonly', '--label', 'Hulu API', '--daily', '10', '--weekly', '50').status === 0, 'an API worker slot with caps');
+ok(cli('api', 'add', 'other', '--label', 'X').status === 2, 'an API worker without caps is refused (raising a cap is Brett\'s)');
+ok(cli('api', 'caps', 'keyonly', '--daily', '20').status === 2 && /Brett's own click/.test(cli('api', 'caps', 'keyonly', '--daily', '20').stderr), 'a session can not raise a cap');
+ok(cli('api', 'caps', 'keyonly', '--daily', '5').status === 0 && X.loadConfig(env).api.keyonly.dailyCapUsd === 5, 'but it can lower one');
+ok(cli('rule', 'add', '--json', JSON.stringify({ name: 'Walkthroughs to API', to: 'api', when: { jobTypes: ['walkthrough'] } })).status === 0, 'rule add');
+ok(cli('rule', 'add', '--json', JSON.stringify({ name: 'Urgent stays', to: 'subscription', when: { priorities: ['P0'] } }), '--at', '0').status === 0, 'rule add at the top');
+ok(X.loadConfig(env).rules.map((r) => r.id).join() === 'urgent-stays,walkthroughs-to-api', 'order');
+cli('rule', 'move', 'urgent-stays', 'down'); cli('rule', 'off', 'urgent-stays');
+const rs = X.loadConfig(env).rules;
+ok(rs[1].id === 'urgent-stays' && rs[1].enabled === false, 'move and switch off');
+const t = JSON.parse(cli('test', '--job', JSON.stringify({ jobType: 'walkthrough', priority: 'P0' }), '--json').stdout);
+ok(t.account === 'keyonly' && t.kind === 'api', `test-a-job preview: ${t.why}`);
+ok(X.claim('k1', { jobType: 'walkthrough' }, {}, env, now).account === 'keyonly', 'a claim follows the rule');
+X.release('k1', env);
+events([{ event: 'session-login', session: 'k0', name: 'w', account: 'keyonly', at: new Date(now - 3600e3).toISOString() }, { event: 'session-end', session: 'k0', account: 'keyonly', exit: 0, costUsd: 5, at: new Date(now - 1800e3).toISOString() }]);
+const capped = X.status(env, now);
+ok(capped.accounts.find((a) => a.name === 'keyonly').spend.state === 'capped' && capped.alerts.some((a) => a.level === 'error'), 'at its cap: capped, with an alert');
+ok(X.claim('k2', { jobType: 'walkthrough' }, {}, env, now).kind === 'subscription', 'a capped API account takes nothing more');
+X.release('k2', env); rmSync(join(HD, 'events.jsonl'));
+ok(cli('rule', 'remove', 'walkthroughs-to-api').status === 0 && cli('rule', 'remove', 'nope').status === 2, 'rule remove');
+ok(cli('worker', 'w1', 'off').status === 0 && X.loadConfig(env).excluded.includes('w1') && X.route({}, env, now) !== 'w1', 'Stop worker');
+ok(cli('worker', 'keyonly', 'on').status === 2, 'an API key is not made a worker that way');
+ok(cli('set', 'building', '4').status === 0 && X.loadConfig(env).limits.building === 4, 'set building');
+setWorkers(['w1', 'w2']);
 
 console.log('ledger');
 const ev = [
@@ -107,7 +216,7 @@ echo finished
 `);
   chmodSync(join(bin, 'claude'), 0o755);
   const runEnv = { ...env, HOME: home, PATH: `${bin}:${process.env.PATH}`, TMUX_TMPDIR: sock, AXF_SLOTS: 'off', AXF_AGENT_BOOK: 'off', AXF_WATCH_LIVE: 'off', AXF_LOOK_GATE: 'off', AXF_ORIGIN: 'off', AXF_LOGIN_NOTE: 'off', AXF_TOKEN: '' };
-  for (const k of ['TMUX', 'CLAUDE_CONFIG_DIR', 'AXF_AGENT', 'AXF_AGENT_NAME', 'AXF_AGENT_BOOKED', 'AXF_SESSION', 'AXHUB_TOKEN', 'AXF_CLAUDE_ACCOUNT', 'AXF_MODEL']) delete runEnv[k];
+  for (const k of ['TMUX', 'CLAUDE_CONFIG_DIR', 'AXF_AGENT', 'AXF_AGENT_NAME', 'AXF_AGENT_BOOKED', 'AXF_SESSION', 'AXHUB_TOKEN', 'AXF_CLAUDE_ACCOUNT', 'AXF_MODEL', 'AXF_DISPATCH_TOKEN', 'AXF_BUILD_ID', 'AXF_BRIEF_ONLY_RUN', 'AXF_PRIORITY', 'AXF_SURFACE']) delete runEnv[k];
   const w = join(tmp, 'build'); mkdirSync(w); writeFileSync(join(w, 'brief.md'), 'Do the thing.\n');
   setWorkers(['w1', 'w2']);
   const r = spawnSync('bash', [join(HERE, 'claude-headless.sh'), '--name', 'job', '--brief', 'brief.md', '--log', 'run.log', '--'], { cwd: w, env: runEnv, encoding: 'utf8', timeout: 30_000 });
@@ -122,6 +231,16 @@ echo finished
   ok(lines.filter((e) => e.event === 'session-login').map((e) => e.account).join() === 'w1,w2', 'each login is recorded');
   ok(lines.some((e) => e.event === 'session-part' && e.account === 'w1'), 'the move is recorded');
   ok(!/fake-w|fake-console/.test(read(join(HD, 'events.jsonl'))), 'no credential in the events or the log');
+  // one build account: an explicit --account for another login runs on the pick instead
+  X.setBuildAccount('w2', env);
+  const w2d = join(tmp, 'build2'); mkdirSync(w2d); writeFileSync(join(w2d, 'brief.md'), 'Do the other thing.\n');
+  const ends = () => read(join(HD, 'events.jsonl')).split('\n').filter((x) => /session-end/.test(x)).length;
+  const r2 = spawnSync('bash', [join(HERE, 'claude-headless.sh'), '--name', 'job2', '--account', 'w1', '--brief', 'brief.md', '--log', 'run.log', '--'], { cwd: w2d, env: runEnv, encoding: 'utf8', timeout: 30_000 });
+  ok(/started/.test(r2.stdout), 'one build account: the launcher starts it');
+  ok(await until(() => ends() >= 2, 60_000), 'and the run ends');
+  ok(read(join(w2d, 'attempts')).trim() === 'fake-w2', '--account w1 ran on the one build account w2');
+  ok(/w1 is off for builds: this run uses the one build account, w2/.test(read(join(w2d, 'run.log'))), 'the log says why');
+  X.setBuildAccount('off', env);
   spawnSync('tmux', ['kill-server'], { env: runEnv });
 } else console.log('(tmux missing: skipped the end-to-end checks)');
 

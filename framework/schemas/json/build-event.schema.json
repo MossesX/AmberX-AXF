@@ -26,7 +26,8 @@
         "pr-merged",
         "addendum",
         "cancelled",
-        "restored"
+        "restored",
+        "shipped"
       ]
     },
     "at": {
@@ -64,13 +65,30 @@
         "status": {
           "enum": [
             "pending",
+            "queued",
             "running",
             "waiting",
+            "fixing",
             "blocked",
             "failed",
             "built",
+            "landing",
+            "landed",
             "complete",
-            "archived"
+            "escalated",
+            "archived",
+            "splitting",
+            "split",
+            "pulling-main",
+            "assigning-models",
+            "ready",
+            "sending",
+            "building",
+            "build-complete",
+            "merging-pr",
+            "pr-pulling-main",
+            "running-ci",
+            "merging-main"
           ]
         },
         "branch": {
@@ -167,6 +185,28 @@
         },
         "index": {
           "type": "integer"
+        }
+      }
+    },
+    "shipped": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rev": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "type": "string"
+        },
+        "landedCommit": {
+          "type": "string"
         }
       }
     }

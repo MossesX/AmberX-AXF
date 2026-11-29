@@ -1,0 +1,59 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "fixer-watch",
+  "name": "Fixer Watch plan tree",
+  "version": "1.0.0",
+  "description": "The Fixer Watch plan tree toolbar: open every branch, close every branch, and go to the row that is running now.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "fixer-watch",
+    "builds"
+  ],
+  "data": {
+    "scope": "view:fixer-watch",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 2,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "tree",
+        "label": "Plan tree",
+        "items": [
+          {
+            "id": "expand-all",
+            "icon": "maximize",
+            "label": "Expand all",
+            "action": "handler:fixer-watch.expand-all",
+            "enabledWhen": "collapsed",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "collapse-all",
+            "icon": "minimize",
+            "label": "Collapse all",
+            "action": "handler:fixer-watch.collapse-all",
+            "enabledWhen": "rows",
+            "priority": 280,
+            "overflow": "never"
+          },
+          {
+            "id": "running",
+            "icon": "zap",
+            "label": "Go to running",
+            "action": "handler:fixer-watch.running",
+            "enabledWhen": "running",
+            "priority": 200
+          }
+        ]
+      }
+    ]
+  }
+}
