@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10562,
- "updatedAt": "2026-11-29T02:25:23.691Z",
+ "rev": 10563,
+ "updatedAt": "2026-11-29T03:02:59.535Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -403403,9 +403403,9 @@
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "lander/emergency-finish-7mb-status-file",
-   "pr": "943",
+   "pr": "#943",
    "createdAt": "2026-11-26T23:42:23.463Z",
-   "updatedAt": "2026-11-28T16:22:25.935Z",
+   "updatedAt": "2026-11-29T03:02:13.717Z",
    "builtAt": "",
    "notes": [
     {
@@ -403455,10 +403455,6 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-emergency-finish-7mb-status-file--s1--earl, shared account login)",
      "at": "2026-11-28T15:28:23.370Z"
-    },
-    {
-     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-emergency-finish-7mb-status-file--s2--gina, shared account login)",
-     "at": "2026-11-28T15:30:57.097Z"
     },
     {
      "text": "Headless run axf-emergency-finish-7mb-status-file--s1--earl: brief only · start 11.3K tokens ($0.05) · cost $1.53 · 29 turns · 6 tools, MCP none",
@@ -403517,14 +403513,6 @@
      "at": "2026-11-28T15:52:46.910Z"
     },
     {
-     "text": "PR #943 is out of draft: the build is built, the lander takes it.",
-     "at": "2026-11-28T15:52:50.677Z"
-    },
-    {
-     "text": "PR #943 is out of draft: the build is built, the lander takes it.",
-     "at": "2026-11-28T15:52:54.852Z"
-    },
-    {
      "text": "Lander: PR 1 of 1 (s1, s2, s3, s4, s5)",
      "at": "2026-11-28T15:54:01.621Z"
     },
@@ -403566,23 +403554,31 @@
     },
     {
      "text": "Watchdog: step s2 stuck at completed (8 min past budget): re-ran the transition (3).",
-     "at": "2026-11-28T16:19:01.939Z",
-     "by": "watchdog"
+     "at": "2026-11-28T16:19:01.939Z"
     },
     {
      "text": "Watchdog: step s3 stuck at completed (11 min past budget): re-ran the transition (4).",
-     "at": "2026-11-28T16:20:01.538Z",
-     "by": "watchdog"
+     "at": "2026-11-28T16:20:01.538Z"
     },
     {
      "text": "Watchdog: step s4 stuck at completed (8 min past budget): re-ran the transition (3).",
-     "at": "2026-11-28T16:20:01.538Z",
-     "by": "watchdog"
+     "at": "2026-11-28T16:20:01.538Z"
     },
     {
      "text": "Cancelled from Running CI (console): Brett: PR 945 must land first.",
-     "at": "2026-11-28T16:22:25.936Z",
-     "by": "console"
+     "at": "2026-11-28T16:22:25.936Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-emergency-finish-7mb-status-file--s2--gina, shared account login)",
+     "at": "2026-11-28T15:30:57.097Z"
+    },
+    {
+     "text": "PR #943 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-28T15:52:50.677Z"
+    },
+    {
+     "text": "PR #943 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-28T15:52:54.852Z"
     }
    ],
    "approvals": [],
@@ -403598,63 +403594,6 @@
     "verbatim": false,
     "from": "",
     "addenda": []
-   },
-   "pipeline": {
-    "queuedAt": "",
-    "queuedBy": "",
-    "account": "",
-    "session": "",
-    "slot": "",
-    "model": "",
-    "phase": "",
-    "launchedAt": "",
-    "runs": 0,
-    "crashes": 0,
-    "lastRun": null,
-    "split": null,
-    "splitRequested": "",
-    "note": "",
-    "route": "",
-    "dispatchedAt": "",
-    "planned": null,
-    "tried": [],
-    "pickedAt": "",
-    "heldAt": "",
-    "heldBy": "",
-    "heldWhy": "",
-    "maxParallel": 0,
-    "budgetUsd": 0,
-    "spentUsd": 0,
-    "runEnd": {
-     "at": "2026-11-28T15:51:24.581Z",
-     "exit": 0,
-     "signal": "",
-     "kind": "phase-done",
-     "limit": "",
-     "account": "mossesx-max-",
-     "session": "axf-emergency-finish-7mb-status-file--s5--earl",
-     "phase": ""
-    }
-   },
-   "failure": {
-    "kind": "clash-steps",
-    "status": "merging-pr",
-    "why": "claude/emergency-finish-7mb-status-file--s3 and claude/emergency-finish-7mb-status-file--s4 conflict in code (framework/cli/builds-live.mjs, framework/spec/check-builds-live.mjs)",
-    "head": "",
-    "pr": 0,
-    "at": "2026-11-28T15:53:39.441Z",
-    "attempt": 1,
-    "retry": "split",
-    "notBefore": "2026-11-28T15:55:39.441Z"
-   },
-   "landing": {
-    "attempt": 1,
-    "split": true,
-    "state": "running-ci",
-    "mergeLine": {
-     "position": 1,
-     "waitingFor": ""
-    }
    },
    "steps": [
     {
@@ -403683,20 +403622,19 @@
       "rule": "contracts",
       "why": "Contracts: it says \"builds store\"",
       "lane": "orchestrator",
-      "at": "2026-11-28T15:26:41.804Z",
+      "at": "2026-11-27T00:09:10.585Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 2,
        "areas": 1,
        "minutes": 15,
-       "dependents": 16,
        "priorFailures": 0
       }
      },
-     "rev": 8,
+     "rev": 2,
      "createdAt": "2026-11-27T00:09:10.592Z",
-     "updatedAt": "2026-11-28T15:56:06.344Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:56:06.266Z",
      "statusBy": "lander",
      "attempt": 1,
@@ -403783,7 +403721,7 @@
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/DATA-STORE.md",
       "lane": "orchestrator",
-      "at": "2026-11-28T15:26:41.804Z",
+      "at": "2026-11-27T00:09:10.585Z",
       "suggested": "Fable",
       "suggestedBy": "splitter",
       "facts": {
@@ -403793,9 +403731,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 2,
      "createdAt": "2026-11-27T00:09:10.592Z",
-     "updatedAt": "2026-11-28T15:41:16.091Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:41:16.001Z",
      "statusBy": "headless",
      "attempt": 1,
@@ -403874,20 +403812,19 @@
       "rule": "contracts",
       "why": "Contracts: it says \"builds store\"",
       "lane": "orchestrator",
-      "at": "2026-11-28T15:26:41.804Z",
+      "at": "2026-11-27T00:09:10.585Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 1,
        "areas": 1,
        "minutes": 15,
-       "dependents": 6,
        "priorFailures": 0
       }
      },
-     "rev": 6,
+     "rev": 2,
      "createdAt": "2026-11-27T00:09:10.592Z",
-     "updatedAt": "2026-11-28T15:39:12.265Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:39:12.113Z",
      "statusBy": "headless",
      "attempt": 1,
@@ -403962,20 +403899,19 @@
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/json-data-writes-baseline.json",
       "lane": "orchestrator",
-      "at": "2026-11-28T15:26:41.804Z",
+      "at": "2026-11-27T00:09:10.585Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 5,
        "areas": 4,
        "minutes": 15,
-       "dependents": 27,
        "priorFailures": 0
       }
      },
-     "rev": 8,
+     "rev": 2,
      "createdAt": "2026-11-27T00:09:10.592Z",
-     "updatedAt": "2026-11-28T15:42:16.294Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:42:16.184Z",
      "statusBy": "headless",
      "attempt": 2,
@@ -404063,20 +403999,19 @@
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/check-orchestrator-untracked.mjs",
       "lane": "orchestrator",
-      "at": "2026-11-28T15:26:41.804Z",
+      "at": "2026-11-27T00:09:10.585Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 3,
        "areas": 3,
        "minutes": 15,
-       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 2,
      "createdAt": "2026-11-27T00:09:10.592Z",
-     "updatedAt": "2026-11-28T15:52:32.775Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:52:32.691Z",
      "statusBy": "headless",
      "attempt": 1,
@@ -406874,19 +406809,18 @@
       "rule": "contracts",
       "why": "Contracts: it touches framework/schemas/data-store-paths.json",
       "lane": "orchestrator",
-      "at": "2026-11-28T16:25:04.406Z",
+      "at": "2026-11-28T13:31:41.919Z",
       "suggested": "Fable",
       "facts": {
        "files": 10,
        "areas": 7,
        "minutes": 45,
-       "dependents": 134,
        "priorFailures": 0
       }
      },
-     "rev": 26,
+     "rev": 2,
      "createdAt": "2026-11-28T13:31:41.924Z",
-     "updatedAt": "2026-11-28T19:03:48.870Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T18:58:19.639Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -407065,19 +406999,18 @@
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/check-one-store.mjs",
       "lane": "orchestrator",
-      "at": "2026-11-28T16:25:04.406Z",
+      "at": "2026-11-28T13:31:41.919Z",
       "suggested": "Fable",
       "facts": {
        "files": 6,
        "areas": 4,
        "minutes": 30,
-       "dependents": 0,
        "priorFailures": 0
       }
      },
-     "rev": 12,
+     "rev": 3,
      "createdAt": "2026-11-28T13:31:41.925Z",
-     "updatedAt": "2026-11-28T17:06:20.117Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T17:06:20.034Z",
      "statusBy": "headless",
      "attempt": 3,
@@ -407604,7 +407537,7 @@
    "pr": "948",
    "priority": "P1",
    "createdAt": "2026-11-28T12:41:10.484Z",
-   "updatedAt": "2026-11-28T15:23:20.587Z",
+   "updatedAt": "2026-11-28T16:02:01.899Z",
    "builtAt": "",
    "notes": [
     {
@@ -407613,15 +407546,18 @@
     },
     {
      "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
-     "at": "2026-11-28T13:31:01.172Z"
+     "at": "2026-11-28T13:31:01.172Z",
+     "by": "watchdog"
     },
     {
      "text": "Watchdog: build stuck at pending (3 min past budget): re-ran the transition (2).",
-     "at": "2026-11-28T13:34:02.266Z"
+     "at": "2026-11-28T13:34:02.266Z",
+     "by": "watchdog"
     },
     {
      "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (5 min past its budget).",
-     "at": "2026-11-28T13:36:02.300Z"
+     "at": "2026-11-28T13:36:02.300Z",
+     "by": "watchdog"
     },
     {
      "text": "Draft PR #948 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/948.",
@@ -407638,6 +407574,18 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-start-build-hand-dispatcher-off-right--s1--sully, shared account login)",
      "at": "2026-11-28T15:17:54.916Z"
+    },
+    {
+     "text": "Headless run axf-start-build-hand-dispatcher-off-right--s1--sully: brief only · start 12.8K tokens ($0.10) · cost $17.38 · 136 turns · 6 tools, MCP none",
+     "at": "2026-11-28T15:55:51.227Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $17.38",
+     "at": "2026-11-28T15:55:58.117Z"
+    },
+    {
+     "text": "Watchdog: UI Review item r-20261128-2085ae8b → Remove: The build was cancelled (PR #948 open; not on main; build start-build-hand-dispatcher-off-right: archived)",
+     "at": "2026-11-28T16:02:01.899Z"
     }
    ],
    "approvals": [],
@@ -407719,27 +407667,26 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T15:56:24.035Z",
      "note": "Part 1: 3 plan steps in one session (they touch the same files).",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
       "why": "Contracts: it touches framework/spec/check-build-start-now.mjs",
       "lane": "orchestrator",
-      "at": "2026-11-28T15:16:03.612Z",
+      "at": "2026-11-28T13:36:43.222Z",
       "suggested": "Fable",
       "facts": {
        "files": 9,
        "areas": 5,
        "minutes": 45,
-       "dependents": 90,
        "priorFailures": 0
       }
      },
-     "rev": 6,
+     "rev": 2,
      "createdAt": "2026-11-28T13:36:43.226Z",
-     "updatedAt": "2026-11-28T15:17:31.482Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:17:31.365Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -407808,9 +407755,7 @@
     "source": "console",
     "status": "pending",
     "stepAt": {
-     "st-mx0fuby01la8ih": "2026-11-28T13:20:36.600Z",
-     "st-mx0fuby01m6nfr": "2026-11-28T13:20:36.600Z",
-     "st-mx0fuby01necyr": "2026-11-28T13:20:36.600Z"
+     "st-mx0gf1sq1lnrfb": "2026-11-28T13:36:43.226Z"
     }
    },
    "queue": null,
@@ -407895,7 +407840,7 @@
    "pr": "#945",
    "mergedAt": "2026-11-28T16:23:43Z",
    "createdAt": "2026-11-28T14:18:15.811Z",
-   "updatedAt": "2026-11-28T16:34:21.823Z",
+   "updatedAt": "2026-11-28T17:02:51.945Z",
    "builtAt": "",
    "notes": [
     {
@@ -407904,15 +407849,18 @@
     },
     {
      "text": "Split by Fable into 3 steps (40 min). The triage gate assigns the models.",
-     "at": "2026-11-28T14:18:58.619Z"
+     "at": "2026-11-28T14:18:58.619Z",
+     "by": "orchestrator"
     },
     {
      "text": "Clash: 2 steps of 3 touch files that B-2622 (Build profiles manager (browse, view, create, edit, switch, duplicate, merge, mo) has not landed yet (framework/cli/profiles.mjs, framework/cli/persist.mjs, apps/console-web/server/main.py). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Run 1 clean step now, defer 2 (defer).",
-     "at": "2026-11-28T14:18:58.619Z"
+     "at": "2026-11-28T14:18:58.619Z",
+     "by": "orchestrator"
     },
     {
      "text": "Clash answered (admin): every step runs now.",
-     "at": "2026-11-28T15:10:57.976Z"
+     "at": "2026-11-28T15:10:57.976Z",
+     "by": "admin"
     },
     {
      "text": "On hold (console): Brett: this runs directly on the VPS, not through the pipeline. It keeps its place and is skipped until released.",
@@ -407933,18 +407881,6 @@
     {
      "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"failing check\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"failing check\").",
      "at": "2026-11-28T15:29:39.187Z"
-    },
-    {
-     "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"failing check\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"failing check\").",
-     "at": "2026-11-28T15:29:48.730Z"
-    },
-    {
-     "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"failing check\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"failing check\").",
-     "at": "2026-11-28T15:30:05.303Z"
-    },
-    {
-     "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"failing check\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"failing check\").",
-     "at": "2026-11-28T15:30:20.671Z"
     },
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-ci-pr945-profile-manager--s1--rhonda, shared account login)",
@@ -408004,20 +407940,22 @@
     },
     {
      "text": "Cancelled from Building (console): PR 945 already merged by Brett; free the active place for ci-skip-gate. 1 step session still running end on their own; nothing of them is landed.",
-     "at": "2026-11-28T16:34:21.824Z",
-     "by": "console"
-    }
-   ],
-   "approvals": [
+     "at": "2026-11-28T16:34:21.824Z"
+    },
     {
-     "phase": 1,
-     "from": "Fable",
-     "to": "Opus",
-     "at": "2026-11-28T15:53:44.338Z",
-     "by": "auto",
-     "kind": "downgrade"
+     "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"failing check\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"failing check\").",
+     "at": "2026-11-28T15:29:48.730Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"failing check\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"failing check\").",
+     "at": "2026-11-28T15:30:05.303Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (CI failures: it says \"failing check\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"failing check\").",
+     "at": "2026-11-28T15:30:20.671Z"
     }
    ],
+   "approvals": [],
    "upgradeRequests": [],
    "origin": {
     "said": "",
@@ -408030,53 +407968,6 @@
     "verbatim": false,
     "from": "",
     "addenda": []
-   },
-   "pipeline": {
-    "queuedAt": "",
-    "queuedBy": "",
-    "account": "",
-    "session": "",
-    "slot": "",
-    "model": "",
-    "phase": "",
-    "launchedAt": "",
-    "runs": 0,
-    "crashes": 0,
-    "lastRun": null,
-    "split": null,
-    "splitRequested": "",
-    "note": "",
-    "route": "",
-    "dispatchedAt": "",
-    "planned": null,
-    "tried": [],
-    "pickedAt": "",
-    "heldAt": "",
-    "heldBy": "",
-    "heldWhy": "",
-    "maxParallel": 0,
-    "budgetUsd": 0,
-    "spentUsd": 0,
-    "runEnd": {
-     "at": "2026-11-28T16:15:08.863Z",
-     "exit": 129,
-     "signal": "HUP",
-     "kind": "crash",
-     "limit": "",
-     "account": "mossesx-max-",
-     "session": "axf-fix-ci-pr945-profile-manager--s3",
-     "phase": ""
-    }
-   },
-   "emergency": {
-    "at": "2026-11-28T15:25:11.699Z",
-    "by": "Brett"
-   },
-   "shipped": {
-    "id": "sm-fix-ci-pr945-profile-manager",
-    "rev": 1,
-    "at": "2026-11-28T16:27:10Z",
-    "landedCommit": ""
    },
    "steps": [
     {
@@ -408108,21 +407999,20 @@
       "model": "Fable",
       "rule": "ci-fix",
       "why": "CI failures: it says \"failing check\"",
-      "lane": "emergency",
-      "at": "2026-11-28T15:29:41.417Z",
+      "lane": "orchestrator",
+      "at": "2026-11-28T14:18:58.619Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
        "files": 6,
        "areas": 6,
        "minutes": 15,
-       "dependents": 29,
        "priorFailures": 0
       }
      },
-     "rev": 12,
+     "rev": 2,
      "createdAt": "2026-11-28T14:18:58.624Z",
-     "updatedAt": "2026-11-28T15:50:33.509Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:50:33.429Z",
      "statusBy": "headless",
      "attempt": 2,
@@ -408210,8 +408100,8 @@
       "model": "Opus",
       "rule": "designer",
       "why": "Splitter's suggestion: the splitting stage judged it Opus work",
-      "lane": "emergency",
-      "at": "2026-11-28T15:29:41.417Z",
+      "lane": "orchestrator",
+      "at": "2026-11-28T14:18:58.619Z",
       "suggested": "Opus",
       "suggestedBy": "splitter",
       "facts": {
@@ -408221,9 +408111,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 12,
+     "rev": 2,
      "createdAt": "2026-11-28T14:18:58.624Z",
-     "updatedAt": "2026-11-28T15:54:41.742Z",
+     "updatedAt": "2026-11-29T03:02:50.535Z",
      "statusAt": "2026-11-28T15:54:41.659Z",
      "statusBy": "headless",
      "attempt": 2,
@@ -408432,7 +408322,21 @@
    "rev": 67,
    "deleted": false,
    "deletedAt": "",
-   "pending": null,
+   "pending": {
+    "model": "Fable",
+    "status": "complete",
+    "estimate": "",
+    "source": "plan-studio-2",
+    "planId": "fix-ci-on-pr-945-profile-manager-n3nx",
+    "createdAt": "2026-11-28T14:18:15.811Z",
+    "builtAt": "2026-11-28T17:02:51.945Z",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx0hxe4g1l0yp1": "2026-11-28T14:18:58.624Z",
+     "st-mx0hxe4g1mk963": "2026-11-28T14:18:58.624Z",
+     "st-mx0hxe4g1n6ant": "2026-11-28T14:18:58.624Z"
+    }
+   },
    "queue": null,
    "defaultAt": "2026-11-28T14:19:01.699Z",
    "rearranged": false,
@@ -408518,13 +408422,13 @@
    "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "",
+   "pendingId": "ci-skip-gate",
    "branch": "claude/ci-skip-gate--s12",
    "pr": "957",
    "mergedAt": "2026-11-29T01:14:03Z",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-29T01:14:35.813Z",
-   "builtAt": "",
+   "updatedAt": "2026-11-29T01:16:46.644Z",
+   "builtAt": "2026-11-29T01:16:46.644Z",
    "notes": [
     {
      "text": "Plan Studio 2.0 item: ci-skip-gate-when-a-build-may-la-st58 (Fixes › CI skip gate: when a build may land without CI). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
@@ -410188,108 +410092,87 @@
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Reconciler: PR #957 names s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13 done",
@@ -410297,98 +410180,79 @@
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:05:51.867Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:05:51.867Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:05:51.867Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:05:51.867Z"
     },
     {
      "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:05:51.867Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:05:51.867Z"
     },
     {
      "text": "Watchdog: build stuck at building (121 min past budget): re-ran the transition (1), the tick exited 1.",
-     "at": "2026-11-29T01:05:51.867Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:05:51.867Z"
     },
     {
      "text": "Refused building → landed (asked by claude): landed needs CI green on the merge commit: landed.ci is failure. Done means merged, CI green on main and verified (done-means-merged@1).",
@@ -410397,6 +410261,10 @@
     {
      "text": "Shipped manifest sm-ci-skip-gate rev 1 sent to Shipped features (orchestrator): PR #957, 62 file(s), 5 test line(s), 8 open.",
      "at": "2026-11-29T01:14:29Z"
+    },
+    {
+     "text": "Watchdog: UI Review item r-20261128-dd7d14d9 → Complete: Its PR merged on main (PR #957 merged 2026-11-29T01:14:03Z (699d650eecf7); on main by squash 699d650eecf7; build ci-skip-gate: landed)",
+     "at": "2026-11-29T01:16:46.644Z"
     }
    ],
    "approvals": [],
@@ -410413,107 +410281,28 @@
     "from": "brief",
     "addenda": []
    },
-   "pipeline": {
-    "queuedAt": "",
-    "queuedBy": "",
-    "account": "",
-    "session": "",
-    "slot": "",
-    "model": "",
-    "phase": "",
-    "launchedAt": "",
-    "runs": 0,
-    "crashes": 0,
-    "lastRun": null,
-    "split": null,
-    "splitRequested": "",
-    "note": "",
-    "route": "",
-    "dispatchedAt": "",
-    "planned": null,
-    "tried": [],
-    "pickedAt": "",
-    "heldAt": "",
-    "heldBy": "",
-    "heldWhy": "",
-    "maxParallel": 0,
-    "budgetUsd": 0,
-    "spentUsd": 0,
-    "runEnd": {
-     "at": "2026-11-28T23:32:56.577Z",
-     "exit": 0,
-     "signal": "",
-     "kind": "phase-done",
-     "limit": "",
-     "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s13--rhonda",
-     "phase": ""
-    }
-   },
-   "emergency": {
-    "at": "2026-11-28T17:53:21.463Z",
-    "by": "Brett"
-   },
-   "landed": {
-    "pr": 957,
-    "sha": "699d650eecf7832b5a7f90b7e2af771105c705ca",
-    "mergedAt": "2026-11-29T01:14:03Z",
-    "ci": "failure",
-    "ciAt": "",
-    "ciRun": "",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
-   },
-   "shipped": {
-    "id": "sm-ci-skip-gate",
-    "rev": 1,
-    "at": "2026-11-29T01:14:29Z",
-    "landedCommit": ""
-   },
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx0mu8p41l111a",
+     "uid": "st-mx197j0o2sc6ql",
      "title": "",
      "text": "Design the ci-skip@1 contract as a pure engine in framework/core/ci-skip.mjs (no I/O). Export `CI_SKIP_RULES` (open registry, starting with `docs-only`: every changed file is docs, i.e. *.md, _claude/**, docs folders, with no code, schema, asset or workflow; and `last-step-only-failure`: the build's only CI failures come from files changed by its last step and every earlier step's checks passed, as on PR 945), `evaluateCiSkip({build, changedFiles, stepFiles, ciRuns, rules, settings}) -> {verdict:'skip'|'ask'|'no', rule, reasons[]}` and `normSkipRecord(rec)` for a skip record {id, build, pr, rule, verdict, decidedBy, at, headSha, mainSha, reasons}. Each rule carries `decide: 'ask'|'auto'`, default 'ask' (skips are decided case by case for now); rules can be added later without changing the contract. Write framework/spec/CI-SKIP.md, the golden fixture framework/spec/fixtures/ci-skip.json and framework/spec/check-ci-skip.mjs (with --write to regenerate). Record the Kotlin twin as a deferred gap in the spec only; do not edit PORTING.md. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "framework/core/ci-skip.mjs",
-      "framework/spec/CI-SKIP.md",
-      "framework/spec/fixtures/ci-skip.json",
-      "framework/spec/check-ci-skip.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #957 (land/ci-skip-gate)",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"ci failures\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Fable",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 4,
-       "areas": 2,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 43,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:22:01.508Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -410784,46 +410573,25 @@
     },
     {
      "id": "s2",
-     "uid": "st-mx0mu8p41m5ckf",
+     "uid": "st-mx197j0o2teq1s",
      "title": "",
      "text": "Design the main-hold@1 contract as a pure state engine in framework/core/main-hold.mjs (no I/O). State {state:'clear'|'watching'|'red'|'fixing'|'patched', since, skip:{build, pr, mergeSha}, fix:{session, startedAt, attempts}, patchedSha, repull:{requiredSince, done:[buildIds]}}. Export `afterSkip(state, skip)` (a CI skip merged: hold starts, nothing new builds or lands until main is green), `onMainCi(state, {sha, conclusion})` (green -> clear, or patched when it was red; red -> red and a Fable fix-forward is wanted), `wantsFixForward(state)`, `onFixStarted(state, session)`, `blocksBuilding(state)` and `blocksLanding(state)` (true until main is green; the fix-forward build itself is exempt through `isFixForward(build)`), and `needsRepull(state, build)` / `markRepulled(state, buildId)` (once main is patched, every open build and branch merges main before it continues or lands). Write framework/spec/MAIN-HOLD.md, the fixture framework/spec/fixtures/main-hold.json and framework/spec/check-main-hold.mjs (with --write). Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "framework/core/main-hold.mjs",
-      "framework/spec/MAIN-HOLD.md",
-      "framework/spec/fixtures/main-hold.json",
-      "framework/spec/check-main-hold.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #957 (land/ci-skip-gate)",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it touches framework/core/main-hold.mjs",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Fable",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 4,
-       "areas": 2,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 30,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:02:02.093Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -411038,46 +410806,25 @@
     },
     {
      "id": "s3",
-     "uid": "st-mx0mu8p41n13gg",
+     "uid": "st-mx197j0o2u9q5x",
      "title": "",
      "text": "Add the Postgres tables for this build to axf-data (no-json-data@1): in services/axf-data/tables.py add a RecordTable `ci_skips` (one row per skip decision, keyed by id) and a DocTable `main_hold` (the single main-hold@1 state document), both under a new registry namespace `ci-skip`. Register the namespace and its paths (`ci-skip/skips`, `ci-skip/main-hold`) in framework/schemas/data-store-paths.json and add the two lines to framework/spec/DATA-INVENTORY.md. Add or extend the axf-data table test in services/axf-data for the two tables. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "12 min",
-     "files": [
-      "services/axf-data/tables.py",
-      "services/axf-data/",
-      "framework/schemas/data-store-paths.json",
-      "framework/spec/DATA-INVENTORY.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #957 (land/ci-skip-gate)",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it touches framework/schemas/data-store-paths.json",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 4,
-       "areas": 3,
-       "minutes": 12,
-       "dependents": 14,
-       "priorFailures": 0
-      }
-     },
-     "rev": 42,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:57:52.257Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -411341,46 +411088,25 @@
     },
     {
      "id": "s4",
-     "uid": "st-mx0mu8p41obv5c",
+     "uid": "st-mx197j0o2v3xr8",
      "title": "",
      "text": "Add the ci-skip rules to the gate's rule set (gate-rules@1). In framework/core/gate-rules.mjs (find the real file from framework/spec/check-gate-rules.mjs) add a `ciSkip` section to the default rule set: `enabled`, per-rule entries `docs-only` and `last-step-only-failure` each with `decide: 'ask'|'auto'` (default 'ask'), `holdMainUntilGreen: true`, `fixForwardModel: 'Fable'` and `repullAfterPatch: true`, with a migration that adds the defaults to an existing stored rule set and loses nothing. Regenerate the fixture with `node framework/spec/check-gate-rules.mjs --write` and update the gate rules spec doc. Do not touch framework/core/ci-skip.mjs or main-hold.mjs, which other steps create. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "framework/core/gate-rules.mjs",
-      "framework/spec/check-gate-rules.mjs",
-      "framework/spec/fixtures/gate-rules.json",
-      "framework/spec/GATE-RULES.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #957 (land/ci-skip-gate)",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it touches framework/core/gate-rules.mjs",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Fable",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 4,
-       "areas": 2,
-       "minutes": 15,
-       "dependents": 9,
-       "priorFailures": 0
-      }
-     },
-     "rev": 39,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T22:07:26.467Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -411630,44 +411356,25 @@
     },
     {
      "id": "s5",
-     "uid": "st-mx0mu8p41pqgic",
+     "uid": "st-mx197j0o2wi8wt",
      "title": "",
      "text": "Write the main-hold driver CLI, framework/cli/main-hold.mjs (new file, header comment describing it). It imports the pure engine `framework/core/main-hold.mjs` (built by a parallel step: exports afterSkip, onMainCi, wantsFixForward, onFixStarted, blocksBuilding, blocksLanding, needsRepull, markRepulled, isFixForward) and reads and writes state only through framework/core/data-files.mjs at namespace path `ci-skip/main-hold`. Commands: `status` (JSON and plain), `skip <build> --pr <n> --sha <sha>` (start the hold after a skipped landing), `tick` (read main's latest CI conclusion from GitHub with a token from framework/cli/github-token.mjs, apply onMainCi, and when main is red after a skip launch ONE fix-forward session on Fable through deploy/claude-headless.sh with a brief that names the red run, the skipped PR and 'fix forward, do not revert', taking an agent slot, 3 attempts at most), `blocks building|landing [--build <id>]` (exit 0 = free, 4 = held, reason printed), `repull-needed <build>` and `repulled <build>`. Also export these as functions for the lander and dispatcher to import. Add framework/spec/check-main-hold-cli.mjs running it with a fake GitHub reader and AXF_DATA_DIR=off. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "framework/cli/main-hold.mjs",
-      "framework/spec/check-main-hold-cli.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #957 (land/ci-skip-gate)",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"main is red\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 2,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 39,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T22:39:23.365Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -411917,19 +411624,15 @@
     },
     {
      "id": "s6",
-     "uid": "st-mx0mu8p41q0b6k",
+     "uid": "st-mx197j0o2xst03",
      "title": "",
      "text": "Wire the skip gate into the lander. Add deploy/lander/ci-skip.mjs (new) that gathers the inputs for a landing (changed files per step from the builds store and git, CI run results for the PR), calls `evaluateCiSkip` from framework/core/ci-skip.mjs (parallel step; signature `evaluateCiSkip({build, changedFiles, stepFiles, ciRuns, rules, settings}) -> {verdict:'skip'|'ask'|'no', rule, reasons}`) with the gate rule set's `ciSkip` section (read defensively, default: both rules on, decide 'ask'), and writes a skip record through framework/core/data-files.mjs to `ci-skip/skips`. In deploy/lander/run.mjs: (1) at the top of every run call `tick` from framework/cli/main-hold.mjs (parallel step) and land nothing while `blocks landing` holds, except the fix-forward build; (2) when a landing's CI is red or still pending and the verdict is 'skip', or 'ask' with a recorded decision of approved for that head sha, merge with the head pinned without waiting for CI, then call main-hold `skip <build> --pr --sha`; 'ask' with no decision keeps the build waiting with state `ci-skip-ask`; (3) when `repull-needed <build>` is true, merge main into the landing branch before anything else and mark `repulled`. Extend the lander's existing tests in deploy/lander for the three paths. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "deploy/lander/ci-skip.mjs",
-      "deploy/lander/run.mjs",
-      "deploy/lander/"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -411937,25 +411640,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:14:32.234Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"ci is red\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 28,
-       "priorFailures": 0
-      }
-     },
-     "rev": 40,
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:14:32.321Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:14:32.234Z",
      "statusBy": "headless",
      "attempt": 1,
@@ -412233,18 +411920,15 @@
     },
     {
      "id": "s7",
-     "uid": "st-mx0mu8p41r2l0v",
+     "uid": "st-mx197j0o2y2djc",
      "title": "",
      "text": "Hold the dispatcher while main is not green. In apps/console-web/plugins/build-orchestrator/pipeline.mjs `tick`: before starting the next Queue build, import the blocksBuilding check from framework/cli/main-hold.mjs (parallel step; `blocks building --build <id>` exits 0 = free, 4 = held, and exempts the fix-forward build) and start nothing while it holds; write one build note and one line in the tick output ('held: main is red after a CI skip'), and raise no 'nothing running while the Queue has work' alert during a hold. Load the module defensively so a missing file means not held. Add the case to the plugin's pipeline test. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "12 min",
-     "files": [
-      "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
-      "apps/console-web/plugins/build-orchestrator/"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -412252,25 +411936,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:19:23.695Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"main is red\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 12,
-       "dependents": 57,
-       "priorFailures": 0
-      }
-     },
-     "rev": 33,
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:19:23.771Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:19:23.695Z",
      "statusBy": "headless",
      "attempt": 3,
@@ -412484,19 +412152,15 @@
     },
     {
      "id": "s8",
-     "uid": "st-mx0mu8p41ssnqi",
+     "uid": "st-mx197j0o2zcsdb",
      "title": "",
      "text": "Re-pull main before a build continues. Add framework/cli/main-repull.mjs (new, with header comment): `check <build>` asks framework/cli/main-hold.mjs `repull-needed <build>` (parallel step; treat a missing module as not needed); `apply <build> [--worktree <dir>]` fetches origin, merges origin/main into the build's branch in its worktree, then calls `repulled <build>`; on a merge conflict it stops, writes a build note and exits 5 so the session's brief starts with 'resolve the merge of main first'. In deploy/claude-headless.sh call `main-repull.mjs apply` before a session is started or resumed on an existing build branch. Add framework/spec/check-main-repull.mjs with a temp git repo covering clean merge, conflict and not needed. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "14 min",
-     "files": [
-      "framework/cli/main-repull.mjs",
-      "deploy/claude-headless.sh",
-      "framework/spec/check-main-repull.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -412504,25 +412168,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:11:14.150Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "merge-clash",
-      "why": "Merge clashes: it says \"merge conflict\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 3,
-       "minutes": 14,
-       "dependents": 61,
-       "priorFailures": 0
-      }
-     },
-     "rev": 20,
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:11:14.288Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:11:14.150Z",
      "statusBy": "headless",
      "attempt": 1,
@@ -412663,19 +412311,15 @@
     },
     {
      "id": "s9",
-     "uid": "st-mx0mu8p41tavqr",
+     "uid": "st-mx197j0o30kkov",
      "title": "",
      "text": "Server side of the skip gate in the gate plugin (apps/console-web/plugins/gate/server/, new file ci_skip.py plus its registration in the plugin's router file): routes under /api/plugins/gate/ci-skip: GET `skips` (records from `ci-skip/skips` through server/data_store.py), GET `hold` (the main-hold state at `ci-skip/main-hold`), POST `decide` {id, decision: approve|deny} marked personOnly (Brett's own signed-in click only; refuse console-token, session and agent callers) and GET `rules` (the ciSkip section of the gate rule set). Register a health@1 check through plugin_services 'axf.health@1': 'Main is red after a CI skip' (what broke, since when, Fix = open the fix-forward session) and a waiting item for a skip that needs his decision. Declare both notifications in the plugin's notify.json (notify-types@1). Add tests in the plugin's test file. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/gate/server/",
-      "apps/console-web/plugins/gate/notify.json",
-      "apps/console-web/plugins/gate/test.py"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -412683,25 +412327,9 @@
      "done": true,
      "doneAt": "2026-11-28T19:30:23.419Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"main is red\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 14,
-       "priorFailures": 0
-      }
-     },
-     "rev": 14,
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T19:30:23.514Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T19:30:23.419Z",
      "statusBy": "headless",
      "attempt": 3,
@@ -412802,19 +412430,15 @@
     },
     {
      "id": "s10",
-     "uid": "st-mx0mu8p41uqhbs",
+     "uid": "st-mx197j0o319xm9",
      "title": "",
      "text": "Console UI for the skip gate in the gate plugin's web folder only (apps/console-web/plugins/gate/web/ or src/, not its server folder): a 'CI skip' panel in Builds → VPS Configuration with (a) the main-hold status line (clear / watching / red / fixing / patched, with the skipped PR and the fix session), (b) the list of skip records in a DataGrid (build, PR, rule, verdict, who decided, when), with Approve / Deny on rows waiting for a decision, calling POST /api/plugins/gate/ci-skip/decide (built by a parallel step; also GET skips, hold, rules under the same prefix), and (c) the rule switches (docs-only, last-step-only-failure: on/off, ask/auto). Framework controls and tokens only, console-control targets on every control (data-axf-target), help stub text. Follow the session brief's UI Review rule: 3 options as assets with desktop and phone shots. Run check-theme, check-controls and check-console-control. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/gate/web/",
-      "apps/console-web/plugins/gate/assets/",
-      "apps/console-web/plugins/gate/plugin.json"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -412822,26 +412446,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:16:13.560Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "second-try",
-      "why": "Second try: 1 failed try (limit 1)",
-      "lane": "emergency",
-      "at": "2026-11-28T19:29:36.539Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 1
-      }
-     },
-     "rev": 22,
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:16:13.669Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:16:13.560Z",
      "statusBy": "headless",
      "attempt": 2,
@@ -412985,21 +412592,15 @@
     },
     {
      "id": "s11",
-     "uid": "st-mx0mu8p41vrmop",
+     "uid": "st-mx197j0o32ot21",
      "title": "",
      "text": "Write Brett's three Nov 28 2026 rules into the Claude files, with his words quoted: (1) the CI skip gate (docs-only, last-step-only failure, decided case by case, fix forward with a Fable session if main goes red); (2) main has to pass CI before anything else gets built or merged, and after a CI skip nothing new builds or lands until main is green; (3) once main is patched every open build and branch re-pulls main before it continues or lands. Add them to _claude/shared/rules/RULES.md (next to 'Only the lander merges', with the <!-- axf-plugin:gate --> marker), _claude/rules/RULES.md, _claude/memory/decisions.md and one line in CLAUDE.md's Conventions; add _claude/memory/docs/ci-skip-gate.md describing the flow, commands (`node framework/cli/main-hold.mjs status|tick`, `main-repull.mjs`) and specs. Docs only, no code. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "10 min",
-     "files": [
-      "_claude/shared/rules/RULES.md",
-      "_claude/rules/RULES.md",
-      "_claude/memory/decisions.md",
-      "_claude/memory/docs/ci-skip-gate.md",
-      "CLAUDE.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -413007,24 +412608,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:28:14.383Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it says \"specs\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 5,
-       "areas": 2,
-       "minutes": 10,
-       "priorFailures": 0
-      }
-     },
-     "rev": 26,
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:28:14.468Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:28:14.383Z",
      "statusBy": "headless",
      "attempt": 2,
@@ -413193,45 +412779,25 @@
     },
     {
      "id": "s12",
-     "uid": "st-mx0mu8p41wj89k",
+     "uid": "st-mx197j0o33q875",
      "title": "",
      "text": "Tests and report. Add framework/spec/check-ci-skip-flow.mjs (new): an end-to-end run with fakes and AXF_DATA_DIR=off covering docs-only skip, last-step-only failure (the PR 945 shape), 'ask' waiting for a decision, hold after a skip blocking the dispatcher and the lander, main red -> one Fable fix-forward launch, main green -> patched -> every open build re-pulls -> clear; it skips cleanly with a named reason for any module not present in this worktree. Register check-ci-skip.mjs, check-main-hold.mjs, check-main-hold-cli.mjs, check-main-repull.mjs and this flow check in the CI workflow (.github/workflows/android.yml, the step that runs the spec checks). Run check-json-data-writes.mjs, check-gate-rules.mjs and builds-store.mjs verify and record the results. Write _claude/builds/reports/ci-skip-gate.md: what was built per step, the contracts (ci-skip@1, main-hold@1), settings and defaults, tests with results, known gaps (Kotlin twin deferred, rules decided case by case). Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "framework/spec/check-ci-skip-flow.mjs",
-      ".github/workflows/android.yml",
-      "_claude/builds/reports/ci-skip-gate.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "",
+     "doneAt": "2026-11-29T01:16:46.644Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it touches framework/spec/check-ci-skip-flow.mjs",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 3,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 23,
+     "rev": 1,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:35:58.994Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:35:47.762Z",
      "statusBy": "watchdog",
      "attempt": 2,
@@ -413393,7 +412959,7 @@
     },
     {
      "id": "s13",
-     "uid": "st-mx0pmipo1l7bei",
+     "uid": "st-mx197j0o34mi8p",
      "title": "",
      "text": "Brett's rule (Nov 28 voice): CI never runs right after a build finishes. The lander's order is: build done -> wait its turn to land -> pull latest main into the branch right before merging -> run CI once -> merge. Remove any CI trigger that fires when a build or step finishes; CI runs only in the lander's pre-merge pass. Tests, report.",
      "model": "Fable",
@@ -413409,23 +412975,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:36:19.772Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "designer",
-      "why": "Splitter's suggestion: marked Fable when it was split",
-      "lane": "emergency",
-      "at": "2026-11-28T18:03:16.030Z",
-      "suggested": "Fable",
-      "facts": {
-       "files": 0,
-       "areas": 0,
-       "minutes": 30,
-       "priorFailures": 0
-      }
-     },
-     "rev": 26,
+     "rev": 1,
      "createdAt": "2026-11-28T17:54:27.980Z",
-     "updatedAt": "2026-11-28T23:36:19.865Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:36:19.772Z",
      "statusBy": "headless",
      "attempt": 3,
@@ -413606,41 +413158,40 @@
     "all"
    ],
    "order": {
-    "all": 7
+    "all": 1088
    },
-   "fromProfile": "main-framework",
    "kind": "build",
-   "planRef": "ci-skip-gate-when-a-build-may-la-st58",
+   "planRef": "",
    "rev": 830,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "",
-    "createdAt": "2026-11-28T16:33:22.672Z",
-    "estimate": "",
     "model": "Fable",
-    "planId": "ci-skip-gate-when-a-build-may-la-st58",
-    "prefixSteps": true,
+    "status": "complete",
+    "estimate": "",
     "source": "plan-studio-2",
-    "status": "pending",
+    "planId": "ci-skip-gate-when-a-build-may-la-st58",
+    "createdAt": "2026-11-28T16:33:22.672Z",
+    "builtAt": "2026-11-29T01:16:46.644Z",
+    "prefixSteps": true,
     "stepAt": {
-     "st-mx0mu8p41l111a": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41m5ckf": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41n13gg": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41obv5c": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41pqgic": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41q0b6k": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41r2l0v": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41ssnqi": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41tavqr": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41uqhbs": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41vrmop": "2026-11-28T16:36:29.704Z",
-     "st-mx0mu8p41wj89k": "2026-11-28T16:36:29.704Z",
-     "st-mx0pmipo1l7bei": "2026-11-28T17:54:27.980Z"
+     "st-mx197j0o2sc6ql": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o2teq1s": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o2u9q5x": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o2v3xr8": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o2wi8wt": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o2xst03": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o2y2djc": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o2zcsdb": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o30kkov": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o319xm9": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o32ot21": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o33q875": "2026-11-28T16:36:29.704Z",
+     "st-mx197j0o34mi8p": "2026-11-28T17:54:27.980Z"
     }
    },
    "queue": null,
-   "defaultAt": "2026-11-28T16:36:32.569Z",
+   "defaultAt": "2026-11-29T03:02:39.578Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
@@ -413722,13 +413273,13 @@
    "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "",
+   "pendingId": "pipeline-autofixer",
    "branch": "claude/pipeline-autofixer--s7",
    "pr": "958",
    "mergedAt": "2026-11-29T00:55:20Z",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-29T01:02:57.975Z",
-   "builtAt": "",
+   "updatedAt": "2026-11-29T03:01:21.432Z",
+   "builtAt": "2026-11-29T03:01:21.432Z",
    "notes": [
     {
      "text": "Plan Studio 2.0 item: pipeline-autofixer-vps-fixes-the-jxxt (Fixes › Pipeline Autofixer: VPS fixes the pipeline by itself until it works). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
@@ -415536,143 +415087,115 @@
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:05:48.893Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:05:48.893Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:10:49.347Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:10:49.347Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:15:49.437Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:15:49.437Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:20:49.823Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:20:49.823Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:25:49.891Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:25:49.891Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:30:50.193Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:30:50.193Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:35:50.505Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:35:50.505Z"
     },
     {
      "text": "Reconciler: PR #958 names s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16 done",
@@ -415680,83 +415203,67 @@
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:40:50.650Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:40:50.650Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:45:50.946Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:45:50.946Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:50:51.147Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:50:51.147Z"
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T00:55:51.425Z",
-     "by": "watchdog"
+     "at": "2026-11-29T00:55:51.425Z"
     },
     {
      "text": "Refused building → landed (asked by claude): landed needs the PR merged to main: mergedAt is empty. Done means merged, CI green on main and verified (done-means-merged@1).",
@@ -415772,8 +415279,7 @@
     },
     {
      "text": "Store: refused a write by lander, nothing of it was kept: s1 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s2 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s4 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s6 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s7 attempts used up: step failed at attempt 5 of",
-     "at": "2026-11-29T00:59:41.494Z",
-     "by": "store"
+     "at": "2026-11-29T00:59:41.494Z"
     },
     {
      "text": "Shipped manifest sm-pipeline-autofixer rev 1 sent to Shipped features (orchestrator): PR #958, 61 file(s), 5 test line(s), 7 open.",
@@ -415781,67 +415287,34 @@
     },
     {
      "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
-     "at": "2026-11-29T01:00:51.701Z",
-     "by": "watchdog"
+     "at": "2026-11-29T01:00:51.701Z"
     },
     {
      "text": "PR #958 is out of draft: the build is built, the lander takes it.",
-     "at": "2026-11-29T01:01:59.832Z",
-     "by": "orchestrator"
+     "at": "2026-11-29T01:01:59.832Z"
     },
     {
      "text": "Store: refused a write by lander, nothing of it was kept: s1 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s2 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s4 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s6 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s7 attempts used up: step failed at attempt 5 of",
-     "at": "2026-11-29T01:02:10.468Z",
-     "by": "store"
+     "at": "2026-11-29T01:02:10.468Z"
     },
     {
      "text": "Watchdog: UI Review item r-20261128-2ad18949 → Complete: Its PR merged on main (PR #958 merged 2026-11-29T00:55:20Z (26de52a846a9); on main by squash 26de52a846a9; build pipeline-autofixer: merging-pr)",
      "at": "2026-11-29T01:02:46.634Z"
     }
    ],
-   "approvals": [
-    {
-     "phase": 1,
-     "from": "Fable",
-     "to": "Opus",
-     "at": "2026-11-28T18:46:44.680Z",
-     "by": "auto",
-     "kind": "downgrade"
-    },
-    {
-     "phase": 2,
-     "from": "Opus",
-     "to": "Fable",
-     "at": "2026-11-28T19:27:10.747Z",
-     "by": "auto",
-     "via": "policy",
-     "kind": "upgrade",
-     "note": "Fable upgrades need my approval is off (Brett's standing order, Nov 4 2026): upgraded by itself"
-    },
-    {
-     "phase": 3,
-     "from": "Fable",
-     "to": "Opus",
-     "at": "2026-11-28T19:56:15.553Z",
-     "by": "auto",
-     "kind": "downgrade"
-    }
-   ],
+   "approvals": [],
    "upgradeRequests": [],
    "origin": {
     "said": "a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.",
@@ -415855,115 +415328,28 @@
     "from": "brief",
     "addenda": []
    },
-   "pipeline": {
-    "queuedAt": "",
-    "queuedBy": "",
-    "account": "",
-    "session": "",
-    "slot": "",
-    "model": "",
-    "phase": "",
-    "launchedAt": "",
-    "runs": 0,
-    "crashes": 0,
-    "lastRun": null,
-    "split": null,
-    "splitRequested": "",
-    "note": "",
-    "route": "",
-    "dispatchedAt": "",
-    "planned": null,
-    "tried": [],
-    "pickedAt": "",
-    "heldAt": "",
-    "heldBy": "",
-    "heldWhy": "",
-    "maxParallel": 0,
-    "budgetUsd": 0,
-    "spentUsd": 0,
-    "runEnd": {
-     "at": "2026-11-28T23:50:12.809Z",
-     "exit": 0,
-     "signal": "",
-     "kind": "phase-done",
-     "limit": "",
-     "account": "mossesx-max-",
-     "session": "axf-pipeline-autofixer--s16--rhonda",
-     "phase": ""
-    }
-   },
-   "landing": {
-    "state": "merging",
-    "mergeLine": {
-     "position": 1,
-     "waitingFor": ""
-    }
-   },
-   "emergency": {
-    "at": "2026-11-28T18:00:24.384Z",
-    "by": "Brett"
-   },
-   "landed": {
-    "pr": 958,
-    "sha": "26de52a846a901d09e38a01e4b9569fcd2d1ea55",
-    "mergedAt": "2026-11-29T00:55:20Z",
-    "ci": "failure",
-    "ciAt": "",
-    "ciRun": "",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
-   },
-   "shipped": {
-    "id": "sm-pipeline-autofixer",
-    "rev": 1,
-    "at": "2026-11-29T00:59:51Z",
-    "landedCommit": ""
-   },
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx0q08zs1ll3nx",
+     "uid": "st-mx197j0m2c63gi",
      "title": "",
      "text": "Contract autofix@1 (cross-port, web only now). Write framework/core/pipeline-autofix.mjs: pure shapes + validators + reducers for (a) run {id, state: starting|running|stuck|restarting|waiting-missing|passed|stopped, startedAt, lastSeenAt, session, model, costUsd, lastTaskReadAt}, (b) task memory {doing, done[], next[], notes, updatedAt, rereadDueAt} with the 20-minute re-read rule (rereadDue(now), also due when stuck), (c) activity {id, runId, kind: action|check|test|fix|ci|merge|restart, title, state: running|pass|fail|skipped, startedAt, endedAt, durationMs, costUsd, details {commands[], output, errors[], files[], prs[], ciRuns[]}}, (d) missing {id, what, kind: token|key|tool|other, why, at, notified}, (e) totals(run, activities, task) -> {progressPct, pass, fail, running, costUsd, next}. Add framework/spec/PIPELINE-AUTOFIX.md, the golden fixture framework/spec/fixtures/pipeline-autofix.json and framework/spec/check-pipeline-autofix.mjs (--write regenerates). Record the Kotlin twin as a deferred gap in framework/spec/PORTING.md. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "framework/core/pipeline-autofix.mjs",
-      "framework/spec/PIPELINE-AUTOFIX.md",
-      "framework/spec/fixtures/pipeline-autofix.json",
-      "framework/spec/check-pipeline-autofix.mjs",
-      "framework/spec/PORTING.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it touches framework/core/pipeline-autofix.mjs",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Fable",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 5,
-       "areas": 2,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 45,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:15:09.570Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -416199,45 +415585,25 @@
     },
     {
      "id": "s2",
-     "uid": "st-mx0q08zs1m7yuj",
+     "uid": "st-mx197j0m2dnie9",
      "title": "",
      "text": "Data tables (no-json-data@1). In services/axf-data/tables.py add the Postgres tables for namespace plugins/pipeline-autofixer: autofix_runs (DocTable, one row per run), autofix_task (DocTable, the task memory: doing / done / next / notes / updatedAt / rereadDueAt), autofix_activities (RecordTable, one row per activity: id, runId, kind, title, state running|pass|fail|skipped, startedAt, endedAt, durationMs, costUsd, details json), autofix_terminal (RecordTable, one row per terminal chunk: runId, seq, stream in|out, text, at), autofix_missing (RecordTable: what, kind, why, at, notified). Register the namespace in framework/schemas/data-store-paths.json and add its lines to framework/spec/DATA-INVENTORY.md. Run the axf-data table tests. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "services/axf-data/tables.py",
-      "framework/schemas/data-store-paths.json",
-      "framework/spec/DATA-INVENTORY.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it touches framework/schemas/data-store-paths.json",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 3,
-       "minutes": 15,
-       "dependents": 14,
-       "priorFailures": 0
-      }
-     },
-     "rev": 62,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:36:37.467Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -416536,21 +415902,15 @@
     },
     {
      "id": "s3",
-     "uid": "st-mx0q08zs1nnhgl",
+     "uid": "st-mx197j0m2ea832",
      "title": "",
      "text": "Plugin scaffold only: apps/console-web/plugins/pipeline-autofixer/ with plugin.json (id pipeline-autofixer, description, builtWith, lifecycle.dataDir plugins/pipeline-autofixer, opens main, one view 'Pipeline Autofixer' under Builds), install.mjs, uninstall.mjs (--all leaves nothing), README.md (what it is, files, CLI, routes, lifecycle), notify.json (notify-types@1: one type 'autofix.missing' = something it can't get itself, one type 'autofix.passed') and the help stub text. Do not write any other file in the folder: other steps of this build own autofixer.mjs, probes.mjs, fix-cycle.mjs, transcript.mjs, brief.md, server/, web/ and e2e/. Run plugin-lifecycle check for the folder. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "12 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/plugin.json",
-      "apps/console-web/plugins/pipeline-autofixer/install.mjs",
-      "apps/console-web/plugins/pipeline-autofixer/uninstall.mjs",
-      "apps/console-web/plugins/pipeline-autofixer/README.md",
-      "apps/console-web/plugins/pipeline-autofixer/notify.json"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -416558,26 +415918,9 @@
      "done": true,
      "doneAt": "2026-11-28T19:09:49.396Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "blast-radius",
-      "why": "Blast radius: 14 files depend on what it touches (limit 10)",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 5,
-       "areas": 1,
-       "minutes": 12,
-       "dependents": 14,
-       "priorFailures": 0
-      }
-     },
-     "rev": 28,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:09:49.527Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T19:09:49.396Z",
      "statusBy": "headless",
      "attempt": 5,
@@ -416727,44 +416070,25 @@
     },
     {
      "id": "s4",
-     "uid": "st-mx0q08zs1o3sso",
+     "uid": "st-mx197j0m2fpe60",
      "title": "",
      "text": "State CLI the headless session uses to record everything: apps/console-web/plugins/pipeline-autofixer/autofixer.mjs (only this file). Commands: run start|heartbeat|state <s>|stop; task get|set --doing … --next …|done \"…\"|reread (stamps lastTaskReadAt and prints the task memory; exit code 4 from `task due` when 20 minutes passed or the run is stuck); activity open --kind action|check|test|fix|ci|merge|restart --title … (prints id) | activity log <id> --cmd … --output … --error … --file … --pr N --ci <run> | activity close <id> --state pass|fail|skipped [--cost usd]; missing add --what … --kind token|key|tool --why … (logs it and sends ONE notification through axf.notify@1 type autofix.missing; nothing else ever notifies Brett); totals; status --json. All reads and writes go through framework/core/data-files.mjs into namespace plugins/pipeline-autofixer (tables autofix_runs, autofix_task, autofix_activities, autofix_missing); never a JSON file write. Keep record shapes exactly: activity {id, runId, kind, title, state, startedAt, endedAt, durationMs, costUsd, details{commands[],output,errors[],files[],prs[],ciRuns[]}}. Header comment describes the tool. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/autofixer.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Opus",
-      "rule": "designer",
-      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
-      "lane": "emergency",
-      "at": "2026-11-28T18:56:52.646Z",
-      "from": "Fable",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 74,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:59:02.070Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -417170,17 +416494,15 @@
     },
     {
      "id": "s5",
-     "uid": "st-mx0q08zs1prwzk",
+     "uid": "st-mx197j0m2g85sa",
      "title": "",
      "text": "Pipeline probes = how the session decides what needs fixing: apps/console-web/plugins/pipeline-autofixer/probes.mjs (only this file). `probes.mjs run [--json]` runs read-only checks and prints a ranked list {id, title, ok, severity, evidence, suggestedFix}: builds store verify (framework/cli/builds-store.mjs verify), builds-live outbox stuck or poisoned, dispatcher cron axf-pipeline ticking (pipeline.mjs), agent-slots status (dead slot holders, queue not draining), lander timer axf-lander alive and lander-state not stuck on one build, landing-line / gate-rules checks, builds stuck in a status past a threshold (queued with free slots, building with no live session, built with no PR, failed with no retry), dead tmux/headless sessions, CI on main red, open 'CI build errors' issue, GitHub token broker answering, disk and memory floor, axf-data and console containers healthy. `probes.mjs one <id>` re-runs one. Each probe is an entry in an open registry array so more can be added. No writes anywhere. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/probes.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -417188,25 +416510,9 @@
      "done": true,
      "doneAt": "2026-11-28T19:17:37.784Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it says \"builds store\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 20,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T19:17:39.083Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T19:13:08.365Z",
      "statusBy": "headless",
      "attempt": 3,
@@ -417314,44 +416620,25 @@
     },
     {
      "id": "s6",
-     "uid": "st-mx0q08zs1qtfjx",
+     "uid": "st-mx197j0m2h7mel",
      "title": "",
      "text": "Safe fix cycle helper: apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs (only this file). `fix-cycle.mjs begin <slug>` cuts a worktree + branch autofix/<slug> from fresh main; `land <slug> --title …` commits, pulls main in, pushes with the GitHub App token (framework/cli/github-token.mjs), opens the PR, dispatches CI ONCE for that head (dispatch android.yml once when no pull_request run starts), waits for the result, and hands the PR to the lander (never merges a red head, never pushes code to main directly); only when the probe says the lander itself is the broken part does it do one deliberate head-pinned merge of that green PR and record why. `verify <slug>` re-runs the probe that motivated the fix plus a main-health check (CI on main green); on a failed verify it opens a revert PR through the same path so main is never left broken. `abandon <slug>` cleans the worktree and returns exit 5 = move on and come back later. Every phase prints one JSON line (phase, ok, pr, ciRun, sha, error) for the activity log. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Fable",
-      "rule": "second-try",
-      "why": "Second try: 2 failed tries (limit 1)",
-      "lane": "emergency",
-      "at": "2026-11-28T19:40:55.453Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 2
-      }
-     },
-     "rev": 48,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T22:25:44.118Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -417587,43 +416874,25 @@
     },
     {
      "id": "s7",
-     "uid": "st-mx0q08zs1rq9hj",
+     "uid": "st-mx197j0m2i3zod",
      "title": "",
      "text": "Transcript tailer for the live terminal and cost: apps/console-web/plugins/pipeline-autofixer/transcript.mjs (only this file). `transcript.mjs follow --run <id> --file <stream-json log>` tails the headless claude session's stream-json output, turns every event into terminal chunks {runId, seq, stream: in|out, text, at} (prompts and tool inputs = in; assistant text, tool results and errors = out; secrets masked with the same masking the console terminal uses) written as rows to autofix_terminal through framework/core/data-files.mjs (batched, never a JSON file), and keeps the run's costUsd / tokens current from usage events (framework/schemas/model-pricing.json). `transcript.mjs tail --run <id> --after <seq>` prints chunks for tests. Survives log rotation and a restarted session (continues seq). Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/transcript.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it says \"schemas\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 42,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T22:46:22.963Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -417852,42 +417121,25 @@
     },
     {
      "id": "s8",
-     "uid": "st-mx0q08zs1sgff1",
+     "uid": "st-mx197j0m2j462x",
      "title": "",
      "text": "The session's standing brief: apps/console-web/plugins/pipeline-autofixer/brief.md (only this file), starting with the `## Brett said (verbatim)` block from this build's origin (node framework/cli/build-origin.mjs get pipeline-autofixer). Plain rules for the headless session: goal = the pipeline works end to end; loop = `probes.mjs run` -> pick the top failing item -> `autofixer.mjs activity open` -> fix it in `fix-cycle.mjs begin/land/verify` (change, pull main, CI once, land, test) -> close the activity pass/fail -> next; a fix that fails twice is parked in task next[] and revisited after the others; main is never left broken (revert path); never ask Brett anything, never wait for 'fix it', never stop while a probe fails; re-read the task memory with `autofixer.mjs task reread` every 20 minutes and whenever stuck, and update doing/done/next after every activity; heartbeat every few minutes; only when something truly can't be obtained (a token, a key, a third-party tool) call `autofixer.mjs missing add` once and carry on with everything else; one agent, no sub-agents; Opus unless a step is pinned to Fable; heavy commands through `agent-slots.mjs heavy --`; when every probe passes run the full pipeline test (`e2e/full-pipeline-test.mjs`) and repeat the loop until it passes, then set the run state to passed. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "10 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/brief.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
-     "doneAt": "",
+     "doneAt": "2026-11-29T03:01:21.432Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "override",
-      "why": "the step names Fable",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 10,
-       "priorFailures": 0
-      }
-     },
-     "rev": 49,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T23:16:03.496Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:15:46.953Z",
      "statusBy": "watchdog",
      "attempt": 1,
@@ -418158,17 +417410,15 @@
     },
     {
      "id": "s9",
-     "uid": "st-mx0q08zs1t2mvc",
+     "uid": "st-mx197j0m2kq1ny",
      "title": "",
      "text": "Launcher + watchdog so it runs by itself and dead things restart: new folder deploy/pipeline-autofixer/ with run.sh (starts the session `axf-pipeline-autofixer` through deploy/claude-headless.sh with apps/console-web/plugins/pipeline-autofixer/brief.md, stream-json output to a log, starts `transcript.mjs follow` beside it, `autofixer.mjs run start`; takes an agent slot; refuses a second instance), watchdog.mjs (every 2 minutes: session dead or heartbeat older than 10 minutes -> record a restart activity and relaunch with the task memory prepended so nothing is forgotten; `autofixer.mjs task due` exit 4 -> send the running session a 're-read your task memory now' nudge; run state passed -> stop relaunching), systemd units axf-pipeline-autofixer.service + axf-pipeline-autofixer-watchdog.timer, install.sh (sources framework/deploy/axf-deploy.sh, idempotent) and a dry-run test test.sh with a fake claude in HOME/.local/bin. Commit.",
      "model": "Opus",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "deploy/pipeline-autofixer/"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -418176,24 +417426,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:36:56.196Z",
      "note": "",
-     "triage": {
-      "model": "Opus",
-      "rule": "designer",
-      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 15,
-       "priorFailures": 0
-      }
-     },
-     "rev": 17,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T23:40:36.809Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:40:36.728Z",
      "statusBy": "headless",
      "attempt": 2,
@@ -418280,17 +417515,15 @@
     },
     {
      "id": "s10",
-     "uid": "st-mx0q08zs1uymdw",
+     "uid": "st-mx197j0m2loqpa",
      "title": "",
      "text": "Server routes: apps/console-web/plugins/pipeline-autofixer/server/ (routes.py + __init__.py + test.py, only this folder). Read through server/data_store.py from namespace plugins/pipeline-autofixer. GET status (run + totals: progressPct, pass/fail/running counts, costUsd, next), GET activities?after=&state= (newest first, full details on GET activities/{id}), GET task, GET missing, GET terminal?after=<seq> and GET terminal/stream (SSE of new chunks {seq, stream, text, at}), GET events (SSE: activity opened/updated/closed, totals, run state), POST start and POST stop (run deploy/pipeline-autofixer/run.sh / stop the unit; stop needs confirm). Each route has a description so plugin-commands exposes it to MCP / CLI. Register a health@1 check with axf.health@1: 'Pipeline autofixer' red when the run is dead with failing probes or a missing item is open, with an auto-fix that restarts it. test.py covers the routes with seeded rows. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/server/"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -418298,25 +417531,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:18:06.371Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "second-try",
-      "why": "Second try: 2 failed tries (limit 1)",
-      "lane": "emergency",
-      "at": "2026-11-28T19:53:47.424Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 15,
-       "priorFailures": 2
-      }
-     },
-     "rev": 28,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T23:19:15.002Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:19:14.915Z",
      "statusBy": "headless",
      "attempt": 1,
@@ -418471,48 +417688,25 @@
     },
     {
      "id": "s11",
-     "uid": "st-mx0q08zs1vu2vk",
+     "uid": "st-mx197j0m2m2lxx",
      "title": "",
      "text": "UI shell + totals: apps/console-web/plugins/pipeline-autofixer/web/index.tsx, web/AutofixerView.tsx, web/Totals.tsx, web/useAutofix.ts, web/autofixer.css (only these files). useAutofix.ts = one hook over /api/plugins/pipeline-autofixer (status, events SSE with polling fallback) exporting typed Run, Activity, Task, Totals. AutofixerView lays out, with framework layout primitives, a totals strip on top (Totals: run state chip, overall progress bar, pass / fail / running counts, cost so far, elapsed, 'Doing now' and 'Next' from the task memory, open missing items, Start / Stop in a role=toolbar with aria-label), then two resizable panes: `import { TerminalPane } from './TerminalPane'` (props {runId}) and `import { ActivityList } from './ActivityList'` (props {runId}); those two files are written by other steps of this build with exactly those names, so don't create them. Phone = panes stacked behind a framework TabGroup with a stable settings id. Tokens only (--fx-*), framework controls, axp-pipeline-autofixer class names, data-axf-target on every control and row, view root in SkinScope. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/web/index.tsx",
-      "apps/console-web/plugins/pipeline-autofixer/web/AutofixerView.tsx",
-      "apps/console-web/plugins/pipeline-autofixer/web/Totals.tsx",
-      "apps/console-web/plugins/pipeline-autofixer/web/useAutofix.ts",
-      "apps/console-web/plugins/pipeline-autofixer/web/autofixer.css"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Fable",
-      "rule": "blast-radius",
-      "why": "Blast radius: 38 files depend on what it touches (limit 10)",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 5,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 38,
-       "priorFailures": 0
-      }
-     },
-     "rev": 29,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:25:14.335Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -418674,18 +417868,15 @@
     },
     {
      "id": "s12",
-     "uid": "st-mx0q08zs1wktyt",
+     "uid": "st-mx197j0m2n7vk0",
      "title": "",
      "text": "Live terminal pane: apps/console-web/plugins/pipeline-autofixer/web/TerminalPane.tsx + web/terminal-pane.css (only these files). `export function TerminalPane({ runId }: { runId: string })`: streams GET /api/plugins/pipeline-autofixer/terminal/stream (SSE, chunks {seq, stream: 'in'|'out', text, at}; back-fill with GET terminal?after=<seq>, reconnect from the last seq), shows the headless session's full input and output in a monospace scrollback with input and output told apart by theme tokens, ANSI colours mapped to tokens, follow-tail that pauses when Brett scrolls up with a 'Jump to live' button, search, copy, wrap toggle, a live / reconnecting / ended indicator, and virtualised rows so hours of output stay smooth on the phone. Toolbar is role=toolbar with aria-label; tokens only, framework controls (Button, fx-iconbtn), data-axf-target on controls, no hardcoded sizes or colours. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/web/TerminalPane.tsx",
-      "apps/console-web/plugins/pipeline-autofixer/web/terminal-pane.css"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -418693,26 +417884,9 @@
      "done": true,
      "doneAt": "2026-11-28T20:20:40.794Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "second-try",
-      "why": "Second try: 2 failed tries (limit 1)",
-      "lane": "emergency",
-      "at": "2026-11-28T20:12:28.008Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 6,
-       "priorFailures": 2
-      }
-     },
-     "rev": 23,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:20:40.941Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T20:20:40.794Z",
      "statusBy": "headless",
      "attempt": 5,
@@ -418831,19 +418005,15 @@
     },
     {
      "id": "s13",
-     "uid": "st-mx0q08zs1xrir5",
+     "uid": "st-mx197j0m2ozomy",
      "title": "",
      "text": "Live activity list: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx + web/ActivityRow.tsx + web/activity-list.css (only these files). `export function ActivityList({ runId }: { runId: string })`: reads GET /api/plugins/pipeline-autofixer/activities and updates in real time from GET events (SSE); every action, check, test, fix, CI run, merge and restart is a row with a pass / fail / running / skipped badge (framework Chip with valid tones; running animates), kind icon, title, start time, end time, live-ticking duration and cost. Rows expand (ActivityRow) to show all details: commands, output, errors, files, PR links, CI run links. Filter by state and kind with framework controls, newest first with the running ones pinned on top, keeps expanded rows open across updates, fixed cell widths so rows don't jump. Tokens only, framework controls, each row carries data-axf-target `row:<activity id>`. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx",
-      "apps/console-web/plugins/pipeline-autofixer/web/ActivityRow.tsx",
-      "apps/console-web/plugins/pipeline-autofixer/web/activity-list.css"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -418851,26 +418021,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:38:07.548Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "second-try",
-      "why": "Second try: 1 failed try (limit 1)",
-      "lane": "emergency",
-      "at": "2026-11-28T20:17:51.154Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 1
-      }
-     },
-     "rev": 36,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T23:38:07.651Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:38:07.548Z",
      "statusBy": "headless",
      "attempt": 3,
@@ -419074,45 +418227,25 @@
     },
     {
      "id": "s14",
-     "uid": "st-mx0q08zs1ygptm",
+     "uid": "st-mx197j0m2pq3wv",
      "title": "",
      "text": "Full pipeline test driver, no human: apps/console-web/plugins/pipeline-autofixer/e2e/full-pipeline-test.mjs + e2e/README.md (only this folder, not planted.mjs). Puts a real small build (a docs-only canary, id prefix autofix-canary-) through the whole pipeline and asserts each stage with a timeout, writing every stage as an autofix activity (`autofixer.mjs activity open/close`): created in the orchestrator -> split by pipeline.mjs intake (steps exist, each <= 30 min) -> Pending -> queued (as the autofixer run, the canary is the one build it may queue itself) -> dispatcher gives it a slot and an account -> building with a live session -> steps tick and reach main through builds-live -> built with one PR -> CI ran once -> lander merges with the head pinned -> complete; at each stage it also checks the status, priority tag and badge the console API returns for the build. Exit 0 only when all pass; prints a JSON result per stage {stage, ok, tookMs, evidence}; `--stage <name>` re-runs one; cleans its canary up at the end. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/e2e/full-pipeline-test.mjs",
-      "apps/console-web/plugins/pipeline-autofixer/e2e/README.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Fable",
-      "rule": "second-try",
-      "why": "Second try: 1 failed try (limit 1)",
-      "lane": "emergency",
-      "at": "2026-11-28T20:23:32.965Z",
-      "from": "Opus",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 1
-      }
-     },
-     "rev": 27,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T20:37:01.874Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -419242,43 +418375,25 @@
     },
     {
      "id": "s15",
-     "uid": "st-mx0q08zt1zdg6l",
+     "uid": "st-mx197j0m2qlfxu",
      "title": "",
      "text": "Planted failures and recovery drills: apps/console-web/plugins/pipeline-autofixer/e2e/planted.mjs (only this file), called after the happy path. Drills, each a stage with JSON result {stage, ok, tookMs, evidence} and an autofix activity: (1) planted CI failure: a canary build whose branch carries a deliberately failing check -> the lander marks it failed attempt 1 -> a fix lands by itself -> it merges, main stays green throughout; (2) dead session: kill a canary build's headless session mid-step -> it goes back to the Queue and is restarted, 3 runs at most; (3) stuck slot: a slot held by a dead pid -> agent-slots frees it and the queue drains; (4) stuck lander / stale outbox: simulate a stale lander-state lock and a held builds-live outbox line in a temp copy -> the watchdog/probes detect and clear it; (5) dead autofixer: stop its own session -> deploy/pipeline-autofixer watchdog relaunches it with the task memory intact. Never plants anything on main itself; everything it plants carries the autofix-canary- prefix and is removed at the end, including on failure. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/e2e/planted.mjs"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
      "done": true,
      "doneAt": "2026-11-29T00:40:37.454Z",
-     "note": "PR #958 (land/pipeline-autofixer)",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"ci failure\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 1,
-       "areas": 1,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 25,
+     "note": "",
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:39:55.334Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -419414,19 +418529,15 @@
     },
     {
      "id": "s16",
-     "uid": "st-mx0q08zt206myf",
+     "uid": "st-mx197j0m2rcte0",
      "title": "",
      "text": "Tests and report. Add apps/console-web/plugins/pipeline-autofixer/test.mjs: unit tests for the record shapes and the 20-minute re-read rule (activity open/log/close round trip, totals, task due, missing notifies once) against a temp data dir, and a dry run of the watchdog decisions; run what exists in this worktree: node framework/cli/check-theme.mjs, check-controls.mjs, check-toolbars.mjs, check-chrome-assets.mjs, check-console-control.mjs, framework/spec/check-json-data-writes.mjs, plugin-lifecycle check pipeline-autofixer, the plugin's server test.py and the console typecheck, and fix what they flag in this step's own files only (list anything in another step's files in the report). Capture desktop + phone shots of the screen with seeded data and submit to UI Review with 3 layout options as assets (terminal left / activity right, stacked, activity-first) via review.mjs submit --choices. Write _claude/builds/reports/pipeline-autofixer.md: what was built, files, how to start and watch it, the full pipeline test stages and drills with their latest results, known gaps, and the note that the Android twin is deferred. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/plugins/pipeline-autofixer/test.mjs",
-      "apps/console-web/plugins/pipeline-autofixer/assets/",
-      "_claude/builds/reports/pipeline-autofixer.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -419434,25 +418545,9 @@
      "done": true,
      "doneAt": "2026-11-28T23:54:08.988Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it says \"spec\"",
-      "lane": "emergency",
-      "at": "2026-11-28T18:15:44.275Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 2,
-       "minutes": 15,
-       "dependents": 0,
-       "priorFailures": 0
-      }
-     },
-     "rev": 19,
+     "rev": 1,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-28T23:54:09.068Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:54:08.988Z",
      "statusBy": "headless",
      "attempt": 4,
@@ -419563,44 +418658,43 @@
     "all"
    ],
    "order": {
-    "all": 6
+    "all": 1087
    },
-   "fromProfile": "main-framework",
    "kind": "build",
-   "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
+   "planRef": "",
    "rev": 992,
    "deleted": false,
    "deletedAt": "",
    "pending": {
-    "builtAt": "",
-    "createdAt": "2026-11-28T17:59:26.165Z",
-    "estimate": "",
     "model": "Fable",
-    "planId": "pipeline-autofixer-vps-fixes-the-jxxt",
-    "prefixSteps": true,
+    "status": "complete",
+    "estimate": "",
     "source": "plan-studio-2",
-    "status": "pending",
+    "planId": "pipeline-autofixer-vps-fixes-the-jxxt",
+    "createdAt": "2026-11-28T17:59:26.165Z",
+    "builtAt": "2026-11-29T03:01:21.432Z",
+    "prefixSteps": true,
     "stepAt": {
-     "st-mx0q08zs1ll3nx": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1m7yuj": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1nnhgl": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1o3sso": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1prwzk": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1qtfjx": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1rq9hj": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1sgff1": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1t2mvc": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1uymdw": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1vu2vk": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1wktyt": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1xrir5": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zs1ygptm": "2026-11-28T18:05:08.872Z",
-     "st-mx0q08zt1zdg6l": "2026-11-28T18:05:08.873Z",
-     "st-mx0q08zt206myf": "2026-11-28T18:05:08.873Z"
+     "st-mx197j0m2c63gi": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2dnie9": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2ea832": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2fpe60": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2g85sa": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2h7mel": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2i3zod": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2j462x": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2kq1ny": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2loqpa": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2m2lxx": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2n7vk0": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2ozomy": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2pq3wv": "2026-11-28T18:05:08.872Z",
+     "st-mx197j0m2qlfxu": "2026-11-28T18:05:08.873Z",
+     "st-mx197j0m2rcte0": "2026-11-28T18:05:08.873Z"
     }
    },
    "queue": null,
-   "defaultAt": "2026-11-28T18:05:19.159Z",
+   "defaultAt": "2026-11-29T03:02:39.578Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
@@ -423409,11 +422503,11 @@
    "status": "split",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "",
+   "pendingId": "lander-fallback",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T21:40:48.596Z",
-   "updatedAt": "2026-11-29T02:25:04.205Z",
+   "updatedAt": "2026-11-29T03:00:38.148Z",
    "builtAt": "",
    "notes": [
     {
@@ -423435,6 +422529,22 @@
     {
      "text": "Models assigned by the triage gate: s1 Fable (Merge clashes: it says \"merge conflict\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"ci failed\"); s4 Fable (Contracts: it says \"schema\"); s5 Fable (CI failures: it says \"ci failure\"); s6 Fable (Contracts: it says \"contract\"); s7 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s8 Fable (CI failures: it says \"ci failure\").",
      "at": "2026-11-29T02:00:38.019Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Merge clashes: it says \"merge conflict\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"ci failed\"); s4 Fable (Contracts: it says \"schema\"); s5 Fable (CI failures: it says \"ci failure\"); s6 Fable (Contracts: it says \"contract\"); s7 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s8 Fable (CI failures: it says \"ci failure\").",
+     "at": "2026-11-29T02:00:50.944Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Merge clashes: it says \"merge conflict\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"ci failed\"); s4 Fable (Contracts: it says \"schema\"); s5 Fable (CI failures: it says \"ci failure\"); s6 Fable (Contracts: it says \"contract\"); s7 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s8 Fable (CI failures: it says \"ci failure\").",
+     "at": "2026-11-29T02:01:08.874Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Merge clashes: it says \"merge conflict\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"ci failed\"); s4 Fable (Contracts: it says \"schema\"); s5 Fable (CI failures: it says \"ci failure\"); s6 Fable (Contracts: it says \"contract\"); s7 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s8 Fable (CI failures: it says \"ci failure\").",
+     "at": "2026-11-29T02:01:29.969Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s1 Fable (Merge clashes: it says \"merge conflict\"); s2 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s3 Fable (CI failures: it says \"ci failed\"); s4 Fable (Contracts: it says \"schema\"); s5 Fable (CI failures: it says \"ci failure\"); s6 Fable (Contracts: it says \"contract\"); s7 Opus (Splitter's suggestion: the splitting stage judged it Opus work); s8 Fable (CI failures: it says \"ci failure\").",
+     "at": "2026-11-29T02:01:59.464Z"
     },
     {
      "text": "Watchdog: step s1 retried at ready, attempt 2 on hulu0241.",
@@ -423475,6 +422585,34 @@
     {
      "text": "Watchdog: step s3 retried at ready, attempt 2 on hulu0241.",
      "at": "2026-11-29T02:24:01.800Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-29T02:26:02.136Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T02:31:02.161Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-lander-fallback--s3--rhonda, shared account login)",
+     "at": "2026-11-29T02:38:23.963Z"
+    },
+    {
+     "text": "Headless run axf-lander-fallback--s3--rhonda: brief only · start 12.5K tokens ($0.06) · cost $2.39 · 14 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:46:15.789Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.39",
+     "at": "2026-11-29T02:46:32.875Z"
+    },
+    {
+     "text": "Watchdog: step s3 failed at building, attempt 2: tmux session axf-lander-fallback--s3--rhonda is gone while the step was building.",
+     "at": "2026-11-29T02:48:02.078Z"
+    },
+    {
+     "text": "Watchdog: step s3 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-29T02:49:01.841Z"
     }
    ],
    "approvals": [],
@@ -423485,8 +422623,8 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "lander-fallback--s2",
-    "brief": "# Lander fallback: combine step branches and land through a fresh PR: step s2\n\nBuild lander-fallback (Pipeline 2.0), step s2 of 8. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-fallback--s2 (already cut from main) · branch claude/lander-fallback--s2.\n\n## Your step\nCreate the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.\n\nFiles: apps/console-web/server/builds/lander-fallback-conflict.js, apps/console-web/server/builds/lander-fallback-conflict.test.js. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "Reel Rhonda",
+    "brief": "# Lander fallback: combine step branches and land through a fresh PR: step s3\n\nBuild lander-fallback (Pipeline 2.0), step s3 of 8. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-fallback--s3 (already cut from main) · branch claude/lander-fallback--s3.\n\n## Your step\nCreate the fresh-PR landing module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-pr.js). Export async landViaFreshPr({buildId, branch, worktree, title}) which: pushes land/<buildId> to origin (force-with-lease, since the branch is owned by the fallback); opens a new PR against main, reusing an open PR for that branch if one exists; asks the existing CI skip gate whether CI may be skipped (import the gate, do not edit it); otherwise runs or waits for CI exactly once with no re-runs; merges the PR when CI passed or was skipped. Use the same GitHub helper (gh or API wrapper) the lander already uses. Return {ok, prNumber, prUrl, ci:'passed'|'skipped'|'failed', merged:boolean, error?} and never throw. Add unit tests in lander-fallback-pr.test.js with the GitHub and CI helpers stubbed (CI skipped, CI passed, CI failed so no merge, push rejected, existing PR reused). Touch only these two files. Commit.\n\nFiles: apps/console-web/server/builds/lander-fallback-pr.js, apps/console-web/server/builds/lander-fallback-pr.test.js. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -423494,18 +422632,15 @@
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx0xrz7e1lz1nd",
+     "uid": "st-mx197izl1oo7ug",
      "title": "",
      "text": "Create the combine module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-combine.js; find the lander first and put it in the same folder). Export async combineStepBranches({buildId, repoDir, stepBranches, onConflict}) which: fetches origin, cuts land/<buildId> from current origin/main in a fresh temporary worktree (deleting any stale local land/<buildId> first), then merges every step branch claude/<buildId>--sN in step order with --no-ff. If stepBranches is not passed, list them from origin by the claude/<buildId>--s* pattern. On a merge conflict call onConflict({buildId, worktree, branch, stepBranch, files}) and expect {resolved:boolean, sessionId?}; if it is not resolved, abort the merge and stop. Return {ok, branch, worktree, merged:[...], conflicts:[{stepBranch, files, resolved, sessionId}], error?}. No pushing and no PR work here. Read the pipeline autofixer's existing landing fallback for reference, but do not edit it or the lander. Add unit tests in lander-fallback-combine.test.js beside it using throwaway git repos (clean merge, conflict resolved by stub, conflict unresolved). Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/server/builds/lander-fallback-combine.js",
-      "apps/console-web/server/builds/lander-fallback-combine.test.js"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423513,24 +422648,9 @@
      "done": true,
      "doneAt": "2026-11-29T02:21:04.954Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "merge-clash",
-      "why": "Merge clashes: it says \"merge conflict\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 15,
-       "priorFailures": 0
-      }
-     },
-     "rev": 2,
+     "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T02:25:18.320Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423547,18 +422667,15 @@
     },
     {
      "id": "s2",
-     "uid": "st-mx0xrz7e1mxueh",
+     "uid": "st-mx197izl1p1g4g",
      "title": "",
      "text": "Create the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "12 min",
-     "files": [
-      "apps/console-web/server/builds/lander-fallback-conflict.js",
-      "apps/console-web/server/builds/lander-fallback-conflict.test.js"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423566,24 +422683,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Opus",
-      "rule": "designer",
-      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 12,
-       "priorFailures": 0
-      }
-     },
-     "rev": 2,
+     "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-29T02:25:18.320Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423600,18 +422702,15 @@
     },
     {
      "id": "s3",
-     "uid": "st-mx0xrz7e1nuq59",
+     "uid": "st-mx197izl1qbkxk",
      "title": "",
      "text": "Create the fresh-PR landing module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-pr.js). Export async landViaFreshPr({buildId, branch, worktree, title}) which: pushes land/<buildId> to origin (force-with-lease, since the branch is owned by the fallback); opens a new PR against main, reusing an open PR for that branch if one exists; asks the existing CI skip gate whether CI may be skipped (import the gate, do not edit it); otherwise runs or waits for CI exactly once with no re-runs; merges the PR when CI passed or was skipped. Use the same GitHub helper (gh or API wrapper) the lander already uses. Return {ok, prNumber, prUrl, ci:'passed'|'skipped'|'failed', merged:boolean, error?} and never throw. Add unit tests in lander-fallback-pr.test.js with the GitHub and CI helpers stubbed (CI skipped, CI passed, CI failed so no merge, push rejected, existing PR reused). Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/server/builds/lander-fallback-pr.js",
-      "apps/console-web/server/builds/lander-fallback-pr.test.js"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423619,24 +422718,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"ci failed\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 15,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423653,18 +422737,15 @@
     },
     {
      "id": "s4",
-     "uid": "st-mx0xrz7e1oqnft",
+     "uid": "st-mx197izl1rc3zo",
      "title": "",
      "text": "Create the attempt log module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-log.js). Export recordAttempt(buildId, attempt) and listAttempts(buildId). An attempt is {n, at (ISO time), reason:'empty-lander-pr'|'main-gate-refused'|'stuck-finished', stage:'combine'|'conflict'|'push'|'pr'|'ci'|'merge'|'landed', ok:boolean, branch, prNumber?, prUrl?, ci?, conflicts?, error?}. Persist attempts on the build's record in the one store, under the field landerFallback: {attempts:[...], lastAt, landed:boolean}, through the store's existing build-update API (no schema change, no new table). Cap the list at the latest 50 and also write one line per attempt to the pipeline log. Add unit tests in lander-fallback-log.test.js against a temp or stubbed store (append, numbering, cap, unknown build). Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "10 min",
-     "files": [
-      "apps/console-web/server/builds/lander-fallback-log.js",
-      "apps/console-web/server/builds/lander-fallback-log.test.js"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423672,24 +422753,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it says \"schema\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 10,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423706,18 +422772,15 @@
     },
     {
      "id": "s5",
-     "uid": "st-mx0xrz7e1p0501",
+     "uid": "st-mx197izl1skt59",
      "title": "",
      "text": "Create the fallback orchestration module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback.js). Sibling modules are built in parallel and are not on main yet, so code against these contracts with lazy requires and an injectable deps parameter for tests: ./lander-fallback-combine exports combineStepBranches({buildId, repoDir, stepBranches, onConflict}) -> {ok, branch, worktree, merged, conflicts, error}; ./lander-fallback-conflict exports resolveConflict({buildId, worktree, branch, stepBranch, files}) -> {resolved, sessionId, error}; ./lander-fallback-pr exports landViaFreshPr({buildId, branch, worktree, title}) -> {ok, prNumber, prUrl, ci, merged, error}; ./lander-fallback-log exports recordAttempt(buildId, attempt) and listAttempts(buildId). Export (1) shouldFallback({build, failedTries, landerPr, lastError, now}) -> {fallback:boolean, reason}. It is true only when all steps are done and the regular path has failed at least LANDER_FALLBACK_AFTER tries (default 3, constant plus env override), with reason 'empty-lander-pr' (lander PR holds only the empty 'started' commit), 'main-gate-refused' (main gate refused a direct push), or 'stuck-finished' (build finished and not moved to landing for over 15 minutes). (2) async runLanderFallback({build, reason, deps}) which runs combine (with resolveConflict as onConflict), then landViaFreshPr, then on success marks the build landed through the lander's or store's existing mark-landed function so it frees the active place. It records an attempt for every stage outcome, guards with a per-build in-progress lock, caps fallback attempts at 3 per build, and returns {ok, landed, attempt}. Do not edit the existing lander file. Add unit tests in lander-fallback.test.js with all deps stubbed (each reason, not before N tries, success marks landed, combine failure, CI failure, lock, cap). Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/server/builds/lander-fallback.js",
-      "apps/console-web/server/builds/lander-fallback.test.js"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423725,24 +422788,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"ci failure\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 1,
-       "minutes": 15,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423759,19 +422807,15 @@
     },
     {
      "id": "s6",
-     "uid": "st-mx0xrz7e1qj9g9",
+     "uid": "st-mx197izl1toywr",
      "title": "",
      "text": "Wire the fallback into the existing lander and the orchestrator's landing tick. Find them under apps/console-web/server/builds/ (the lander file and the orchestrator loop that moves finished builds to landing) and edit only those existing files. Track the regular path's failed landing tries per build (persist a counter such as landTries on the build record if one does not already exist). After each failed regular try, and on each tick for builds that are finished but not in landing, call shouldFallback({build, failedTries, landerPr, lastError, now}) from ./lander-fallback; when it returns fallback:true, call runLanderFallback({build, reason}) and do not retry the regular path at the same time. ./lander-fallback is built in a parallel step and is not on main yet: require it lazily inside the call site, with the contract shouldFallback(...) -> {fallback, reason} and async runLanderFallback({build, reason}) -> {ok, landed, attempt}. The regular path must stay first and unchanged while it succeeds, and a thrown fallback must never crash the tick (catch and log). Leave the autofixer's own fallback in place. Extend the lander's existing test file with cases, stubbing ./lander-fallback: no fallback while the regular path succeeds, fallback fires after N failures, stuck-finished build is picked up by the tick, fallback error is swallowed. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/server/builds/lander.js",
-      "apps/console-web/server/builds/orchestrator.js",
-      "apps/console-web/server/builds/lander.test.js"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423779,24 +422823,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it says \"contract\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 3,
-       "areas": 1,
-       "minutes": 15,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423813,18 +422842,15 @@
     },
     {
      "id": "s7",
-     "uid": "st-mx0xrz7e1rlbvp",
+     "uid": "st-mx197izl1uxajk",
      "title": "",
      "text": "Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, prNumber, prUrl, ci, conflicts, error}], lastAt, landed}. List each attempt with time, reason in plain words (lander PR was empty / main gate refused the push / finished but never moved to landing), stage reached, ok or failed, PR link, CI passed/skipped/failed, conflict count and error text. Show a small 'landed by fallback' or 'fallback failed' badge on the build row. Hide the section when there are no attempts. If the builds API route whitelists build fields, add landerFallback to that route's payload (the builds route under apps/console-web/server/routes/; this step is the only one touching it). Do not touch apps/console-web/server/builds/. Add or extend the plugin's UI test for the section (no attempts, failed attempt, landed attempt). Commit.",
      "model": "Opus",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "13 min",
-     "files": [
-      "apps/console-web/plugins/builds/",
-      "apps/console-web/server/routes/builds.js"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423832,24 +422858,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Opus",
-      "rule": "designer",
-      "why": "Splitter's suggestion: the splitting stage judged it Opus work",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 2,
-       "minutes": 13,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423866,18 +422877,15 @@
     },
     {
      "id": "s8",
-     "uid": "st-mx0xrz7e1snjn1",
+     "uid": "st-mx197izl1vy5hz",
      "title": "",
      "text": "Tests and report. Add one end-to-end test as a new file apps/console-web/server/builds/lander-fallback.e2e.test.js that drives the whole fallback through the injected deps contract of ./lander-fallback: shouldFallback and runLanderFallback({build, reason, deps}), with deps combineStepBranches, resolveConflict, landViaFreshPr, recordAttempt, listAttempts and mark-landed. Use throwaway git repos with a bare 'origin' and two or three claude/<build>--sN branches, and a stubbed GitHub/CI layer. Cover: regular path fails 3 times then fallback lands and the build is marked landed and frees the active place; a conflict resolved by a stubbed fix session; CI failure leaves the build unlanded with a logged attempt; CI skipped when the skip gate allows. The sibling modules land in the same PR, so require them lazily and skip the suite with a clear message if a module is missing in this worktree. Run the existing builds test suite and record the real results. Write the report _claude/builds/reports/lander-fallback.md: what the fallback does, when it triggers (the three reasons, after N tries), module map and contracts, how attempts are logged and shown, the settings (LANDER_FALLBACK_AFTER, attempt cap), test results as actually run, and anything skipped or left open. Touch only these two files. Commit.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "15 min",
-     "files": [
-      "apps/console-web/server/builds/lander-fallback.e2e.test.js",
-      "_claude/builds/reports/lander-fallback.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
@@ -423885,24 +422893,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "ci-fix",
-      "why": "CI failures: it says \"ci failure\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:42:39.860Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 2,
-       "areas": 2,
-       "minutes": 15,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T21:42:39.866Z",
-     "updatedAt": "2026-11-28T21:42:39.866Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:42:39.860Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -423922,10 +422915,10 @@
     "all"
    ],
    "order": {
-    "all": 3
+    "all": 1084
    },
    "kind": "build",
-   "planRef": "lander-fallback-combine-step-bra-smyu",
+   "planRef": "",
    "rev": 9,
    "deleted": false,
    "deletedAt": "",
@@ -423939,18 +422932,18 @@
     "builtAt": "",
     "prefixSteps": true,
     "stepAt": {
-     "st-mx0xrz7e1lz1nd": "2026-11-28T21:42:39.866Z",
-     "st-mx0xrz7e1mxueh": "2026-11-28T21:42:39.866Z",
-     "st-mx0xrz7e1nuq59": "2026-11-28T21:42:39.866Z",
-     "st-mx0xrz7e1oqnft": "2026-11-28T21:42:39.866Z",
-     "st-mx0xrz7e1p0501": "2026-11-28T21:42:39.866Z",
-     "st-mx0xrz7e1qj9g9": "2026-11-28T21:42:39.866Z",
-     "st-mx0xrz7e1rlbvp": "2026-11-28T21:42:39.866Z",
-     "st-mx0xrz7e1snjn1": "2026-11-28T21:42:39.866Z"
+     "st-mx197izl1oo7ug": "2026-11-28T21:42:39.866Z",
+     "st-mx197izl1p1g4g": "2026-11-28T21:42:39.866Z",
+     "st-mx197izl1qbkxk": "2026-11-28T21:42:39.866Z",
+     "st-mx197izl1rc3zo": "2026-11-28T21:42:39.866Z",
+     "st-mx197izl1skt59": "2026-11-28T21:42:39.866Z",
+     "st-mx197izl1toywr": "2026-11-28T21:42:39.866Z",
+     "st-mx197izl1uxajk": "2026-11-28T21:42:39.866Z",
+     "st-mx197izl1vy5hz": "2026-11-28T21:42:39.866Z"
     }
    },
    "queue": null,
-   "defaultAt": "2026-11-28T21:42:44.559Z",
+   "defaultAt": "2026-11-29T03:02:39.578Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
@@ -423991,11 +422984,11 @@
    "status": "split",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "",
+   "pendingId": "fix-red-main-ci",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T21:50:43.762Z",
-   "updatedAt": "2026-11-29T02:02:26.703Z",
+   "updatedAt": "2026-11-29T02:51:53.003Z",
    "builtAt": "",
    "notes": [
     {
@@ -424011,12 +423004,52 @@
      "at": "2026-11-29T01:54:30.606Z"
     },
     {
+     "text": "Models assigned by the triage gate: s2 Fable (Contracts: it says \"engine\"); s1 Fable (Contracts: it says \"engine\").",
+     "at": "2026-11-29T01:54:35.161Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s2 Fable (Contracts: it says \"engine\"); s1 Fable (Contracts: it says \"engine\").",
+     "at": "2026-11-29T01:54:46.903Z"
+    },
+    {
+     "text": "Models assigned by the triage gate: s2 Fable (Contracts: it says \"engine\"); s1 Fable (Contracts: it says \"engine\").",
+     "at": "2026-11-29T01:54:55.363Z"
+    },
+    {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-red-main-ci--s2--rhonda, shared account login)",
      "at": "2026-11-29T01:59:33.447Z"
     },
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-red-main-ci--s1--rhonda, shared account login)",
      "at": "2026-11-29T02:02:26.703Z"
+    },
+    {
+     "text": "Headless run axf-fix-red-main-ci--s2--rhonda: brief only · start 10.7K tokens ($0.04) · cost $2.54 · 29 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:31:59.216Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.54",
+     "at": "2026-11-29T02:32:19.360Z"
+    },
+    {
+     "text": "Watchdog: step s2 failed at building, attempt 1: tmux session axf-fix-red-main-ci--s2--rhonda is gone while the step was building.",
+     "at": "2026-11-29T02:34:01.570Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T02:35:01.498Z"
+    },
+    {
+     "text": "Watchdog: step s2 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-29T02:41:01.447Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-red-main-ci--s2--lenny, shared account login)",
+     "at": "2026-11-29T02:47:21.627Z"
+    },
+    {
+     "text": "overrun s1: sized 25 min, running 50 min with its session log still active (flagged only: not failed, not stopped)",
+     "at": "2026-11-29T02:51:53.003Z"
     }
    ],
    "approvals": [],
@@ -424027,16 +423060,16 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "Reel Rhonda",
-    "brief": "# Fix red main: Android framework + console CI: step s1\n\nBuild fix-red-main-ci (Pipeline 2.0), step s1 of 2. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-red-main-ci--s1 (already cut from main) · branch claude/fix-red-main-ci--s1.\n\n## Your step\nRun 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs (one-store landed via fallback without CI). (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.\n\n## The build\nBrett, Nov 28 2026 (voice): main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "fix-red-main-ci--s2",
+    "brief": "# Fix red main: Android framework + console CI: step s2\n\nBuild fix-red-main-ci (Pipeline 2.0), step s2 of 2. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-red-main-ci--s2 (already cut from main) · branch claude/fix-red-main-ci--s2.\n\n## Your step\nRun 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs. (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.\n\n## The build\nBrett, Nov 28 2026 (voice): main is red. The 'Android framework + console' workflow failed on 3a7a7fa29 (#955, run 46190403203) and on dd9854b6 (#945, run 46164926484). Read the failing jobs, fix the cause on a branch, run CI once, merge through a PR. Fable session, never by hand. Report what broke.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
    },
    "steps": [
     {
-     "id": "s2",
-     "uid": "st-mx0z1aat1l4s2z",
+     "id": "s1",
+     "uid": "st-mx197iz71mqhmj",
      "title": "",
      "text": "Run 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs. (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.",
      "model": "Fable",
@@ -424054,7 +423087,7 @@
      "note": "",
      "rev": 1,
      "createdAt": "2026-11-28T22:17:53.445Z",
-     "updatedAt": "2026-11-28T22:17:53.765Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T22:17:53.898Z",
      "statusBy": "claude",
      "attempt": 1,
@@ -424069,8 +423102,8 @@
      "status": "pending"
     },
     {
-     "id": "s1",
-     "uid": "st-mx0yb4661l6xci",
+     "id": "s2",
+     "uid": "st-mx197iz71nrzuv",
      "title": "",
      "text": "Run 46190403203 on 3a7a7fa29: (1) 'Build engine sweep' fails at framework/spec/check-one-store.mjs (one-store landed via fallback without CI). (2) 'Web Dev Console + Python API' fails at the Alerts + MCP client + axf_server test step. Fix both, run CI once, merge through a PR.",
      "model": "Fable",
@@ -424086,23 +423119,9 @@
      "done": false,
      "doneAt": "",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "contracts",
-      "why": "Contracts: it says \"engine\"",
-      "lane": "orchestrator",
-      "at": "2026-11-28T21:57:32.761Z",
-      "suggested": "Fable",
-      "facts": {
-       "files": 0,
-       "areas": 0,
-       "minutes": 25,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T21:52:02.264Z",
-     "updatedAt": "2026-11-28T21:52:02.672Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T21:57:32.761Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -424122,10 +423141,10 @@
     "all"
    ],
    "order": {
-    "all": 2
+    "all": 1083
    },
    "kind": "build",
-   "planRef": "fix-red-main-android-framework-c-xxmz",
+   "planRef": "",
    "rev": 8,
    "deleted": false,
    "deletedAt": "",
@@ -424139,12 +423158,12 @@
     "builtAt": "",
     "prefixSteps": true,
     "stepAt": {
-     "st-mx0z1aat1l4s2z": "2026-11-28T22:17:53.445Z",
-     "st-mx0yb4661l6xci": "2026-11-28T21:52:02.264Z"
+     "st-mx197iz71mqhmj": "2026-11-28T22:17:53.445Z",
+     "st-mx197iz71nrzuv": "2026-11-28T21:52:02.264Z"
     }
    },
    "queue": null,
-   "defaultAt": "2026-11-28T21:52:02.264Z",
+   "defaultAt": "2026-11-29T03:02:39.578Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
@@ -424185,11 +423204,11 @@
    "status": "split",
    "hidden": false,
    "source": "plan-studio-2",
-   "pendingId": "",
+   "pendingId": "fix-tick-ingest-exit-spool",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T22:56:11.926Z",
-   "updatedAt": "2026-11-29T02:17:01.705Z",
+   "updatedAt": "2026-11-29T02:59:52.044Z",
    "builtAt": "",
    "notes": [
     {
@@ -424198,13 +423217,11 @@
     },
     {
      "text": "Split by Fable into 1 step (12 min). The triage gate assigns the models.",
-     "at": "2026-11-28T23:00:58.429Z",
-     "by": "orchestrator"
+     "at": "2026-11-28T23:00:58.429Z"
     },
     {
      "text": "Clash: 1 step of 1 touches files that B-3397 (One store: plans and builds in one table, build store profiles, fresh store), B-3404 (Fix: step-finish jams the pipeline lock (false failures, reruns)) have not landed yet (_claude/builds/reports/fix-tick-ingest-exit-spool.md, pipeline.mjs, step-exit-lock.test.mjs). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Defer the step (defer).",
-     "at": "2026-11-28T23:00:58.429Z",
-     "by": "orchestrator"
+     "at": "2026-11-28T23:00:58.429Z"
     },
     {
      "text": "Draft PR #961 opened as the build started: https://github.com/MossesX/AmberX-AXF/pull/961.",
@@ -424241,6 +423258,30 @@
     {
      "text": "Watchdog: build retried at sending, attempt 2.",
      "at": "2026-11-29T02:16:01.411Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T02:17:01.705Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 2 on hulu0241.",
+     "at": "2026-11-29T02:30:02.876Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 3 on hulu0241.",
+     "at": "2026-11-29T02:36:02.546Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-fix-tick-ingest-exit-spool--s1--gina, shared account login)",
+     "at": "2026-11-29T02:49:28.587Z"
+    },
+    {
+     "text": "Headless run axf-fix-tick-ingest-exit-spool--s1--gina: brief only · start 11.3K tokens ($0.05) · cost $2.08 · 23 turns · 6 tools, MCP none",
+     "at": "2026-11-29T02:59:33.304Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.08",
+     "at": "2026-11-29T02:59:52.044Z"
     }
    ],
    "approvals": [],
@@ -424260,45 +423301,25 @@
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx10kon51lqdmd",
+     "uid": "st-mx197iyt1lxkbr",
      "title": "",
      "text": "Make the dispatcher cron tick ingest spooled step exits, then cover it with tests and write the report. In the build orchestrator scripts (find pipeline.mjs and orchestrator.mjs, likely under _claude/builds/ or scripts/), call ingestExitSpool() at the start of the exported tick() function in pipeline.mjs so both the cron path (orchestrator.mjs tick -> pipeline.mjs tick()) and the pipeline.mjs tick CLI command ingest /run/axf-pipeline-exits/*.json; remove the now-duplicate call from the pipeline.mjs tick command handler if it would double-ingest, and make sure ingestion is idempotent, runs before lock/state evaluation, and that a failure in ingestion (missing dir, malformed file) is caught and logged without aborting the tick. Only touch orchestrator.mjs if tick() cannot be the single call site. Then in step-exit-lock.test.mjs remove the todo left by PR 956 s5 and replace it with a real test: a spooled exit file is ingested and removed by tick() as invoked via the orchestrator/cron path, the step is marked complete, and a second tick is a no-op. Run the step-exit-lock tests and the related pipeline tests, fix any failures, and write _claude/builds/reports/fix-tick-ingest-exit-spool.md describing the change, the call site chosen, test results with actual output, and anything left open. Commit all of it.",
      "model": "Fable",
      "why": "",
-     "phase": "1",
+     "phase": "",
      "group": "",
      "estimate": "12 min",
-     "files": [
-      "pipeline.mjs",
-      "orchestrator.mjs",
-      "step-exit-lock.test.mjs",
-      "_claude/builds/reports/fix-tick-ingest-exit-spool.md"
-     ],
+     "files": [],
      "checks": [],
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T02:57:56.178Z",
      "note": "",
-     "triage": {
-      "model": "Fable",
-      "rule": "cross-cutting",
-      "why": "Cross-cutting or architectural: it spans 4 areas (limit 3)",
-      "lane": "orchestrator",
-      "at": "2026-11-28T23:00:58.429Z",
-      "suggested": "Opus",
-      "suggestedBy": "splitter",
-      "facts": {
-       "files": 4,
-       "areas": 4,
-       "minutes": 12,
-       "priorFailures": 0
-      }
-     },
      "rev": 1,
      "createdAt": "2026-11-28T23:00:58.433Z",
-     "updatedAt": "2026-11-28T23:00:58.433Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z",
      "statusAt": "2026-11-28T23:00:58.429Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -424318,10 +423339,10 @@
     "all"
    ],
    "order": {
-    "all": 1
+    "all": 1082
    },
    "kind": "build",
-   "planRef": "fix-dispatcher-tick-must-ingest--7xqa",
+   "planRef": "",
    "rev": 5,
    "deleted": false,
    "deletedAt": "",
@@ -424335,11 +423356,11 @@
     "builtAt": "",
     "prefixSteps": true,
     "stepAt": {
-     "st-mx10kon51lqdmd": "2026-11-28T23:00:58.433Z"
+     "st-mx197iyt1lxkbr": "2026-11-28T23:00:58.433Z"
     }
    },
    "queue": null,
-   "defaultAt": "2026-11-28T23:01:05.650Z",
+   "defaultAt": "2026-11-29T03:02:39.578Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
@@ -424627,7 +423648,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-28T13:32:22.748Z",
-   "updatedAt": "2026-11-29T02:15:33.835Z",
+   "updatedAt": "2026-11-29T03:00:21.833Z",
    "builtAt": "",
    "notes": [
     {
@@ -424729,6 +423750,10 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $4.50",
      "at": "2026-11-29T02:15:33.835Z"
+    },
+    {
+     "text": "Watchdog: step s1 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-29T02:36:02.546Z"
     }
    ],
    "approvals": [],
@@ -424748,7 +423773,7 @@
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx17vfo42eqdu5",
+     "uid": "st-mx197j7k43qlbd",
      "title": "",
      "text": "Design the fixer-run@1 event contract: event kinds (output line, plain-English line, plan added, decision, action started/finished with passed/failed/running/skipped, tokens/cost delta, timer/cap, health sample, kill), parent ids for nesting under the causing decision, and ordering/resume rules for a live stream. Write framework/spec/FIXER-RUN.md and framework/schemas/fixer-run.json.",
      "model": "Fable",
@@ -424766,11 +423791,11 @@
      "note": "",
      "rev": 1,
      "createdAt": "2026-11-28T13:34:01.407Z",
-     "updatedAt": "2026-11-29T02:25:16.860Z"
+     "updatedAt": "2026-11-29T03:02:39.578Z"
     },
     {
      "id": "s2",
-     "uid": "st-mx17vfo42fmwkq",
+     "uid": "st-mx197j7k444v7i",
      "title": "",
      "text": "Reference reducer framework/core/fixer-run.mjs. It folds events into one view state: the plan tree with nested decisions, actions and results; each node's status, start/end time and cost; per-plan cost rollups; run totals (runtime, current-action time, time left in cap, tokens, USD); and the latest health sample. Idempotent on replayed events.",
      "model": "Fable",
@@ -424788,11 +423813,11 @@
      "note": "",
      "rev": 1,
      "createdAt": "2026-11-28T13:34:01.407Z",
-     "updatedAt": "2026-11-29T02:25:16.860Z"
+     "updatedAt": "2026-11-29T03:02:39.578Z"
     },
     {
      "id": "s3",
-     "uid": "st-mx17vfo42g8fkl",
+     "uid": "st-mx197j7k45kuxm",
      "title": "",
      "text": "Golden fixture framework/spec/fixtures/fixer-run.json (event script → expected state, including replay and out-of-order cases) plus check script framework/spec/check-fixer-run.mjs. Record the Kotlin twin as a deferred gap in framework/spec/PORTING.md.",
      "model": "Fable",
@@ -424810,11 +423835,11 @@
      "note": "",
      "rev": 1,
      "createdAt": "2026-11-28T13:34:01.407Z",
-     "updatedAt": "2026-11-29T02:25:16.860Z"
+     "updatedAt": "2026-11-29T03:02:39.578Z"
     },
     {
      "id": "s4",
-     "uid": "st-mx17vfo42hh16u",
+     "uid": "st-mx197j7k46bwjs",
      "title": "",
      "text": "- Scaffold the plugin apps/console-web/plugins/fixer-watch/: plugin.json (builtWith, description, lifecycle.dataDir, settings sub-tab under Plugins), install.mjs, uninstall.mjs, README.md, and notify.json for kill-switch and run-failed alerts.\n- Wire the page: lay out the strips and tabs in web/FixerWatchView.tsx, register the console nav entry, and add the plugin settings sub-tab (stream buffer size, health interval, default tab) with the level toolbar.\n- Page shell web/FixerWatchView.tsx: deep link view:fixer-watch (console_show/console_open), SkinScope root, a header with the run picker, and a framework TabGroup on the tab-group asset (Terminal / Plain English / Plan tree) with a stable settings id. Add the useFixerStream hook (EventSource feeding the reducer, reconnect, no refresh).\n- Conformance pass: run check-theme, check-controls, check-toolbars, check-chrome-assets, check-console-control, check-json-data-writes and plugin-lifecycle check --after-uninstall. Fix every finding in the plugin folder.\n- Server ingest: apps/console-web/plugins/fixer-watch/server/ingest.py tails the autonomous fixer's output and plan log and turns them into fixer-run@1 events. Tokens and cost come from the session usage; the plain-English line comes from the fixer's own step summary, or a template per event kind. It writes the events through server/data_store.py.\n- REST routes in server/routes.py: GET runs, GET run/<id>/state (state folded on the server through the reducer port), GET run/<id>/stream (SSE that resumes from Last-Event-ID, with a heartbeat), and GET run/<id>/events?since=.\n- Health and kill routes: GET health (CPU load, memory, disk free, from /proc and statvfs) is sampled into the stream every few seconds. POST kill requires confirm and a reason, stops the fixer process, records a kill event and raises the alert through axf.notify@1.\n- API parity: plugin commands (list runs, state, events, health, kill with confirm, expand/collapse/expand-all/collapse-all, select row",
      "model": "Fable",
@@ -424832,11 +423857,11 @@
      "note": "",
      "rev": 1,
      "createdAt": "2026-11-28T13:52:32.314Z",
-     "updatedAt": "2026-11-29T02:25:16.860Z"
+     "updatedAt": "2026-11-29T03:02:39.578Z"
     },
     {
      "id": "s5",
-     "uid": "st-mx17vfo42irrzt",
+     "uid": "st-mx197j7k47bv1u",
      "title": "",
      "text": "Add a fixer_run_events RecordTable (one row per event, keyed by run id + seq) in services/axf-data/tables.py. Register the namespace in framework/schemas/data-store-paths.json and add it to DATA-INVENTORY.md. No JSON files.",
      "model": "Fable",
@@ -424854,11 +423879,11 @@
      "note": "",
      "rev": 1,
      "createdAt": "2026-11-28T13:34:01.407Z",
-     "updatedAt": "2026-11-29T02:25:16.860Z"
+     "updatedAt": "2026-11-29T03:02:39.578Z"
     },
     {
      "id": "s6",
-     "uid": "st-mx17vfo42jj1wx",
+     "uid": "st-mx197j7k48ra1i",
      "title": "",
      "text": "Final: run all tests and the fixture checks. Write the report _claude/builds/reports/autonomous-fixer-watch-page-live-console.md, including how each part is reached by deep link, REST, MCP, CLI and voice. Add the THREADS row, open the PR stating it waits on UI Review, and link it with builds-live.mjs link.",
      "model": "Fable",
@@ -424876,14 +423901,14 @@
      "note": "",
      "rev": 1,
      "createdAt": "2026-11-28T13:34:01.407Z",
-     "updatedAt": "2026-11-29T02:25:16.860Z"
+     "updatedAt": "2026-11-29T03:02:39.578Z"
     }
    ],
    "profiles": [
     "all"
    ],
    "order": {
-    "all": 1082
+    "all": 1089
    },
    "kind": "build",
    "planRef": "",
@@ -424900,16 +423925,220 @@
     "builtAt": "",
     "prefixSteps": false,
     "stepAt": {
-     "st-mx17vfo42eqdu5": "2026-11-28T13:34:01.407Z",
-     "st-mx17vfo42fmwkq": "2026-11-28T13:34:01.407Z",
-     "st-mx17vfo42g8fkl": "2026-11-28T13:34:01.407Z",
-     "st-mx17vfo42hh16u": "2026-11-28T13:52:32.314Z",
-     "st-mx17vfo42irrzt": "2026-11-28T13:34:01.407Z",
-     "st-mx17vfo42jj1wx": "2026-11-28T13:34:01.407Z"
+     "st-mx197j7k43qlbd": "2026-11-28T13:34:01.407Z",
+     "st-mx197j7k444v7i": "2026-11-28T13:34:01.407Z",
+     "st-mx197j7k45kuxm": "2026-11-28T13:34:01.407Z",
+     "st-mx197j7k46bwjs": "2026-11-28T13:52:32.314Z",
+     "st-mx197j7k47bv1u": "2026-11-28T13:34:01.407Z",
+     "st-mx197j7k48ra1i": "2026-11-28T13:34:01.407Z"
     }
    },
    "queue": null,
-   "defaultAt": "2026-11-29T02:25:16.860Z",
+   "defaultAt": "2026-11-29T03:02:39.578Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": []
+  },
+  {
+   "id": "plugin-removal-part-1-safe-plugins-no",
+   "title": "Plugin removal, part 1: the safe plugins (no decisions needed)",
+   "category": "",
+   "detail": "From the plugin removal check (PR 959, _claude/builds/reports/plugin-removal-check.md), in its 'Order for the removals'. Only SAFE plugins that wait on none of Brett's 8 open decisions. NOT in this build: claude-handoff, axhub-handoff (decision 5), activity (decision 8), glossary-index (decision 7, goes near the end), skin-gallery (decision 4), every MOVE FIRST and KEEP plugin, plugin-manager. Each step: check dependents again (other plugins, nav, menus, context menus, deep links, settings, stored data, tests, CI, hooks, docs), run node apps/console-web/plugins/<folder>/uninstall.mjs --all, then do the report's 'Shared clean-up' in the same commit (KNOWN_BANNERS in apps/console-web/src/lazyEngine.ts, framework/spec/token-manifest-baseline.json, regenerate framework/spec/fixtures/page-toolbar-voice.json, framework/spec/help-coverage.json and console.json help entries, android.yml CI lines, README lines, build rules naming it) and add the plugin to the Do Not Build list. Run the checks the report names for that plugin plus the orchestrator tests. Commit each step on its own branch. Wipe stored data only where the report lists it as safe (back it up first under /root/backups).",
+   "status": "pending",
+   "hidden": false,
+   "source": "console",
+   "pendingId": "plugin-removal-part-1-safe-plugins-no",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-29T02:27:48.417Z",
+   "updatedAt": "2026-11-29T02:54:15.891Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-29T02:38:01.709Z"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (4 min past budget): re-ran the transition (2).",
+     "at": "2026-11-29T02:42:02.035Z"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (7 min past its budget).",
+     "at": "2026-11-29T02:45:01.458Z"
+    },
+    {
+     "text": "Watchdog: build retried at pending, attempt 2.",
+     "at": "2026-11-29T02:46:02.093Z"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx197j8149jsdr",
+     "title": "",
+     "text": "Host step + build-breaker. On the VPS: remove the session-checkin hooks for root (see report row and fragment 02-agents-sessions.md); leave codebase-changes and shipped-features hooks alone. Then remove build-breaker first (its Build menu links feature-matrix, changes-grid and fable-rebuilds) with the full shared clean-up.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T02:27:48.420Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx197j814axi8t",
+     "title": "",
+     "text": "Remove changes-grid, feature-matrix, fable-rebuilds (the three build-breaker linked to) with the shared clean-up for each.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T02:27:48.420Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx197j814bxw86",
+     "title": "",
+     "text": "Remove feature-assist, basic-filter, context-menu-designer, plugin-update, plugins-menu with the shared clean-up for each (plugins-menu and the others are in KNOWN_BANNERS/baselines; fix wake-listener/test.mjs only if touched).",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "30 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T02:27:48.420Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z"
+    },
+    {
+     "id": "s4",
+     "uid": "st-mx197j814c0nco",
+     "title": "",
+     "text": "Remove project-wizard (fix wake-listener/test.mjs assertion and its voice phrase), main-build-status, whats-shipped with the shared clean-up for each.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T02:27:48.420Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z"
+    },
+    {
+     "id": "s5",
+     "uid": "st-mx197j814d390m",
+     "title": "",
+     "text": "Remove theme-editor, skin-editor (theme-editor before theme-manager, which stays for now), md-studio, ref-links (framework RefText and engines/refs.mjs stay), demonstration-designer (CI lines android.yml ~241), session-checkin, with the shared clean-up for each.",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "35 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T02:27:48.420Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z"
+    },
+    {
+     "id": "s6",
+     "uid": "st-mx197j814ewvpx",
+     "title": "",
+     "text": "Final pass: run the whole sweep that CI runs (framework/spec checks, lazy-loader-check, token registry, toolbar voice, help coverage, console tests) on the combined branches; fix anything a removal left behind; write _claude/builds/reports/plugin-removal-part-1.md listing each plugin removed, what was cleaned, data wiped/backed up, test output, and what is left for part 2 (the decisions list).",
+     "model": "Fable",
+     "why": "",
+     "phase": "",
+     "group": "",
+     "estimate": "25 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T02:27:48.420Z",
+     "updatedAt": "2026-11-29T03:02:39.578Z"
+    }
+   ],
+   "profiles": [
+    "all"
+   ],
+   "order": {
+    "all": 1090
+   },
+   "kind": "build",
+   "planRef": "",
+   "rev": 1,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": {
+    "model": "Fable",
+    "status": "pending",
+    "estimate": "",
+    "source": "console",
+    "planId": "",
+    "createdAt": "2026-11-29T02:27:48.417Z",
+    "builtAt": "",
+    "prefixSteps": true,
+    "stepAt": {
+     "st-mx197j8149jsdr": "2026-11-29T02:27:48.420Z",
+     "st-mx197j814axi8t": "2026-11-29T02:27:48.420Z",
+     "st-mx197j814bxw86": "2026-11-29T02:27:48.420Z",
+     "st-mx197j814c0nco": "2026-11-29T02:27:48.420Z",
+     "st-mx197j814d390m": "2026-11-29T02:27:48.420Z",
+     "st-mx197j814ewvpx": "2026-11-29T02:27:48.420Z"
+    }
+   },
+   "queue": null,
+   "defaultAt": "2026-11-29T03:02:39.578Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
