@@ -847,18 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `per-instance-settings-picker-merge-main` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `quick-settings-pinned-collapsible-pane` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `skins-plugin-merge-main-and-land` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `new-asset-type-animated-expanding-row` added (11 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `skin-animations-swatches-skin-switch` added (8 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `per-toolbar-settings-fix-failing-chrome` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `dispatcher-gate-never-launch-build` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `hotfix-desktop-console-draws-app-menu` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `main-ci-red-test-sandbox-profile-export` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `land-batch-merge-main-each-finished` added (19 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `voice-listener-use-claude-when-connected` added (14 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `land-per-instance-settings-picker` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `builds-share-one-claude-login-write` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `merge-main-land-change-to-move-amberx` added (9 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `merge-main-land-voice-listener-use` added (10 steps) (all) · auto-migrate
@@ -1247,6 +1235,18 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 19:48 UTC · `x.lib.hub` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:55 UTC · `fix-untrack-store-json-ci-check-builds` → complete, note (all) · foreign-write
 - 2026-11-29 19:55 UTC · `fix-store-json-off-main-ci-check-data` note (all) · foreign-write
+- 2026-11-29 19:38 UTC · `autofixer-merges-own-fixes-no-lander` note (all) · orchestrator
+- 2026-11-29 19:38 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · orchestrator
+- 2026-11-29 19:50 UTC · `fix-untrack-store-json-ci-check-builds` → archived, note (all) · cli
+- 2026-11-29 19:52 UTC · `fix-store-json-off-main-ci-check-data` note (all) · overrun-check
+- 2026-11-29 20:00 UTC · `fix-store-json-off-main-ci-check-data` note (all) · orchestrator
+- 2026-11-29 20:01 UTC · `fix-store-json-off-main-ci-check-data` → build-complete (all) · headless
+- 2026-11-29 20:01 UTC · `fix-store-json-off-main-ci-check-data` note (all) · orchestrator
+- 2026-11-29 20:01 UTC · `fix-store-json-off-main-ci-check-data` note (all) · orchestrator
+- 2026-11-29 20:05 UTC · `fix-store-json-off-main-ci-check-data` → merging-pr, note (all) · lander
+- 2026-11-29 20:05 UTC · `fix-store-json-off-main-ci-check-data` → pr-pulling-main (all) · lander
+- 2026-11-29 20:05 UTC · `fix-store-json-off-main-ci-check-data` → running-ci (all) · lander
+- 2026-11-29 20:31 UTC · `dock-engine` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
