@@ -13,6 +13,7 @@
  ],
  "data": {
   "variant": "labels",
+  "scope": "plugin:console-terminal",
   "align": "spread",
   "showSearch": false,
   "density": "compact",
@@ -25,59 +26,67 @@
       "id": "session",
       "icon": "monitor",
       "label": "Session name",
-      "action": "terminal.connection"
+      "action": "handler:terminal.header.session"
      },
      {
       "id": "status",
-      "icon": "activity",
-      "label": "Status"
+      "icon": "check-circle",
+      "label": "Status",
+      "action": "handler:terminal.header.status"
      },
      {
       "id": "settings",
       "icon": "settings",
       "label": "Terminal settings",
-      "action": "settings.open:terminal"
+      "action": "handler:terminal.header.settings"
      },
      {
       "id": "find",
       "icon": "search",
-      "label": "Find"
+      "label": "Find",
+      "action": "handler:terminal.header.find"
      },
      {
       "id": "size",
       "icon": "type",
-      "label": "Text size"
+      "label": "Text size",
+      "action": "handler:terminal.header.size"
      },
      {
       "id": "claude",
       "icon": "sparkles",
       "label": "Claude Code",
-      "action": "terminal.claude"
+      "action": "handler:terminal.header.claude"
      },
      {
       "id": "copy",
       "icon": "copy",
-      "label": "Copy"
+      "label": "Copy",
+      "action": "handler:terminal.copy"
      },
      {
       "id": "paste",
       "icon": "paste",
-      "label": "Paste"
+      "label": "Paste",
+      "action": "handler:terminal.header.paste"
      },
      {
       "id": "mouse",
       "icon": "monitor",
-      "label": "Mouse mode"
+      "label": "Mouse mode",
+      "action": "handler:terminal.header.mouse"
      },
      {
       "id": "mosh",
       "icon": "zap",
-      "label": "Mosh mode"
+      "label": "Mosh mode",
+      "action": "handler:terminal.header.mosh"
      },
      {
       "id": "hide",
       "icon": "chevron-up",
-      "label": "Hide toolbar"
+      "label": "Hide toolbar",
+      "action": "handler:terminal.header.hide"
      }
     ]
    }

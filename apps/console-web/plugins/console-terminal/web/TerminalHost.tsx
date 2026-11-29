@@ -171,6 +171,17 @@ export function TerminalHost({ tab }: { tab: TabSpec }) {
       ctl(to.id)?.type(text);
       return { to: to.id, chars: text.length };
     },
+    // the window header's items (terminal-header-responsive): the same presses as the bar and its ⋯ menu
+    'terminal.header.claude': () => { pick('claude'); return { picker: 'claude' }; },
+    'terminal.header.session': () => { if (!front) return null; manage(front.id); return { session: front.id }; },
+    'terminal.header.status': () => { const hl = front ? headlessOf(front) : ''; return { status: hl ? statusOf(meterOf(hl)) : '' }; },
+    'terminal.header.find': () => { c?.search(); return { find: !!c }; },
+    'terminal.header.size': () => { zoomPane('reset'); return { size: 'reset' }; },
+    'terminal.header.mouse': () => { if (!c) return null; c.setMouse(!c.mouse); return { mouse: !c.mouse }; },
+    'terminal.header.mosh': () => { if (!c) return null; c.setMosh(!c.mosh); return { mosh: !c.mosh }; },
+    'terminal.header.paste': () => { c?.paste(false); return { pasted: !!c }; },
+    'terminal.header.settings': () => { openSettings(); return { opened: 'settings' }; },
+    'terminal.header.hide': () => { setToolbar(false); return { toolbar: false }; },
   });
 
   // the last tab closed: the window closes, like Windows Terminal
