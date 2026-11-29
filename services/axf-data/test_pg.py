@@ -519,6 +519,69 @@ def test_ci_skip_tables():
         assert 'ci-skip@1' in names['ci_skips']['holds'] and 'main-hold@1' in names['main_hold']['holds']
 
 
+def test_autofix_tables():
+    """The pipeline autofixer's data (plugins/pipeline-autofixer) is rows from its first write: runs, task memory, activities, terminal, missing."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        base = '/v1/plugins/pipeline-autofixer/'
+        new = J(**{'if-none-match': '*'})
+        runs = {'$axf': 'autofix-runs@1', 'current': 'run-1', 'runs': [
+            {'id': 'run-1', 'title': 'Fix the pipeline', 'state': 'running', 'model': 'fable', 'startedAt': 't0', 'progress': 0.25, 'costUsd': 1.5, 'totals': {'pass': 3}},
+            {'id': 'run-0', 'title': 'Earlier', 'state': 'done', 'startedAt': 's0', 'endedAt': 's1', 'costUsd': 2}]}
+        assert c.put(base + 'runs.json', content=json.dumps(runs), headers=new).status_code == 200
+        assert c.get(base + 'runs.json', headers=H()).json() == json.loads(canonical(runs))
+        assert st.fetchall('SELECT rid, state, progress, cost_usd, extra FROM autofix_runs ORDER BY pos') == [
+            {'rid': 'run-1', 'state': 'running', 'progress': 0.25, 'cost_usd': 1.5, 'extra': {'totals': {'pass': 3}}},
+            {'rid': 'run-0', 'state': 'done', 'progress': None, 'cost_usd': 2.0, 'extra': {}}]
+        assert st.fetchone("SELECT head FROM store_heads WHERE ns='plugins' AND path='pipeline-autofixer/runs.json'")['head'] == {'$axf': 'autofix-runs@1', 'current': 'run-1'}
+        r = c.post(base + 'runs.json:patch', json={'lists': {'runs': [{'key': 'run-1', 'item': {**runs['runs'][0], 'state': 'pass', 'endedAt': 't9'}}]}}, headers=H())
+        assert r.status_code == 200 and r.json()['applied'] == 1, 'data-patch@1 on a plugin key: one run rewritten on its own'
+        assert st.fetchall('SELECT rid, state, ended_at FROM autofix_runs ORDER BY pos') == [
+            {'rid': 'run-1', 'state': 'pass', 'ended_at': 't9'}, {'rid': 'run-0', 'state': 'done', 'ended_at': 's1'}]
+
+        task = {'$axf': 'autofix-task@1', 'updatedAt': 't1', 'rereadDueAt': 't2', 'doing': [{'id': 'd1', 'text': 'fix the splitter', 'at': 't1'}],
+                'done': [{'id': 'a', 'text': 'read the task', 'doneAt': 't0'}, {'id': 'b', 'text': 'pull main'}], 'next': [{'id': 'n1', 'text': 'run CI once', 'why': 'gate'}],
+                'notes': 'never leave main broken'}
+        assert c.put(base + 'task.json', content=json.dumps(task), headers=new).status_code == 200
+        assert c.get(base + 'task.json', headers=H()).json() == json.loads(canonical(task))
+        assert [(r['section'], r['rid'], r['text']) for r in st.fetchall('SELECT section, rid, text FROM autofix_task ORDER BY section, pos')] == [
+            ('doing', 'd1', 'fix the splitter'), ('done', 'a', 'read the task'), ('done', 'b', 'pull main'), ('next', 'n1', 'run CI once')]
+        head = st.fetchone("SELECT head FROM store_heads WHERE ns='plugins' AND path='pipeline-autofixer/task.json'")['head']
+        assert head == {'$axf': 'autofix-task@1', 'updatedAt': 't1', 'rereadDueAt': 't2', 'notes': 'never leave main broken'}, 'plain-text notes stay in the head'
+        task2 = {**task, 'doing': [], 'done': task['done'] + task['doing'], 'notes': [{'text': 'CI is slow', 'at': 't3'}]}
+        et = c.get(base + 'task.json', headers=H()).headers['etag']
+        assert c.put(base + 'task.json', content=json.dumps(task2), headers=J(**{'if-match': et})).status_code == 200
+        assert c.get(base + 'task.json', headers=H()).json() == json.loads(canonical(task2))
+        assert st.fetchone("SELECT COUNT(*) AS n FROM autofix_task WHERE section='doing'")['n'] == 0
+        assert st.fetchone("SELECT COUNT(*) AS n FROM autofix_runs")['n'] == 2, 'the two documents do not share rows'
+
+        act = {'$axf': 'autofix-activity@1', 'id': 'a-0001', 'runId': 'run-1', 'kind': 'ci', 'title': 'Run CI once', 'state': 'fail', 'startedAt': 't1', 'endedAt': 't2',
+               'durationMs': 61000, 'costUsd': 0.42, 'details': {'commands': ['gh run watch'], 'output': 'x', 'pr': 950, 'files': ['a.mjs']}}
+        assert c.put(base + 'activities/run-1/a-0001.json', content=json.dumps(act), headers=new).status_code == 200
+        assert c.get(base + 'activities/run-1/a-0001.json', headers=H()).json() == json.loads(canonical(act))
+        assert st.fetchone('SELECT path, id, run_id, kind, state, duration_ms, cost_usd, extra FROM autofix_activities') == {
+            'path': 'pipeline-autofixer/activities/run-1/a-0001.json', 'id': 'a-0001', 'run_id': 'run-1', 'kind': 'ci', 'state': 'fail', 'duration_ms': 61000, 'cost_usd': 0.42,
+            'extra': {'$axf': 'autofix-activity@1', 'details': act['details']}}
+        for seq, (stream, text) in enumerate([('in', 'fix the pipeline'), ('out', 'reading task.json\n')], 1):
+            chunk = {'runId': 'run-1', 'seq': seq, 'stream': stream, 'text': text, 'at': f't{seq}'}
+            assert c.put(base + f'terminal/run-1/{seq:06d}.json', content=json.dumps(chunk), headers=new).status_code == 200
+        assert st.fetchall("SELECT seq, stream, text FROM autofix_terminal WHERE run_id='run-1' ORDER BY seq") == [
+            {'seq': 1, 'stream': 'in', 'text': 'fix the pipeline'}, {'seq': 2, 'stream': 'out', 'text': 'reading task.json\n'}]
+        miss = {'what': 'NPM_TOKEN', 'kind': 'token', 'why': 'publish step needs it', 'at': 't5', 'notified': False}
+        assert c.put(base + 'missing/m-0001.json', content=json.dumps(miss), headers=new).status_code == 200
+        assert st.fetchone('SELECT what, kind, why, notified, extra FROM autofix_missing') == {'what': 'NPM_TOKEN', 'kind': 'token', 'why': 'publish step needs it', 'notified': False, 'extra': {}}
+        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins' AND path LIKE 'pipeline-autofixer/%%'")['n'] == 0, 'nothing of the autofixer is a JSON record'
+        assert {r['table_name'] for r in st.fetchall("SELECT table_name FROM keys WHERE ns='plugins' AND path LIKE 'pipeline-autofixer/%%'")} == {
+            'autofix_runs', 'autofix_task', 'autofix_activities', 'autofix_terminal', 'autofix_missing'}
+        # another plugin's files with the same names are not claimed
+        c.put('/v1/plugins/other/runs.json', content='{"runs":[{"id":"x"}]}', headers=new)
+        c.put('/v1/plugins/other/missing/m.json', content='{"what":"x"}', headers=new)
+        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins' AND path LIKE 'other/%%'")['n'] == 2
+        et = c.get(base + 'activities/run-1/a-0001.json', headers=H()).headers['etag']
+        assert c.delete(base + 'activities/run-1/a-0001.json', headers=H(**{'if-match': et})).status_code == 200
+        assert st.fetchone('SELECT COUNT(*) AS n FROM autofix_activities')['n'] == 0
+
+
 # ── SQLite mirrors ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _ledger_like(path: Path, n: int = 3) -> None:

@@ -1,0 +1,624 @@
+#!/usr/bin/env node
+/**
+ * Pipeline probes (pipeline-probes@1): how the autofixer session decides what needs fixing. Every probe is a read-only
+ * check of one part of the build pipeline; a run prints them ranked, broken and most severe first.
+ *
+ *   node apps/console-web/plugins/pipeline-autofixer/probes.mjs run [--json] [--only a,b] [--skip a,b]
+ *   node apps/console-web/plugins/pipeline-autofixer/probes.mjs one <id> [--json]     re-run one probe
+ *   node apps/console-web/plugins/pipeline-autofixer/probes.mjs list [--json]         the registry (id, title, severity)
+ *
+ * A result: { id, title, ok, severity, evidence, suggestedFix } plus `data` (the facts behind the evidence), `ms` and
+ * `at`. severity is critical | high | medium | low: what a failure of this probe costs, so the list is the work order.
+ * Exit 0 = every probe passed, 1 = at least one failed, 2 = usage.
+ *
+ * No writes anywhere: probes read files, ask the CLIs for their status (never an action; agent-slots with --no-sweep),
+ * list processes and make GET calls to GitHub. A probe that cannot run (a CLI missing, a timeout) is a failure with
+ * the reason as its evidence, never a pass.
+ *
+ * The registry is open: PROBES is a plain array, `register({ id, title, severity, run })` adds one. `run(ctx)` returns
+ * { ok, evidence, suggestedFix?, severity?, data? }; ctx carries the shared readers below (each asked once per run).
+ *
+ * Environment (all optional): AXF_PROBE_ROOT the checkout whose CLIs are asked (default: this file's repo);
+ * AXF_PROBE_DATA the hub data folder (/projects/amberx-axf/_data); AXF_PROBE_TICK_STALE_MIN (5), AXF_PROBE_LOCK_WAIT_SEC
+ * (180), AXF_PROBE_QUEUED_MIN (15), AXF_PROBE_BUILDING_MIN (20), AXF_PROBE_BUILT_MIN (30), AXF_PROBE_FAILED_MIN (30),
+ * AXF_PROBE_LANDING_MIN (180), AXF_PROBE_SESSION_MIN (10), AXF_PROBE_RECENT_DAYS (3), AXF_PROBE_DISK_GB (10),
+ * AXF_PROBE_DISK_PCT (92), AXF_PROBE_MEM_GB (the agent-slots floor, else 2), AXF_PROBE_TIMEOUT_SEC (120).
+ */
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statfsSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SELF = fileURLToPath(import.meta.url);
+const ROOT = resolve(process.env.AXF_PROBE_ROOT || join(dirname(SELF), '..', '..', '..', '..'));
+const DATA = process.env.AXF_PROBE_DATA || '/projects/amberx-axf/_data';
+const num = (name, dflt) => { const v = Number(process.env[name]); return Number.isFinite(v) && v >= 0 && process.env[name] !== '' && process.env[name] != null ? v : dflt; };
+const T = {
+  tickStaleMin: num('AXF_PROBE_TICK_STALE_MIN', 5),
+  lockWaitSec: num('AXF_PROBE_LOCK_WAIT_SEC', 180),
+  queuedMin: num('AXF_PROBE_QUEUED_MIN', 15),
+  buildingMin: num('AXF_PROBE_BUILDING_MIN', 20),
+  builtMin: num('AXF_PROBE_BUILT_MIN', 30),
+  failedMin: num('AXF_PROBE_FAILED_MIN', 30),
+  landingMin: num('AXF_PROBE_LANDING_MIN', 180),
+  sessionMin: num('AXF_PROBE_SESSION_MIN', 10),
+  recentDays: num('AXF_PROBE_RECENT_DAYS', 3),
+  diskGb: num('AXF_PROBE_DISK_GB', 10),
+  diskPct: num('AXF_PROBE_DISK_PCT', 92),
+  timeoutSec: num('AXF_PROBE_TIMEOUT_SEC', 120),
+};
+export const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+const CLI = {
+  store: 'framework/cli/builds-store.mjs',
+  live: 'framework/cli/builds-live.mjs',
+  slots: 'framework/cli/agent-slots.mjs',
+  token: 'framework/cli/github-token.mjs',
+  lander: 'deploy/lander/run.mjs',
+  orchestrator: 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs',
+  landingLine: 'framework/spec/check-landing-line.mjs',
+  gateRules: 'framework/spec/check-gate-rules.mjs',
+};
+const PIPELINE_LOCK = process.env.AXF_PIPELINE_LOCK || '/run/axf-pipeline.lock';
+
+// ---------------------------------------------------------------------------------------------------------- helpers
+
+const clip = (s, n = 600) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n)}…` : t; };
+const ageMin = (iso, now = Date.now()) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? (now - t) / 60000 : null; };
+const mins = (m) => (m == null ? 'unknown age' : m < 90 ? `${Math.round(m)} min` : m < 2880 ? `${(m / 60).toFixed(1)} h` : `${Math.round(m / 1440)} d`);
+const list = (items, n = 8) => (items.length > n ? `${items.slice(0, n).join(', ')} +${items.length - n} more` : items.join(', '));
+const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
+
+/** Run a command, never a shell. → { code, out, err, ms, timedOut, missing }. Output is capped; nothing is thrown. */
+export function sh(cmd, args = [], { timeoutSec = T.timeoutSec, cwd = ROOT, maxBytes = 8 * 1024 * 1024, env } = {}) {
+  return new Promise((done) => {
+    const t0 = Date.now(); let out = ''; let err = ''; let timedOut = false; let child;
+    const finish = (code, extra = {}) => done({ code, out, err, ms: Date.now() - t0, timedOut, ...extra });
+    try { child = spawn(cmd, args, { cwd: existsSync(cwd) ? cwd : undefined, env: env || process.env, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    catch (e) { return finish(127, { missing: true, err: String(e?.message || e) }); }
+    const timer = setTimeout(() => { timedOut = true; try { child.kill('SIGKILL'); } catch { /* gone */ } }, timeoutSec * 1000);
+    child.stdout.on('data', (d) => { if (out.length < maxBytes) out += d; });
+    child.stderr.on('data', (d) => { if (err.length < 65536) err += d; });
+    child.on('error', (e) => { clearTimeout(timer); finish(127, { missing: e?.code === 'ENOENT', err: String(e?.message || e) }); });
+    child.on('close', (code) => { clearTimeout(timer); finish(code ?? (timedOut ? 124 : 1)); });
+  });
+}
+/** One of the repo's node CLIs. → sh() result plus `json` (parsed stdout, or null). */
+async function cli(rel, args = [], opts = {}) {
+  const file = join(ROOT, rel);
+  if (!existsSync(file)) return { code: 127, out: '', err: `${rel} is not in ${ROOT}`, ms: 0, missing: true, json: null };
+  const r = await sh(process.execPath, [file, ...args], opts);
+  let json = null; try { json = JSON.parse(r.out); } catch { /* not JSON */ }
+  return { ...r, json };
+}
+const cliWhy = (r, what) => (r.missing ? `${what}: ${clip(r.err, 200)}` : r.timedOut ? `${what} did not answer in ${Math.round(r.ms / 1000)} s` : `${what} exited ${r.code}: ${clip(r.err || r.out, 300)}`);
+const memo = (fn) => { let p; return () => (p ??= fn()); };
+
+/** The readers probes share; each runs at most once per context. */
+export function makeContext() {
+  const ctx = { root: ROOT, data: DATA, now: Date.now(), host: hostname(), thresholds: T };
+  ctx.slots = memo(() => cli(CLI.slots, ['status', '--json', '--no-sweep'], { timeoutSec: 30 }));
+  ctx.lander = memo(() => cli(CLI.lander, ['status', '--json'], { timeoutSec: 60 }));
+  ctx.summary = memo(() => cli(CLI.store, ['summary', '--json'], { timeoutSec: 60 }));
+  const pages = new Map();
+  ctx.builds = (statuses) => { const k = statuses.join(','); if (!pages.has(k)) pages.set(k, cli(CLI.store, ['query', '--status', k, '--limit', '500', '--json'], { timeoutSec: 60 })); return pages.get(k); };
+  /** Every process: [{ pid, ppid, etimes (seconds alive), comm, args }]. */
+  ctx.procs = memo(async () => {
+    const r = await sh('ps', ['-eo', 'pid=,ppid=,etimes=,comm=,args='], { timeoutSec: 15 });
+    return r.out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean)
+      .map((m) => ({ pid: +m[1], ppid: +m[2], etimes: +m[3], comm: m[4], args: m[5] }));
+  });
+  /** tmux sessions: null when there is no tmux server, else [{ name, created (ms), dead, panePid, cmd }]. */
+  ctx.tmux = memo(async () => {
+    const r = await sh('tmux', ['list-panes', '-a', '-F', '#{session_name}\t#{session_created}\t#{pane_dead}\t#{pane_pid}\t#{pane_current_command}'], { timeoutSec: 15 });
+    if (r.missing) return null;
+    if (r.code !== 0) return [];
+    return r.out.split('\n').filter(Boolean).map((l) => { const [name, created, dead, panePid, cmd] = l.split('\t'); return { name, created: +created * 1000, dead: dead === '1', panePid: +panePid, cmd }; });
+  });
+  /** GitHub: { token, repo: 'owner/name', why }. The token never leaves this process except to api.github.com. */
+  ctx.github = memo(async () => {
+    const [tok, remote] = await Promise.all([cli(CLI.token, ['token'], { timeoutSec: 30 }), sh('git', ['-C', ROOT, 'remote', 'get-url', 'origin'], { timeoutSec: 10 })]);
+    const repo = (remote.out.trim().match(/github\.com[:/]+([^/\s]+\/[^/\s]+?)(?:\.git)?$/) || [])[1] || process.env.GITHUB_REPOSITORY || '';
+    const token = tok.code === 0 ? tok.out.trim() : '';
+    return { token, repo, why: token ? '' : cliWhy(tok, 'github-token.mjs token') };
+  });
+  ctx.gh = async (path) => {
+    const g = await ctx.github();
+    if (!g.token) return { ok: false, status: 0, why: g.why, body: null };
+    try {
+      const res = await fetch(`https://api.github.com${path}`, { headers: { authorization: `Bearer ${g.token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'axf-pipeline-probes' }, signal: AbortSignal.timeout(20000) });
+      const body = await res.json().catch(() => null);
+      return { ok: res.ok, status: res.status, why: res.ok ? '' : `GitHub answered ${res.status}${body?.message ? `: ${clip(body.message, 160)}` : ''}`, body, remaining: res.headers.get('x-ratelimit-remaining') };
+    } catch (e) { return { ok: false, status: 0, why: `GitHub not reachable: ${clip(e?.message || e, 160)}`, body: null }; }
+  };
+  return ctx;
+}
+
+const pass = (evidence, data) => ({ ok: true, evidence, data });
+const fail = (evidence, suggestedFix, extra = {}) => ({ ok: false, evidence, suggestedFix, ...extra });
+const rowAge = (b, now) => ageMin(b.statusAt || b.queuedAt || b.updatedAt || b.createdAt, now);
+// sweeps re-stamp updatedAt on old rows, so "recent" is when the status was set, else when the build was made
+const isRecent = (b, now) => { const a = ageMin(b.statusAt || b.createdAt || b.updatedAt, now); return a != null && a <= T.recentDays * 1440; };
+const label = (b, now) => `${b.id}${b.number ? ` (${b.number})` : ''} ${mins(rowAge(b, now))}`;
+
+/** Shared shape of the "builds standing in a status" probes: recent ones decide the severity, old ones are counted. */
+function standing(rows, now, { what, fix, severity }) {
+  if (!rows.length) return null;
+  const recent = rows.filter((b) => isRecent(b, now));
+  const shown = (recent.length ? recent : rows).slice().sort((a, b) => (rowAge(a, now) ?? 0) - (rowAge(b, now) ?? 0));
+  return fail(`${rows.length} ${what}${recent.length ? `, ${recent.length} from the last ${T.recentDays} d` : `, none from the last ${T.recentDays} d (old rows)`}: ${list(shown.map((b) => label(b, now)))}`, fix,
+    { severity: recent.length ? severity : 'low', data: { total: rows.length, recent: recent.map((b) => b.id), builds: rows.slice(0, 100).map((b) => ({ id: b.id, number: b.number, status: b.status, pr: b.pr, statusAt: b.statusAt, updatedAt: b.updatedAt })) } });
+}
+
+// --------------------------------------------------------------------------------------------------------- registry
+
+/** The open registry. Order here is only the tie-break of the ranked list. */
+export const PROBES = [];
+export function register(probe) {
+  if (!probe || typeof probe.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(probe.id)) throw new Error('a probe needs an id (lowercase letters, digits, dashes)');
+  if (typeof probe.run !== 'function') throw new Error(`probe ${probe.id}: run(ctx) is missing`);
+  if (PROBES.some((p) => p.id === probe.id)) throw new Error(`probe ${probe.id} is already registered`);
+  PROBES.push({ title: probe.id, severity: 'medium', ...probe, severity: SEVERITIES.includes(probe.severity) ? probe.severity : 'medium' });
+  return probe;
+}
+
+register({
+  id: 'store-verify', title: 'Builds store verifies', severity: 'critical',
+  async run() {
+    const r = await cli(CLI.store, ['verify', '--json'], { timeoutSec: Math.max(T.timeoutSec, 180) });
+    const v = r.json;
+    if (!v) return fail(cliWhy(r, 'builds-store.mjs verify'), `Run \`node ${CLI.store} verify\` and \`node ${CLI.store}\` (status); if the store is unreachable check the axf-data container (probe container-axf-data).`);
+    if (v.ok) return pass(`${v.total ?? '?'} records checked, journal ok`, { total: v.total });
+    const errors = (v.store?.errors || []).map((e) => `${e.path}: ${e.message}`);
+    const missing = (v.deps?.missing || []).map((m) => `${m.build}/${m.step} depends on missing ${m.missing}`);
+    const cycles = (v.deps?.cycles || []).map((c) => `cycle in ${c.build || JSON.stringify(c)}`);
+    const lost = (v.failed || []).length; const journal = v.journal?.ok === false ? `journal: ${(v.journal.failed || []).length} bad part(s)` : '';
+    const parts = [...new Set([...missing, ...cycles, ...(missing.length ? [] : errors)])];
+    const depsOnly = !lost && !journal && errors.length <= missing.length + cycles.length;
+    return fail(`verify failed: ${[lost ? `${lost} record(s) of the old files not in the store` : '', journal, list(parts, 6)].filter(Boolean).join('; ') || clip(r.out, 300)}`,
+      depsOnly ? `A step points at a step that does not exist. For each: \`node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill deps <build> <step> <existing steps|none>\`, then \`node ${CLI.store} verify\`.`
+        : `Read \`node ${CLI.store} verify\`; put a damaged build back with \`node ${CLI.store} history <id>\` + \`restore <id> <rev>\`; journal trouble: \`node ${CLI.store} journal verify\`.`,
+      { severity: depsOnly ? 'medium' : 'critical', data: { errors: v.store?.errors || [], missing: v.deps?.missing || [], cycles: v.deps?.cycles || [], failed: v.failed || [], journal: v.journal } });
+  },
+});
+
+register({
+  id: 'builds-live-outbox', title: 'Builds-live outbox publishes (not stuck or poisoned)', severity: 'high',
+  async run() {
+    const r = await cli(CLI.live, ['status', '--json'], { timeoutSec: 30 });
+    const s = r.json;
+    if (!s) return fail(cliWhy(r, 'builds-live.mjs status'), `Run \`node ${CLI.live} status\` on the host and fix what it reports.`);
+    const error = s.lastError || s.error || '';
+    const data = { queued: s.queued, due: s.due, stuck: s.stuck, lastPublish: s.lastPublish || s.last || '', error: clip(error, 400), on: s.on };
+    if (s.on === false) return pass('builds-live is switched off (AXF_BUILDS_LIVE=0): nothing to publish', data);
+    if (s.stuck || s.ok === false) return fail(`outbox stuck: ${s.queued ?? '?'} change(s) queued${s.due ? `, due (${s.due})` : ''}${error ? `; last error: ${clip(error, 240)}` : ''}`,
+      `\`node ${CLI.live} flush\` and read the error. A push refused by GitHub: check the token (probe github-token) and branch protection. The same line failing every time is a poisoned entry: find it in the outbox next to the store and repair that build (\`node ${CLI.store} history <id>\`).`, { data });
+    if (error && s.queued > 0) return fail(`${s.queued} change(s) queued and the last publish failed: ${clip(error, 240)}`, `\`node ${CLI.live} flush\`; if it fails again read \`node ${CLI.live} status\`.`, { severity: 'medium', data });
+    return pass(`${s.queued ?? 0} queued${s.due ? `, due: ${s.due}` : ''}, push ${s.push || '?'} to ${s.remote || 'origin'}/${s.branch || 'main'}`, data);
+  },
+});
+
+register({
+  id: 'dispatcher-tick', title: 'Dispatcher cron ticks (orchestrator tick → pipeline.mjs)', severity: 'critical',
+  async run(ctx) {
+    const crons = ['/etc/cron.d/axf-orchestrator-tick', '/etc/cron.d/axf-pipeline'].filter((f) => existsSync(f));
+    const beatFile = join(DATA, 'pipeline', 'orchestrator-tick.json');
+    const beat = readJson(beatFile); const stateAge = ageMin(readJson(join(DATA, 'pipeline', 'state.json'))?.at, ctx.now);
+    const age = ageMin(beat?.at, ctx.now);
+    const procs = await ctx.procs();
+    const ticking = procs.filter((p) => /(orchestrator|pipeline)\.mjs tick\b/.test(p.args) && p.comm === 'node');
+    const waiting = procs.filter((p) => p.comm === 'flock' && p.args.includes(PIPELINE_LOCK));
+    const data = { crons, lastTick: beat?.at || '', ageMin: age == null ? null : Math.round(age), tickProcesses: ticking.map((p) => ({ pid: p.pid, sec: p.etimes })), lockWaiters: waiting.length, stateAgeMin: stateAge == null ? null : Math.round(stateAge) };
+    if (!existsSync('/etc/cron.d')) return fail('no /etc/cron.d here: this is not the VPS host, the dispatcher cannot be judged', 'Run the probes on the VPS host.', { severity: 'low', data });
+    if (!crons.length) return fail('no dispatcher cron installed (/etc/cron.d/axf-orchestrator-tick is missing)', 'Reinstall it: `node deploy/watchdog/cron.mjs install` (or `node apps/console-web/plugins/build-orchestrator/install.mjs`) on the host, from /opt/axf.', { data });
+    if (age == null) return fail(`cron is installed but the tick has never written its heartbeat (${beatFile})`, `Run one tick by hand and read the error: \`cd /opt/axf && node ${CLI.orchestrator} tick\`; log: /var/log/axf-orchestrator-tick.log.`, { data });
+    if (age > T.tickStaleMin) {
+      return fail(`last finished tick ${mins(age)} ago (${beat.at}); ${ticking.length} tick process(es) running, ${waiting.length} process(es) waiting on ${PIPELINE_LOCK}`,
+        waiting.length > 1 ? `Ticks are starved of the dispatcher lock: see probe pipeline-lock (who holds ${PIPELINE_LOCK}, the pile of waiters behind it). Clear the holder if it is hung, then watch /var/log/axf-orchestrator-tick.log for a new "tick" line.`
+          : `Check cron is running (\`systemctl status cron\`), then run a tick by hand: \`cd /opt/axf && node ${CLI.orchestrator} tick\`; log: /var/log/axf-orchestrator-tick.log.`, { data });
+    }
+    return pass(`last tick ${mins(age)} ago, cron ${crons.map((c) => c.split('/').pop()).join(' + ')}`, data);
+  },
+});
+
+register({
+  id: 'pipeline-lock', title: 'Dispatcher lock is not jammed', severity: 'high',
+  async run(ctx) {
+    const procs = await ctx.procs();
+    const waiters = procs.filter((p) => p.comm === 'flock' && p.args.includes(PIPELINE_LOCK)).sort((a, b) => b.etimes - a.etimes);
+    const what = (p) => `${(p.args.match(/(\w[\w-]*\.mjs)\s+(\w[\w-]*)(?:\s+([\w-]+))?/) || []).slice(1).filter(Boolean).join(' ') || clip(p.args, 60)} (pid ${p.pid}, ${p.etimes} s)`;
+    // children of a flock process hold the lock; a flock with no child is still waiting for it
+    const holders = procs.filter((p) => waiters.some((w) => w.pid === p.ppid));
+    const pending = waiters.filter((w) => !holders.some((h) => h.ppid === w.pid));
+    const oldest = pending[0]?.etimes ?? 0;
+    const data = { waiting: pending.map((p) => ({ pid: p.pid, sec: p.etimes, args: clip(p.args, 200) })), holders: holders.map((p) => ({ pid: p.pid, sec: p.etimes, args: clip(p.args, 200) })) };
+    if (oldest > T.lockWaitSec || pending.length > 5) {
+      return fail(`${pending.length} process(es) waiting on ${PIPELINE_LOCK}, the oldest for ${oldest} s: ${list(pending.map(what), 4)}${holders.length ? `; held by ${list(holders.map(what), 2)}` : '; no holder visible'}`,
+        `Find what the holder is doing (\`ps -o pid,etimes,args -p <pid>\`, \`tail /var/log/axf-pipeline.log\`). A holder that is hung (no output, minutes old) may be killed: the waiters then drain one at a time. Session ends queued behind it (\`pipeline.mjs exit\`) are safe to let finish; if they pile up every minute the exit path is too slow and that is the bug to fix.`, { data });
+    }
+    return pass(pending.length ? `${pending.length} waiting, oldest ${oldest} s` : 'nobody waiting', data);
+  },
+});
+
+register({
+  id: 'slots-holders', title: 'Agent slots: every holder is alive', severity: 'high',
+  async run(ctx) {
+    const r = await ctx.slots(); const s = r.json;
+    if (!s) return fail(cliWhy(r, 'agent-slots.mjs status'), `Run \`node ${CLI.slots} status\` on the host; the store is ${join(DATA, 'agent-slots')}/state.json.`);
+    const tm = await ctx.tmux(); const procs = await ctx.procs(); const pids = new Set(procs.map((p) => p.pid)); const names = new Set((tm || []).map((t) => t.name));
+    const mine = (s.running || []).filter((e) => !e.host || e.host === ctx.host);
+    const dead = mine.filter((e) => (ageMin(e.startedAt, ctx.now) ?? 99) > 2 && !(e.pid && pids.has(e.pid)) && !(e.session && names.has(e.session)));
+    const heavyDead = (s.heavy?.items || []).filter((h) => (!h.host || h.host === ctx.host) && h.pid && !pids.has(h.pid));
+    const data = { used: s.used, cap: s.cap, free: s.free, hard: s.hard || null, dead: dead.map((e) => ({ id: e.id, name: e.name, build: e.build, pid: e.pid, session: e.session, startedAt: e.startedAt })), heavyDead };
+    if (dead.length || heavyDead.length) {
+      return fail(`${dead.length} slot(s) held by nothing (no pid, no tmux session): ${list(dead.map((e) => `${e.name} [${e.id}] since ${mins(ageMin(e.startedAt, ctx.now))}`)) || 'none'}${heavyDead.length ? `; ${heavyDead.length} heavy lock(s) with a dead owner` : ''}`,
+        `Free them: \`node ${CLI.slots} reap --json\` (the reaper cron should do this every 2 minutes: if it did not, read /var/log/axf-reaper.log and run \`node framework/cli/reaper.mjs run --by autofixer\`).`, { data });
+    }
+    if (s.hard?.max && s.hard.live != null && s.used > s.hard.live + 1 && mine.length === (s.running || []).length) {
+      return fail(`slots book ${s.used} running but only ${s.hard.live} build session(s) really run on the host`, `\`node ${CLI.slots} reap --json\`, then \`node ${CLI.slots} status\`.`, { severity: 'medium', data });
+    }
+    return pass(`${s.used}/${s.cap} slots used, all holders alive${s.heavy?.used ? `, heavy ${s.heavy.used}/${s.heavy.cap}` : ''}`, data);
+  },
+});
+
+register({
+  id: 'slots-queue', title: 'Agent slots: the queue drains', severity: 'high',
+  async run(ctx) {
+    const r = await ctx.slots(); const s = r.json;
+    if (!s) return fail(cliWhy(r, 'agent-slots.mjs status'), `Run \`node ${CLI.slots} status\` on the host.`);
+    const q = (s.queue || []).filter((e) => e.pool !== 'emergency'); const eq = (s.queue || []).filter((e) => e.pool === 'emergency');
+    const old = (rows) => rows.filter((e) => (ageMin(e.enqueuedAt, ctx.now) ?? 0) > T.queuedMin);
+    const lowMem = s.memory?.availGb != null && s.memory.floorGb > 0 && s.memory.availGb < s.memory.floorGb;
+    const data = { queued: s.queued, free: s.free, emergency: s.emergency, memory: s.memory, queue: (s.queue || []).map((e) => ({ id: e.id, name: e.name, build: e.build, pool: e.pool, enqueuedAt: e.enqueuedAt, reason: e.reason })) };
+    const stuck = [...(s.free > 0 ? old(q) : []), ...((s.emergency?.free ?? 0) > 0 ? old(eq) : [])];
+    if (stuck.length) {
+      return fail(`${stuck.length} entr${stuck.length === 1 ? 'y' : 'ies'} waiting over ${T.queuedMin} min with ${s.free} slot(s) free${lowMem ? ` (memory ${s.memory.availGb} GB is under the ${s.memory.floorGb} GB floor)` : ''}: ${list(stuck.map((e) => `${e.name} ${mins(ageMin(e.enqueuedAt, ctx.now))}`))}`,
+        lowMem ? 'Memory is under the floor, so nothing starts: see probe memory-floor (free memory or stop a runaway process).'
+          : `Each waiter starts itself (\`agent-slots.mjs wait\`); one with no waiting process is an orphan: \`node ${CLI.slots} cancel <id>\`, and the dispatcher re-launches the build. Then \`node ${CLI.slots} fill --json\` shows what would start.`, { data });
+    }
+    if (!q.length && !eq.length) return pass(`queue empty, ${s.free} of ${s.cap} free`, data);
+    return pass(`${s.queued} waiting, ${s.free} free: nothing waited past ${T.queuedMin} min with a free slot`, data);
+  },
+});
+
+register({
+  id: 'lander-timer', title: 'Lander timer axf-lander is alive', severity: 'critical',
+  async run(ctx) {
+    const [timer, st] = await Promise.all([sh('systemctl', ['show', 'axf-lander.timer', '-p', 'ActiveState,UnitFileState,LoadState', '--no-pager'], { timeoutSec: 15 }), ctx.lander()]);
+    const prop = (k) => (timer.out.match(new RegExp(`^${k}=(.*)$`, 'm')) || [])[1] || '';
+    const svc = st.json?.service || {}; const age = ageMin(svc.lastTick, ctx.now);
+    const data = { timer: { active: prop('ActiveState'), enabled: prop('UnitFileState'), load: prop('LoadState') }, lastTick: svc.lastTick || '', ageMin: age == null ? null : Math.round(age), result: svc.result || '', error: clip(svc.error, 300), paused: !!svc.paused, pausedBy: svc.pausedBy || '' };
+    if (timer.missing) return fail('systemctl is not here: this is not the VPS host, the lander timer cannot be judged', 'Run the probes on the VPS host.', { severity: 'low', data });
+    const install = 'Reinstall and start it from /opt/axf: `bash deploy/install-console.sh` installs axf-lander.service + .timer (axf_lander_install); or `systemctl enable --now axf-lander.timer`.';
+    if (prop('LoadState') !== 'loaded') return fail('axf-lander.timer is not installed', install, { data });
+    if (prop('ActiveState') !== 'active') return fail(`axf-lander.timer is ${prop('ActiveState') || 'not active'} (${prop('UnitFileState') || 'unknown'})`, '`systemctl enable --now axf-lander.timer`, then `systemctl list-timers axf-lander.timer`.', { data });
+    if (!st.json) return fail(cliWhy(st, 'lander status'), `Run \`node ${CLI.lander} status\` and read /var/log/axf-lander.log.`, { data });
+    if (svc.paused) return fail(`the lander is paused${svc.pausedBy ? ` by ${svc.pausedBy}` : ''}${svc.pausedAt ? ` since ${svc.pausedAt}` : ''}: nothing new lands`, `If nobody meant it to stay paused: \`node ${CLI.lander} resume --by autofixer\`.`, { severity: 'high', data });
+    // one landing tick may legitimately run for a long time (TimeoutStartSec 25 min); past that the service is stuck
+    if (age == null || age > 30) return fail(`timer is active but the lander's last tick was ${mins(age)} ago`, '`systemctl status axf-lander.service` and `tail -50 /var/log/axf-lander.log`; a hung tick: `systemctl restart axf-lander.service`.', { data });
+    if (svc.error) return fail(`last tick ${mins(age)} ago ended with an error: ${clip(svc.error, 240)}`, `\`tail -80 /var/log/axf-lander.log\`; one tick with output: \`node ${CLI.lander} tick --dry-run\`.`, { severity: 'high', data });
+    return pass(`timer active, last tick ${mins(age)} ago (${svc.result || 'ok'})`, data);
+  },
+});
+
+register({
+  id: 'lander-stuck', title: 'Lander is not stuck on one build', severity: 'high',
+  async run(ctx) {
+    const st = await ctx.lander(); const s = st.json;
+    if (!s) return fail(cliWhy(st, 'lander status'), `Run \`node ${CLI.lander} status\` and read /var/log/axf-lander.log.`);
+    const cfg = readJson(join(ROOT, 'deploy', 'lander', 'config.json')) || {};
+    const rows = s.builds || []; const cur = rows.find((b) => b.build === s.current);
+    const landing = (b) => !['building', 'pending', 'queued', 'split', 'splitting', 'ready', 'landed'].includes(b.status);
+    const slow = rows.filter((b) => landing(b) && !b.failure && (ageMin(b.statusAt, ctx.now) ?? 0) > T.landingMin);
+    const stopped = rows.filter((b) => b.status === 'failed' && landing(b) && cfg.maxAttempts && (b.attempt ?? 0) >= cfg.maxAttempts);
+    const data = { current: s.current || '', queue: s.queue || [], slow: slow.map((b) => ({ build: b.build, status: b.status, statusAt: b.statusAt, attempt: b.attempt, prs: b.prs })), stopped: stopped.map((b) => ({ build: b.build, attempt: b.attempt, failure: b.failure })) };
+    if (slow.length) {
+      const b = slow[0];
+      return fail(`${b.build} has stood at ${b.status} for ${mins(ageMin(b.statusAt, ctx.now))} (attempt ${b.attempt ?? 1})${slow.length > 1 ? `, and ${slow.length - 1} more` : ''}; everything behind it waits`,
+        `\`node ${CLI.lander} show ${b.build}\` says what it waits for. CI never reported: look at the PR's checks. Otherwise \`node ${CLI.lander} retry ${b.build}\`; a build that cannot land must not hold the line: fail it (\`node ${CLI.store} fail ${b.build} --kind landing --why "…"\`) so the next one lands.`, { data });
+    }
+    if (stopped.length) {
+      const b = stopped[0];
+      return fail(`${stopped.length} build(s) stopped at the top of the retry ladder (attempt ${b.attempt} of ${cfg.maxAttempts}): ${list(stopped.map((x) => x.build))}; ${b.build}: ${clip(typeof b.failure === 'string' ? b.failure : b.failure?.why || b.failure?.reason || JSON.stringify(b.failure), 200)}`,
+        `Fix the failing check on the PR, then re-send: \`node ${CLI.lander} fix <build> --by autofixer\` (a new landing run, attempts start again).`, { data });
+    }
+    return pass(cur ? `landing ${cur.build} (${cur.status}, ${mins(ageMin(cur.statusAt, ctx.now))})` : `idle, ${(s.queue || []).length} build(s) in its view`, data);
+  },
+});
+
+const specCheck = (id, title, rel) => register({
+  id, title, severity: 'medium',
+  async run() {
+    const r = await cli(rel, [], { timeoutSec: 90 });
+    if (r.code === 0) return pass(clip(r.out.trim().split('\n').pop(), 160) || 'passed');
+    return fail(cliWhy(r, rel), `Run \`node ${rel}\` and fix the first failing check (the engine is framework/core/${rel.match(/check-(.+)\.mjs/)[1]}.mjs).`, { data: { exit: r.code, output: clip(r.err || r.out, 2000) } });
+  },
+});
+specCheck('landing-line', 'Landing line contract checks pass', CLI.landingLine);
+specCheck('gate-rules', 'Gate rules contract checks pass', CLI.gateRules);
+
+register({
+  id: 'stuck-queued', title: 'No build waits in the queue while slots are free', severity: 'high',
+  async run(ctx) {
+    const [q, sl] = await Promise.all([ctx.builds(['queued']), ctx.slots()]);
+    if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
+    const free = sl.json?.free ?? null;
+    const waiting = (q.json.items || []).filter((b) => !b.heldAt && (rowAge(b, ctx.now) ?? 0) > T.queuedMin);
+    if (!waiting.length || free === 0) return pass(`${(q.json.items || []).length} queued, ${waiting.length} past ${T.queuedMin} min, ${free ?? '?'} slot(s) free`, { queued: (q.json.items || []).map((b) => b.id), free });
+    return standing(waiting, ctx.now, { what: `queued build(s) waiting over ${T.queuedMin} min with ${free ?? '?'} slot(s) free`, severity: 'high',
+      fix: 'Ask the dispatcher why: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` and `… launch-state <build>` (launch crashes, no account for its model, a hold). A dispatcher that is not ticking explains all of them at once: see probe dispatcher-tick.' });
+  },
+});
+
+register({
+  id: 'stuck-building', title: 'Every building build has a live session', severity: 'high',
+  async run(ctx) {
+    const q = await ctx.builds(['building', 'running']);
+    if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
+    const rows = (q.json.items || []).slice(0, 30);
+    const lives = await Promise.all(rows.map((b) => cli(CLI.slots, ['alive', b.id, '--json'], { timeoutSec: 30 })));
+    const dead = []; const facts = [];
+    rows.forEach((b, i) => {
+      const a = lives[i].json; if (!a) return;
+      const seen = ageMin(a.lastSeenAt, ctx.now); const live = a.pid || a.tmux;
+      facts.push({ id: b.id, pid: !!a.pid, tmux: !!a.tmux, lastSeenAt: a.lastSeenAt || '', exit: a.exit ?? null, exitKind: a.exitKind || '' });
+      if (!live && (seen == null || seen > T.buildingMin) && (rowAge(b, ctx.now) ?? 0) > T.buildingMin) dead.push({ ...b, seen });
+    });
+    if (!dead.length) return pass(`${rows.length} building, each with a live session or seen in the last ${T.buildingMin} min`, { builds: facts });
+    return fail(`${dead.length} of ${rows.length} building build(s) have no session (no claude process, no tmux) and wrote nothing for over ${T.buildingMin} min: ${list(dead.map((b) => `${b.id} last seen ${b.seen == null ? 'never' : `${mins(b.seen)} ago`}`))}`,
+      'The dispatcher should start the next ready step by itself: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` shows why it does not (failed step blocking the rest, launch crashes: `… launch-state <build>`, then `… requeue-launch <build>`). Not ticking at all: probe dispatcher-tick.',
+      { data: { builds: facts, dead: dead.map((b) => b.id) } });
+  },
+});
+
+register({
+  id: 'stuck-built', title: 'Every finished build has a PR', severity: 'medium',
+  async run(ctx) {
+    const q = await ctx.builds(['build-complete', 'built', 'landing', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main']);
+    if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
+    const rows = (q.json.items || []).filter((b) => !String(b.pr || '').replace(/\D/g, '') && (rowAge(b, ctx.now) ?? 0) > T.builtMin);
+    return standing(rows, ctx.now, { what: `finished build(s) with no PR after ${T.builtMin} min`, severity: 'high',
+      fix: `The lander opens the PR on its tick: \`node ${CLI.lander} show <build>\` and \`node ${CLI.lander} queue\` say why it has not (probe lander-timer first). A build with a PR opened by hand: \`node ${CLI.live} link <build> --branch <b> --pr <n>\`. Old rows with nothing to land belong in the archive: \`node apps/console-web/plugins/build-orchestrator/pipeline.mjs archive <id…>\`.` })
+      || pass(`${q.json.total ?? (q.json.items || []).length} finished build(s) waiting to land, each with a PR or under ${T.builtMin} min old`);
+  },
+});
+
+register({
+  id: 'stuck-failed', title: 'No failed build is left without a retry', severity: 'medium',
+  async run(ctx) {
+    const q = await ctx.builds(['failed', 'fixing', 'escalated', 'blocked']);
+    if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
+    // a retry touches the build (attempt, status log); a failed row nobody has written to since is waiting for no one
+    const rows = (q.json.items || []).filter((b) => (ageMin(b.updatedAt || b.statusAt, ctx.now) ?? 1e9) > T.failedMin);
+    return standing(rows, ctx.now, { what: `failed / fixing build(s) untouched for over ${T.failedMin} min`, severity: 'high',
+      fix: 'See what failed: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs attempts <id>` and `… escalated`. Retry: `… retry <id>` (or `… retry-all`); a landing failure: `node deploy/lander/run.mjs fix <id> --by autofixer`. Old rows that will never be built belong in the archive: `… archive <id…>`.' })
+      || pass(`${(q.json.items || []).length} failed / fixing build(s), all touched in the last ${T.failedMin} min`);
+  },
+});
+
+register({
+  id: 'dead-sessions', title: 'No dead tmux / headless sessions', severity: 'medium',
+  async run(ctx) {
+    const tm = await ctx.tmux();
+    if (tm === null) return fail('tmux is not here: this is not the VPS host, sessions cannot be judged', 'Run the probes on the VPS host.', { severity: 'low' });
+    const procs = await ctx.procs(); const kids = new Map();
+    for (const p of procs) { if (!kids.has(p.ppid)) kids.set(p.ppid, []); kids.get(p.ppid).push(p); }
+    const tree = (pid, acc = []) => { for (const k of kids.get(pid) || []) { acc.push(k); tree(k.pid, acc); } return acc; };
+    const sessions = tm.filter((t) => t.name.startsWith('axf-'));
+    const dead = []; const ending = [];
+    for (const t of sessions) {
+      const below = tree(t.panePid); const old = (ctx.now - t.created) / 60000 > T.sessionMin;
+      const claude = below.some((p) => /(^|\/)claude(\s|$)/.test(p.args) || p.comm === 'claude');
+      if (t.dead) dead.push({ ...t, why: 'pane is dead' });
+      else if (!claude && old) {
+        // a session whose claude has exited is ending its run (pipeline.mjs exit, run-end); only one with nothing left to do is dead
+        const exiting = below.find((p) => /\.mjs (exit|run-end)\b/.test(p.args));
+        if (exiting && exiting.etimes < 1200) ending.push(t.name); else dead.push({ ...t, why: below.length ? `no claude process, only ${list([...new Set(below.map((p) => p.comm))], 4)}` : 'no process under its shell' });
+      }
+    }
+    const sl = (await ctx.slots()).json; const names = new Set(sessions.map((t) => t.name));
+    const lost = (sl?.running || []).filter((e) => (!e.host || e.host === ctx.host) && e.session && !names.has(e.session) && (ageMin(e.startedAt, ctx.now) ?? 0) > 2);
+    const data = { sessions: sessions.length, ending, dead: dead.map((t) => ({ session: t.name, why: t.why, created: new Date(t.created).toISOString() })), lost: lost.map((e) => ({ slot: e.id, session: e.session, build: e.build })) };
+    if (dead.length || lost.length) {
+      return fail([dead.length ? `${dead.length} dead session(s): ${list(dead.map((t) => `${t.name} (${t.why}, ${mins((ctx.now - t.created) / 60000)} old)`), 6)}` : '', lost.length ? `${lost.length} slot(s) name a tmux session that is gone: ${list(lost.map((e) => e.session), 6)}` : ''].filter(Boolean).join('; '),
+        `The reaper clears these every 2 minutes: \`node framework/cli/reaper.mjs run --by autofixer\` (log /var/log/axf-reaper.log). By hand: \`tmux kill-session -t <name>\` and \`node ${CLI.slots} reap --json\`; the dispatcher re-launches the step.`, { data });
+    }
+    return pass(`${sessions.length} axf session(s), all working${ending.length ? ` (${ending.length} ending their run)` : ''}`, data);
+  },
+});
+
+register({
+  id: 'ci-main', title: 'CI on main is green', severity: 'critical',
+  async run(ctx) {
+    const g = await ctx.github();
+    if (!g.repo) return fail('the GitHub repo could not be read from the origin remote', `\`git -C ${ROOT} remote get-url origin\` must be a github.com URL.`, { severity: 'medium' });
+    const wf = (readJson(join(ROOT, 'deploy', 'lander', 'config.json')) || {}).workflow || '';
+    const r = await ctx.gh(`/repos/${g.repo}/actions/${wf ? `workflows/${encodeURIComponent(wf)}/` : ''}runs?branch=main&per_page=30`);
+    if (!r.ok) return fail(`CI on main could not be read: ${r.why}`, 'Fix the GitHub token first (probe github-token).', { severity: 'medium' });
+    const runs = (r.body?.workflow_runs || []).filter((x) => x.event !== 'pull_request');
+    const done = runs.find((x) => x.status === 'completed' && !['skipped', 'cancelled', 'neutral'].includes(x.conclusion));
+    const running = runs.filter((x) => x.status !== 'completed').length;
+    if (!done) return pass(`no finished ${wf || 'workflow'} run on main in the last ${runs.length} (${running} running)`, { running });
+    const data = { workflow: wf, run: done.id, url: done.html_url, conclusion: done.conclusion, sha: done.head_sha, title: clip(done.display_title, 120), at: done.updated_at, running };
+    if (done.conclusion === 'success') return pass(`${wf || done.name}: green at ${done.head_sha.slice(0, 9)} (${mins(ageMin(done.updated_at, ctx.now))} ago)${running ? `, ${running} running` : ''}`, data);
+    return fail(`${wf || done.name} on main is ${done.conclusion} at ${done.head_sha.slice(0, 9)} "${clip(done.display_title, 80)}" (${mins(ageMin(done.updated_at, ctx.now))} ago): ${done.html_url}`,
+      `Read the failing jobs (GET /repos/${g.repo}/actions/runs/${done.id}/jobs, and the open "CI build errors" issue), fix on a branch, land it through the pipeline. Nothing else can land green until main is.`, { data });
+  },
+});
+
+register({
+  id: 'ci-errors-issue', title: "No open 'CI build errors' issue", severity: 'medium',
+  async run(ctx) {
+    const g = await ctx.github();
+    if (!g.repo) return fail('the GitHub repo could not be read from the origin remote', `\`git -C ${ROOT} remote get-url origin\` must be a github.com URL.`);
+    const r = await ctx.gh(`/search/issues?q=${encodeURIComponent(`repo:${g.repo} is:issue is:open in:title "CI build errors"`)}&per_page=10`);
+    if (!r.ok) return fail(`issues could not be read: ${r.why}`, 'Fix the GitHub token first (probe github-token).');
+    const open = (r.body?.items || []).filter((i) => /CI build errors/i.test(i.title));
+    if (!open.length) return pass('none open');
+    const i = open[0];
+    return fail(`#${i.number} "${i.title}" is open, ${i.comments} report(s), last updated ${mins(ageMin(i.updated_at, ctx.now))} ago: ${i.html_url}`,
+      `Read the newest comment of #${i.number} (the compiler / test errors CI posted), fix them on a branch and land it. When main is green again (probe ci-main) close the issue.`,
+      { severity: (ageMin(i.updated_at, ctx.now) ?? 0) < 1440 ? 'high' : 'low', data: { issues: open.map((x) => ({ number: x.number, url: x.html_url, comments: x.comments, updatedAt: x.updated_at })) } });
+  },
+});
+
+register({
+  id: 'github-token', title: 'GitHub token broker answers', severity: 'critical',
+  async run(ctx) {
+    const [st, g] = await Promise.all([cli(CLI.token, ['status', '--json'], { timeoutSec: 30 }), ctx.github()]);
+    const s = st.json || {}; const source = s.configured ? 'GitHub App installation' : s.legacy?.set ? 'GITHUB_TOKEN (the app is not set up)' : 'none';
+    const data = { configured: !!s.configured, legacy: !!s.legacy?.set, files: s.checks?.files || null, user: s.checks?.user?.state || '' };
+    const needs = 'This needs Brett only if the app or its key is really gone: Settings → Plugins → GitHub sets the GitHub App up again (or GITHUB_TOKEN in the host environment).';
+    if (!g.token) return fail(`the broker gave no token: ${g.why}`, `\`node ${CLI.token} status --live\` says which part is missing. ${needs}`, { data });
+    const r = await ctx.gh(g.repo ? `/repos/${g.repo}` : '/rate_limit');
+    if (!r.ok) return fail(`the broker's token (${source}) is refused: ${r.why}`, `\`node ${CLI.token} installation --force\` mints a new one when the app is set up. ${needs}`, { data });
+    const push = r.body?.permissions ? r.body.permissions.push === true : null;
+    if (push === false) return fail(`the token (${source}) can read ${g.repo} but not push to it`, `The lander cannot merge with it. ${needs}`, { data });
+    if (s.checks?.files?.ok === false) return fail(`the token works, but the app's files have problems: ${list(s.checks.files.problems || [], 4)}`, `\`node ${CLI.token} status --live\`.`, { severity: 'low', data });
+    return pass(`token from ${source} accepted by GitHub${g.repo ? ` for ${g.repo}` : ''}${r.remaining ? `, ${r.remaining} calls left this hour` : ''}`, { ...data, remaining: r.remaining });
+  },
+});
+
+register({
+  id: 'disk-floor', title: 'Disk space above the floor', severity: 'critical',
+  async run() {
+    const mounts = [...new Set(['/', '/root/axf-builds', '/opt/axf', DATA, '/var/lib/docker'].filter((p) => existsSync(p)))];
+    const seen = new Map();
+    for (const m of mounts) {
+      try { const s = statfsSync(m); const key = `${s.blocks}:${s.bsize}:${s.bfree}`; if (!seen.has(key)) seen.set(key, { path: m, freeGb: +(s.bavail * s.bsize / 2 ** 30).toFixed(1), usedPct: Math.round((1 - s.bavail / s.blocks) * 100), inodesFreePct: s.files ? Math.round((s.ffree / s.files) * 100) : 100 }); } catch { /* not readable */ }
+    }
+    const disks = [...seen.values()]; const low = disks.filter((d) => d.freeGb < T.diskGb || d.usedPct > T.diskPct || d.inodesFreePct < 5);
+    const line = disks.map((d) => `${d.path} ${d.freeGb} GB free (${d.usedPct}% used)`).join(', ');
+    if (!disks.length) return fail('no filesystem could be read', 'Run `df -h` on the host.');
+    if (low.length) return fail(`under the floor (${T.diskGb} GB free, ${T.diskPct}% used): ${low.map((d) => `${d.path} ${d.freeGb} GB free, ${d.usedPct}% used${d.inodesFreePct < 5 ? `, ${d.inodesFreePct}% inodes free` : ''}`).join(', ')}`,
+      'Free space: `docker builder prune -af` and `docker image prune -af`; landed builds\' worktrees in /root/axf-builds (`git -C /opt/axf worktree prune`, remove folders of builds that are landed or archived); old /var/log/axf-*.log; `du -xh / --max-depth=2 | sort -h | tail -25` finds the rest.', { data: { disks } });
+    return pass(line, { disks });
+  },
+});
+
+register({
+  id: 'memory-floor', title: 'Memory above the floor', severity: 'high',
+  async run(ctx) {
+    let info = ''; try { info = readFileSync('/proc/meminfo', 'utf8'); } catch { return fail('/proc/meminfo is not readable', 'Run `free -m` on the host.'); }
+    const kb = (k) => Number((info.match(new RegExp(`^${k}:\\s+(\\d+)`, 'm')) || [])[1] || 0);
+    const availGb = +(kb('MemAvailable') / 2 ** 20).toFixed(1); const totalGb = +(kb('MemTotal') / 2 ** 20).toFixed(1);
+    const swapTotal = kb('SwapTotal'); const swapUsedPct = swapTotal ? Math.round(((swapTotal - kb('SwapFree')) / swapTotal) * 100) : 0;
+    const slotsFloor = (await ctx.slots()).json?.memory?.floorGb;
+    const floor = num('AXF_PROBE_MEM_GB', slotsFloor > 0 ? slotsFloor : 2);
+    const data = { availGb, totalGb, floorGb: floor, swapUsedPct };
+    const top = async () => (await ctx.procs().then(() => sh('ps', ['-eo', 'rss=,pid=,comm=', '--sort=-rss'], { timeoutSec: 10 }))).out.split('\n').slice(0, 5).map((l) => { const [rss, pid, comm] = l.trim().split(/\s+/); return `${comm} (pid ${pid}) ${(rss / 2 ** 20).toFixed(1)} GB`; }).join(', ');
+    if (availGb < floor) return fail(`${availGb} GB available of ${totalGb} GB, under the ${floor} GB floor: no session can start. Biggest: ${await top()}`,
+      'Stop what is not a running build: leftover test servers and `node` / `vite` / `gradle` processes of sessions that ended (`node framework/cli/reaper.mjs run --by autofixer`), stray docker test containers (`docker ps`). Never kill a build that is working.', { data });
+    if (swapUsedPct > 85) return fail(`swap is ${swapUsedPct}% used (${availGb} GB memory available): the host is thrashing. Biggest: ${await top()}`, 'Same as a memory shortage: reap ended sessions and stray heavy processes; if it keeps coming back lower the build cap (`node framework/cli/agent-slots.mjs settings`).', { severity: 'medium', data });
+    return pass(`${availGb} GB available of ${totalGb} GB (floor ${floor} GB), swap ${swapUsedPct}% used`, data);
+  },
+});
+
+const containerProbe = (id, title, names, fix) => register({
+  id, title, severity: 'critical',
+  async run() {
+    const r = await sh('docker', ['inspect', '-f', '{{.Name}}\t{{.State.Status}}\t{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}\t{{.RestartCount}}\t{{.State.StartedAt}}\t{{.State.ExitCode}}', ...names], { timeoutSec: 20 });
+    if (r.missing) return fail('docker is not here: this is not the VPS host, containers cannot be judged', 'Run the probes on the VPS host.', { severity: 'low' });
+    const rows = r.out.split('\n').filter(Boolean).map((l) => { const [name, status, health, restarts, startedAt, exit] = l.split('\t'); return { name: name.replace(/^\//, ''), status, health, restarts: +restarts, startedAt, exit: +exit }; });
+    const missing = names.filter((n) => !rows.some((x) => x.name === n));
+    const bad = rows.filter((x) => x.status !== 'running' || x.health === 'unhealthy');
+    const flapping = rows.filter((x) => x.status === 'running' && x.restarts >= 3 && (ageMin(x.startedAt) ?? 99) < 10);
+    const line = (x) => `${x.name} ${x.status}${x.health !== 'none' ? ` (${x.health})` : ''}${x.restarts ? `, ${x.restarts} restart(s)` : ''}`;
+    if (missing.length || bad.length) return fail([missing.length ? `not found: ${missing.join(', ')}` : '', ...bad.map((x) => `${line(x)}${x.status !== 'running' ? `, exit ${x.exit}` : ''}`)].filter(Boolean).join('; '), fix, { data: { containers: rows, missing } });
+    if (flapping.length) return fail(`restarting over and over: ${flapping.map(line).join(', ')}`, `\`docker logs --tail 80 ${flapping[0].name}\` shows why it dies; ${fix}`, { severity: 'high', data: { containers: rows } });
+    return pass(rows.map((x) => `${line(x)}, up ${mins(ageMin(x.startedAt))}`).join('; '), { containers: rows });
+  },
+});
+containerProbe('container-axf-data', 'axf-data containers healthy (the builds store lives there)', ['axf-data', 'axf-data-db'],
+  '`docker logs --tail 80 axf-data` (and axf-data-db), then `docker start axf-data-db axf-data`; reinstall from /opt/axf with `bash deploy/install-data.sh`. Every builds-store call fails while it is down.');
+containerProbe('container-console', 'Console container healthy', ['axf-console'],
+  '`docker logs --tail 80 axf-console`, then `docker start axf-console`; `bash /opt/axf/deploy/console-doctor.sh` checks the rest; the updater (/usr/local/bin/axf-console-update, log /var/log/axf-console-update.log) rebuilds it.');
+
+register({
+  id: 'state-litter', title: 'Pipeline state folder has no leftover temp files', severity: 'low',
+  async run(ctx) {
+    const dir = join(DATA, 'pipeline'); let names;
+    try { names = readdirSync(dir); } catch { return pass(`${dir} is not here: nothing to check`); }
+    const procs = new Set((await ctx.procs()).map((p) => p.pid));
+    // <file>.<pid>[.<n>].tmp: an atomic write that never got renamed. A live pid may still be writing; a dead one was killed mid-write.
+    const tmp = names.filter((n) => /\.\d+\.tmp$/.test(n)).filter((n) => !(n.match(/\d+/g) || []).some((d) => procs.has(Number(d))));
+    if (tmp.length < 20) return pass(`${tmp.length} leftover temp file(s) in ${dir}`, { count: tmp.length });
+    const by = {}; for (const n of tmp) { const k = n.replace(/(\.\d+)+\.tmp$/, ''); by[k] = (by[k] || 0) + 1; }
+    return fail(`${tmp.length} temp files of writers that died mid-write in ${dir}: ${Object.entries(by).map(([k, n]) => `${k} ×${n}`).join(', ')}. Each is a tick killed while saving (timeouts, the lock jam)`,
+      `Safe to delete (their pids are gone): \`find ${dir} -maxdepth 1 -name '*.tmp' -mmin +10 -delete\`. They keep coming while ticks are killed: fix probes dispatcher-tick / pipeline-lock first.`, { data: { count: tmp.length, by } });
+  },
+});
+
+// ----------------------------------------------------------------------------------------------------------- runner
+
+/** Run one probe. Never throws: a probe that throws or returns nothing is a failed result. */
+export async function runProbe(probe, ctx = makeContext()) {
+  const t0 = Date.now(); let r;
+  try {
+    r = await Promise.race([probe.run(ctx), new Promise((_, no) => { const t = setTimeout(() => no(new Error(`no answer in ${Math.max(T.timeoutSec, 180) + 60} s`)), (Math.max(T.timeoutSec, 180) + 60) * 1000); t.unref?.(); })]);
+    if (!r || typeof r.ok !== 'boolean') throw new Error('the probe returned no result');
+  } catch (e) {
+    r = { ok: false, evidence: `the probe itself failed: ${clip(e?.message || e, 300)}`, suggestedFix: `Run \`node ${SELF.startsWith(ROOT) ? SELF.slice(ROOT.length + 1) : SELF} one ${probe.id}\` and fix the probe or what it reads.` };
+  }
+  const out = { id: probe.id, title: probe.title, ok: r.ok, severity: SEVERITIES.includes(r.severity) ? r.severity : probe.severity, evidence: clip(r.evidence, 1500), suggestedFix: r.ok ? '' : String(r.suggestedFix || ''), ms: Date.now() - t0, at: new Date().toISOString() };
+  if (r.data !== undefined) out.data = r.data;
+  return out;
+}
+/** Failed first, most severe first; registry order breaks ties. */
+export function rank(results) {
+  const order = new Map(PROBES.map((p, i) => [p.id, i]));
+  return results.slice().sort((a, b) => (a.ok - b.ok) || (SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)) || ((order.get(a.id) ?? 1e6) - (order.get(b.id) ?? 1e6)));
+}
+/** Run every probe (or `only`, minus `skip`) side by side → the ranked list. */
+export async function runAll({ only = [], skip = [], ctx = makeContext() } = {}) {
+  const chosen = PROBES.filter((p) => (!only.length || only.includes(p.id)) && !skip.includes(p.id));
+  return rank(await Promise.all(chosen.map((p) => runProbe(p, ctx))));
+}
+export async function runOne(id, ctx = makeContext()) {
+  const probe = PROBES.find((p) => p.id === id);
+  if (!probe) throw new Error(`no probe "${id}". Probes: ${PROBES.map((p) => p.id).join(', ')}`);
+  return runProbe(probe, ctx);
+}
+
+function printResult(r) {
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.ok ? ' '.repeat(10) : `[${r.severity}]`.padEnd(10)} ${r.id.padEnd(20)} ${r.title}`);
+  console.log(`     ${r.evidence}`);
+  if (!r.ok && r.suggestedFix) console.log(`     fix: ${r.suggestedFix}`);
+}
+
+async function main(argv) {
+  const flags = new Set(argv.filter((a) => a.startsWith('--')));
+  const opt = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1].split(',').map((s) => s.trim()).filter(Boolean) : []; };
+  const pos = argv.filter((a, i) => !a.startsWith('--') && !['--only', '--skip'].includes(argv[i - 1]));
+  const json = flags.has('--json'); const [cmd, id] = pos;
+  if (cmd === 'list') {
+    const rows = PROBES.map(({ id: i, title, severity }) => ({ id: i, title, severity }));
+    if (json) console.log(JSON.stringify(rows, null, 2)); else for (const p of rows) console.log(`${p.id.padEnd(20)} ${p.severity.padEnd(9)} ${p.title}`);
+    return 0;
+  }
+  if (cmd === 'one') {
+    if (!id) { console.error('usage: probes.mjs one <id> [--json]'); return 2; }
+    if (!PROBES.some((p) => p.id === id)) { console.error(`no probe "${id}". Probes: ${PROBES.map((p) => p.id).join(', ')}`); return 2; }
+    const r = await runOne(id);
+    if (json) console.log(JSON.stringify(r, null, 2)); else printResult(r);
+    return r.ok ? 0 : 1;
+  }
+  if (cmd === 'run') {
+    const unknown = [...opt('only'), ...opt('skip')].filter((x) => !PROBES.some((p) => p.id === x));
+    if (unknown.length) { console.error(`no probe "${unknown.join('", "')}". Probes: ${PROBES.map((p) => p.id).join(', ')}`); return 2; }
+    const results = await runAll({ only: opt('only'), skip: opt('skip') });
+    const failed = results.filter((r) => !r.ok);
+    if (json) console.log(JSON.stringify(results, null, 2));
+    else {
+      results.forEach(printResult);
+      console.log(`\n${results.length} probes: ${results.length - failed.length} ok, ${failed.length} failed${failed.length ? ` (${SEVERITIES.map((s) => [s, failed.filter((r) => r.severity === s).length]).filter(([, n]) => n).map(([s, n]) => `${n} ${s}`).join(', ')})` : ''}`);
+    }
+    return failed.length ? 1 : 0;
+  }
+  console.error('usage: probes.mjs run [--json] [--only a,b] [--skip a,b] | one <id> [--json] | list [--json]');
+  return 2;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === SELF) {
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(e?.stack || e?.message || e); process.exitCode = 1; });
+}

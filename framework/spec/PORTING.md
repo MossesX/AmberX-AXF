@@ -542,3 +542,17 @@ work): no Android app talks to the VPS host directly; AmberX only receives the h
 Kotlin reader is needed (a Host services card in AmberX), it ports `serviceState`, `toHostError` and `summary` and replays
 the `states`, `calls`, `healthItems` and `adopted` blocks of the fixture (adopted schedules: `adopted`, `cron`,
 `health.freshness`).
+
+## Deferred: autofix@1, the Pipeline Autofixer's records (Nov 28 2026)
+
+Build pipeline-autofixer s1 (Fable, web only) adds `framework/core/pipeline-autofix.mjs`: the run (`normRun`,
+`validateRun`, `RUN_MOVES` / `canMove`, `isStale`), the task memory with the 20-minute re-read rule (`normTask`,
+`rereadDue`, `rereadInMin`, `readTask`, `taskOps`), the activity and its details (`normActivity`, `startActivity`,
+`endActivity`, `mergeDetails`, `activityDuration`), the missing record (`normMissing`, `missingId`, `toNotify`), the
+document reducer (`step` / `reduce` / `replay`, `tick`) and `totals(run, activities, task)`. Fixture
+`framework/spec/fixtures/pipeline-autofix.json` (`spec/check-pipeline-autofix.mjs`, `--write` regenerates); spec
+`framework/spec/PIPELINE-AUTOFIX.md`. **Kotlin twin deferred** (no new Android work): the Autofixer runs on the VPS and
+its screen is a console-web screen; nothing on Android reads or writes these records. When a Kotlin reader is needed (an
+Autofixer card in AmberX), it ports `normRun`, `normTask`, `normActivity`, `normMissing`, `rereadDue` and `totals`
+(readers only, the reducer stays on the VPS) and replays the `runs`, `tasks`, `activities`, `missing`, `reread` and
+`totals` blocks of the fixture; the final `state` of each `timelines` case is a ready document to parse.
