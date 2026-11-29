@@ -847,19 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · [demo] `demo-video-series-three-minute-browser` added (24 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `group-chat-audio-hear-agents-talk-while` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `orchestrator-checks-shipped-features-2` added (0 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `builds-share-one-claude-login-write` added (6 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `console-look-becomes-default-axhub-skin` added (20 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `ui-review-filter-and-search-by-pr` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `hotfix-toolbar-settings-still-change` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `orchestrator-stale-row-watchdog-vps` added (24 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `picker-dialog-plugin-replaces-all` added (22 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `themed-native-controls-plugin` added (31 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `land-all-skin-builds` added (25 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `replace-merge-queue-one-time-landing` added (24 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `land-finish-auto-land-live-clear-backlog` added (28 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `merge-main-land-move-amberx-web-app` added (10 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `merge-main-land-change-to-move-amberx` added (9 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `merge-main-land-console-app-part-3` added (10 steps) (all) · auto-migrate
@@ -1247,6 +1234,19 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:51 UTC · `every-skin-ships-light-dark-colour-theme` → landed, note (all) · watchdog
 - 2026-11-29 22:51 UTC · `skins-plugin-merge-main-and-land` → landed, note (all) · watchdog
 - 2026-11-29 22:51 UTC · `hotfix-desktop-console-draws-app-menu` → landed, note (all) · watchdog
+- 2026-11-29 22:52 UTC · `badges-notify-followup` → complete, note (all) · verify
+- 2026-11-29 22:52 UTC · `every-skin-ships-light-dark-colour-theme` → complete, note (all) · verify
+- 2026-11-29 22:52 UTC · `skins-plugin-merge-main-and-land` → complete, note (all) · verify
+- 2026-11-29 22:52 UTC · `hotfix-desktop-console-draws-app-menu` → complete, note (all) · verify
+- 2026-11-29 22:53 UTC · `host-services-restart-new-code-after` s1 undone (all) · orchestrator
+- 2026-11-29 22:53 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · lander
+- 2026-11-29 22:53 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:54 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:55 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:55 UTC · `host-services-restart-new-code-after` → build-complete (all) · headless
+- 2026-11-29 22:56 UTC · `land-plugin-removal-part-1-now-steps-2-6` → running-ci, note (all) · lander
+- 2026-11-29 23:01 UTC · `ui-api-parity-rule` → fixing, note (all) · watchdog
+- 2026-11-29 23:01 UTC · `console-skin-axhub-only` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
