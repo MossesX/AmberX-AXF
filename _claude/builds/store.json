@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10596,
- "updatedAt": "2026-11-29T19:43:53.131Z",
+ "rev": 10597,
+ "updatedAt": "2026-11-29T19:44:39.262Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -430660,7 +430660,7 @@
    "branch": "lander/plugin-removal-part-1-safe-plugins-no",
    "pr": "#969",
    "createdAt": "2026-11-29T02:27:48.417Z",
-   "updatedAt": "2026-11-29T19:07:23.275Z",
+   "updatedAt": "2026-11-29T19:41:59.601Z",
    "builtAt": "",
    "notes": [
     {
@@ -431994,6 +431994,50 @@
     {
      "text": "Watchdog: build stuck at running-ci (70 min past budget): re-ran the transition (20).",
      "at": "2026-11-29T19:31:02.031Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (270 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T19:35:01.922Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (264 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T19:35:01.922Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (263 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T19:35:01.922Z"
+    },
+    {
+     "text": "Watchdog: step s6 stuck at completed (214 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T19:35:01.922Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (74 min past budget): re-ran the transition (21).",
+     "at": "2026-11-29T19:35:01.922Z"
+    },
+    {
+     "text": "Watchdog: step s3 stuck at completed (274 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T19:39:01.918Z"
+    },
+    {
+     "text": "Watchdog: step s4 stuck at completed (268 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T19:39:01.918Z"
+    },
+    {
+     "text": "Watchdog: step s5 stuck at completed (267 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T19:39:01.918Z"
+    },
+    {
+     "text": "Watchdog: step s6 stuck at completed (218 min past budget): re-ran the transition (39).",
+     "at": "2026-11-29T19:39:01.918Z"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (78 min past budget): re-ran the transition (22).",
+     "at": "2026-11-29T19:39:01.918Z"
+    },
+    {
+     "text": "Lander: failed in running-ci, attempt 4: build rules fail at the gate (api-parity-scaffold)",
+     "at": "2026-11-29T19:41:59.601Z"
     }
    ],
    "approvals": [],
@@ -432230,12 +432274,12 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 32,
+   "rev": 33,
    "deleted": false,
    "deletedAt": "",
    "pending": {
     "model": "Fable",
-    "status": "pending",
+    "status": "failed",
     "estimate": "",
     "source": "console",
     "planId": "",
@@ -438076,7 +438120,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T16:10:30.576Z",
-   "updatedAt": "2026-11-29T19:37:11.025Z",
+   "updatedAt": "2026-11-29T19:38:54.329Z",
    "builtAt": "2026-11-29T19:37:11.025Z",
    "notes": [
     {
@@ -438194,6 +438238,18 @@
     {
      "text": "Lander: failed in running-ci, attempt 3: PR #989 was closed without merging. Reopen it and the lander goes on; or re-send the build (lander retry autofixer-merges-own-fixes-no-lander) and a new PR is opened. Stopped (the PR was closed without merging): needs Brett. Start it again: node deploy/lander/run.mjs retry autofixer-merges-own-fixes-no-lander",
      "at": "2026-11-29T19:06:46.665Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-29T19:44:20.540Z"
+    },
+    {
+     "text": "Shipped manifest sm-autofixer-merges-own-fixes-no-lander rev 1 sent to Shipped features (orchestrator): PR #996, 21 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-29T19:38:04Z"
+    },
+    {
+     "text": "Store: refused a write by verify, nothing of it was kept: \"complete\" is not a build status of pipeline-2@1 (pending, splitting, split, pulling-main, assigning-models, ready, sending, building, build-complete, merging-pr, pr-pulling-main, running-ci, merging-main, landed, failed)",
+     "at": "2026-11-29T19:39:06.504Z"
     }
    ],
    "approvals": [],
@@ -438264,7 +438320,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 2,
+   "rev": 4,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -438548,7 +438604,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T18:29:46.777Z",
-   "updatedAt": "2026-11-29T19:37:16.762Z",
+   "updatedAt": "2026-11-29T19:43:32.264Z",
    "builtAt": "2026-11-29T19:10:51.617Z",
    "notes": [
     {
@@ -438602,6 +438658,18 @@
     {
      "text": "Lander: PR 1 of 1 (s1)",
      "at": "2026-11-29T19:10:14.596Z"
+    },
+    {
+     "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-29T19:44:20.540Z"
+    },
+    {
+     "text": "Shipped manifest sm-fix-autofixer-self-merge-ci-plugin rev 1 sent to Shipped features (orchestrator): PR #996, 5 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-29T19:38:15Z"
+    },
+    {
+     "text": "Store: refused a write by verify, nothing of it was kept: \"complete\" is not a build status of pipeline-2@1 (pending, splitting, split, pulling-main, assigning-models, ready, sending, building, build-complete, merging-pr, pr-pulling-main, running-ci, merging-main, landed, failed)",
+     "at": "2026-11-29T19:39:12.498Z"
     }
    ],
    "approvals": [],
@@ -438650,7 +438718,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 3,
+   "rev": 5,
    "deleted": false,
    "deletedAt": "",
    "pending": {

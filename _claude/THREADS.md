@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `resolve-merge-conflicts-and-land-running-builds` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `orchestrator-hold-status-archive-tab` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `resolve-the-conflict-and-land-the-orchestrator-l` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `claude-accounts-manager-plugin-one-ordered-list` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 19:43 UTC · `queue-stall-detector-vps-spots-queued` added (10 steps) (all) · auto-migrate
 - 2026-11-29 19:43 UTC · `load-spike-alarm-vps-detects-cpu-load` added (10 steps) (all) · auto-migrate
 - 2026-11-29 19:43 UTC · `server-safe-mode-one-emergency-button` added (11 steps) (all) · auto-migrate
+- 2026-11-29 19:44 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · foreign-write
 
 ## Token passes (log)
 
