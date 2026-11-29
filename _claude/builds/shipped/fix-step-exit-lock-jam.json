@@ -1,0 +1,403 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-step-exit-lock-jam",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T01:00:25Z",
+ "build": {
+  "id": "fix-step-exit-lock-jam",
+  "title": "Fix: step-finish jams the pipeline lock (false failures, reruns)",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Build orchestrator fix. On the VPS every step exit runs flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit and holds the lock 2+ minutes while it makes many data-call.mjs calls to axf-data and docker-exec curl calls to the console. 6-10 exits queue behind each other; waits past 900 s exit 1, so steps that finished and pushed are recorded as failed and relaunched (pipeline-autofixer s10 redone 5x then gave up). The full dispatcher tick (flock -w 120) loses the race and has not completed since 12:52 PM ET Nov 28, so finished builds never move to landing. Fix: (1) step exit only records the result inside the lock (one small store write); everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests) runs after the lock is released or async. (2) A lock-wait timeout must never mark a done step failed: retry the record, and treat a pushed commit plus a clean session exit as done. (3) The main tick must get the lock fairly (no starvation by exits). (4) Test: 10 concurrent exits all record within 60 s. (5) Flag on the build any step the splitter sized at 30 min or less that runs past 45 min with an active log.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s5\n\nBuild fix-step-exit-lock-jam (Pipeline 2.0), step s5 of 5. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-step-exit-lock-jam--s5 (already cut from main) · branch claude/fix-step-exit-lock-jam--s5.\n\n## Your step\nTests and report; create new files only. Write a node:test file step-exit-lock.test.mjs next to pipeline.mjs, against the contract of this build: `pipeline.mjs exit-record` is one small idempotent store write under /run/axf-pipeline.lock; `exit-post` runs unlocked; the step-exit launcher retries with `flock -w 20` and spools to /run/axf-pipeline-exits/ on timeout; the tick launcher sets /run/axf-pipeline.tick-waiting. Use a temporary lock file and a temporary store, through env overrides if pipeline.mjs has them, otherwise through a small harness that copies the record logic's interface. Tests: (1) 10 concurrent step exits all record within 60 s, with all 10 results in the store and none failed. (2) A lock held for longer than the retries gives exit code 0 and a spooled result, never a failed step. (3) A pushed commit plus a clean exit counts as done even when exit-post fails. (4) With the tick-waiting flag present, the tick gets the lock before the queued exits. (5) exit-record run twice writes one result. The other steps' code is not in this worktree, so guard any test that needs `exit-record` with a skip that names the missing command. Run the suite and record the real results. Write _claude/builds/reports/fix-step-exit-lock-jam.md covering the cause (exits holding the lock 2+ minutes, the 900 s timeout recording false failures, the tick starved since Nov 28 12:52 PM ET), what each step changed, the lock and spool contract, the test results including any skipped tests, and the post-merge VPS checks (a tick completes, finished builds move to landing, pipeline-autofixer s10 is not relaunched). Commit.\n\nFiles: step-exit-lock.test.mjs, _claude/builds/reports/fix-step-exit-lock-jam.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBuild orchestrator fix. On the VPS every step exit runs flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit and holds the lock 2+ minutes while it makes many data-call.mjs calls to axf-data and docker-exec curl calls to the console. 6-10 exits queue behind each other; waits past 900 s exit 1, so steps that finished and pushed are recorded as failed and relaunched (pipeline-autofixer s10 redone 5x then gave up). The full dispatcher tick (flock -w 120) loses the race and has not completed since 12:52 PM ET Nov 28, so finished builds never move to landing. Fix: (1) step exit only records the result inside the lock (one small store write); everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests) runs after the lock is released or async. (2) A lock-wait timeout must never mark a done step failed: retry the record, and treat a pushed commit plus a clean session exit as done. (3) The main tick must get the lock fairly (no starvation by exits). (4) Test: 10 concurrent exits all record within 60 s. (5) Flag on the build any step the splitter sized at 30 min or less that runs past 45 min with an active log.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Split step exit in the orchestrator's pipeline.mjs (locate it; it is the script run on the VPS as `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit`). Touch only pipeline.mjs. Contract the other steps build against: (a) `node pipeline.mjs exit-record <same args as exit>` does only one small idempotent store write of the step result (no data-call.mjs calls, no docker-exec curl, no alerts) and is safe to retry, exiting 0 if the result is already recorded. (b) `node pipeline.mjs exit-post <same args>` does everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests), takes no lock, is idempotent, and its failures never change the recorded step result. (c) `exit` stays as a compatibility alias that runs record then post. (d) Done rule: a step with a pushed commit on its branch and a clean session exit (code 0) is recorded as done; a lock-wait timeout or a post-phase error must never record it as failed or trigger a relaunch. (e) At the start of the tick command, ingest any spooled exit results from /run/axf-pipeline-exits/*.json (one JSON file per step exit, holding the exit-record args), record each, then delete the file. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": false
+  },
+  {
+   "id": "s2",
+   "text": "Rewrite the step-exit launcher: the shell wrapper or session-runner script that currently calls `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit` (locate it by grepping for `axf-pipeline.lock` and `pipeline.mjs exit`; do not edit pipeline.mjs or the tick launcher). New behavior: take the lock only around `node pipeline.mjs exit-record <args>`, using a short wait (`flock -w 20`) and up to 6 retries with jittered backoff. Before each attempt, if /run/axf-pipeline.tick-waiting exists and is under 180 s old, sleep 1-3 s first so the main tick goes ahead. If every attempt times out, write the exit args as JSON to /run/axf-pipeline-exits/<build>-<step>-<ts>.json (mkdir -p, atomic rename) for the tick to ingest, and exit 0. A lock timeout must never exit non-zero or mark the step failed. After the record (or the spool write), release the lock and run `node pipeline.mjs exit-post <args>` detached (nohup or setsid, logging to the step log); its exit code is ignored. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "",
+   "doneAt": "2026-11-28T21:15:56.627Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Make the main dispatcher tick get the lock fairly. Edit only the tick launcher: the cron, systemd or shell script that runs the full tick under `flock -w 120 /run/axf-pipeline.lock` (locate it by grepping for `flock -w 120`; do not edit pipeline.mjs or the step-exit launcher). Before waiting for the lock, touch /run/axf-pipeline.tick-waiting; step exits yield while that file exists and is under 180 s old. Remove it with a trap on EXIT as soon as the lock is acquired, and also on failure. Raise the tick's lock wait to 300 s. On a timeout, log a clear line with a timestamp and the lock holder's pid if it can be found, then exit non-zero so the next timer run retries. After the tick finishes and the lock is released, run `node overrun-check.mjs` from the same folder as pipeline.mjs if that file exists, outside the lock, ignoring its exit code. Commit.",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": false
+  },
+  {
+   "id": "s4",
+   "text": "Add a new standalone script overrun-check.mjs next to pipeline.mjs; create new files only and do not edit pipeline.mjs. It reads the build store read-only, the same way pipeline.mjs does (see _claude/builds/ and data-call.mjs for the access pattern), and takes no pipeline lock. It finds every running step that the splitter sized at 30 minutes or less, that has now run more than 45 minutes, and whose session log is still active (log mtime within the last 5 minutes). For each one it sets a flag on the build through the existing data-call.mjs path, something like `overrun: {step, sizedMinutes, runningMinutes, flaggedAt}`, once per step so it is idempotent with no repeat alerts. It never marks the step failed and never kills it. Export the pure selection function, taking steps and the current time and returning the overrunning steps, so it can be unit tested. Add overrun-check.test.mjs with node:test cases: sized 30 running 46 with an active log is flagged; sized 31 is not; a stale log is not; an already flagged step is not flagged again. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": false
+  },
+  {
+   "id": "s5",
+   "text": "Tests and report; create new files only. Write a node:test file step-exit-lock.test.mjs next to pipeline.mjs, against the contract of this build: `pipeline.mjs exit-record` is one small idempotent store write under /run/axf-pipeline.lock; `exit-post` runs unlocked; the step-exit launcher retries with `flock -w 20` and spools to /run/axf-pipeline-exits/ on timeout; the tick launcher sets /run/axf-pipeline.tick-waiting. Use a temporary lock file and a temporary store, through env overrides if pipeline.mjs has them, otherwise through a small harness that copies the record logic's interface. Tests: (1) 10 concurrent step exits all record within 60 s, with all 10 results in the store and none failed. (2) A lock held for longer than the retries gives exit code 0 and a spooled result, never a failed step. (3) A pushed commit plus a clean exit counts as done even when exit-post fails. (4) With the tick-waiting flag present, the tick gets the lock before the queued exits. (5) exit-record run twice writes one result. The other steps' code is not in this worktree, so guard any test that needs `exit-record` with a skip that names the missing command. Run the suite and record the real results. Write _claude/builds/reports/fix-step-exit-lock-jam.md covering the cause (exits holding the lock 2+ minutes, the 900 s timeout recording false failures, the tick starved since Nov 28 12:52 PM ET), what each step changed, the lock and spool contract, the test results including any skipped tests, and the post-merge VPS checks (a tick completes, finished builds move to landing, pipeline-autofixer s10 is not relaunched). Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T21:15:56.627Z",
+   "doneAt": "2026-11-28T23:14:58.311Z",
+   "actualMin": 119,
+   "done": true
+  }
+ ],
+ "branch": "lander/fix-step-exit-lock-jam",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 956,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/956"
+ },
+ "landedCommit": "",
+ "commits": [
+  "1c006c5ea19fdfae2072ed01efee0ca361ec935e",
+  "117b28750bf70a35556ef49a02804b92702f850d",
+  "508e27549828e91fdf0a15f7b712649b164d7698",
+  "54416ed98984f2d0becebdf974fe17dd9f2e687e",
+  "7afb01a018446ef7e92ab424a65aeb08864047f3",
+  "c8c276681cf4b7168a4c1366c8d9904cb7a7aa3c",
+  "9ed3163999ee482c8d43f5a102475bbcd3785b09",
+  "cf16b3fa6e68f6626ecefa3f32087afa5d49f9a8",
+  "472ca5c2d1dc91b03cc4bb1081c42b2f5f68547d",
+  "8d6d257969df0e6fd902109dbd85859757ec5664",
+  "e589db004fbdc8b54983d57bd4e09f4eb7ec9393",
+  "1b99aa09ca97454c61d1254b6a57eb640c2962b3",
+  "a24f235d622a9511a70ebb115186e0069d2c6f0e",
+  "97ebe168ae4bee22a1362cc3bb5218bee9232a92",
+  "83d98911dae357a5f91e20c5eb7ac29e68154bea",
+  "7f66c8bc57f32fe211b53bd7fd0870dc1be1e9a0",
+  "161501290579cece3fc33e9c52c9910fbd1af168",
+  "96b275ddeeedf29bb2a13407047c61e74b65fbcd",
+  "edd9e40276836587ee85c9e5e5393fa62b49026c",
+  "cca81ad21329a5a101847339796b077923b35ced",
+  "1cb9cf07b9bcf7705601155f045e3f63e1a53367",
+  "92cef0e56951e6fed984597f25da1c2a0d5c1e1c",
+  "46a8f510296b279fdea0653b3af3fb057d15bdcb",
+  "3068bba102e35807023bb56a31b16faf8025976e",
+  "fda9d7319d9d94a67ce4bccdccf0ce569279fce9",
+  "251d19b6ac18f33b446c7cd61baf4f9931d655a3",
+  "fba411fae0a159811018a2f57fb5eff66ac20543",
+  "495b24194e115ed7e786c1a16f99b9388f400ef5",
+  "b0cd0f7eed77e28e06cc5c197707c17d9012bd60",
+  "6b555b3f5846bb897651942e1b999e23f50adec8",
+  "5bc7519185802fec3c02f7c01ba6835a0e1b5dc0",
+  "f69c53b63e7a41c8b72cfc348f39caf5472a6d6c",
+  "dd9854b618458f8dda5df31b28d55c014a8cf967",
+  "c0bd4084463a6f37ee1712a2ff75ac90058fc589",
+  "7ce8816bf06320848d291ad151e4ae94f03f0878",
+  "3be50c9d63767267c407a286cc3924855e69880b",
+  "6df6c42494cf46c1cbef6bbde1d743b2c4a13414",
+  "b7300d5ac195efbabb624c461fd093e4b5f658fc",
+  "ff108e650c2f32b62cb86cc7463645ce16602251",
+  "ef545e18b5811bda2c1f4a94ed050fb6f6addeec",
+  "94bc3c714f36e3701e62863d07823b62c84e6383",
+  "133e9a602f467f9fc3e18776d4eb6f9f2ebb1756",
+  "be1057dba292ef6f30721222d1d5444cb4216913",
+  "2bdd363ab8e784fc5fb4a01446cdb5971d6d7a25",
+  "eb3b1557756daf94bc863748292aaddf37b010a2",
+  "645544a792fac35a60448e294a985193756dcff5",
+  "a6a36fb309f572c8e90cdc40830442ae5ce29421"
+ ],
+ "mergedAt": "2026-11-28T22:55:13Z",
+ "landedAt": "2026-11-28T22:55:13Z",
+ "files": [
+  ".gitattributes",
+  ".github/workflows/android.yml",
+  ".gitignore",
+  "_claude/THREADS.md",
+  "_claude/builds/README.md",
+  "_claude/builds/orchestrator.json",
+  "_claude/builds/origins.json",
+  "_claude/builds/reports/emergency-rip-out-the-7-mb-status-.md",
+  "_claude/builds/shipped/fix-ci-pr945-profile-manager.json",
+  "_claude/builds/store.json",
+  "apps/console-web/plugins/agent-swarm/swarm.mjs",
+  "apps/console-web/plugins/build-orchestrator/build-rows.mjs",
+  "apps/console-web/plugins/build-orchestrator/hooks.mjs",
+  "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+  "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+  "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+  "apps/console-web/plugins/build-orchestrator/server/paging.py",
+  "apps/console-web/plugins/build-orchestrator/server/test_paging.py",
+  "apps/console-web/plugins/build-orchestrator/web/Settings.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/SlotsStrip.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/StepDeps.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/fill.ts",
+  "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/paging.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/ui.tsx",
+  "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+  "apps/console-web/plugins/build-profiles/help.json",
+  "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+  "apps/console-web/plugins/build-profiles/web/index.tsx",
+  "apps/console-web/plugins/build-profiles/web/menu.ts",
+  "apps/console-web/plugins/feature-matrix/matrix.mjs",
+  "apps/console-web/plugins/feature-matrix/test-fixtures/tracker-builds.json",
+  "apps/console-web/plugins/feature-matrix/test.mjs",
+  "apps/console-web/server/data_store.py",
+  "apps/console-web/server/main.py",
+  "apps/console-web/server/mcp_server.py",
+  "apps/console-web/server/test_data_store.py",
+  "apps/console-web/server/tests/test_host_services.py",
+  "apps/console-web/server/tests/test_pipeline_status_summary.py",
+  "deploy/host-services/test-hostd.mjs",
+  "deploy/lander/git.mjs",
+  "deploy/lander/land-rules.mjs",
+  "deploy/lander/test/lander-core.test.mjs",
+  "framework/cli/builds-live.mjs",
+  "framework/cli/builds-store.mjs",
+  "framework/cli/land-resolve.py",
+  "framework/cli/profiles.mjs",
+  "framework/cli/worktree-setup.mjs",
+  "framework/core/data-files.mjs",
+  "framework/core/tracking-paths.mjs",
+  "framework/schemas/data-store-paths.json",
+  "framework/spec/DATA-INVENTORY.md",
+  "framework/spec/check-builds-live.mjs",
+  "framework/spec/check-builds-store.mjs",
+  "framework/spec/check-no-pipeline-status-file.mjs",
+  "framework/spec/check-pipeline-status-rows.mjs",
+  "framework/spec/check-store-encoding.mjs",
+  "framework/spec/pipeline-status-file.baseline.json"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-orchestrator",
+   "files": [
+    "apps/console-web/plugins/build-orchestrator/build-rows.mjs",
+    "apps/console-web/plugins/build-orchestrator/hooks.mjs",
+    "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+    "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+    "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+    "apps/console-web/plugins/build-orchestrator/server/paging.py",
+    "apps/console-web/plugins/build-orchestrator/server/test_paging.py",
+    "apps/console-web/plugins/build-orchestrator/web/Settings.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/SlotsStrip.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/StepDeps.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/fill.ts",
+    "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/paging.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/ui.tsx"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "spec",
+   "files": [
+    "framework/spec/DATA-INVENTORY.md",
+    "framework/spec/check-builds-live.mjs",
+    "framework/spec/check-builds-store.mjs",
+    "framework/spec/check-no-pipeline-status-file.mjs",
+    "framework/spec/check-pipeline-status-rows.mjs",
+    "framework/spec/check-store-encoding.mjs",
+    "framework/spec/pipeline-status-file.baseline.json"
+   ]
+  },
+  {
+   "kind": "app",
+   "id": "console-web",
+   "files": [
+    "apps/console-web/server/data_store.py",
+    "apps/console-web/server/main.py",
+    "apps/console-web/server/mcp_server.py",
+    "apps/console-web/server/test_data_store.py",
+    "apps/console-web/server/tests/test_host_services.py",
+    "apps/console-web/server/tests/test_pipeline_status_summary.py"
+   ]
+  },
+  {
+   "kind": "builds",
+   "id": "builds",
+   "files": [
+    "_claude/builds/README.md",
+    "_claude/builds/orchestrator.json",
+    "_claude/builds/origins.json",
+    "_claude/builds/reports/emergency-rip-out-the-7-mb-status-.md",
+    "_claude/builds/shipped/fix-ci-pr945-profile-manager.json",
+    "_claude/builds/store.json"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "build-profiles",
+   "files": [
+    "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+    "apps/console-web/plugins/build-profiles/help.json",
+    "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+    "apps/console-web/plugins/build-profiles/web/index.tsx",
+    "apps/console-web/plugins/build-profiles/web/menu.ts"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "cli",
+   "files": [
+    "framework/cli/builds-live.mjs",
+    "framework/cli/builds-store.mjs",
+    "framework/cli/land-resolve.py",
+    "framework/cli/profiles.mjs",
+    "framework/cli/worktree-setup.mjs"
+   ]
+  },
+  {
+   "kind": "deploy",
+   "id": "deploy",
+   "files": [
+    "deploy/host-services/test-hostd.mjs",
+    "deploy/lander/git.mjs",
+    "deploy/lander/land-rules.mjs",
+    "deploy/lander/test/lander-core.test.mjs"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "feature-matrix",
+   "files": [
+    "apps/console-web/plugins/feature-matrix/matrix.mjs",
+    "apps/console-web/plugins/feature-matrix/test-fixtures/tracker-builds.json",
+    "apps/console-web/plugins/feature-matrix/test.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "core",
+   "files": [
+    "framework/core/data-files.mjs",
+    "framework/core/tracking-paths.mjs"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "agent-swarm",
+   "files": [
+    "apps/console-web/plugins/agent-swarm/swarm.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "schemas",
+   "files": [
+    "framework/schemas/data-store-paths.json"
+   ]
+  },
+  {
+   "kind": "docs",
+   "id": "docs",
+   "files": [
+    "_claude/THREADS.md"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".gitattributes",
+   "files": [
+    ".gitattributes"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".github",
+   "files": [
+    ".github/workflows/android.yml"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".gitignore",
+   "files": [
+    ".gitignore"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "name": "8 tests: \"pipeline.mjs has no exit-record command here (step s1 of fix-step-exit-lock-jam is not in this tree)\", most also naming deploy/pipeline-step-exit.sh (s2) or the spool ingest (s1).",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "1 test (4b): \"orchestrator.mjs tick has no tick-waiting flag here (step s3 ...)\".",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "1 test (the todo): \"pipeline.mjs has no spool ingest (ingestExitSpool) here (step s1 ...)\".",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  }
+ ],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "_claude/builds/reports/fix-step-exit-lock-jam.md",
+ "open": [
+  "s1: Split step exit in the orchestrator's pipeline.mjs (locate it; it is the script run on the VPS as `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit`). Touch only pipeline.mjs. Contract the o",
+  "s3: Make the main dispatcher tick get the lock fairly. Edit only the tick launcher: the cron, systemd or shell script that runs the full tick under `flock -w 120 /run/axf-pipeline.lock` (locate it by grep",
+  "s4: Add a new standalone script overrun-check.mjs next to pipeline.mjs; create new files only and do not edit pipeline.mjs. It reads the build store read-only, the same way pipeline.mjs does (see _claude/",
+  "The cron runs `orchestrator.mjs tick`. That calls the `tick()` function in pipeline.mjs in-process.",
+  "s1 put `ingestExitSpool()` in the `pipeline.mjs tick` command only, not in `tick()`. So the cron never reads `/run/axf-pipeline-exits/`.",
+  "What still works: the pass's own sweep (`sweepEnded` in pipeline2.mjs) reads the session-end event once the session is gone and completes a cleanly ended step. So a spooled exit is normally still recorded as completed, and the jam is still fixed.",
+  "What does not: spool files are never deleted and pile up; the spooled exit's `exit-post` is never started by the tick; and a step the sweep failed because its session-end event was missing is never corrected by its spooled exit.",
+  "Fix (small, one line in either file): call `ingestExitSpool()` at the start of `tick()` in pipeline.mjs, or in `orchestrator.mjs tick` before `pl.tick()`. Then remove the `todo` from the last test in `step-exit-lock.test.mjs`; it passes as soon as either file makes the call.",
+  "Not fixed here: s5 creates new files only, and both files belong to other steps of this build."
+ ]
+}

@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10554,
- "updatedAt": "2026-11-28T23:29:32.643Z",
+ "rev": 10555,
+ "updatedAt": "2026-11-29T01:00:28.002Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -23367,15 +23367,16 @@
    "title": "Banner text on one line: every banner title and entry, full text on hover",
    "category": "Plugin",
    "detail": "Seven console banner plugins (activity, approvals, build manager, Claude handoff, codebase changes, push, systems check) keep their title line and every entry on one line, long text cut with an ellipsis; the shared BannerFrame shows cut text whole on hover. Branch claude/banner-one-line. Built on Opus (override of the Go pass rule, Brett).",
-   "status": "landing",
+   "status": "queued",
    "hidden": false,
    "source": "chat",
    "pendingId": "banner-one-line",
    "branch": "claude/banner-one-line",
    "pr": "",
+   "mergedAt": "2026-11-28T23:52:40.735Z",
    "createdAt": "2026-10-26T23:31:24.422Z",
-   "updatedAt": "2026-11-13T23:50:25.429Z",
-   "builtAt": "2026-10-26T23:31:24.422Z",
+   "updatedAt": "2026-11-28T23:52:40.735Z",
+   "builtAt": "",
    "notes": [
     {
      "text": "Merged from build profile \"main-framework\" into \"all\" (one profile for everything).",
@@ -23392,17 +23393,114 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs a merged PR: there is no PR. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Fixing: the push failed (landing for 15 days: no PR reached GitHub and nothing moved it). The server retries on its ladder; nothing stops here.",
+     "at": "2026-11-28T17:52:00.877Z"
+    },
+    {
+     "text": "Watchdog: landing for 15 days: no PR reached GitHub and nothing moved it. The retry ladder answers it.",
+     "at": "2026-11-28T17:52:00.877Z"
+    },
+    {
+     "text": "Watchdog: fixing (push-fail) with nothing tried for 6 h: retry now, through the Queue. Added s1 (Opus) and moved it back to the Queue: attempt 1.",
+     "at": "2026-11-28T23:52:11.690Z"
+    },
+    {
+     "text": "Watchdog: Queued build banner-one-line → Complete: Its commits are on main (on main by merge-commit 196899eb8576; build banner-one-line: queued; branch claude/banner-one-line deleted) (status stays queued: steps still open)",
+     "at": "2026-11-28T23:52:40.735Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "pipeline": {
+    "queuedAt": "2026-11-28T23:52:11.690Z",
+    "queuedBy": "watchdog",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "watchdog: retry for push-fail as s1",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": null,
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0
+   },
+   "attempts": [
+    {
+     "n": 1,
+     "kind": "push-fail",
+     "strategy": "retry",
+     "fixStrategy": "",
+     "model": "Opus",
+     "account": "",
+     "session": "",
+     "step": "s1",
+     "head": "",
+     "pr": 0,
+     "startedAt": "2026-11-28T23:52:11.690Z",
+     "endedAt": "",
+     "result": "started",
+     "log": "",
+     "note": "Watchdog: retry queued as s1",
+     "source": "pipeline"
+    }
+   ],
+   "landed": {
+    "pr": 0,
+    "sha": "",
+    "mergedAt": "2026-11-28T23:52:40.735Z",
+    "ci": "unknown",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
    "shipped": {
     "id": "sm-banner-one-line",
     "rev": 1,
     "at": "2026-11-12T03:27:36Z",
     "landedCommit": ""
    },
-   "steps": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx12ejze1ldl15",
+     "title": "",
+     "text": "Land this build (watchdog, attempt 1: retry). The push or the PR failed (landing for 15 days: no PR reached GitHub and nothing moved it). Run the same approach again: the failure looked transient. Merge origin/main into claude/banner-one-line, get every check green and push, then open the PR.",
+     "model": "Opus",
+     "why": "watchdog ladder: retry",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-28T23:52:11.690Z",
+     "updatedAt": "2026-11-28T23:52:11.690Z"
+    }
+   ],
    "profiles": [
     "all"
    ],
@@ -23411,7 +23509,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 31,
+   "rev": 44,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -23426,7 +23524,7 @@
     "stepAt": {}
    },
    "queue": null,
-   "defaultAt": "",
+   "defaultAt": "2026-11-28T23:52:11.780Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [
@@ -69244,7 +69342,7 @@
    "pr": "#288",
    "mergedAt": "2026-11-04T12:05:57.348Z",
    "createdAt": "2026-11-03T21:05:30.629Z",
-   "updatedAt": "2026-11-17T23:45:12.896Z",
+   "updatedAt": "2026-11-28T23:32:31.973Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -69274,10 +69372,25 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #288 merged 2026-11-04 12:05 and the build never heard: the merge is recorded, CI on b14674b5b8 is next.",
+     "at": "2026-11-28T23:32:31.973Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "landed": {
+    "pr": 288,
+    "sha": "b14674b5b8aefd473a506a5ac45f33506fa56f6a",
+    "mergedAt": "2026-11-04T12:05:57.348Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
    "shipped": {
     "id": "sm-molly-console-commands",
     "rev": 1,
@@ -69444,11 +69557,11 @@
     "all"
    ],
    "order": {
-    "all": 140
+    "all": 146
    },
    "kind": "build",
    "planRef": "",
-   "rev": 85,
+   "rev": 96,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -220634,14 +220747,14 @@
    "title": "Grids get their own full token set (colours, hover, selected, lines)",
    "category": "",
    "detail": "Today grids/tables only have layout tokens (--fx-grid-areas/cols/rows and the -m mobile variants) and borrow the general colour tokens, so hover/selected/striping can't be styled per grid. Add a dedicated grid token family in tokens.style, following skins and editable in Token Control, the UI Manager and per instance:\n- Header background, text, border, sort arrow, filter chip.\n- Row background, alternate (striped) row, hover row, selected row, focused row, expanded-row background, disabled row.\n- Grid line colour, outer border, cell padding, row height/density, radius.\n- Group header, sticky column shadow, empty-state text.\n- Transparency per grid (per the transparency rule: every surface reads its own transparency token, default 100%).\nWire every grid/table component (framework controls, every plugin's tables, the expandable rows) to read them. Add a CI check against hard-coded grid colours. Per-instance overrides with Restore previous edit / Restore from axHub. Full API. Tests, help, Shipped features. Use Fable for the token schema.",
-   "status": "fixing",
+   "status": "queued",
    "hidden": false,
    "source": "console",
    "pendingId": "",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-13T19:57:20.524Z",
-   "updatedAt": "2026-11-28T18:12:58.467Z",
+   "updatedAt": "2026-11-29T00:11:53.546Z",
    "builtAt": "",
    "notes": [
     {
@@ -220667,6 +220780,10 @@
     {
      "text": "Watchdog: landing for 12 days: no PR reached GitHub and nothing moved it. The retry ladder answers it.",
      "at": "2026-11-28T18:12:58.467Z"
+    },
+    {
+     "text": "Watchdog: fixing (push-fail) with nothing tried for 6 h: retry now, through the Queue. Added s10 (Fable) and moved it back to the Queue: attempt 1.",
+     "at": "2026-11-29T00:11:53.546Z"
     }
    ],
    "approvals": [],
@@ -220684,11 +220801,11 @@
     "addenda": []
    },
    "pipeline": {
-    "queuedAt": "2026-11-16T23:20:34.910Z",
-    "queuedBy": "brett",
+    "queuedAt": "2026-11-29T00:11:53.546Z",
+    "queuedBy": "watchdog",
     "account": "",
     "session": "",
-    "slot": "[object Object]",
+    "slot": "",
     "model": "",
     "phase": "",
     "launchedAt": "",
@@ -220703,7 +220820,7 @@
      "note": "Split by rules (Claude: claude exit 1: {\"duration_api_ms\":0,\"stop_reason\":\"stop_sequence\",\"session_id\":\"3beeeff0-ecc8-413c-bfb0-08f7bb474e9c\",\"total_cost_usd\":0,\"usage\":{\"output_tokens_details\":{\"thinking_tokens\":0},\"input_t): one step per line of the request, review the steps."
     },
     "splitRequested": "",
-    "note": "",
+    "note": "watchdog: retry for push-fail as s10",
     "route": "",
     "dispatchedAt": "",
     "planned": {
@@ -220722,14 +220839,26 @@
     "budgetUsd": 0,
     "spentUsd": 0
    },
-   "failure": {
-    "kind": "push-fail",
-    "at": "2026-11-28T18:12:58.467Z",
-    "why": "landing for 12 days: no PR reached GitHub and nothing moved it",
-    "head": "",
-    "step": "",
-    "exit": null
-   },
+   "attempts": [
+    {
+     "n": 1,
+     "kind": "push-fail",
+     "strategy": "retry",
+     "fixStrategy": "",
+     "model": "Fable",
+     "account": "",
+     "session": "",
+     "step": "s10",
+     "head": "",
+     "pr": 0,
+     "startedAt": "2026-11-29T00:11:53.546Z",
+     "endedAt": "",
+     "result": "started",
+     "log": "",
+     "note": "Watchdog: retry queued as s10",
+     "source": "pipeline"
+    }
+   ],
    "steps": [
     {
      "id": "s1",
@@ -220931,6 +221060,28 @@
      "rev": 1,
      "createdAt": "2026-11-13T20:01:33.332Z",
      "updatedAt": "2026-11-26T22:41:18.502Z"
+    },
+    {
+     "id": "s10",
+     "uid": "st-mx133vwq1l4s1b",
+     "title": "",
+     "text": "Land this build (watchdog, attempt 1: retry). The push or the PR failed (landing for 12 days: no PR reached GitHub and nothing moved it). Run the same approach again: the failure looked transient. Merge origin/main into claude/grids-get-their-own-full-token-set, get every check green and push, then open the PR.",
+     "model": "Fable",
+     "why": "watchdog ladder: retry",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T00:11:53.546Z",
+     "updatedAt": "2026-11-29T00:11:53.546Z"
     }
    ],
    "profiles": [
@@ -220941,7 +221092,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 34,
+   "rev": 35,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -263567,7 +263718,7 @@
    "title": "Plan Studio: Collapse all / Expand all",
    "category": "",
    "detail": "In the existing Plan Studio (plan-studio, not 2.0): add Collapse all and Expand all buttons to its toolbar that fold or unfold every plan, section and step at once, remembered per user. Same actions by voice, MCP, CLI and console-control. Tests, land through the orchestrator.",
-   "status": "fixing",
+   "status": "queued",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -263575,7 +263726,7 @@
    "pr": "#934",
    "priority": "P1",
    "createdAt": "2026-11-16T20:26:44.199Z",
-   "updatedAt": "2026-11-28T18:33:32.477Z",
+   "updatedAt": "2026-11-29T00:31:46.400Z",
    "builtAt": "",
    "notes": [
     {
@@ -263645,6 +263796,10 @@
     {
      "text": "Watchdog: landing for 35 h: PR #934 is still open and nothing moved it. The retry ladder answers it.",
      "at": "2026-11-28T18:33:32.477Z"
+    },
+    {
+     "text": "Watchdog: fixing (stalled) with nothing tried for 6 h: fresh-session now, through the Queue. Added s4 (Opus) and moved it back to the Queue: attempt 3.",
+     "at": "2026-11-29T00:31:46.400Z"
     }
    ],
    "approvals": [],
@@ -263662,7 +263817,7 @@
     "addenda": []
    },
    "pipeline": {
-    "queuedAt": "2026-11-27T07:29:16.464Z",
+    "queuedAt": "2026-11-29T00:31:46.400Z",
     "queuedBy": "watchdog",
     "account": "hulu0241",
     "session": "",
@@ -263670,7 +263825,7 @@
     "model": "Opus",
     "phase": "",
     "launchedAt": "2026-11-27T07:28:14.391Z",
-    "runs": 1,
+    "runs": 0,
     "crashes": 0,
     "lastRun": {
      "at": "2026-11-27T07:36:55.609Z",
@@ -263684,7 +263839,7 @@
     },
     "split": null,
     "splitRequested": "",
-    "note": "",
+    "note": "watchdog: fresh-session for stalled as s4",
     "route": "",
     "dispatchedAt": "2026-11-27T07:28:14.391Z",
     "planned": {
@@ -263749,16 +263904,26 @@
      "log": "",
      "note": "The push failed (every step is done but no PR reached GitHub after 15 min): the same approach again (attempt 1 of 10). Failed: landing for 35 h: PR #934 is still open and nothing moved it",
      "source": "pipeline"
+    },
+    {
+     "n": 3,
+     "kind": "stalled",
+     "strategy": "fresh-session",
+     "fixStrategy": "",
+     "model": "Opus",
+     "account": "",
+     "session": "",
+     "step": "s4",
+     "head": "",
+     "pr": 934,
+     "startedAt": "2026-11-29T00:31:46.400Z",
+     "endedAt": "",
+     "result": "started",
+     "log": "",
+     "note": "Watchdog: fresh-session queued as s4",
+     "source": "pipeline"
     }
    ],
-   "failure": {
-    "kind": "stalled",
-    "at": "2026-11-28T18:33:32.477Z",
-    "why": "landing for 35 h: PR #934 is still open and nothing moved it",
-    "head": "",
-    "step": "",
-    "exit": null
-   },
    "steps": [
     {
      "id": "s1",
@@ -263825,6 +263990,28 @@
      "rev": 2,
      "createdAt": "2026-11-27T07:29:16.464Z",
      "updatedAt": "2026-11-27T07:34:26.574Z"
+    },
+    {
+     "id": "s4",
+     "uid": "st-mx13tgbl1lfhwx",
+     "title": "",
+     "text": "Land this build (watchdog, attempt 3: fresh-session). It stood still with its PR open (landing for 35 h: PR #934 is still open and nothing moved it). Start from `git status`, `git log origin/main..HEAD` and the tail of the last run log; do not repeat what the earlier session did. Merge origin/main into claude/plan-studio-collapse-all-expand-all, get every check green and push; the PR is #934.",
+     "model": "Opus",
+     "why": "watchdog ladder: fresh-session",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T00:31:46.400Z",
+     "updatedAt": "2026-11-29T00:31:46.400Z"
     }
    ],
    "profiles": [
@@ -263835,7 +264022,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 48,
+   "rev": 49,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -402726,14 +402913,14 @@
    "title": "Fast stale check on page load: build store only, no GitHub calls",
    "category": "",
    "detail": "When the Build orchestrator or Plan Studio loads, do a quick pass over the builds store only (no GitHub calls) to spot stale step statuses, e.g. a step still 'in PR' while the build's own record or the lander already shows that PR merged, or a status older than its build's last update. Fix those in the store and show the right status. Must not slow the page load. Anything that truly needs GitHub stays with the watchdog in the background, not on load. B-0985 showed parts 1-8 as 'in PR' after they merged.",
-   "status": "fixing",
+   "status": "queued",
    "hidden": false,
    "source": "console",
    "pendingId": "fast-stale-check-page-load-build-store",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-24T23:38:19.363Z",
-   "updatedAt": "2026-11-28T18:22:16.233Z",
+   "updatedAt": "2026-11-29T00:21:52.083Z",
    "builtAt": "",
    "notes": [
     {
@@ -402771,6 +402958,10 @@
     {
      "text": "Watchdog: landing for 4 days: no PR reached GitHub and nothing moved it. The retry ladder answers it.",
      "at": "2026-11-28T18:22:16.233Z"
+    },
+    {
+     "text": "Watchdog: fixing (push-fail) with nothing tried for 6 h: retry now, through the Queue. Added s8 (Fable) and moved it back to the Queue: attempt 1.",
+     "at": "2026-11-29T00:21:52.083Z"
     }
    ],
    "approvals": [],
@@ -402787,14 +402978,53 @@
     "from": "",
     "addenda": []
    },
-   "failure": {
-    "kind": "push-fail",
-    "at": "2026-11-28T18:22:16.233Z",
-    "why": "landing for 4 days: no PR reached GitHub and nothing moved it",
-    "head": "",
-    "step": "",
-    "exit": null
+   "pipeline": {
+    "queuedAt": "2026-11-29T00:21:52.083Z",
+    "queuedBy": "watchdog",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "watchdog: retry for push-fail as s8",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": null,
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0
    },
+   "attempts": [
+    {
+     "n": 1,
+     "kind": "push-fail",
+     "strategy": "retry",
+     "fixStrategy": "",
+     "model": "Fable",
+     "account": "",
+     "session": "",
+     "step": "s8",
+     "head": "",
+     "pr": 0,
+     "startedAt": "2026-11-29T00:21:52.083Z",
+     "endedAt": "",
+     "result": "started",
+     "log": "",
+     "note": "Watchdog: retry queued as s8",
+     "source": "pipeline"
+    }
+   ],
    "steps": [
     {
      "id": "s1",
@@ -402949,6 +403179,28 @@
      "rev": 1,
      "createdAt": "2026-11-24T23:43:40.264Z",
      "updatedAt": "2026-11-26T22:41:18.502Z"
+    },
+    {
+     "id": "s8",
+     "uid": "st-mx13gpqs1l1vxp",
+     "title": "",
+     "text": "Land this build (watchdog, attempt 1: retry). The push or the PR failed (landing for 4 days: no PR reached GitHub and nothing moved it). Run the same approach again: the failure looked transient. Merge origin/main into claude/fast-stale-check-page-load-build-store, get every check green and push, then open the PR.",
+     "model": "Fable",
+     "why": "watchdog ladder: retry",
+     "phase": "",
+     "group": "",
+     "estimate": "15 min",
+     "files": [],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "rev": 1,
+     "createdAt": "2026-11-29T00:21:52.083Z",
+     "updatedAt": "2026-11-29T00:21:52.083Z"
     }
    ],
    "profiles": [
@@ -402959,7 +403211,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 13,
+   "rev": 14,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -408229,7 +408481,7 @@
    "branch": "claude/ci-skip-gate--s12",
    "pr": "951",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-28T23:29:11.384Z",
+   "updatedAt": "2026-11-29T00:40:37.454Z",
    "builtAt": "",
    "notes": [
     {
@@ -409775,6 +410027,231 @@
     {
      "text": "Worker accounts: mossesx-max-: 2 runs, $0.84",
      "at": "2026-11-28T23:29:11.384Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s12--joey: brief only · start 11.6K tokens ($0.05) · cost $0.54 · 6 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:29:25.349Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-ci-skip-gate--s13--rhonda, shared account login)",
+     "at": "2026-11-28T23:30:16.079Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s11--earl: brief only · start 11.7K tokens ($0.00) · cost $0.14 · 3 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:31:24.742Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.14",
+     "at": "2026-11-28T23:31:40.173Z"
+    },
+    {
+     "text": "Headless run axf-ci-skip-gate--s13--rhonda: brief only · start 11.2K tokens ($0.00) · cost $0.35 · 6 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:33:18.219Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 2 runs, $0.51",
+     "at": "2026-11-28T23:33:24.739Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s12 retried at completed, attempt 2.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s13 failed at building, attempt 2: tmux session axf-ci-skip-gate--s13--rhonda is gone while the step was building.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Reconciler: PR #957 names s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13 done",
+     "at": "2026-11-29T00:40:37.454Z"
     }
    ],
    "approvals": [],
@@ -409818,13 +410295,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T23:28:23.941Z",
+     "at": "2026-11-28T23:32:56.577Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-ci-skip-gate--s12--joey",
+     "session": "axf-ci-skip-gate--s13--rhonda",
      "phase": ""
     }
    },
@@ -409853,9 +410330,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #957 (land/ci-skip-gate)",
      "triage": {
       "model": "Fable",
       "rule": "ci-fix",
@@ -409872,9 +410349,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 42,
+     "rev": 43,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T21:22:12.046Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T21:22:01.508Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -410163,9 +410640,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #957 (land/ci-skip-gate)",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
@@ -410182,9 +410659,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 29,
+     "rev": 30,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T21:02:09.559Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T21:02:02.093Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -410417,9 +410894,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #957 (land/ci-skip-gate)",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
@@ -410436,9 +410913,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 41,
+     "rev": 42,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T21:57:52.324Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T21:57:52.257Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -410720,9 +411197,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #957 (land/ci-skip-gate)",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
@@ -410739,9 +411216,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 38,
+     "rev": 39,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T22:07:26.542Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T22:07:26.467Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -411007,9 +411484,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #957 (land/ci-skip-gate)",
      "triage": {
       "model": "Fable",
       "rule": "ci-fix",
@@ -411026,9 +411503,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 38,
+     "rev": 39,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T22:39:23.457Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T22:39:23.365Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -412571,7 +413048,7 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
+     "done": true,
      "doneAt": "",
      "note": "",
      "triage": {
@@ -412590,12 +413067,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 20,
+     "rev": 23,
      "createdAt": "2026-11-28T16:36:29.704Z",
-     "updatedAt": "2026-11-28T23:25:50.391Z",
-     "statusAt": "2026-11-28T23:25:50.290Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-28T23:35:58.994Z",
+     "statusAt": "2026-11-28T23:35:47.762Z",
+     "statusBy": "watchdog",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -412723,9 +413200,30 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "axf-ci-skip-gate--s12--joey on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:32:13.142Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T23:32:18.940Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "session exit 1"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:35:47.762Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "its session had ended cleanly: back to completed"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s12",
      "branch": "claude/ci-skip-gate--s12",
@@ -412746,8 +413244,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:36:19.772Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -412763,12 +413261,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 23,
+     "rev": 26,
      "createdAt": "2026-11-28T17:54:27.980Z",
-     "updatedAt": "2026-11-28T23:28:27.681Z",
-     "statusAt": "2026-11-28T23:28:27.535Z",
-     "statusBy": "orchestrator",
-     "attempt": 2,
+     "updatedAt": "2026-11-28T23:36:19.865Z",
+     "statusAt": "2026-11-28T23:36:19.772Z",
+     "statusBy": "headless",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -412909,13 +413407,37 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:29:46.413Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-ci-skip-gate--s13--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T23:35:47.762Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "tmux session axf-ci-skip-gate--s13--rhonda is gone while the step was building"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:36:19.772Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session ended cleanly with its commit pushed (the exit arrived after the step was failed)"
       }
      ],
-     "status": "sending",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/ci-skip-gate--s13",
      "branch": "claude/ci-skip-gate--s13",
-     "tmux": "axf-ci-skip-gate--s13--rhonda"
+     "tmux": "axf-ci-skip-gate--s13--rhonda",
+     "tried": [
+      "mossesx-max-"
+     ]
     }
    ],
    "profiles": [
@@ -412927,7 +413449,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 787,
+   "rev": 820,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -413029,14 +413551,15 @@
    "title": "Pipeline Autofixer: VPS fixes the pipeline by itself until it works",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.",
-   "status": "building",
+   "status": "merging-pr",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "claude/pipeline-autofixer--s7",
-   "pr": "952",
+   "pr": "958",
+   "mergedAt": "2026-11-29T00:55:20Z",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-28T23:27:31.544Z",
+   "updatedAt": "2026-11-29T00:59:51Z",
    "builtAt": "",
    "notes": [
     {
@@ -414686,6 +415209,407 @@
     {
      "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s13--sully, shared account login)",
      "at": "2026-11-28T23:27:31.544Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s15--gina, shared account login)",
+     "at": "2026-11-28T23:31:10.671Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s15--gina: brief only · start 12.2K tokens ($0.06) · cost $8.08 · 55 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:32:48.950Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 2 runs, $15.91",
+     "at": "2026-11-28T23:32:58.225Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s13--sully: brief only · start 12.1K tokens ($0.06) · cost $0.48 · 7 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:34:25.309Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.48",
+     "at": "2026-11-28T23:34:32.853Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s15 retried at ready, attempt 5 on hulu0241.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s9--sully: brief only · start 10.8K tokens ($0.03) · cost $0.50 · 24 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:37:26.869Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $0.50",
+     "at": "2026-11-28T23:37:33.537Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-pipeline-autofixer--s16--rhonda, shared account login)",
+     "at": "2026-11-28T23:46:58.779Z"
+    },
+    {
+     "text": "Headless run axf-pipeline-autofixer--s16--rhonda: brief only · start 12.3K tokens ($0.06) · cost $7.40 · 78 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:50:45.530Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 2 runs, $14.35",
+     "at": "2026-11-28T23:51:08.051Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Reconciler: PR #958 names s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16 done",
+     "at": "2026-11-29T00:40:37.454Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Refused building → landed (asked by claude): landed needs the PR merged to main: mergedAt is empty. Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-29T00:56:12.421Z"
+    },
+    {
+     "text": "Refused merging-pr → landed (asked by claude): landed needs the PR merged to main: mergedAt is empty. Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-29T00:58:42.635Z"
+    },
+    {
+     "text": "Refused merging-pr → landed (asked by claude): landed needs CI green on the merge commit: landed.ci is failure. Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-29T00:59:28.208Z"
+    },
+    {
+     "text": "Store: refused a write by lander, nothing of it was kept: s1 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s2 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s4 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s6 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s7 attempts used up: step failed at attempt 5 of",
+     "at": "2026-11-29T00:59:41.494Z",
+     "by": "store"
+    },
+    {
+     "text": "Shipped manifest sm-pipeline-autofixer rev 1 sent to Shipped features (orchestrator): PR #958, 61 file(s), 5 test line(s), 7 open.",
+     "at": "2026-11-29T00:59:51Z"
     }
    ],
    "approvals": [
@@ -414723,8 +415647,8 @@
     "source": "voice",
     "session": "",
     "link": "",
-    "by": "pipeline-autofixer--s13",
-    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s13\n\nBuild pipeline-autofixer (Pipeline 2.0), step s13 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s13 (already cut from main) · branch claude/pipeline-autofixer--s13.\n\n## Your step\nLive activity list: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx + web/ActivityRow.tsx + web/activity-list.css (only these files). `export function ActivityList({ runId }: { runId: string })`: reads GET /api/plugins/pipeline-autofixer/activities and updates in real time from GET events (SSE); every action, check, test, fix, CI run, merge and restart is a row with a pass / fail / running / skipped badge (framework Chip with valid tones; running animates), kind icon, title, start time, end time, live-ticking duration and cost. Rows expand (ActivityRow) to show all details: commands, output, errors, files, PR links, CI run links. Filter by state and kind with framework controls, newest first with the running ones pinned on top, keeps expanded rows open across updates, fixed cell widths so rows don't jump. Tokens only, framework controls, each row carries data-axf-target `row:<activity id>`. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/web/ActivityList.tsx, apps/console-web/plugins/pipeline-autofixer/web/ActivityRow.tsx, apps/console-web/plugins/pipeline-autofixer/web/activity-list.css. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "pipeline-autofixer--s16",
+    "brief": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s16\n\nBuild pipeline-autofixer (Pipeline 2.0), step s16 of 16. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-autofixer--s16 (already cut from main) · branch claude/pipeline-autofixer--s16.\n\n## Your step\nTests and report. Add apps/console-web/plugins/pipeline-autofixer/test.mjs: unit tests for the record shapes and the 20-minute re-read rule (activity open/log/close round trip, totals, task due, missing notifies once) against a temp data dir, and a dry run of the watchdog decisions; run what exists in this worktree: node framework/cli/check-theme.mjs, check-controls.mjs, check-toolbars.mjs, check-chrome-assets.mjs, check-console-control.mjs, framework/spec/check-json-data-writes.mjs, plugin-lifecycle check pipeline-autofixer, the plugin's server test.py and the console typecheck, and fix what they flag in this step's own files only (list anything in another step's files in the report). Capture desktop + phone shots of the screen with seeded data and submit to UI Review with 3 layout options as assets (terminal left / activity right, stacked, activity-first) via review.mjs submit --choices. Write _claude/builds/reports/pipeline-autofixer.md: what was built, files, how to start and watch it, the full pipeline test stages and drills with their latest results, known gaps, and the note that the Android twin is deferred. Commit.\n\nFiles: apps/console-web/plugins/pipeline-autofixer/test.mjs, apps/console-web/plugins/pipeline-autofixer/assets/, _claude/builds/reports/pipeline-autofixer.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "brief",
     "addenda": []
@@ -414756,19 +415680,43 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T23:18:17.894Z",
+     "at": "2026-11-28T23:50:12.809Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-pipeline-autofixer--s10--earl",
+     "session": "axf-pipeline-autofixer--s16--rhonda",
      "phase": ""
+    }
+   },
+   "landing": {
+    "state": "merging",
+    "mergeLine": {
+     "position": 1,
+     "waitingFor": ""
     }
    },
    "emergency": {
     "at": "2026-11-28T18:00:24.384Z",
     "by": "Brett"
+   },
+   "landed": {
+    "pr": 958,
+    "sha": "26de52a846a901d09e38a01e4b9569fcd2d1ea55",
+    "mergedAt": "2026-11-29T00:55:20Z",
+    "ci": "failure",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
+   "shipped": {
+    "id": "sm-pipeline-autofixer",
+    "rev": 1,
+    "at": "2026-11-29T00:59:51Z",
+    "landedCommit": ""
    },
    "steps": [
     {
@@ -414792,9 +415740,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
@@ -414811,9 +415759,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 44,
+     "rev": 45,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T21:15:09.685Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T21:15:09.570Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -415066,9 +416014,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
@@ -415085,9 +416033,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 61,
+     "rev": 62,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T21:36:37.555Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T21:36:37.467Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -415592,9 +416540,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Opus",
       "rule": "designer",
@@ -415612,9 +416560,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 73,
+     "rev": 74,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T21:59:11.540Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T21:59:02.070Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -416179,9 +417127,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Fable",
       "rule": "second-try",
@@ -416199,9 +417147,9 @@
        "priorFailures": 2
       }
      },
-     "rev": 47,
+     "rev": 48,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T22:26:11.623Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T22:25:44.118Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -416452,9 +417400,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Fable",
       "rule": "contracts",
@@ -416471,9 +417419,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 41,
+     "rev": 42,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T22:46:23.042Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T22:46:22.963Z",
      "statusBy": "orchestrator",
      "attempt": 5,
@@ -417023,8 +417971,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:36:56.196Z",
      "note": "",
      "triage": {
       "model": "Opus",
@@ -417041,11 +417989,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 15,
+     "rev": 17,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T23:16:16.743Z",
-     "statusAt": "2026-11-28T23:16:16.604Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T23:40:36.809Z",
+     "statusAt": "2026-11-28T23:40:36.728Z",
+     "statusBy": "headless",
      "attempt": 2,
      "statusLog": [
       {
@@ -417110,9 +418058,16 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "axf-pipeline-autofixer--s9--sully on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:40:36.728Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s9",
      "branch": "claude/pipeline-autofixer--s9",
@@ -417333,9 +418288,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Fable",
       "rule": "blast-radius",
@@ -417353,9 +418308,9 @@
        "priorFailures": 0
       }
      },
-     "rev": 28,
+     "rev": 29,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T23:25:14.417Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T23:25:14.335Z",
      "statusBy": "orchestrator",
      "attempt": 1,
@@ -417691,8 +418646,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:38:07.548Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -417711,12 +418666,12 @@
        "priorFailures": 1
       }
      },
-     "rev": 34,
+     "rev": 36,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T23:27:20.188Z",
-     "statusAt": "2026-11-28T23:27:19.916Z",
-     "statusBy": "orchestrator",
-     "attempt": 2,
+     "updatedAt": "2026-11-28T23:38:07.651Z",
+     "statusAt": "2026-11-28T23:38:07.548Z",
+     "statusBy": "headless",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -417893,9 +418848,23 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "axf-pipeline-autofixer--s13--sully on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T23:36:47.440Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "session exit 1"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:38:07.548Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session ended cleanly with its commit pushed (the exit arrived after the step was failed)"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s13",
      "branch": "claude/pipeline-autofixer--s13",
@@ -417919,9 +418888,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Fable",
       "rule": "second-try",
@@ -417939,9 +418908,9 @@
        "priorFailures": 1
       }
      },
-     "rev": 26,
+     "rev": 27,
      "createdAt": "2026-11-28T18:05:08.872Z",
-     "updatedAt": "2026-11-28T20:37:10.942Z",
+     "updatedAt": "2026-11-29T00:40:37.529Z",
      "statusAt": "2026-11-28T20:37:01.874Z",
      "statusBy": "watchdog",
      "attempt": 5,
@@ -418086,9 +419055,9 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
-     "note": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:40:37.454Z",
+     "note": "PR #958 (land/pipeline-autofixer)",
      "triage": {
       "model": "Fable",
       "rule": "ci-fix",
@@ -418105,12 +419074,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 18,
+     "rev": 25,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-28T20:57:31.198Z",
-     "statusAt": "2026-11-28T20:49:02.075Z",
-     "statusBy": "watchdog",
-     "attempt": 4,
+     "updatedAt": "2026-11-29T00:40:37.529Z",
+     "statusAt": "2026-11-28T23:39:55.334Z",
+     "statusBy": "orchestrator",
+     "attempt": 5,
      "statusLog": [
       {
        "status": "pending",
@@ -418195,10 +419164,45 @@
        "by": "watchdog",
        "attempt": 4,
        "why": "retry forward at building, attempt 4"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:29:26.373Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:30:38.648Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "axf-pipeline-autofixer--s15--gina on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T23:35:13.303Z",
+       "by": "orchestrator",
+       "attempt": 4,
+       "why": "session exit 1"
+      },
+      {
+       "status": "ready",
+       "at": "2026-11-28T23:35:47.762Z",
+       "by": "watchdog",
+       "attempt": 5,
+       "why": "retry forward at building, attempt 5"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:39:55.334Z",
+       "by": "orchestrator",
+       "attempt": 5,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s15",
      "branch": "claude/pipeline-autofixer--s15",
      "tmux": "axf-pipeline-autofixer--s15--gina",
@@ -418225,8 +419229,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:54:08.988Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -418244,12 +419248,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 14,
+     "rev": 19,
      "createdAt": "2026-11-28T18:05:08.873Z",
-     "updatedAt": "2026-11-28T20:57:31.198Z",
-     "statusAt": "2026-11-28T20:55:01.256Z",
-     "statusBy": "watchdog",
-     "attempt": 3,
+     "updatedAt": "2026-11-28T23:54:09.068Z",
+     "statusAt": "2026-11-28T23:54:08.988Z",
+     "statusBy": "headless",
+     "attempt": 4,
      "statusLog": [
       {
        "status": "pending",
@@ -418313,10 +419317,38 @@
        "by": "watchdog",
        "attempt": 3,
        "why": "retry forward at building, attempt 3"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:45:30.927Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:46:47.445Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "axf-pipeline-autofixer--s16--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T23:53:09.649Z",
+       "by": "orchestrator",
+       "attempt": 3,
+       "why": "session exit 1"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:54:08.988Z",
+       "by": "headless",
+       "attempt": 4,
+       "why": "session ended cleanly with its commit pushed (the exit arrived after the step was failed)"
       }
      ],
-     "status": "ready",
-     "account": "hulu0241",
+     "status": "completed",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/pipeline-autofixer--s16",
      "branch": "claude/pipeline-autofixer--s16",
      "tmux": "axf-pipeline-autofixer--s16--rhonda",
@@ -418334,7 +419366,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 924,
+   "rev": 985,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -418372,8 +419404,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T18:18:24.773Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-29T00:58:21.503Z",
+   "statusBy": "claude",
    "attempt": 1,
    "statusLog": [
     {
@@ -418431,6 +419463,20 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "s1 is in a slot"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T00:56:40.098Z",
+     "by": "claude",
+     "attempt": 1,
+     "why": "landed via fallback PR 958 (26de52a84)"
+    },
+    {
+     "status": "merging-pr",
+     "at": "2026-11-29T00:58:21.503Z",
+     "by": "claude",
+     "attempt": 1,
+     "why": "fallback PR 958 merged 26de52a84"
     }
    ]
   },
@@ -418444,9 +419490,10 @@
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "lander/fix-step-exit-lock-jam",
-   "pr": "953",
+   "pr": "956",
+   "mergedAt": "2026-11-28T22:55:13Z",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-28T23:15:42.871Z",
+   "updatedAt": "2026-11-29T00:59:40.884Z",
    "builtAt": "",
    "notes": [
     {
@@ -418952,6 +419999,295 @@
     {
      "text": "Refused building → landed (asked by claude): landed needs the PR merged to main: mergedAt is empty. Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-28T23:15:43.799Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:15:46.953Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:15:46.953Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:15:46.953Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:20:47.016Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:20:47.016Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:20:47.016Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:25:47.352Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:25:47.352Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:25:47.352Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Refused building → landed (asked by claude): landed needs CI green on the merge commit: landed.ci is failure. Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-29T00:59:43.067Z"
     }
    ],
    "approvals": [
@@ -419017,6 +420353,17 @@
    "emergency": {
     "at": "2026-11-28T20:40:49.506Z",
     "by": "Brett"
+   },
+   "landed": {
+    "pr": 956,
+    "sha": "72e8ed8f4faba519c4148760c6d2d7a5b8310b0f",
+    "mergedAt": "2026-11-28T22:55:13Z",
+    "ci": "failure",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "steps": [
     {
@@ -419823,7 +421170,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 228,
+   "rev": 259,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -419908,7 +421255,7 @@
    "branch": "claude/plugin-removal-check--s2",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-28T23:29:07.910Z",
+   "updatedAt": "2026-11-29T00:06:36.499Z",
    "builtAt": "",
    "notes": [
     {
@@ -420202,6 +421549,97 @@
     {
      "text": "Worker accounts: mossesx-max-: 1 run, $2.52",
      "at": "2026-11-28T23:28:14.894Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s7--joey, shared account login)",
+     "at": "2026-11-28T23:29:42.705Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s8--lenny, shared account login)",
+     "at": "2026-11-28T23:30:41.924Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:30:47.638Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s8--lenny: brief only · start 12.5K tokens ($0.06) · cost $2.53 · 19 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:35:46.272Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:35:47.762Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.53",
+     "at": "2026-11-28T23:36:20.446Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s7--joey: brief only · start 12.5K tokens ($0.06) · cost $3.55 · 32 turns · 6 tools, MCP none",
+     "at": "2026-11-28T23:36:47.381Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $3.55",
+     "at": "2026-11-28T23:36:55.816Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:40:47.829Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:45:48.006Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:50:48.265Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s9--rhonda, shared account login)",
+     "at": "2026-11-28T23:55:24.459Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-28T23:55:48.407Z"
+    },
+    {
+     "text": "Claude account: mossesx-max- (mossesx@gmail.com) (axf-plugin-removal-check--s10--joey, shared account login)",
+     "at": "2026-11-28T23:57:13.426Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:00:48.684Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s9--rhonda: brief only · start 12.5K tokens ($0.06) · cost $2.85 · 21 turns · 6 tools, MCP none",
+     "at": "2026-11-29T00:02:51.966Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.85",
+     "at": "2026-11-29T00:03:14.443Z"
+    },
+    {
+     "text": "Headless run axf-plugin-removal-check--s10--joey: brief only · start 12.5K tokens ($0.06) · cost $2.75 · 28 turns · 6 tools, MCP none",
+     "at": "2026-11-29T00:03:28.007Z"
+    },
+    {
+     "text": "Worker accounts: mossesx-max-: 1 run, $2.75",
+     "at": "2026-11-29T00:03:47.438Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s9 failed at building, attempt 1: tmux session axf-plugin-removal-check--s9--rhonda is gone while the step was building.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s10 failed at building, attempt 2: tmux session axf-plugin-removal-check--s10--joey is gone while the step was building.",
+     "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -420212,8 +421650,8 @@
     "source": "",
     "session": "",
     "link": "",
-    "by": "Janitor Joey",
-    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s7\n\nBuild plugin-removal-check (Pipeline 2.0), step s7 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s7 (already cut from main) · branch claude/plugin-removal-check--s7.\n\n## Your step\nREPORT ONLY, change no code. Audit plugins theme-editor, theme-manager, skin-editor, skin-gallery: every import, capability service, route (the theme-manager routes used by skins and MCP), MCP tool, CLI call (framework/cli/skins.mjs), nav link, control@1 target and console action (skin.*, chrome.*), setting, uiEditor clash logic, data file and Postgres table that code outside the plugin's folder depends on, including framework/libs/settings AppearancePanel, framework/react, the appearance@1 / app-look@1 documents, axHub web and other apps, and CI checks (check-skin, check-skin-coverage, theme-swap.mjs). Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/07-themes-skins.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.\n\nFiles: _claude/builds/reports/plugin-removal-check/07-themes-skins.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+    "by": "plugin-removal-check--s10",
+    "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s10\n\nBuild plugin-removal-check (Pipeline 2.0), step s10 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s10 (already cut from main) · branch claude/plugin-removal-check--s10.\n\n## Your step\nREPORT ONLY, change no code. Audit plugins basic-filter, status-styles, context-menu-designer: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target, context-menu contribution, asset they ship that other screens use (plugins/<id>/assets/, status chip styles, filter controls used by grids), setting, data file and Postgres table that code outside the plugin's folder depends on, across framework/, apps/console-web/ (src, server, other plugins), deploy/, services/, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/10-ui-helpers.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.\n\nFiles: _claude/builds/reports/plugin-removal-check/10-ui-helpers.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
     "verbatim": false,
     "from": "",
     "addenda": []
@@ -420245,13 +421683,13 @@
     "budgetUsd": 0,
     "spentUsd": 0,
     "runEnd": {
-     "at": "2026-11-28T23:27:16.205Z",
+     "at": "2026-11-29T00:02:25.070Z",
      "exit": 0,
      "signal": "",
      "kind": "phase-done",
      "limit": "",
      "account": "mossesx-max-",
-     "session": "axf-plugin-removal-check--s6--rhonda",
+     "session": "axf-plugin-removal-check--s10--joey",
      "phase": ""
     }
    },
@@ -420918,11 +422356,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 12,
+     "rev": 13,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T23:27:00.031Z",
-     "statusAt": "2026-11-28T23:22:24.246Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T23:30:17.586Z",
+     "statusAt": "2026-11-28T23:30:17.405Z",
+     "statusBy": "headless",
      "attempt": 2,
      "statusLog": [
       {
@@ -420980,9 +422418,16 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "axf-plugin-removal-check--s6--rhonda on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:30:17.405Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s6",
      "branch": "claude/plugin-removal-check--s6",
@@ -421005,8 +422450,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:36:07.642Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -421023,11 +422468,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 11,
+     "rev": 13,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T23:29:08.003Z",
-     "statusAt": "2026-11-28T23:29:07.910Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T23:40:18.342Z",
+     "statusAt": "2026-11-28T23:40:18.245Z",
+     "statusBy": "headless",
      "attempt": 2,
      "statusLog": [
       {
@@ -421085,9 +422530,16 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "axf-plugin-removal-check--s7--joey on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:40:18.245Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s7",
      "branch": "claude/plugin-removal-check--s7",
@@ -421110,8 +422562,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-28T23:38:15.928Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -421128,11 +422580,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 7,
+     "rev": 9,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T23:28:46.891Z",
-     "statusAt": "2026-11-28T23:28:46.731Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-28T23:38:16.008Z",
+     "statusAt": "2026-11-28T23:38:15.928Z",
+     "statusBy": "headless",
      "attempt": 1,
      "statusLog": [
       {
@@ -421162,12 +422614,27 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:30:28.475Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-plugin-removal-check--s8--lenny on mossesx-max-"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-28T23:38:15.928Z",
+       "by": "headless",
+       "attempt": 1,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "sending",
+     "status": "completed",
      "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s8",
-     "branch": "claude/plugin-removal-check--s8"
+     "branch": "claude/plugin-removal-check--s8",
+     "tmux": "axf-plugin-removal-check--s8--lenny"
     },
     {
      "id": "s9",
@@ -421186,8 +422653,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:06:14.760Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -421204,12 +422671,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 6,
+     "rev": 11,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T21:04:02.015Z",
-     "statusAt": "2026-11-28T21:02:33.900Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T00:06:14.845Z",
+     "statusAt": "2026-11-29T00:06:14.760Z",
+     "statusBy": "headless",
+     "attempt": 2,
      "statusLog": [
       {
        "status": "pending",
@@ -421231,11 +422698,44 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:54:18.319Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:55:09.853Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "axf-plugin-removal-check--s9--rhonda on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T00:05:48.893Z",
+       "by": "watchdog",
+       "attempt": 1,
+       "why": "tmux session axf-plugin-removal-check--s9--rhonda is gone while the step was building"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T00:06:14.760Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly with its commit pushed (the exit arrived after the step was failed)"
       }
      ],
-     "status": "ready",
+     "status": "completed",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s9",
-     "branch": "claude/plugin-removal-check--s9"
+     "branch": "claude/plugin-removal-check--s9",
+     "tmux": "axf-plugin-removal-check--s9--rhonda",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s10",
@@ -421254,8 +422754,8 @@
      "session": "same",
      "agent": false,
      "skip": false,
-     "done": false,
-     "doneAt": "",
+     "done": true,
+     "doneAt": "2026-11-29T00:06:36.499Z",
      "note": "",
      "triage": {
       "model": "Fable",
@@ -421272,12 +422772,12 @@
        "priorFailures": 0
       }
      },
-     "rev": 6,
+     "rev": 12,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T21:04:02.015Z",
-     "statusAt": "2026-11-28T21:02:51.419Z",
-     "statusBy": "orchestrator",
-     "attempt": 1,
+     "updatedAt": "2026-11-29T00:06:36.572Z",
+     "statusAt": "2026-11-29T00:06:36.499Z",
+     "statusBy": "headless",
+     "attempt": 3,
      "statusLog": [
       {
        "status": "pending",
@@ -421299,11 +422799,51 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:55:37.623Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-28T23:55:54.412Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "launch on mossesx-max-: refused: plugin-removal-check--s10 already has a live session: lock launching (heartbeat 2026-11-28T23:55:46.972Z)"
+      },
+      {
+       "status": "building",
+       "at": "2026-11-28T23:57:04.297Z",
+       "by": "orchestrator",
+       "attempt": 2,
+       "why": "axf-plugin-removal-check--s10--joey on mossesx-max-"
+      },
+      {
+       "status": "failed",
+       "at": "2026-11-29T00:05:48.893Z",
+       "by": "watchdog",
+       "attempt": 2,
+       "why": "tmux session axf-plugin-removal-check--s10--joey is gone while the step was building"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T00:06:36.499Z",
+       "by": "headless",
+       "attempt": 3,
+       "why": "session ended cleanly with its commit pushed (the exit arrived after the step was failed)"
       }
      ],
-     "status": "ready",
+     "status": "completed",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s10",
-     "branch": "claude/plugin-removal-check--s10"
+     "branch": "claude/plugin-removal-check--s10",
+     "tmux": "axf-plugin-removal-check--s10--joey",
+     "tried": [
+      "mossesx-max-"
+     ]
     },
     {
      "id": "s11",
@@ -421340,10 +422880,10 @@
        "priorFailures": 0
       }
      },
-     "rev": 6,
+     "rev": 7,
      "createdAt": "2026-11-28T20:45:14.892Z",
-     "updatedAt": "2026-11-28T21:04:02.015Z",
-     "statusAt": "2026-11-28T21:03:09.091Z",
+     "updatedAt": "2026-11-28T23:57:34.429Z",
+     "statusAt": "2026-11-28T23:57:34.343Z",
      "statusBy": "orchestrator",
      "attempt": 1,
      "statusLog": [
@@ -421367,9 +422907,17 @@
        "by": "orchestrator",
        "attempt": 1,
        "why": "main is in"
+      },
+      {
+       "status": "sending",
+       "at": "2026-11-28T23:57:34.343Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "to mossesx-max-"
       }
      ],
-     "status": "ready",
+     "status": "sending",
+     "account": "mossesx-max-",
      "worktree": "/root/axf-builds/plugin-removal-check--s11",
      "branch": "claude/plugin-removal-check--s11"
     }
@@ -421382,7 +422930,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 198,
+   "rev": 242,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -422257,6 +423805,249 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "1 step for 6 slots"
+    }
+   ]
+  },
+  {
+   "id": "watchdog-keep-landed",
+   "title": "Watchdog: a build whose work is on main stays landed",
+   "category": "",
+   "detail": "Brett, Nov 28 6:15 PM (voice): landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.",
+   "status": "split",
+   "hidden": false,
+   "source": "plan-studio-2",
+   "pendingId": "",
+   "branch": "",
+   "pr": "",
+   "createdAt": "2026-11-28T23:38:14.873Z",
+   "updatedAt": "2026-11-28T23:43:12.545Z",
+   "builtAt": "",
+   "notes": [
+    {
+     "text": "Plan Studio 2.0 item: watchdog-a-build-whose-work-is-o-m5wt (Fixes › Build orchestrator fixes › Watchdog: a build whose work is on main stays landed). Passed plan-build@1; sent as one Pipeline 2.0 build with 0 planning steps. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.",
+     "at": "2026-11-28T23:38:14.873Z"
+    },
+    {
+     "text": "Split by Fable into 3 steps (42 min). The triage gate assigns the models.",
+     "at": "2026-11-28T23:43:01.965Z",
+     "by": "orchestrator"
+    },
+    {
+     "text": "Clash: 3 steps of 3 touch files that B-3402 (CI skip gate: when a build may land without CI), B-3397 (One store: plans and builds in one table, build store profiles, fresh store) have not landed yet (deploy/lander/ci-skip.mjs, deploy/lander/run.mjs, deploy/lander, framework/cli/builds-store.mjs, +2 more). It carries on by itself: every step runs now, and a conflict with main is fixed by a session. To answer by hand: Run all now (run-all), or Defer all 3 steps (defer).",
+     "at": "2026-11-28T23:43:01.965Z",
+     "by": "orchestrator"
+    }
+   ],
+   "approvals": [],
+   "upgradeRequests": [],
+   "steps": [
+    {
+     "id": "s1",
+     "uid": "st-mx122rtf1lessl",
+     "title": "",
+     "text": "Add the watchdog rule 'keep landed': on every pass, for each build in the builds store not marked landed (complete), check whether every step branch's commits are already in origin/main (git fetch origin main, then git merge-base --is-ancestor or git cherry per step branch, falling back to the recorded step commits when a branch was deleted); when all of them are, mark the build landed (complete) through the builds store API with the merging PR number (found from the merge commit on main or the build's recorded PR) and a note saying the watchdog did it. Put the rule in a new file in the watchdog's rules folder (explore deploy/lander/ and framework/cli/ for the existing watchdog pass and register the rule there with a minimal one-line hook), with a pure core function (inputs: build record, per-branch 'in main' results; output: the verdict) so it can be tested without git. Add a check script framework/spec/check-watchdog-keep-landed.mjs covering: all branches in main -> landed with PR, one branch not in main -> untouched, no branches recorded -> untouched, already landed -> untouched, deleted branch with recorded commits in main -> landed. Do not edit builds-store.mjs, builds-live.mjs, builds-reconcile.mjs or build-pipeline.mjs (another step owns them). Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "deploy/lander/",
+      "framework/cli/watchdog-keep-landed.mjs",
+      "framework/spec/check-watchdog-keep-landed.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/spec/check-watchdog-keep-landed.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T23:43:01.965Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 3,
+       "areas": 3,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T23:43:01.971Z",
+     "updatedAt": "2026-11-28T23:43:01.971Z",
+     "statusAt": "2026-11-28T23:43:01.965Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T23:43:01.965Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s2",
+     "uid": "st-mx122rth1m2y12",
+     "title": "",
+     "text": "Find and fix the writer that flips a landed build back to building, so a landed status is never downgraded. Investigate the three suspects using builds PR 955 (one-store) and PR 956 (lock-jam fix) as the cases: read their journal history (node framework/cli/builds-store.mjs history <id>) to see which writer made the downgrade: stale step-exit records, the Builds live git sync (framework/cli/builds-live.mjs newer-wins merge / outbox), or the reconciler (framework/cli/builds-reconcile.mjs). Fix that writer at its source, and add one guard in the store's write path (framework/cli/builds-store.mjs, and the status rules in framework/core/build-pipeline.mjs if the status transitions live there): a write that would move a build from landed/complete to building, queued, built or pending is refused and journalled with the writer's name, unless it is an explicit restore (builds-store.mjs restore) or a new addendum adding steps; a stale step-exit record for a landed build is dropped, and the builds-live merge treats landed as winning over any non-landed status regardless of timestamps. Add framework/spec/check-landed-no-downgrade.mjs covering: stale step-exit after landing, builds-live sync with an older non-landed copy, builds-live sync with a newer non-landed copy, reconciler pass on a landed build, explicit restore still works, addendum with new steps still reopens. Run node framework/cli/builds-store.mjs verify and node framework/spec/check-builds-store.mjs. Do not touch deploy/lander/ or the watchdog files (another step owns them). Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "15 min",
+     "files": [
+      "framework/cli/builds-store.mjs",
+      "framework/cli/builds-live.mjs",
+      "framework/cli/builds-reconcile.mjs",
+      "framework/core/build-pipeline.mjs",
+      "framework/spec/check-landed-no-downgrade.mjs"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/cli/builds-store.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T23:43:01.965Z",
+      "suggested": "Fable",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 5,
+       "areas": 3,
+       "minutes": 15,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T23:43:01.973Z",
+     "updatedAt": "2026-11-28T23:43:01.973Z",
+     "statusAt": "2026-11-28T23:43:01.965Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T23:43:01.965Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    },
+    {
+     "id": "s3",
+     "uid": "st-mx122rth1n8a9s",
+     "title": "",
+     "text": "Tests and report: write a test for the two halves working together from the build's description alone, without editing the files the other steps own: a new script framework/spec/check-keep-landed-e2e.mjs that builds a temporary git repo and a temporary builds store (a build with two step branches merged into main, status building), and asserts the contract: a watchdog pass marks it landed with the merging PR, and a following stale step-exit write, builds-live sync and reconciler pass leave it landed. Import the other steps' modules dynamically and skip with a clear message when they are not present in this worktree, so the script passes alone and exercises everything once the branches are joined in the PR. Write the report _claude/builds/reports/watchdog-keep-landed.md: what Brett said (verbatim), the watchdog rule and when it marks a build landed, which writer was suspected of flipping landed back to building and how the guard stops it, the checks added and how to run them, known gaps. Commit.",
+     "model": "Fable",
+     "why": "",
+     "phase": "1",
+     "group": "",
+     "estimate": "12 min",
+     "files": [
+      "framework/spec/check-keep-landed-e2e.mjs",
+      "_claude/builds/reports/watchdog-keep-landed.md"
+     ],
+     "checks": [],
+     "session": "same",
+     "agent": false,
+     "skip": false,
+     "done": false,
+     "doneAt": "",
+     "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it touches framework/spec/check-keep-landed-e2e.mjs",
+      "lane": "orchestrator",
+      "at": "2026-11-28T23:43:01.965Z",
+      "suggested": "Opus",
+      "suggestedBy": "splitter",
+      "facts": {
+       "files": 2,
+       "areas": 2,
+       "minutes": 12,
+       "priorFailures": 0
+      }
+     },
+     "rev": 1,
+     "createdAt": "2026-11-28T23:43:01.973Z",
+     "updatedAt": "2026-11-28T23:43:01.973Z",
+     "statusAt": "2026-11-28T23:43:01.965Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-28T23:43:01.965Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
+    }
+   ],
+   "profiles": [
+    "old"
+   ],
+   "order": {
+    "old": 0
+   },
+   "kind": "build",
+   "planRef": "watchdog-a-build-whose-work-is-o-m5wt",
+   "rev": 3,
+   "deleted": false,
+   "deletedAt": "",
+   "pending": null,
+   "queue": null,
+   "defaultAt": "2026-11-28T23:43:12.625Z",
+   "rearranged": false,
+   "removedSteps": [],
+   "legacy": [],
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-28T23:43:12.545Z",
+   "statusBy": "orchestrator",
+   "attempt": 1,
+   "statusLog": [
+    {
+     "status": "pending",
+     "at": "2026-11-28T23:38:14.873Z",
+     "by": "claude",
+     "attempt": 1,
+     "why": "Send to orchestrator"
+    },
+    {
+     "status": "splitting",
+     "at": "2026-11-28T23:42:32.067Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "Fable is designing its steps"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-28T23:43:12.545Z",
+     "by": "orchestrator",
+     "attempt": 1,
+     "why": "3 steps for 6 slots"
     }
    ]
   }
