@@ -846,388 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 03:02 UTC · `pipeline-autofixer` added (16 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `ci-skip-gate` added (13 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `plugin-removal-part-1-safe-plugins-no` added (6 steps) (all) · foreign-write
-- 2026-11-29 01:51 UTC · `fix-tick-ingest-exit-spool` → pulling-main (all) · orchestrator
-- 2026-11-29 01:52 UTC · `fix-tick-ingest-exit-spool` branch lander/fix-tick-ingest-exit-spool, PR 961, note (all) · orchestrator
-- 2026-11-29 01:52 UTC · `fix-red-main-ci` → pulling-main (all) · orchestrator
-- 2026-11-29 01:52 UTC · `fix-red-main-ci` branch lander/fix-red-main-ci, PR 962, note (all) · orchestrator
-- 2026-11-29 01:52 UTC · `fix-tick-ingest-exit-spool` → assigning-models (all) · orchestrator
-- 2026-11-29 01:53 UTC · `fix-tick-ingest-exit-spool` → ready, note (all) · orchestrator
-- 2026-11-29 01:53 UTC · `fix-tick-ingest-exit-spool` → sending (all) · orchestrator
-- 2026-11-29 01:54 UTC · `fix-red-main-ci` → assigning-models (all) · orchestrator
-- 2026-11-29 01:54 UTC · `fix-red-main-ci` → ready, note (all) · orchestrator
-- 2026-11-29 01:54 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 01:54 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 01:54 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 01:55 UTC · `lander-fallback` → pulling-main (all) · orchestrator
-- 2026-11-29 01:55 UTC · `lander-fallback` branch lander/lander-fallback, PR 963, note (all) · orchestrator
-- 2026-11-29 01:56 UTC · `fix-tick-ingest-exit-spool` note (all) · watchdog
-- 2026-11-29 01:58 UTC · `fix-red-main-ci` → sending (all) · orchestrator
-- 2026-11-29 01:59 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 01:59 UTC · `lander-fallback` → assigning-models (all) · orchestrator
-- 2026-11-29 01:59 UTC · `fix-red-main-ci` → building (all) · orchestrator
-- 2026-11-29 02:00 UTC · `lander-fallback` → ready, note (all) · orchestrator
-- 2026-11-29 02:00 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:01 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:01 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:02 UTC · `lander-fallback` → sending (all) · orchestrator
-- 2026-11-29 02:02 UTC · `watchdog-keep-landed` → pulling-main (old) · orchestrator
-- 2026-11-29 02:01 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:02 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 02:03 UTC · `watchdog-keep-landed` branch lander/watchdog-keep-landed, PR 964, note (old) · orchestrator
-- 2026-11-29 02:04 UTC · `watchdog-keep-landed` note (old) · watchdog
-- 2026-11-29 02:05 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:05 UTC · `fix-tick-ingest-exit-spool` note (all) · watchdog
-- 2026-11-29 02:05 UTC · `watchdog-keep-landed` → assigning-models (old) · orchestrator
-- 2026-11-29 02:06 UTC · `watchdog-keep-landed` → ready, note (old) · orchestrator
-- 2026-11-29 02:06 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:06 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:07 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:07 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:07 UTC · `watchdog-keep-landed` note (old) · watchdog
-- 2026-11-29 02:09 UTC · `watchdog-keep-landed` → sending (old) · orchestrator
-- 2026-11-29 02:10 UTC · `fix-tick-ingest-exit-spool` note (all) · watchdog
-- 2026-11-29 02:11 UTC · `watchdog-keep-landed` note (old) · watchdog
-- 2026-11-29 02:12 UTC · `fix-tick-ingest-exit-spool` note (all) · watchdog
-- 2026-11-29 02:13 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:13 UTC · `fix-tick-ingest-exit-spool` note (all) · watchdog
-- 2026-11-29 02:15 UTC · `fix-tick-ingest-exit-spool` → failed, note (all) · watchdog
-- 2026-11-29 02:15 UTC · `watchdog-keep-landed` note (old) · watchdog
-- 2026-11-29 02:15 UTC · `lander-fallback` → building (all) · orchestrator
-- 2026-11-29 02:15 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:16 UTC · `fix-tick-ingest-exit-spool` → sending, note (all) · watchdog
-- 2026-11-29 02:16 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:16 UTC · `watchdog-keep-landed` → building (old) · orchestrator
-- 2026-11-29 02:18 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:18 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:18 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:21 UTC · `lander-fallback` s1 done (all) · headless
-- 2026-11-29 02:21 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:22 UTC · `watchdog-keep-landed` note (old) · watchdog
-- 2026-11-29 02:22 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:23 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:24 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:24 UTC · `watchdog-keep-landed` note (old) · watchdog
-- 2026-11-29 02:25 UTC · `fix-tick-ingest-exit-spool` → building (all) · claude
-- 2026-11-29 02:26 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:26 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:27 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:27 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:27 UTC · `plugin-removal-part-1-safe-plugins-no` added (6 steps) (all) · claude
-- 2026-11-29 02:30 UTC · `watchdog-keep-landed` s1 done (old) · headless
-- 2026-11-29 02:30 UTC · `fix-tick-ingest-exit-spool` note (all) · watchdog
-- 2026-11-29 02:31 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:31 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 02:32 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 02:33 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:34 UTC · `fix-red-main-ci` s2 undone, note (all) · watchdog
-- 2026-11-29 02:35 UTC · `fix-red-main-ci` note (all) · watchdog
-- 2026-11-29 02:36 UTC · `fix-tick-ingest-exit-spool` note (all) · watchdog
-- 2026-11-29 02:38 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:40 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · watchdog
-- 2026-11-29 02:41 UTC · `fix-red-main-ci` note (all) · watchdog
-- 2026-11-29 02:43 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · watchdog
-- 2026-11-29 02:43 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:44 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 02:45 UTC · `plugin-removal-part-1-safe-plugins-no` → failed, note (all) · watchdog
-- 2026-11-29 02:46 UTC · `watchdog-keep-landed` s3 done (old) · headless
-- 2026-11-29 02:46 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:46 UTC · `plugin-removal-part-1-safe-plugins-no` → pending, note (all) · watchdog
-- 2026-11-29 02:46 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 02:47 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 02:48 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:49 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 02:49 UTC · `fix-tick-ingest-exit-spool` note (all) · orchestrator
-- 2026-11-29 02:52 UTC · `fix-red-main-ci` note (all) · overrun-check
-- 2026-11-29 02:53 UTC · `plugin-removal-part-1-safe-plugins-no` → splitting (all) · orchestrator
-- 2026-11-29 02:54 UTC · `plugin-removal-part-1-safe-plugins-no` → split (all) · orchestrator
-- 2026-11-29 02:59 UTC · `fix-tick-ingest-exit-spool` note (all) · orchestrator
-- 2026-11-29 02:59 UTC · `fix-tick-ingest-exit-spool` note (all) · orchestrator
-- 2026-11-29 03:03 UTC · `fix-tick-ingest-exit-spool` → build-complete (all) · headless
-- 2026-11-29 03:02 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:04 UTC · `fix-tick-ingest-exit-spool` note (all) · orchestrator
-- 2026-11-29 03:05 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 03:05 UTC · `fix-tick-ingest-exit-spool` → merging-pr, note (all) · lander
-- 2026-11-29 03:05 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 03:06 UTC · `fix-tick-ingest-exit-spool` → pr-pulling-main (all) · lander
-- 2026-11-29 03:07 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:07 UTC · `fix-tick-ingest-exit-spool` → running-ci (all) · lander
-- 2026-11-29 03:07 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:07 UTC · `watchdog-keep-landed` note (old) · watchdog
-- 2026-11-29 03:08 UTC · `watchdog-keep-landed` s2 done (old) · headless
-- 2026-11-29 03:08 UTC · `watchdog-keep-landed` → build-complete (old) · headless
-- 2026-11-29 03:09 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 03:09 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 03:14 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:18 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:18 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:19 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:20 UTC · `lander-fallback` s3 done (all) · headless
-- 2026-11-29 03:22 UTC · `fix-tick-ingest-exit-spool` → failed, note (all) · lander
-- 2026-11-29 03:22 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 03:23 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:23 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:26 UTC · `lander-fallback` s4 done (all) · headless
-- 2026-11-29 03:27 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:30 UTC · `fix-tick-ingest-exit-spool` → running-ci, note (all) · lander
-- 2026-11-29 03:32 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 03:35 UTC · `fix-tick-ingest-exit-spool` → landed, merged (all) · claude
-- 2026-11-29 03:37 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:38 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:38 UTC · `fix-tick-ingest-exit-spool` note (all) · lander
-- 2026-11-29 03:40 UTC · `lander-fallback` s5 undone (all) · orchestrator
-- 2026-11-29 03:42 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 03:43 UTC · `lander-fallback` s5 done (all) · headless
-- 2026-11-29 03:43 UTC · `lander-fallback` s5 undone (all) · orchestrator
-- 2026-11-29 03:43 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:44 UTC · `watchdog-keep-landed` → merging-pr, note (old) · lander
-- 2026-11-29 03:44 UTC · `watchdog-keep-landed` PR 966 (old) · lander
-- 2026-11-29 03:44 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 03:44 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 03:44 UTC · `watchdog-keep-landed` → pr-pulling-main (old) · lander
-- 2026-11-29 03:45 UTC · `watchdog-keep-landed` → running-ci (old) · lander
-- 2026-11-29 03:45 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:46 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:46 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:47 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:48 UTC · `lander-fallback` s5 done, note (all) · watchdog
-- 2026-11-29 03:48 UTC · `fix-red-main-ci` s1 undone, note (all) · watchdog
-- 2026-11-29 03:49 UTC · `fix-tick-ingest-exit-spool` note (all) · orchestrator
-- 2026-11-29 03:52 UTC · `fix-red-main-ci` s1 done (all) · headless
-- 2026-11-29 03:52 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 03:52 UTC · `fix-red-main-ci` → build-complete (all) · headless
-- 2026-11-29 03:53 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 03:54 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:54 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:55 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:56 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:56 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 03:57 UTC · `lander-fallback` s6 undone, note (all) · watchdog
-- 2026-11-29 03:58 UTC · `watchdog-keep-landed` → landed, PR 965, merged (old) · claude
-- 2026-11-29 03:59 UTC · `fix-red-main-ci` → merging-pr, note (all) · lander
-- 2026-11-29 03:59 UTC · `fix-red-main-ci` → failed, note (all) · lander
-- 2026-11-29 04:00 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:01 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:02 UTC · `fix-red-main-ci` → merging-pr, note (all) · lander
-- 2026-11-29 04:02 UTC · `fix-red-main-ci` → pr-pulling-main (all) · lander
-- 2026-11-29 04:03 UTC · `fix-red-main-ci` → running-ci (all) · lander
-- 2026-11-29 04:03 UTC · `watchdog-keep-landed` note (old) · orchestrator
-- 2026-11-29 04:03 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:03 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:04 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:04 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:07 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:08 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:08 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:09 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:09 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:11 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 04:14 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:14 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:15 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 04:15 UTC · `lander-fallback` s7 done (all) · headless
-- 2026-11-29 04:16 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 04:17 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 04:18 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 04:19 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 04:23 UTC · `fix-red-main-ci` note (all) · watchdog
-- 2026-11-29 04:25 UTC · `fix-red-main-ci` → failed, note (all) · lander
-- 2026-11-29 04:26 UTC · `fix-red-main-ci` note (all) · lander
-- 2026-11-29 04:34 UTC · `fix-main-ci-red-plugin-lifecycle-stale` added (1 steps) (all) · claude
-- 2026-11-29 04:35 UTC · `fix-red-main-ci` → landed, PR 967, merged, note (all) · watchdog
-- 2026-11-29 04:35 UTC · `fix-red-main-ci` merged (all) · claude
-- 2026-11-29 04:38 UTC · `fix-red-main-ci` note (all) · orchestrator
-- 2026-11-29 04:47 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 04:51 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 04:52 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → failed, note (all) · watchdog
-- 2026-11-29 04:52 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → split (all) · orchestrator
-- 2026-11-29 04:55 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → pulling-main (all) · orchestrator
-- 2026-11-29 04:55 UTC · `fix-main-ci-red-plugin-lifecycle-stale` branch lander/fix-main-ci-red-plugin-lifecycle-stale, PR 968, note (all) · orchestrator
-- 2026-11-29 04:56 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → assigning-models (all) · orchestrator
-- 2026-11-29 04:56 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → ready, note (all) · orchestrator
-- 2026-11-29 04:56 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · orchestrator
-- 2026-11-29 05:03 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 05:05 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 05:06 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → failed, note (all) · watchdog
-- 2026-11-29 05:07 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → ready, note (all) · watchdog
-- 2026-11-29 05:07 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 05:07 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → sending (all) · orchestrator
-- 2026-11-29 05:08 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · orchestrator
-- 2026-11-29 05:08 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → building (all) · orchestrator
-- 2026-11-29 05:11 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 05:12 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 05:13 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · orchestrator
-- 2026-11-29 05:13 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · orchestrator
-- 2026-11-29 05:13 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · orchestrator
-- 2026-11-29 05:14 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · orchestrator
-- 2026-11-29 05:14 UTC · `lander-fallback` s2 undone, note (all) · watchdog
-- 2026-11-29 05:15 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 05:18 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 05:20 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 05:20 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 05:21 UTC · `lander-fallback` s2 done (all) · headless
-- 2026-11-29 05:21 UTC · `lander-fallback` → build-complete (all) · headless
-- 2026-11-29 05:21 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 05:22 UTC · `lander-fallback` note (all) · watchdog
-- 2026-11-29 05:22 UTC · `lander-fallback` → merging-pr, note (all) · lander
-- 2026-11-29 05:23 UTC · `lander-fallback` → pr-pulling-main (all) · lander
-- 2026-11-29 05:23 UTC · `lander-fallback` → running-ci (all) · lander
-- 2026-11-29 05:43 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · orchestrator
-- 2026-11-29 05:43 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · orchestrator
-- 2026-11-29 05:44 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → build-complete (all) · headless
-- 2026-11-29 05:44 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · orchestrator
-- 2026-11-29 05:55 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 05:56 UTC · `lander-fallback` → failed, note (all) · lander
-- 2026-11-29 05:57 UTC · `lander-fallback` → running-ci, note (all) · lander
-- 2026-11-29 05:59 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:03 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:07 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:11 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:14 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:15 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:16 UTC · `lander-fallback` → failed, note (all) · lander
-- 2026-11-29 06:18 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:21 UTC · `lander-fallback` note (all) · lander
-- 2026-11-29 06:22 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:26 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:29 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:33 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:37 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:39 UTC · `lander-fallback` note (all) · lander
-- 2026-11-29 06:40 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · watchdog
-- 2026-11-29 06:41 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → merging-pr, note (all) · lander
-- 2026-11-29 06:42 UTC · `fix-main-ci-red-plugin-lifecycle-stale` PR 972 (all) · lander
-- 2026-11-29 06:42 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → pr-pulling-main (all) · lander
-- 2026-11-29 06:42 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → running-ci (all) · lander
-- 2026-11-29 06:53 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → merging-main (all) · lander
-- 2026-11-29 06:53 UTC · `fix-main-ci-red-plugin-lifecycle-stale` → landed, merged, note (all) · lander
-- 2026-11-29 06:54 UTC · `fix-main-ci-red-plugin-lifecycle-stale` note (all) · orchestrator
-- 2026-11-29 07:05 UTC · `lander-fallback` note (all) · claude
-- 2026-11-29 07:05 UTC · `fix-lander-fallback-ci-plugin-lifecycle` added (1 steps) (all) · claude
-- 2026-11-29 07:17 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · watchdog
-- 2026-11-29 07:32 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · watchdog
-- 2026-11-29 07:34 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → failed, note (all) · watchdog
-- 2026-11-29 07:35 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → pending, note (all) · watchdog
-- 2026-11-29 07:35 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → splitting (all) · orchestrator
-- 2026-11-29 07:36 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → split (all) · orchestrator
-- 2026-11-29 07:37 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → pulling-main (all) · orchestrator
-- 2026-11-29 07:38 UTC · `fix-lander-fallback-ci-plugin-lifecycle` branch lander/fix-lander-fallback-ci-plugin-lifecycle, PR 973, note (all) · orchestrator
-- 2026-11-29 07:39 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → assigning-models (all) · orchestrator
-- 2026-11-29 07:39 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → ready, note (all) · orchestrator
-- 2026-11-29 07:40 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 07:40 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 07:41 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → sending (all) · orchestrator
-- 2026-11-29 07:43 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 07:43 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → building (all) · orchestrator
-- 2026-11-29 07:48 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 07:48 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 07:49 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → build-complete (all) · headless
-- 2026-11-29 07:49 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 07:55 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → merging-pr, note (all) · lander
-- 2026-11-29 07:55 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → pr-pulling-main (all) · lander
-- 2026-11-29 07:55 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → running-ci (all) · lander
-- 2026-11-29 08:28 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → merging-main (all) · lander
-- 2026-11-29 08:28 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → landed, merged, note (all) · lander
-- 2026-11-29 08:28 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 08:31 UTC · `lander-fallback` → landed, PR 971, merged (all) · claude
-- 2026-11-29 08:31 UTC · `window-resize-fix` note (all) · watchdog
-- 2026-11-29 08:31 UTC · `auto-land` note (all) · watchdog
-- 2026-11-29 08:32 UTC · `menu-scroll` → landed, note (all) · watchdog
-- 2026-11-29 08:32 UTC · `ui-review-shots` note (all) · watchdog
-- 2026-11-29 08:32 UTC · `all-settings-interfaces-open-floating` note, removed (all) · builds-live
-- 2026-11-29 08:32 UTC · `emergency-finish-7mb-status-file` PR 943 (all) · builds-live
-- 2026-11-29 08:32 UTC · `start-build-hand-dispatcher-off-right` branch claude/start-build-hand-dispatcher-off-right--s1 (all) · builds-live
-- 2026-11-29 08:32 UTC · `plugin-removal-part-1-safe-plugins-no` branch lander/plugin-removal-part-1-safe-plugins-no, PR #969, note (all) · builds-live
-- 2026-11-29 08:32 UTC · `menu-scroll` → complete, note (all) · verify
-- 2026-11-29 08:32 UTC · `lander-fallback` note (all) · orchestrator
-- 2026-11-29 08:41 UTC · `crew-live` note (all) · watchdog
-- 2026-11-29 08:41 UTC · `follow-amber` note (all) · watchdog
-- 2026-11-29 08:41 UTC · `terminal-vps-host` note (all) · watchdog
-- 2026-11-29 08:41 UTC · `ui-review-predicted` note (all) · watchdog
-- 2026-11-29 08:42 UTC · `toolbar-tap-confirm` note (all) · watchdog
-- 2026-11-29 08:43 UTC · `banner-fix-fallback-done` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `context-menu-console-settings` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `notes-tasks-r2-land` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `orch-build-id-40-chars` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `overlay-pages` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `overlay-float` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `amberx-cloning-plugin-hzcj78` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `axhub-web-on-hub` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `project-thread-t9zktq` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `project-thread-32ym2e` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:44 UTC · `project-thread-1d9f6k` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:45 UTC · `project-thread-j1ri9d` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:45 UTC · `axhub-web-wall-msg` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:45 UTC · `project-thread-tbz3ro` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:45 UTC · `project-thread-farg39` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:45 UTC · `project-thread-55oakl` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:45 UTC · `project-thread-u0oyjm` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:45 UTC · `project-thread-jg1stb` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:47 UTC · `project-thread-7hzl6f` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:47 UTC · `project-thread-b088wy` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:47 UTC · `project-thread-1nc43b` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:47 UTC · `project-thread-1f6dcd` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:47 UTC · `project-thread-g27t3y` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:47 UTC · `project-thread-9jsom2` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-jx0w7u` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-2ijgui-restore` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-2ijgui-aikeys` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-2ijgui-patches` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-2ijgui-resume` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-aaet0t` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-1xk0js` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-2ijgui` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-tpor29` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:48 UTC · `project-thread-a21f46` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:49 UTC · `project-thread-jflo9d` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:49 UTC · `project-thread-76ubmk` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:49 UTC · `project-thread-5gc822` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:49 UTC · `project-thread-u82s3d` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:49 UTC · `project-thread-85vrhz` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:51 UTC · `agent-pick` note (all) · watchdog
-- 2026-11-29 08:51 UTC · `claude-settings` note (all) · watchdog
-- 2026-11-29 08:51 UTC · `home-cards-live` note (all) · watchdog
-- 2026-11-29 08:51 UTC · `console-wake` → landed, note (all) · watchdog
-- 2026-11-29 08:52 UTC · `console-wake` → complete, note (all) · verify
-- 2026-11-29 08:57 UTC · `amberx-voice-fix` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:57 UTC · `axhub-web-app-live-at-axhub-amberxai-com-banner` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:57 UTC · `walkthrough-view-fallback` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:57 UTC · `claude-accounts-switch` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:57 UTC · `one-look-opus` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:57 UTC · `console-rename-gizmox-ai-studio` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:57 UTC · `hub-look-all-assets` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:57 UTC · `leftovers` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `shot-groups` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `shots-tab` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `angel-screens-compact` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `angel-app-compact` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `build-breaker` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `design-packs` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `feature-matrix-compact` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `plugin-theme-override` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `move-status-out-of-claude-md` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:58 UTC · `merge-approvals` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `install-tmux-ntfy-tailscale` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `design-package-thread` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `banner-apply-all-keys-recheck` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `amberx-router-name` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `approval-reasons` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `axhub-oauth-thread` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `project-thread-139zmj` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `project-thread-kxgzso` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `project-thread-usdp87` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 08:59 UTC · `project-thread-74063i` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:00 UTC · `project-thread-jjbcw6` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:00 UTC · `project-thread-qwqfp4` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:00 UTC · `project-thread-i70ntv` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:00 UTC · `project-thread-24jq9j` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:00 UTC · `project-thread-c4xw4s` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:00 UTC · `project-thread-lmyb8k` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:00 UTC · `project-thread-l3b0qo` → archived, note (all) · pipeline-autofixer
-- 2026-11-29 09:01 UTC · `terminal-sessions-nav` note (all) · watchdog
 - 2026-11-29 09:09 UTC · `emergency-finish-ripping-out-7-mb-status` added (3 steps) (all) · claude
 - 2026-11-29 09:11 UTC · `auto-land` → landed, note (all) · watchdog
 - 2026-11-29 09:11 UTC · `ui-review-shots` → landed, note (all) · watchdog
@@ -1246,6 +864,388 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 09:31 UTC · `urgent-main-ci-green` note (all) · watchdog
 - 2026-11-29 09:31 UTC · `ui-review-predicted` → landed, note (all) · watchdog
 - 2026-11-29 09:32 UTC · `agent-pick` → landed, note (all) · watchdog
+- 2026-11-29 09:32 UTC · `emergency-finish-ripping-out-7-mb-status` → pulling-main (all) · orchestrator
+- 2026-11-29 09:32 UTC · `emergency-finish-ripping-out-7-mb-status` branch lander/emergency-finish-ripping-out-7-mb-status, PR 980, note (all) · orchestrator
+- 2026-11-29 09:34 UTC · `emergency-finish-ripping-out-7-mb-status` → assigning-models (all) · orchestrator
+- 2026-11-29 09:35 UTC · `emergency-finish-ripping-out-7-mb-status` → ready, note (all) · orchestrator
+- 2026-11-29 09:35 UTC · `emergency-finish-ripping-out-7-mb-status` → sending (all) · orchestrator
+- 2026-11-29 09:37 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:37 UTC · `emergency-finish-ripping-out-7-mb-status` → building (all) · orchestrator
+- 2026-11-29 09:37 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:38 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:38 UTC · `agent-pick` → complete, note (all) · verify
+- 2026-11-29 09:39 UTC · `ui-review-predicted` → complete, note (all) · verify
+- 2026-11-29 09:41 UTC · `whats-new-open-fix` note (all) · watchdog
+- 2026-11-29 09:41 UTC · `terminal-drag-chain-tree` note (all) · watchdog
+- 2026-11-29 09:42 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 09:45 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 09:46 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:47 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:47 UTC · `emergency-finish-ripping-out-7-mb-status` s1 done (all) · foreign-write
+- 2026-11-29 09:47 UTC · `emergency-finish-ripping-out-7-mb-status` s1 undone, note (all) · watchdog
+- 2026-11-29 09:48 UTC · `emergency-finish-ripping-out-7-mb-status` s1 undone, note (all) · watchdog
+- 2026-11-29 09:51 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 09:52 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:56 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:56 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 09:59 UTC · `emergency-finish-ripping-out-7-mb-status` s1 undone (all) · orchestrator
+- 2026-11-29 10:00 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:04 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:04 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:05 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:05 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:05 UTC · `fix-fixer-watch-ci-plugin-lifecycle` added (1 steps) (all) · claude
+- 2026-11-29 10:12 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:16 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:16 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 10:21 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:21 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 10:22 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → failed, note (all) · watchdog
+- 2026-11-29 10:23 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → pending, note (all) · watchdog
+- 2026-11-29 10:23 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → failed (all) · orchestrator
+- 2026-11-29 10:23 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → split (all) · orchestrator
+- 2026-11-29 10:24 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:26 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · overrun-check
+- 2026-11-29 10:28 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:32 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:33 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:33 UTC · `emergency-finish-ripping-out-7-mb-status` s2 undone (all) · claude
+- 2026-11-29 10:35 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → pulling-main (all) · orchestrator
+- 2026-11-29 10:36 UTC · `fix-fixer-watch-ci-plugin-lifecycle` branch lander/fix-fixer-watch-ci-plugin-lifecycle, PR 982, note (all) · orchestrator
+- 2026-11-29 10:36 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 10:37 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:37 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:37 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → assigning-models (all) · orchestrator
+- 2026-11-29 10:37 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → ready, note (all) · orchestrator
+- 2026-11-29 10:38 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 10:38 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → sending (all) · orchestrator
+- 2026-11-29 10:40 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:40 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:41 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → building (all) · orchestrator
+- 2026-11-29 10:41 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 10:43 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:43 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:43 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 10:46 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:46 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:46 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 10:46 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:47 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:47 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 10:47 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:47 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 10:48 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · orchestrator
+- 2026-11-29 10:49 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 10:49 UTC · `fix-fixer-watch-ci-plugin-lifecycle` s1 undone (all) · orchestrator
+- 2026-11-29 10:50 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 10:50 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:50 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:50 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 10:50 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 10:50 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 10:51 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:52 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 10:52 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:53 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:54 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:54 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:54 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 10:54 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 10:54 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 10:55 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 10:56 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:56 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 10:56 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 10:58 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 10:58 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 10:58 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 10:58 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 10:58 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 10:59 UTC · `fix-fixer-watch-ci-plugin-lifecycle` s1 undone, note (all) · watchdog
+- 2026-11-29 11:00 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:01 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 11:02 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:02 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:02 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:02 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:02 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:03 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:04 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:04 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:06 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:06 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:06 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:06 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:06 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:08 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 11:08 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:09 UTC · `fix-fixer-watch-ci-plugin-lifecycle` s1 done (all) · headless
+- 2026-11-29 11:09 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → build-complete (all) · headless
+- 2026-11-29 11:10 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
+- 2026-11-29 11:10 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:10 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:10 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:10 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:10 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:12 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:13 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:14 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:14 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:14 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:14 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:14 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:14 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:16 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:16 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:17 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:17 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:17 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:17 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:17 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:19 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:19 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:20 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:20 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 11:20 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:20 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:20 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:20 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:23 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → merging-pr, note (all) · lander
+- 2026-11-29 11:23 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · orchestrator
+- 2026-11-29 11:23 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:23 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:23 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → pr-pulling-main (all) · lander
+- 2026-11-29 11:24 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → running-ci (all) · lander
+- 2026-11-29 11:24 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:24 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:24 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:24 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:24 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:24 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:24 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:25 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:25 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:26 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:26 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:27 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:27 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:27 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:27 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:27 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:30 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:30 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:30 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:30 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:30 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:30 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:34 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:34 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:34 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:34 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:34 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:34 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:35 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:37 UTC · `emergency-finish-ripping-out-7-mb-status` s3 undone, note (all) · watchdog
+- 2026-11-29 11:38 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 11:38 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:38 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:38 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:38 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:38 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:38 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:39 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:39 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:42 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:42 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:42 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:42 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:42 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:42 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:42 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:42 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:43 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:45 UTC · `emergency-finish-ripping-out-7-mb-status` s3 undone (all) · orchestrator
+- 2026-11-29 11:45 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:45 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:45 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:45 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:45 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:45 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:47 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:48 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:48 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:48 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:48 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:48 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:48 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:49 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:49 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:50 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:52 UTC · `emergency-finish-ripping-out-7-mb-status` s3 undone, note (all) · watchdog
+- 2026-11-29 11:52 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:52 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:52 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:52 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:52 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:52 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:53 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 11:54 UTC · `emergency-finish-ripping-out-7-mb-status` s3 done (all) · headless
+- 2026-11-29 11:54 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:54 UTC · `emergency-finish-ripping-out-7-mb-status` → build-complete (all) · headless
+- 2026-11-29 11:54 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 11:55 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 11:55 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:55 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:55 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:55 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:55 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:55 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:57 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 11:58 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 11:59 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 11:59 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 11:59 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 11:59 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 11:59 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 11:59 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 11:59 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:00 UTC · `emergency-finish-ripping-out-7-mb-status` → merging-pr, note (all) · lander
+- 2026-11-29 12:00 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 12:00 UTC · `emergency-finish-ripping-out-7-mb-status` → pr-pulling-main (all) · lander
+- 2026-11-29 12:01 UTC · `emergency-finish-ripping-out-7-mb-status` → running-ci (all) · lander
+- 2026-11-29 12:01 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:02 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:02 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:02 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:02 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:02 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:02 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:05 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:05 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:05 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:05 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:05 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:05 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:09 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:09 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:09 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:09 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:09 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:09 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:12 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:12 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:12 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:12 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:12 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:12 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:16 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:16 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:16 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:16 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:16 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:16 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:20 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:20 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:20 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:20 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:20 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:20 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:23 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:23 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:23 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:23 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:23 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:23 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:25 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:26 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:26 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:26 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:26 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:26 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:26 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:28 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:30 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:30 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:30 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:30 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:30 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:30 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:31 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:31 UTC · `emergency-finish-ripping-out-7-mb-status` → failed, note (all) · lander
+- 2026-11-29 12:33 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:33 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:33 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:33 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:33 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:33 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:35 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:37 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:37 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:37 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:37 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:37 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:37 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:37 UTC · `emergency-finish-ripping-out-7-mb-status` → running-ci, note (all) · lander
+- 2026-11-29 12:39 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:40 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:40 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:40 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:40 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:40 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:40 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:42 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` added (1 steps) (all) · claude
+- 2026-11-29 12:43 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:43 UTC · `step-rule-run-plugin-lifecycle-check` added (1 steps) (all) · claude
+- 2026-11-29 12:44 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:44 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:44 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:44 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:44 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:44 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:47 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:48 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:48 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:48 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:48 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:48 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:48 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:50 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:52 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:52 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:52 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:52 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:52 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:52 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:54 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · watchdog
+- 2026-11-29 12:57 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:57 UTC · `step-rule-run-plugin-lifecycle-check` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · watchdog
+- 2026-11-29 12:59 UTC · `step-rule-run-plugin-lifecycle-check` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `step-rule-run-plugin-lifecycle-check` → failed, note (all) · watchdog
+- 2026-11-29 13:01 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
+- 2026-11-29 13:01 UTC · `emergency-finish-ripping-out-7-mb-status` → failed, note (all) · lander
+- 2026-11-29 13:02 UTC · `step-rule-run-plugin-lifecycle-check` → pending, note (all) · watchdog
+- 2026-11-29 13:02 UTC · `step-rule-run-plugin-lifecycle-check` → splitting (all) · orchestrator
+- 2026-11-29 13:03 UTC · `step-rule-run-plugin-lifecycle-check` → split (all) · orchestrator
+- 2026-11-29 13:05 UTC · `autofix-fix-cycle-gh-retry` → merging-pr, note (all) · lander
+- 2026-11-29 13:05 UTC · `autofix-fix-cycle-gh-retry` PR 981 (all) · lander
+- 2026-11-29 13:05 UTC · `autofix-fix-cycle-gh-retry` → pr-pulling-main (all) · lander
+- 2026-11-29 13:06 UTC · `autofix-fix-cycle-gh-retry` → running-ci (all) · lander
+- 2026-11-29 13:07 UTC · `autofix-fix-cycle-gh-retry` → merging-main (all) · lander
+- 2026-11-29 13:08 UTC · `autofix-fix-cycle-gh-retry` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
