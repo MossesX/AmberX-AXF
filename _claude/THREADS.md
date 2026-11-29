@@ -847,8 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `orchestrator-custom-groups-custom-tabs` added (10 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `skin-axhub-override-switch-greyed-out` added (8 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `per-instance-settings-picker-merge-main` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `quick-settings-pinned-collapsible-pane` added (9 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `skins-plugin-merge-main-and-land` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1245,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 19:48 UTC · `x.lib.charts` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:48 UTC · `x.console.repo` added (5 steps) (all) · auto-migrate
 - 2026-11-29 19:48 UTC · `x.lib.hub` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:55 UTC · `fix-untrack-store-json-ci-check-builds` → complete, note (all) · foreign-write
+- 2026-11-29 19:55 UTC · `fix-store-json-off-main-ci-check-data` note (all) · foreign-write
 
 ## Token passes (log)
 

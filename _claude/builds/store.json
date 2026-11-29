@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10599,
- "updatedAt": "2026-11-29T19:49:15.171Z",
+ "rev": 10600,
+ "updatedAt": "2026-11-29T19:55:51.112Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -441803,15 +441803,15 @@
    "title": "Fix: untrack store.json CI (check-builds-store journal test)",
    "category": "",
    "detail": "PR 988 (branch untrack-store-json: git rm --cached _claude/builds/store.json + .gitignore entry, after the builds store was cut over to the axf-data tables on Nov 29 10:34 AM ET) fails CI twice on framework/spec/check-builds-store.mjs test 'a journal write lands in the home, history reads it back, verify catches a changed sealed part': StoreLocked (builds store is locked: /tmp/axf-journal-data-*/_claude/builds/store.json.lock), exit 1 vs 0. It passes on the VPS checkout. First `git merge origin/untrack-store-json` into the step branch. Find why the test's temp setup depends on store.json being tracked (e.g. it clones/copies the repo or git-inits with the tracked file, or the new .gitignore line changes what it copies) and fix the test setup or the code so it works with store.json untracked, without weakening what the test checks. Run framework/spec/check-builds-store.mjs and the rest of the Build engine sweep locally in a fresh clone (to match CI); commit and push. Landing this lands PR 988's change too.",
-   "status": "pending",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "fix-untrack-store-json-ci-check-builds",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T16:32:43.301Z",
-   "updatedAt": "2026-11-29T17:43:01.769Z",
-   "builtAt": "",
+   "updatedAt": "2026-11-29T19:50:54.434Z",
+   "builtAt": "2026-11-29T19:50:54.434Z",
    "notes": [
     {
      "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
@@ -441876,6 +441876,10 @@
     {
      "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
      "at": "2026-11-29T17:43:01.769Z"
+    },
+    {
+     "text": "Moved to the Archive from building (cli).",
+     "at": "2026-11-29T19:50:54.434Z"
     }
    ],
    "approvals": [],
@@ -441924,17 +441928,17 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 1,
+   "rev": 2,
    "deleted": false,
    "deletedAt": "",
    "pending": {
     "model": "Fable",
-    "status": "pending",
+    "status": "complete",
     "estimate": "",
     "source": "console",
     "planId": "",
     "createdAt": "2026-11-29T16:32:43.301Z",
-    "builtAt": "",
+    "builtAt": "2026-11-29T19:50:54.434Z",
     "prefixSteps": true,
     "stepAt": {
      "st-1v9fht6": "2026-11-29T16:32:43.301Z"
@@ -442211,7 +442215,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T18:46:13.527Z",
-   "updatedAt": "2026-11-29T19:06:13.101Z",
+   "updatedAt": "2026-11-29T19:52:03.892Z",
    "builtAt": "",
    "notes": [
     {
@@ -442241,6 +442245,10 @@
     {
      "text": "Claude account: hulu0241 (axf-fix-store-json-off-main-ci-check-data--s1--sully, shared account login)",
      "at": "2026-11-29T19:06:07.487Z"
+    },
+    {
+     "text": "overrun s1: sized 25 min, running 46 min with its session log still active (flagged only: not failed, not stopped)",
+     "at": "2026-11-29T19:52:03.892Z"
     }
    ],
    "approvals": [],
@@ -442289,7 +442297,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 1,
+   "rev": 2,
    "deleted": false,
    "deletedAt": "",
    "pending": {
