@@ -20,7 +20,7 @@ export function TreeToolbar({ counts, collapsedCount, runningId }: { counts: Tot
   });
   return (
     <div className="axp-fixer-watch__treebar">
-      <PageToolbar view={VIEW_ID} label="Plan tree" fallback={(
+      <PageToolbar view="fixer-watch" label="Plan tree" fallback={(
         <div className="axp-fixer-watch__bar" role="toolbar" aria-label="Plan tree">
           <Button size="sm" tone="neutral" icon="maximize" disabled={!rows || !collapsedCount} id="expand-all" onClick={() => tree.expandAll()}>Expand all</Button>
           <Button size="sm" tone="neutral" icon="minimize" disabled={!rows} id="collapse-all" onClick={() => tree.collapseAll()}>Collapse all</Button>

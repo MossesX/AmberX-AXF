@@ -50,12 +50,14 @@
         "route": "GET /runs",
         "id": "runs",
         "title": "List fixer runs",
+        "description": "Every run of the autonomous fixer, newest first: state, outcome, title, when it ran, cost in dollars and tokens, and how many plans and actions passed, failed, are running or were skipped. Also names the run the watch page is showing.",
         "readOnly": true
       },
       {
         "route": "GET /run/{run_id}/state",
         "id": "state",
         "title": "Fixer run state",
+        "description": "One fixer run folded into a single fixer-run@1 document: the header, the plan tree (plans, decisions and actions with their badges, times, details and cost), the total cost, the timer, the newest health sample and the kill switch state.",
         "readOnly": true,
         "input": {
           "type": "object",
@@ -74,6 +76,7 @@
         "route": "GET /run/{run_id}/events",
         "id": "events",
         "title": "Fixer run events",
+        "description": "A fixer run's events after a given sequence number, oldest first, optionally only some kinds (for example output, or say and plan). Returns the cursor for the next page and whether there is one.",
         "readOnly": true,
         "input": {
           "type": "object",
@@ -106,12 +109,14 @@
         "route": "GET /health",
         "id": "health",
         "title": "Fixer host health",
+        "description": "The host the fixer runs on, sampled now: CPU load, 1-minute load and core count, memory used and total, disk free and total, and how often a sample goes into the live stream.",
         "readOnly": true
       },
       {
         "route": "POST /health/interval",
         "id": "health-interval",
         "title": "Set the health sample interval",
+        "description": "Set how often a health sample goes into the live stream, from 1 to 5 seconds. Kept until the console restarts.",
         "input": {
           "type": "object",
           "properties": {
@@ -130,6 +135,7 @@
         "route": "POST /kill",
         "id": "kill",
         "title": "Kill the fixer",
+        "description": "The kill switch: stop the autonomous fixer now. Needs confirm: true and a reason; only the live run can be stopped. The kill is recorded on the run and raises an alert.",
         "destructive": true,
         "confirm": true,
         "input": {
@@ -158,18 +164,21 @@
         "route": "GET /source",
         "id": "source",
         "title": "Which fixer is watched",
+        "description": "Which fixer the page watches: the run id, the paths of its output log and plan log and whether each exists, its time and cost caps, and whether a way to stop it is set up. No secrets.",
         "readOnly": true
       },
       {
         "action": "fixer-watch.open",
         "id": "open",
         "title": "Open Fixer Watch",
+        "description": "Open the Fixer Watch page (Builds → Fixer Watch).",
         "navigate": true
       },
       {
         "action": "fixer-watch.tab",
         "id": "tab",
         "title": "Show a Fixer Watch tab",
+        "description": "Open Fixer Watch on one of its three tabs: terminal (raw output), plain (Plain English) or tree (the plan tree).",
         "input": {
           "type": "object",
           "properties": {
@@ -196,6 +205,7 @@
         "action": "fixer-watch.expand",
         "id": "expand",
         "title": "Expand a branch of the plan tree",
+        "description": "Open one branch of the plan tree, so the rows directly under that row show.",
         "input": {
           "type": "object",
           "properties": {
@@ -216,6 +226,7 @@
         "action": "fixer-watch.collapse",
         "id": "collapse",
         "title": "Collapse a branch of the plan tree",
+        "description": "Close one branch of the plan tree, hiding every row under that row.",
         "input": {
           "type": "object",
           "properties": {
@@ -236,6 +247,7 @@
         "action": "fixer-watch.expand-below",
         "id": "expand-below",
         "title": "Expand a branch and everything under it",
+        "description": "Open a row of the plan tree and every branch nested under it, all the way down.",
         "input": {
           "type": "object",
           "properties": {
@@ -255,17 +267,20 @@
       {
         "action": "fixer-watch.expand-all",
         "id": "expand-all",
-        "title": "Expand all of the plan tree"
+        "title": "Expand all of the plan tree",
+        "description": "Open every branch of the plan tree, so every plan, decision and action shows."
       },
       {
         "action": "fixer-watch.collapse-all",
         "id": "collapse-all",
-        "title": "Collapse all of the plan tree"
+        "title": "Collapse all of the plan tree",
+        "description": "Close every branch of the plan tree, leaving only the plans showing."
       },
       {
         "action": "fixer-watch.select",
         "id": "select",
         "title": "Select a row of the plan tree",
+        "description": "Select a row of the plan tree: it is highlighted and scrolled into view, with the branches above it opened.",
         "input": {
           "type": "object",
           "properties": {
@@ -286,6 +301,7 @@
         "action": "fixer-watch.details",
         "id": "details",
         "title": "Show or hide a row's details",
+        "description": "Show or hide a plan tree row's details: its commands, output, errors, times and cost.",
         "input": {
           "type": "object",
           "properties": {
@@ -306,6 +322,7 @@
         "action": "fixer-watch.show-in-terminal",
         "id": "show-in-terminal",
         "title": "Show a row in the terminal",
+        "description": "Switch to the Terminal tab and scroll to the output a plan tree row produced.",
         "input": {
           "type": "object",
           "properties": {
@@ -326,6 +343,7 @@
         "action": "fixer-watch.copy",
         "id": "copy",
         "title": "Copy a row's title, commands, output or id",
+        "description": "Copy one part of a plan tree row to the clipboard: its title, its commands, its output or its id.",
         "input": {
           "type": "object",
           "properties": {
