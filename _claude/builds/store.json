@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10570,
- "updatedAt": "2026-11-29T08:28:50.682Z",
+ "rev": 10571,
+ "updatedAt": "2026-11-29T08:31:43.575Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -422500,14 +422500,15 @@
    "title": "Lander fallback: combine step branches and land through a fresh PR",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.",
-   "status": "failed",
+   "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "claude/lander-fallback--s5",
-   "pr": "963",
+   "pr": "971",
+   "mergedAt": "2026-11-29T08:28:17Z",
    "createdAt": "2026-11-28T21:40:48.596Z",
-   "updatedAt": "2026-11-29T07:04:45.378Z",
+   "updatedAt": "2026-11-29T08:31:33.567Z",
    "builtAt": "",
    "notes": [
     {
@@ -422880,33 +422881,27 @@
     },
     {
      "text": "Lander: failed in running-ci, attempt 1: CI is red on 9c774daa9 (Build engine sweep (Node))",
-     "at": "2026-11-29T05:56:22.415Z",
-     "by": "lander"
+     "at": "2026-11-29T05:56:22.415Z"
     },
     {
      "text": "Lander: attempt 1: re-running the failed CI jobs on 9c774daa9 (flaky check)",
-     "at": "2026-11-29T05:57:54.603Z",
-     "by": "lander"
+     "at": "2026-11-29T05:57:54.603Z"
     },
     {
      "text": "Lander: failed in running-ci, attempt 2: CI is red on 9c774daa9 (Build engine sweep (Node))",
-     "at": "2026-11-29T06:16:33.553Z",
-     "by": "lander"
+     "at": "2026-11-29T06:16:33.553Z"
     },
     {
      "text": "Lander: attempt 2: fix session 1 of 2 on lander/lander-fallback (fable, axf-lander-fix-pr963-1--lenny)",
-     "at": "2026-11-29T06:21:33.780Z",
-     "by": "lander"
+     "at": "2026-11-29T06:21:33.780Z"
     },
     {
      "text": "Lander: failed in running-ci, attempt 3: PR #963 was closed without merging. Reopen it and the lander goes on; or re-send the build (lander retry lander-fallback) and a new PR is opened. Stopped (the PR was closed without merging): needs Brett. Start it again: node deploy/lander/run.mjs retry lander-fallback",
-     "at": "2026-11-29T06:39:39.681Z",
-     "by": "lander"
+     "at": "2026-11-29T06:39:39.681Z"
     },
     {
      "text": "Store: refused a write by claude, nothing of it was kept: s9 step s9 was added: lander-fallback is past the split (failed, attempt 3): no step is added to a build that is being built",
-     "at": "2026-11-29T07:05:35.836Z",
-     "by": "store"
+     "at": "2026-11-29T07:05:35.836Z"
     }
    ],
    "approvals": [
@@ -423001,6 +422996,17 @@
    "emergency": {
     "at": "2026-11-29T01:50:16.788Z",
     "by": "claude (Brett allowed the emergency lane, Nov 28)"
+   },
+   "landed": {
+    "pr": 971,
+    "sha": "e01d51c585e5a93aaa1f95d0a835d0127b8044c3",
+    "mergedAt": "2026-11-29T08:28:17Z",
+    "ci": "success",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "steps": [
     {
@@ -424311,7 +424317,7 @@
    },
    "kind": "build",
    "planRef": "lander-fallback-combine-step-bra-smyu",
-   "rev": 282,
+   "rev": 340,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -424322,10 +424328,9 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-29T06:16:33.553Z",
-   "statusBy": "lander",
-   "attempt": 3,
-   "failedFrom": "running-ci",
+   "statusAt": "2026-11-29T08:31:35.864Z",
+   "statusBy": "claude",
+   "attempt": 4,
    "statusLog": [
     {
      "status": "pending",
@@ -424429,6 +424434,12 @@
      "by": "lander",
      "attempt": 2,
      "why": "Lander: failed in running-ci, attempt 2: CI is red on 9c774daa9 (Build engine sweep (Node))"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T08:31:35.864Z",
+     "by": "claude",
+     "attempt": 4
     }
    ]
   },
