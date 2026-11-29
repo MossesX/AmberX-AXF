@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10586,
- "updatedAt": "2026-11-29T13:59:05.735Z",
+ "rev": 10587,
+ "updatedAt": "2026-11-29T13:59:26.505Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -434385,7 +434385,7 @@
    "branch": "claude/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
    "pr": "983",
    "createdAt": "2026-11-29T12:42:05.328Z",
-   "updatedAt": "2026-11-29T13:57:31.600Z",
+   "updatedAt": "2026-11-29T13:59:07.419Z",
    "builtAt": "",
    "notes": [
     {
@@ -434527,11 +434527,11 @@
        "priorFailures": 0
       }
      },
-     "rev": 9,
+     "rev": 10,
      "createdAt": "2026-11-29T12:42:05.330Z",
-     "updatedAt": "2026-11-29T13:56:05.169Z",
-     "statusAt": "2026-11-29T13:21:55.761Z",
-     "statusBy": "orchestrator",
+     "updatedAt": "2026-11-29T13:59:07.487Z",
+     "statusAt": "2026-11-29T13:59:07.419Z",
+     "statusBy": "headless",
      "attempt": 2,
      "statusLog": [
       {
@@ -434575,9 +434575,16 @@
        "by": "orchestrator",
        "attempt": 2,
        "why": "axf-fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1--gina on hulu0241"
+      },
+      {
+       "status": "completed",
+       "at": "2026-11-29T13:59:07.419Z",
+       "by": "headless",
+       "attempt": 2,
+       "why": "session ended cleanly"
       }
      ],
-     "status": "building",
+     "status": "completed",
      "account": "hulu0241",
      "worktree": "/root/axf-builds/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
      "branch": "claude/fix-7-mb-redo-ci-plugin-lifecycle-plugin--s1",
@@ -434592,7 +434599,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 30,
+   "rev": 31,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
