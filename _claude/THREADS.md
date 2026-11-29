@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `unlink-plan-studio-builds-delete-all` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `fix-step-splitter-claude-exit-1-input` added (4 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `session-summaries-amberx-axf-project-history-readiness-audit` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `new-project-start-fresh-with-its-own-builds-notes-to-dos-and-plans` added (6 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:32 UTC · `fable-no-approval` → landed, note (all) · watchdog
 - 2026-11-29 22:32 UTC · `merge-queue-view-every-build-s-fully` → queued, note (all) · cli
 - 2026-11-29 22:32 UTC · `tab-group-assets` → landed, note (all) · watchdog
+- 2026-11-29 22:32 UTC · `claude-account-switcher` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
