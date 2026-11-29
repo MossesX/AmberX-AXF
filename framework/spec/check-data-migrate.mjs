@@ -34,7 +34,13 @@ const R = { repo: join(dir, 'repo'), data: join(dir, 'repo/.axf-console'), plugi
 const put = (f, text) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); };
 const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); };
 const B = join(ROOT, '_claude/builds');
-copy(join(B, 'store.json'), join(R.repo, '_claude/builds/store.json'));
+// the builds store is not in the repo (it lives on the axf-data tables; a local store.json is an untracked working
+// copy): the seed is built from the tracked build files by the store's own migration, as a dry run that writes nothing
+// in the checkout, so this check sees the same store on a fresh clone and on a checkout that has a working copy
+// ('seed' fills argv[1]: the store's CLI entry runs only when argv[1] is its own file)
+const seedStore = "const S = await import(process.argv[2]); process.stdout.write(JSON.stringify(S.migrateNow({ dry: true }).store, null, 2) + '\\n');";
+put(join(R.repo, '_claude/builds/store.json'), execFileSync(process.execPath, ['--input-type=module', '-e', seedStore, 'seed', join(ROOT, 'framework/cli/builds-store.mjs')],
+  { env: { ...process.env, AXF_BUILDS_HOME: 'repo', AXF_BUILDS_EXPORT: '0', AXF_BUILDS_LIVE: '0' }, maxBuffer: 1024 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] }));
 // the journal parts live on the hub (builds-journal@1), not in the repo: seed from the fixture journal
 const JF = join(ROOT, 'framework/spec/fixtures-journal');
 const journals = readdirSync(JF).filter((f) => f.endsWith('.jsonl')).sort((a, b) => statSync(join(JF, a)).size - statSync(join(JF, b)).size);
@@ -133,6 +139,16 @@ try {
     const f = join(out, R.projects.replace(/^\//, ''), '_shared/_data/settings/apps/amberx-droid.json');
     assert.equal(createHash('sha256').update(readFileSync(f)).digest('hex'), before.projects['/_shared/_data/settings/apps/amberx-droid.json']);
     rmSync(out, { recursive: true, force: true });
+  });
+  await t('a backup is never overwritten: two applies in the same second keep a tarball each', async () => {
+    const at = new Date().toISOString();
+    const a = await M.run({ cmd: 'apply', only: ['settings'], store, at });
+    const sha = createHash('sha256').update(readFileSync(a.namespaces[0].backup)).digest('hex');
+    put(join(R.projects, '_shared/_data/settings/apps/amberx-droid.json'), JSON.stringify({ theme: 'light', n: 2 }));
+    const b = await M.run({ cmd: 'apply', only: ['settings'], store, at });
+    assert.equal(a.ok && b.ok, true);
+    assert.notEqual(b.namespaces[0].backup, a.namespaces[0].backup);
+    assert.equal(createHash('sha256').update(readFileSync(a.namespaces[0].backup)).digest('hex'), sha, 'the first tarball is as it was written');
   });
   await t('forced mismatch: a key edited on axf-data fails verify (and apply) with the key named', async () => {
     const cur = await store.get('builds/origins.json') || await store.get('builds/store.json');
