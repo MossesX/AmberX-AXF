@@ -11520,6 +11520,18 @@
    "from": "",
    "addenda": []
   },
+  "watchdog-keep-landed": {
+   "said": "landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.",
+   "at": "",
+   "source": "voice",
+   "session": "",
+   "link": "",
+   "by": "watchdog-keep-landed--s3",
+   "brief": "# Watchdog: a build whose work is on main stays landed: step s3\n\nBuild watchdog-keep-landed (Pipeline 2.0), step s3 of 3. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/watchdog-keep-landed--s3 (already cut from main) · branch claude/watchdog-keep-landed--s3.\n\n## Your step\nTests and report: write a test for the two halves working together from the build's description alone, without editing the files the other steps own: a new script framework/spec/check-keep-landed-e2e.mjs that builds a temporary git repo and a temporary builds store (a build with two step branches merged into main, status building), and asserts the contract: a watchdog pass marks it landed with the merging PR, and a following stale step-exit write, builds-live sync and reconciler pass leave it landed. Import the other steps' modules dynamically and skip with a clear message when they are not present in this worktree, so the script passes alone and exercises everything once the branches are joined in the PR. Write the report _claude/builds/reports/watchdog-keep-landed.md: what Brett said (verbatim), the watchdog rule and when it marks a build landed, which writer was suspected of flipping landed back to building and how the guard stops it, the checks added and how to run them, known gaps. Commit.\n\nFiles: framework/spec/check-keep-landed-e2e.mjs, _claude/builds/reports/watchdog-keep-landed.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 6:15 PM (voice): landed builds keep flipping back to building (one-store via PR 955, lock-jam fix via PR 956). Add a watchdog rule: every pass, for each build not marked landed, check whether every step branch's commits are in origin/main; if so, mark it landed with the merging PR. Also find and fix the writer that flips landed back to building (stale step-exit records, the Builds live git sync, or the reconciler) so a landed status is never downgraded. One or two steps.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "brief",
+   "addenda": []
+  },
   "watchdog-plugin-owns-every-vps": {
    "said": "Anything automated by the VPS goes into that plugin.",
    "at": "2026-11-18T01:39:44.152Z",
