@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `x.lib.vps` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.lib.github` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.lib.notifications` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.lib.sensors` added (6 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 21:38 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · watchdog
 - 2026-11-29 21:38 UTC · `autofixer-runs-outside-the-build-slots` note (all) · watchdog
 - 2026-11-29 21:41 UTC · `banner-ref-links` → landed, note (all) · watchdog
+- 2026-11-29 21:41 UTC · `whats-new-open-fix` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
