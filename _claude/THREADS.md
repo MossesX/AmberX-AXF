@@ -847,29 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `x.terminal` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.android.modules` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.android.showcase` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.web.core` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.web.templates` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.engine.cli` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.engine.install` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.libs.browser` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.librarytemplates` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.console.web` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.console.api` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.console.plan` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.console.panel` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.ci` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.deploy.site` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.web.demo` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.console.build` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.console.mcp` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.projects` added (0 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.modules` added (8 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.deploy.console` added (2 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.state` added (8 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.uikits` added (7 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.libs.core` added (12 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.engine.uiport` added (5 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.engine.dev` added (4 steps) (all) · auto-migrate
@@ -1247,6 +1224,29 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 20:51 UTC · `plugin-commands-auto` → landed, note (all) · watchdog
 - 2026-11-29 20:51 UTC · `window-resize-fix` → landed, note (all) · watchdog
 - 2026-11-29 20:51 UTC · `follow-amber` → landed, note (all) · watchdog
+- 2026-11-29 20:53 UTC · `theme-veto-pass` → complete, note (all) · verify
+- 2026-11-29 20:53 UTC · `pass-all` → complete, note (all) · verify
+- 2026-11-29 20:53 UTC · `plugin-commands-auto` → complete, note (all) · verify
+- 2026-11-29 20:53 UTC · `follow-amber` → complete, note (all) · verify
+- 2026-11-29 20:53 UTC · `window-resize-fix` → complete, note (all) · verify
+- 2026-11-29 21:01 UTC · `urgent-console-perf` note (all) · watchdog
+- 2026-11-29 21:01 UTC · `tab-group-assets` note (all) · watchdog
+- 2026-11-29 21:01 UTC · `land-merge-queue-first` note (all) · watchdog
+- 2026-11-29 21:01 UTC · `priority-tags` note (all) · watchdog
+- 2026-11-29 21:01 UTC · `claude-account-switcher` note (all) · watchdog
+- 2026-11-29 21:11 UTC · `ai-keys-new-format` note (all) · watchdog
+- 2026-11-29 21:11 UTC · `build-own-login` note (all) · watchdog
+- 2026-11-29 21:11 UTC · `first-refresh-token-saved-every-time-it-s-used-v` note (all) · watchdog
+- 2026-11-29 21:11 UTC · `assistant-chat-mode` note (all) · watchdog
+- 2026-11-29 21:11 UTC · `claude-badge-vps` note (all) · watchdog
+- 2026-11-29 21:21 UTC · `ui-review-notify-session-audio` note (all) · watchdog
+- 2026-11-29 21:21 UTC · `console-approvals-in-place` note (all) · watchdog
+- 2026-11-29 21:21 UTC · `shipped-features-r2` note (all) · watchdog
+- 2026-11-29 21:21 UTC · `fable-review-shipped-features-build-hook-contrac` note (all) · watchdog
+- 2026-11-29 21:21 UTC · `skins` note (all) · watchdog
+- 2026-11-29 21:26 UTC · `land-plugin-removal-part-1-now-steps-2-6` added (1 steps) (all) · claude
+- 2026-11-29 21:26 UTC · `autofixer-runs-outside-the-build-slots` added (1 steps) (all) · claude
+- 2026-11-29 21:31 UTC · `toolbar-tap-confirm` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
