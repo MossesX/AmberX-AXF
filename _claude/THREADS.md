@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `builds-share-one-claude-login-write` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `merge-main-land-change-to-move-amberx` added (9 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `merge-main-land-voice-listener-use` added (10 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `gate-rules-plugin-in-the-console` added (23 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 20:05 UTC · `fix-store-json-off-main-ci-check-data` → pr-pulling-main (all) · lander
 - 2026-11-29 20:05 UTC · `fix-store-json-off-main-ci-check-data` → running-ci (all) · lander
 - 2026-11-29 20:31 UTC · `dock-engine` → landed, note (all) · watchdog
+- 2026-11-29 20:31 UTC · `token-control` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
