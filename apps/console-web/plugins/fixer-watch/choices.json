@@ -1,0 +1,64 @@
+{
+  "set": "fixer-watch-layout",
+  "assetType": "container",
+  "owner": "fixer-watch",
+  "options": [
+    {
+      "id": "strips",
+      "label": "Strips on top",
+      "notes": "As built today. Timer, cost and health in one row above the tabs (Terminal, Plain English, Plan tree). Everything about the run is on one line of sight; the tabs get what is left of the height. Phone: the strips stack, then the tabs.",
+      "shots": [
+        "fixer-watch-tree-desktop.png",
+        "fixer-watch-tree-phone.png"
+      ],
+      "data": {
+        "variant": "panel",
+        "header": "none",
+        "padding": "none",
+        "elevation": 0,
+        "collapsible": false,
+        "fixerWatch": {
+          "layout": "strips"
+        }
+      }
+    },
+    {
+      "id": "rail",
+      "label": "Strips in a side rail",
+      "notes": "Timer, cost, health and the kill switch stacked in a rail on the right; the tabs get the full height of the page, so more of the tree or the terminal shows at once. Phone: the same as Strips on top.",
+      "shots": [
+        "fixer-watch-tree-rail-desktop.png",
+        "fixer-watch-tree-rail-phone.png"
+      ],
+      "data": {
+        "variant": "panel",
+        "header": "none",
+        "padding": "none",
+        "elevation": 0,
+        "collapsible": false,
+        "fixerWatch": {
+          "layout": "rail"
+        }
+      }
+    },
+    {
+      "id": "split",
+      "label": "Plan tree beside the terminal",
+      "notes": "Strips on top; under them the Plan tree stays in view on the left and Terminal / Plain English are tabs on the right, so a row and its output can be read together. Phone: three tabs, the same as Strips on top.",
+      "shots": [
+        "fixer-watch-tree-split-desktop.png",
+        "fixer-watch-tree-split-phone.png"
+      ],
+      "data": {
+        "variant": "panel",
+        "header": "none",
+        "padding": "none",
+        "elevation": 0,
+        "collapsible": false,
+        "fixerWatch": {
+          "layout": "split"
+        }
+      }
+    }
+  ]
+}

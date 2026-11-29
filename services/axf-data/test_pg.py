@@ -582,6 +582,56 @@ def test_autofix_tables():
         assert st.fetchone('SELECT COUNT(*) AS n FROM autofix_activities')['n'] == 0
 
 
+def test_fixer_run_events_table():
+    """The fixer watch page's stream (plugins/fixer-watch/events) is one row per fixer-run@1 event, keyed by run id + seq."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        base = '/v1/plugins/fixer-watch/events/'
+        new = J(**{'if-none-match': '*'})
+        events = [
+            {'v': 1, 'run': 'run-1', 'seq': 1, 'at': 't1', 'kind': 'run', 'state': 'running', 'title': 'Fix the pipeline', 'cap': {'ms': 3600000, 'usd': 20}},
+            {'v': 1, 'run': 'run-1', 'seq': 2, 'at': 't2', 'kind': 'plan', 'id': 'p1', 'parent': '', 'title': 'Get main green', 'status': 'running'},
+            {'v': 1, 'run': 'run-1', 'seq': 3, 'at': 't3', 'kind': 'action-start', 'id': 'a1', 'parent': 'p1', 'title': 'Run CI once', 'detail': {'command': 'gh run watch'}},
+            {'v': 1, 'run': 'run-1', 'seq': 4, 'at': 't4', 'kind': 'output', 'text': 'reading the log\n', 'stream': 'out', 'node': 'a1'},
+            {'v': 1, 'run': 'run-1', 'seq': 5, 'at': 't5', 'kind': 'cost', 'tokens': {'in': 1200, 'out': 300}, 'usd': 0.04, 'total': {'usd': 0.04}, 'node': 'a1'},
+            {'v': 1, 'run': 'run-1', 'seq': 6, 'at': 't6', 'kind': 'action-end', 'id': 'a1', 'status': 'failed', 'detail': {'exit': 1}},
+        ]
+        for ev in reversed(events):   # arrival order does not matter: seq orders
+            assert c.put(base + f"run-1/{ev['seq']:08d}.json", content=json.dumps(ev), headers=new).status_code == 200
+        for ev in events:
+            assert c.get(base + f"run-1/{ev['seq']:08d}.json", headers=H()).json() == json.loads(canonical(ev)), 'an event reads back exactly as written'
+        assert st.fetchall("SELECT seq, kind, id, parent, node, status FROM fixer_run_events WHERE run_id='run-1' AND seq > 2 ORDER BY seq") == [
+            {'seq': 3, 'kind': 'action-start', 'id': 'a1', 'parent': 'p1', 'node': None, 'status': None},
+            {'seq': 4, 'kind': 'output', 'id': None, 'parent': None, 'node': 'a1', 'status': None},
+            {'seq': 5, 'kind': 'cost', 'id': None, 'parent': None, 'node': 'a1', 'status': None},
+            {'seq': 6, 'kind': 'action-end', 'id': 'a1', 'parent': None, 'node': None, 'status': 'failed'}], 'a resume from cursor 2'
+        assert st.fetchone("SELECT path, v, at, title, parent, extra FROM fixer_run_events WHERE run_id='run-1' AND seq=2") == {
+            'path': 'fixer-watch/events/run-1/00000002.json', 'v': 1, 'at': 't2', 'title': 'Get main green', 'parent': '', 'extra': {}}
+        assert st.fetchone("SELECT stream, text, extra FROM fixer_run_events WHERE run_id='run-1' AND seq=4") == {'stream': 'out', 'text': 'reading the log\n', 'extra': {}}
+        assert st.fetchone("SELECT extra FROM fixer_run_events WHERE run_id='run-1' AND seq=5")['extra'] == {'tokens': {'in': 1200, 'out': 300}, 'usd': 0.04, 'total': {'usd': 0.04}}
+        assert st.fetchone("SELECT extra FROM fixer_run_events WHERE run_id='run-1' AND seq=1")['extra'] == {'state': 'running', 'cap': {'ms': 3600000, 'usd': 20}}
+        # a new run starts again at seq 1; the same run + seq under a second key is refused
+        first = {'v': 1, 'run': 'run-2', 'seq': 1, 'at': 'u1', 'kind': 'run', 'state': 'running'}
+        assert c.put(base + 'run-2/00000001.json', content=json.dumps(first), headers=new).status_code == 200
+        assert st.fetchone('SELECT COUNT(*) AS n FROM fixer_run_events')['n'] == 7
+        dup = None
+        try:
+            dup = c.put(base + 'run-2/again.json', content=json.dumps(first), headers=new).status_code
+        except Exception:
+            pass
+        assert dup != 200 and st.fetchone("SELECT COUNT(*) AS n FROM fixer_run_events WHERE run_id='run-2'")['n'] == 1, 'one event per run id + seq'
+        assert c.get(base + 'run-2/00000001.json', headers=H()).json() == json.loads(canonical(first)), 'the store still works after the refused write'
+        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins' AND path LIKE 'fixer-watch/%%'")['n'] == 0, 'no event is a JSON record'
+        assert {r['table_name'] for r in st.fetchall("SELECT table_name FROM keys WHERE ns='plugins' AND path LIKE 'fixer-watch/%%'")} == {'fixer_run_events'}
+        # other keys of the plugin, and another plugin's events, are not claimed
+        c.put('/v1/plugins/fixer-watch/settings.json', content='{"defaultTab":"tree"}', headers=new)
+        c.put('/v1/plugins/other/events/run-1/00000001.json', content=json.dumps(events[0]), headers=new)
+        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins'")['n'] == 2
+        et = c.get(base + 'run-1/00000006.json', headers=H()).headers['etag']
+        assert c.delete(base + 'run-1/00000006.json', headers=H(**{'if-match': et})).status_code == 200
+        assert st.fetchone("SELECT COUNT(*) AS n FROM fixer_run_events WHERE run_id='run-1'")['n'] == 5
+
+
 # ── SQLite mirrors ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _ledger_like(path: Path, n: int = 3) -> None:
