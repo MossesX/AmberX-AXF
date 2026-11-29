@@ -1,0 +1,467 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-plugin-removal-check",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T01:46:44Z",
+ "build": {
+  "id": "plugin-removal-check",
+  "title": "EMERGENCY CHECK: Can these plugins go? (report only, no deletes)",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Fable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s11\n\nBuild plugin-removal-check (Pipeline 2.0), step s11 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-check--s11 (already cut from main) · branch claude/plugin-removal-check--s11.\n\n## Your step\nREPORT ONLY, change no code. Write _claude/builds/reports/plugin-removal-check.md, the main report. (1) Run one repo-wide cross-check for all 38 plugin ids (feature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer): confirm each folder exists under apps/console-web/plugins/, read each plugin.json (requires/provides, lifecycle.dataDir), and grep outside each plugin's own folder for its id, its axf-plugin:<id> doc markers, its capability names, .github/workflows steps, .claude/settings.json hooks, deploy/ scripts, services/axf-data/tables.py and framework/schemas/data-store-paths.json namespaces, and the rules files that name it. (2) Build the ONE table of all 38 rows (plugin, verdict SAFE / MOVE FIRST / KEEP, what depends on it, what to move) from this scan; if the sibling step branches of this build are reachable (git fetch, read only), take the deeper verdicts and evidence from their fragments in _claude/builds/reports/plugin-removal-check/*.md, and say per row which source was used; otherwise link each row to its fragment file. (3) Add a short summary (counts per verdict, the order removals should go in, rules/docs that name a plugin and would need editing). (4) Tests: check the table has exactly 38 rows with a verdict each, and that git diff against main touches nothing outside _claude/builds/reports/ (no plugin, code, data or store change). Commit that one file; the PR carries the report only.\n\nFiles: _claude/builds/reports/plugin-removal-check.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "mossesx-max-"
+ ],
+ "runs": [
+  {
+   "session": "axf-plugin-removal-check--s11--paulie",
+   "account": "mossesx-max-",
+   "model": "Fable",
+   "startedAt": "2026-11-29T01:21:56.311Z",
+   "endedAt": "2026-11-29T01:29:41.468Z",
+   "exit": 0,
+   "costUsd": 3.5089
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "REPORT ONLY, change no code. Audit plugins codebase-changes, changes-grid, activity. For each, search framework/, apps/console-web/ (src, server, other plugins, scripts), deploy/, services/, apps/phone-connect and other apps, .github/workflows, .claude/settings.json hooks and CLAUDE.md/_claude rules for every import, capability service (plugin_services), route (/api/plugins/<id>/…), MCP tool, CLI call (e.g. changes.mjs, hooks install), nav link, control@1 target, setting key, notify.json type, data file / dataDir and Postgres table (services/axf-data/tables.py, framework/schemas/data-store-paths.json) that anything outside the plugin's own folder depends on. Give each a verdict: SAFE / MOVE FIRST (name the piece and where it should live) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/01-change-log.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence per row. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": false
+  },
+  {
+   "id": "s2",
+   "text": "REPORT ONLY, change no code. Audit plugins agent-slots, session-checkin, claude-handoff, axhub-handoff the same way: every import, capability service, route, MCP tool, CLI call (framework/cli/agent-slots.mjs, deploy/claude-headless.sh, deploy/claude-workers.mjs, the pipeline dispatcher), nav link, control@1 target, setting, notify type, data file and Postgres table that code outside the plugin's folder depends on, across framework/, apps/console-web/, deploy/, services/, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/02-agents-sessions.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:04:31.797Z",
+   "doneAt": "2026-11-28T23:10:22.043Z",
+   "actualMin": 6,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "REPORT ONLY, change no code. Audit plugins ai-assistant, feature-assist, feature-matrix: every import, capability service (e.g. axf.llm@1 providers and consumers), route, MCP tool, CLI call, nav link, control@1 target, setting, notify type, data file and Postgres table that code outside the plugin's folder depends on, across framework/ (catalog, tracker), apps/console-web/ (src, server, other plugins, tests such as the ai-assistant queue-run test), deploy/, services/, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/03-ai-features.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-11-29T01:21:56.311Z",
+   "doneAt": "2026-11-28T23:04:31.797Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "REPORT ONLY, change no code. Audit plugins build-breaker, builds-page, main-build-status, merge-queue-view: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target (e.g. view:merge-queue), banner chip / status widget, setting, notify type, data file and Postgres table that code outside the plugin's folder depends on, including the build-orchestrator plugin, deploy/lander/, framework/cli builds-*.mjs, landing-line and gate-rules checks, systems-check health items, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/04-build-views.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:10:22.043Z",
+   "doneAt": "2026-11-28T23:20:55.868Z",
+   "actualMin": 11,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "REPORT ONLY, change no code. Audit plugins shipped-features, whats-shipped, fable-rebuilds, snapshot-manager: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target, setting, notify type, data file and Postgres table that code outside the plugin's folder depends on, including the gate's build rules (Shipped features manifest rule in the build-rules store, framework/spec/BUILD-RULES.md), build hooks, framework/cli, deploy/, services/axf-data backups/snapshots, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/05-shipped-snapshots.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:20:55.868Z",
+   "doneAt": "2026-11-28T23:24:30.033Z",
+   "actualMin": 4,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "REPORT ONLY, change no code. Audit plugins notes-browser, notes-tasks, todo-manager, voice-notes: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target, setting, notify type, data file and Postgres table (notes / tasks / voice tables in services/axf-data/tables.py, data-store-paths.json) that code outside the plugin's folder depends on, across framework/, apps/console-web/, deploy/, services/, apps/phone-connect, apps/voicevault and other apps, and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/06-notes-tasks.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:24:30.033Z",
+   "doneAt": "2026-11-28T23:26:59.393Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "REPORT ONLY, change no code. Audit plugins theme-editor, theme-manager, skin-editor, skin-gallery: every import, capability service, route (the theme-manager routes used by skins and MCP), MCP tool, CLI call (framework/cli/skins.mjs), nav link, control@1 target and console action (skin.*, chrome.*), setting, uiEditor clash logic, data file and Postgres table that code outside the plugin's folder depends on, including framework/libs/settings AppearancePanel, framework/react, the appearance@1 / app-look@1 documents, axHub web and other apps, and CI checks (check-skin, check-skin-coverage, theme-swap.mjs). Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/07-themes-skins.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:26:59.393Z",
+   "doneAt": "2026-11-28T23:36:07.642Z",
+   "actualMin": 9,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "REPORT ONLY, change no code. Audit plugins plugin-manager, plugin-update, plugins-menu, project-wizard: every import, capability service, route, MCP tool, CLI call (framework/cli/plugin-instances.mjs, plugin-lifecycle.mjs, project.mjs, claude-project.mjs), nav link, control@1 target, setting, data file and Postgres table that code outside the plugin's folder depends on, including the plugin-inventory@1 engine and its fixture (framework/core/engines/plugins.ts, the plugin's server/engine.py), Settings → Plugins tab, the Replace/swap flow, the shared Install & uninstall panel, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/08-plugin-tools.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:36:07.642Z",
+   "doneAt": "2026-11-28T23:38:15.928Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s9",
+   "text": "REPORT ONLY, change no code. Audit plugins demonstration-designer, molly-guide, glossary-index, ref-links, md-studio: every import, capability service, route, MCP tool, CLI call (glossary-index/catalog.mjs --check and its build-hook@1 listener, coverage.json), nav link, control@1 target, setting, data file and Postgres table that code outside the plugin's folder depends on, including demonstration@1 / book@1 / clip@1 / docs@1 assets and framework/core/engines/demo-rules.mjs, help stubs, the walkthrough tooling, Molly and other apps, and CI workflows that run these checks. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/09-docs-demos.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-28T23:38:15.928Z",
+   "doneAt": "2026-11-29T00:06:14.760Z",
+   "actualMin": 28,
+   "done": true
+  },
+  {
+   "id": "s10",
+   "text": "REPORT ONLY, change no code. Audit plugins basic-filter, status-styles, context-menu-designer: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target, context-menu contribution, asset they ship that other screens use (plugins/<id>/assets/, status chip styles, filter controls used by grids), setting, data file and Postgres table that code outside the plugin's folder depends on, across framework/, apps/console-web/ (src, server, other plugins), deploy/, services/, other apps and CI. Verdict per plugin: SAFE / MOVE FIRST (piece + new home) / KEEP (why). Write only _claude/builds/reports/plugin-removal-check/10-ui-helpers.md: one table (plugin, verdict, what depends on it, what to move) plus file:line evidence. Commit that one file.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-11-29T00:06:14.760Z",
+   "doneAt": "2026-11-29T00:06:36.499Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s11",
+   "text": "REPORT ONLY, change no code. Write _claude/builds/reports/plugin-removal-check.md, the main report. (1) Run one repo-wide cross-check for all 38 plugin ids (feature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer): confirm each folder exists under apps/console-web/plugins/, read each plugin.json (requires/provides, lifecycle.dataDir), and grep outside each plugin's own folder for its id, its axf-plugin:<id> doc markers, its capability names, .github/workflows steps, .claude/settings.json hooks, deploy/ scripts, services/axf-data/tables.py and framework/schemas/data-store-paths.json namespaces, and the rules files that name it. (2) Build the ONE table of all 38 rows (plugin, verdict SAFE / MOVE FIRST / KEEP, what depends on it, what to move) from this scan; if the sibling step branches of this build are reachable (git fetch, read only), take the deeper verdicts and evidence from their fragments in _claude/builds/reports/plugin-removal-check/*.md, and say per row which source was used; otherwise link each row to its fragment file. (3) Add a short summary (counts per verdict, the order removals should go in, rules/docs that name a plugin and would need editing). (4) Tests: check the table has exactly 38 rows with a verdict each, and that git diff against main touches nothing outside _claude/builds/reports/ (no plugin, code, data or store change). Commit that one file; the PR carries the report only.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T00:06:36.499Z",
+   "doneAt": "2026-11-29T01:29:10.432Z",
+   "actualMin": 83,
+   "done": true
+  }
+ ],
+ "branch": "claude/plugin-removal-check--s11",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 959,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/959"
+ },
+ "landedCommit": "",
+ "commits": [
+  "c429781abfb56b95f991b58e1614a339f7b82e5d",
+  "96e5dfb3381cc3abc5d8514d383e9d1084bb45a1",
+  "13a1ca1f9898dd79c8249bdf7ff1271a56c54ba8",
+  "0e4b64138d7581cf709586346baaf5c303651a13",
+  "1a35f681c6144d7ae92f03c85081ba256e005912",
+  "117b28750bf70a35556ef49a02804b92702f850d",
+  "508e27549828e91fdf0a15f7b712649b164d7698",
+  "54416ed98984f2d0becebdf974fe17dd9f2e687e",
+  "7afb01a018446ef7e92ab424a65aeb08864047f3",
+  "c8c276681cf4b7168a4c1366c8d9904cb7a7aa3c",
+  "9ed3163999ee482c8d43f5a102475bbcd3785b09",
+  "cf16b3fa6e68f6626ecefa3f32087afa5d49f9a8",
+  "472ca5c2d1dc91b03cc4bb1081c42b2f5f68547d",
+  "8d6d257969df0e6fd902109dbd85859757ec5664",
+  "e589db004fbdc8b54983d57bd4e09f4eb7ec9393",
+  "1b99aa09ca97454c61d1254b6a57eb640c2962b3",
+  "a24f235d622a9511a70ebb115186e0069d2c6f0e",
+  "97ebe168ae4bee22a1362cc3bb5218bee9232a92",
+  "83d98911dae357a5f91e20c5eb7ac29e68154bea",
+  "7f66c8bc57f32fe211b53bd7fd0870dc1be1e9a0",
+  "161501290579cece3fc33e9c52c9910fbd1af168",
+  "96b275ddeeedf29bb2a13407047c61e74b65fbcd",
+  "edd9e40276836587ee85c9e5e5393fa62b49026c",
+  "cca81ad21329a5a101847339796b077923b35ced",
+  "1cb9cf07b9bcf7705601155f045e3f63e1a53367",
+  "92cef0e56951e6fed984597f25da1c2a0d5c1e1c",
+  "46a8f510296b279fdea0653b3af3fb057d15bdcb",
+  "3068bba102e35807023bb56a31b16faf8025976e",
+  "fda9d7319d9d94a67ce4bccdccf0ce569279fce9",
+  "251d19b6ac18f33b446c7cd61baf4f9931d655a3",
+  "fba411fae0a159811018a2f57fb5eff66ac20543",
+  "495b24194e115ed7e786c1a16f99b9388f400ef5",
+  "b0cd0f7eed77e28e06cc5c197707c17d9012bd60",
+  "6b555b3f5846bb897651942e1b999e23f50adec8",
+  "5bc7519185802fec3c02f7c01ba6835a0e1b5dc0",
+  "f69c53b63e7a41c8b72cfc348f39caf5472a6d6c",
+  "dd9854b618458f8dda5df31b28d55c014a8cf967",
+  "c0bd4084463a6f37ee1712a2ff75ac90058fc589",
+  "7ce8816bf06320848d291ad151e4ae94f03f0878",
+  "3be50c9d63767267c407a286cc3924855e69880b",
+  "6df6c42494cf46c1cbef6bbde1d743b2c4a13414",
+  "b7300d5ac195efbabb624c461fd093e4b5f658fc",
+  "ff108e650c2f32b62cb86cc7463645ce16602251",
+  "ef545e18b5811bda2c1f4a94ed050fb6f6addeec",
+  "94bc3c714f36e3701e62863d07823b62c84e6383",
+  "133e9a602f467f9fc3e18776d4eb6f9f2ebb1756",
+  "be1057dba292ef6f30721222d1d5444cb4216913",
+  "2bdd363ab8e784fc5fb4a01446cdb5971d6d7a25",
+  "eb3b1557756daf94bc863748292aaddf37b010a2",
+  "645544a792fac35a60448e294a985193756dcff5",
+  "a6a36fb309f572c8e90cdc40830442ae5ce29421"
+ ],
+ "mergedAt": "2026-11-29T01:43:38Z",
+ "landedAt": "2026-11-29T01:43:38Z",
+ "files": [
+  ".gitattributes",
+  ".github/workflows/android.yml",
+  ".gitignore",
+  "_claude/THREADS.md",
+  "_claude/builds/README.md",
+  "_claude/builds/orchestrator.json",
+  "_claude/builds/origins.json",
+  "_claude/builds/reports/emergency-rip-out-the-7-mb-status-.md",
+  "_claude/builds/reports/plugin-removal-check.md",
+  "_claude/builds/shipped/fix-ci-pr945-profile-manager.json",
+  "_claude/builds/store.json",
+  "apps/console-web/plugins/agent-swarm/swarm.mjs",
+  "apps/console-web/plugins/build-orchestrator/build-rows.mjs",
+  "apps/console-web/plugins/build-orchestrator/hooks.mjs",
+  "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+  "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+  "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+  "apps/console-web/plugins/build-orchestrator/server/paging.py",
+  "apps/console-web/plugins/build-orchestrator/server/test_paging.py",
+  "apps/console-web/plugins/build-orchestrator/web/Settings.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/SlotsStrip.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/StepDeps.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/fill.ts",
+  "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/paging.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/ui.tsx",
+  "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+  "apps/console-web/plugins/build-profiles/help.json",
+  "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+  "apps/console-web/plugins/build-profiles/web/index.tsx",
+  "apps/console-web/plugins/build-profiles/web/menu.ts",
+  "apps/console-web/plugins/feature-matrix/matrix.mjs",
+  "apps/console-web/plugins/feature-matrix/test-fixtures/tracker-builds.json",
+  "apps/console-web/plugins/feature-matrix/test.mjs",
+  "apps/console-web/server/data_store.py",
+  "apps/console-web/server/main.py",
+  "apps/console-web/server/mcp_server.py",
+  "apps/console-web/server/test_data_store.py",
+  "apps/console-web/server/tests/test_host_services.py",
+  "apps/console-web/server/tests/test_pipeline_status_summary.py",
+  "deploy/host-services/test-hostd.mjs",
+  "deploy/lander/git.mjs",
+  "deploy/lander/land-rules.mjs",
+  "deploy/lander/test/lander-core.test.mjs",
+  "framework/cli/builds-live.mjs",
+  "framework/cli/builds-store.mjs",
+  "framework/cli/land-resolve.py",
+  "framework/cli/profiles.mjs",
+  "framework/cli/worktree-setup.mjs",
+  "framework/core/data-files.mjs",
+  "framework/core/tracking-paths.mjs",
+  "framework/schemas/data-store-paths.json",
+  "framework/spec/DATA-INVENTORY.md",
+  "framework/spec/check-builds-live.mjs",
+  "framework/spec/check-builds-store.mjs",
+  "framework/spec/check-no-pipeline-status-file.mjs",
+  "framework/spec/check-pipeline-status-rows.mjs",
+  "framework/spec/check-store-encoding.mjs",
+  "framework/spec/pipeline-status-file.baseline.json"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-orchestrator",
+   "files": [
+    "apps/console-web/plugins/build-orchestrator/build-rows.mjs",
+    "apps/console-web/plugins/build-orchestrator/hooks.mjs",
+    "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+    "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+    "apps/console-web/plugins/build-orchestrator/server/__init__.py",
+    "apps/console-web/plugins/build-orchestrator/server/paging.py",
+    "apps/console-web/plugins/build-orchestrator/server/test_paging.py",
+    "apps/console-web/plugins/build-orchestrator/web/Settings.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/SlotsStrip.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/StepDeps.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/fill.ts",
+    "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/paging.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/ui.tsx"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "spec",
+   "files": [
+    "framework/spec/DATA-INVENTORY.md",
+    "framework/spec/check-builds-live.mjs",
+    "framework/spec/check-builds-store.mjs",
+    "framework/spec/check-no-pipeline-status-file.mjs",
+    "framework/spec/check-pipeline-status-rows.mjs",
+    "framework/spec/check-store-encoding.mjs",
+    "framework/spec/pipeline-status-file.baseline.json"
+   ]
+  },
+  {
+   "kind": "builds",
+   "id": "builds",
+   "files": [
+    "_claude/builds/README.md",
+    "_claude/builds/orchestrator.json",
+    "_claude/builds/origins.json",
+    "_claude/builds/reports/emergency-rip-out-the-7-mb-status-.md",
+    "_claude/builds/reports/plugin-removal-check.md",
+    "_claude/builds/shipped/fix-ci-pr945-profile-manager.json",
+    "_claude/builds/store.json"
+   ]
+  },
+  {
+   "kind": "app",
+   "id": "console-web",
+   "files": [
+    "apps/console-web/server/data_store.py",
+    "apps/console-web/server/main.py",
+    "apps/console-web/server/mcp_server.py",
+    "apps/console-web/server/test_data_store.py",
+    "apps/console-web/server/tests/test_host_services.py",
+    "apps/console-web/server/tests/test_pipeline_status_summary.py"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "build-profiles",
+   "files": [
+    "apps/console-web/plugins/build-profiles/assets/toolbar/build-profiles.json",
+    "apps/console-web/plugins/build-profiles/help.json",
+    "apps/console-web/plugins/build-profiles/web/build-profiles.css",
+    "apps/console-web/plugins/build-profiles/web/index.tsx",
+    "apps/console-web/plugins/build-profiles/web/menu.ts"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "cli",
+   "files": [
+    "framework/cli/builds-live.mjs",
+    "framework/cli/builds-store.mjs",
+    "framework/cli/land-resolve.py",
+    "framework/cli/profiles.mjs",
+    "framework/cli/worktree-setup.mjs"
+   ]
+  },
+  {
+   "kind": "deploy",
+   "id": "deploy",
+   "files": [
+    "deploy/host-services/test-hostd.mjs",
+    "deploy/lander/git.mjs",
+    "deploy/lander/land-rules.mjs",
+    "deploy/lander/test/lander-core.test.mjs"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "feature-matrix",
+   "files": [
+    "apps/console-web/plugins/feature-matrix/matrix.mjs",
+    "apps/console-web/plugins/feature-matrix/test-fixtures/tracker-builds.json",
+    "apps/console-web/plugins/feature-matrix/test.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "core",
+   "files": [
+    "framework/core/data-files.mjs",
+    "framework/core/tracking-paths.mjs"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "agent-swarm",
+   "files": [
+    "apps/console-web/plugins/agent-swarm/swarm.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "schemas",
+   "files": [
+    "framework/schemas/data-store-paths.json"
+   ]
+  },
+  {
+   "kind": "docs",
+   "id": "docs",
+   "files": [
+    "_claude/THREADS.md"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".gitattributes",
+   "files": [
+    ".gitattributes"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".github",
+   "files": [
+    ".github/workflows/android.yml"
+   ]
+  },
+  {
+   "kind": "other",
+   "id": ".gitignore",
+   "files": [
+    ".gitignore"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "name": "After each: node framework/cli/plugin-lifecycle.mjs check <folder> --after-uninstall, node framework/cli/token-registry.mjs check, lazy-loader-check.mts, menu-reach.mts, node apps/console-web/plugins/glossary-index/catalog.mjs --check (while that plugin exists).",
+   "command": "node framework/cli/plugin-lifecycle.mjs check <folder> --after-uninstall",
+   "result": "unknown",
+   "detail": ""
+  }
+ ],
+ "uiReview": [],
+ "cost": {
+  "usd": 3.5089,
+  "estimated": false,
+  "tokens": {
+   "input": 44,
+   "output": 894,
+   "cacheRead": 1338501,
+   "cacheWrite": 118766
+  }
+ },
+ "report": "_claude/builds/reports/plugin-removal-check.md",
+ "open": [
+  "s1: REPORT ONLY, change no code. Audit plugins codebase-changes, changes-grid, activity. For each, search framework/, apps/console-web/ (src, server, other plugins, scripts), deploy/, services/, apps/phon"
+ ]
+}

@@ -29,6 +29,7 @@ and removes the retired `axf-pipeline`, `axf-auto-land` and `axf-watchdog` crons
 | A `failed` build or step under `maxAttempts` | Retried forward: back into the status it failed in (`failedFrom`), attempt N+1 |
 | An Opus step that used up its attempts in its slot | Raised to Fable once, as a reset: a fresh attempt count, the reason in its log |
 | Attempts used up (the lander's builds too) | Stays `failed`, ONE alert to Brett. Only a reset moves it on: `orchestrator.mjs retry <build>` |
+| A build not marked landed whose every step branch is already in `origin/main` (the squash merge of its PR, a merge the lander resolved, a deleted branch by its noted commits) | `landed`, with the merging PR and the merge commit: the rule "keep landed", `framework/cli/watchdog-keep-landed.mjs` (`scan` shows its verdicts). The store's guards still judge the write; a refusal is logged, never forced |
 
 Waiting is not stuck: a `split` build has no time budget at all while any build holds the active place, and a build
 that failed while active still holds it (the contract's `holdsActive`; Nov 21 2026: four builds were failed and given up

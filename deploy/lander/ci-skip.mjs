@@ -61,7 +61,7 @@ export function ciSkipSettings(section) {
   return { enabled: x.enabled !== false, rules };
 }
 
-/** Where the gate plugin keeps its rule set (gate-store.mjs: <console root>/.axf-console/plugins/gate/rules.json). */
+/** Where the gate plugin keeps its rule set (gate-store.mjs: <console root>/.axf-console/plugins/gate/rules.json). */ // axf-plugin:gate
 export const gateRulesFile = (s, env = process.env) => join(envOf(env, 'AXF_GATE_DIR') || join(dirname(s.dataDir), 'plugins', 'gate'), 'rules.json');
 
 /** The settings in force, from the gate rule set. Never throws: what cannot be read is the default. */
