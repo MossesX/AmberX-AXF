@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10572,
- "updatedAt": "2026-11-29T08:32:04.651Z",
+ "rev": 10573,
+ "updatedAt": "2026-11-29T08:32:22.391Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -61768,7 +61768,7 @@
    "title": "Scrollable menus that stay on screen",
    "category": "Framework > Menus",
    "detail": "Brett, Nov 3 2026 (voice): application menus need to be scrollable when they reach beyond the screen. Framework level: menubar dropdowns, submenus, context and overflow menus cap to the available viewport height (safe areas, banner, keyboard via visualViewport), scroll inside with fade hints, flip/shift before scrolling, submenus open left at the right edge. Tokens only. Agent: Janitor Joey.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -61777,7 +61777,7 @@
    "mergedAt": "2026-11-04T01:22:37Z",
    "priority": "P0",
    "createdAt": "2026-11-03T17:56:44.297Z",
-   "updatedAt": "2026-11-28T23:22:17.622Z",
+   "updatedAt": "2026-11-29T08:32:04.800Z",
    "builtAt": "2026-11-03T18:16:08.260Z",
    "notes": [
     {
@@ -61803,6 +61803,10 @@
     {
      "text": "Watchdog: PR #268 merged 2026-11-04 01:22 and the build never heard: the merge is recorded, CI on f18333c726 is next.",
      "at": "2026-11-28T23:22:17.622Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on f18333c726: landed.",
+     "at": "2026-11-29T08:32:04.800Z"
     }
    ],
    "approvals": [],
@@ -61823,9 +61827,9 @@
     "pr": 268,
     "sha": "f18333c726665895198dcb4a515892213be87cde",
     "mergedAt": "2026-11-04T01:22:37Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-29T08:32:04.800Z",
+    "ciRun": "commit@f18333c726665895198dcb4a515892213be87cde",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -61978,7 +61982,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 59,
+   "rev": 60,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -64007,7 +64011,7 @@
    "mergedAt": "2026-11-04T02:12:59Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:09:04.730Z",
-   "updatedAt": "2026-11-12T03:29:33Z",
+   "updatedAt": "2026-11-29T08:32:12.671Z",
    "builtAt": "2026-11-03T19:56:34.846Z",
    "notes": [
     {
@@ -64041,6 +64045,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #277 merged 2026-11-04 02:12 and the build never heard: the merge is recorded, CI on c273c3ba20 is next.",
+     "at": "2026-11-29T08:32:12.671Z"
     }
    ],
    "approvals": [],
@@ -64056,6 +64064,17 @@
     "verbatim": false,
     "from": "brief",
     "addenda": []
+   },
+   "landed": {
+    "pr": 277,
+    "sha": "c273c3ba20b5b700e35bc086d6b5c1feddab358b",
+    "mergedAt": "2026-11-04T02:12:59Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-ui-review-shots",
@@ -64179,11 +64198,11 @@
     "all"
    ],
    "order": {
-    "all": 266
+    "all": 272
    },
    "kind": "build",
    "planRef": "",
-   "rev": 53,
+   "rev": 65,
    "deleted": false,
    "deletedAt": "",
    "pending": {
