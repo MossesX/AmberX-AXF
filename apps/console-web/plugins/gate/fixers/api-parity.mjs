@@ -3,7 +3,7 @@
  * same four ways: REST (/api/plugins/<folder>/…), MCP (plugin-commands@1 makes a tool of every commands.items entry),
  * the CLI (`axf <folder> <command>`, the same registry) and voice (a console action registered in the plugin's web part).
  *
- * check: per plugin in scope, a commands.items route with no handler in server/routes.py (REST), a plugin with routes
+ * check: per plugin in scope, a commands.items route with no handler in server/routes.py or a router module beside it (REST), a plugin with routes
  *   but no commands block (MCP + CLI), a plugin with a view but no console action (voice).
  * fix ctx.add = { plugin, id, route: "POST /thing", title, description, readOnly? } scaffolds one new action or setting:
  *   the commands.items entry (→ MCP tool + CLI), a route stub in server/routes.py answering 501 until it is written, and
@@ -34,6 +34,8 @@ export function hasHandler(py, route) {
   return false;
 }
 
+/** routes.py plus the router modules beside it (routes.py includes them: server/<name>.py with its own @router routes). */
+const serverText = (dir) => { try { return readdirSync(join(dir, 'server')).filter((f) => /\.py$/.test(f) && f !== 'routes.py' && !/^test_|_test\.py$/.test(f)).sort().map((f) => readText(join(dir, 'server', f))).join('\n'); } catch { return ''; } };
 const webText = (dir) => { try { return readdirSync(join(dir, 'web')).filter((f) => /\.tsx?$/.test(f)).map((f) => readText(join(dir, 'web', f))).join('\n'); } catch { return ''; } };
 
 /** One plugin's gaps, each `<folder>: <surface>: <what>`. */
@@ -43,7 +45,8 @@ export function gaps(ctx, folder) {
   const py = readText(join(p.dir, 'server', 'routes.py'));
   const out = [];
   if (py && /@router\./.test(py) && !p.manifest.commands) out.push(`${folder}: mcp+cli: routes.py has routes but plugin.json has no commands block`);
-  if (py) for (const c of items) if (c.route && !hasHandler(py, c.route)) out.push(`${folder}: rest: ${c.id} (${c.route}) has no handler in server/routes.py`);
+  const handlers = py ? `${py}\n${serverText(p.dir)}` : '';
+  if (py) for (const c of items) if (c.route && !hasHandler(handlers, c.route)) out.push(`${folder}: rest: ${c.id} (${c.route}) has no handler in server/routes.py`);
   const hasView = (p.manifest.provides || []).includes(`view:${folder}`);
   if (hasView && items.length && !/actions\.register\(/.test(webText(p.dir))) out.push(`${folder}: voice: no console action registered in web/`);
   return out;
