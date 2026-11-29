@@ -142,6 +142,11 @@
         "target": "action:fixer-watch.collapse-all",
         "title": "Collapse all",
         "text": "Closes every branch of the plan tree."
+      },
+      {
+        "target": "layout",
+        "title": "Layout",
+        "text": "How the page is arranged. Strips on top puts the timer, cost and health in a row above the tabs. Side rail stacks them at the side so the tabs get the full height. Plan tree beside the terminal keeps the tree in view while you read the output. On a phone all three look the same."
       }
     ],
     "intros": [

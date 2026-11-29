@@ -1,7 +1,8 @@
 /**
  * Screenshots of Builds → Fixer Watch for UI Review: desktop and phone, one per scene, against `vite preview` of
  * dist/ with /api/plugins/fixer-watch answered in the page from a scripted run (no fixer, no server part):
- *   tree      the Plan tree mid-run: nested decisions and actions, every badge, a row's details open, cost per plan
+ *   tree      the Plan tree mid-run: nested decisions and actions, every badge, a row's details open, cost per plan;
+ *             once per layout (strips, rail, split: the UI Review choice set in ../choices.json)
  *   terminal  the Terminal tab following the live output
  *   plain     the Plain English tab
  *   kill      the kill switch asking for its reason
@@ -18,7 +19,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -195,6 +196,7 @@ function installFixerApi({ scene, live, ended, ending, runs }) {
 const ME = { wall: false, hub: '', appearanceHub: 'off', user: null, admin: true, role: 'admin', themes: true, plugins: [] };
 const VIEW = '[data-axf-target="view:fixer-watch"]';
 const SCENES = (process.env.FW_SHOTS_ONLY || 'tree,terminal,plain,kill,ended,empty').split(',');
+const LAYOUTS = ['strips', 'rail', 'split'];
 const problems = [];
 const say = (m) => process.stderr.write(`${m}\n`);
 
@@ -215,8 +217,9 @@ try {
   browser = await playwright.chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   mkdirSync(OUT, { recursive: true });
   const shots = [];
-  for (const scene of SCENES) {
+  for (const [scene, layout] of SCENES.flatMap((sc) => (sc === 'tree' ? LAYOUTS : ['strips']).map((l) => [sc, l]))) {
     for (const [device, viewport, mobile] of [['desktop', { width: 1440, height: 1000 }, false], ['phone', { width: 412, height: 915 }, true]]) {
+      const tag = layout === 'strips' ? '' : `-${layout}`;
       const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
       const page = await ctx.newPage();
       const errors = [];
@@ -227,21 +230,23 @@ try {
         if (r.request().method() === 'GET' && u.pathname === '/api/events') return r.abort();
         return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'offline (shots)' }) });
       });
+      // the layout being shown: the page's own setting, seeded in the console's saved settings before it starts
+      if (layout !== 'strips') await page.addInitScript((pick) => { const k = 'axf:axf-console:settings'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v['fixer-watch.layout'] = pick; localStorage.setItem(k, JSON.stringify(v)); }, layout);
       await page.addInitScript(installFixerApi, { scene, live: LIVE, ended: ENDED, ending: ENDING, runs: [summary(LIVE), OLD] });
       await page.goto(`http://127.0.0.1:${PORT}/`);
       await page.waitForFunction(() => typeof window.axfConsoleControl === 'function', null, { timeout: 90_000 });
       const run = (cmd) => page.evaluate((c) => window.axfConsoleControl(c), cmd);
       let known = false;
       for (let i = 0; i < 150 && !known; i++) { known = !!(await run({ verb: 'state', address: 'plugin:ai.amberx.axf.console.fixer-watch' })).ok; if (!known) await sleep(1000); }
-      if (!known) problems.push(`${scene} ${device}: the plugin never registered`);
+      if (!known) problems.push(`${scene}${tag} ${device}: the plugin never registered`);
       // the deep link: console_show / console_open land on the page by its address
       let opened;
       for (let i = 0; i < 20; i++) { opened = await run({ verb: 'open', address: 'view:fixer-watch' }); if (opened.ok) break; await sleep(1500); }
-      if (!opened?.ok) problems.push(`${scene} ${device}: view:fixer-watch did not open (${JSON.stringify(opened).slice(0, 200)})`);
-      await page.waitForSelector(VIEW, { timeout: 60_000 }).catch((e) => problems.push(`${scene} ${device}: ${e.message.split('\n')[0]}`));
+      if (!opened?.ok) problems.push(`${scene}${tag} ${device}: view:fixer-watch did not open (${JSON.stringify(opened).slice(0, 200)})`);
+      await page.waitForSelector(VIEW, { timeout: 60_000 }).catch((e) => problems.push(`${scene}${tag} ${device}: ${e.message.split('\n')[0]}`));
       const view = page.locator(VIEW);
-      const tab = async (name) => { await view.getByRole('tab', { name }).first().click({ timeout: 15_000 }).catch((e) => problems.push(`${scene} ${device}: tab ${name}: ${e.message.split('\n')[0]}`)); };
-      const expect = async (what, fn) => { let ok = false; try { ok = await fn(); } catch (e) { say(`${scene} ${device}: ${what}: ${e.message.split('\n')[0]}`); } if (!ok) problems.push(`${scene} ${device}: ${what}`); };
+      const tab = async (name) => { await view.getByRole('tab', { name }).first().click({ timeout: 15_000 }).catch((e) => problems.push(`${scene}${tag} ${device}: tab ${name}: ${e.message.split('\n')[0]}`)); };
+      const expect = async (what, fn) => { let ok = false; try { ok = await fn(); } catch (e) { say(`${scene}${tag} ${device}: ${what}: ${e.message.split('\n')[0]}`); } if (!ok) problems.push(`${scene}${tag} ${device}: ${what}`); };
 
       if (scene === 'empty') {
         await sleep(1500);
@@ -254,6 +259,8 @@ try {
           await expect('a retry nests under the failure that caused it', async () => (await view.locator('[data-row="a-5"]').getAttribute('aria-level')) === '7');
         }
         if (scene === 'tree') {
+          await expect('the page is in the layout asked for', async () => (await view.getAttribute('data-layout')) === layout);
+          if (layout === 'split' && !mobile) await expect('the tree stays in view beside the terminal', async () => (await view.locator('[role="tree"]').count()) === 1 && (await view.locator('[data-axf-target="pane:fixer-watch.terminal"]').count()) === 1);
           await expect('all four badges show', async () => { const t = await view.locator('[role="tree"]').innerText(); return ['Running', 'Passed', 'Failed', 'Skipped'].every((w) => t.includes(w)); });
           await expect('a plan row shows the cost of everything under it', async () => (await view.locator('[data-row="plan-1"] .axp-fixer-watch__cost').first().innerText()) === '$0.33');
           const clock = view.locator('[data-axf-target="stat:fixer-watch.runtime"] dd').first();
@@ -266,7 +273,7 @@ try {
           await expect('a collapsed branch hides its rows', async () => (await view.locator('[data-row="a-7"]').count()) === 0);
           await view.locator('[data-row="a-3"] .axp-fixer-watch__row').click();
           await expect('a single click opens the details inline', async () => (await view.locator('[data-axf-target="details:fixer-watch.a-3"]').innerText()).includes('a prune operation is already running'));
-          if (!mobile) {
+          if (!mobile && layout === 'strips') {
             await view.locator('[data-row="d-3"] .axp-fixer-watch__row').click({ button: 'right' });
             await expect('right-click opens the row menu', async () => (await page.getByText('Expand everything under it').count()) > 0);
             await sleep(600);
@@ -298,7 +305,7 @@ try {
         }
       }
       await sleep(700);
-      const file = join(OUT, `fixer-watch-${scene}-${device}.png`);
+      const file = join(OUT, `fixer-watch-${scene}${tag}-${device}.png`);
       await page.screenshot({ path: file, fullPage: !mobile, timeout: 120_000 });
       shots.push(file);
       if (scene === 'kill') {
@@ -307,10 +314,12 @@ try {
         await expect('the kill carries confirm and the reason', async () => { const k = await page.evaluate(() => window.__fixerKills); return k.length === 1 && k[0].confirm === true && k[0].reason === KILL_WHY; });
         await expect('the page shows the run ended once the stream says so', async () => { await view.getByText('Stopped with the kill switch').first().waitFor({ timeout: 10_000 }); return true; });
       }
-      if (errors.length) problems.push(`${scene} ${device}: page errors: ${errors.slice(0, 3).join(' | ')}`);
+      if (errors.length) problems.push(`${scene}${tag} ${device}: page errors: ${errors.slice(0, 3).join(' | ')}`);
       await ctx.close();
     }
   }
+  // the choice set beside its pictures: review.mjs submit --choices <out-dir>/choices.json
+  copyFileSync(join(HERE, '../choices.json'), join(OUT, 'choices.json'));
   console.log(shots.join('\n'));
   await browser.close(); browser = null;
   stopServer();

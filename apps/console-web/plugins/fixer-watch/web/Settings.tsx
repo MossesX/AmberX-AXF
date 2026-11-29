@@ -4,6 +4,7 @@
  *   fixer-watch.buffer          how many terminal chunks the page keeps (older ones are read from the server on demand)
  *   fixer-watch.healthInterval  how often the host's health is sampled into the stream: 1, 2 or 5 seconds
  *   fixer-watch.defaultTab      the tab the page opens on: terminal, plain or tree
+ *   fixer-watch.layout          how the page is laid out: strips (on top), rail (at the side) or split (tree beside the terminal)
  *
  * The three are a settings group (schema → generated controls), so they follow the settings interface asset, its
  * levels and its search like every other setting. `useFixerSettings` reads them live; `useHealthInterval` tells the
@@ -20,6 +21,7 @@ export const KEYS = {
   buffer: 'fixer-watch.buffer',
   healthInterval: 'fixer-watch.healthInterval',
   defaultTab: 'fixer-watch.defaultTab',
+  layout: 'fixer-watch.layout',
 } as const;
 
 export const BUFFER_DEFAULT = 2000;
@@ -28,8 +30,12 @@ export const BUFFER_MAX = 20_000;
 export const HEALTH_INTERVALS = [1, 2, 5] as const;
 export const HEALTH_DEFAULT = 5;
 export const TAB_DEFAULT: Tab = 'tree';
+/** The page's layouts (UI Review choice set `fixer-watch-layout`; the container assets in assets/container carry the same ids). */
+export const LAYOUTS = ['strips', 'rail', 'split'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+export const LAYOUT_DEFAULT: Layout = 'strips';
 
-export interface FixerSettings { buffer: number; healthInterval: number; defaultTab: Tab }
+export interface FixerSettings { buffer: number; healthInterval: number; defaultTab: Tab; layout: Layout }
 
 export const settingsGroup: SettingsGroup = {
   id: 'fixer-watch.page',
@@ -41,6 +47,8 @@ export const settingsGroup: SettingsGroup = {
   settings: [
     { key: KEYS.defaultTab, label: 'Open on', kind: 'choice', default: TAB_DEFAULT, options: [{ value: 'tree', label: 'Plan tree' }, { value: 'plain', label: 'Plain English' }, { value: 'terminal', label: 'Terminal' }],
       description: 'The tab the page shows when it opens.' },
+    { key: KEYS.layout, label: 'Layout', kind: 'choice', default: LAYOUT_DEFAULT, options: [{ value: 'strips', label: 'Strips on top' }, { value: 'rail', label: 'Strips in a side rail' }, { value: 'split', label: 'Plan tree beside the terminal' }],
+      description: 'Where the timer, cost and health sit, and whether the plan tree stays in view. On a phone every layout stacks the same way.' },
     { key: KEYS.buffer, label: 'Terminal buffer (chunks)', kind: 'number', default: BUFFER_DEFAULT, min: BUFFER_MIN, max: BUFFER_MAX, step: 100,
       description: 'How much terminal output the page keeps in memory. Older output is read from the server when you ask for it.' },
     { key: KEYS.healthInterval, label: 'Health sample every', kind: 'choice', default: String(HEALTH_DEFAULT), options: HEALTH_INTERVALS.map((s) => ({ value: String(s), label: s === 1 ? '1 second' : `${s} seconds` })),
@@ -52,10 +60,12 @@ export function readSettings(get: (key: string) => unknown): FixerSettings {
   const b = Number(get(KEYS.buffer));
   const h = Number(get(KEYS.healthInterval));
   const t = get(KEYS.defaultTab);
+  const l = get(KEYS.layout);
   return {
     buffer: Number.isFinite(b) && b > 0 ? Math.min(BUFFER_MAX, Math.max(BUFFER_MIN, Math.round(b))) : BUFFER_DEFAULT,
     healthInterval: (HEALTH_INTERVALS as readonly number[]).includes(h) ? h : HEALTH_DEFAULT,
     defaultTab: isTab(t) ? t : TAB_DEFAULT,
+    layout: (LAYOUTS as readonly unknown[]).includes(l) ? (l as Layout) : LAYOUT_DEFAULT,
   };
 }
 

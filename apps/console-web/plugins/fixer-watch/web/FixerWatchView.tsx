@@ -6,13 +6,17 @@
  * on the tab-group asset): Terminal, Plain English, Plan tree. All of it is one folded document (fixer-run@1) fed by
  * one stream (useFixerStream), so the tabs and the strips cannot disagree.
  *
+ * Layouts (setting `fixer-watch.layout`, UI Review choice set `fixer-watch-layout`): `strips` puts the strips in a row
+ * above the tabs; `rail` stacks them in a rail beside the tabs, which get the full height; `split` keeps the Plan tree
+ * in view on the left with Terminal and Plain English in tabs on the right. On a phone all three stack the same way.
+ *
  * console-control@1: `view:fixer-watch` (console_show / console_open), `tab:fixer-watch.tabs=terminal | plain | tree`,
  * the page toolbar `view:fixer-watch` (Expand all, Collapse all, Go to running), `button:kill-switch | kill-confirm |
  * kill-cancel | follow`, `pane:fixer-watch.terminal | plain | tree`, `row:fixer-watch.<node id>`,
  * `stat:fixer-watch.runtime | action-time | time-left | usd | tokens | cpu | memory | disk`.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chip, Icon, SelectField, SkinScope, TabGroup, type TabDef } from '@console/axf/react';
+import { Chip, Icon, SelectField, SkinScope, TabGroup, useIsPhone, type TabDef } from '@console/axf/react';
 import { CostMeter } from './CostMeter';
 import { tree, useTree, VIEW_ID, type Tab } from './contextMenu';
 import { healthOf, totals as totalsOf, type Outcome, type Run } from './fixerRun';
@@ -83,15 +87,22 @@ export function FixerWatchView() {
   // A picked run that is gone from the list (uninstalled data, another console) falls back to the live one.
   useEffect(() => { if (pick !== LIVE && fx.runs.length && !fx.runs.some((r) => r.id === pick)) setPick(LIVE); }, [pick, fx.runs]);
 
-  const tabs: TabDef<Tab>[] = [
+  // `split` needs the width for two panes: on a phone it is the three tabs like every other layout
+  const phone = useIsPhone();
+  const split = settings.layout === 'split' && !phone;
+  const allTabs: TabDef<Tab>[] = [
     { value: 'terminal', label: 'Terminal', icon: 'terminal' },
     { value: 'plain', label: 'Plain English', icon: 'info' },
     { value: 'tree', label: 'Plan tree', icon: 'branch', badge: t.counts.action.running || undefined },
   ];
+  const tabs = split ? allTabs.filter((x) => x.value !== 'tree') : allTabs;
+  // beside an always-open tree, asking for the tree tab shows the terminal
+  const tab: Tab = split && ui.tab === 'tree' ? 'terminal' : ui.tab;
+  const planTree = <PlanTree state={fx.state} totals={t} sinceMs={sinceMs} feed={fx.feed} />;
   const run = fx.state.run;
 
   return (
-    <SkinScope kind="plugin" id={PLUGIN_ID} className="axp-fixer-watch" attrs={{ 'data-axf-target': `view:${VIEW_ID}` }}>
+    <SkinScope kind="plugin" id={PLUGIN_ID} className={`axp-fixer-watch is-layout-${settings.layout}`} attrs={{ 'data-axf-target': `view:${VIEW_ID}`, 'data-layout': settings.layout }}>
       <header className="fx-pagehead axp-fixer-watch__pagehead">
         <div className="axp-fixer-watch__heading">
           <p className="fx-eyebrow">Builds</p>
@@ -112,17 +123,22 @@ export function FixerWatchView() {
         {run.state === 'ended' && run.why && <span className="axp-fixer-watch__why fx-small">{run.why}</span>}
       </div>
 
-      <div className="axp-fixer-watch__strips">
-        <TimerStrip totals={t} />
-        <CostMeter totals={t} />
-        <HealthStrip health={health} totals={t} kill={fx.state.kill} busy={fx.killing} onKill={fx.kill} />
-      </div>
+      <div className="axp-fixer-watch__main">
+        <div className="axp-fixer-watch__strips">
+          <TimerStrip totals={t} />
+          <CostMeter totals={t} />
+          <HealthStrip health={health} totals={t} kill={fx.state.kill} busy={fx.killing} onKill={fx.kill} />
+        </div>
 
-      <TabGroup<Tab> id="fixer-watch.tabs" label="Fixer Watch" className="axp-fixer-watch__tabs" value={ui.tab} onChange={(v) => tree.setTab(v)} tabs={tabs}>
-        {ui.tab === 'terminal' && <TerminalTab chunks={fx.chunks} hasOlder={fx.hasOlder} feed={fx.feed} selected={ui.selected} jump={ui.jump} onLoadOlder={fx.loadOlder} />}
-        {ui.tab === 'plain' && <PlainTab says={fx.state.says} feed={fx.feed} onShowRow={(id) => tree.select(id)} />}
-        {ui.tab === 'tree' && <PlanTree state={fx.state} totals={t} sinceMs={sinceMs} feed={fx.feed} />}
-      </TabGroup>
+        <div className="axp-fixer-watch__work">
+          {split && <div className="axp-fixer-watch__side">{planTree}</div>}
+          <TabGroup<Tab> id="fixer-watch.tabs" label="Fixer Watch" className="axp-fixer-watch__tabs" value={tab} onChange={(v) => tree.setTab(v)} tabs={tabs}>
+            {tab === 'terminal' && <TerminalTab chunks={fx.chunks} hasOlder={fx.hasOlder} feed={fx.feed} selected={ui.selected} jump={ui.jump} onLoadOlder={fx.loadOlder} />}
+            {tab === 'plain' && <PlainTab says={fx.state.says} feed={fx.feed} onShowRow={(id) => tree.select(id)} />}
+            {tab === 'tree' && planTree}
+          </TabGroup>
+        </div>
+      </div>
     </SkinScope>
   );
 }

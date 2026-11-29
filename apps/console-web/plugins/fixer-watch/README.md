@@ -38,7 +38,8 @@ connection resumes from the last event it saw.
 | `web/` | the page: `FixerWatchView.tsx` (shell), `useFixerStream.ts` (the stream hook), the three tabs, the strips |
 | `assets/toolbar/fixer-watch.json` | the plan tree's page toolbar (Expand all, Collapse all, Go to running) |
 | `assets/settings/default-fixer-watch.json` | the plugin's settings interface |
-| `e2e/shots.mjs` | desktop and phone screenshots of every tab, on a scripted run |
+| `assets/container/`, `choices.json` | the three page layouts offered in UI Review (ui-choices@1) |
+| `e2e/shots.mjs` | a browser run of the page on a scripted live stream: checks what it shows and takes desktop and phone screenshots of every tab and layout |
 | `test.py` | self-test of the server part (CI runs every plugin's `test.py`) |
 
 ## Where the fixer is
@@ -108,8 +109,19 @@ health | source | kill --reason "…" --confirm` (`AXF_CONSOLE_URL`, `AXF_TOKEN`
 
 ## Settings
 
-Settings → Plugins → Fixer Watch: the tab the page opens on, the terminal buffer size, how often health is sampled
-(1, 2 or 5 seconds), and Install & uninstall.
+Settings → Plugins → Fixer Watch: the tab the page opens on, the layout, the terminal buffer size, how often health
+is sampled (1, 2 or 5 seconds), and Install & uninstall.
+
+Layouts (`fixer-watch.layout`; the UI Review choice set `fixer-watch-layout` in `choices.json`, one container asset
+per option in `assets/container/`):
+
+| Layout | What |
+| --- | --- |
+| `strips` (default) | timer, cost and health in a row above the tabs |
+| `rail` | the strips stacked in a rail at the side; the tabs get the full height |
+| `split` | the Plan tree stays in view on the left, Terminal and Plain English are tabs on the right |
+
+On a phone all three stack the same way.
 
 ## Data
 
