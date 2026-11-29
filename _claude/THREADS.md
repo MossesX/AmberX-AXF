@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `amberx-approval-pop-up-not-showing-only-the-android-notification` added (2 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `remove-console-s-own-notes-manager` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `pending-tab-one-collapsed-row-per-build` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `unlink-plan-studio-builds-delete-all` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:31 UTC · `nothing-saved-browser-all-console` → queued, note (all) · cli
 - 2026-11-29 22:31 UTC · `nothing-saved-browser-all-console` → pending, note (all) · cli
 - 2026-11-29 22:32 UTC · `urgent-console-perf` → landed, note (all) · watchdog
+- 2026-11-29 22:32 UTC · `fable-no-approval` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
