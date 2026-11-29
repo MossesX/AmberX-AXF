@@ -685,3 +685,18 @@ jobs:
         with:
           name: kernel-test-reports
           path: framework/android/axf-kernel/build/reports/tests/**
+  # main is green again: the "CI build errors" issue has nothing left to report. On a push to main where no job failed or
+  # was cancelled, comment the green commit on the open issue and close it; the next red main run opens a new one.
+  close-ci-errors:
+    name: Close the CI build errors issue (main is green)
+    needs: [scope, engine, console, android]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - name: Close the open "CI build errors" issue
+        run: |
+          N=$(gh issue list --repo "${{ github.repository }}" --search "CI build errors in:title" --state open --json number --jq '.[0].number')
+          [ -n "$N" ] || { echo "no open CI build errors issue"; exit 0; }
+          gh issue comment "$N" --repo "${{ github.repository }}" --body "Main is green at ${{ github.sha }} (run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}): closing. The next red main run opens a new issue."
+          gh issue close "$N" --repo "${{ github.repository }}" --reason completed
