@@ -4,9 +4,9 @@
   "exempt": [
     "activity", "agent-manager", "agent-slots", "agent-swarm", "agent-voice", "ai-assistant", "ai-keys", "alerts-bell", "amberx-listeners", "approvals-banner",
     "brand-library", "build-orchestrator", "build-profiles", "builds-page", "chat-viewer", "claude-accounts", "claude-badge", "claude-handoff", "claude-session",
-    "claude-settings", "codebase-changes", "console-commands", "console-terminal", "container-access", "crew-live", "demonstration-designer", "follow-amber",
-    "github-app", "glossary-index", "hub-sync", "maintenance", "mcp-client", "md-studio", "molly-guide", "notes-browser", "notify-control", "output-recorder",
-    "plugin-commands", "plugin-manager", "plugin-switches", "project-switcher", "ref-links", "session-checkin", "shipped-features", "snapshot-manager",
-    "systems-check", "theme-editor", "theme-manager", "todo-manager", "token-control", "ui-review", "voice-notes"
+    "claude-settings", "codebase-changes", "console-commands", "console-terminal", "container-access", "crew-live", "follow-amber", "github-app", "glossary-index",
+    "hub-sync", "maintenance", "mcp-client", "molly-guide", "notes-browser", "notify-control", "output-recorder", "plugin-commands", "plugin-manager",
+    "plugin-switches", "project-switcher", "shipped-features", "snapshot-manager", "systems-check", "theme-manager", "todo-manager", "token-control", "ui-review",
+    "voice-notes"
   ]
 }

@@ -219,12 +219,6 @@
         "kind": "screen"
       },
       {
-        "target": "view:session-checkin",
-        "title": "Sessions",
-        "text": "Every Claude session that checked in: where it ran, what it's doing.",
-        "kind": "screen"
-      },
-      {
         "target": "view:theme-manager",
         "title": "Theme manager",
         "text": "Make and edit colour and style themes.",

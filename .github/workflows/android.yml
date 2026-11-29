@@ -240,22 +240,16 @@ jobs:
         run: node apps/console-web/plugins/merge-queue-view/test.mjs  # axf-plugin:merge-queue-view
       - name: Lander (one PR per build, size-cap groups, flaky re-run, split, fix session, forward-only statuses; real git, fake GitHub, in-memory store)  # axf-plugin:gate
         run: node --test 'deploy/lander/test/*.test.mjs'
-      - name: Session check-in plugin (installer keeps other hooks, archive scrubs secrets, hook output)
-        run: node apps/console-web/plugins/session-checkin/test.mjs
       - name: Token control plugin (control@1 runner — tokens in the look, AmberX, planner, gate, confirm, CLI, client forms)  # axf-plugin:token-control
         run: node apps/console-web/plugins/token-control/test.mjs  # axf-plugin:token-control
       - name: Console commands plugin (control@1 console domain — CLI words, runner gate + resolve + deliver, confirm, send to a console)  # axf-plugin:console-commands
         run: node apps/console-web/plugins/console-commands/test.mjs  # axf-plugin:console-commands
       - name: Android console app, console side (deep links, native.* actions, bridge calls, tokens shared with the Java shell and axf.css)
         run: node apps/console-web/src/native/nativeRules.test.mjs
-      - name: Reference links plugin (ref@1 runner — builds store + plugin targets, find, explicit touches, ambiguous, missing, resolve, CLI)  # axf-plugin:ref-links
-        run: node apps/console-web/plugins/ref-links/test.mjs  # axf-plugin:ref-links
       - name: Glossary & Index plugin (glossary-catalog@1 — every plugin, feature, screen, control, setting, command, asset and tool has an entry; undescribed items never grow)  # axf-plugin:glossary-index
         run: npx -y tsx apps/console-web/plugins/glossary-index/test.mts && node apps/console-web/plugins/glossary-index/catalog.mjs --check  # axf-plugin:glossary-index
       - name: Badges plugin banner guard (the console banner draws every connection badge by default; fails on zero)  # axf-plugin:claude-badge
         run: npx -y tsx apps/console-web/plugins/claude-badge/banner.test.mts  # axf-plugin:claude-badge
-      - name: Demonstration Designer plugin (pitch-script@1 — benefit sentences, scripts fitted to their length, registry topics, store, chain, clips, settings, CLI)  # axf-plugin:demonstration-designer
-        run: node apps/console-web/plugins/demonstration-designer/test.mjs  # axf-plugin:demonstration-designer
       - name: Plugin commands plugin (control@1 plugins domain — runner gate, reads, dispatch, confirm, CLI)  # axf-plugin:plugin-commands
         run: node apps/console-web/plugins/plugin-commands/test.mjs  # axf-plugin:plugin-commands
       - name: Claude plugin (claude-settings@1 — open registry, owner-only rules, No wait ↔ pass decisions)  # axf-plugin:claude-settings
@@ -458,7 +452,6 @@ jobs:
             python apps/console-web/plugins/output-recorder/test_transcripts.py  # axf-plugin:output-recorder
             python apps/console-web/plugins/claude-session/test.py  # axf-plugin:claude-session
             python apps/console-web/plugins/follow-amber/test.py  # axf-plugin:follow-amber
-            python apps/console-web/plugins/ref-links/server/test_ref_links.py  # reference links: targets (catalog, agents, UI Review), find, resolve, open → refs.<how> through console-commands@1  # axf-plugin:ref-links
             python apps/console-web/server/test_mcp_tools.py         # console MCP: read tools read-only, deletes destructive, veto pass tools
             python apps/console-web/plugins/host-services/test.py  # host-services plugin routes (MCP commands): down state, confirm on destructive presses  # axf-plugin:host-services
             python apps/console-web/server/tests/test_host_services.py  # host services, console half: client down state + endpoint order, REST + plugin routes (confirm on destructive presses), live host API, health@1 items, capability

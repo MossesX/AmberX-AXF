@@ -1,6 +1,6 @@
 # Session check-in (spec)
 
-**Status:** built Oct 18 2026 on Opus 5.5 as the console plugin `apps/console-web/plugins/session-checkin` (see "How it's built" at the end). Installed from Dev Console → Settings → **Session check-in**, or `node apps/console-web/plugins/session-checkin/install.mjs` in a terminal.
+**Status:** removed Nov 29 2026 (build `plugin-removal-part-1-safe-plugins-no`, step s5; on the Do Not Build list). Built Oct 18 2026 on Opus 5.5 as the console plugin `session-checkin`; this file is kept as the record of what it did. The archive in `sessions/` and the `sessions` table stay.
 
 ## What it does
 
@@ -96,7 +96,7 @@ The answer decides which of questions 2–5 apply.
 
 A small, fully specified build that never changes. Its cost per model × effort is **measured**, not guessed.
 
-- **Definition:** `apps/console-web/plugins/session-checkin/baseline/BASELINE-v1.md`, pinned to commit `69e855d` (tag `baseline-v1` to be created from the VPS). The build must:
+- **Definition:** `baseline/BASELINE-v1.md`, pinned to commit `69e855d` (tag `baseline-v1` to be created from the VPS). The build must:
   1. Read three named files: `framework/core/engines/layout.ts`, `framework/spec/PORTING.md`, `framework/schemas/asset-types.json`.
   2. Add one fully specified pure function (`compareSlots(a, b)`, spec in the file) to a scratch copy of `layout.ts`, with five named unit tests.
   3. Run `tsc --noEmit` and the tests; both must pass.
@@ -107,11 +107,11 @@ A small, fully specified build that never changes. Its cost per model × effort 
   - pass/fail
   - model and effort
 - **Usage sources:** Claude Code's `/cost` / usage output, or the API `usage` fields when on an API key.
-- **Calibration:** `apps/console-web/plugins/session-checkin/baseline/calibration.json`, `{ version: "baseline-v1", runs: [...] }`.
+- **Calibration:** `baseline/calibration.json`, `{ version: "baseline-v1", runs: [...] }`.
   - The estimate for a model × effort pair is the **median of its measured runs** × current prices.
   - **Pairs not measured yet** are scaled from the nearest measured pair and labelled **"uncalibrated"**.
   - **Recalibrate** only when Brett asks, or when a new model arrives. He approves each calibration run, because every run costs money.
-- **Prices:** `apps/console-web/plugins/session-checkin/baseline/pricing.json`, with per-million input / output / cache-read prices for each of the three models.
+- **Prices:** `baseline/pricing.json`, with per-million input / output / cache-read prices for each of the three models.
   - Filled in and dated from docs.claude.com when calibrated.
   - The check-in shows the date. If it's older than 60 days, the estimate carries a "prices may be stale" tag.
 - **A new baseline version** (`baseline-v2`) starts a new calibration. It never overwrites v1, so the history stays comparable.
@@ -156,14 +156,14 @@ Every check-in writes one record, `session-log@1`:
 
 ## How it's built
 
-Plugin folder `apps/console-web/plugins/session-checkin/` (id `ai.amberx.axf.console.session-checkin`):
+Plugin folder `session-checkin` under the console plugins, now removed (id `ai.amberx.axf.console.session-checkin`):
 
 | File | Job |
 | --- | --- |
 | `lib.mjs` | Shared logic: config (`session-checkin-config@1`), install targets and hook entries, detection, memory listing, baseline estimates, archive read/write with secret scrubbing |
 | `checkin.mjs` | The hook and CLI: `detect` (SessionStart), `log`, `end` (SessionEnd), `open <n>` (memory, read-only), `list`, `get`, `baseline`, `calibrate` |
 | `install.mjs` | Installer: interactive in a terminal, `--json` for the console wizard (`status`, `preview`, `install`, `uninstall`) |
-| `server/__init__.py` | Console routes `/api/plugins/session-checkin/{status,preview,install,uninstall,sessions,sessions/{id},baseline,pricing,detect}` (console token on every method) |
+| `server/__init__.py` | Console routes `/api/plugins/<plugin>/{status,preview,install,uninstall,sessions,sessions/{id},baseline,pricing,detect}` (console token on every method) |
 | `web/index.tsx` | **Sessions** view (nav → Plugins) and the Settings tab **Session check-in**: Status, Install or change (5-step wizard), Baseline build costs (prices form) |
 | `baseline/` | `BASELINE-v1.md` (the fixed task), `calibration.json` (placeholder seed + measured runs), `pricing.json` |
 | `test.mjs` | Self-test, run in CI |

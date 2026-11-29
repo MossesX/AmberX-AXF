@@ -219,7 +219,6 @@
 .axp-wtnav__cost { color: var(--fx-text) }
 .axp-wtnav__cost.is-estimate { color: var(--fx-muted) }
 .axp-wtnav__empty { padding: var(--fx-dens-gap-xs) var(--fx-dens-gap-xl); font-size: var(--fx-type-root-xs); color: var(--fx-muted) }
-.axp-wtnav__link { gap: var(--fx-dens-gap-xs); color: var(--fx-accent) }
 .axp-wtnav__info { left: 50%; top: 20%; transform: translateX(-50%); width: min(calc(var(--fx-row-h) * 13), 92vw); padding: var(--fx-dens-gap-xl); gap: var(--fx-dens-gap-md) }
 .axp-wtnav__info dl { margin: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs) }
 .axp-wtnav__kv { display: flex; gap: var(--fx-dens-gap-md); font-size: var(--fx-type-root-sm) }
