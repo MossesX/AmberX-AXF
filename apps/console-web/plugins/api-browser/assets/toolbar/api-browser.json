@@ -1,0 +1,27 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "api-browser",
+  "name": "API Browser",
+  "version": "1.0.0",
+  "description": "The API Browser toolbar: make the registry again from the code, and jump to the UI elements that have no console-control address yet.",
+  "author": "AmberX AXF",
+  "tags": ["page", "api-browser"],
+  "data": {
+    "scope": "view:api-browser",
+    "variant": "icons-labels",
+    "align": "end",
+    "showSearch": false,
+    "overflow": { "when": "auto", "keep": 2, "label": "More" },
+    "groups": [
+      {
+        "id": "registry",
+        "label": "Registry",
+        "items": [
+          { "id": "refresh", "icon": "refresh", "label": "Make it again", "action": "handler:api-browser.refresh", "priority": 300, "overflow": "never" },
+          { "id": "gaps", "icon": "alert", "label": "Show gaps", "action": "handler:api-browser.gaps", "priority": 200 }
+        ]
+      }
+    ]
+  }
+}
