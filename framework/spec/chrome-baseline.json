@@ -12,7 +12,6 @@
     "apps/console-web/plugins/notes-browser/web/index.tsx": 1,
     "apps/console-web/plugins/plugin-manager/web/PluginManager.tsx": 1,
     "apps/console-web/plugins/plugin-manager/web/views.tsx": 1,
-    "apps/console-web/plugins/plugins-menu/web/index.tsx": 1,
     "apps/console-web/plugins/systems-check/web/KeysBanner.tsx": 2,
     "apps/console-web/plugins/systems-check/web/SystemCheck.tsx": 3,
     "apps/console-web/plugins/systems-check/web/WhatsNew.tsx": 1,

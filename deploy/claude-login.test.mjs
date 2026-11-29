@@ -192,7 +192,7 @@ echo '{"type":"result","result":"done"}'
   ok(bad.status === 2 && /--account is a saved account name/.test(bad.stderr), 'a bad --account is refused before anything starts');
   ok(await until(() => !existsSync(join(d2, '.axf-claude')) && !existsSync(join(d3, '.axf-claude'))), 'their copies are gone too');
   spawnSync('tmux', ['kill-server'], { env: runEnv });
-  rmSync(sock, { recursive: true, force: true });
+  rmSync(sock, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 } else console.log('(tmux missing: skipped the claude-headless.sh end-to-end checks)');
 
 // ── the agent swarm runner gets its own copy too ─────────────────────────────────────────────────────────────────
@@ -214,6 +214,8 @@ ok(!existsSync(join(wd, '.axf-claude')), '…deleted when the job ends');
 delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
 } else console.log('(agent swarm not installed: skipped)');
 
-rmSync(tmp, { recursive: true, force: true });
+// a launched session (tmux, the fake claude) can still be writing in tmp: retry the removal, and a leftover temp dir
+// never fails the checks
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (e) { console.log(`(could not remove ${tmp}: ${e.code || e.message})`); }
 console.log(`claude-login: ${n - failed}/${n} checks passed`);
 if (failed) process.exit(1);

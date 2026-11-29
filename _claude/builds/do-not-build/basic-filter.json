@@ -1,0 +1,20 @@
+{
+  "id": "basic-filter",
+  "kind": "plugin",
+  "name": "Basic filter",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s3",
+  "reason": "Rule-based filter dialog for data grids. No other code used it, it was switched off on the live console and had no saved data.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 34, verdict SAFE)",
+  "doNotRebuild": [
+    "The Basic filter dialog (dialog basic-filter, action basic-filter.open) and its settings tab",
+    "Its data-grid toolbar and Plugin switches row contributions",
+    "The basic-filter.* browser settings keys"
+  ],
+  "stillKept": [
+    "The framework data grid, its dataset transforms and filter slot",
+    "Plugin switches and its row slot",
+    "Shipped-build records, change-log entries and reports that name the plugin (history only)"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s3-20261129-142651/basic-filter (plugin folder as it was on main; the plugin had no stored data on the live console)"
+}

@@ -245,6 +245,18 @@ seed(run_state="passed")
 (DATA / "missing/key-x.json").unlink()
 check(cdef["run"]()["status"] == "ok" and c.get("/p/status").json()["totals"]["progressPct"] == 100, "passed: ok, progress 100")
 
+print("fixer source (axf.fixer-source@1)")
+seed()
+os.environ["AXF_AUTOFIX_LOG_ROOT"] = "/axf"
+R.provide_fixer_source()
+src_ = plugin_services.get("axf.fixer-source@1").source()
+check(src_["run"] == R.STORE.run()["id"] and src_["title"] == "Pipeline Autofixer", "names the current run")
+check(src_["output"] == "/axf/.axf-pipeline-autofixer-run.jsonl" and src_["plan"] == "/axf/.axf-pipeline-autofixer-run.plan.jsonl",
+      "points at the session's output log and the fix cycle's plan log")
+n = len(reg.cmds)
+st = plugin_services.get("axf.fixer-source@1").stop("test")
+check(st["ok"] and len(reg.cmds) == n + 1 and "autofixer.mjs run stop" in reg.cmds[-1], "the kill switch is the plugin's own stop")
+
 print("route descriptions")
 import re  # noqa: E402
 src = (HERE / "routes.py").read_text()

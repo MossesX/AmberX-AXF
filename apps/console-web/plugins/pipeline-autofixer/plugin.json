@@ -6,13 +6,14 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Pipeline Autofixer (Pipeline 2.0, autofix@1): one headless Claude session on the VPS that fixes the build pipeline by itself until it works, and a live screen to watch it (Builds → Pipeline Autofixer). The session decides what needs fixing, makes the change, pulls main, runs CI once, merges and tests it, then moves to the next thing; it never asks for anything and never leaves main broken. It keeps a task memory (doing, done, next) and re-reads it every 20 minutes or when stuck. The screen shows the session's full input and output streaming in a terminal pane, every action, check and test as a live row (pass / fail / running, start and end times, duration, cost; a row opens to its commands, output, errors, files, PRs and CI runs) and the totals (progress, cost so far, what is next). It only notifies when something is truly missing that it can't get itself (a token, a key, a third-party tool), and once when the full pipeline test passes.",
+  "description": "Pipeline Autofixer (Pipeline 2.0, autofix@1): one headless Claude session on the VPS that fixes the build pipeline by itself until it works, and a live screen to watch it (Builds → Pipeline Autofixer). The session decides what needs fixing, makes the change, pulls main, runs CI once, merges its own fix PR itself the moment CI is green (never queued for the lander, never filed as a build) and tests it, then moves to the next thing; a failed merge it gets through itself (pull main, resolve, CI once, retry, another approach, or undo its own earlier change), inside a runaway guard; it never asks for anything and never leaves main broken. It keeps a task memory (doing, done, next) and re-reads it every 20 minutes or when stuck. The screen shows the session's full input and output streaming in a terminal pane, every action, check and test as a live row (pass / fail / running, start and end times, duration, cost; a row opens to its commands, output, errors, files, PRs and CI runs) and the totals (progress, cost so far, what is next). It only notifies when something is truly missing that it can't get itself (a token, a key, a third-party tool), and once when the full pipeline test passes.",
   "targets": [
     "axf-console"
   ],
   "provides": [
     "view:pipeline-autofixer",
-    "settings-tab:pipeline-autofixer"
+    "settings-tab:pipeline-autofixer",
+    "service:axf.fixer-source@1"
   ],
   "scopes": [
     "ROUTES"

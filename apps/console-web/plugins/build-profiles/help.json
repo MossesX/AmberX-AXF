@@ -125,6 +125,26 @@
         "title": "Delete its data",
         "text": "Deletes the profile's files and the builds that live only in it. It can't be undone.",
         "kind": "button"
+      },
+      {
+        "target": "action:build-profiles.open",
+        "title": "Build profile…",
+        "text": "Opens Build profiles, where you pick the profile whose builds you work on.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "icon",
+        "title": "Icon",
+        "text": "Where you set “Icon”. Change it and the app uses the new value. Part of Build profiles.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "to",
+        "title": "To",
+        "text": "Where you set “To”. Change it and the app uses the new value. Part of Build profiles.",
+        "kind": "field",
+        "draft": true
       }
     ],
     "intros": []

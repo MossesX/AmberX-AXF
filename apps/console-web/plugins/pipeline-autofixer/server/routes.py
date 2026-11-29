@@ -62,6 +62,8 @@ TASK_KEY = "task.json"
 UNIT = "axf-pipeline-autofixer.service"
 SESSION = "axf-pipeline-autofixer"
 HEALTH = "axf.health@1"
+FIXER_SOURCE = "axf.fixer-source@1"
+RUN_NAME = "pipeline-autofixer-run"
 CHECK_ID = "pipeline-autofixer"
 
 # autofix@1 (framework/core/pipeline-autofix.mjs): the same words and limits as the reference engine
@@ -509,6 +511,35 @@ def health_autofix() -> dict[str, Any]:
     if snap["missing"] and not is_dead(snap["run"], snap["at"]):
         return {"state": "failed", "message": "It is running; it waits on something only Brett can supply: " + ", ".join(m["what"] for m in snap["missing"][:3])}
     return run_on_host(restart_command())
+
+
+# ── Fixer Watch: where this fixer is (capability axf.fixer-source@1) ──────────────────────────────────────────────────
+
+def checkout_root() -> Path:
+    """The checkout the session writes its logs in, as this process sees it (the console container mounts it)."""
+    return Path(os.environ.get("AXF_AUTOFIX_LOG_ROOT") or Path(__file__).resolve().parents[5])
+
+
+class FixerSource:
+    """The Pipeline Autofixer as the fixer Fixer Watch follows: the session's stream-json output log and the plan log
+    fix-cycle.mjs writes every merge, retry and undo to (fixer-run@1 plan log). The kill switch is this plugin's stop."""
+
+    def source(self) -> dict[str, Any]:
+        run = STORE.run()
+        name = os.environ.get("AXF_AUTOFIX_NAME") or RUN_NAME
+        root = checkout_root()
+        return {"run": run["id"], "title": "Pipeline Autofixer", "model": run["model"],
+                "output": str(root / f".axf-{name}.jsonl"), "plan": str(root / f".axf-{name}.plan.jsonl"),
+                "unit": UNIT, "session": SESSION}
+
+    def stop(self, reason: str = "") -> dict[str, Any]:
+        r = run_on_host(stop_command())
+        ok = r.get("state") in ("done", "started")
+        return {"ok": ok, "message": _str(r.get("message")) or ("stopped" if ok else "the stop did not go through")}
+
+
+def provide_fixer_source() -> None:
+    plugin_services.provide(FIXER_SOURCE, FixerSource(), FOLDER)
 
 
 _health_done = False
