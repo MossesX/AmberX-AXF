@@ -286,6 +286,150 @@ export function migrateDoneStore(store, { at = new Date().toISOString() } = {}) 
   return { store: { ...s, builds, meta: { ...(obj(s.meta) ?? {}), doneMeansMerged: { at, moved: report.moved.length, unprovable: report.unprovable.length } } }, report };
 }
 
+// ------------------------------------------------------------------ landed-no-downgrade@1
+/*
+ * A build whose work is on main stays landed (Brett, Nov 28 2026: "landed builds keep flipping back to building"). Once
+ * a record is at rest in `landed` or `complete` (LANDED_REST), no write takes it back to an open status: not a stale
+ * step-exit record, not a Builds live sync with another copy, not the reconciler. Pure rules; the builds store runs
+ * them on every write (builds-store.mjs withStore / adoptStore) and builds-live.mjs on every merge with main.
+ *
+ *   landedMove(prev, next, { restore })   may the build leave its landed status in this write? Staying in LANDED_REST or
+ *                                         being archived is always fine. Two ways back to an open status:
+ *                                           restore   an explicit restore (builds-store.mjs restore <id> <rev>)
+ *                                           addendum  a new addendum (build-origin@1 `origin.addenda`, said after the
+ *                                                     landing or added by this write) that adds at least one open step
+ *   enforceLanded(before, after, opts)    the store guard: a refused move throws away the whole write for that build
+ *                                         (the record stays as it was, plus one note naming the writer); on a build that
+ *                                         stays landed, a step status that moved or a tick that was taken back is a
+ *                                         stale step-exit record and is dropped (that step stays as it was, one note).
+ *   landedWins(base, other, merged)       the merge rule: when one copy of a build is landed and the merged record is
+ *                                         not, the landed copy wins whatever the timestamps say, unless the open copy
+ *                                         was reopened on purpose after that landing (restore note, addendum + steps).
+ */
+export const LANDED_SCHEMA = 'landed-no-downgrade@1';
+/** Statuses of a build at rest on main. */
+export const LANDED_REST = Object.freeze(['landed', 'complete']);
+/** Where a landed build may go without being reopened. */
+export const LANDED_KEEPS = Object.freeze([...LANDED_REST, 'archived']);
+/** How the note of an explicit restore starts (builds-store.mjs restoreBuild): the marker a merge reads. */
+export const RESTORE_NOTE = 'Restored to journal revision';
+export const isLanded = (b) => !!b && LANDED_REST.includes(b.status);
+const ms = (v) => { const t = Date.parse(str(v, 40)); return Number.isFinite(t) ? t : 0; };
+/** When the build landed, as far as the record says (the latest of its status stamp, merge and built times), in ms; 0 = unknown. */
+export function landedAtOf(b) {
+  const L = obj(b?.landed) ?? {};
+  return Math.max(ms(b?.statusAt), ms(b?.landedAt), ms(L.mergedAt), ms(b?.mergedAt), ms(b?.builtAt));
+}
+const addendaOf = (b) => (Array.isArray(b?.origin?.addenda) ? b.origin.addenda.filter((a) => a && typeof a === 'object') : []);
+/** The steps of `next` that `prev` does not have (by uid, else by id) and that are still open. */
+export function addedOpenSteps(prev, next) {
+  const had = Array.isArray(prev?.steps) ? prev.steps : [];
+  const uids = new Set(had.map((s) => s?.uid).filter(Boolean)); const ids = new Set(had.map((s) => s?.id).filter(Boolean));
+  return (Array.isArray(next?.steps) ? next.steps : []).filter((s) => s && !s.done && !s.skip && !(s.uid ? uids.has(s.uid) : ids.has(s.id)));
+}
+/** Does `next` reopen the landed `prev` through a new addendum that adds steps? */
+export function addendumReopens(prev, next) {
+  if (!addedOpenSteps(prev, next).length) return false;
+  const was = addendaOf(prev); const now = addendaOf(next);
+  const since = landedAtOf(prev);
+  return now.length > was.length || now.some((a) => ms(a.at) > since);
+}
+/** Was `open` (a copy that is not landed) restored on purpose after `landed` (the other copy) landed? */
+export function restoredAfter(open, landed) {
+  const since = landedAtOf(landed);
+  return (Array.isArray(open?.notes) ? open.notes : []).some((n) => str(n?.text, 80).startsWith(RESTORE_NOTE) && ms(n.at) > since);
+}
+/** May the build leave its landed status in this write? → { ok, why, kind: 'open' | 'rest' | 'restore' | 'addendum' | 'refused' } */
+export function landedMove(prev, next, { restore = false } = {}) {
+  if (!isLanded(prev)) return { ok: true, why: '', kind: 'open' };
+  const to = str(next?.status, 40);
+  if (LANDED_KEEPS.includes(to)) return { ok: true, why: '', kind: 'rest' };
+  if (restore) return { ok: true, why: '', kind: 'restore' };
+  if (addendumReopens(prev, next)) return { ok: true, why: '', kind: 'addendum' };
+  return { ok: false, kind: 'refused', why: `a ${prev.status} build is never downgraded: ${prev.status} → ${to || '(none)'} takes an explicit restore (builds-store.mjs restore) or a new addendum that adds steps` };
+}
+/** Step changes a stale step-exit record makes on a landed build: [{ step, from, to }] (a status that moved, a tick taken back). */
+export function staleStepChanges(prev, next) {
+  const had = Array.isArray(prev?.steps) ? prev.steps : [];
+  const byUid = new Map(had.filter((s) => s?.uid).map((s) => [s.uid, s])); const byId = new Map(had.filter((s) => s?.id).map((s) => [s.id, s]));
+  const out = [];
+  for (const s of Array.isArray(next?.steps) ? next.steps : []) {
+    const ps = (s?.uid && byUid.get(s.uid)) || byId.get(s?.id);
+    if (!ps) continue;
+    const from = str(ps.status, 40); const to = str(s.status, 40);
+    if (from && to !== from) out.push({ step: str(s.id, 40), from, to, was: ps });
+    else if (ps.done === true && s.done !== true) out.push({ step: str(s.id, 40), from: from || 'done', to: to || 'open', was: ps });
+  }
+  return out;
+}
+/**
+ * The store guard over one write, pure. → { store, refused: [{ id, from, to, why, by }], dropped: [{ id, step, from, to, by }] }
+ *   by, action   the writer (the journal line and the note name it)
+ *   restore      true (every build of this write) or [ids]: the explicit restore
+ */
+export function enforceLanded(before, after, { at = new Date().toISOString(), by = 'store', action = '', restore = false } = {}) {
+  const old = new Map((Array.isArray(before?.builds) ? before.builds : []).map((b) => [b?.id, b]));
+  const who = `${str(by, 80) || 'store'}${action ? ` (${str(action, 60)})` : ''}`;
+  const refused = []; const dropped = [];
+  const builds = (Array.isArray(after?.builds) ? after.builds : []).map((b) => {
+    const prev = old.get(b?.id);
+    if (!isLanded(prev)) return b;
+    const m = landedMove(prev, b, { restore: restore === true || (Array.isArray(restore) && restore.includes(b.id)) });
+    if (!m.ok) {
+      refused.push({ id: b.id, from: prev.status, to: str(b.status, 40), why: m.why, by: str(by, 80) || 'store' });
+      // nothing of a stale writer's copy is kept; one note per writer and move says so (never the same note twice)
+      const text = `Store: refused ${prev.status} → ${str(b.status, 40) || '(none)'} by ${who}, nothing of the write was kept: a landed build is never downgraded (${LANDED_SCHEMA}).`;
+      const notes = Array.isArray(prev.notes) ? prev.notes : [];
+      return notes.some((n) => n?.text === text) ? prev : { ...prev, notes: [...notes, { text, at, by: 'store' }] };
+    }
+    if (m.kind !== 'rest') return b;
+    const stale = staleStepChanges(prev, b);
+    if (!stale.length) return b;
+    const back = new Map(stale.map((x) => [x.step, x.was]));
+    for (const x of stale) dropped.push({ id: b.id, step: x.step, from: x.from, to: x.to, by: str(by, 80) || 'store' });
+    // one note per writer and step move (the content change that makes the drop a journalled write), never twice
+    const have = new Set((Array.isArray(b.notes) ? b.notes : []).map((n) => n?.text));
+    const notes = stale.map((x) => `Store: dropped a stale step-exit by ${who} (${x.step} ${x.from} → ${x.to || '(none)'}): the build is ${b.status} (${LANDED_SCHEMA}).`).filter((t, i, l) => !have.has(t) && l.indexOf(t) === i);
+    return { ...b, notes: [...(Array.isArray(b.notes) ? b.notes : []), ...notes.map((text) => ({ text, at, by: 'store' }))], steps: b.steps.map((s) => (back.has(s?.id) ? JSON.parse(JSON.stringify(back.get(s.id))) : s)) };
+  });
+  return { store: refused.length || dropped.length ? { ...after, builds } : after, refused, dropped };
+}
+const landingOf = (b) => JSON.stringify([str(b?.status, 40), prNum(b?.pr), str(b?.mergedAt, 40), normLanded(b?.landed)]);
+const sameLanding = (p, q) => landingOf(p) === landingOf(q);
+/**
+ * The merge rule, pure: `merged` is what a newer-wins merge of the copies `base` and `other` gave for each build. Where
+ * one copy is landed and the merged record is an open status again, or is landed without the evidence it landed with
+ * (the PR, the merge time, the merge commit: a newer open copy carries none), the landed copy wins regardless of
+ * timestamps (its updatedAt and rev are raised to the newest of the two, so every later newer-wins merge agrees; the
+ * other copy's notes are kept). An archived or deleted result, an explicit restore and an addendum that added steps are left as merged.
+ * → { store, kept: [ids put back to their landed copy] }
+ */
+export function landedWins(base, other, merged) {
+  const a = new Map((Array.isArray(base?.builds) ? base.builds : []).map((b) => [b?.id, b]));
+  const o = new Map((Array.isArray(other?.builds) ? other.builds : []).map((b) => [b?.id, b]));
+  const kept = [];
+  const builds = (Array.isArray(merged?.builds) ? merged.builds : []).map((m) => {
+    if (!m || m.status === 'archived' || m.deleted) return m;
+    const x = a.get(m.id); const y = o.get(m.id);
+    if (!x || !y || isLanded(x) === isLanded(y)) return m;   // one copy only, both landed or both open: newer wins as it did
+    const [won, open] = isLanded(x) ? [x, y] : [y, x];
+    // still landed, with the evidence it landed with (the PR, the merge time, the merge commit): nothing to put back
+    if (isLanded(m) && sameLanding(m, won)) return m;
+    if (!isLanded(m) && (restoredAfter(open, won) || addendumReopens(won, open))) return m;
+    const out = JSON.parse(JSON.stringify(won));
+    if (open) {
+      if (str(open.updatedAt, 40) > str(out.updatedAt, 40)) { out.updatedAt = open.updatedAt; out.rev = Math.max(int(out.rev), int(open.rev)) + 1; }
+      else out.rev = Math.max(int(out.rev), int(open.rev));
+      const seen = new Set((Array.isArray(out.notes) ? out.notes : []).map((n) => `${n?.at}|${n?.text}`));
+      for (const n of Array.isArray(open.notes) ? open.notes : []) if (n && !seen.has(`${n.at}|${n.text}`)) { (out.notes ??= []).push(JSON.parse(JSON.stringify(n))); seen.add(`${n.at}|${n.text}`); }
+      for (const k of ['pipelineView']) delete out[k];
+    }
+    kept.push(m.id);
+    return out;
+  });
+  return { store: kept.length ? { ...merged, builds } : merged, kept };
+}
+
 export function emptyPipeline() {
   return { queuedAt: '', queuedBy: '', account: '', session: '', slot: '', model: '', phase: '', launchedAt: '', runs: 0, crashes: 0, lastRun: null, split: null, splitRequested: '', note: '', route: '', dispatchedAt: '', planned: null, tried: [], pickedAt: '', heldAt: '', heldBy: '', heldWhy: '', maxParallel: 0, budgetUsd: 0, spentUsd: 0 };
 }

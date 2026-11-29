@@ -48,7 +48,8 @@
  *   … history <id>                                          every journal revision of one build
  *   … journal status | migrate | verify | rotate [--days n] [--apply]   the journal's home, and gzip of old parts
  *   … repair-mojibake [--apply] [--journal-dir d]           put back characters lost to U+FFFD from the journal (dry run by default)
- *   … restore <id> <rev>                                    put a build back as it was at journal revision <rev>
+ *   … restore <id> <rev>                                    put a build back as it was at journal revision <rev> (the one
+ *                                                           explicit way to reopen a landed build: landed-no-downgrade@1)
  *   … progress [profile]                                    progress per build and per profile (the bars)
  *   … draft <profile> | apply <profile> | discard <profile>  the Steps view draft
  *   --json on any command prints JSON.
@@ -62,6 +63,11 @@
  * whole-document status file (12 MB) nobody had read since the cutover. It is not an export any more.
  * Old writers (S5-01): a field this checkout's code does not know is kept on every read and write (keepStore), and a
  * checkout whose STORE_VERSION is older than the store's is refused (StoreTooNew) instead of writing it back poorer.
+ * Landed stays landed (Nov 29 2026, landed-no-downgrade@1, framework/core/build-pipeline.mjs enforceLanded): every write
+ * (withStore) and every copy taken from main (adoptStore) passes the guard: a build at rest in landed / complete is not
+ * moved to building, queued, built, pending or any other open status. The move is refused (the record stays as it was,
+ * with a note naming the writer, and the journal line says so); a stale step-exit record on a landed build is dropped.
+ * Only `restore` and a new addendum that adds steps reopen one. Archiving a landed build is not a downgrade.
  * Step dependencies (Nov 13 2026, build-pipeline@1): a step's optional `after` list (`dependsOn` on input), `parallel`
  * mode and `claim` record go through normBuild, the orchestrator export / absorb and the newer-wins merge unchanged; a
  * step without `after` stays implicitly sequential (that is the whole migration: nothing is added to older steps).
@@ -88,7 +94,7 @@ import { fileURLToPath } from 'node:url';
 import * as core from '../plan/builds-store-core.mjs';
 import * as merge from '../plan/builds-merge-core.mjs';
 import { mergeOrigin } from '../core/build-origin.mjs';
-import { migrateDoneStore } from '../core/build-pipeline.mjs';
+import { RESTORE_NOTE, enforceLanded, isLanded, migrateDoneStore } from '../core/build-pipeline.mjs';
 import { enqueueLive, flushLiveSoon } from './builds-live.mjs';
 import { emitChanges } from './build-hooks.mjs';
 import { BASE_PROFILE, REPO_ROOT, activeProfile, hasRepoExport, journalHome, journalReadDirs, orchestratorPath, persistRoot, profileRel, readProfiles } from './persist.mjs';
@@ -587,7 +593,7 @@ export function migrateDoneNow({ dry = true, by = 'done-means-merged', at = new 
   const r = withStore((s) => {
     if (s.meta?.doneMeansMerged) { already = s.meta.doneMeansMerged; report = { $axf: 'done-means-merged@1', at, moved: [], unprovable: [] }; return s; }
     const m = migrateDoneStore(s, { at }); report = m.report; return m.store;
-  }, { by, action: 'done-means-merged', note: 'built / complete without a merged PR → landing / fixing (done-means-merged@1)' });
+  }, { by, action: 'done-means-merged', note: 'built / complete without a merged PR → landing / fixing (done-means-merged@1)', restore: true }); // the one-off migration is its own explicit move
   return { report, already, rev: r.rev, changes: r.changes.length };
 }
 
@@ -689,6 +695,8 @@ export function adoptStore(next, { journals = {} } = {}) {
     let before = null; try { before = existsSync(f) ? normKeeping(JSON.parse(readFileSync(f, 'utf8'))) : null; } catch { /* unreadable: nothing to compare */ }
     if (before) { assertWritable(before); keepStore(before, next); }
     // done-means-merged@1: a status that arrives as landed / built / complete without the evidence is refused here too
+    // landed-no-downgrade@1: whatever copy arrives, a build landed here stays landed (the refusal is a note on the build)
+    if (before) { const k = enforceLanded(before, next, { by: 'builds-live', action: 'adopt' }); for (const x of k.refused) process.stderr.write(`builds-store: refused ${x.id} ${x.from} → ${x.to || '(none)'} by builds-live (adopt): ${x.why}\n`); next = k.store; }
     if (before) next = core.enforceDoneGuard(before, next, { by: 'builds-live' }).store;
     if (before) { const changes = adoptedChanges(before, next); if (changes.length) emitChanges(changes, { at: new Date().toISOString(), by: 'builds-live' }); }
     healOrigins(next);
@@ -848,7 +856,12 @@ function withStoreOnce(fn, meta) {
   if (foreign.length) saveStore(before, base, { by: 'foreign-write', action: 'absorb', note: foreign.join('; ') });
   const start = foreign.length ? readStore() : before;
   const r = fn(normKeeping(JSON.parse(JSON.stringify(start))));
-  const guarded = core.enforceDoneGuard(start, r && r.$axf ? r : r.store, { by: meta.by || 'cli' });
+  // landed-no-downgrade@1 (framework/core/build-pipeline.mjs): a build at rest in landed / complete is never taken back
+  // to an open status by a write (a stale step-exit record, a sync, the reconciler). A refused move keeps the record as
+  // it was, plus one note; a stale step change on a landed build is dropped. Both name the writer in the journal line.
+  // The two ways back: an explicit restore (meta.restore, set by restoreBuild) and a new addendum that adds steps
+  const kept = enforceLanded(start, r && r.$axf ? r : r.store, { by: meta.by || 'cli', action: meta.action || '', restore: meta.restore ?? false });
+  const guarded = core.enforceDoneGuard(start, kept.store, { by: meta.by || 'cli' });
   // pipeline-2@1 (framework/spec/PIPELINE-2.md): the contract on every Pipeline 2.0 build and step (forward-only, the
   // attempt ceiling, the archive rule, fixed steps). A refusal is strict: nothing of this write is kept for that build
   // (the record stays as it was, plus one note), it is logged here and in the journal line, and comes back in `refused`
@@ -858,6 +871,11 @@ function withStoreOnce(fn, meta) {
   // S5-01: whatever fn, the guards or a merge rebuilt, a stored field this checkout does not know stays on its record
   const next = stripView(keepStore(start, flowed.store));
   giveNumbers(start, next);
+  const landedText = [...kept.refused.map((x) => `refused ${x.id} ${x.from} → ${x.to || '(none)'} by ${x.by}: ${x.why}`), ...kept.dropped.map((x) => `dropped a stale step-exit by ${x.by} on landed ${x.id}/${x.step} (${x.from} → ${x.to || '(none)'})`)];
+  if (landedText.length) {
+    process.stderr.write(landedText.map((t) => `builds-store: ${t}\n`).join(''));
+    meta = { ...meta, note: clip([meta.note, ...landedText].filter(Boolean).join(' · '), 2000) };
+  }
   if (flowed.refused.length) {
     const text = flowed.refused.map((x) => `refused ${x.id}${x.step ? `/${x.step}` : ''} ${x.from || '(none)'} → ${x.to || '(none)'}: ${x.why}`);
     process.stderr.write(text.map((t) => `builds-store: ${t}\n`).join(''));
@@ -868,7 +886,7 @@ function withStoreOnce(fn, meta) {
   if (guarded.refused.length) process.stderr.write(guarded.refused.map((x) => `builds-store: refused ${x.id} ${x.from} → ${x.to}: ${x.why}\n`).join(''));
   const saved = saveStore(start, next, meta);
   if (exportsOn()) exportAll(saved.store);
-  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...guarded.refused, ...flowed.refused], flowRefused: flowed.refused };
+  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...flowed.refused], flowRefused: flowed.refused, landedRefused: kept.refused, landedDropped: kept.dropped };
 }
 
 // ------------------------------------------------------------------ one build as one row (pipeline status, Nov 25 2026)
@@ -1194,7 +1212,8 @@ function remoteJournalOf(id) {
   for (const path of keys) {
     let since = 0;
     for (;;) {
-      const r = files.callSync({ op: 'read', key: `builds/${path}`, since, limit: files.SYNC_READ_PAGE });
+      // a key the list names but the read does not find (an empty part left by a move) has no lines: skipped, not fatal
+      let r; try { r = files.callSync({ op: 'read', key: `builds/${path}`, since, limit: files.SYNC_READ_PAGE }); } catch (e) { if (e instanceof DataStoreError && e.code === 'not_found') break; throw e; }
       for (const x of r.entries) {
         let e = x.entry;
         if (e.large) { const big = files.callSync({ op: 'get', key: e.large }); if (big) e = big.data; }
@@ -1210,7 +1229,14 @@ export function restoreBuild(id, rev, by = 'cli') {
   const h = journalOf(id).find((x) => x.rev === Number(rev));
   if (h?.broken) throw new Error(`journal revision ${rev} of ${id} is a diff whose base revision is not in the journal: restore the nearest full copy instead (history marks them)`);
   if (!h?.after) throw new Error(`no journal revision ${rev} for ${id}`);
-  return withStore((s) => { s.builds = s.builds.filter((b) => b.id !== id); s.builds.push(keepBuild(h.after, core.normBuild(h.after))); return s; }, { by, action: 'restore', note: `${id} restored to journal rev ${rev}` });
+  // landed-no-downgrade@1: the one write that may take a landed build back to an open status as it is asked (meta.restore).
+  // Its note is the marker a merge with another copy reads (landedWins), so the restore is not undone by the next sync
+  return withStore((s) => {
+    const cur = s.builds.find((b) => b.id === id);
+    const back = keepBuild(h.after, core.normBuild(h.after));
+    if (isLanded(cur) && !isLanded(back) && back.status !== 'archived') { const at = new Date().toISOString(); back.notes = [...(back.notes ?? []), { text: `${RESTORE_NOTE} ${rev} by ${by}: it was ${cur.status}, it is ${back.status || '(none)'} again.`, at }]; back.updatedAt = at; }
+    s.builds = s.builds.filter((b) => b.id !== id); s.builds.push(back); return s;
+  }, { by, action: 'restore', note: `${id} restored to journal rev ${rev}`, restore: [id] });
 }
 
 /**
