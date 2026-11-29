@@ -49,6 +49,7 @@
       "deploy/install-console.sh",
       "framework/spec/PORTING.md",
       "framework/spec/check-builds-live.mjs",
+      "framework/spec/check-builds-rows.mjs",
       "framework/cli/agent-slots.mjs",
       "apps/console-web/scripts/console-control.e2e.mjs",
       "framework/cli/project-seed.mjs",

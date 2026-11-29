@@ -87,7 +87,7 @@ try {
   });
   await t('the dispatcher (build-rows.mjs readBuild): a build by id, alias or pending id is row queries, never the store', async () => {
     io.withBuild('b007', (b) => { b.alias = 'seven-alias'; });
-    const rowsMod = await import('../../apps/console-web/plugins/build-orchestrator/build-rows.mjs');
+    const rowsMod = await import('../../apps/console-web/plugins/build-orchestrator/build-rows.mjs'); // axf-plugin:build-orchestrator
     reset();
     assert.equal(rowsMod.readBuild('b042').notes[0].text, 'note 42');
     assert.equal(rowReads(), 1);

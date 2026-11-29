@@ -29,8 +29,11 @@ import tempfile
 from dataclasses import dataclass, field
 from typing import Any
 
-from psycopg import errors as pg_errors
-from psycopg.types.json import Jsonb
+try:
+    from psycopg import errors as pg_errors
+    from psycopg.types.json import Jsonb
+except ModuleNotFoundError:  # SQLite engine: the table specs load without the Postgres driver; only Postgres writes use these
+    pg_errors = Jsonb = None
 
 from store import canonical, sha
 
