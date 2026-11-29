@@ -847,20 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `every-grid-1-2-rows-per-item-set-skin` added (23 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `gate-rules-plugin-in-the-console` added (23 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `shipped-features-organized-sortable` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `vps-sends-shipped-features-every-merge` added (17 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `axf-molly-container-orchestrator-gate` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `home-cards-follow-plugin-off-home-always` added (16 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `build-rules-tab-gate-rules-vps-owns` added (25 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `phone-connect-small-android-companion` added (35 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `shipped-features-open-button-views-each` added (15 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `axf-data-postgres-real-tables-own` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `duplicate-gate-vps-checks-shipped` added (20 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `voice-designer-plugin-built-each` added (30 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `remove-old-molly-app-project-keep-axf` added (16 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `get-main-green-unblock-lander-land-axf` added (19 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `fix-red-ci-blocked-builds-they-land` added (24 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `re-sync-stuck-branches-lander-can-push` added (10 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `fix-console-deep-links-open-page-lands` added (5 steps) (all) · auto-migrate
@@ -1247,6 +1233,20 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 23:21 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` → fixing, note (all) · watchdog
 - 2026-11-29 23:21 UTC · `skins-own-everything-colour-theme-swaps-independ` note (all) · watchdog
 - 2026-11-29 23:21 UTC · `molly-native-expenses` → landed, note (all) · watchdog
+- 2026-11-29 23:22 UTC · `console-tabs-plugins-open-in-tabs-` note (all) · cli
+- 2026-11-29 23:22 UTC · `ci-speed-ci-failure-reports-lean` note (all) · cli
+- 2026-11-29 23:22 UTC · `molly-native-expenses` → complete, note (all) · verify
+- 2026-11-29 23:25 UTC · `readme-rule-every-build` note (all) · pipeline
+- 2026-11-29 23:25 UTC · `readme-rule-every-build` note (all) · orchestrator
+- 2026-11-29 23:26 UTC · `full-api-control` note (all) · pipeline
+- 2026-11-29 23:26 UTC · `full-api-control` note (all) · orchestrator
+- 2026-11-29 23:26 UTC · `glossary-walkthrough-generator-investor-demos` note (all) · pipeline
+- 2026-11-29 23:26 UTC · `glossary-walkthrough-generator-investor-demos` note (all) · orchestrator
+- 2026-11-29 23:27 UTC · `terminal-header-responsive` note (all) · pipeline
+- 2026-11-29 23:27 UTC · `terminal-header-responsive` note (all) · orchestrator
+- 2026-11-29 23:30 UTC · `readme-rule-every-build` note (all) · orchestrator
+- 2026-11-29 23:31 UTC · `readme-rule-every-build` note (all) · orchestrator
+- 2026-11-29 23:31 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
