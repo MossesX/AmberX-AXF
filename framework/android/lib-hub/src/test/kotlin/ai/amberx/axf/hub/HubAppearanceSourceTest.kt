@@ -69,7 +69,8 @@ class HubAppearanceSourceTest {
         src.subscribe { synchronized(events) { events += it } }
         src.start()
         await { src.state() == AppearanceSourceState.Ready(null) }
-        assertTrue(synchronized(events) { events.any { it is AppearanceEvent.Document && it.doc == null } })
+        // The source sets Ready and then emits the Document event, so the event can trail the state by a moment.
+        await { synchronized(events) { events.any { it is AppearanceEvent.Document && it.doc == null } } }
         src.save(AppearanceChange(slots = mapOf("color-theme" to "neon-tide")))
         await { puts.size == 1 && src.state() is AppearanceSourceState.Ready && (src.state() as AppearanceSourceState.Ready).version != null }
         assertEquals("new", puts[0].getHeader("If-Match"))
