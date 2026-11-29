@@ -154,12 +154,6 @@
         "kind": "toggle"
       },
       {
-        "target": "view:build-breaker",
-        "title": "Build Breaker",
-        "text": "Everything you ever asked for, in plain English, with what happened to each ask.",
-        "kind": "screen"
-      },
-      {
         "target": "view:ui-review",
         "title": "UI Review",
         "text": "Every new screen, dialog, menu or banner a build makes waits here for your OK, with phone and desktop shots. Approve, ask for changes or reject.",
