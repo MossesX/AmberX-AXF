@@ -265,7 +265,7 @@ export const planLogPath = () => process.env.AXF_AUTOFIX_PLAN_LOG ?? join(GIT_RO
 function planLine(ev) {
   const file = RECORD ? planLogPath() : '';
   if (!file) return;
-  try { appendFileSync(file, `${JSON.stringify({ at: nowIso(), ...ev })}\n`); } catch (e) { note(`plan log: ${e.message}`); }
+  try { appendFileSync(file, `${JSON.stringify({ at: nowIso(), ...ev })}\n`); } catch (e) { note(`plan log: ${e.message}`); } // axf-data: not data (a log beside the session's output log, tailed by Fixer Watch)
 }
 function activity(args) {
   const r = spawnSync(process.execPath, [AF_CLI, 'activity', ...args, '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
