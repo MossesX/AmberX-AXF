@@ -7,8 +7,8 @@
  *     registry through this plugin's server, control@1 targets, the console actions registered in this page).
  *     - a complete entry runs (after "Yes or no?" when it confirms);
  *     - an entry with missing fields becomes a wizard: one question per field, then the confirmation, then it runs
- *       ("create a new project" → "What is the project called?" → "Gizmo Johnson" → "Create the project Gizmo Johnson.
- *       Yes or no?" → "yes");
+ *       ("file a build" → "What should it build, in one line?" → "a dark mode for the console" → the summary +
+ *       "Yes or no?" → "yes");
  *     - the approvals review lists every call waiting on axHub one at a time: approve / deny / skip / approve all pending;
  *     - navigation, settings, scrolling, find and press go to the console's own voice intents (console-control@1).
  *  3. Nothing matched: the console's voice intents get a try; else "I don't know that one".

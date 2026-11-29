@@ -57,6 +57,12 @@
         "text": "Keeps running. Part of Pipeline Autofixer.",
         "kind": "button",
         "draft": true
+      },
+      {
+        "target": "state",
+        "title": "State",
+        "text": "Shows only the activities in one state, such as running, done or failed. The count is everything in the list.",
+        "kind": "field"
       }
     ],
     "intros": [

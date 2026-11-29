@@ -585,6 +585,12 @@
         "text": "Turns “Land by itself” on or off. It takes effect straight away and is remembered. Part of VPS Configuration.",
         "kind": "toggle",
         "draft": true
+      },
+      {
+        "target": "what-for",
+        "title": "What for",
+        "text": "A short note on why this pass exists. It shows next to the pass in the list and in the history.",
+        "kind": "field"
       }
     ],
     "intros": [

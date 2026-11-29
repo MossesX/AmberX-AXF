@@ -1,0 +1,18 @@
+{
+  "id": "md-studio",
+  "kind": "plugin",
+  "name": "MD Studio",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s5",
+  "reason": "Markdown browser and editor on the dock engine. A reader of axf.notes@1, never a provider; nothing called it.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 30, verdict SAFE)",
+  "doNotRebuild": [
+    "The MD Studio screen (scope column, dock tabs, context chains) and its settings tab",
+    "The /api/plugins/md-studio routes and the ?md-context deep link"
+  ],
+  "stillKept": [
+    "Every Markdown file it edited (project, _claude, repo and notes vault files are not its data)",
+    "The dock engine (dock@1) and the notes browser with axf.notes@1"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s5-20261129-143256/md-studio (plugin folder)"
+}
