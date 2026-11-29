@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10593,
- "updatedAt": "2026-11-29T19:33:49.389Z",
+ "rev": 10594,
+ "updatedAt": "2026-11-29T19:37:37.788Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -433794,15 +433794,15 @@
    "title": "Autofixer merges its own fixes (no lander) and never gives up on a failed merge",
    "category": "",
    "detail": "Brett, Nov 29 (voice): \"its job is to fix the pipeline, so how's it putting its fixes into the pipeline?\" and \"if it fails merging, it's gonna do whatever it has to do to fix it ... try different things and undo shit if it has to ... everything it has to do to get it running.\" Today the Pipeline Autofixer (apps/console-web/plugins/pipeline-autofixer, deploy/pipeline-autofixer/, its brief under /var/lib/axf-pipeline-autofixer) writes each fix on its own branch, runs CI once, then hands the green PR to the lander and waits; it only merges itself when the lander is the broken part. Change it so: (1) every fix merges itself as soon as CI is green (squash, through the main gate as a PR it opens and merges itself), never queued for the lander and never filed as an orchestrator build; (2) on a failed merge or red CI it pulls current main into its fix branch, resolves the clash, re-runs CI once, and keeps going with other approaches (including undoing its own earlier change) until it lands, with the existing loop/runaway guards still applying; (3) every merge, retry and undo shows in its activity list and Fixer Watch. Update its brief/instructions, the code path that hands PRs to the lander, and its self-test (add cases: self-merge on green, failed merge → pull main + retry, revert path). Also: any autofix-* builds it already queued with the lander get closed by it (merged itself or dropped). Run its self-test and the CI sweep locally; report.",
-   "status": "failed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "autofixer-merges-own-fixes-no-lander",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T16:10:30.576Z",
-   "updatedAt": "2026-11-29T19:32:18.591Z",
-   "builtAt": "",
+   "updatedAt": "2026-11-29T19:37:11.025Z",
+   "builtAt": "2026-11-29T19:37:11.025Z",
    "notes": [
     {
      "text": "Watchdog: build stuck at pending (1 min past budget): re-ran the transition (1).",
@@ -433989,17 +433989,17 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 1,
+   "rev": 2,
    "deleted": false,
    "deletedAt": "",
    "pending": {
     "model": "Fable",
-    "status": "failed",
+    "status": "complete",
     "estimate": "",
     "source": "console",
     "planId": "",
     "createdAt": "2026-11-29T16:10:30.576Z",
-    "builtAt": "",
+    "builtAt": "2026-11-29T19:37:11.025Z",
     "prefixSteps": true,
     "stepAt": {
      "st-1ngutv4": "2026-11-29T16:10:30.576Z",
@@ -434007,7 +434007,7 @@
     }
    },
    "queue": null,
-   "defaultAt": "2026-11-29T19:33:38.186Z",
+   "defaultAt": "2026-11-29T19:18:28.363Z",
    "rearranged": false,
    "removedSteps": [],
    "legacy": [
@@ -434273,7 +434273,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T18:29:46.777Z",
-   "updatedAt": "2026-11-29T19:10:51.617Z",
+   "updatedAt": "2026-11-29T19:37:16.762Z",
    "builtAt": "2026-11-29T19:10:51.617Z",
    "notes": [
     {
@@ -434375,7 +434375,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 1,
+   "rev": 3,
    "deleted": false,
    "deletedAt": "",
    "pending": {
