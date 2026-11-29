@@ -42,6 +42,13 @@
  *     waiting for CI (the gate's build rules included), and the hold starts (`main-hold skip <build> --pr --sha`).
  *     'ask' with no answer yet: a red build waits in `ci-skip-ask` (no re-run, no fix session) until someone answers;
  *     a declined skip goes back to the usual ladder. The gate saying 'no' changes nothing: CI decides, as always.
+ *   The landing fallback (Brett, Nov 28 2026; lander-fallback.mjs decides and does it): the regular path above always
+ *     goes first. Before a build is worked on, and again right after a try of it failed, the lander asks
+ *     shouldFallback({ build, failedTries, landerPr, lastError, now }). `failedTries` is the landing run's own count
+ *     (landing.attempt); a tick that leaves the picked build sitting at build-complete counts as a failed try too. On
+ *     `fallback: true` the build lands through runLanderFallback({ build, reason }) and the regular path leaves it alone
+ *     in that tick (it goes on only once the fallback has used up its own attempts). A fallback that throws is logged
+ *     and the tick goes on. The module is loaded when first needed; without it the lander works as before.
  *
  *   node deploy/lander/run.mjs tick [--dry-run] [--only <build>] [--json]   one tick
  *   … status [--json]                                       service, the build landing, the queue (merge-queue view rows)
@@ -64,7 +71,7 @@
  * <AXF_CONSOLE_ROOT or /opt/axf>/.axf-console/lander), AXF_LAND_REPO (checkout to run git in), AXF_LAND_REPO_SLUG
  * (MossesX/AmberX-AXF), AXF_LAND_GITHUB_API, AXF_LANDER_SIZE_CAP (lines, overrides the config), AXF_LANDER_BUILD_RULES=off,
  * AXF_LANDER_FIX_LAUNCHER, AXF_CREW_SAY=off, AXF_LANDER_NOTIFY=off (no update command), AXF_LANDER_CI_SKIP=off (no CI skip
- * gate), AXF_LANDER_MAIN_HOLD=off (no main hold), AXF_CONSOLE_URL + AXF_TOKEN (where
+ * gate), AXF_LANDER_MAIN_HOLD=off (no main hold), AXF_LANDER_FALLBACK=off (no landing fallback), AXF_CONSOLE_URL + AXF_TOKEN (where
  * the update command goes; default: the DOMAIN and AXF_TOKEN lines of <console root>/.axf-console/env).
  */
 import { spawnSync } from 'node:child_process';
@@ -235,13 +242,15 @@ const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKi
 /**
  * One tick. Everything injectable for tests: s (settings), git, gh, store ({ read, write }), cfg, now, fixSession,
  * buildRules, say (crew chat), notify (the update command to the console), hold (the main hold: ci-skip.mjs defaultHold),
- * ciSkip (the CI skip gate: ci-skip.mjs makeCiSkip; null = no gate). `syncOnly`: nothing is worked on; every build with a PR in flight only hears what
+ * ciSkip (the CI skip gate: ci-skip.mjs makeCiSkip; null = no gate), fallback (the landing fallback: { shouldFallback,
+ * runLanderFallback }, lander-fallback.mjs when left out; null = none). `syncOnly`: nothing is worked on; every build with a PR in flight only hears what
  * GitHub says about that PR (syncPrs). → { at, build, status, actions: [text], waiting: text, error, held: why ('' =
- * main is not held), ciSkip: '' | 'ci-skip-ask' | 'ci-skip' }
+ * main is not held), ciSkip: '' | 'ci-skip-ask' | 'ci-skip', fallback: null | { build, reason, ok, landed, waiting,
+ * capped, busy, prNumber, error } (the landing fallback ran for a build in this tick) }
  */
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), hold, ciSkip, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
-  const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '' };
+  const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
   const ctl = readControl(s);
   // paused = no new work; recording what GitHub already did to a PR (syncOnly) is not work
@@ -947,6 +956,66 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     log(out.waiting);
     return done();
   }
+  /**
+   * The landing fallback (lander-fallback.mjs: shouldFallback decides, runLanderFallback combines the step branches on
+   * land/<build> and lands them through a fresh PR). Loaded when first needed: a lander without the module, or with
+   * AXF_LANDER_FALLBACK=off, works as it always did.
+   */
+  let fb;
+  const fallbackOf = async () => {
+    if (fb !== undefined) return fb;
+    if (fallback !== undefined) fb = fallback || null;
+    else if (env('AXF_LANDER_FALLBACK', '') === 'off') fb = null;
+    else {
+      try { fb = await import('./lander-fallback.mjs'); }
+      catch (e) { fb = null; if (e?.code !== 'ERR_MODULE_NOT_FOUND') log(`landing fallback: not loaded (${str(e?.message || e, 200)})`); }
+    }
+    if (fb && (typeof fb.shouldFallback !== 'function' || typeof fb.runLanderFallback !== 'function')) { log('landing fallback: the module has no shouldFallback / runLanderFallback'); fb = null; }
+    return fb;
+  };
+  /** Answers of shouldFallback that the lander PR cannot change: it is not read for them. */
+  const NO_PR_READ = ['not-a-build', 'already-landed', 'steps-not-done', 'regular-path-still-trying'];
+  /**
+   * Should this build land through the fallback, and if so: do it. → true when the fallback took the build in this
+   * tick (the regular path leaves it alone), false when the regular path goes on (no fallback, or the fallback has
+   * used up its own attempts). Nothing it throws leaves this function: it is logged and the tick goes on.
+   */
+  const tryFallback = async (b0, lastError = '') => {
+    if (dry || syncOnly || !b0) return false;
+    const b = known.get(b0.id) || b0;
+    // builds that share one PR (merge together) land or stop together: the fallback is one build's own
+    if (b.status === 'landed' || L.togetherWith([...known.values()], b).length) return false;
+    let fired = false;
+    try {
+      const m = await fallbackOf();
+      if (!m) return false;
+      const failedTries = L.landingAttempt(b);
+      const ask = { build: b, failedTries, lastError: str(lastError || b.failure?.why, 4000), now: at };
+      let d = (await m.shouldFallback(ask)) || {};
+      // the lander PR is read only once the tries are used up and nothing else said yes: does it hold nothing of the steps?
+      const n = !d.fallback && failedTries > 0 && !NO_PR_READ.includes(d.reason) ? L.groupState(b).inFlight?.pr || 0 : 0;
+      const p = n ? await prOf(n) : null;
+      if (p && Number.isInteger(p.changed_files)) d = (await m.shouldFallback({ ...ask, landerPr: { number: n, changedFiles: p.changed_files, merged: p.merged === true, state: str(p.state, 20) } })) || {};
+      if (!d.fallback) return false;
+      fired = true;
+      const text = `${b.id}: the regular path failed ${failedTries} time(s) (${str(d.reason, 60)}): landing through the fallback`;
+      out.actions.push(text); log(`lander: ${text}`);
+      const r = (await m.runLanderFallback({ build: b, reason: d.reason })) || {};
+      // the fallback writes the builds store itself: what it left there is what this tick knows from here on
+      try { for (const x of store.read()) known.set(x.id, x); } catch { /* the next tick reads it */ }
+      out.fallback = { build: b.id, reason: str(d.reason, 60), ok: r.ok === true, landed: r.landed === true, waiting: str(r.waiting, 60), capped: r.capped === true, busy: r.busy === true, prNumber: Number(r.prNumber) || 0, error: str(r.error, 400) };
+      const how = r.landed ? `landed${r.prNumber ? ` (#${r.prNumber})` : ''}` : r.waiting ? `waits (${str(r.waiting, 60)})` : r.capped ? 'has used up its attempts: the regular path goes on' : r.busy ? 'is already running' : `failed${r.attempt?.stage ? ` in ${str(r.attempt.stage, 40)}` : ''}: ${str(r.error, 300) || 'no reason given'}`;
+      out.actions.push(`${b.id}: the fallback ${how}`); log(`lander: ${b.id}: the fallback ${how}`);
+      if (r.landed) say('done', `${b.id} landed through the landing fallback${r.prNumber ? `: #${r.prNumber} on main` : ''}.`, b.id);
+      return !r.capped;
+    } catch (e) {
+      const why = str(e?.message || e, 300) || 'failed';
+      log(`lander: ${b.id}: landing fallback failed (${why}): the tick goes on`);
+      if (fired) out.fallback = { build: b.id, reason: '', ok: false, landed: false, waiting: '', capped: false, busy: false, prNumber: 0, error: why };
+      return fired;
+    }
+  };
+
   // while main is held only the fix-forward lands: nothing new is put together
   if (ctl.mergeTogether && !dry && !only && !out.held) await together();
   // builds that share one PR (merge together): the one with the lowest id carries it, whichever the line shows first,
@@ -956,8 +1025,30 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const lead = [known.get(pick.build.id) || pick.build, ...sharing].filter((x) => !L.isHeld(x)).sort((x, y) => x.id.localeCompare(y.id))[0];
     if (lead && lead.id !== pick.build.id) { pick = { build: lead, others: [pick.build.id, ...pick.others.filter((id) => id !== lead.id)] }; out.build = lead.id; out.others = pick.others; }
   }
-  const b = await run(known.get(pick.build.id) || pick.build);
-  out.status = b.status;
+  // the landing fallback, before any regular work: the build the lander is about to work on, and the ones it stopped
+  // working on (stopped for Brett at the back of the line). One fallback run a tick; a build it took is not worked on
+  // by the regular path in the same tick.
+  let took = '';
+  if (!dry) {
+    const mine = known.get(pick.build.id) || pick.build;
+    for (const x of [mine, ...pick.others.map((id) => known.get(id)).filter((x) => x && L.isHeld(x))]) {
+      if (await tryFallback(x)) { took = x.id; break; }
+    }
+  }
+  if (took !== pick.build.id) {
+    const before = known.get(pick.build.id) || pick.build;
+    let b = await run(before);
+    if (!dry && !took) {
+      const failedNow = b.status === 'failed' && (before.status !== 'failed' || before.statusAt !== b.statusAt);
+      // finished and still not in landing after a tick that worked on it: a failed try of the regular path, counted
+      // in the landing run's own count (it starts again at 0 the moment the build does move to merging-pr)
+      const stuck = b.status === 'build-complete';
+      if (stuck) { const r = put(b.id, { landing: { attempt: L.landingAttempt(b) + 1 } }); if (r.build) b = r.build; }
+      // right after a failed try: does the fallback take it from here?
+      if (failedNow || stuck) await tryFallback(b, stuck ? out.error : '');
+    }
+  }
+  out.status = (known.get(pick.build.id) || pick.build).status;
   syncLine();
   return done();
 }
