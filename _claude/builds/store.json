@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10578,
- "updatedAt": "2026-11-29T09:21:51.310Z",
+ "rev": 10579,
+ "updatedAt": "2026-11-29T09:22:15.312Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -64345,7 +64345,7 @@
    "title": "Terminal VPS host: headless tabs attach to build tmux sessions",
    "category": "Ops > Terminal",
    "detail": "",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -64353,7 +64353,7 @@
    "pr": "#274",
    "mergedAt": "2026-11-04T03:59:20Z",
    "createdAt": "2026-11-03T19:31:10.365Z",
-   "updatedAt": "2026-11-29T08:41:50.444Z",
+   "updatedAt": "2026-11-29T09:21:59.642Z",
    "builtAt": "2026-11-03T19:40:51.453Z",
    "notes": [
     {
@@ -64383,6 +64383,10 @@
     {
      "text": "Watchdog: PR #274 merged 2026-11-04 03:59 and the build never heard: the merge is recorded, CI on f424591c8e is next.",
      "at": "2026-11-29T08:41:50.444Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on f424591c8e: landed.",
+     "at": "2026-11-29T09:21:59.642Z"
     }
    ],
    "approvals": [],
@@ -64403,9 +64407,9 @@
     "pr": 274,
     "sha": "f424591c8e267f6d52bf2b8feff6aa45508511b9",
     "mergedAt": "2026-11-04T03:59:20Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-29T09:21:59.642Z",
+    "ciRun": "commit@f424591c8e267f6d52bf2b8feff6aa45508511b9",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -64536,7 +64540,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 60,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -429459,9 +429463,48 @@
    "createdAt": "2026-11-29T09:09:56.820Z",
    "updatedAt": "2026-11-29T09:09:56.820Z",
    "builtAt": "",
-   "notes": [],
+   "notes": [
+    {
+     "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
+     "at": "2026-11-29T09:20:01.639Z",
+     "by": "watchdog"
+    }
+   ],
    "approvals": [],
    "upgradeRequests": [],
+   "pipeline": {
+    "queuedAt": "",
+    "queuedBy": "",
+    "account": "",
+    "session": "",
+    "slot": "",
+    "model": "",
+    "phase": "",
+    "launchedAt": "",
+    "runs": 0,
+    "crashes": 0,
+    "lastRun": null,
+    "split": null,
+    "splitRequested": "",
+    "note": "",
+    "route": "",
+    "dispatchedAt": "",
+    "planned": {
+     "model": "Opus",
+     "account": "hulu0241",
+     "kind": "subscription",
+     "at": "2026-11-29T09:10:53.478Z",
+     "why": "subscription account hulu0241"
+    },
+    "tried": [],
+    "pickedAt": "",
+    "heldAt": "",
+    "heldBy": "",
+    "heldWhy": "",
+    "maxParallel": 0,
+    "budgetUsd": 0,
+    "spentUsd": 0
+   },
    "steps": [
     {
      "id": "s1",
@@ -429538,7 +429581,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 1,
+   "rev": 3,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
