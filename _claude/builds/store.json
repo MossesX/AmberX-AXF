@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10584,
- "updatedAt": "2026-11-29T13:08:59.568Z",
+ "rev": 10585,
+ "updatedAt": "2026-11-29T13:09:36.839Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -430752,6 +430752,11 @@
      "text": "Watchdog: build stuck at running-ci (37 min past budget): re-ran the transition (11).",
      "at": "2026-11-29T13:01:02.094Z",
      "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at running-ci (41 min past budget): re-ran the transition (12).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -430973,7 +430978,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 69,
+   "rev": 70,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -431462,6 +431467,16 @@
      "text": "Watchdog: build stuck at build-complete (169 min past budget): re-ran the transition (47).",
      "at": "2026-11-29T13:01:02.094Z",
      "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (153 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (173 min past budget): re-ran the transition (48).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -431535,7 +431550,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 69,
+   "rev": 70,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -431906,6 +431921,16 @@
      "text": "Watchdog: build stuck at build-complete (148 min past budget): re-ran the transition (42).",
      "at": "2026-11-29T13:01:02.094Z",
      "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (132 min past budget): re-ran the transition (37).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (152 min past budget): re-ran the transition (43).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -431979,7 +432004,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 76,
+   "rev": 77,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -432330,6 +432355,16 @@
      "text": "Watchdog: build stuck at build-complete (139 min past budget): re-ran the transition (39).",
      "at": "2026-11-29T13:01:02.094Z",
      "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (123 min past budget): re-ran the transition (35).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (143 min past budget): re-ran the transition (40).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -432403,7 +432438,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 61,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -432738,6 +432773,16 @@
      "text": "Watchdog: build stuck at build-complete (132 min past budget): re-ran the transition (37).",
      "at": "2026-11-29T13:01:02.094Z",
      "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (116 min past budget): re-ran the transition (33).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (136 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -432811,7 +432856,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 56,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -433146,6 +433191,16 @@
      "text": "Watchdog: build stuck at build-complete (131 min past budget): re-ran the transition (37).",
      "at": "2026-11-29T13:01:02.094Z",
      "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (115 min past budget): re-ran the transition (33).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (135 min past budget): re-ran the transition (38).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -433219,7 +433274,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 56,
+   "rev": 57,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -433505,6 +433560,16 @@
      "text": "Lander: landed (#981).",
      "at": "2026-11-29T13:08:50.424Z",
      "by": "lander"
+    },
+    {
+     "text": "Watchdog: step s1 stuck at completed (90 min past budget): re-ran the transition (25).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at build-complete (110 min past budget): re-ran the transition (31).",
+     "at": "2026-11-29T13:05:02.130Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [],
@@ -433598,7 +433663,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 60,
+   "rev": 61,
    "deleted": false,
    "deletedAt": "",
    "pending": null,

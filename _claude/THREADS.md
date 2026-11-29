@@ -846,13 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 09:09 UTC · `emergency-finish-ripping-out-7-mb-status` added (3 steps) (all) · claude
-- 2026-11-29 09:11 UTC · `auto-land` → landed, note (all) · watchdog
-- 2026-11-29 09:11 UTC · `ui-review-shots` → landed, note (all) · watchdog
-- 2026-11-29 09:13 UTC · `auto-land` → complete, note (all) · verify
-- 2026-11-29 09:13 UTC · `ui-review-shots` → complete, note (all) · verify
-- 2026-11-29 09:21 UTC · `crew-live` → landed, note (all) · watchdog
-- 2026-11-29 09:21 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
 - 2026-11-29 09:21 UTC · `terminal-vps-host` → landed, note (all) · watchdog
 - 2026-11-29 09:22 UTC · `build-prompt-origin` note (all) · watchdog
 - 2026-11-29 09:22 UTC · `banner-ref-links` note (all) · watchdog
@@ -1246,6 +1239,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 13:06 UTC · `autofix-fix-cycle-gh-retry` → running-ci (all) · lander
 - 2026-11-29 13:07 UTC · `autofix-fix-cycle-gh-retry` → merging-main (all) · lander
 - 2026-11-29 13:08 UTC · `autofix-fix-cycle-gh-retry` → landed, merged, note (all) · lander
+- 2026-11-29 13:09 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 13:09 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 13:09 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 13:09 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 13:09 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 13:09 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 13:09 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
 
 ## Token passes (log)
 
