@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:25 UTC · `fix-tick-ingest-exit-spool` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `fix-red-main-ci` added (2 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `lander-fallback` added (8 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `pipeline-autofixer` added (16 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:01 UTC · `autofixer-runs-outside-the-build-slots` → ready, note (all) · orchestrator
 - 2026-11-29 22:02 UTC · `claude-badge-vps` → landed, note (all) · watchdog
 - 2026-11-29 22:02 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
+- 2026-11-29 22:02 UTC · `ui-review-notify-session-audio` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
