@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as RKeyboardEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AgentAvatar, BuildOrigin, Button, Checkbox, Chip, Icon, IconButton, Meter, PageToolbar, PriorityTag, Segmented, SelectField, Slot, Switch, originSubtitle, setBuildPriority, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { AgentAvatar, BuildOrigin, Button, Checkbox, Chip, Icon, IconButton, Meter, PageToolbar, PriorityTag, Section, Segmented, SelectField, Slot, Switch, originSubtitle, setBuildPriority, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { DataGrid, type GridColumn, type GridGroup } from '@console/axf/libs/datagrid';
 import { pluginApi } from '@console/plugins';
+import { fallbackBadge, fallbackSection } from './fallback-core.mjs';
 import './builds.css';
 
 /*
@@ -23,7 +24,7 @@ export const api = pluginApi(FOLDER, 'Builds', { unavailable: 'The Builds page i
 export type Progress = { total: number; done: number; pct: number; active: boolean; status?: string };
 type Priority = Parameters<typeof setBuildPriority>[1];
 export type StepV = { uid: string; id: string; title: string; text: string; model: 'Fable' | 'Opus'; why: string; phase: string; group: string; estimate: string; files: string[]; checks: string[]; done: boolean; doneAt: string; skip: boolean; note: string; rev: number; origin?: { build: string; step: string; how: string }; index: number; build: string; buildTitle: string; buildSaid?: string; kind: string; target: string; next: boolean };
-export type BuildV = { id: string; title: string; category: string; detail: string; status: string; kind: string; planRef: string; branch: string; pr: string; profiles: string[]; order: number; rev: number; createdAt: string; updatedAt: string; builtAt: string; hidden: boolean; rearranged: boolean; hasDefault: boolean; notes: { text: string; at: string }[]; pendingStatus: string; progress: Progress; minutesLeft: number; steps: StepV[]; origin?: unknown };
+export type BuildV = { id: string; title: string; category: string; detail: string; status: string; kind: string; planRef: string; branch: string; pr: string; profiles: string[]; order: number; rev: number; createdAt: string; updatedAt: string; builtAt: string; hidden: boolean; rearranged: boolean; hasDefault: boolean; notes: { text: string; at: string }[]; pendingStatus: string; progress: Progress; minutesLeft: number; steps: StepV[]; origin?: unknown; landerFallback?: unknown };
 type ProfileV = { id: string; name: string; base: boolean; builds: number; progress: Progress & { builds: number; complete: number } };
 export type Op = Record<string, unknown> & { op: string };
 type StateV = { ok: boolean; error?: string; rev: number; profile: string; active: string; profiles: ProfileV[]; progress: Progress & { builds: number; complete: number }; builds: BuildV[]; draft: { ops: Op[]; count: number; updatedAt: string; log: string[] }; log?: string[] };
@@ -291,7 +292,7 @@ function BuildsView({ state, builds }: { state: StateV; builds: BuildV[] }) {
   const rename = (b: BuildV) => (title: string) => send('ops', { ops: [{ op: 'rename-build', id: b.id, title }] }, rt.toast);
   const columns: GridColumn<BuildV>[] = [
     { id: 'title', label: 'Build', width: 'minmax(calc(var(--fx-space) * 30), 4fr)', fixed: true, sortable: true, sortValue: (b) => b.title.toLowerCase(),
-      render: (b) => <span className="axp-builds__cell-title"><AgentAvatar inText={`${b.id}\n${b.detail}`} size="small" /><InlineName label="Build name" value={b.title} onSave={rename(b)} /><span className="fx-small fx-muted fx-mono">{b.id}{b.profiles.length > 1 ? ` · also in ${b.profiles.filter((p) => p !== state.profile).join(', ')}` : ''}</span>{originSubtitle(b.origin) && <span className="axf-origin-sub" title={originSubtitle(b.origin, 600)}>“{originSubtitle(b.origin)}”</span>}</span> },
+      render: (b) => <span className="axp-builds__cell-title"><AgentAvatar inText={`${b.id}\n${b.detail}`} size="small" /><InlineName label="Build name" value={b.title} onSave={rename(b)} /><span className="fx-small fx-muted fx-mono">{b.id}{b.profiles.length > 1 ? ` · also in ${b.profiles.filter((p) => p !== state.profile).join(', ')}` : ''}</span>{originSubtitle(b.origin) && <span className="axf-origin-sub" title={originSubtitle(b.origin, 600)}>“{originSubtitle(b.origin)}”</span>}<FallbackBadge b={b} /></span> },
     { id: 'priority', label: 'Priority', width: 'calc(var(--fx-space) * 16)', render: (b) => <PriorityTag build={b.id} /> },
     { id: 'status', label: 'Status', width: 'calc(var(--fx-space) * 14)', sortable: true, sortValue: (b) => b.status, render: (b) => <StatusChip b={b} /> },
     { id: 'progress', label: 'Progress', width: 'calc(var(--fx-space) * 22)', sortable: true, sortValue: (b) => b.progress.pct, render: (b) => <Bar p={b.progress} label={`${b.title}: ${b.progress.done} of ${b.progress.total} steps`} /> },
@@ -343,8 +344,48 @@ function BuildDetail({ b }: { b: BuildV }) {
           </li>
         ))}
       </ol>
+      <LandingFallback b={b} />
       {b.notes.length > 0 && <ul className="fx-small fx-muted axp-builds__notes">{b.notes.map((n, i) => <li key={i}>{n.text}</li>)}</ul>}
     </div>
+  );
+}
+
+/* ---------------- landing fallback (lander@1: the lander's own fallback when the regular landing path failed) ---------------- */
+
+/** The row badge: 'landed by fallback' or 'fallback failed'; nothing when the build never fell back. */
+export function FallbackBadge({ b }: { b: Pick<BuildV, 'landerFallback'> }) {
+  const x = fallbackBadge(b.landerFallback);
+  if (!x) return null;
+  return <span className="axp-builds__fallback-badge" data-fallback={x.tone === 'success' ? 'landed' : 'failed'}><Chip tone={x.tone}><Icon name={x.icon} size={12} /> {x.label}</Chip></span>;
+}
+
+/** The 'Landing fallback' section of the build detail: every attempt, newest first. Hidden when there are none. */
+export function LandingFallback({ b }: { b: Pick<BuildV, 'landerFallback'> }) {
+  const f = fallbackSection(b.landerFallback);
+  if (!f) return null;
+  return (
+    <Section title="Landing fallback" className="axp-builds__fallback" aside={<span className="fx-small fx-muted">{f.summary}{f.lastAt ? ` · last ${f.lastAt}` : ''}</span>}>
+      <ol className="axp-builds__fallback-list" aria-label="Landing fallback attempts">
+        {f.rows.map((r) => (
+          <li key={r.key} className="axp-builds__fallback-row" data-ok={r.result}>
+            <span className="axp-builds__fallback-head">
+              <span className="fx-mono fx-small">#{r.n}</span>
+              <Chip tone={r.tone}>{r.result}</Chip>
+              <span>{r.reason}</span>
+              {r.time && <span className="fx-small fx-muted">{r.time}</span>}
+            </span>
+            <span className="axp-builds__fallback-meta fx-small">
+              <span>stage: {r.stage}</span>
+              {r.pr && (r.prUrl ? <a className="fx-link" href={r.prUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{r.pr}</a> : <span>{r.pr}</span>)}
+              {r.ci && <Chip tone={r.ciTone}>{r.ci}</Chip>}
+              {r.conflicts && <span title={r.conflictFiles.join('\n')}>{r.conflicts}</span>}
+              {r.branch && <span className="fx-mono fx-muted">{r.branch}</span>}
+            </span>
+            {r.error && <span className="fx-small axp-builds__fallback-error" role="note">{r.error}</span>}
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }
 

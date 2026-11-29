@@ -34,7 +34,8 @@
       "CLAUDE.md", "_claude/memory/STATUS.md",
       "_claude/THREADS.md",
       "_claude/builds/README.md",
-      "apps/console-web/plugins/README.md"
+      "apps/console-web/plugins/README.md",
+      "apps/console-web/server/builds/lander-fallback.e2e.test.js"
     ]
   },
   "commands": { "$axf": "plugin-commands@1", "auto": true },

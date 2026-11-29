@@ -48,3 +48,9 @@
 .axp-builds__tick { display: inline-flex; align-items: center; min-width: calc(var(--fx-space) * 5); min-height: calc(var(--fx-space) * 5) }
 /* page rhythm (console UI pass): the page head keeps the console-wide distance to the content, whatever this root's own gap */
 .axp-builds > .fx-pagehead { margin-bottom: var(--fx-dens-gap-xl) }
+/* landing fallback (lander@1): the attempts on the build detail, the badge on the row */
+.axp-builds__fallback-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--fx-dens-gap-md) }
+.axp-builds__fallback-row { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs) }
+.axp-builds__fallback-head, .axp-builds__fallback-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) }
+.axp-builds__fallback-error { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fx-danger) }
+.axp-builds__fallback-badge { display: inline-flex }
