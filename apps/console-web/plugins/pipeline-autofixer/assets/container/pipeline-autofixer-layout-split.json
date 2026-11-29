@@ -1,0 +1,27 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "pipeline-autofixer-layout-split",
+ "name": "pipeline-autofixer-layout: Terminal left, activity right",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "As built today. Desktop: the live terminal and the live activity list side by side under the totals, with a draggable splitter (50/50 by default, kept per device). Phone: Terminal and Activity tabs, Terminal first.",
+ "tags": [
+  "ui-choice",
+  "choice-set:pipeline-autofixer-layout",
+  "choice-option:split"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "autofixer": {
+   "layout": "split",
+   "first": "terminal",
+   "split": 0.5,
+   "phoneTab": "terminal"
+  }
+ }
+}
