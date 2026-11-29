@@ -847,14 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `merge-main-land-server-gate-one-session` added (9 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `merge-main-land-console-app-part-2` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `merge-main-land-voice-listener-use` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `merge-main-land-console-axhub-retry` added (9 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `auto-lander-controls-in-the-gate-plugin` added (16 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `move-build-orchestrator-to-axhub` added (37 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `data-container-axf-data-holds-all` added (28 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `pending-tab-one-collapsed-row-per-2` added (14 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `every-grid-1-2-rows-per-item-set-skin` added (23 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `gate-rules-plugin-in-the-console` added (23 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `shipped-features-organized-sortable` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1239,14 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 23:11 UTC · `multi-account-headless-workers` → landed, note (all) · watchdog
 - 2026-11-29 23:11 UTC · `shipped-features-r2` → landed, note (all) · watchdog
 - 2026-11-29 23:12 UTC · `fable-review-shipped-features-build-hook-contrac` → landed, note (all) · watchdog
+- 2026-11-29 23:12 UTC · `account-health-failover` → fixing, note (all) · watchdog
+- 2026-11-29 23:14 UTC · `shipped-features-r2` → complete, note (all) · verify
+- 2026-11-29 23:15 UTC · `fable-review-shipped-features-build-hook-contrac` → complete, note (all) · verify
+- 2026-11-29 23:15 UTC · `notifications-control-panel` → complete, note (all) · verify
+- 2026-11-29 23:15 UTC · `multi-account-headless-workers` → complete, note (all) · verify
+- 2026-11-29 23:21 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` → fixing, note (all) · watchdog
+- 2026-11-29 23:21 UTC · `skins-own-everything-colour-theme-swaps-independ` note (all) · watchdog
+- 2026-11-29 23:21 UTC · `molly-native-expenses` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
