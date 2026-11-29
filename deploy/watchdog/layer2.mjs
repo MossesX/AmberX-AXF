@@ -10,6 +10,8 @@
  *   hung `building` step (over budget, silent log) → session killed, failed, relaunched
  *   failed build / step                    → retried forward at the status it failed in, attempt N+1
  *   attempts used up                       → stays failed, ONE alert to Brett (the only page from this layer)
+ *   build whose step branches are all in origin/main → landed, with the merging PR (the rule "keep landed":
+ *                                            framework/cli/watchdog-keep-landed.mjs)
  *
  * The decisions are deploy/watchdog/core.mjs (pure). Every action is a note on the build in the builds store
  * (`by: watchdog`) and a line in <dir>/actions.jsonl. The pass writes <dir>/heartbeat.json for layer 3.
@@ -247,6 +249,7 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
     const r = spawnSync('systemctl', ['restart', 'axf-watchdog-l3.timer'], { encoding: 'utf8', timeout: 30000 });
     actions.push({ action: 'l3-restart', ok: r.status === 0, note: `Watchdog: layer 3 last ran ${Math.round(l3Age)} min ago: restarted its timer${r.status === 0 ? '' : ' (failed)'}.` });
   }
+  try { actions.push(...await (await import('../../framework/cli/watchdog-keep-landed.mjs')).pass({ env, api, now, dir: f.dir })); } catch (e) { actions.push({ action: 'keep-landed-failed', note: String(e?.message || e).slice(0, 300) }); } // rule: a build whose step branches are all in main is landed
   for (const a of actions) logAction(env, a);
   writeJson(f.memory, C.nextMemory(memory, issues, decisions.map((x) => x.d), now));
   writeJson(f.heartbeat, { $axf: C.SCHEMA, at: new Date().toISOString(), started, ok: true, pid: process.pid, issues: issues.length, actions: actions.length });
