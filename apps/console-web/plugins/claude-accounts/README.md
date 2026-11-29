@@ -59,9 +59,8 @@ each on a private copy of its login, so several subscriptions work at once.
 - **Which worker:** `deploy/claude-headless.sh` asks `deploy/claude-workers.mjs route` for every job launched without
   `--account`: saved, not active, not limited, fewest running jobs, then list order. No worker free = the job runs on the
   active account, with a note on the build, and the systems check item *Claude worker accounts* turns red.
-- **Failover:** a worker that hits its limit is out until the reset time in Claude's message (else 5 hours); one whose
-  login fails is out for 10 minutes. The run moves to the next worker and is told to carry on from the worktree. The
-  active account never changes for this. The console's own switch (AI keys `/switch`) skips workers.
+- **Failover:** see *Failover & alerts* below. The active account never changes for it. The console's own switch (AI
+  keys `/switch`) skips workers.
 - **Sign in:** `claude auth login` with `CLAUDE_CONFIG_DIR` set to the account's folder, in a tmux session `axf-signin-<name>`
   the Terminal opens, so the live login is never touched. Works for a new account and to re-log an expired one.
 - **Remove:** the folder moves to `~/.claude-accounts/.removed/`; nothing is deleted.
@@ -79,6 +78,46 @@ each on a private copy of its login, so several subscriptions work at once.
 
 CLI: `axf claude-accounts role --name <n> --role worker|saved | signin --name <n> | remove --name <n>`.
 Host: `node deploy/claude-workers.mjs status`.
+
+## Failover & alerts
+
+Build `account-failover-notify`. No build dies and stays dead because of one account.
+
+- **What counts:** a run that ends on its account's dead login (`Failed to authenticate: OAuth session expired and could
+  not be refreshed`, `invalid_grant`, signed out), its usage limit, or no credits. A plain failure is not an account problem.
+- **Out:** a limit is out until the reset in Claude's message; a dead login is out until the account holds a new login
+  (signing it in brings it back within a minute, no 10-minute retry into a dead login); a passing auth error keeps the
+  short retry.
+- **Move:** the run starts again on the next account the routing rules allow (workers, then the console's account; API
+  accounts only where a rule sends the job). This now covers a run on the console's own account or one asked for with
+  `--account`, not only worker-routed runs. The one build account (*One account*) never hands over.
+- **Wait:** every other account busy or out = the run waits for one (*Wait for an account*, default 720 min) instead of
+  stopping. Past that it stops with a note, and the server watchdog retries it once an account is back.
+- **Phone alert** (notify type `claude-accounts.problem`, AmberX push through the alert hub): which account, what failed,
+  where the build went, and what to do (e.g. *Sign account-1 in again: console → Builds → Claude accounts → account-1 →
+  Sign in*). One alert per account and problem; it closes when the account works again. When the console is down the
+  alert waits in an outbox (`alerts-outbox.jsonl`) and goes with the minute sweep.
+- **Screen:** Settings → Plugins → Claude accounts → *Failover & alerts*: who is out, why, since and until; the recent
+  account events (out, moved, back); each login's last token refresh and who did it; *Check where each login is kept*;
+  *Bring back* per account; the five settings (move on/off, most moves, wait minutes, alerts, alerts for limits).
+- **Systems check:** *Claude logins* turns red while a login is dead, with since and the sign-in fix.
+- **Commands:** `node deploy/claude-workers.mjs failover-set enabled|alerts|alertOnLimit on|off · maxMoves N ·
+  waitMinutes N`, `clear <name>`, `events`, `status` (out / why / until, last refresh per login);
+  `node deploy/claude-home.mjs status|audit`; REST `GET/POST /api/plugins/claude-accounts/failover`, `POST …/clear`,
+  `GET …/logins`; the plugin's MCP / voice commands `failover`, `failover-set`, `clear`, `logins`. `AXF_FAILOVER=off`
+  turns the any-account move off for one launch.
+- **Troubleshooting:** a build that still stopped: its notes say which account, what failed and why it could not move
+  (failover off, moved too many times, nobody came back in time). An alert that never arrived: `deploy/account-alerts.mjs
+  flush` sends the outbox; *Phone alert on every account problem* may be off.
+
+## One home per login
+
+Every build on a saved subscription runs in that account's one shared login (`~/.claude-accounts/.shared/<name>/`), and
+every renewal is written back at once, under the host's token lock, to the account's saved login and every other store
+of it (see *Rotated tokens*). `.home.json` next to the saved login (login-home@1, hashes and times only) keeps the last
+refresh, who did it, and the token lineage; `node deploy/claude-home.mjs audit` lists every place a login is kept
+(saved, shared, live, any older per-build copy) and flags a copy that is *behind* (would spend an old token) or
+*foreign* (a login no saved account knows). Why account-1 died on Nov 8: `_claude/builds/reports/account-failover-notify.md`.
 
 ## Adding an account
 
@@ -98,7 +137,7 @@ its name only. Uninstalling leaves the host script and the saved logins alone.
 
 ## Test
 
-`python3 apps/console-web/plugins/claude-accounts/test.py` and `node deploy/claude-workers.test.mjs`
+`python3 apps/console-web/plugins/claude-accounts/test.py`, `node deploy/claude-workers.test.mjs` and `node deploy/account-failover.test.mjs`
 
 ## Rotated tokens
 

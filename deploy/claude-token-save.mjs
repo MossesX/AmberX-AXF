@@ -24,14 +24,15 @@
  * renewing the same account never clobber each other. Writes are atomic and 0600, keep every other field of the target (mcpOAuth…), and never print a credential.
  * token-chain.json in a copy holds sha256 prefixes only. Paths: AXF_CLAUDE_ACCOUNTS, AXF_CLAUDE_HOME, AXF_AI_KEYS_HOST_DIR.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { record as notifyLogin } from './claude-login-notify.mjs';
+import { note as noteHome } from './claude-home.mjs';
 
 export const CHAIN = 'token-chain.json';
 const CHAIN_MAX = 32;
@@ -177,22 +178,36 @@ function saveBackLocked(copyDir, dir = copyDir) {
   let written = []; let error = '';
   try { written = applyRotation(fresh, spent, state.places); tellAiKeys(fresh, spent, state.places); }
   catch (e) { error = String(e?.code || e?.message || e).slice(0, 200); }
-  if (renewed && state.chain.length > 1) confirmRenewal(copyDir, dir, cur, written, error);
+  if (renewed && state.chain.length > 1) confirmRenewal(copyDir, dir, cur, written, error, fresh, state.places, [...spent]);
   if (error) throw new Error(`token save-back failed: ${error}`);
   return written;
 }
 
 /** Read the new token back from the login file and every store written, and tell the phone (claude-login-notify.mjs). */
-function confirmRenewal(copyDir, dir, cur, written, error) {
+function confirmRenewal(copyDir, dir, cur, written, error, fresh, p, chain = []) {
   const bad = [join(copyDir, '.credentials.json'), ...written].filter((f) => tokenHash(readJson(f)?.claudeAiOauth?.refreshToken) !== cur);
   const marker = readJson(join(dir, 'build-login.json')) || readJson(join(copyDir, 'build-login.json'));
   const account = readJson(join(copyDir, 'shared-login.json'))?.account || marker?.account || '';
   const build = marker?.session || '';
   const ok = !error && !bad.length;
+  if (ok) bookRenewal([join(copyDir, '.credentials.json'), ...written], fresh, build ? `build ${build}` : 'a build', p, account, chain);
   notifyLogin({ kind: 'refresh', account, build, result: ok ? 'ok' : 'failed', saved: written.filter((f) => f !== join(copyDir, '.credentials.json')).length,
     detail: ok ? '' : error || `${bad.length} file${bad.length === 1 ? '' : 's'} did not read back the new token` });
 }
 
+/**
+ * Last refresh per login (account-failover-notify): the saved logins a renewal reached get it in their books
+ * (claude-home.mjs .home.json: when, by whom, the token lineage). Hashes and times only; never stops a save-back.
+ */
+function bookRenewal(files, fresh, by, p, account = '', chain = []) {
+  if (!p?.accounts) return;
+  const names = new Set(account && !/\s/.test(account) ? [account] : []);
+  for (const f of files) {
+    const d = dirname(f);
+    if (dirname(d) === p.accounts || dirname(d) === join(p.accounts, '.shared')) names.add(basename(d));
+  }
+  for (const n of names) { try { noteHome(n, fresh, { by, chain }, { ...process.env, AXF_CLAUDE_ACCOUNTS: p.accounts }); } catch { /* books only */ } }
+}
 
 /** Save a copy back until it is released or the run that owns it exits (one last pass then). */
 export async function watch(copyDir, { parent = 0, every = 3000 } = {}) {
@@ -231,7 +246,9 @@ function sweepLocked(p) {
   const stateFile = join(p.accounts, STATE);
   const prev = readJson(stateFile)?.live || '';
   const spent = new Set(prev && prev !== cur ? [prev] : []);
-  out.fromLive = applyRotation(fresh, spent, p).length;
+  const fromLive = applyRotation(fresh, spent, p);
+  out.fromLive = fromLive.length;
+  if (out.fromLive) bookRenewal(fromLive, fresh, 'live login', p, '', [...spent]);
   if (out.fromLive) notifyLogin({ kind: 'refresh', account: 'live login', build: 'host sweep', result: 'ok', saved: out.fromLive });
   tellAiKeys(fresh, spent, p);
   if (prev !== cur && existsSync(p.accounts)) writeAtomic(stateFile, { live: cur, at: new Date().toISOString() });
@@ -250,6 +267,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } else if (cmd === 'sweep') {
     const r = sweep();
     if (r.fromAiKeys || r.fromLive) console.log(`${new Date().toISOString()} saved rotated tokens: ${r.fromLive} from the live login, ${r.fromAiKeys} from AI keys`);
+    // account-failover-notify: accounts that are back (time passed, or signed in again) leave the limits and their phone
+    // alert is resolved; alerts the console could not take yet are sent
+    // (child processes: claude-workers imports claude-login, which imports this file)
+    const here = dirname(fileURLToPath(import.meta.url));
+    const rv = spawnSync(process.execPath, [join(here, 'claude-workers.mjs'), 'revive'], { encoding: 'utf8', timeout: 30_000 });
+    if (/^back: /.test(rv.stdout || '')) console.log(`${new Date().toISOString()} Claude accounts ${rv.stdout.trim()}`);
+    spawnSync(process.execPath, [join(here, 'account-alerts.mjs'), 'flush'], { encoding: 'utf8', timeout: 60_000 });
   } else {
     console.error('usage: claude-token-save.mjs watch --copy <dir> [--parent <pid>] [--every <ms>] | sweep');
     process.exit(2);

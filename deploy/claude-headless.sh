@@ -76,6 +76,10 @@
 # queue; none can take it = the console's account, with a note. A worker that hits its limit or
 # loses its login is taken out, and the run moves to the next worker. The console's active account never changes for it.
 # Each move and the end of the run write the cost to events.jsonl per account. AXF_WORKERS=off skips the routing.
+# Failover (account-failover-notify): a run on any account (the console's or an asked-for one, not only a worker) that
+# ends on that account's login, limit or credits takes it out (a dead login until it is signed in again), sends one
+# phone alert (deploy/account-alerts.mjs: which account, what failed, where the build went, what to do) and moves to the
+# next account the routing rules allow, or waits for one (Failover settings: waitMinutes). AXF_FAILOVER=off skips it.
 # Brief only (headless-context@1, build brief-only-headless, Nov 8 2026, Brett: "The ONLY input is the brief the
 # orchestrator writes"): the inner run asks framework/cli/headless-context.mjs for its launch plan and runs claude with
 # it: no CLAUDE.md chain, auto-memory, settings files (user / project / local) or claude.ai connectors; the reporting
@@ -221,6 +225,23 @@ wait_for_worker() {   # sets worker= and worker_kind= ('' = none free); waits in
         sleep "${AXF_WORKER_POLL:-20}" ;;
       *) return 0 ;;
     esac
+  done
+}
+wait_for_account() {   # $1 = the account that stopped, $2 = minutes ('' = the Failover setting): sets next= ('' = none came back)
+  # every other account is busy or out: wait for one to come back instead of dying (account-failover-notify)
+  local gone="$1" mins="${2:-}" deadline w_state w_acc
+  next=""
+  [[ -z "$mins" ]] && mins="$(node "$WORKERS_JS" config --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{try{const f=JSON.parse(s).failover||{};console.log(f.enabled===false?0:Number(f.waitMinutes??720))}catch{console.log(720)}})' 2>/dev/null)"
+  mins="${AXF_FAILOVER_WAIT_MIN:-${mins:-720}}"
+  (( mins > 0 )) || return 0
+  printf '\n\033[1m── %s stopped this run: every other account is busy or out, waiting up to %s min for one ──\033[0m\n' "$gone" "$mins"
+  build_note "Claude account $gone stopped this run; every other account is busy or out, so it waits for one (up to $mins min)"
+  [[ "$gone" != live ]] && node "$HERE/account-alerts.mjs" raise --account "$gone" --kind "${hit:-auth}" --build "${name:-run}" --waiting >/dev/null 2>&1
+  deadline=$(( $(date +%s) + mins * 60 ))
+  while (( $(date +%s) < deadline )); do
+    read -r w_state w_acc _ <<<"$(next_worker "$gone")"
+    [[ "$w_state" == run ]] && { next="$w_acc"; return 0; }
+    sleep "${AXF_WORKER_POLL:-20}"
   done
 }
 release_worker() { [[ -n "$login_session" && -f "$WORKERS_JS" ]] && command -v node >/dev/null && node "$WORKERS_JS" release --session "$login_session" >/dev/null 2>&1; return 0; }
@@ -377,7 +398,7 @@ record_run_end() {   # $1 = exit code, $2 = signal name ('' = from the code)
   local code="$1" sig="${2:-}" kind lim="" bid="${AXF_BUILD_ID:-${run_build:-}}" ses
   case "$code" in 0) kind=phase-done ;; 130|143) kind=stopped ;; *) kind=crash ;; esac
   [[ -z "$sig" ]] && (( code > 128 && code < 160 )) && sig="$(kill -l $((code - 128)) 2>/dev/null)"
-  [[ -f "$WORKERS_JS" && -f "$log" ]] && lim="$(node "$WORKERS_JS" hit --log "$log" --exit "$code" 2>/dev/null | grep -xE 'usage|auth' | head -1)"
+  [[ -f "$WORKERS_JS" && -f "$log" ]] && lim="$(node "$WORKERS_JS" hit --log "$log" --exit "$code" 2>/dev/null | sed 's/^credits$/usage/' | grep -xE 'usage|auth' | head -1)"   # credits count as a usage stop for the watchdog
   ses="$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")"
   if [[ -z "$bid" ]]; then read -r _ bid < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true; fi
   [[ -n "$bid" ]] || return 0
@@ -537,6 +558,39 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
       [[ -n "$hit" ]] && limit_line="$(node "$WORKERS_JS" limit "$login_account" --kind "$hit" --log "$log" ${raw:+--raw "$raw"} 2>&1)"
     fi
     (( switches < max_switches )) || break
+    # Failover on any account (account-failover-notify, Brett: "No build should die and stay dead because of one
+    # account."): a run on the console's account or an asked-for one that ends on its login, limit or credits moves too
+    # (claude-workers.mjs failover: marks it out, phone alert via deploy/account-alerts.mjs, claims the next account the
+    # routing rules allow). Workers keep the path below; the one build account never hands over. AXF_FAILOVER=off skips it.
+    if [[ -n "$hit" && -z "$on_worker" && -z "$build_pick" && "${AXF_FAILOVER:-on}" != off && "${AXF_WORKERS:-on}" != off && "${AXF_OWN_LOGIN:-on}" != off && -f "$WORKERS_JS" ]]; then
+      gone="${login_account:-live}"
+      fo="$(node "$WORKERS_JS" failover --session "$login_session" --account "$gone" --log "$log" --exit "$st" --moves "$switches" --name "$name" --brief "$brief" ${model:+--model "$model"} ${priority:+--priority "$priority"} 2>/dev/null | tail -1)"
+      read -r fo_act fo_a _ <<<"$fo"
+      next=""
+      case "$fo_act" in
+        move) next="$fo_a" ;;
+        queue|wait)
+          wait_for_account "$gone" "$([[ "$fo_act" == wait ]] && echo "$fo_a")"
+          if [[ -z "$next" ]]; then
+            [[ "$gone" != live ]] && node "$HERE/account-alerts.mjs" raise --account "$gone" --kind "$hit" --build "${name:-run}" --stopped >/dev/null 2>&1
+            build_note "No Claude account came back in time: the run stopped here (the watchdog retries it once one is back)"
+          fi ;;
+        stop) build_note "Claude account $gone stopped this run ($hit) and it could not move: ${fo#stop $fo_a }" ;;
+      esac
+      if [[ -n "$next" ]]; then
+        printf '\n\033[1m── %s: %s · moving to %s ──\033[0m\n' "$gone" "$hit" "$next"
+        event session-part "$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")"
+        [[ "$fo_act" != move && "$gone" != live ]] && node "$HERE/account-alerts.mjs" raise --account "$gone" --kind "$hit" --build "${name:-run}" --moved-to "$next" >/dev/null 2>&1
+        on_worker=1 tried_workers="${tried_workers:+$tried_workers,}$gone,$next"   # this session holds a claim from here on
+        release_login; own_login "$next"
+        build_note "Claude account $gone stopped ($hit): the run moved to $next"
+        node "$HERE/../framework/cli/crew-say.mjs" accounts blocked "Account $gone stopped ($hit). Moved ${name:-the run} to $next." --ref "${name:-run}" >/dev/null 2>&1 || true
+        prompt="$prompt"$'\n\n'"An account problem cut off an earlier run of this brief. Read the worktree and the build's ticked steps first, and carry on from there instead of starting over."
+        switches=$((switches + 1))
+        continue
+      fi
+      [[ "$fo_act" =~ ^(queue|wait|stop)$ ]] && break
+    fi
     if [[ -n "$on_worker" ]]; then   # a worker's run moves to the next worker; the console's account stays where it is
       [[ -n "$hit" ]] || break
       ses="$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")"
@@ -544,13 +598,16 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
       printf '\n\033[1m── worker %s: %s ──\033[0m\n' "$gone" "$limit_line"
       event session-part "$ses"
       wait_for_worker "$tried_workers"
+      if [[ -z "$worker" ]]; then wait_for_account "$gone"; [[ -n "$next" ]] && worker="$next"; fi
       if [[ -z "$worker" ]]; then
+        node "$HERE/account-alerts.mjs" raise --account "$gone" --kind "$hit" --build "${name:-run}" --stopped >/dev/null 2>&1
         build_note "Worker $gone stopped ($hit) and no worker is left: the run stopped here"
         node "$HERE/../framework/cli/crew-say.mjs" accounts failed "Account $gone stopped ($hit) and no account is left to take over: ${name:-the run} stopped." --ref "${name:-run}" >/dev/null 2>&1 || true  # group chat, as the accounts section's owner
         printf 'No worker account left to take over.\n'; break
       fi
       tried_workers="$tried_workers,$worker"
       release_login; own_login "$worker"
+      node "$HERE/account-alerts.mjs" raise --account "$gone" --kind "$hit" --build "${name:-run}" --moved-to "$worker" >/dev/null 2>&1
       build_note "Worker $gone stopped ($hit): the run moved to $worker"
       node "$HERE/../framework/cli/crew-say.mjs" accounts blocked "Account $gone stopped ($hit). Moved ${name:-the run} to $worker." --ref "${name:-run}" >/dev/null 2>&1 || true
       prompt="$prompt"$'\n\n'"An account limit cut off an earlier run of this brief. Read the worktree and the build's ticked steps first, and carry on from there instead of starting over."
@@ -559,6 +616,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     fi
     tail -n 40 "$log" 2>/dev/null | grep -qiE "hit your (weekly |daily |session |5-hour )?limit|usage limit reached|out of credits|credit balance is too low" || break
     if [[ -n "$build_pick" ]]; then   # one build account: no other account takes over, and the console stays on it
+      node "$HERE/account-alerts.mjs" raise --account "$build_pick" --kind "${hit:-usage}" --build "${name:-run}" --stopped >/dev/null 2>&1
       build_note "The one build account $build_pick hit its limit: the run stopped here (every other account is off for builds)"
       printf '\n\033[1m── %s hit its limit; it is the one build account, so no other account takes over ──\033[0m\n' "$build_pick"; break
     fi
