@@ -846,8 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 23:16 UTC · `ci-skip-gate` s10 done (all) · headless
-- 2026-11-28 23:16 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 23:16 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 23:17 UTC · `plugin-removal-check` note (all) · orchestrator
 - 2026-11-28 23:18 UTC · `pipeline-autofixer` note (all) · orchestrator
@@ -1246,6 +1244,8 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 08:28 UTC · `fix-lander-fallback-ci-plugin-lifecycle` → landed, merged, note (all) · lander
 - 2026-11-29 08:28 UTC · `fix-lander-fallback-ci-plugin-lifecycle` note (all) · orchestrator
 - 2026-11-29 08:31 UTC · `lander-fallback` → landed, PR 971, merged (all) · claude
+- 2026-11-29 08:31 UTC · `window-resize-fix` note (all) · watchdog
+- 2026-11-29 08:31 UTC · `auto-land` note (all) · watchdog
 
 ## Token passes (log)
 

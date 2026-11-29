@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10571,
- "updatedAt": "2026-11-29T08:31:43.575Z",
+ "rev": 10572,
+ "updatedAt": "2026-11-29T08:32:04.651Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -62020,7 +62020,7 @@
    "mergedAt": "2026-11-04T00:53:37Z",
    "priority": "P0",
    "createdAt": "2026-11-03T18:01:41.577Z",
-   "updatedAt": "2026-11-12T03:29:25Z",
+   "updatedAt": "2026-11-29T08:31:54.638Z",
    "builtAt": "2026-11-03T18:37:09.577Z",
    "notes": [
     {
@@ -62054,6 +62054,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #270 merged 2026-11-04 00:53 and the build never heard: the merge is recorded, CI on 3caf0ee002 is next.",
+     "at": "2026-11-29T08:31:54.638Z"
     }
    ],
    "approvals": [],
@@ -62069,6 +62073,17 @@
     "verbatim": false,
     "from": "detail",
     "addenda": []
+   },
+   "landed": {
+    "pr": 270,
+    "sha": "3caf0ee0026759a4ced995c2e53cf93cca2597bd",
+    "mergedAt": "2026-11-04T00:53:37Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-auto-land",
@@ -62258,11 +62273,11 @@
     "all"
    ],
    "order": {
-    "all": 257
+    "all": 262
    },
    "kind": "build",
    "planRef": "",
-   "rev": 51,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -64416,7 +64431,7 @@
    "pr": "#278",
    "mergedAt": "2026-11-03T20:06:05Z",
    "createdAt": "2026-11-03T19:32:33.504Z",
-   "updatedAt": "2026-11-12T03:29:35Z",
+   "updatedAt": "2026-11-29T08:31:46.082Z",
    "builtAt": "2026-11-03T20:12:35.030Z",
    "notes": [
     {
@@ -64442,6 +64457,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #278 merged 2026-11-03 20:06 and the build never heard: the merge is recorded, CI on 836a290d24 is next.",
+     "at": "2026-11-29T08:31:46.082Z"
     }
    ],
    "approvals": [],
@@ -64465,6 +64484,17 @@
       "verbatim": true
      }
     ]
+   },
+   "landed": {
+    "pr": 278,
+    "sha": "836a290d2408344236dbda02da5a0181eea35a13",
+    "mergedAt": "2026-11-03T20:06:05Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-window-resize-fix",
@@ -64544,11 +64574,11 @@
     "all"
    ],
    "order": {
-    "all": 135
+    "all": 141
    },
    "kind": "build",
    "planRef": "",
-   "rev": 47,
+   "rev": 58,
    "deleted": false,
    "deletedAt": "",
    "pending": {
