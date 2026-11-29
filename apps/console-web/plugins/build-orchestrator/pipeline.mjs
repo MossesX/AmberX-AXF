@@ -919,6 +919,14 @@ export function launch(b, { account, model, kind = '', phase = '', retry = '' },
   // the dispatch gate (build-lock@1): never a second session on a build or its worktree. Throws code 'live' (not a
   // launch failure) while a tmux session, a claude pid or a fresh lock says the build is still running.
   lock.acquire(b.id, { dir, account, by: 'dispatcher', env: lockEnv(env) });
+  // Nov 28 2026: a throw between here and the launcher (a build with no steps crashed the brief) left a fresh
+  // 'launching' lock behind, so every retry for the next 20 min was refused as "already has a live session"
+  try { return launchLocked(b, { account, model, kind, phase, retry }, { rules, env, launcher, dir }); }
+  catch (err) { lock.release(b.id, { dir }); throw err; }
+}
+
+function launchLocked(b, { account, model, kind, phase, retry }, { rules, env, launcher, dir }) {
+  if (!(b.steps?.length > 0)) throw new Error(`${b.id} has no steps: plan it (split it into steps) before it can be launched`);
   // the VPS's own 'before' rules (Build rules tab): run beside the launch, results in History
   runBuildRules(b.id, 'before', { env });
   const briefFile = join(dir, '.axf-brief.md');
@@ -935,14 +943,11 @@ export function launch(b, { account, model, kind = '', phase = '', retry = '' },
   const key = modelKey(model) || 'opus';
   const args = ['--name', b.id, '--account', account, '--brief', '.axf-brief.md', '--log', `${b.id}.log`, '--', '--model', MODEL_IDS[key], ...CLAUDE_ARGS];
   const e = { ...env, AXF_DISPATCH_TOKEN: token, AXF_SURFACE: 'pipeline', AXF_MODEL: key, AXF_BUILD_ID: b.id, AXF_BUILD_PHASE: str(phase, 80), AXF_CLAUDE_ACCOUNT: account, AXF_PRIORITY: slots.levelFor ? (['P0', 'P1', 'P2', 'P3'].includes(effectivePriority(b)) ? { P0: 'urgent', P1: 'high', P2: 'normal', P3: 'low' }[effectivePriority(b)] : 'normal') : 'normal' };
-  let r;
-  try { r = spawnSync('bash', [launcher, ...args], { cwd: dir, encoding: 'utf8', timeout: 180e3, env: e }); }
-  catch (err) { lock.release(b.id, { dir }); throw err; }
+  const r = spawnSync('bash', [launcher, ...args], { cwd: dir, encoding: 'utf8', timeout: 180e3, env: e });
   const text = `${r.stdout || ''}\n${r.stderr || ''}`;
   const session = /started (axf-\S+) in/.exec(text)?.[1] ?? /queued at position \d+ \((hl-[a-z0-9-]+)/.exec(text)?.[1] ?? '';
   const slot = /\((hl-[a-z0-9-]+)/.exec(text)?.[1] ?? '';
   if (r.status !== 0 || (!session && !/queued at position|queued for look approval/.test(text))) {
-    lock.release(b.id, { dir });
     throw new Error(`launcher exit ${r.status}: ${str(text.trim().split('\n').filter(Boolean).pop() || 'no output', 300)}`);
   }
   lock.beat(b.id, { dir, session });
@@ -1454,6 +1459,9 @@ export function retryFixing({ env = process.env, accounts = [], settings = loadS
     if (b.deleted || b.status !== 'fixing' || (only && b.id !== only)) continue;
     const f = BP.normFailure(b.failure);
     if (!f) continue;
+    // a build with no steps has nothing to relaunch (its brief has no phase): retrying it every minute only spams
+    // retry-launch-failed. It waits for a plan instead.
+    if (!(b.steps?.length > 0)) { out.push({ id: b.id, action: 'wait', why: 'no steps to run: plan it (split it into steps) first' }); continue; }
     if (!force && P.landerOwns(b, f, land.get(b.id), { now, attemptTimeoutMin: policy.attemptTimeoutMin })) { out.push({ id: b.id, action: 'lander', why: 'the auto-lander is fixing it on the PR' }); continue; }
     const pinned = BP.nextModel(b) || b.pipeline?.model || 'Opus';
     const usable = accounts.filter((a) => a.usable !== false).map((a) => a.name);
