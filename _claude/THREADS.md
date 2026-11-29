@@ -847,9 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 13:08 UTC · `autofix-fix-cycle-gh-retry` → landed, merged, note (all) · lander
-- 2026-11-29 13:09 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 13:09 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
 - 2026-11-29 13:09 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
 - 2026-11-29 13:09 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
 - 2026-11-29 13:09 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
@@ -1247,6 +1244,9 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 17:43 UTC · `autofixer-merges-own-fixes-no-lander` → pr-pulling-main (all) · lander
 - 2026-11-29 17:43 UTC · `autofixer-merges-own-fixes-no-lander` → running-ci (all) · lander
 - 2026-11-29 17:51 UTC · `urgent-main-ci-green` → landed, note (all) · watchdog
+- 2026-11-29 17:51 UTC · `lenny-land-all` note (all) · watchdog
+- 2026-11-29 17:51 UTC · `urgent-main-ci-green` → complete, note (all) · verify
+- 2026-11-29 17:51 UTC · `molly-console-commands` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
