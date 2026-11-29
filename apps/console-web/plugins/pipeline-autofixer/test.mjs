@@ -448,6 +448,17 @@ await t('fix-cycle judges CI like the lander: a required check the CI scope skip
   assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', null, 'in_progress')], req).state, 'pending');
 });
 
+await t('verify: a cancelled main run is judged by the earliest later run that finished', async () => {
+  const { judgingRun } = await import(new URL('./fix-cycle.mjs', import.meta.url).href);
+  const r = (id, min, status, conclusion = null) => ({ id, head_branch: 'main', created_at: new Date(Date.parse(T0) + min * 60e3).toISOString(), status, conclusion });
+  const own = r(1, 0, 'completed', 'cancelled');
+  const busy = [own, r(2, 5, 'completed', 'cancelled'), r(3, 10, 'completed', 'success'), r(4, 20, 'completed', 'cancelled'), r(5, 30, 'queued')];
+  assert.equal(judgingRun(busy, own).id, 3, 'the green run after it judges, not the newest (still queued) one');
+  assert.equal(judgingRun([own, r(2, 5, 'completed', 'cancelled'), r(3, 10, 'in_progress')], own).id, 3, 'none finished yet: the earliest still going');
+  assert.equal(judgingRun([own, r(3, 10, 'completed', 'failure')], own).conclusion, 'failure', 'a red later run judges too');
+  assert.equal(judgingRun([r(0, -5, 'completed', 'success'), own], own), null, 'an older run never judges');
+});
+
 await t('fix cycle: the land path self-test (self-merge on green, failed merge, undo, guard) passes', () => {
   const r = spawnSync(process.execPath, [join(here, 'fix-cycle.test.mjs')], { encoding: 'utf8', timeout: 600000 });
   assert.equal(r.status, 0, `fix-cycle.test.mjs exit ${r.status}:\n${String(r.stdout).slice(-1500)}\n${String(r.stderr).slice(-3000)}`);
