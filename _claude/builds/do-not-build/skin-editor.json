@@ -1,0 +1,18 @@
+{
+  "id": "skin-editor",
+  "kind": "plugin",
+  "name": "Skin editor",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s5",
+  "reason": "Token registry screen and live skin sandbox. Nothing outside its folder called it.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 19, verdict SAFE)",
+  "doNotRebuild": [
+    "The Token registry screen and the Skin editor sandbox, with their settings tab",
+    "The skin-editor.open, skin-editor.pick and token-registry.open actions and the /api/plugins/skin-editor routes"
+  ],
+  "stillKept": [
+    "The framework token registry: framework/core/engines/token-registry.mjs (token-registry@1, skin-snapshot@1), framework/cli/token-registry.mjs and its CI check",
+    "The axf.skin-editor.vars skin setting key and the skin-editor-voice@1 frame name in that engine (contract names, not the plugin)"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s5-20261129-143256/skin-editor (plugin folder) and /root/backups/plugin-removal-part-1/s5-20261129-143256/live-data/skin-editor (the 16 kB live data folder (one session file))"
+}

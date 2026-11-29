@@ -2347,7 +2347,7 @@
     "status": "built",
     "wave": 1,
     "module": "axf-kernel",
-    "notes": "Build token-registry-skin-editor-live-sandbox (Nov 13 2026): framework/schemas/token-registry.json, spec/check-token-registry.mjs, console plugin skin-editor (web + Python twin), REST / MCP / CLI / voice. Kotlin twin deferred (PORTING.md)."
+    "notes": "Build token-registry-skin-editor-live-sandbox (Nov 13 2026): framework/schemas/token-registry.json, spec/check-token-registry.mjs, console plugin skin-editor (web + Python twin), REST / MCP / CLI / voice; that plugin was removed Nov 29 2026 (plugin removal part 1), the registry engine, CLI and check stay. Kotlin twin deferred (PORTING.md)."
   },
   "cx.skin.animations": {
     "status": "built",

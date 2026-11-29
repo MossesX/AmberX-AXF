@@ -6,8 +6,8 @@
 terminal window (`web/nav.tsx`, model `server/nav.py`, answer `terminal-nav@1`; setting `sessionsNav`).
 - **Sections:** *My sessions* (Brett's own tmux sessions on the VPS and in the console, e.g. Claude Code over Moshi, the
   persistent `axt-…` tabs, and his claude.ai chat / voice sessions as feeds), *Agents* (headless `axf-…` builds with
-  agent, model, live cost and status from the headless meters), *Connections* (where a tab can open) and *Recent* (ended,
-  with a link to the Session browser). Each row shows its start time and a running timer. Search, filter (all / live /
+  agent, model, live cost and status from the headless meters), *Connections* (where a tab can open) and *Recent* (ended).
+  Each row shows its start time and a running timer. Search, filter (all / live /
   working / waiting), sort (started / activity / name), collapsible groups, all remembered per browser.
 - **Collapsed** = icons with status dots; **phone** = a drawer behind ☰ in the tab strip (or swipe from the left edge,
   swipe back to close).
