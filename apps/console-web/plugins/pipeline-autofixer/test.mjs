@@ -436,5 +436,16 @@ try {
   rmSync(tmp, { recursive: true, force: true });
 }
 
+await t('fix-cycle judges CI like the lander: a required check the CI scope skipped has reported', async () => {
+  const { judgeChecks } = await import(new URL('./fix-cycle.mjs', import.meta.url).href);
+  const run = (name, conclusion, status = 'completed') => ({ name, status, conclusion, started_at: T0 });
+  const req = ['Gradle', 'Web'];
+  assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', 'skipped')], req).state, 'green', 'scope-skipped required check');
+  assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', 'failure')], req).state, 'red');
+  assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', 'cancelled')], req).state, 'red', 'a cancelled required check is not green');
+  assert.equal(judgeChecks([run('Gradle', 'success')], req).state, 'pending', 'a required check that never reported');
+  assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', null, 'in_progress')], req).state, 'pending');
+});
+
 for (const s of skipped) console.log(`skipped: ${s}`);
 console.log(`pipeline-autofixer self-test: ${n} tests passed${skipped.length ? `, ${skipped.length} part(s) skipped` : ''}`);

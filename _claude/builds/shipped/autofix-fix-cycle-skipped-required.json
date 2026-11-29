@@ -1,0 +1,70 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-autofix-fix-cycle-skipped-required",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T14:25:18Z",
+ "build": {
+  "id": "autofix-fix-cycle-skipped-required",
+  "title": "pipeline-autofixer: fix-cycle accepts a required check the CI scope skipped",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Autofix fix cycle fix-cycle-skipped-required (probe ci-main): judgeChecks wants success on required checks; the lander's ciOf accepts a check the CI scope skipped",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "",
+ "models": [
+  "Opus"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "pipeline-autofixer: fix-cycle accepts a required check the CI scope skipped",
+   "model": "Opus",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": true
+  }
+ ],
+ "branch": "autofix/fix-cycle-skipped-required",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 978,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/978"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-11-29T14:19:38.418Z",
+ "landedAt": "2026-11-29T14:19:38.418Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "",
+ "open": []
+}
