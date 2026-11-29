@@ -82,7 +82,7 @@ import * as P2 from '../../../../framework/core/pipeline-status.mjs';
 import * as BC from '../../../../framework/core/build-clash.mjs';
 import * as PC from './pipeline-core.mjs';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
-import { FlowRefused, loadStore, readBuild, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
+import { FlowRefused, findBuildRow, loadStore, readBuild, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
 import { issue as issueDispatch } from '../../../../framework/cli/dispatch-gate.mjs';
 import * as lock from '../../../../framework/cli/build-lock.mjs';
 import { MODEL_IDS, modelKey } from '../../../../framework/core/model-policy.mjs';
@@ -880,7 +880,7 @@ function work(b0, env, out, { launch }) {
  * is launched here: the next pass carries on. → { id, status, steps: [{ id, status }], by }
  */
 export function retryBuild(id, { by = process.env.AXF_ACTOR || 'console', why = '' } = {}) {
-  const b = storeCore.findBuild(loadStore(), id);
+  const b = findBuildRow(id);
   if (!b || b.flow !== P2.FLOW) throw Object.assign(new Error(`${id} is not a Pipeline 2.0 build`), { code: 2 });
   const failedSteps = b.steps.filter((s) => s.status === P2.FAILED);
   if (b.status !== P2.FAILED && !failedSteps.length) throw Object.assign(new Error(`${b.id} is ${P2.labelOf(b.status, b.attempt)} with no failed step: nothing to retry`), { code: 2 });
@@ -949,7 +949,7 @@ function requestLanderTick(by, env = process.env) {
 export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', why = '', step = '', env = process.env, pass = passFor, landerTick = requestLanderTick } = {}) {
   const refuse = (msg) => { throw Object.assign(new Error(msg), { code: 2 }); };
   if (!BUILD_ACTIONS.includes(action)) refuse(`action is one of ${BUILD_ACTIONS.join(', ')}`);
-  const b = storeCore.findBuild(loadStore(), id);
+  const b = findBuildRow(id);
   if (!b || b.deleted) refuse(`no build "${id}"`);
   if (b.flow !== P2.FLOW) refuse(`${b.id} is not a Pipeline 2.0 build`);
   const label = P2.labelOf(b.status, b.attempt);
@@ -960,7 +960,7 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
   const reason = `${action} by ${by}${why ? `: ${str(why, 200)}` : ''}`;
   const note = (text) => (rec) => { rec.notes.push({ text, at: nowIso(), by }); };
   const done = (say, extra = {}) => {
-    const cur = storeCore.findBuild(loadStore(), b.id);
+    const cur = findBuildRow(b.id);
     logLine({ event: 'act', build: b.id, action, step: s?.id ?? '', by });
     return { id: b.id, action, step: s?.id ?? '', status: cur.status, label: P2.labelOf(cur.status, cur.attempt), held: isHeld(cur), say, ...extra };
   };
@@ -969,7 +969,7 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
     rec.notes.push({ text: on ? `On hold (${by})${why ? `: ${str(why, 200)}` : ''}. It keeps its place and is skipped until released.` : `Released from hold (${by}): it takes its turn again.`, at: nowIso(), by });
   } });
   const where = (r) => {
-    const cur = storeCore.findBuild(loadStore(), b.id);
+    const cur = findBuildRow(b.id);
     const now = P2.labelOf(cur.status, cur.attempt);
     const w = (r?.waits ?? []).find((x) => x.id === b.id && !x.step);
     return P2.holdsActive(cur) ? `${b.id} has the active place: ${now}.` : w ? `${b.id} is in line (${now}): ${w.why}.` : `${b.id}: ${now}.`;

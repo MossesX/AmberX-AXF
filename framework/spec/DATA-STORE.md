@@ -461,6 +461,14 @@ engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/
 - The write that creates a record over 1 MiB keeps no second copy: while that rev is live the record is its copy
   (`history?rev=` reads it). `builds/journal-large/*` records are written once and were held twice.
 
+- A journal line over 256 KiB is written as a `builds/journal-large/*` record (12,009 of them, 22 GB). What filled them
+  was not a build's change but its place: taking one build out of a profile's list renumbers every build after it
+  (1,070 builds in one line), and every 20th revision of a build was journalled whole, before and after. Six lines
+  sampled from Nov 26 held 5,820 diffs (1.1 MB) and 462 full copies (11 MB), every one of them a change of `order`
+  only. A change of place alone is now a diff at any revision (`framework/plan/builds-journal-core.mjs` `placeOnly`):
+  a renumber of 1,070 builds is one line of about 200 KB in the journal and no journal-large record. Records already
+  written stay (they are history; deleting them is an operator's call).
+
 `python3 sweep.py` (in the container: `docker exec axf-data python3 sweep.py`) reports what is already there: blobs
 nothing points at, and history copies that duplicate a live record over 1 MiB. `--apply` deletes the blobs, `--apply
 --history` also drops the duplicate copies (what a start does), `--vacuum` lets Postgres reuse the space at once. The client side sends less too:
