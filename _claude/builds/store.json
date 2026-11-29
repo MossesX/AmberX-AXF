@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10579,
- "updatedAt": "2026-11-29T09:22:15.312Z",
+ "rev": 10580,
+ "updatedAt": "2026-11-29T09:22:37.713Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -67118,7 +67118,7 @@
    "pr": "#282",
    "mergedAt": "2026-11-04T04:52:23Z",
    "createdAt": "2026-11-03T20:23:37.380Z",
-   "updatedAt": "2026-11-12T03:29:42Z",
+   "updatedAt": "2026-11-29T09:22:17.533Z",
    "builtAt": "2026-11-03T20:53:24.237Z",
    "notes": [
     {
@@ -67136,6 +67136,10 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #282 merged 2026-11-04 04:52 and the build never heard: the merge is recorded, CI on 5765f519fa is next.",
+     "at": "2026-11-29T09:22:17.533Z"
     }
    ],
    "approvals": [],
@@ -67151,6 +67155,17 @@
     "verbatim": true,
     "from": "",
     "addenda": []
+   },
+   "landed": {
+    "pr": 282,
+    "sha": "5765f519fa73bc6ede07cc2eb57493221e0efa6f",
+    "mergedAt": "2026-11-04T04:52:23Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "shipped": {
     "id": "sm-build-prompt-origin",
@@ -67274,11 +67289,11 @@
     "all"
    ],
    "order": {
-    "all": 138
+    "all": 144
    },
    "kind": "build",
    "planRef": "",
-   "rev": 45,
+   "rev": 56,
    "deleted": false,
    "deletedAt": "",
    "pending": {
