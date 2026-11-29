@@ -82,7 +82,7 @@ import * as P2 from '../../../../framework/core/pipeline-status.mjs';
 import * as BC from '../../../../framework/core/build-clash.mjs';
 import * as PC from './pipeline-core.mjs';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
-import { FlowRefused, loadStore, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
+import { FlowRefused, loadStore, readBuild, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
 import { issue as issueDispatch } from '../../../../framework/cli/dispatch-gate.mjs';
 import * as lock from '../../../../framework/cli/build-lock.mjs';
 import { MODEL_IDS, modelKey } from '../../../../framework/core/model-policy.mjs';
@@ -228,7 +228,7 @@ class Claimed extends Error {}
 const claimedByOther = (b, now = Date.now()) => { const c = b?.splitClaim; return !!c && typeof c === 'object' && !!c.by && c.by !== ME && now - Date.parse(c.at) < SPLIT_CLAIM_MS; };
 /** Take the build for this pass (pending → splitting, or the claim alone on a build already there). → true when it is ours. */
 function claimSplit(id, why) {
-  const cur = loadStore().builds.find((x) => x.id === id);
+  const cur = readBuild(id);
   if (!cur || !at(cur, 'pending', 'splitting') || claimedByOther(cur)) return false;
   try { return !!move(id, cur.status === 'pending' ? 'splitting' : cur.status, { ...(cur.status === 'pending' ? { why } : {}), action: 'pipeline2:split-claim', mutate: (rec) => { if (claimedByOther(rec)) throw new Claimed(); rec.splitClaim = { by: ME, at: nowIso() }; } }); }
   catch (e) { if (e instanceof Claimed) return false; throw e; }
@@ -383,7 +383,7 @@ const needsMain = (s) => !s.skip && (!s.status || at(s, 'pending', 'pulling-main
 function pullMain(b, env, out) {
   const maxAttempts = attemptCap(env);
   for (const s0 of b.steps) {
-    const s = stepOf(loadStore().builds.find((x) => x.id === b.id), s0.id);
+    const s = stepOf(readBuild(b.id), s0.id);
     if (!needsMain(s)) continue;
     // deferred (build-clash@1): it waits for another build to land, then gets a worktree cut from the main that has it
     const waitsFor = deferredNow(s, loadStore().builds);
@@ -421,7 +421,7 @@ function prepare(b, env, out) {
     if (!everyNow(fresh, all, 'ready')) return; // deferred steps join later, each with main pulled in when its wait is over
     if (!move(b.id, 'assigning-models', { why: 'every step has main' })) return;
   }
-  const cur = loadStore().builds.find((x) => x.id === b.id);
+  const cur = readBuild(b.id);
   if (cur.status !== 'assigning-models') return;
   // the worktrees exist now, so the gate measures what it could not at the split (the files that depend on the step's files)
   const gated = gate(cur, cur.steps, env, { measure: true });
@@ -544,16 +544,16 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
   const refusedNow = new Set(); // an account that refused a launch in this pass gets no other step of it
   for (const s0 of b.steps) {
     if (free <= 0) break;
-    const cur = loadStore().builds.find((x) => x.id === b.id);
+    const cur = readBuild(b.id);
     const s = stepOf(cur, s0.id);
     if (!P2.sendable(s, maxAttempts)) continue;
     const tried = [];
     // a retry goes to another account: never the one it just failed on, nor one that refused this step before
     const avoid = new Set([...(s.status === P2.FAILED && s.account ? [s.account] : []), ...failedOn(s), ...(s.tried ?? [])]);
     for (;;) {
-      const fresh = stepOf(loadStore().builds.find((x) => x.id === b.id), s.id);
+      const fresh = stepOf(readBuild(b.id), s.id);
       if (!P2.sendable(fresh, maxAttempts)) { if (P2.gaveUp(fresh, maxAttempts)) logLine({ event: 'gave-up', build: b.id, step: s.id, attempt: fresh.attempt, max: maxAttempts }); break; }
-      const onBuild = {}; for (const x of loadStore().builds.find((y) => y.id === b.id).steps) if (['sending', 'building'].includes(x.status) && x.account) onBuild[x.account] = (onBuild[x.account] ?? 0) + 1;
+      const onBuild = {}; for (const x of readBuild(b.id).steps) if (['sending', 'building'].includes(x.status) && x.account) onBuild[x.account] = (onBuild[x.account] ?? 0) + 1;
       // a step at `ready` with an `account` is pinned (the watchdog's relaunch chose it): that account, unless it is
       // marked out, full, or refused this step in this pass; otherwise the normal pick (never an out account)
       // a step that failed in its session asks the gate again before it goes back out (second try); the gate only
@@ -574,7 +574,7 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
       const to = fresh.status === P2.FAILED ? retryTo(fresh, 'sending') : 'sending';
       if (!move(b.id, to, { step: s.id, why: `to ${a.name}`, extra: { account: a.name, ...(again ? { model: again.model, triage: again.triage, modelBy: 'triage' } : {}) } })) break;
       if (again) { triage.logSteps(b, [{ step: s.id, ...again.decision }]); logLine({ event: 'retriaged', build: b.id, step: s.id, model: again.model, rule: again.decision.rule }); }
-      const bNow = loadStore().builds.find((x) => x.id === b.id);
+      const bNow = readBuild(b.id);
       if (at(bNow, 'ready', 'sending') && bNow.status !== 'sending') move(b.id, bNow.status === P2.FAILED ? retryTo(bNow, 'sending', 'build') : 'sending', { why: `sending ${s.id}` });
       try {
         // pre-cut in pulling-main; one that vanished since (a cleanup, a dead worktree) is cut again here, in the pass,
@@ -584,11 +584,11 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
         if (!st.worktree || !existsSync(st.worktree)) {
           const w = cutWorktree(bNow, st, env);
           move(b.id, st.status, { step: s.id, why: 'worktree cut again', extra: { worktree: w.dir, branch: w.branch } });
-          logLine({ event: 'worktree-recut', build: b.id, step: s.id }); bL = loadStore().builds.find((x) => x.id === b.id);
+          logLine({ event: 'worktree-recut', build: b.id, step: s.id }); bL = readBuild(b.id);
         }
         const r = launch(bL, stepOf(bL, s.id), { account: a.name, model: fresh.model }, { env });
         move(b.id, 'building', { step: s.id, why: `${r.session || 'queued'} on ${a.name}`, extra: { account: a.name, tmux: r.session, slot: r.slot } });
-        const bb = loadStore().builds.find((x) => x.id === b.id);
+        const bb = readBuild(b.id);
         if (bb.status !== 'building') move(b.id, 'building', { why: `${s.id} is in a slot` });
         out.launched.push({ id: b.id, step: s.id, account: a.name, model: fresh.model, session: r.session });
         logLine({ event: 'launched', build: b.id, step: s.id, account: a.name, model: fresh.model, session: r.session });
@@ -617,7 +617,7 @@ const aliveSet = (env) => (env.AXF_P2_ALIVE !== undefined ? new Set(env.AXF_P2_A
  * account. When every step is completed the build is build-complete (the lander takes it).
  */
 export function stepExit(id, sid, { exit = 0, hit = '', account = '', session = '', by = 'headless', env = process.env } = {}) {
-  const b = loadStore().builds.find((x) => x.id === id);
+  const b = readBuild(id);
   if (!b || b.flow !== P2.FLOW) return { ok: false, why: `${id} is not a Pipeline 2.0 build` };
   const s = stepOf(b, sid);
   if (!s) return { ok: false, why: `no step ${sid} in ${id}` };
@@ -627,7 +627,7 @@ export function stepExit(id, sid, { exit = 0, hit = '', account = '', session = 
   const why = clean ? 'session ended cleanly' : hit ? `${account || s.account} hit its ${hit === 'auth' ? 'login' : 'usage'} limit` : `session exit ${exit}`;
   move(id, clean ? 'completed' : P2.FAILED, { step: sid, by, why });
   logLine({ event: clean ? 'step-completed' : 'step-failed', build: id, step: sid, exit, hit, account: account || s.account });
-  const after = loadStore().builds.find((x) => x.id === id);
+  const after = readBuild(id);
   if (P2.everyStep(after, 'completed')) { move(id, 'build-complete', { by, why: 'every step completed' }); say('dispatcher', 'done', `${id}: every step completed. Over to the lander.`, id); }
   return { ok: true, status: clean ? 'completed' : P2.FAILED };
 }
@@ -700,7 +700,7 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
       if (hold?.held) { out.held.push({ id: next.id, reason: hold.reason }); logLine({ event: 'main-hold', build: next.id, reason: hold.reason }); }
       else if (next && (!build || next.id === build)) {
         clashAtStart(next, out);
-        if (move(next.id, 'pulling-main', { why: next.status === P2.FAILED ? 'no other build is active (it failed while it waited: starting it now)' : 'no other build is active' })) active = loadStore().builds.find((x) => x.id === next.id);
+        if (move(next.id, 'pulling-main', { why: next.status === P2.FAILED ? 'no other build is active (it failed while it waited: starting it now)' : 'no other build is active' })) active = readBuild(next.id);
       }
     }
     store = loadStore();
@@ -862,13 +862,13 @@ function work(b0, env, out, { launch }) {
   // attempts used up: the contract refuses every move, so nothing is tried (the watchdog alerted; a retry resets it)
   if (P2.gaveUp(b, attemptCap(env))) { out.waits.push({ id: b.id, why: `gave up after attempt ${b.attempt} at ${b.failedFrom || 'an unknown status'}: \`orchestrator.mjs retry ${b.id}\` starts it again` }); return; }
   if (at(b, 'pulling-main', 'assigning-models')) prepare(b, env, out);
-  b = loadStore().builds.find((x) => x.id === b.id);
+  b = readBuild(b.id);
   sweepEnded(b, env, out);
-  b = loadStore().builds.find((x) => x.id === b.id);
+  b = readBuild(b.id);
   // a step that never got main (one left without a status by an older writer) gets it now instead of blocking the build
-  if (at(b, 'ready', 'sending', 'building') && b.steps.some(needsMain)) { pullMain(b, env, out); b = loadStore().builds.find((x) => x.id === b.id); }
+  if (at(b, 'ready', 'sending', 'building') && b.steps.some(needsMain)) { pullMain(b, env, out); b = readBuild(b.id); }
   if (at(b, 'ready', 'sending', 'building')) dispatch(b, env, out, { launch });
-  const fin = loadStore().builds.find((x) => x.id === b.id);
+  const fin = readBuild(b.id);
   if (at(fin, 'building', 'sending') && P2.everyStep(fin, 'completed')) move(fin.id, 'build-complete', { why: 'every step completed' });
 }
 
@@ -1064,7 +1064,7 @@ function advanceEmergency(env, out, { launch, build = '' }) {
     if (!P2.holdsActive(e)) {
       if (!move(e.id, 'pulling-main', { why: 'emergency build: skips the line' })) continue;
       logLine({ event: 'emergency-activated', build: e.id }); say('orchestrator', 'done', `${e.id} is an emergency build: it skips the line and builds in the emergency slots.`, e.id);
-      e = loadStore().builds.find((x) => x.id === e.id);
+      e = readBuild(e.id);
     }
     out.emergency.push(e.id);
     if (!env.AXF_P2_ACCOUNTS && PL.seesAccounts && !PL.seesAccounts(env)) { out.waits.push({ id: e.id, why: 'main pulls and launches run on the VPS host (the next host tick)' }); continue; }

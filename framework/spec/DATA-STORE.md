@@ -447,6 +447,25 @@ kept once (no history copies) so `sqliteHydrate` still works. `chats.db` is bigg
 (nightly cron, `POST /v1/_meta/tables/sync`, `axf data tables --sync chats`) reads the mounted file instead. Until those
 two plugins write rows themselves, their SQLite files stay the writers' truth and the rows are the queryable copy.
 
+**History stays small (Nov 29 2026).** Three things filled the store on every build change, and each is closed in the
+engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/axf-data/test_history_small.py`):
+
+- A SQLite upload keeps no history, so nothing freed the copy a new upload replaced: the 105 MB ledger, sent several
+  times a minute, left about 200 GB of unreferenced blobs in 12 hours. The replaced blob is freed in the same
+  transaction, and the server deletes unreferenced blobs at every start (`AXF_DATA_SWEEP=0` turns that off).
+- A record over 1 MiB keeps every rev's line in `history` (newest `AXF_DATA_HISTORY_KEEP`, 50) but a full copy only once
+  per `AXF_DATA_HISTORY_LARGE_EVERY_S` (3600; the newest `AXF_DATA_HISTORY_KEEP_LARGE`, 10, stay). A one-build patch of
+  the builds store used to write a 16 MB copy. `GET <key>:history` marks a rev without a copy `snapshot: false`;
+  restoring one answers `invalid_body` and names the revs that can be restored. Records up to 1 MiB are unchanged.
+- The write that creates a record over 1 MiB keeps no second copy: while that rev is live the record is its copy
+  (`history?rev=` reads it). `builds/journal-large/*` records are written once and were held twice.
+
+`python3 sweep.py` (in the container: `docker exec axf-data python3 sweep.py`) reports what is already there: blobs
+nothing points at, and history copies that duplicate a live record over 1 MiB. `--apply` deletes the blobs, `--apply
+--history` also drops the duplicate copies, `--vacuum` lets Postgres reuse the space. The client side sends less too:
+`sqliteUpload` spaces shadow uploads (`AXF_DATA_SQLITE_UPLOAD_GAP_S`, 300) and the builds store's status reads are row
+queries (`framework/cli/builds-store.mjs` `rowsOn`).
+
 **Engine move** (`services/axf-data/engine.py`, `data-engine@1`): `sqlite → shadow → postgres`, inside the service.
 `migrate_pg.py` copies a SQLite axf-data over (backup first, every key with its rev / etag / at / by, journal lines
 verbatim, history, feed, idempotency keys) and refuses unless keys per namespace, journal lines and the manifest of every
