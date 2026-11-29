@@ -847,18 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 13:09 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 13:09 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 13:09 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 13:09 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 13:09 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
-- 2026-11-29 13:10 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 13:10 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
-- 2026-11-29 13:10 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 13:10 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 13:10 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 13:10 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 13:11 UTC · `autofix-fix-cycle-gh-retry` note (all) · orchestrator
 - 2026-11-29 13:13 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · lander
 - 2026-11-29 13:14 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
 - 2026-11-29 13:14 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
@@ -1247,6 +1235,18 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 17:51 UTC · `lenny-land-all` note (all) · watchdog
 - 2026-11-29 17:51 UTC · `urgent-main-ci-green` → complete, note (all) · verify
 - 2026-11-29 17:51 UTC · `molly-console-commands` → landed, note (all) · watchdog
+- 2026-11-29 17:51 UTC · `molly-banners` note (all) · watchdog
+- 2026-11-29 17:51 UTC · `molly-nav-submenus` note (all) · watchdog
+- 2026-11-29 17:53 UTC · `molly-console-commands` → complete, note (all) · verify
+- 2026-11-29 18:01 UTC · `terminal-no-focus` note (all) · watchdog
+- 2026-11-29 18:01 UTC · `plugin-lazy-load` note (all) · watchdog
+- 2026-11-29 18:01 UTC · `expenses-port` note (all) · watchdog
+- 2026-11-29 18:01 UTC · `gizmo-companion` note (all) · watchdog
+- 2026-11-29 18:01 UTC · `urgent-land-gizmo-chat` note (all) · watchdog
+- 2026-11-29 18:14 UTC · `autofixer-merges-own-fixes-no-lander` → failed, note (all) · lander
+- 2026-11-29 18:17 UTC · `autofixer-merges-own-fixes-no-lander` → running-ci, note (all) · lander
+- 2026-11-29 18:29 UTC · `fix-autofixer-self-merge-ci-plugin` added (1 steps) (all) · claude
+- 2026-11-29 18:31 UTC · `molly-nav-submenus` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
