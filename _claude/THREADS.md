@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 13:01 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
 - 2026-11-29 13:01 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
 - 2026-11-29 13:01 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
 - 2026-11-29 13:01 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 17:41 UTC · `notes-vault` → landed, note (all) · watchdog
 - 2026-11-29 17:41 UTC · `fix-untrack-store-json-ci-check-builds` note (all) · orchestrator
 - 2026-11-29 17:41 UTC · `kill-patches-pilot` → landed, note (all) · watchdog
+- 2026-11-29 17:41 UTC · `headless-tabs` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
