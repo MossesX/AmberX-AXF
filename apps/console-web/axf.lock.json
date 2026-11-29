@@ -862,7 +862,7 @@
     "src/axf/react/components/BannerGroup.tsx": "bf29c024591b48c3",
     "src/axf/react/components/BannerSettings.tsx": "8e0194d48d0c03a0",
     "src/axf/react/components/BannerStrip.tsx": "12f40c2a4d0150b4",
-    "src/axf/react/components/BannerWidgets.tsx": "3d1566a3c0e1db91",
+    "src/axf/react/components/BannerWidgets.tsx": "ef2188f4bb759736",
     "src/axf/react/components/Brand.tsx": "6a760e003265bf1f",
     "src/axf/react/components/BuildOrigin.tsx": "3bb7209320577a40",
     "src/axf/react/components/Chrome.tsx": "cb67d4ee71478266",
@@ -881,6 +881,7 @@
     "src/axf/react/components/ModelBadge.tsx": "c47fb07ddd5584b2",
     "src/axf/react/components/NavStyleSettings.tsx": "5a6198515a99e6a5",
     "src/axf/react/components/NavTree.tsx": "f37040141241371b",
+    "src/axf/react/components/Overflow.tsx": "fbac0eea2e805d6b",
     "src/axf/react/components/Overlays.tsx": "3f1296964e278ae4",
     "src/axf/react/components/PriorityTag.tsx": "dd92370c4246cbcc",
     "src/axf/react/components/RefText.tsx": "fc367771ed39849a",
@@ -900,7 +901,7 @@
     "src/axf/react/editorSync.ts": "4d2dfe9847350acb",
     "src/axf/react/hubAppLook.ts": "5e9a996b10ea76a0",
     "src/axf/react/hubAppearance.ts": "355ca539e1bed83b",
-    "src/axf/react/index.ts": "ec881db959cc61e8",
+    "src/axf/react/index.ts": "e1170f46ec4f7d9c",
     "src/axf/react/library.ts": "92ed4c286670dc1f",
     "src/axf/react/pageToolbar.ts": "add7df56f9fdf6aa",
     "src/axf/react/placeTip.ts": "72554dc0b42e13a3",
@@ -1057,6 +1058,6 @@
     "src/axf/schemas/swarm.json": "35dd72b97f7a4a89",
     "src/axf/schemas/token-registry.json": "fd3183b215ab9df6",
     "src/axf/schemas/ui-review.json": "0a34b5e29eb76cca",
-    "src/axf/ui/axf.css": "303802472c607cc2"
+    "src/axf/ui/axf.css": "fd9f1501897fe901"
   }
 }
