@@ -1170,14 +1170,18 @@ export function fillRun({ env = process.env, by = process.env.AXF_ACTOR || 'cons
 /**
  * Set one step's dependsOn (REST POST /builds/:id/steps/:step/deps, pipeline-step-deps, `pipeline.mjs fill deps`,
  * voice). `deps` = step ids of the same build ([] = independent), or null / 'sequential' = no list (it waits for the
- * step before it, as before). Refused: an unknown id, the step itself, a settled step's list, or a cycle.
+ * step before it, as before). Refused: an unknown id, the step itself, a settled step's list (unless that list names a
+ * step the build does not have: then it may be repaired), or a cycle.
  */
 export function setStepDeps(id, stepId, deps, { by = process.env.AXF_ACTOR || 'console' } = {}) {
   let out = null;
   updateBuild(id, (rec) => {
     if (!rec) throw Object.assign(new Error(`no build "${id}"`), { code: 2 });
     const st = rec.steps.find((x) => x.id === stepId); if (!st) throw Object.assign(new Error(`${id} has no step ${stepId}`), { code: 2 });
-    if (st.done || st.skip) throw Object.assign(new Error(`${id} ${stepId} is ${st.done ? 'done' : 'skipped'}: its dependencies no longer matter`), { code: 2 });
+    // a settled step's list no longer matters, except to repair one that names a step the build does not have (the
+    // store check reports that as an error, so it must stay fixable)
+    const dangling = Array.isArray(st.after) && st.after.some((x) => !rec.steps.some((y) => y.id === x));
+    if ((st.done || st.skip) && !dangling) throw Object.assign(new Error(`${id} ${stepId} is ${st.done ? 'done' : 'skipped'}: its dependencies no longer matter`), { code: 2 });
     const seq = deps == null || deps === 'sequential';
     const list = seq ? null : (Array.isArray(deps) ? deps : String(deps).split(/[\s,]+/)).map((x) => str(x, 40).trim()).filter(Boolean);
     if (list) {

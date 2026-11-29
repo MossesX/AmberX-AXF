@@ -1,0 +1,82 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-autofix-fill-deps-repair-settled-step",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T14:45:41Z",
+ "build": {
+  "id": "autofix-fill-deps-repair-settled-step",
+  "title": "x",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Autofix fix cycle fill-deps-repair-settled-step (probe store-verify): fill deps refuses done steps, so a dangling after id on a done step can never be repaired",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "",
+ "models": [
+  "Opus"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "x",
+   "model": "Opus",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": true
+  }
+ ],
+ "branch": "autofix/fill-deps-repair-settled-step",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 977,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/977"
+ },
+ "landedCommit": "2b2859907a669922af01583ec7184ef7d5c6ce94",
+ "commits": [
+  "1c71dcbc12de08592da3d10b9de7198943738152"
+ ],
+ "mergedAt": "2026-11-29T14:42:08.452Z",
+ "landedAt": "2026-11-29T14:45:27Z",
+ "files": [
+  "apps/console-web/plugins/build-orchestrator/pipeline.mjs"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-orchestrator",
+   "files": [
+    "apps/console-web/plugins/build-orchestrator/pipeline.mjs"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "",
+ "open": []
+}

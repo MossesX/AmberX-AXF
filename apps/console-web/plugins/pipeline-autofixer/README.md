@@ -9,6 +9,14 @@ to watch it. Contract: autofix@1 (`framework/core/pipeline-autofix.mjs`, `framew
   does it and moves to the next thing. It never asks for anything and never stops to wait.
 - Each fix: make the change, pull main, run CI once, merge, test it. A failure is fixed, or parked and come back to.
   Main is never left broken.
+- It merges its own fixes (Brett, Nov 29 2026: "its job is to fix the pipeline, so how's it putting its fixes into
+  the pipeline?"): the moment CI is green on its PR it squash-merges it itself, pinned to the green head. A fix never
+  waits in the lander's line and is never filed as an orchestrator build.
+- A failed merge is its own to get through ("try different things and undo shit if it has to"): it pulls main into
+  the fix branch, resolves the clash, runs CI once on the new head and tries again; then other approaches, including
+  undoing its own earlier change (a revert through its own PR). A runaway guard parks a cycle that failed 6 times in
+  6 hours; a held main lets only a fix of main through. Every merge, retry and undo is a row in the activity list
+  and an action in Fixer Watch.
 - It keeps a task memory (doing, done, next, notes) and re-reads it every 20 minutes, or at once when stuck.
 - It notifies only when something is truly missing that it can't get itself (a token, a key, a third-party tool),
   once per missing thing, and logs it. One more notification when the full pipeline test passes.
@@ -35,7 +43,8 @@ Builds → Pipeline Autofixer (view `pipeline-autofixer`, opens in the main area
 | `help.json` | help@1 entries for Help mode |
 | `autofixer.mjs` | state CLI the headless session records everything with |
 | `probes.mjs` | pipeline probes: what is broken right now |
-| `fix-cycle.mjs` | one fix: change, pull main, CI once, merge, test |
+| `fix-cycle.mjs` | one fix: change, pull main, CI once, merge it itself, test; `undo` takes one back; `sweep` closes builds queued with the lander earlier |
+| `fix-cycle.test.mjs` | self-test of the land path on a scratch repo and a fake GitHub (`test.mjs` runs it) |
 | `transcript.mjs` | the session's input and output, captured for the terminal pane |
 | `brief.md` | the standing brief the headless session runs on |
 | `server/` | REST and live stream, mounted at `/api/plugins/pipeline-autofixer/` |
@@ -57,6 +66,29 @@ Builds → Pipeline Autofixer (view `pipeline-autofixer`, opens in the main area
 | `totals`, `status --json` | progress, pass / fail / running counts, cost, what is next |
 
 Lifecycle: `node install.mjs`, `node uninstall.mjs [--data] [--all] [--dry-run] [--json]`.
+
+## Fix cycle
+
+`node apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs <command>` (the header comment has every flag)
+
+| Command | What |
+| --- | --- |
+| `begin <slug> [--probe id]` | a worktree and branch `autofix/<slug>` cut from fresh main |
+| `land <slug> --title …` | commit, pull main, push, PR, CI once, then its own squash merge on green. A failed merge or a red head on a moved main: pull main, CI once on the new head, try again (`--retries`, default 2). A clash is left open in the worktree to resolve; the next `land` finishes it |
+| `verify <slug>` | re-runs the probe behind the fix and checks main; a failed verify undoes the change |
+| `undo <slug> [--why …]` | a merged fix: reverted on main through `revert-<slug>`, merged the same way. An unmerged one: PR closed, worktree removed |
+| `abandon <slug>` | park the cycle: worktree and local branch removed, the pushed branch kept |
+| `sweep [--dry-run]` | closes the `autofix-*` builds an earlier version queued with the lander and lists the PRs still to land |
+| `show <slug>` | the cycle's record and its guard |
+
+Exit codes: 0 done, 1 failed, 2 usage, 4 waiting (CI, or main is held), 5 parked (abandoned, or the guard stopped it).
+
+## Fixer Watch
+
+The server part provides capability `axf.fixer-source@1`, so Fixer Watch follows this session: its output log
+(`.axf-pipeline-autofixer-run.jsonl` in the checkout) and the plan log `fix-cycle.mjs` writes each merge, retry and
+undo to (`.axf-pipeline-autofixer-run.plan.jsonl`, fixer-run@1 plan log lines). Fixer Watch's kill switch is this
+plugin's stop.
 
 ## Routes
 
