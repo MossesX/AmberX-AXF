@@ -347,13 +347,6 @@
       "asset": "terminal-sessions"
     },
     {
-      "phrase": "press filter on the context menu actions toolbar",
-      "toolbar": "context-menu-actions",
-      "button": "filter",
-      "address": "toolbar:context-menu-actions/button:filter",
-      "asset": "context-menu-actions"
-    },
-    {
       "phrase": "press back up now on the data store toolbar",
       "toolbar": "data-store",
       "button": "backup",
@@ -821,27 +814,6 @@
       "button": "update",
       "address": "toolbar:plugin-manager/button:update",
       "asset": "plugin-manager"
-    },
-    {
-      "phrase": "press plugin list on the plugins menu toolbar",
-      "toolbar": "plugins-menu",
-      "button": "list",
-      "address": "toolbar:plugins-menu/button:list",
-      "asset": "plugins-menu"
-    },
-    {
-      "phrase": "press reload plugins on the plugins menu toolbar",
-      "toolbar": "plugins-menu",
-      "button": "reload",
-      "address": "toolbar:plugins-menu/button:reload",
-      "asset": "plugins-menu"
-    },
-    {
-      "phrase": "press menu settings on the plugins menu toolbar",
-      "toolbar": "plugins-menu",
-      "button": "settings",
-      "address": "toolbar:plugins-menu/button:settings",
-      "asset": "plugins-menu"
     },
     {
       "phrase": "press refresh on the sessions toolbar",

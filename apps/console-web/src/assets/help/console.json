@@ -219,12 +219,6 @@
         "kind": "screen"
       },
       {
-        "target": "view:plugin-update",
-        "title": "Plugin Update",
-        "text": "New versions of your plugins, and replacing one built by another model.",
-        "kind": "screen"
-      },
-      {
         "target": "view:project-wizard",
         "title": "New project",
         "text": "Make a new project: an AXF app, a GitHub repo or a folder, with its manifest and Claude files.",
@@ -270,12 +264,6 @@
         "target": "view:claude-handoff",
         "title": "Claude handoff",
         "text": "Hands work to another Claude account with everything it needs.",
-        "kind": "screen"
-      },
-      {
-        "target": "view:context-menu-designer",
-        "title": "Context menu designer",
-        "text": "Design what the right-click / long-press menu shows.",
         "kind": "screen"
       },
       {
