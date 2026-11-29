@@ -847,30 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `attach-widgets-to-any-toolbar-banner` added (19 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `toolbars-1-5-build-orchestrator-incl` added (4 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `flagship-professional-skin-covering-2` added (28 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `move-everything-axhub-web-console` added (31 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `auto-lander-never-wait-missing-ui-review` added (17 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `one-true-source-for-every-setting` added (20 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `one-build-time-always-split-split-id` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `one-build-time-always-split-to-fill` added (27 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `orchestrator-checks-shipped-features-before-spli` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `urgent-main-ci-green` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `gizmo-companion` added (19 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `plugin-lazy-load` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `kill-patches-pilot` added (8 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `toolbar-tap-confirm` added (21 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `land-merge-queue-first` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `audio-output-recorder` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `live-key-checks` added (12 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `ui-review` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `plan-studio` added (12 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `audio-extract` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `amberx-claude-tokens` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `veto-everywhere` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `agent-voice` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:25 UTC · `pr-only-merge` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `orch-pending-sync` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `plugin-removal-check` added (11 steps) (all) · auto-migrate
 - 2026-11-29 19:25 UTC · `autofix-fix-cycle-gh-retry` added (1 steps) (all) · auto-migrate
@@ -1247,6 +1223,30 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 21:51 UTC · `ai-keys-new-format` → landed, note (all) · watchdog
 - 2026-11-29 21:51 UTC · `build-own-login` → landed, note (all) · watchdog
 - 2026-11-29 21:51 UTC · `first-refresh-token-saved-every-time-it-s-used-v` → landed, note (all) · watchdog
+- 2026-11-29 21:53 UTC · `land-merge-queue-first` → complete, note (all) · verify
+- 2026-11-29 21:53 UTC · `priority-tags` → complete, note (all) · verify
+- 2026-11-29 21:53 UTC · `build-own-login` → complete, note (all) · verify
+- 2026-11-29 21:53 UTC · `ai-keys-new-format` → complete, note (all) · verify
+- 2026-11-29 21:53 UTC · `first-refresh-token-saved-every-time-it-s-used-v` → complete, note (all) · verify
+- 2026-11-29 21:54 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · watchdog
+- 2026-11-29 21:54 UTC · `autofixer-runs-outside-the-build-slots` note (all) · watchdog
+- 2026-11-29 21:55 UTC · `land-plugin-removal-part-1-now-steps-2-6` → failed, note (all) · watchdog
+- 2026-11-29 21:55 UTC · `autofixer-runs-outside-the-build-slots` → failed, note (all) · watchdog
+- 2026-11-29 21:55 UTC · `land-plugin-removal-part-1-now-steps-2-6` → split (all) · orchestrator
+- 2026-11-29 21:55 UTC · `autofixer-runs-outside-the-build-slots` → split (all) · orchestrator
+- 2026-11-29 21:58 UTC · `host-services-restart-new-code-after` added (1 steps) (all) · claude
+- 2026-11-29 21:59 UTC · `land-plugin-removal-part-1-now-steps-2-6` → pulling-main (all) · orchestrator
+- 2026-11-29 21:59 UTC · `land-plugin-removal-part-1-now-steps-2-6` branch lander/land-plugin-removal-part-1-now-steps-2-6, PR 1003, note (all) · orchestrator
+- 2026-11-29 22:00 UTC · `land-plugin-removal-part-1-now-steps-2-6` → assigning-models (all) · orchestrator
+- 2026-11-29 22:00 UTC · `land-plugin-removal-part-1-now-steps-2-6` → ready, note (all) · orchestrator
+- 2026-11-29 22:00 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · orchestrator
+- 2026-11-29 22:00 UTC · `autofixer-runs-outside-the-build-slots` → pulling-main (all) · orchestrator
+- 2026-11-29 22:00 UTC · `land-plugin-removal-part-1-now-steps-2-6` → sending (all) · orchestrator
+- 2026-11-29 22:00 UTC · `autofixer-runs-outside-the-build-slots` branch lander/autofixer-runs-outside-the-build-slots, PR 1005, note (all) · orchestrator
+- 2026-11-29 22:01 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · orchestrator
+- 2026-11-29 22:01 UTC · `land-plugin-removal-part-1-now-steps-2-6` → building (all) · orchestrator
+- 2026-11-29 22:01 UTC · `autofixer-runs-outside-the-build-slots` → assigning-models (all) · orchestrator
+- 2026-11-29 22:01 UTC · `assistant-chat-mode` → landed, note (all) · watchdog
 
 ## Token passes (log)
 

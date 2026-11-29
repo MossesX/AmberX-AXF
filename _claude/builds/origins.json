@@ -5340,6 +5340,18 @@
    "from": "",
    "addenda": []
   },
+  "land-plugin-removal-part-1-now-steps-2-6": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "land-plugin-removal-part-1-now-steps-2-6--s1",
+   "brief": "# Land plugin removal part 1 now: steps 2-6 in one PR: step s1\n\nBuild land-plugin-removal-part-1-now-steps-2-6 (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/land-plugin-removal-part-1-now-steps-2-6--s1 (already cut from main) · branch claude/land-plugin-removal-part-1-now-steps-2-6--s1.\n\n## Your step\nOne branch off origin/main; merge plugin-removal-part-1 s2..s6; resolve conflicts keeping all removals and regenerating generated files; verify all 16 plugins are gone and the full Build engine sweep + console tests pass; push and open one PR.\n\n## The build\nplugin-removal-part-1-safe-plugins-no: s1 (build-breaker) landed in PR 969. Steps s2-s6 are pushed on claude/plugin-removal-part-1-safe-plugins-no--s2..s6 (s2 changes-grid, feature-matrix, fable-rebuilds; s3 feature-assist, basic-filter, context-menu-designer, plugin-update, plugins-menu; s4 project-wizard, main-build-status, whats-shipped; s5 theme-editor, skin-editor, md-studio, ref-links, demonstration-designer, session-checkin; s6 final sweep + report) but each conflicts with main in the shared files: _claude/builds/help-src/console.py, apps/console-web/plugins/README.md, apps/console-web/src/assets/help/console.json + console-web-drafts.json, apps/console-web/plugins/build-profiles/help.json, framework/spec/fixtures/page-toolbar-voice.json, framework/spec/token-manifest-baseline.json. Cut one branch from current origin/main, merge s2..s6 in order, resolve each conflict by keeping every removal from both sides and REGENERATING the generated files (page-toolbar-voice via `npx -y tsx framework/spec/check-page-toolbar-voice.mts --write`, token baseline via its CLI, help console.json from help-src) rather than hand-merging them. Confirm all 16 plugin folders are gone and nothing points at them (lazy-loader-check, token registry, toolbar voice, help coverage, plugin-lifecycle loop, console tests, the whole Build engine sweep). Commit, push, open ONE PR, and say in it that it replaces the lander's per-step PRs (991 etc.).\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "land-pr-730-reset-all-button-far-right": {
    "said": "reset all on the right",
    "at": "2026-11-17T21:26:38.676Z",
