@@ -154,12 +154,6 @@
         "kind": "toggle"
       },
       {
-        "target": "view:build-breaker",
-        "title": "Build Breaker",
-        "text": "Everything you ever asked for, in plain English, with what happened to each ask.",
-        "kind": "screen"
-      },
-      {
         "target": "view:feature-matrix",
         "title": "Feature matrix",
         "text": "Each build's list of pieces with minutes, model and why. Tick = keep, untick = skip, then Apply.",
