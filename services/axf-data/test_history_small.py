@@ -228,6 +228,29 @@ def test_sweep_takes_what_nothing_points_at():
         assert st.journal.sweep(history=True)['history']['count'] == 0
 
 
+def test_the_server_sweeps_when_it_starts():
+    if not DSN:
+        return print('    (Postgres only: AXF_DATA_TEST_DSN unset)')
+    import engine
+    import test_pg
+    with tempfile.TemporaryDirectory() as d:
+        st = test_pg.pg_store(Path(d))
+        try:
+            with st.tx() as cur:
+                cur.execute("INSERT INTO blobs (sha, bytes, size, at) VALUES ('old-orphan', %s, 7, '2026-11-01T00:00:00.000Z')", (b'garbage',))
+            os.environ.pop('AXF_DATA_SWEEP', None)
+            again = engine.open_store(Path(d) / 'data', dsn=DSN, mode='postgres', schema=st.schema)
+            assert again.fetchone('SELECT COUNT(*) AS n FROM blobs')['n'] == 0, 'a start leaves no blob nothing points at'
+            with st.tx() as cur:
+                cur.execute("INSERT INTO blobs (sha, bytes, size, at) VALUES ('old-orphan', %s, 7, '2026-11-01T00:00:00.000Z')", (b'garbage',))
+            os.environ['AXF_DATA_SWEEP'] = '0'
+            off = engine.open_store(Path(d) / 'data', dsn=DSN, mode='postgres', schema=st.schema)
+            assert off.fetchone('SELECT COUNT(*) AS n FROM blobs')['n'] == 1, 'AXF_DATA_SWEEP=0: nothing is swept'
+        finally:
+            os.environ.pop('AXF_DATA_SWEEP', None)
+            st.drop_everything()
+
+
 if __name__ == '__main__':
     fails = 0
     for name, fn in [(n, f) for n, f in sorted(globals().items()) if n.startswith('test_') and callable(f)]:

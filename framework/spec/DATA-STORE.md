@@ -452,7 +452,8 @@ engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/
 
 - A SQLite upload keeps no history, so nothing freed the copy a new upload replaced: the 105 MB ledger, sent several
   times a minute, left about 200 GB of unreferenced blobs in 12 hours. The replaced blob is freed in the same
-  transaction, and the server deletes unreferenced blobs at every start (`AXF_DATA_SWEEP=0` turns that off).
+  transaction. At every start the server deletes unreferenced blobs and drops the second copy history holds of a live
+  record over 1 MiB (`AXF_DATA_SWEEP=0` turns that off).
 - A record over 1 MiB keeps every rev's line in `history` (newest `AXF_DATA_HISTORY_KEEP`, 50) but a full copy only once
   per `AXF_DATA_HISTORY_LARGE_EVERY_S` (3600; the newest `AXF_DATA_HISTORY_KEEP_LARGE`, 10, stay). A one-build patch of
   the builds store used to write a 16 MB copy. `GET <key>:history` marks a rev without a copy `snapshot: false`;
@@ -462,7 +463,7 @@ engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/
 
 `python3 sweep.py` (in the container: `docker exec axf-data python3 sweep.py`) reports what is already there: blobs
 nothing points at, and history copies that duplicate a live record over 1 MiB. `--apply` deletes the blobs, `--apply
---history` also drops the duplicate copies, `--vacuum` lets Postgres reuse the space. The client side sends less too:
+--history` also drops the duplicate copies (what a start does), `--vacuum` lets Postgres reuse the space at once. The client side sends less too:
 `sqliteUpload` spaces shadow uploads (`AXF_DATA_SQLITE_UPLOAD_GAP_S`, 300) and the builds store's status reads are row
 queries (`framework/cli/builds-store.mjs` `rowsOn`).
 

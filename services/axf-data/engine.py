@@ -41,8 +41,9 @@ def open_store(data_dir: str | os.PathLike, dsn: str = '', mode: str = '', schem
     from pg import PgStore
     pg = PgStore(dsn, data_dir, schema=schema if schema != 'public' else os.environ.get('AXF_DATA_PG_SCHEMA', 'public'))
     if os.environ.get('AXF_DATA_SWEEP', '1') != '0':
-        try:  # blobs nothing points at (left by replaced SQLite uploads before on_row freed them): gone at every start
-            pg.journal.sweep(apply=True)
+        try:  # what the store holds for nothing goes at every start: blobs no key points at (replaced SQLite uploads from
+            # before on_row freed them) and the second copy history held of a live record over 1 MiB (PgJournal.sweep)
+            pg.journal.sweep(apply=True, history=True)
         except Exception as e:  # noqa: BLE001  (a sweep never keeps the store from starting)
             print(f'axf-data: blob sweep skipped: {e}', flush=True)
     state = EngineState(Path(data_dir))
