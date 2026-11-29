@@ -7,7 +7,6 @@
   "apps/console-web/plugins/agent-manager/addons/molly/addon.json": 1,
   "apps/console-web/plugins/build-orchestrator/server/__init__.py": 1,
   "apps/console-web/plugins/build-orchestrator/test.mjs": 1,
-  "apps/console-web/plugins/feature-matrix/test.mjs": 1,
   "apps/console-web/plugins/glossary-index/terms.json": 1,
   "apps/console-web/server/data_store.py": 3,
   "apps/console-web/server/test_data_store.py": 6,

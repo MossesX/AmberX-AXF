@@ -24,6 +24,12 @@
         "text": "Which level the buttons change: the whole hub, this app, one screen or one plugin. A smaller scope wins over a bigger one."
       },
       {
+        "target": "both",
+        "title": "Both",
+        "text": "Shows the desktop and the phone preview side by side.",
+        "kind": "tab"
+      },
+      {
         "target": "skin-gallery.view",
         "title": "Desktop or phone",
         "text": "Shows the preview at desktop or phone width. Nothing is saved until you tap Use skin."

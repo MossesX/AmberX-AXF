@@ -139,6 +139,12 @@
         "draft": true
       },
       {
+        "target": "features",
+        "title": "Features",
+        "text": "Opens the Catalog: every feature the framework has or plans, with its status.",
+        "kind": "button"
+      },
+      {
         "target": "libraries",
         "title": "Libraries",
         "text": "Shows “Libraries”.",
