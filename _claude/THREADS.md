@@ -847,101 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `claude-accounts-manager-plugin-one-ordered-list` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `approval-page-allow-all-deny-all-for-a-set-time` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `retire-build-manager-the-orchestrator-is-the-onl` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `account-order-switch-custom-drag-and-drop-order` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `search-bar-plugin-snappable-search-asset-globe-e` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `search-bar-plugin-add-on-search-builds-session-h` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `projects-create-a-new-project-and-move-builds-be` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `project-manager-every-project-its-own-console-in` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `project-manager-add-on-new-project-prompt-asks-i` added (7 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `project-manager-add-on-drag-a-build-to-another-p` added (9 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `orchestrator-assigns-builds-steps-to-employee-ag` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `full-api-cli-control-of-everything-plus-an-offli` added (17 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `agent-manager-training-wizard-for-employee-agent` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-flagship-skin-premium-sellable-uncluttered` added (12 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `inline-element-editing-plugin-right-click-any-el` added (13 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `inline-edit-plugin-install-in-console-molly-and` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `amberx-open-url-tapping-the-command-waiting-noti` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `remove-the-old-theme-manager-style-and-layout-se` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `amberx-android-web-view-top-banner-hidden-behind` added (7 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `enforce-the-merge-queue-every-finished-build-goe` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `merge-queue-batching-orchestrator-combines-ready` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `merge-batching-add-on-when-a-batch-fails-ci-spli` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `claude-md-standing-rule-be-proactive-bring-up-th` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `fix-the-orchestrator-s-splitter-claude-print-get` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `conversation-rag-index-every-voice-chat-session` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `orchestrator-hold-status-archive-tab` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `conversation-rag-amendment-store-only-short-key` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `pass-approval-hook-deep-link-amberx-notification` added (10 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `skin-checker-flags-anything-that-breaks-a-profes` added (13 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `plugin-ui-inventory-per-plugin-reskin-one-button` added (15 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `shared-screenshot-registry-hooked-everywhere-liv` added (14 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `resolve-conflicts-and-land-pr-449-account-order` added (7 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `shipped-features-show-each-landed-build-s-screen` added (7 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `plugin-appearance-save-button-for-custom-looks-n` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `skins-consistent-across-plugins-full-state-saves` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `skin-rule-overrides-are-local-only-global-change` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `apply-skin-dialog-tree-of-everything-overridden` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `local-ai-ollama-mistral-on-the-vps-wired-into-th` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `ollama-model-pick-mistral-small-24b-q4-default-m` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `ollama-own-docker-container-amberx-llama-interna` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `amberx-llama-axhub-service-hooks-so-amberx-and-e` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `amberx-llama-llama-amberxai-com-via-coolify-trae` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `dispatcher-a-worktree-store-write-can-erase-a-fr` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `orchestrator-checks-each-build-against-main-righ` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `land-all-97-built-but-unmerged-builds-skins-firs` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `resolve-conflicts-and-land-460-456-457-459-342` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `finish-and-land-the-git-status-board-every-ready` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `no-veto-timer-on-navigation-follow-amber-open-x` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `open-any-website-by-voice-on-the-phone-optionall` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `amberx-build-notifications-for-every-stage-start` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `build-notifications-same-notification-per-build` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `queue-drag-and-drop-reorder-dispatcher-follows-t` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `make-hulu-actually-take-builds-dispatcher-counts` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `api-accounts-need-no-approval-builds-route-there` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `orchestrator-merge-first-switch-separate-merger` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `convert-every-app-into-a-molly-module-expenses-c` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `gizmo-opens-by-voice-link-amberx-web-app-android` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `rebuild-gizmo-from-scratch-full-claude-style-cha` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `bug-asset-settings-nav-menu-tab-bar-toolbar-chan` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `asset-overrides-changed-asset-settings-override` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `overrides-summary-highlight-colour-setting-asset` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-axhub-cors` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-expenses-cors` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `correction-to-overrides-list-expanded-asset-show` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-console-token-handoff` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `ai-assistant-gizmo-moved-to-the-console-remove-t` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-remote-actions` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `employee-hooks-everywhere-any-mention-of-an-agen` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `background-token-for-every-ui-background-designe` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `employee-hooks-plain-tap-on-an-employee-name-ope` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `background-is-its-own-asset-type-with-asset-sett` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `stall-watchdog-detect-when-nothing-is-building-a` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `auto-requeue-builds-whose-session-stops-early-go` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `ai-assistant-in-molly-console-drives-by-api-open` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `per-agent-api-control-switch-in-each-employee-s` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `merge-review-one-by-one-every-built-but-unmerged` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `console-commands-reliable` added (4 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `skins-in-the-asset-store-skin-browser-skin-edito` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `fix-axhub-36-pull-main-in-failed` added (22 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-expenses-delete` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `vps-server-gate-no-build-starts-without-an-orchestrator-issued-id` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `main-gate-nothing-reaches-main-without-passing` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `build-plan-1-skins-one-row-build-tables-backgrounds-asset-overrides` added (7 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `owner-recognized-everywhere-veto` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `console-axhub-retry-failed-calls` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-expenses-token-handoff` added (2 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-console-warm-token` added (2 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `one-source-truth-console-shows-only-what` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `server-gate-one-session-per-build-no` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `all-banners-hide-when-empty` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `molly-gap-axhub-cors-live` added (2 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `merge-all-ready-buttons-server-side` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `account-order-hulu-moses-x-api-account` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `focus-every-screen-console-open-console` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `show-commits-behind-main-every-build` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `amberx-approval-pop-up-not-showing-only-the-android-notification` added (2 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `remove-console-s-own-notes-manager` added (3 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `pending-tab-one-collapsed-row-per-build` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1152,101 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:22 UTC · `theme-manager-plugin` added (0 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `claude-badge-plugin` added (0 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `plugin-switches` added (0 steps) (all) · auto-migrate
+- 2026-11-29 22:02 UTC · `gizmo-rebuild-fable` note (all) · watchdog
+- 2026-11-29 22:02 UTC · `notifications-control-panel` note (all) · watchdog
+- 2026-11-29 22:02 UTC · `autofixer-runs-outside-the-build-slots` → sending (all) · orchestrator
+- 2026-11-29 22:02 UTC · `assistant-chat-mode` → complete, note (all) · verify
+- 2026-11-29 22:02 UTC · `ui-review-notify-session-audio` → complete, note (all) · verify
+- 2026-11-29 22:02 UTC · `claude-badge-vps` → complete, note (all) · verify
+- 2026-11-29 22:03 UTC · `autofixer-runs-outside-the-build-slots` → building (all) · orchestrator
+- 2026-11-29 22:03 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
+- 2026-11-29 22:11 UTC · `host-services-restart-new-code-after` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `badges-notify-followup` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `multi-account-headless-workers` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `full-api-control` → fixing, note (all) · watchdog
+- 2026-11-29 22:11 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` note (all) · watchdog
+- 2026-11-29 22:11 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` note (all) · watchdog
+- 2026-11-29 22:13 UTC · `host-services-restart-new-code-after` note (all) · watchdog
+- 2026-11-29 22:14 UTC · `host-services-restart-new-code-after` → failed, note (all) · watchdog
+- 2026-11-29 22:14 UTC · `host-services-restart-new-code-after` → split (all) · orchestrator
+- 2026-11-29 22:20 UTC · `orch-pending-sync` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `fix-interface-scope-settings` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `fix-banner-snap` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `fix-hubsync-look-source` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `amberx-push` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `amberx-assistant-agents` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `amberx-claude-tokens` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `agent-voice` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `veto-everywhere` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `pr-only-merge` → archived, note (all) · cli
+- 2026-11-29 22:20 UTC · `ui-review` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `plan-studio` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` → pulling-main (all) · orchestrator
+- 2026-11-29 22:21 UTC · `live-key-checks` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `audio-extract` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` branch lander/host-services-restart-new-code-after, PR 1006, note (all) · orchestrator
+- 2026-11-29 22:21 UTC · `audio-output-recorder` → archived, note (all) · cli
+- 2026-11-29 22:21 UTC · `glossary-walkthrough-generator-investor-demos` → fixing, note (all) · watchdog
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` → assigning-models (all) · orchestrator
+- 2026-11-29 22:21 UTC · `workers-api-routing` note (all) · watchdog
+- 2026-11-29 22:21 UTC · `host-services-restart-new-code-after` → ready, note (all) · orchestrator
+- 2026-11-29 22:21 UTC · `brief-only-headless` note (all) · watchdog
+- 2026-11-29 22:22 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:22 UTC · `demonstration-designer-plugin-new-standalone` note (all) · watchdog
+- 2026-11-29 22:22 UTC · `skins-asset-types` note (all) · watchdog
+- 2026-11-29 22:22 UTC · `host-services-restart-new-code-after` → sending (all) · orchestrator
+- 2026-11-29 22:22 UTC · `host-services-restart-new-code-after` → building (all) · orchestrator
+- 2026-11-29 22:23 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-29 22:23 UTC · `plugin-removal-part-1-safe-plugins-no` → pulling-main (all) · orchestrator
+- 2026-11-29 22:23 UTC · `plugin-removal-part-1-safe-plugins-no` PR 992, note (all) · orchestrator
+- 2026-11-29 22:23 UTC · `plugin-removal-part-1-safe-plugins-no` s1 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s2 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s3 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s4 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s5 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` s6 undone (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` → assigning-models (all) · orchestrator
+- 2026-11-29 22:24 UTC · `plugin-removal-part-1-safe-plugins-no` → ready, note (all) · orchestrator
+- 2026-11-29 22:25 UTC · `plan-blueprints` → queued, note (all) · cli
+- 2026-11-29 22:25 UTC · `plan-blueprints` → pending, note (all) · cli
+- 2026-11-29 22:25 UTC · `blueprint-notes-tasks` → queued, note (all) · cli
+- 2026-11-29 22:25 UTC · `blueprint-notes-tasks` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `land-project-create-mcp-resolve-clash` → queued, note (all) · cli
+- 2026-11-29 22:26 UTC · `land-project-create-mcp-resolve-clash` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `skin-animations-animated-colour-swatches` → queued, note (all) · cli
+- 2026-11-29 22:26 UTC · `skin-animations-animated-colour-swatches` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `grid-token-set-colours-hover-selected` → queued, note (all) · cli
+- 2026-11-29 22:26 UTC · `grid-token-set-colours-hover-selected` → pending, note (all) · cli
+- 2026-11-29 22:26 UTC · `picker-dialog-plugin-replaces-all` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `picker-dialog-plugin-replaces-all` → pending, note (all) · cli
+- 2026-11-29 22:27 UTC · `icon-packs-with-drag-drop-pack-designer` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `icon-packs-with-drag-drop-pack-designer` → pending, note (all) · cli
+- 2026-11-29 22:27 UTC · `auto-lander-status-tab-rest-mcp-settings` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `auto-lander-status-tab-rest-mcp-settings` → pending, note (all) · cli
+- 2026-11-29 22:27 UTC · `gate-auto-lander-tab-and-controls` → queued, note (all) · cli
+- 2026-11-29 22:27 UTC · `gate-auto-lander-tab-and-controls` → pending, note (all) · cli
+- 2026-11-29 22:28 UTC · `shrink-git-history-drop-old-builds` → queued, note (all) · cli
+- 2026-11-29 22:28 UTC · `shrink-git-history-drop-old-builds` → pending, note (all) · cli
+- 2026-11-29 22:28 UTC · `builds-keep-their-slot-across-phases` → queued, note (all) · cli
+- 2026-11-29 22:28 UTC · `builds-keep-their-slot-across-phases` → pending, note (all) · cli
+- 2026-11-29 22:28 UTC · `settings-opened-banners-nav-menu` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `settings-opened-banners-nav-menu` → pending, note (all) · cli
+- 2026-11-29 22:29 UTC · `edit-ui-mode-inline-edit-anything-active` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `edit-ui-mode-inline-edit-anything-active` → pending, note (all) · cli
+- 2026-11-29 22:29 UTC · `plugin-removal-part-1-safe-plugins-no` PR 1007 (all) · lander
+- 2026-11-29 22:29 UTC · `auto-lander-drag-rows-to-set-merge-order` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `auto-lander-drag-rows-to-set-merge-order` → pending, note (all) · cli
+- 2026-11-29 22:29 UTC · `live-hot-refresh-every-grid-list-re` → queued, note (all) · cli
+- 2026-11-29 22:29 UTC · `live-hot-refresh-every-grid-list-re` → pending, note (all) · cli
+- 2026-11-29 22:30 UTC · `grids-layout-control-voice-controlled` → queued, note (all) · cli
+- 2026-11-29 22:30 UTC · `grids-layout-control-voice-controlled` → pending, note (all) · cli
+- 2026-11-29 22:30 UTC · `change-asset-only-assets-built-screen` → queued, note (all) · cli
+- 2026-11-29 22:30 UTC · `change-asset-only-assets-built-screen` → pending, note (all) · cli
+- 2026-11-29 22:31 UTC · `rebuild-fresh-main-collapsible-sections` → queued, note (all) · cli
+- 2026-11-29 22:31 UTC · `rebuild-fresh-main-collapsible-sections` → pending, note (all) · cli
+- 2026-11-29 22:31 UTC · `nothing-saved-browser-all-console` → queued, note (all) · cli
+- 2026-11-29 22:31 UTC · `nothing-saved-browser-all-console` → pending, note (all) · cli
+- 2026-11-29 22:32 UTC · `urgent-console-perf` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
