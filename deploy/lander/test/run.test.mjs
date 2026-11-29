@@ -304,3 +304,159 @@ test('a refused merge whose main pull conflicts in code: a Fable fix session res
   sh(r.work, 'fetch', '-q', 'origin');
   assert.equal(sh(r.work, 'show', 'origin/main:shared.txt'), 'one\nTWO from both\nthree');
 });
+
+// ---------------------------------------------------------------- the landing fallback (lander-fallback.mjs, stubbed)
+
+/**
+ * A stand-in for ./lander-fallback.mjs with its contract: shouldFallback({ build, failedTries, landerPr, lastError,
+ * now }) → { fallback, reason } (yes once `after` tries failed), async runLanderFallback({ build, reason }) →
+ * { ok, landed, attempt }. `run` is what a run does (default: the build is marked landed in the store).
+ */
+const fallbackStub = (store, { after = 3, reason = 'stuck-finished', run } = {}) => {
+  const f = {
+    asked: [], runs: [],
+    shouldFallback(q) { f.asked.push(q); return q.failedTries >= after ? { fallback: true, reason } : { fallback: false, reason: 'regular-path-still-trying' }; },
+    async runLanderFallback(q) {
+      f.runs.push(q);
+      if (run) return run(q, f.runs.length);
+      store.write(q.build.id, { status: 'landed', failure: null });
+      return { ok: true, landed: true, attempt: { n: 1, stage: 'landed', ok: true }, prNumber: 77 };
+    },
+  };
+  return f;
+};
+
+test('landing fallback: never asked to run while the regular path succeeds', async () => {
+  const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' }, 'claude/b-s2': { 'b.txt': 'b\n' } });
+  const gh = github(r); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1'], ['s2', 'claude/b-s2']])], { now });
+  const fallback = fallbackStub(store);
+  const out = await tick(base(r, gh, store, now, { fallback }));
+  assert.equal(out.error, ''); assert.equal(out.fallback, null);
+  const b = store.list[0];
+  assert.equal(b.status, 'landed');
+  assert.deepEqual(statuses(b), ['merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'landed'], 'the regular path, as it always was');
+  assert.equal(fallback.runs.length, 0, 'no fallback run');
+  assert.ok(fallback.asked.length >= 1 && fallback.asked.every((q) => q.failedTries === 0), 'asked, with no failed try to show');
+  assert.equal(gh.prs.size, 1); assert.ok(onMain(r, 'a.txt') && onMain(r, 'b.txt'));
+});
+
+test('landing fallback: fires right after the Nth failed try of the regular path, and the regular path then leaves the build alone', async () => {
+  const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
+  const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  let callsAtRun = -1;
+  const fallback = fallbackStub(store, {
+    reason: 'empty-lander-pr',
+    run: (q, k) => {
+      if (k === 1) { callsAtRun = gh.calls.length; return { ok: false, landed: false, attempt: null, waiting: 'main-held', error: 'main is held' }; }
+      store.write(q.build.id, { status: 'landed', failure: null });
+      return { ok: true, landed: true, attempt: { n: 4, stage: 'landed', ok: true }, prNumber: 77 };
+    },
+  });
+  const opts = base(r, gh, store, now, { fallback });
+  let out;
+  for (let i = 0; i < 30 && !fallback.runs.length; i++) { out = await tick(opts); if (!fallback.runs.length) now.add(120); }
+  assert.equal(fallback.runs.length, 1, 'the fallback ran');
+  let b = store.list[0];
+  assert.equal(b.landing.attempt, 3, 'after the third failed try, not before');
+  assert.equal(fallback.runs[0].build.id, 'b'); assert.equal(fallback.runs[0].reason, 'empty-lander-pr');
+  assert.ok(fallback.asked.filter((q) => q.failedTries < 3).length >= 3, 'asked along the way, and told no');
+  const yes = fallback.asked.find((q) => q.failedTries >= 3);
+  assert.equal(yes.failedTries, 3); assert.equal(yes.build.id, 'b'); assert.equal(yes.now, out.at); assert.match(yes.lastError, /\S/, 'the regular path\'s last error goes along');
+  assert.equal(gh.calls.length, callsAtRun, 'nothing of the regular path after the fallback started');
+  assert.deepEqual(out.fallback, { build: 'b', reason: 'empty-lander-pr', ok: false, landed: false, waiting: 'main-held', capped: false, busy: false, prNumber: 0, error: 'main is held' });
+  assert.equal(b.status, 'failed', 'a fallback that waits leaves the build as it is');
+  // the next tick, its retry long due: the fallback again, first; the regular path does not retry beside it
+  now.add(24 * 60);
+  const before = gh.calls.length;
+  out = await tick(opts);
+  assert.equal(fallback.runs.length, 2);
+  assert.equal(gh.calls.length, before, 'no regular retry in the tick the fallback took');
+  b = store.list[0];
+  assert.equal(b.status, 'landed'); assert.equal(out.status, 'landed'); assert.equal(out.error, '');
+  assert.equal(out.fallback.landed, true); assert.equal(out.fallback.prNumber, 77);
+  assert.ok(out.actions.some((a) => /the fallback landed \(#77\)/.test(a)));
+  assert.equal((await tick(opts)).waiting, 'nothing to land');
+});
+
+test('landing fallback: the lander PR is read once the tries are used up, and an empty one is the reason', async () => {
+  const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
+  const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  const asked = []; const runs = [];
+  const fallback = {
+    shouldFallback(q) { asked.push(q); if (q.failedTries < 2) return { fallback: false, reason: 'regular-path-still-trying' }; return q.landerPr?.changedFiles === 0 ? { fallback: true, reason: 'empty-lander-pr' } : { fallback: false, reason: 'no-fallback-reason' }; },
+    async runLanderFallback(q) { runs.push(q); store.write(q.build.id, { status: 'landed', failure: null }); return { ok: true, landed: true, attempt: null }; },
+  };
+  const opts = base(r, gh, store, now, { fallback });
+  for (let i = 0; i < 30 && store.list[0].landing?.attempt !== 2; i++) { await tick(opts); now.add(120); }
+  assert.equal(runs.length, 0, 'a PR with the steps in it is no reason');
+  assert.ok(asked.every((q) => q.failedTries >= 2 || q.landerPr === undefined), 'the PR is not read while the regular path still tries');
+  gh.prs.get(1).changed_files = 0; // only the empty "started" commit
+  await tick(opts);
+  assert.equal(runs.length, 1); assert.equal(runs[0].reason, 'empty-lander-pr');
+  assert.deepEqual(asked.at(-1).landerPr, { number: 1, changedFiles: 0, merged: false, state: 'open' });
+  assert.equal(store.list[0].status, 'landed');
+});
+
+test('landing fallback: a finished build that never moves to landing is counted tick by tick and picked up', async () => {
+  const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
+  const gh = github(r); const now = clock();
+  const mem = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  // a store that never lets the build into landing (the move to merging-pr does not stick); everything else is kept
+  const store = { list: mem.list, read: () => mem.read(), write: (id, ch) => (ch.status === 'merging-pr' ? { ok: false, why: 'the builds store did not keep: status merging-pr' } : mem.write(id, ch)) };
+  const fallback = fallbackStub(store, { reason: 'stuck-finished' });
+  const opts = base(r, gh, store, now, { fallback });
+  for (const n of [1, 2]) {
+    const out = await tick(opts); now.add(1);
+    assert.match(out.error, /did not keep/); assert.equal(out.fallback, null);
+    assert.equal(store.list[0].status, 'build-complete'); assert.equal(store.list[0].landing.attempt, n, `stuck tick ${n} is a failed try`);
+  }
+  assert.equal(fallback.runs.length, 0);
+  const out = await tick(opts);
+  assert.equal(fallback.runs.length, 1, 'the third stuck tick hands it to the fallback');
+  assert.equal(fallback.runs[0].reason, 'stuck-finished'); assert.equal(fallback.runs[0].build.status, 'build-complete');
+  const yes = fallback.asked.at(-1);
+  assert.equal(yes.failedTries, 3); assert.match(yes.lastError, /did not keep/);
+  assert.equal(store.list[0].status, 'landed'); assert.equal(out.status, 'landed'); assert.equal(out.fallback.landed, true);
+  assert.equal(gh.prs.size, 0, 'the regular path never opened a PR');
+});
+
+test('landing fallback: a build stopped for Brett at the back of the line is picked up too; the build in front still lands the regular way', async () => {
+  const r = repo({ 'claude/a-s1': { 'a.txt': 'a\n' }, 'claude/h-s1': { 'h.txt': 'h\n' } });
+  const gh = github(r); const now = clock();
+  const stopped = one('h', 'claude/h-s1', { status: 'failed', failure: { status: 'merging-pr', kind: 'infra', retry: 'hold', stopped: 'attempts', why: 'pushing to main was refused', at: now() }, landing: { attempt: 3 } });
+  const store = memoryStore([one('a', 'claude/a-s1'), stopped], { now });
+  const fallback = fallbackStub(store, { reason: 'main-gate-refused' });
+  const out = await tick(base(r, gh, store, now, { fallback }));
+  assert.equal(out.error, '');
+  assert.deepEqual(fallback.runs.map((q) => [q.build.id, q.reason]), [['h', 'main-gate-refused']]);
+  assert.equal(fallback.asked.find((q) => q.build.id === 'h').lastError, 'pushing to main was refused');
+  assert.equal(byId(store, 'h').status, 'landed');
+  assert.equal(byId(store, 'a').status, 'landed', 'the build in front landed through its own PR');
+  assert.equal(gh.prs.size, 1); assert.ok(onMain(r, 'a.txt'));
+});
+
+test('landing fallback: a fallback that throws never crashes the tick', async () => {
+  const r = repo({ 'claude/a-s1': { 'a.txt': 'a\n' }, 'claude/h-s1': { 'h.txt': 'h\n' } });
+  const gh = github(r); const now = clock();
+  const stopped = one('h', 'claude/h-s1', { status: 'failed', failure: { status: 'merging-pr', kind: 'infra', retry: 'hold', stopped: 'attempts', why: 'pushing to main was refused', at: now() }, landing: { attempt: 3 } });
+  const store = memoryStore([stopped], { now });
+  const lines = [];
+  const boom = { shouldFallback: () => ({ fallback: true, reason: 'main-gate-refused' }), runLanderFallback: async () => { throw new Error('the combine worktree is gone'); } };
+  let out = await tick(base(r, gh, store, now, { fallback: boom, log: (t) => lines.push(t) }));
+  assert.equal(out.error, '', 'swallowed: the tick ends as any other');
+  assert.equal(out.build, 'h'); assert.equal(out.status, 'failed');
+  assert.equal(out.fallback.ok, false); assert.match(out.fallback.error, /combine worktree is gone/);
+  assert.ok(lines.some((t) => /landing fallback failed \(the combine worktree is gone\)/.test(t)), 'and logged');
+  assert.equal(byId(store, 'h').status, 'failed', 'the build is as it was');
+  // a decision that throws: the regular path goes on as if there were no fallback
+  const store2 = memoryStore([one('a', 'claude/a-s1')], { now });
+  const lines2 = [];
+  out = await tick(base(r, gh, store2, now, { fallback: { shouldFallback: () => { throw new Error('no decision'); }, runLanderFallback: async () => assert.fail('never run') }, log: (t) => lines2.push(t) }));
+  assert.equal(out.error, ''); assert.equal(out.fallback, null);
+  assert.equal(byId(store2, 'a').status, 'landed');
+  assert.ok(lines2.some((t) => /landing fallback failed \(no decision\)/.test(t)));
+  // no module at all (fallback: null): the lander as it always was
+  const store3 = memoryStore([one('a', 'claude/h-s1')], { now });
+  out = await tick(base(r, gh, store3, now, { fallback: null }));
+  assert.equal(out.fallback, null); assert.equal(byId(store3, 'a').status, 'landed');
+});

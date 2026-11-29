@@ -1,0 +1,21 @@
+// Types for fallback-core.mjs (the landing fallback on the Builds page, lander@1).
+export type Tone = 'success' | 'warning' | 'danger';
+export type FallbackAttempt = { n: number; at: string; reason: string; stage: string; ok: boolean; branch: string; prNumber: number; prUrl: string; ci: string; conflicts: number; conflictFiles: string[]; error: string };
+export type LanderFallback = { attempts: FallbackAttempt[]; lastAt: string; landed: boolean };
+export type FallbackBadge = { tone: Tone; label: string; icon: string };
+export type AttemptRow = { key: string; n: number; time: string; reason: string; stage: string; result: 'ok' | 'failed'; tone: Tone; pr: string; prUrl: string; ci: string; ciTone: Tone | undefined; conflicts: string; conflictFiles: string[]; branch: string; error: string };
+export type FallbackSection = { landed: boolean; badge: FallbackBadge | null; lastAt: string; summary: string; rows: AttemptRow[] };
+export const REASON_TEXT: Readonly<Record<string, string>>;
+export const STAGE_TEXT: Readonly<Record<string, string>>;
+export const CI_TEXT: Readonly<Record<string, string>>;
+export const CI_TONE: Readonly<Record<string, Tone>>;
+export function normAttempt(a: unknown, i?: number): FallbackAttempt;
+export function normFallback(r: unknown): LanderFallback | null;
+export function fallbackBadge(r: unknown): FallbackBadge | null;
+export function reasonText(code: string): string;
+export function stageText(code: string): string;
+export function ciText(code: string): string;
+export function ciTone(code: string): Tone | undefined;
+export function timeText(iso: string, locale?: string): string;
+export function attemptRow(a: unknown, locale?: string): AttemptRow;
+export function fallbackSection(r: unknown, locale?: string): FallbackSection | null;
