@@ -1,0 +1,27 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "pipeline-autofixer-layout-activity-first",
+ "name": "pipeline-autofixer-layout: Activity first, terminal beside it",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Desktop: the activity list leads on the left at 60% (badges, titles, times, cost and the opened row all readable), the terminal follows on the right at 40%. Phone: the Activity tab comes first and opens by default. Pictured with layout-only CSS over the real screen; building it is a follow-up if picked.",
+ "tags": [
+  "ui-choice",
+  "choice-set:pipeline-autofixer-layout",
+  "choice-option:activity-first"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "autofixer": {
+   "layout": "activity-first",
+   "first": "activity",
+   "split": 0.6,
+   "phoneTab": "activity"
+  }
+ }
+}
