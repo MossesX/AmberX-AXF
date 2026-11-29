@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `fix-the-step-splitter-crash` added (5 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `splitter-crash-fix` added (5 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `fix-step-splitter-claude-exit-1` added (2 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `axhub-raise-per-project-memory-file-cap-from-500-to-750` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:41 UTC · `dispatcher-split-builds-evenly-across` → pending, note (all) · cli
 - 2026-11-29 22:41 UTC · `gizmo-rebuild-fable` → landed, note (all) · watchdog
 - 2026-11-29 22:42 UTC · `vps-sets-every-build-status-manifest` → queued, note (all) · cli
+- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` s1 undone (all) · orchestrator
 
 ## Token passes (log)
 
