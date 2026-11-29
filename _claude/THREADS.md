@@ -847,33 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 11:52 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
-- 2026-11-29 11:53 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
-- 2026-11-29 11:54 UTC · `emergency-finish-ripping-out-7-mb-status` s3 done (all) · headless
-- 2026-11-29 11:54 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
-- 2026-11-29 11:54 UTC · `emergency-finish-ripping-out-7-mb-status` → build-complete (all) · headless
-- 2026-11-29 11:54 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
-- 2026-11-29 11:55 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
-- 2026-11-29 11:55 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 11:55 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:55 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 11:55 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 11:55 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 11:55 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
-- 2026-11-29 11:57 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
-- 2026-11-29 11:58 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
-- 2026-11-29 11:59 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
-- 2026-11-29 11:59 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 11:59 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:59 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 11:59 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 11:59 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 11:59 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
-- 2026-11-29 12:00 UTC · `emergency-finish-ripping-out-7-mb-status` → merging-pr, note (all) · lander
-- 2026-11-29 12:00 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
-- 2026-11-29 12:00 UTC · `emergency-finish-ripping-out-7-mb-status` → pr-pulling-main (all) · lander
-- 2026-11-29 12:01 UTC · `emergency-finish-ripping-out-7-mb-status` → running-ci (all) · lander
-- 2026-11-29 12:01 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
 - 2026-11-29 12:02 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
 - 2026-11-29 12:02 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
 - 2026-11-29 12:02 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
@@ -1247,6 +1220,33 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 14:45 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
 - 2026-11-29 14:45 UTC · `autofix-fill-deps-repair-settled-step` → merging-main (all) · lander
 - 2026-11-29 14:45 UTC · `autofix-fill-deps-repair-settled-step` → landed, merged, note (all) · lander
+- 2026-11-29 14:45 UTC · `autofix-fill-deps-repair-settled-step` note (all) · orchestrator
+- 2026-11-29 14:47 UTC · `pipeline-fixes-drop-7-mb-status-file` note (all) · pipeline-autofixer
+- 2026-11-29 14:49 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 14:49 UTC · `plugin-removal-part-1-safe-plugins-no` note (all) · orchestrator
+- 2026-11-29 14:49 UTC · `walkthrough-studio-fable` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:49 UTC · `axhub-web-rebuild` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:50 UTC · `autofix-fix-flaky-hub-appearance-test` → merging-pr, note (all) · lander
+- 2026-11-29 14:50 UTC · `hubstore-fable` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:50 UTC · `autofix-fix-flaky-hub-appearance-test` PR 975 (all) · lander
+- 2026-11-29 14:50 UTC · `build-list-estimates-usd` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:50 UTC · `autofix-fix-flaky-hub-appearance-test` → pr-pulling-main (all) · lander
+- 2026-11-29 14:50 UTC · `banner-group` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:50 UTC · `banner-group-fable` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:50 UTC · `autofix-fix-flaky-hub-appearance-test` → running-ci (all) · lander
+- 2026-11-29 14:50 UTC · `banner-working-icon` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:50 UTC · `banner-working-icon-fable` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:50 UTC · `settings-asset-fable` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:51 UTC · `hubsync` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:51 UTC · `appearance-asset-tokens-fable` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:51 UTC · `codebase-changes-resume` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:51 UTC · `vinny-offline-commands` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:51 UTC · `vinny-app-tokens` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:51 UTC · `handoff-session-button` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:51 UTC · `autofix-fix-flaky-hub-appearance-test` → merging-main (all) · lander
+- 2026-11-29 14:51 UTC · `changes-grid` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:52 UTC · `amberx-droid` → archived, note (all) · pipeline-autofixer
+- 2026-11-29 14:52 UTC · `autofix-fix-flaky-hub-appearance-test` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
