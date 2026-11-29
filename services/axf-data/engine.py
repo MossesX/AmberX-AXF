@@ -40,6 +40,11 @@ def open_store(data_dir: str | os.PathLike, dsn: str = '', mode: str = '', schem
         return Store(data_dir)
     from pg import PgStore
     pg = PgStore(dsn, data_dir, schema=schema if schema != 'public' else os.environ.get('AXF_DATA_PG_SCHEMA', 'public'))
+    if os.environ.get('AXF_DATA_SWEEP', '1') != '0':
+        try:  # blobs nothing points at (left by replaced SQLite uploads before on_row freed them): gone at every start
+            pg.journal.sweep(apply=True)
+        except Exception as e:  # noqa: BLE001  (a sweep never keeps the store from starting)
+            print(f'axf-data: blob sweep skipped: {e}', flush=True)
     state = EngineState(Path(data_dir))
     want = mode or os.environ.get('AXF_DATA_ENGINE', '') or state.read().get('mode') or ''
     sqlite_file = Path(data_dir) / 'axf-data.sqlite'

@@ -3,7 +3,10 @@
 - `journal` holds one row per journal line. SQLite triggers refuse every UPDATE and DELETE on it: a journal is
   append-only at the storage level, not only in the API.
 - `history` keeps every accepted put / delete of a record or blob (newest AXF_DATA_HISTORY_KEEP revs per key, default
-  50; 10 for records over 1 MiB such as the builds store). `GET /v1/<key>:history` lists them, `GET
+  50; 10 for blobs over 1 MiB). A record over 1 MiB (the builds store: 16 MB, written several times a minute) keeps
+  every rev's line but a full copy only once per AXF_DATA_HISTORY_LARGE_EVERY_S (default 3600; the newest
+  AXF_DATA_HISTORY_KEEP_LARGE copies stay): a copy per write was 16 MB of history for a one-build change. A rev
+  without a copy is listed with `snapshot: false` and cannot be restored. `GET /v1/<key>:history` lists them, `GET
   /v1/<key>:history?rev=n` reads one, and `POST /v1/<key>:restore { rev }` writes that rev's body back as a new rev (the
   history never rewinds: a restore is one more write, with the usual If-Match check when the caller sends one).
 - `GET /v1/watch?ns=a,b&prefix=&since=<cursor>` streams data-change@1 as server-sent events (`event: change`, `id:
@@ -18,6 +21,7 @@ import json
 import os
 import threading
 from collections import defaultdict
+from datetime import datetime
 
 from fastapi import Request
 from fastapi.responses import StreamingResponse
@@ -42,8 +46,41 @@ CREATE TABLE IF NOT EXISTS history (
 KEEP = int(os.environ.get('AXF_DATA_HISTORY_KEEP', '50'))
 KEEP_LARGE = int(os.environ.get('AXF_DATA_HISTORY_KEEP_LARGE', '10'))
 LARGE = 1 << 20
+LARGE_EVERY_S = float(os.environ.get('AXF_DATA_HISTORY_LARGE_EVERY_S', '3600'))
 PING_S = 15.0
 POLL_S = 0.5
+
+
+def _epoch(at: str) -> float:
+    try:
+        return datetime.fromisoformat(str(at).replace('Z', '+00:00')).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def keeps_copy(size: int, at: str, last_copy_at: str | None, created: bool = False) -> bool:
+    """Does this rev of a record keep its body in the history: always up to LARGE. Over it: once per LARGE_EVERY_S, and
+    not for the write that creates the key (the record itself is that copy until the next write: a write-once record
+    such as builds/journal-large/* was held twice)."""
+    if (size or 0) <= LARGE:
+        return True
+    if created:
+        return False
+    return not last_copy_at or _epoch(at) - _epoch(last_copy_at) >= LARGE_EVERY_S
+
+
+def no_copy(ns: str, path: str, rev: int, copies: list[int]) -> DataError:
+    near = f': restore one of rev {", ".join(str(c) for c in copies[:5])}' if copies else ''
+    return DataError('invalid_body', f'{ns}/{path} rev {rev} kept no copy (a record over {LARGE} bytes keeps one per {int(LARGE_EVERY_S)} s){near}', ns=ns, path=path, rev=rev)
+
+
+def history_rev(r, live_rev: int = 0) -> dict:
+    """One line of data-history@1. `snapshot: false` marks a rev of a large record that kept no copy (the live rev
+    never is one: its copy is the record)."""
+    out = {'rev': r['rev'], 'etag': r['etag'], 'at': r['at'], 'by': r['by'], 'size': r['size'], 'contentType': r['content_type'], 'deleted': bool(r['deleted']), 'op': r['op']}
+    if r['thin'] and r['rev'] != live_rev:
+        out['snapshot'] = False
+    return out
 
 
 class Journal:
@@ -57,8 +94,21 @@ class Journal:
         if r['ns'] == '_meta' or r['kind'] == 'journal':
             return
         db = self.st.db
+        body, large = r['body'], False
+        if body is not None and not r['deleted'] and (r['size'] or 0) > LARGE:
+            large = True
+            last = db.execute('SELECT at FROM history WHERE ns=? AND path=? AND body IS NOT NULL ORDER BY rev DESC LIMIT 1', (r['ns'], r['path'])).fetchone()
+            if not keeps_copy(r['size'], r['at'], last['at'] if last else None, created=not prev or bool(prev['deleted'])):
+                body = None
         db.execute('INSERT OR REPLACE INTO history (ns, path, rev, etag, at, by, size, content_type, deleted, op, body, blob_sha) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-                   (r['ns'], r['path'], r['rev'], r['etag'], r['at'], r['by'], r['size'], r['content_type'], r['deleted'], op, r['body'], r['blob_sha']))
+                   (r['ns'], r['path'], r['rev'], r['etag'], r['at'], r['by'], r['size'], r['content_type'], r['deleted'], op, body, r['blob_sha']))
+        if large:
+            # every rev keeps its line (newest KEEP); the full copies are counted on their own (newest KEEP_LARGE)
+            for cond, keep in (('body IS NOT NULL', KEEP_LARGE), ('body IS NULL', KEEP)):
+                old = db.execute(f'SELECT rev FROM history WHERE ns=? AND path=? AND blob_sha IS NULL AND {cond} ORDER BY rev DESC LIMIT 1 OFFSET ?', (r['ns'], r['path'], keep)).fetchone()
+                if old:
+                    db.execute(f'DELETE FROM history WHERE ns=? AND path=? AND blob_sha IS NULL AND {cond} AND rev <= ?', (r['ns'], r['path'], old['rev']))
+            return
         keep = KEEP_LARGE if (r['size'] or 0) > LARGE else KEEP
         old = db.execute('SELECT rev, blob_sha FROM history WHERE ns=? AND path=? ORDER BY rev DESC LIMIT -1 OFFSET ?', (r['ns'], r['path'], keep)).fetchall()
         if old:
@@ -81,11 +131,11 @@ class Journal:
 
     # ── history + restore ──
     def history(self, ns: str, path: str) -> dict:
-        rows = self.st.db.execute('SELECT rev, etag, at, by, size, content_type, deleted, op FROM history WHERE ns=? AND path=? ORDER BY rev DESC', (ns, path)).fetchall()
-        if not rows and not self.st._row(ns, path):  # noqa: SLF001
+        rows = self.st.db.execute('SELECT rev, etag, at, by, size, content_type, deleted, op, (body IS NULL AND blob_sha IS NULL AND NOT deleted) AS thin FROM history WHERE ns=? AND path=? ORDER BY rev DESC', (ns, path)).fetchall()
+        live = self.st._row(ns, path)  # noqa: SLF001
+        if not rows and not live:
             raise DataError('not_found', f'{ns}/{path} has no history', ns=ns, path=path)
-        return {'$axf': 'data-history@1', 'ns': ns, 'path': path,
-                'revs': [{'rev': r['rev'], 'etag': r['etag'], 'at': r['at'], 'by': r['by'], 'size': r['size'], 'contentType': r['content_type'], 'deleted': bool(r['deleted']), 'op': r['op']} for r in rows]}
+        return {'$axf': 'data-history@1', 'ns': ns, 'path': path, 'revs': [history_rev(r, live['rev'] if live and not live['deleted'] else 0) for r in rows]}
 
     def one(self, ns: str, path: str, rev: int) -> dict:
         r = self.st.db.execute('SELECT * FROM history WHERE ns=? AND path=? AND rev=?', (ns, path, rev)).fetchone()
@@ -98,11 +148,26 @@ class Journal:
             return None
         if h['blob_sha']:
             return self.st.blob_path(h['blob_sha']).read_bytes()
-        return bytes(h['body']) if h['body'] is not None else None
+        if h['body'] is None:
+            return self.live_body(h)
+        return bytes(h['body'])
+
+    def live_body(self, h: dict) -> bytes | None:
+        """The body of a rev that kept no copy, while it is still the key's live rev (the record is the copy)."""
+        live = self.st._row(h['ns'], h['path'])  # noqa: SLF001
+        if live and not live['deleted'] and live['rev'] == h['rev'] and live['kind'] == 'record':
+            return self.st.body_of(live)
+        return None
+
+    def copies(self, ns: str, path: str) -> list[int]:
+        """The revs of a key that kept a full copy, newest first."""
+        return [r['rev'] for r in self.st.db.execute('SELECT rev FROM history WHERE ns=? AND path=? AND NOT deleted AND (body IS NOT NULL OR blob_sha IS NOT NULL) ORDER BY rev DESC', (ns, path)).fetchall()]
 
     def restore(self, ns: str, path: str, rev: int, caller: Caller, if_match: str = '') -> dict:
         h = self.one(ns, path, rev)
         data = self.body(h)
+        if data is None and not h['deleted']:
+            raise no_copy(ns, path, rev, self.copies(ns, path))
         if data is None:
             raise DataError('invalid_body', f'{ns}/{path} rev {rev} is a delete: nothing to restore', ns=ns, path=path, rev=rev)
         with self.st.lock:
@@ -123,6 +188,8 @@ class Journal:
             out = {'$axf': 'data-record@1', 'ns': ns, 'path': path, 'kind': 'blob' if h['blob_sha'] else 'record', 'rev': h['rev'], 'etag': h['etag'], 'at': h['at'],
                    'by': h['by'], 'size': h['size'], 'contentType': h['content_type'], 'deleted': bool(h['deleted'])}
             b = self.body(h)
+            if b is None and not h['deleted']:
+                out['snapshot'] = False
             if b is not None:
                 out['data'] = json.loads(b) if not h['blob_sha'] else base64.b64encode(b).decode('ascii')
             return out
