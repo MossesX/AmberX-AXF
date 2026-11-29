@@ -12,7 +12,8 @@ Routes (base /v1, spec framework/spec/DATA-STORE.md → Operations):
   GET    /v1/<ns>                           data-list@1 (?prefix= &after= &limit= &deleted=1); `plugins/<folder>` too
   POST   /v1/<key>:append                   { entries } ; Idempotency-Key
   GET    /v1/rows/<namespace>               one page of a store's rows (rows.py): ?id= &where=field=value &fields= &order= &limit= &offset=
-  PATCH  /v1/rows/<namespace>/<id>          merge a JSON object into one row; answers the updated row
+  PATCH  /v1/rows/<namespace>/<id>          merge a JSON object into one row (?deep=1: objects merge field by field); answers the updated row
+                                            (namespace: a table name, or `build_store` = the active build store profile's plans and builds)
   POST   /v1/<key>:patch                    data-patch@1: { head?, lists: { <list>: [{ key, ifRev?, item }] }, journal? } on a
                                             table-backed record (the builds store): only the named rows are locked and rewritten
   GET    /v1/<ns>:manifest                  one namespace of data-manifest@1
@@ -168,7 +169,8 @@ def create_app(data_dir: Path | str = DATA_DIR, store: Store | None = None) -> F
         rows.need_read(p, t)
         if isinstance(t, rows.T.DocTable):
             rows.need_write(p, t)
-        return rows.patch(st, t, rid, await _json(req), Caller(p.sub), where=req.query_params.getlist('where'), allow=lambda path: rows.need_write(p, t, path))
+        return rows.patch(st, t, rid, await _json(req), Caller(p.sub), where=req.query_params.getlist('where'), allow=lambda path: rows.need_write(p, t, path),
+                          deep=req.query_params.get('deep', '') in ('1', 'true'))
 
     @app.api_route('/v1/{rest:path}', methods=['GET', 'PUT', 'DELETE', 'POST'])
     async def data(rest: str, req: Request):

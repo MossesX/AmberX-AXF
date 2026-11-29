@@ -149,7 +149,7 @@ changed it gets `conflict` for that build only (re-read, re-apply, retry: `frame
 replace, write with the etag read, append the line; same answers, no row locks. `services/axf-data/tables.py`
 (`check_patch`, `rev_conflicts`, `apply_patch_doc`) is the one definition both engines use.
 
-### Row queries (Nov 28 2026)
+### Row queries (Nov 28 2026; the one table Nov 29 2026)
 
 Additive to data-store@1: two routes, no existing route changes meaning. A caller that wanted the queued builds, or one
 build, had to `GET builds/store.json` (every build, every step, every note) and filter in its own memory.
@@ -158,17 +158,29 @@ build, had to `GET builds/store.json` (every build, every step, every note) and 
 keeps for a DocTable or a RecordTable, plus one query per child table for the rows of the page only (a build's steps
 and notes). The document is never assembled.
 
-`<namespace>` names the table: a data namespace that holds one such table (`builds`, `ui-review`, `settings`,
-`planner`, `changes`) or the table's own name (`builds`, `ui_review_items`, `settings`, `planner_items`,
-`codebase_changes`, and the three that share `console`: `agent_slots`, `control_targets`, `projects`). Anything else,
-including a namespace that exists but has no rows (`notes`), is `404 not_found`.
+`<namespace>` names the table: a data namespace that holds one such table (`ui-review`, `settings`, `planner`,
+`changes`) or the table's own name (`ui_review_items`, `settings`, `planner_items`, `codebase_changes`, `build_items`,
+`builds`, and the ones that share `console`, `plugins` or `ci-skip`: `agent_slots`, `control_targets`, `projects`,
+`autofix_runs`, `ci_skips`…). Anything else, including a namespace that exists but has no rows (`notes`), is
+`404 not_found`.
+
+The builds (the one table, build-item@1): a plan or a build is one `build_items` row, the builds@1 record under its
+`build` field, the summary (`status`, `state`, `title`, `priority`, `pos`, `profile`…) in lifted columns.
+
+| Name | Rows |
+|---|---|
+| `build_store` | the plan and build rows of the ACTIVE build store profile: what every reader of "the builds" wants. The twin of the SQL view `build_store`; it follows `builds/items/_store/active.json` |
+| `build_items` | the table itself: every profile's rows, and each profile's `_head` / `_tree` rows and the active-profile row. Narrow it with `where=profile=<id>` |
+| `builds` | the rows of the `builds/store.json` document. After the one-table cut that document is a sealed projection (`movedTo`): it still pages, and a patch to it is `409 conflict` naming `build_store` |
+
+The queued builds, lightest answer: `GET /v1/rows/build_store?where=status=queued&order=pos&fields=id,title,status,build.branch,build.pr`.
 
 | Param | Meaning |
 |---|---|
 | `id` | repeatable, exact match on the row's id: the list key of a keyed list (a build's `id`), the `id` field of an unkeyed list, the `id` field or the key's path of a RecordTable row |
-| `where` | repeatable `field=value`: equality on a top-level field, compared as text (`status=queued`, `rev=4`, `hidden=true`); terms are ANDed. A lifted column is used where there is one, `extra` otherwise. Strings, numbers and booleans only |
-| `fields` | comma list (or repeated): only these top-level fields come back; a child list (`steps`, `notes`) is read only when named |
-| `order` | `field` ascending or `-field` descending; rows without the field come last; ties keep the stored order (list position, or the key's path), which is also the default order |
+| `where` | repeatable `field=value`: equality on a top-level field, compared as text (`status=queued`, `rev=4`, `hidden=true`); terms are ANDed. A lifted column is used where there is one, `extra` otherwise. Strings, numbers and booleans only. A dotted name reaches into an object the row holds (`build.project=axf`); a top-level field of that exact name wins |
+| `fields` | comma list (or repeated): only these top-level fields come back; a child list (`steps`, `notes`) is read only when named. A dotted name brings back that one value inside its object (`build.branch` → `{ "build": { "branch": … } }`), so a page of builds need not carry their steps |
+| `order` | `field` ascending or `-field` descending (dotted names too); rows without the field come last; ties keep the stored order (list position, or the key's path), which is also the default order |
 | `limit` | default 50, at most 500 (a larger value is cut to 500); `0` answers the count alone |
 | `offset` | rows to skip, default 0 |
 
@@ -181,7 +193,13 @@ namespace). A known namespace with nothing stored answers no rows and `total: 0`
 `PATCH /v1/rows/<namespace>/<id>` merges a JSON object into one row and answers the updated row. Top-level fields in
 the body replace the row's; nothing is removed; a child list is replaced only when the body names it. The id of a keyed
 row cannot change (`invalid_body`). An id that names rows in more than one list is `409 conflict` until the caller
-narrows it with `?where=_list=<list>`. The write goes through the store's own write path, so the record's rev, etag,
+narrows it with `?where=_list=<list>` (a `build_items` id two profiles share: `?where=profile=<id>`, or the key's
+path as the id). `?deep=1` merges objects field by field instead of replacing them: `{ "build": { "status": "running" } }`
+sets one field of a build and leaves its steps and notes as they are; lists and scalars still replace. A `build_items`
+/ `build_store` row has its summary fields worked out again from its `plan` and `build` on every patch
+(`compose_row`, the twin of `framework/cli/build-items.mjs` `composeRow`), so `status` always follows `build.status`
+and cannot be set against it; `id`, `profile`, `build.id` cannot change and the build cannot be dropped
+(`invalid_body`). The write goes through the store's own write path, so the record's rev, etag,
 history and change feed move as on any write: `data-patch@1` for a keyed list (only that row is locked and rewritten),
 a put with the etag read for a RecordTable row or an unkeyed list (where only the rows whose content changed are
 rewritten). It carries no `ifRev`: a writer that must not overwrite a concurrent change uses `:patch`.
@@ -192,7 +210,8 @@ namespace of a RecordTable for the query, `write` on the document or on the row'
 The SQLite engine has no row tables, so there the same answers are computed from the document (the twin of the SQL,
 like `Store.patch`); in shadow mode a patch is mirrored like every other write. MCP: `rows_query` and `row_patch`
 (`services/axf-data/mcp.py`). Tests: `test_rows_*` in `services/axf-data/test_store.py`, replayed on Postgres by
-`test_pg.py`, where `test_rows_run_in_the_database` also checks that no document is assembled.
+`test_pg.py`, where `test_rows_run_in_the_database` also checks that no document is assembled and
+`test_rows_build_store_runs_in_the_database` that a page of the active profile's builds is one statement on `build_items`.
 
 ## Errors
 
