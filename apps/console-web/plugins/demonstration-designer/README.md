@@ -82,3 +82,18 @@ Playwright's copy); without one, recordings stay WebM and the lifecycle check sa
   line on the server); when the server can't speak a line, that line falls back to the device voice.
 - Export needs a browser with `getDisplayMedia` (Chrome, Edge); the person picks the tab once.
 - Zoom and pan transform the console's React root; the stage itself is a sibling of it, so it stays sharp.
+
+## UI = API (ui-api@1)
+
+Every control on the page and in the settings tab maps to a named op in `plugin.json` → `ui`
+(`node framework/cli/ui-parity.mjs show demonstration-designer`).
+
+- **Open:** `?axf-open=view:demonstration-designer`; settings:
+  `?axf-open=view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=demonstration-designer`
+  (the older `?axf-demo=<id>` still opens a saved pitch).
+- **Read what is on screen:** the console-control target `view:demonstration-designer/panel:pitch` answers `state` with
+  the picked topic, length, voice, pace, the open pitch, the stage (status, step, recording) and the saved list:
+  `axf console state view:demonstration-designer/panel:pitch`, MCP `console_control_state`, REST
+  `/api/console-control`.
+- **Do it:** the three picks are `generate`'s own parameters (`topic`, `minutes`, `voice`, `speed`); the script box is
+  `script-apply`; the tour chips are `chain`; the Advanced step editor is `save`; every setting is `settings-set`.

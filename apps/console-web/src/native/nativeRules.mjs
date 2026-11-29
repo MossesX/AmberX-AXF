@@ -94,8 +94,11 @@ export function isAddress(s) {
   const at = first.indexOf(':');
   if (at <= 0) return false;
   const kind = first.slice(0, at);
-  return /^[a-z][a-z-]*$/.test(kind) && !kind.includes('.');
+  return /^[a-z][a-z-]*$/.test(kind) && !kind.includes('.') && !ACTION_KINDS.includes(kind);
 }
+
+/** Words that look like an address kind but are the runtime's actions: `dialog:<id>` opens a dialog (ui-api@1 deep links). */
+export const ACTION_KINDS = ['dialog'];
 
 /** The overlay settings for the shell from a settings getter: `{ on, edge, … }`, only the ones that are set. */
 export function overlayConfig(get) {

@@ -49,6 +49,7 @@ t('address vs action id', () => {
   assert.equal(isAddress('approvals.view'), false);
   assert.equal(isAddress('settings.set:key:value'), false);
   assert.equal(isAddress(':x'), false);
+  assert.equal(isAddress('dialog:glossary-index.book-wizard'), false, 'dialog:<id> is the runtime dialog action, so ?axf-open= can open any dialog');
 });
 
 t('overlay settings: only the ones set', () => {

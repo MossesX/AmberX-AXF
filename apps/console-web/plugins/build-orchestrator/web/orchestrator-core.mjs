@@ -67,7 +67,7 @@ export const ASSET_RULE = 'UI code (handwritten or generated) conforms to the ho
  * Every brief carries the API rule (Brett, Nov 8 2026: "the orchestrator is going to include in the briefs, everything
  * comes with an API"; build orchestrator-api-rule-in-every-brief-plan-studio).
  */
-export const API_RULE = 'Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), its state readable, and every action and setting it offers callable without the UI, through the console API (REST), MCP tools (console actions, plugin commands, control@1 for tokens and planner items), the CLI and voice (AmberX), all four the same. A UI-only feature is not done; say in the PR how each one is reached.';
+export const API_RULE = 'Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), its state readable, and every action and setting it offers callable without the UI, through the console API (REST), MCP tools (console actions, plugin commands, control@1 for tokens and planner items), the CLI and voice (AmberX), all four the same. A UI-only feature is not done; say in the PR how each one is reached. UI = API parity (ui-api@1): map each view and dialog in its plugin.json `ui` block (open = `?axf-open=view:<id>`, state = a read command or setting keys, each control → a command, action or setting); `node framework/cli/ui-parity.mjs check` must pass.';
 
 const now = () => new Date().toISOString();
 const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');

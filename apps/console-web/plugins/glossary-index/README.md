@@ -104,3 +104,25 @@ flow. **Record clip…** on a demonstration (or `clip from-demo`) registers what
   and the number of items whose source has no description of its own (their summary is generated) may only go down
   (`coverage.json`; lower it with `node catalog.mjs --update-ratchet` after describing things).
 - New kind of thing in the system? Add a source function in `catalog.mjs` and a kind in `KINDS`.
+
+## Everything by API (ui-api@1)
+
+Every control of the glossary page, the Demonstration Designer view, the Book Builder, both dialogs and the settings
+tab maps to a named op in `plugin.json` → `ui` (`node framework/cli/ui-parity.mjs show glossary-index`).
+
+- **Open:** `?axf-open=view:glossary-index`, `?axf-open=view:demo-designer`, `?axf-open=view:book-builder`,
+  `?axf-open=dialog:glossary-index.book-wizard`, `?axf-open=dialog:glossary-index.add-to-book`
+  (`node framework/cli/ui-parity.mjs links` lists them all).
+- **Read what is on screen:** setting keys `glossary.designer.open` (`demonstration/<id>` or `clip/<id>`),
+  `glossary.designer.tab`, `glossary.designer.mode`, `glossary.designer.onlyGenerated`, `glossary.books.open`,
+  `glossary.books.chapter`, `glossary.books.tab`, `glossary.books.pickerKind`; plus the `demos`, `demo` and
+  `book-outline` reads.
+- **Designer ops:** `demo-new`, `demo-change` (name, description, app, surface, speed, narrator, steps: add, set, move,
+  remove; chain add / remove; saved at once), `demos` takes `q` and `generated`. Voice: `demo.edit`, `demo.designer`
+  (edit / generate / register / blank), `demo.play-step`, `demo.listen`.
+- **Book Builder ops:** `book-new`, `book-change`, `book-outline`, `book-record`; voice `book.open:<book>[:<chapter>[:<tab>]]`,
+  `book.chapter`, `book.tab`, `book.preview`.
+
+Setting those keys through the API (`axf console do set setting:<key> --value <value>`, MCP `console_control_do`) moves the
+screen the same way a tap does. Troubleshooting: `ui-parity.mjs check` names any control whose label changed and is no
+longer mapped; rename the key in `plugin.json` → `ui`.

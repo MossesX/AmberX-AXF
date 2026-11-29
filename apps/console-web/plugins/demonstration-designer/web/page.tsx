@@ -4,8 +4,8 @@
  * plays it on the real console. Then: tweak the words, play again, export the video, copy the share link, chain
  * demos into a tour. Advanced work (the step timeline, record by doing) is folded away at the bottom.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Button, Chip, Container, Icon, Note, PageToolbar, Segmented, SelectField, TextField, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Button, Chip, Container, Icon, Note, PageToolbar, Segmented, SelectField, TextField, controlRegistry, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { EmptyState, LoadingSkeleton } from '@console/emptyState';
 import * as E from '../engine.mjs';
 import type { PitchStep, Topic } from '../engine.mjs';
@@ -19,6 +19,9 @@ import { play, stop, useStage } from './stage';
 export const PAGE_ASSETS = [stacked, threeUp, wide] as const;
 /** The Advanced panel's own toolbar page (record + timeline); the pitch and saved-pitches toolbars are on VIEW. */
 const ADVANCED = 'demonstration-designer-advanced';
+/** What the page shows, readable over the API (ui-api@1): `state` on this console-control@1 address (REST /api/console-control,
+ *  MCP console_control_state, `axf console state <address>`). */
+export const PAGE_STATE_ADDRESS = 'view:demonstration-designer/panel:pitch';
 
 function usePageView(): 'stacked' | 'three-up' | 'wide' {
   const rt = useRuntime();
@@ -64,7 +67,7 @@ function TopicPicker({ topics, value, onPick }: { topics: Topic[]; value: Topic 
         <ul className="axp-demonstration-designer__rows" aria-label="Things to show">
           {hits.map((t) => (
             <li key={t.id}>
-              <button type="button" data-fx-row className="axp-demonstration-designer__row" onClick={() => onPick(t)}>
+              <button type="button" data-fx-row className="axp-demonstration-designer__row" aria-label={`Pick ${t.label}`} onClick={() => onPick(t)}>
                 <span className="axp-demonstration-designer__kind" data-kind={t.kind}>{t.kind.replace('-', ' ')}</span>
                 <strong>{t.label}</strong>
                 <span className="fx-muted axp-demonstration-designer__clamp">{E.whatItIs(t.description) || (t.screens[0]?.view ? `The ${t.label} screen.` : '')}</span>
@@ -286,6 +289,13 @@ export function DesignerPage() {
   };
   const rows: Summary[] = m.demos;
   const view = usePageView();
+  // the on-screen picks and the open pitch, for the API (ui-api@1): the same facts the page draws
+  const live = useRef({});
+  live.current = { topic: topic?.id ?? null, topicLabel: topic?.label ?? null, minutes: Number(mins), voice, speed: Number(spd), open: demo?.id ?? null, stage: { status: stage.status, at: stage.at, total: stage.total, recording: !!stage.recording }, saved: rows.map((s) => s.id), busy, message: msg || null, layout: view };
+  useEffect(() => controlRegistry(rt).register({
+    address: PAGE_STATE_ADDRESS, kind: 'panel', label: 'Demonstration Designer: the pitch on screen', detail: 'Topic, length, voice, the open pitch and the stage',
+    icon: 'play', keywords: ['pitch', 'demonstration', 'designer', 'demo'], can: ['state'], state: () => live.current,
+  }), [rt]);
   return (
     <div className={`fx-stack fx-stack--lg axp-demonstration-designer axp-demonstration-designer--${view}`} data-view={view}>
       <header className="fx-pagehead">
@@ -328,7 +338,7 @@ export function DesignerPage() {
           <ul className="axp-demonstration-designer__rows" aria-label="Saved pitches">
             {rows.map((s) => (
               <li key={s.id} className={`axp-demonstration-designer__saved${demo?.id === s.id ? ' is-selected' : ''}`}>
-                <button type="button" data-fx-row className="axp-demonstration-designer__row" onClick={() => void openDemo(s.id)}>
+                <button type="button" data-fx-row className="axp-demonstration-designer__row" aria-label={`Open ${s.name}`} onClick={() => void openDemo(s.id)}>
                   <strong>{s.name}</strong>
                   <span className="fx-muted">{s.steps} steps · {fmtSeconds(s.seconds)}{s.chain.length ? ` · +${s.chain.length} in the tour` : ''}{s.clips ? ` · ${s.clips} recording${s.clips === 1 ? '' : 's'}` : ''}</span>
                 </button>
