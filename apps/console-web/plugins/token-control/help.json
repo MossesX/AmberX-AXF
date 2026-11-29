@@ -186,6 +186,13 @@
         "target": "veto-passes-are-in-vps-configuration",
         "title": "Veto passes are in VPS Configuration",
         "text": "Opens Builds → VPS Configuration → Passes, where passes are started, approved, revoked and undone, and the longest pass is set. The pass banner still shows here while a pass is on."
+      },
+      {
+        "target": "action",
+        "title": "Action",
+        "text": "Where you set “Action”. Change it and the app uses the new value. Part of Token control.",
+        "kind": "field",
+        "draft": true
       }
     ],
     "intros": [

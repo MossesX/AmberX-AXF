@@ -277,6 +277,13 @@
         "text": "Every session we have, stored as transcripts (session@1) in one searchable store: claude.ai text and voice chats (from the data export Brett uploads, or the hub drop folder claude.ai sessions write to when he says \"sync my chats\"), Claude Code sessions (~/.claude/projects, synced incrementally on a",
         "kind": "screen",
         "draft": true
+      },
+      {
+        "target": "version",
+        "title": "Version",
+        "text": "Where you set “Version”. Change it and the app uses the new value. Part of Chat viewer.",
+        "kind": "field",
+        "draft": true
       }
     ],
     "intros": []
