@@ -847,15 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `splitter-crash-fix` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `fix-step-splitter-claude-exit-1` added (2 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `axhub-raise-per-project-memory-file-cap-from-500-to-750` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `full-voice-api-control-type-fields-press` added (8 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `chrome-settings-actually-apply-toolbars` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `per-instance-settings-window-picker` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `tab-groups-choose-how-many-rows-tabs` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `restore-asset-designer-plugin-merged-nov` added (7 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `all-settings-interfaces-open-floating` added (4 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `quick-settings-pinned-collapsible-pane` added (9 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `new-asset-type-animated-expanding-row` added (11 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `vps-builds-get-console-token-ui-review` added (9 steps) (all) · auto-migrate
@@ -1247,6 +1238,15 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 22:41 UTC · `gizmo-rebuild-fable` → landed, note (all) · watchdog
 - 2026-11-29 22:42 UTC · `vps-sets-every-build-status-manifest` → queued, note (all) · cli
 - 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` s1 undone (all) · orchestrator
+- 2026-11-29 22:42 UTC · `terminal-header-responsive` → fixing, note (all) · watchdog
+- 2026-11-29 22:42 UTC · `vps-sets-every-build-status-manifest` → pending, note (all) · cli
+- 2026-11-29 22:42 UTC · `urgent-amberx-veto-notice-alarm-too-loud-approve` note (all) · watchdog
+- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` s1 done (all) · headless
+- 2026-11-29 22:42 UTC · `api-fully-drives-every-field-type-forms` → queued, note (all) · cli
+- 2026-11-29 22:42 UTC · `molly-native-expenses` note (all) · watchdog
+- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` → build-complete (all) · orchestrator
+- 2026-11-29 22:42 UTC · `api-fully-drives-every-field-type-forms` → pending, note (all) · cli
+- 2026-11-29 22:42 UTC · `builds-share-one-claude-login-write` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
