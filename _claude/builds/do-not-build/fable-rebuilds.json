@@ -1,0 +1,20 @@
+{
+  "id": "fable-rebuilds",
+  "kind": "plugin",
+  "name": "Fable rebuilds",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s2",
+  "reason": "Obsolete: build rule no-fable-rebuilds says not to park Fable rebuilds at all. Already switched off on the live console, kept no data.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 26, verdict SAFE)",
+  "doNotRebuild": [
+    "The Fable rebuilds screen (view:fable-rebuilds), its report dialog and its settings tab",
+    "The fable-rebuilds.open action and its chips on Plan features and Pending rows",
+    "Its /api/plugins/fable-rebuilds/ routes"
+  ],
+  "stillKept": [
+    "The pending list (framework/plan/pending.json) and the rebuild reports in _claude/memory/docs/rebuilds/",
+    "Build rule no-fable-rebuilds",
+    "Shipped-build records and reports that name the plugin (history only)"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s2-20261129-142530/apps/console-web/plugins/fable-rebuilds (plugin folder; it had no stored data)"
+}
