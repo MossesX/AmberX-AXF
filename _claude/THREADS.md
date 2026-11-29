@@ -847,14 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `x.lib.files` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.lib.charts` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.console.repo` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `x.lib.hub` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `nov-20-fix-list-voice-console-cont` added (10 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `approvals-page-auto-approve-toggle-1-h-2-h-until` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `owner-recognized-everywhere-veto` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `all-settings-interfaces-open-floating` added (4 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `group-chat-audio-hear-agents-talk-while` added (5 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `data-container-axf-data-holds-all` added (28 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `get-main-green-unblock-lander-land-axf` added (19 steps) (all) · auto-migrate
@@ -1247,6 +1239,14 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 21:41 UTC · `terminal-drag-chain-tree` → landed, note (all) · watchdog
 - 2026-11-29 21:41 UTC · `molly-banners` → landed, note (all) · watchdog
 - 2026-11-29 21:41 UTC · `terminal-no-focus` → landed, note (all) · watchdog
+- 2026-11-29 21:43 UTC · `banner-ref-links` → complete, note (all) · verify
+- 2026-11-29 21:43 UTC · `plugin-removal-part-1-safe-plugins-no` PR 1002 (all) · lander
+- 2026-11-29 21:43 UTC · `whats-new-open-fix` → complete, note (all) · verify
+- 2026-11-29 21:43 UTC · `terminal-drag-chain-tree` → complete, note (all) · verify
+- 2026-11-29 21:43 UTC · `molly-banners` → complete, note (all) · verify
+- 2026-11-29 21:43 UTC · `terminal-no-focus` → complete, note (all) · verify
+- 2026-11-29 21:50 UTC · `autofixer-runs-outside-the-build-slots` note (all) · watchdog
+- 2026-11-29 21:51 UTC · `land-merge-queue-first` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
