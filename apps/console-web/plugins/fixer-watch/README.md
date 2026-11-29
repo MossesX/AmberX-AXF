@@ -57,7 +57,8 @@ Without a provider the environment says where to look:
 | `AXF_FIXER_WATCH_UNIT`, `AXF_FIXER_WATCH_SESSION`, `AXF_FIXER_WATCH_STOP` | how the kill switch stops it: a systemd unit, a tmux session, or one fixed command |
 | `AXF_FIXER_WATCH_MOUNT` | the disk the health strip measures (default `/`) |
 
-With neither, the page says it is waiting for a run.
+With neither, the page says it is waiting for a run, and the systems check item "Fixer Watch" (capability
+`axf.health@1`) warns with the steps to set a source up.
 
 ### What becomes what
 

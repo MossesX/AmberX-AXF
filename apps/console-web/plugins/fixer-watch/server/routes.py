@@ -14,6 +14,9 @@ Brett, Nov 29 2026: "a console page to watch the autonomous VPS fixer live, no r
                                  kill on the stream and raises the alert (axf.notify@1, type fixer-watch.kill)
   GET  source                    which fixer is being watched and whether its logs are there
 
+Systems check (axf.health@1): "Fixer Watch" warns while no fixer is being followed (no source set up, or its output
+log is not there), with the steps to set one up; it is fine once a run is on the page.
+
 `{id}` may be `current`: the live run, else the newest. Every row is read through the console's data layer
 (data_store, namespace plugins/fixer-watch, table fixer_run_events); only ingest.py writes, through its one Writer
 per run. A run's folded state and its replay window are kept in memory and fed by the writer as it stores each event,
@@ -39,6 +42,8 @@ from . import fold, health, ingest
 router = APIRouter()
 FOLDER = ingest.FOLDER
 NOTIFY = "axf.notify@1"
+HEALTH = "axf.health@1"
+CHECK_ID = "fixer-watch"
 ALERT_SOURCE = "fixer-watch"
 ALERT_LINK = "#/fixer-watch"
 TYPE_KILL = "fixer-watch.kill"
@@ -192,6 +197,59 @@ async def _body(request: Request) -> dict[str, Any]:
     except ValueError:
         raise HTTPException(400, "the body is not JSON") from None
     return b if isinstance(b, dict) else {}
+
+
+# ── health@1: is the page following a fixer? ─────────────────────────────────────────────────────────────────────────
+
+def health_probe() -> dict[str, Any]:
+    src = ingest.INGEST.source()
+    runs = all_runs()
+    live = next((r for r in runs if r.state["run"]["state"] != "ended"), None)
+    if live is not None:
+        t = fold.summary(live.state)
+        return {"status": "ok", "summary": f"Fixer Watch is following run {t['id']} ({t['state']}, ${t['usd']:.2f})."}
+    if not (src.get("output") or src.get("plan")):
+        return {"status": "warn", "summary": "Fixer Watch is not following a fixer: no source is set up, so the page shows no run.",
+                "details": ["Set AXF_FIXER_WATCH_OUTPUT to the fixer session's stream-json log (and AXF_FIXER_WATCH_PLAN to its plan log, if it writes one).",
+                            f"Or have the plugin that runs the fixer provide capability {ingest.SOURCE}."]}
+    missing = [k for k in ("output", "plan") if src.get(k) and not os.path.exists(src[k])]
+    if missing and not runs:
+        return {"status": "warn", "summary": "Fixer Watch has a source but its log is not there yet: " + ", ".join(src[k] for k in missing) + "."}
+    if not runs:
+        return {"status": "ok", "summary": "Fixer Watch is set up; the fixer has not run yet."}
+    t = fold.summary(runs[0].state)
+    return {"status": "ok", "summary": f"Fixer Watch: the last run {t['id']} ended ({t['outcome'] or 'stopped'}, ${t['usd']:.2f})."}
+
+
+_health_done = False
+
+
+def ensure_health() -> bool:
+    """Registers the check once the systems check provides axf.health@1 (plugins load in any order)."""
+    global _health_done
+    if _health_done:
+        return True
+    reg = plugin_services.get(HEALTH)
+    if reg is None:
+        return False
+    try:
+        reg.register({"id": CHECK_ID, "label": "Fixer Watch", "service": "vps", "order": 65, "interval": 5 * 60, "run": health_probe,
+                      "breaks": "Builds → Fixer Watch shows no run: the autonomous fixer cannot be watched or stopped from the console.",
+                      "instructions": ["On the VPS, in the console's environment (/opt/axf/.axf-console/env): AXF_FIXER_WATCH_OUTPUT=<the fixer session's stream-json log>.",
+                                       "For the kill switch, one of: AXF_FIXER_WATCH_UNIT=<its systemd unit>, AXF_FIXER_WATCH_SESSION=<its tmux session>, AXF_FIXER_WATCH_STOP=<one fixed command>.",
+                                       "Optional: AXF_FIXER_WATCH_PLAN, AXF_FIXER_WATCH_TITLE, AXF_FIXER_WATCH_CAP_MIN, AXF_FIXER_WATCH_CAP_USD. Then restart the console.",
+                                       f"GET /api/plugins/{FOLDER}/source shows what is being followed."]}, FOLDER)
+    except Exception:  # noqa: BLE001 — the page works without its check
+        return False
+    _health_done = True
+    return True
+
+
+def register_later(tries: int = 12) -> None:
+    if not ensure_health() and tries > 1:
+        t = threading.Timer(5.0, register_later, args=(tries - 1,))
+        t.daemon = True
+        t.start()
 
 
 # ── routes ────────────────────────────────────────────────────────────────────────────────────────────────────────────

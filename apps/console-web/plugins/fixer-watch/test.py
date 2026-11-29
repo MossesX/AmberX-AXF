@@ -10,7 +10,7 @@
   ingest    a stream-json output log and a plan log become fixer-run@1 events: actions nest under the decision that
             caused them, a TodoWrite becomes a plan, usage becomes cost, secrets are redacted, every event the writer
             stores passes the reference's strict validator, a restarted tailer writes nothing twice
-  routes    runs, state, events paging, the stream (snapshot first, resume from Last-Event-ID, closes after the end),
+  routes    the systems check item, runs, state, events paging, the stream (snapshot first, resume from Last-Event-ID, closes after the end),
             health, the kill switch (confirm and reason required, stops through the source, records it, raises the alert)
 """
 from __future__ import annotations
@@ -33,8 +33,9 @@ TMP = Path(tempfile.mkdtemp(prefix="axf-fixer-watch-test-"))
 os.environ["AXF_PLUGINS_DATA_DIR"] = str(TMP / "plugins")
 os.environ["AXF_DATA_STORE_DIR"] = str(TMP / "data-store")  # no mode.json: every namespace is local
 os.environ["AXF_FIXER_WATCH_NO_INGEST"] = "1"
+os.environ["AXF_FIXER_WATCH_NO_HEALTH"] = "1"
 os.environ.pop("AXF_DATA_URL", None)
-for k in [k for k in os.environ if k.startswith("AXF_FIXER_WATCH_") and k != "AXF_FIXER_WATCH_NO_INGEST"]:
+for k in [k for k in os.environ if k.startswith("AXF_FIXER_WATCH_") and k not in ("AXF_FIXER_WATCH_NO_INGEST", "AXF_FIXER_WATCH_NO_HEALTH")]:
     os.environ.pop(k)
 sys.path.insert(0, str(CONSOLE_SERVER))
 
@@ -345,6 +346,19 @@ alerts: list[dict] = []
 import console_context as cx  # noqa: E402
 
 cx.raise_alert = lambda inp: (alerts.append(inp), {})[1]
+
+checks: list[dict] = []
+plugin_services.provide("axf.health@1", types.SimpleNamespace(register=lambda item, folder: checks.append({**item, "folder": folder})), folder="systems-check-test")
+check(R.ensure_health() and len(checks) == 1 and checks[0]["id"] == "fixer-watch" and checks[0]["folder"] == "fixer-watch" and len(checks[0]["instructions"]) >= 3,
+      "the systems check item registers through axf.health@1, with the steps to set a source up")
+check(checks[0]["run"]()["status"] == "ok" and RUN in checks[0]["run"]()["summary"], "systems check: fine while a run is being followed")
+I.INGEST.src = {**src, "output": "", "plan": ""}
+live_runs = R.all_runs
+R.all_runs = lambda: []
+nosrc = checks[0]["run"]()
+check(nosrc["status"] == "warn" and "AXF_FIXER_WATCH_OUTPUT" in nosrc["details"][0], "systems check: warns, with the exact setting, while no fixer is followed")
+R.all_runs = live_runs
+I.INGEST.src = src
 
 r = c.get("/p/runs").json()
 check(r["current"] == RUN and r["runs"][0]["id"] == RUN and r["runs"][0]["state"] == "running" and r["runs"][0]["plans"] == 2 and r["runs"][0]["actions"]["failed"] == 1,
