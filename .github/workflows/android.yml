@@ -280,6 +280,7 @@ jobs:
       - name: Plugin lifecycle — plugins that follow plugin-lifecycle@1 have install/uninstall scripts and no stale references
         run: |
           set -e
+          node framework/spec/check-plugin-lifecycle-scan.mjs   # what the stale-reference scan counts: paths, ids, markers; bare names only in runtime code
           for f in $(node -e "for (const p of JSON.parse(require('child_process').execSync('node framework/cli/plugin-lifecycle.mjs list --json')).items) if (p.lifecycle) console.log(p.folder)"); do node framework/cli/plugin-lifecycle.mjs check $f; done
       - name: init every template + boilerplate, install a library, import a UI library
         run: |

@@ -268,7 +268,7 @@ function planLine(ev) {
   try { appendFileSync(file, `${JSON.stringify({ at: nowIso(), ...ev })}\n`); } catch (e) { note(`plan log: ${e.message}`); } // axf-data: not data (a log beside the session's output log, tailed by Fixer Watch)
 }
 function activity(args) {
-  const r = spawnSync(process.execPath, [AF_CLI, 'activity', ...args, '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
+  const r = spawnSync(process.execPath, [AF_CLI, 'activity', ...args, '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 }); // axf-not-plugin:activity (the Autofixer's own CLI subcommand)
   if (r.status !== 0) return null; // no run is current (a drill, a test, a hand call): the phase lines still say it all
   try { return JSON.parse(r.stdout); } catch { return null; }
 }

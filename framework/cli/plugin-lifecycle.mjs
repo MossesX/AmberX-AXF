@@ -139,6 +139,11 @@ export function namesHostPlugin(line, folder, id = '') {
   return line.includes(`${basename(CONSOLE_APP_DIR)}/plugins/${folder}`) || line.includes(`axf-plugin:${folder}`) || (!!id && line.includes(id));
 }
 
+/** A plugin's own test file by name: `test.mjs`, `test_server.py`, `fix-cycle.test.mjs`. Paths, ids and markers still count there. */
+export function isTestFile(name) {
+  return /^test[._]/.test(name) || /\.test\.[a-z]+$/.test(name);
+}
+
 /** Every line outside the plugin's folder that names it. Marker lines in listed mention files are "managed", the rest "stale". */
 export function scanReferences(p) {
   const id = p.manifest?.id;
@@ -163,11 +168,11 @@ export function scanReferences(p) {
     if (file.startsWith(join(ROOT, 'framework/spec/fixtures') + '/')) continue;
     // An app's baked framework (apps/<app>/src/axf) is a copy: `framework/` is the file checked, and a re-bake refreshes the copy.
     if (file.startsWith(APPS_DIR + '/') && file.slice(APPS_DIR.length).split('/').slice(2, 4).join('/') === 'src/axf') continue;
-    // Another plugin's own tests may name plugins as data (e.g. the rebuild tracker's fixtures); only its runtime
-    // code is held to "never by folder name".
+    // Another plugin's own tests (test.mjs, test_x.py, <name>.test.mjs) may name plugins as data (e.g. the rebuild
+    // tracker's fixtures, a temp path a test builds); only its runtime code is held to "never by folder name".
     // Generated bundles (*.gen.mjs) copy an app's own code, so its folder names there are data, not plugin references.
     // Only code counts: a bare quoted name in another plugin's data (a JSON schema enum, a doc) is a value, not a reference.
-    const inOtherPlugin = file.startsWith(PLUGINS_DIR + '/') && !/^test[._]/.test(file.split('/').pop()) && !/\.gen\.m?js$/.test(file) && CODE_EXT.test(file);
+    const inOtherPlugin = file.startsWith(PLUGINS_DIR + '/') && !isTestFile(file.split('/').pop()) && !/\.gen\.m?js$/.test(file) && CODE_EXT.test(file);
     // Another app's own plugin tree (apps/<app>/src/plugins/<folder>, or `./plugins/<folder>/…` imported from inside
     // that app, e.g. Expenses' own plugin-manager) is that app's code, not a reference to a console plugin that happens
     // to share the name: only a path that reaches the console's plugins folder counts there.
