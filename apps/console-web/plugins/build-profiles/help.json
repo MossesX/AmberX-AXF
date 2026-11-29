@@ -133,8 +133,6 @@
         "kind": "menu-item"
       },
       {
-      },
-      {
         "target": "icon",
         "title": "Icon",
         "text": "Where you set “Icon”. Change it and the app uses the new value. Part of Build profiles.",
