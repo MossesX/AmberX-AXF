@@ -17,7 +17,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -340,10 +340,116 @@ test('(5) exit-record run twice writes one result', { skip: missing('exit-record
   assert.equal(stepsOf(r, id).steps[1].completedAt.length, 1);
 });
 
-// Open against the build: the cron's tick is `orchestrator.mjs tick`, which calls pipeline.mjs tick() in-process; the
-// spool ingest sits in the `pipeline.mjs tick` command only, so the cron never reads /run/axf-pipeline-exits. Marked
-// todo (it does not fail the suite) until tick() or the orchestrator's tick calls ingestExitSpool.
-test('the tick the cron runs (orchestrator.mjs tick) ingests the spooled exits', { skip: missing('ingest'), todo: 'the cron tick does not ingest the spool yet: see _claude/builds/reports/fix-step-exit-lock-jam.md' }, () => {
+// The cron's tick is `orchestrator.mjs tick`, which calls pipeline.mjs tick() in-process: tick() itself ingests the
+// spool first (build fix-tick-ingest-exit-spool), so the cron, `pipeline.mjs tick` and a fill round all do.
+
+/** The rig, safe for a whole dispatcher round: no real Claude logins, a launcher and a splitter that do nothing, scratch worktrees. */
+function tickRig() {
+  const r = rig();
+  const stub = join(r.dir, 'noop.sh'); writeFileSync(stub, '#!/usr/bin/env bash\ncat > /dev/null\nexit 0\n'); chmodSync(stub, 0o755);
+  for (const d of ['accounts', 'workers', 'claude-home', 'worktrees']) mkdirSync(join(r.dir, d), { recursive: true });
+  writeFileSync(join(r.dir, 'claude.json'), '{}');
+  Object.assign(r.env, {
+    AXF_CLAUDE_ACCOUNTS: join(r.dir, 'accounts'), AXF_CLAUDE_WORKERS: join(r.dir, 'workers'), AXF_CLAUDE_SEEN: join(r.dir, 'workers', 'seen.json'), AXF_CLAUDE_HOME: join(r.dir, 'claude-home'), AXF_CLAUDE_GLOBAL: join(r.dir, 'claude.json'),
+    AXF_PIPELINE_LAUNCHER: stub, AXF_PIPELINE_SPLITTER: stub, AXF_PIPELINE_WORKTREES: join(r.dir, 'worktrees'), AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_HEALTH: 'off', AXF_P2_DRAFT_PR: 'off',
+    AXF_PIPELINE_SETTINGS: JSON.stringify({ parallelPerAccount: 1, idleAfterMin: 0 }), AXF_BUILD_PROFILE: 'all', AXF_SLOTS_MEM_GB: '8', AXF_TICK_LOCK_WAIT: '60',
+  });
+  return r;
+}
+/** The cron's command, as the cron runs it: `orchestrator.mjs tick` (under the lock where flock exists) → { code, out, json }. */
+const cronTick = async (r) => {
+  const x = await run(process.execPath, [ORCH_JS, 'tick', '--json'], r.env);
+  // the tick's JSON is one line; the overrun check prints its own line after it
+  let json = null;
+  for (const line of x.out.split('\n').filter((l) => l.startsWith('{')).reverse()) { try { json = JSON.parse(line); break; } catch { /* not the answer */ } }
+  return { ...x, json };
+};
+/** One exit in the spool, as the launcher leaves it. */
+const spoolFile = (r, id, step, name = `${id}--${step}-${Date.now()}-1.json`) => { mkdirSync(r.spool, { recursive: true }); const f = join(r.spool, name); writeFileSync(f, `${JSON.stringify({ args: ARGS(id, step), at: new Date().toISOString() })}\n`); return f; };
+
+test('the tick the cron runs (orchestrator.mjs tick) ingests a spooled exit, deletes its file and completes the step; a second tick is a no-op', { skip: missing('exit-record', 'ingest'), timeout: 240e3 }, async () => {
+  const r = tickRig(); const id = 'cron-spool';
+  seed(r, id, [{ id: 's1' }]);
+  const file = spoolFile(r, id, 's1');
+  assert.deepEqual(spooled(r).length, 1, 'one exit waits in the spool');
+  assert.equal(stepsOf(r, id).steps[0].status, 'building');
+
+  const a = await cronTick(r);
+  assert.equal(a.code, 0, `the cron tick exits 0:\n${a.out.slice(-1500)}`);
+  assert.ok(a.json?.ok && a.json.tick, `the tick answers in JSON:\n${a.out.slice(-1500)}`);
+  const mine = (a.json.tick.exits ?? []).filter((x) => x.id === id);
+  assert.deepEqual(mine.map((x) => [x.step, x.recorded, x.already, x.status]), [['s1', true, false, 'completed']], 'the tick reports the exit it ingested');
+  assert.equal(existsSync(file), false, 'the spool file is deleted');
+  assert.deepEqual(readdirSync(r.spool), [], 'nothing is left in the spool');
+  const one = stepsOf(r, id);
+  assert.equal(one.steps[0].status, 'completed', 'the step is completed');
+  assert.equal(one.steps[0].completedAt.length, 1, 'one completed entry in the step log');
+  assert.ok(!one.steps[0].log.includes('failed'), 'ingested before the pass looked at the step: it was never failed as "session gone"');
+  // exit-post (detached) and the pass both move a build whose every step is completed on; whichever got there first
+  assert.ok(await until(() => stepsOf(r, id).status !== 'building', 20000), 'the build left `building`');
+
+  const b = await cronTick(r);
+  assert.equal(b.code, 0, `the second tick exits 0:\n${b.out.slice(-1500)}`);
+  assert.deepEqual(b.json?.tick?.exits, [], 'the second tick finds nothing to ingest');
+  const two = stepsOf(r, id);
+  assert.deepEqual([two.steps[0].status, two.steps[0].rev, two.steps[0].completedAt], [one.steps[0].status, one.steps[0].rev, one.steps[0].completedAt], 'and writes nothing to the step');
+  assert.deepEqual(spooled(r), []);
+});
+
+test('the same exit spooled twice is recorded once (ingest is idempotent across ticks)', { skip: missing('exit-record', 'ingest'), timeout: 240e3 }, async () => {
+  const r = tickRig(); const id = 'cron-twice';
+  seed(r, id, [{ id: 's1' }]);
+  spoolFile(r, id, 's1', `${id}--s1-1-1.json`);
+  const a = await cronTick(r);
+  assert.equal(a.code, 0, a.out.slice(-1500));
+  const one = stepsOf(r, id).steps[0];
+  assert.equal(one.status, 'completed');
+  // the launcher retried and spooled the same exit again after the first was ingested
+  spoolFile(r, id, 's1', `${id}--s1-2-1.json`);
+  const b = await cronTick(r);
+  assert.equal(b.code, 0, b.out.slice(-1500));
+  assert.deepEqual((b.json?.tick?.exits ?? []).map((x) => [x.id, x.step, x.recorded, x.already]), [[id, 's1', false, true]], 'the second copy is found already recorded');
+  const two = stepsOf(r, id).steps[0];
+  assert.deepEqual([two.status, two.rev, two.completedAt], [one.status, one.rev, one.completedAt], 'nothing written twice');
+  assert.deepEqual(readdirSync(r.spool), [], 'both files are gone');
+});
+
+test('a spool that is missing or holds a malformed file never aborts the cron tick', { skip: missing('exit-record', 'ingest'), timeout: 240e3 }, async () => {
+  // no spool directory at all
+  const r0 = tickRig();
+  assert.equal(existsSync(r0.spool), false);
+  const none = await cronTick(r0);
+  assert.equal(none.code, 0, `no spool directory: the tick runs:\n${none.out.slice(-1500)}`);
+  assert.deepEqual(none.json?.tick?.exits, []);
+  // the spool path is not a directory
+  const r1 = tickRig(); writeFileSync(r1.spool, 'not a directory');
+  const notDir = await cronTick(r1);
+  assert.equal(notDir.code, 0, `the spool path is a file: the tick runs:\n${notDir.out.slice(-1500)}`);
+  assert.deepEqual(notDir.json?.tick?.exits, []);
+  // malformed files beside a good one: the good one is recorded, an old bad one is set aside, a fresh bad one waits
+  const r = tickRig(); const id = 'cron-bad';
+  seed(r, id, [{ id: 's1' }]);
+  mkdirSync(r.spool, { recursive: true });
+  const old = join(r.spool, 'old-bad.json'); writeFileSync(old, '{not json'); const past = new Date(Date.now() - 10 * 60e3); utimesSync(old, past, past);
+  const fresh = join(r.spool, 'fresh-bad.json'); writeFileSync(fresh, '{"args":');
+  const ghost = join(r.spool, 'no-such-build--s1-1-1.json'); writeFileSync(ghost, `${JSON.stringify({ args: ARGS('no-such-build', 's1') })}\n`);
+  spoolFile(r, id, 's1');
+  const x = await cronTick(r);
+  assert.equal(x.code, 0, `the tick runs to its end:\n${x.out.slice(-1500)}`);
+  const exits = x.json?.tick?.exits ?? [];
+  assert.deepEqual(exits.filter((e) => e.id === id).map((e) => [e.step, e.recorded, e.status]), [['s1', true, 'completed']], 'the good exit is recorded');
+  assert.deepEqual(exits.filter((e) => e.rejected).map((e) => e.file).sort(), ['no-such-build--s1-1-1.json', 'old-bad.json'], 'the unusable ones are set aside');
+  assert.equal(stepsOf(r, id).steps[0].status, 'completed');
+  assert.deepEqual(readdirSync(r.spool).sort(), ['fresh-bad.json', 'no-such-build--s1-1-1.json.rejected', 'old-bad.json.rejected'], 'a fresh bad file waits (its writer may be mid-write); the rest are renamed .rejected');
+  const again = await cronTick(r);
+  assert.equal(again.code, 0);
+  assert.deepEqual(again.json?.tick?.exits, [], 'the next tick has nothing to record');
+});
+
+test('tick() is the one call site of the spool ingest', { skip: missing('ingest') }, () => {
   const body = (pipeSrc.match(/\nexport function tick\([\s\S]*?\n}\n/) || [''])[0];
-  assert.ok(/ingestExitSpool\(/.test(body) || /ingestExitSpool\(/.test(orchSrc), 'neither pipeline.mjs tick() nor orchestrator.mjs calls ingestExitSpool');
+  assert.match(body, /ingestExitSpool\(\{ env \}\)/, 'pipeline.mjs tick() calls ingestExitSpool');
+  assert.ok(body.indexOf('ingestExitSpool(') < body.indexOf('loadState('), 'before the state is read');
+  assert.equal((pipeSrc.match(/ingestExitSpool\(/g) || []).length, 2, 'pipeline.mjs: the definition and the one call in tick()');
+  assert.doesNotMatch(orchSrc, /ingestExitSpool\(/, 'orchestrator.mjs leaves it to tick()');
 });
