@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `autofix-canary-20261129-172556` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `fix-autofixer-self-merge-ci-plugin` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `fix-store-json-off-main-ci-check-data` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `x.assets` added (0 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 20:41 UTC · `fix-store-json-off-main-ci-check-data` note (all) · orchestrator
 - 2026-11-29 20:41 UTC · `merge-queue` → landed, note (all) · watchdog
 - 2026-11-29 20:41 UTC · `hotfix-build-manager` → complete, note (all) · verify
+- 2026-11-29 20:41 UTC · `readme-rule-every-build` → fixing, note (all) · watchdog
 
 ## Token passes (log)
 
