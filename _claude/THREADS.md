@@ -846,7 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 02:25 UTC · `lander-fallback` s1 done, note (all) · foreign-write
 - 2026-11-29 02:25 UTC · `fix-red-main-ci` note (all) · foreign-write
 - 2026-11-29 02:25 UTC · `fix-tick-ingest-exit-spool` note (all) · foreign-write
 - 2026-11-29 02:25 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
@@ -1246,6 +1245,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 09:21 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
 - 2026-11-29 09:21 UTC · `terminal-vps-host` → landed, note (all) · watchdog
 - 2026-11-29 09:22 UTC · `build-prompt-origin` note (all) · watchdog
+- 2026-11-29 09:22 UTC · `banner-ref-links` note (all) · watchdog
 
 ## Token passes (log)
 
