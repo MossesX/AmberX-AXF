@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10577,
- "updatedAt": "2026-11-29T09:12:19.724Z",
+ "rev": 10578,
+ "updatedAt": "2026-11-29T09:21:51.310Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -62031,7 +62031,7 @@
    "title": "Auto-land finished builds (zero-token merge pipeline)",
    "category": "Framework",
    "detail": "Relaunch of stopped auto-land as auto-land-2 (Brett, Nov 3 2026, voice). Agent: Earl the Ear. Plain-script merge pipeline reusing the push banner batch merge; AI only for real conflicts / red CI needing code.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -62040,7 +62040,7 @@
    "mergedAt": "2026-11-04T00:53:37Z",
    "priority": "P0",
    "createdAt": "2026-11-03T18:01:41.577Z",
-   "updatedAt": "2026-11-29T09:11:40.501Z",
+   "updatedAt": "2026-11-29T09:13:28.843Z",
    "builtAt": "2026-11-03T18:37:09.577Z",
    "notes": [
     {
@@ -62082,6 +62082,10 @@
     {
      "text": "Watchdog: merged and CI is green on 3caf0ee002: landed.",
      "at": "2026-11-29T09:11:40.501Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-29T09:13:28.843Z"
     }
    ],
    "approvals": [],
@@ -62105,9 +62109,9 @@
     "ci": "success",
     "ciAt": "2026-11-29T09:11:40.501Z",
     "ciRun": "commit@3caf0ee0026759a4ced995c2e53cf93cca2597bd",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-29T09:13:28.843Z",
+    "verifyHow": "deploy",
+    "verifyLog": "No verify command: CI green on the merge commit is the verify."
    },
    "shipped": {
     "id": "sm-auto-land",
@@ -62301,7 +62305,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 63,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -62336,7 +62340,7 @@
    "title": "Crew: live grid of every working agent (what each is doing, cost, files, diff) + agent avatars everywhere",
    "category": "Console > Agents",
    "detail": "Brett, Nov 3 2026 (voice). Assigned agent: Ping Paulie. Console plugin 'Crew' listing every agent currently working with exactly what each is doing, live: avatar, status, build + step, model, live timer, live cost, tokens, files touched, PR. Expanded: what I'm doing now (from stream events, no LLM), step list, files with live worktree diff, recent tool calls with cost, Terminal/Session browser links, stop. Off the clock section + totals. Shared AgentAvatar framework component + agent-avatar asset used across the console, agent context menu items. Zero tokens; commands as REST+MCP+CLI. Reuses headless meters (headless-tabs), headless events/stream logs, agent-swarm roster, builds store.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -62345,7 +62349,7 @@
    "mergedAt": "2026-11-04T03:23:06Z",
    "priority": "P0",
    "createdAt": "2026-11-03T18:15:23.310Z",
-   "updatedAt": "2026-11-29T08:41:37.418Z",
+   "updatedAt": "2026-11-29T09:21:38.876Z",
    "builtAt": "2026-11-03T19:01:09.967Z",
    "notes": [
     {
@@ -62371,6 +62375,10 @@
     {
      "text": "Watchdog: PR #273 merged 2026-11-04 03:23 and the build never heard: the merge is recorded, CI on e0363c32bb is next.",
      "at": "2026-11-29T08:41:37.418Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on e0363c32bb: landed.",
+     "at": "2026-11-29T09:21:38.876Z"
     }
    ],
    "approvals": [],
@@ -62391,9 +62399,9 @@
     "pr": 273,
     "sha": "e0363c32bbe80272bde25921e1fd9f5c6d700bd1",
     "mergedAt": "2026-11-04T03:23:06Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-29T09:21:38.876Z",
+    "ciRun": "commit@e0363c32bbe80272bde25921e1fd9f5c6d700bd1",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -62568,7 +62576,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 62,
+   "rev": 63,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -64097,7 +64105,7 @@
    "title": "UI Review shows its pictures again",
    "category": "Feature",
    "detail": "",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -64106,7 +64114,7 @@
    "mergedAt": "2026-11-04T02:12:59Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:09:04.730Z",
-   "updatedAt": "2026-11-29T09:11:57.668Z",
+   "updatedAt": "2026-11-29T09:13:57.771Z",
    "builtAt": "2026-11-03T19:56:34.846Z",
    "notes": [
     {
@@ -64148,6 +64156,10 @@
     {
      "text": "Watchdog: merged and CI is green on c273c3ba20: landed.",
      "at": "2026-11-29T09:11:57.668Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-29T09:13:57.771Z"
     }
    ],
    "approvals": [],
@@ -64171,9 +64183,9 @@
     "ci": "success",
     "ciAt": "2026-11-29T09:11:57.668Z",
     "ciRun": "commit@c273c3ba20b5b700e35bc086d6b5c1feddab358b",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-29T09:13:57.771Z",
+    "verifyHow": "deploy",
+    "verifyLog": "No verify command: CI green on the merge commit is the verify."
    },
    "shipped": {
     "id": "sm-ui-review-shots",
@@ -64301,7 +64313,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 66,
+   "rev": 67,
    "deleted": false,
    "deletedAt": "",
    "pending": {
