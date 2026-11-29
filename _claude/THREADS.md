@@ -846,21 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 02:25 UTC · `fix-interface-scope-settings` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-hubsync-look-source` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-banner-snap` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `amberx-push` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `amberx-assistant-agents` → landed, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `plugin-removal-check` note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `lander-fallback` s1 done, note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-red-main-ci` note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `fix-tick-ingest-exit-spool` note (all) · foreign-write
-- 2026-11-29 02:25 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `emergency-finish-7mb-status-file` s1 done, s2 done, s3 done, s4 done, s5 done, note (all) · foreign-write
-- 2026-11-29 03:02 UTC · `fix-ci-pr945-profile-manager` s1 done, s2 done, note (all) · foreign-write
-- 2026-11-29 03:02 UTC · `fix-tick-ingest-exit-spool` added (1 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `fix-red-main-ci` added (2 steps) (all) · foreign-write
-- 2026-11-29 03:02 UTC · `lander-fallback` added (8 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `pipeline-autofixer` added (16 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `ci-skip-gate` added (13 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
@@ -1246,6 +1231,21 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 09:09 UTC · `emergency-finish-ripping-out-7-mb-status` added (3 steps) (all) · claude
 - 2026-11-29 09:11 UTC · `auto-land` → landed, note (all) · watchdog
 - 2026-11-29 09:11 UTC · `ui-review-shots` → landed, note (all) · watchdog
+- 2026-11-29 09:13 UTC · `auto-land` → complete, note (all) · verify
+- 2026-11-29 09:13 UTC · `ui-review-shots` → complete, note (all) · verify
+- 2026-11-29 09:21 UTC · `crew-live` → landed, note (all) · watchdog
+- 2026-11-29 09:21 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 09:21 UTC · `terminal-vps-host` → landed, note (all) · watchdog
+- 2026-11-29 09:22 UTC · `build-prompt-origin` note (all) · watchdog
+- 2026-11-29 09:22 UTC · `banner-ref-links` note (all) · watchdog
+- 2026-11-29 09:23 UTC · `crew-live` → complete, note (all) · verify
+- 2026-11-29 09:24 UTC · `terminal-vps-host` → complete, note (all) · verify
+- 2026-11-29 09:26 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · watchdog
+- 2026-11-29 09:27 UTC · `emergency-finish-ripping-out-7-mb-status` → failed, note (all) · watchdog
+- 2026-11-29 09:27 UTC · `emergency-finish-ripping-out-7-mb-status` → split (all) · orchestrator
+- 2026-11-29 09:31 UTC · `urgent-main-ci-green` note (all) · watchdog
+- 2026-11-29 09:31 UTC · `ui-review-predicted` → landed, note (all) · watchdog
+- 2026-11-29 09:32 UTC · `agent-pick` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
