@@ -76,6 +76,28 @@ c = L.countLive({ ...base, reservations: res }, lim, {});
 eq(c.keep.map((r) => r.id), ['r2', 'r4', 'r8'], 'reservations: open ones kept; a launch whose launcher died with no session is not (a refused launch never holds a place)');
 eq(c.live, 5, 'run mode: session + loose claude + three reservations');
 eq(L.decide(c, lim), { ok: false, live: 5, max: 3, free: 0 }, 'over the limit: refused');
+
+// outside the slots (off-slots@1): the Pipeline Autofixer's session (tmux @axf_slots=off) holds no place, running or
+// setting up, and reserves nothing; its allowance is one session, so a second marked one counts as a build
+{
+  const tmOff = new Map([...tm, ['axf-limittest-fixer', { pid: 700, created: now - 20e3, offSlots: true }]]);
+  const prOff = [...procs, sh(700, 1), claude(701, 700, '/opt/axf')];
+  const fxOff = { ...base, procs: prOff, tmux: tmOff, alive: (p) => prOff.some((x) => x.pid === p) };
+  let o = L.countLive(fxOff, lim, {});
+  eq(o.items.map((i) => i.name), ['axf-limittest-a', 'pid 400 in /tmp/x'], 'off-slots: the Autofixer session with a live claude is not counted');
+  eq(o.ignored.map((i) => [i.name, i.why]), [['axf-limittest-fixer', L.OFF_SLOTS_WHY]], 'off-slots: it is listed as not counted, with the reason');
+  o = L.countLive({ ...fxOff, procs: [...procs, sh(700, 1)] }, lim, { mode: 'launch' });
+  eq(o.items.map((i) => i.kind), ['session', 'claude', 'setup'], 'off-slots: still setting up (no claude yet), it is not counted as a launch either');
+  o = L.countLive({ ...fxOff, reservations: [{ id: 'rf', mode: 'run', pid: 700, session: 'axf-limittest-fixer', at: new Date(now).toISOString() }] }, lim, {});
+  eq([o.live, o.keep.length], [2, 0], 'off-slots: it reserves no place');
+  const full = L.countLive({ ...fxOff, reservations: [{ id: 'r9', mode: 'launch', pid: 500, session: 'axf-limittest-n', at: new Date(now).toISOString() }] }, lim, { mode: 'launch' });
+  eq([L.decide(full, lim).ok, full.live, full.ignored.length], [false, 4, 1], 'off-slots: with the limit full it is still not one of the builds');
+  const two = new Map([...tmOff, ['axf-limittest-fixer2', { pid: 800, created: now - 10e3, offSlots: true }]]);
+  const prTwo = [...prOff, sh(800, 1), claude(801, 800, '/opt/axf')];
+  o = L.countLive({ ...fxOff, procs: prTwo, tmux: two, alive: () => true }, lim, {});
+  eq([L.OFF_SLOTS_ALLOWANCE, [...L.offSlotSessions(two)], o.items.map((i) => i.name)], [1, ['axf-limittest-fixer'], ['axf-limittest-a', 'pid 400 in /tmp/x', 'axf-limittest-fixer2']],
+    'off-slots: a fixed allowance of one session (the oldest); a second marked session counts as a build');
+}
 // ghosts hold no place: a test stand-in from /tmp/axf-limit-*, a claude whose /tmp folder was deleted; a claude in a deleted build worktree still counts (the reaper judges it), and under `only` (this
 // test's own end-to-end run) the stand-ins count as builds
 const ghosts = [

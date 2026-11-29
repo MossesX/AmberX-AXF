@@ -379,7 +379,7 @@ try {
       assert.equal(d({ status: run({ state: 'passed' }), sessions: [] }).stopFollower, true, 'and the leftover follower is stopped');
       assert.equal(d({ status: run({ state: 'passed' }) }).stopFollower, false, 'not while the session is still there');
       assert.equal(d({ status: run({ state: 'stopped' }), sessions: [] }).action, 'stopped', 'stopped on purpose: not relaunched');
-      assert.equal(d({ sessions: [], queued: 'q-7' }).action, 'queued', 'waiting for an agent slot is not dead');
+      assert.equal(d({ sessions: [], queued: 'q-7' }).action, 'restart', 'it runs outside the build slots: no session is a dead session, never a wait for a slot');
       assert.equal(d({ sessions: [] }).action, 'restart', 'session dead: restart');
       const stale = d({ status: run({ lastSeenAt: at(49) }) });
       assert.deepEqual([stale.action, stale.ageMin], ['restart', 11], 'heartbeat older than 10 minutes: restart');

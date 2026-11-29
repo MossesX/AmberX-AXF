@@ -146,6 +146,13 @@ left alone.
 - **Limits** (`LIMITS`): 1000 activities, 100 missing records, 500 done jobs, 200 entries per details list, 20 000
   characters of output. The newest are kept.
 
+- **The session runs outside the build slots** (Brett, Nov 29 2026: "The auto fixer shouldn't even be using a slot").
+  `deploy/pipeline-autofixer/run.sh` launches it with `claude-headless.sh --no-slot`: no agent slot, no queue, no
+  hard-limit gate, not in `axf-builds.slice`. Its tmux session carries `@axf_slots=off`; `agent-slots.mjs` leaves such
+  a session out of every view and sweep, `build-limit.mjs` neither counts nor adopts it (`OFF_SLOTS_ALLOWANCE` = 1:
+  a second marked session counts as a build). One at a time stays run.sh's lock and session check; the restart cap,
+  the fix cycle's runaway guard and the run's cost meter stay its guards. Host-only: no Kotlin twin.
+
 ## Not in this step
 
 The JSON Schema file under `framework/schemas`, the `.d.mts` types, the store, the runner, the API surfaces, the screen
