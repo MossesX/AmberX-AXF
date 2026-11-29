@@ -3818,6 +3818,18 @@
    "from": "",
    "addenda": []
   },
+  "fix-autofixer-self-merge-ci-plugin": {
+   "said": "`plugin-lifecycle.mjs check activity` reports stale references at apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs:271 (spawnSync AF_CLI 'activity' …) and fix-cycle.test.mjs:168 (af('activity', 'list')) — these are the Autofixer's own `activity` CLI subcommand, not the activity plugin. First `git merge origin/lander/autofixer-merges-own-fixes-no-lander` into the step branch. Fix it the right way per plugin-lifecycle@1: either make the lifecycle checker not treat a bare word in a CLI argument list as a plugin reference (only paths/imports/markers count), with a test, or, if that's not the contract, rename/wrap the Autofixer's subcommand use so it no longer matches. Do not weaken the check for real references. Run the android.yml plugin-lifecycle loop for every lifecycle plugin, the Autofixer self-test and fix-cycle tests; all must pass. Landing this lands PR 989's change too.",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "fix-autofixer-self-merge-ci-plugin--s1",
+   "brief": "# Fix: Autofixer self-merge CI (Plugin lifecycle 'activity' false match): step s1\n\nBuild fix-autofixer-self-merge-ci-plugin (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-autofixer-self-merge-ci-plugin--s1 (already cut from main) · branch claude/fix-autofixer-self-merge-ci-plugin--s1.\n\n## Your step\ngit merge origin/lander/autofixer-merges-own-fixes-no-lander; fix the Plugin lifecycle false match on 'activity' (fix-cycle.mjs:271, fix-cycle.test.mjs:168) per plugin-lifecycle@1 without weakening real checks; run the lifecycle loop + Autofixer self-test + fix-cycle tests until green; commit and push.\n\n## The build\nPR 989 (lander/autofixer-merges-own-fixes-no-lander = the Autofixer self-merge change Brett asked for) fails CI only at Build engine sweep 'Plugin lifecycle': `plugin-lifecycle.mjs check activity` reports stale references at apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs:271 (spawnSync AF_CLI 'activity' …) and fix-cycle.test.mjs:168 (af('activity', 'list')) — these are the Autofixer's own `activity` CLI subcommand, not the activity plugin. First `git merge origin/lander/autofixer-merges-own-fixes-no-lander` into the step branch. Fix it the right way per plugin-lifecycle@1: either make the lifecycle checker not treat a bare word in a CLI argument list as a plugin reference (only paths/imports/markers count), with a test, or, if that's not the contract, rename/wrap the Autofixer's subcommand use so it no longer matches. Do not weaken the check for real references. Run the android.yml plugin-lifecycle loop for every lifecycle plugin, the Autofixer self-test and fix-cycle tests; all must pass. Landing this lands PR 989's change too.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "brief",
+   "addenda": []
+  },
   "fix-axhub-36-pull-main-in-failed": {
    "said": "",
    "at": "",

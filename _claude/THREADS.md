@@ -847,20 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 13:14 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 13:15 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · watchdog
-- 2026-11-29 13:17 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → failed, note (all) · watchdog
-- 2026-11-29 13:17 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → split (all) · orchestrator
-- 2026-11-29 13:18 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 13:18 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
-- 2026-11-29 13:18 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 13:18 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 13:18 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 13:18 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 13:19 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → pulling-main (all) · orchestrator
-- 2026-11-29 13:19 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` branch lander/fix-7-mb-redo-ci-plugin-lifecycle-plugin, PR 983, note (all) · orchestrator
-- 2026-11-29 13:20 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → assigning-models (all) · orchestrator
-- 2026-11-29 13:20 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → ready, note (all) · orchestrator
 - 2026-11-29 13:20 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · orchestrator
 - 2026-11-29 13:21 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → sending (all) · orchestrator
 - 2026-11-29 13:22 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · orchestrator
@@ -1247,6 +1233,20 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 18:40 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · watchdog
 - 2026-11-29 18:41 UTC · `hotfix-build-manager` note (all) · watchdog
 - 2026-11-29 18:41 UTC · `gizmo-companion` → landed, note (all) · watchdog
+- 2026-11-29 18:41 UTC · `gizmo-companion` → complete, note (all) · verify
+- 2026-11-29 18:44 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · watchdog
+- 2026-11-29 18:45 UTC · `fix-autofixer-self-merge-ci-plugin` → failed, note (all) · watchdog
+- 2026-11-29 18:45 UTC · `fix-autofixer-self-merge-ci-plugin` → split (all) · orchestrator
+- 2026-11-29 18:46 UTC · `fix-store-json-off-main-ci-check-data` added (1 steps) (all) · claude
+- 2026-11-29 18:46 UTC · `fix-autofixer-self-merge-ci-plugin` → pulling-main (all) · orchestrator
+- 2026-11-29 18:46 UTC · `fix-autofixer-self-merge-ci-plugin` branch lander/fix-autofixer-self-merge-ci-plugin, PR 994, note (all) · orchestrator
+- 2026-11-29 18:47 UTC · `fix-autofixer-self-merge-ci-plugin` → assigning-models (all) · orchestrator
+- 2026-11-29 18:47 UTC · `fix-autofixer-self-merge-ci-plugin` → ready, note (all) · orchestrator
+- 2026-11-29 18:47 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · orchestrator
+- 2026-11-29 18:47 UTC · `fix-autofixer-self-merge-ci-plugin` → sending (all) · orchestrator
+- 2026-11-29 18:48 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · orchestrator
+- 2026-11-29 18:48 UTC · `fix-autofixer-self-merge-ci-plugin` → building (all) · orchestrator
+- 2026-11-29 18:51 UTC · `plugin-lazy-load` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
