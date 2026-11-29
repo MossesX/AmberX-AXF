@@ -383,7 +383,7 @@ try {
     // the wiring: tab, routes, MCP tools, CLI word, targets, actions; Save and Apply the default want the real click
     const web = (f) => readFileSync(join(HERE, 'web', f), 'utf8');
     const manifest = JSON.parse(readFileSync(join(HERE, 'plugin.json'), 'utf8'));
-    assert.match(web('api.ts'), /TABS = \['rules', 'build-rules', 'auto-lander', 'build-cap', 'model-triage', 'approvals', 'passes', 'history'\]/);
+    assert.match(web('api.ts'), /TABS = \['rules', 'build-rules', 'auto-lander', 'build-cap', 'model-triage', 'ci-skip', 'approvals', 'passes', 'history'\]/);
     const cmds = Object.fromEntries(manifest.commands.items.map((c) => [c.id, c]));
     assert.equal(cmds['approval-rules'].tool, 'vps_approval_rules'); assert.equal(cmds['approval-rules'].readOnly, true); assert.equal(cmds['approval-rules'].route, 'GET /approval-rules');
     assert.equal(cmds['approval-rules-stage'].tool, 'vps_approval_rules_stage'); assert.equal(cmds['approval-rules-stage'].route, 'POST /approval-rules/draft');
@@ -413,7 +413,7 @@ try {
   t('passes have one home: the Passes tab is here, Token control keeps only the banner, the axHub pass pages keep their addresses', () => {
     const web = (f) => readFileSync(join(HERE, 'web', f), 'utf8');
     const manifest = JSON.parse(readFileSync(join(HERE, 'plugin.json'), 'utf8'));
-    assert.match(web('api.ts'), /TABS = \['rules', 'build-rules', 'auto-lander', 'build-cap', 'model-triage', 'approvals', 'passes', 'history'\]/);
+    assert.match(web('api.ts'), /TABS = \['rules', 'build-rules', 'auto-lander', 'build-cap', 'model-triage', 'ci-skip', 'approvals', 'passes', 'history'\]/);
     for (const v of ['view:gate', 'view:vps-configuration', 'view:axhub-passes', 'view:axhub-go-pass', 'action:axhub-passes.open', 'action:axhub-go-pass.open']) assert.ok(manifest.provides.includes(v), `provides ${v}`);
     const state = web('passesState.ts');
     for (const a of ['vps.passes.open', 'vps.passes.status', 'vps.passes.grant', 'vps.passes.revoke', 'vps.passes.max', 'axhub-passes.open', 'axhub-go-pass.open']) assert.ok(state.includes(`'${a}'`), `action ${a}`);
