@@ -1164,27 +1164,6 @@
       "button": "claude-off",
       "address": "toolbar:wake-listener/button:claude-off",
       "asset": "wake-listener"
-    },
-    {
-      "phrase": "press mark all read on the what's shipped toolbar",
-      "toolbar": "whats-shipped",
-      "button": "mark-read",
-      "address": "toolbar:whats-shipped/button:mark-read",
-      "asset": "whats-shipped"
-    },
-    {
-      "phrase": "press check now on the what's shipped toolbar",
-      "toolbar": "whats-shipped",
-      "button": "check",
-      "address": "toolbar:whats-shipped/button:check",
-      "asset": "whats-shipped"
-    },
-    {
-      "phrase": "press settings on the what's shipped toolbar",
-      "toolbar": "whats-shipped",
-      "button": "settings",
-      "address": "toolbar:whats-shipped/button:settings",
-      "asset": "whats-shipped"
     }
   ]
 }
