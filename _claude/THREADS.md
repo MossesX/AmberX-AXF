@@ -847,12 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 13:13 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · lander
-- 2026-11-29 13:14 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 13:14 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
-- 2026-11-29 13:14 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 13:14 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 13:14 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
 - 2026-11-29 13:14 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
 - 2026-11-29 13:15 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · watchdog
 - 2026-11-29 13:17 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → failed, note (all) · watchdog
@@ -1247,6 +1241,12 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 18:17 UTC · `autofixer-merges-own-fixes-no-lander` → running-ci, note (all) · lander
 - 2026-11-29 18:29 UTC · `fix-autofixer-self-merge-ci-plugin` added (1 steps) (all) · claude
 - 2026-11-29 18:31 UTC · `molly-nav-submenus` → landed, note (all) · watchdog
+- 2026-11-29 18:31 UTC · `molly-nav-submenus` → complete, note (all) · verify
+- 2026-11-29 18:35 UTC · `autofixer-merges-own-fixes-no-lander` → failed, note (all) · lander
+- 2026-11-29 18:40 UTC · `autofixer-merges-own-fixes-no-lander` note (all) · lander
+- 2026-11-29 18:40 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · watchdog
+- 2026-11-29 18:41 UTC · `hotfix-build-manager` note (all) · watchdog
+- 2026-11-29 18:41 UTC · `gizmo-companion` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
