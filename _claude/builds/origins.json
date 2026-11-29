@@ -7818,6 +7818,18 @@
    "from": "",
    "addenda": []
   },
+  "plugin-removal-part-1-safe-plugins-no": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "plugin-removal-part-1-safe-plugins-no--s5",
+   "brief": "# Plugin removal, part 1: the safe plugins (no decisions needed): step s5\n\nBuild plugin-removal-part-1-safe-plugins-no (Pipeline 2.0), step s5 of 6. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/plugin-removal-part-1-safe-plugins-no--s5 (already cut from main) · branch claude/plugin-removal-part-1-safe-plugins-no--s5.\n\n## Your step\nRemove theme-editor, skin-editor (theme-editor before theme-manager, which stays for now), md-studio, ref-links (framework RefText and engines/refs.mjs stay), demonstration-designer (CI lines android.yml ~241), session-checkin, with the shared clean-up for each.\n\n## The build\nFrom the plugin removal check (PR 959, _claude/builds/reports/plugin-removal-check.md), in its 'Order for the removals'. Only SAFE plugins that wait on none of Brett's 8 open decisions. NOT in this build: claude-handoff, axhub-handoff (decision 5), activity (decision 8), glossary-index (decision 7, goes near the end), skin-gallery (decision 4), every MOVE FIRST and KEEP plugin, plugin-manager. Each step: check dependents again (other plugins, nav, menus, context menus, deep links, settings, stored data, tests, CI, hooks, docs), run node apps/console-web/plugins/<folder>/uninstall.mjs --all, then do the report's 'Shared clean-up' in the same commit (KNOWN_BANNERS in apps/console-web/src/lazyEngine.ts, framework/spec/token-manifest-baseline.json, regenerate framework/spec/fixtures/page-toolbar-voice.json, framework/spec/help-coverage.json and console.json help entries, android.yml CI lines, README lines, build rules naming it) and add the plugin to the Do Not Build list. Run the checks the report names for that plugin plus the orchestrator tests. Commit each step on its own branch. Wipe stored data only where the report lists it as safe (back it up first under /root/backups).\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "plugin-review-map-what-each-plugin-does": {
    "said": "",
    "at": "",
