@@ -91,3 +91,10 @@ reports its commit. Check after the merge: `node /opt/axf/deploy/host-services/c
 - The sudoers file on the VPS has no `code-status` / `code-refresh` lines until the installer runs; until then the
   systems check runner's two new tasks are refused and its `host-code` item says it cannot tell.
 - The shots script's row opener was stale (its click timed out); it now presses "Open all".
+
+## UI Review
+
+The Host services row change (the commit line and the old code warning) is waiting in UI Review:
+`r-20261129-7a35afca`, group "host-services-restart-new-code-after - Nov 29 5:49 PM", desktop and phone shots, sent as
+a single option (one text line and one framework Note inside an existing row detail). PR 1006 is not ready until
+Brett approves it there.
