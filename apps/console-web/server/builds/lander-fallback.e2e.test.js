@@ -44,7 +44,11 @@ const S = await load('deploy/lander/store.mjs', [join(LANDER, 'store.mjs')]);
 const L = await load('deploy/lander/lander-core.mjs', [join(LANDER, 'lander-core.mjs')]);
 const P2 = await load('framework/core/pipeline-status.mjs', [join(ROOT, 'framework', 'core', 'pipeline-status.mjs')]);
 // the Builds page's reading of the record (the "shown on the build" half): checked when it is there
-const U = await load('builds-page fallback-core', [join(ROOT, 'apps', 'console-web', 'plugins', 'builds-page', 'web', 'fallback-core.mjs')], { optional: true });
+// The path is the Builds page plugin's: uninstall strips the marker line (lifecycle.mentions), the path stays empty and
+// the "shown on the build" test skips instead of failing to load.
+let U_REL = '';
+U_REL = 'apps/console-web/plugins/builds-page/web/fallback-core.mjs'; // axf-plugin:builds-page
+const U = U_REL ? await load('Builds page fallback-core', [join(ROOT, U_REL)], { optional: true }) : null;
 
 const SKIP = missing.length ? `lander fallback e2e skipped: ${missing.join(', ')} not in this worktree (the sibling steps of the lander-fallback build land in the same PR)` : false;
 if (SKIP) console.log(`# ${SKIP}`);
@@ -385,7 +389,7 @@ e2e('a held main stops the run before anything is combined, without a failed att
   assert.equal(x.gh.prs.size, 0);
 });
 
-test('the attempts are shown on the build: the Builds page reads the record the fallback wrote', { skip: SKIP || (U ? false : 'lander fallback e2e: apps/console-web/plugins/builds-page/web/fallback-core.mjs not in this worktree (it lands in the same PR)') }, async () => {
+test('the attempts are shown on the build: the Builds page reads the record the fallback wrote', { skip: SKIP || (U ? false : 'lander fallback e2e: the Builds page fallback-core is not in this worktree (it lands in the same PR, and leaves with the plugin)') }, async () => {
   // a failed run first, then CI turns green and the next run lands
   const x = scene({ 'claude/b1--s1': { 'a.txt': 'a\n' }, 'claude/b1--s2': { 'b.txt': 'b\n' } }, { afterDispatch: 'failure' });
   assert.equal(U.fallbackSection(x.b().landerFallback), null, 'a build that never fell back shows no section');
