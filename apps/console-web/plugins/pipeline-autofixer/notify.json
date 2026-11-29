@@ -1,0 +1,33 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "autofix.missing",
+      "label": "Autofixer is missing something",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline Autofixer",
+      "description": "The autofixer needs something it can't get itself: a token, a key or a third-party tool. Says what is missing and why it needs it. Sent once per missing thing and logged on the Pipeline Autofixer screen; it keeps working on everything else meanwhile. This is the only time the autofixer asks for anything.",
+      "match": {
+        "source": "autofix",
+        "keyPrefix": "autofix:missing:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
+      "id": "autofix.passed",
+      "label": "Pipeline fixed: full test passed",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline Autofixer",
+      "description": "The autofixer put a real build through the whole pipeline with no human and every check passed: statuses, badges, splitting, slots, CI, landing, a planted failure caught and fixed, stuck and dead things restarted. Sent once per run, with the cost. Nothing to do.",
+      "match": {
+        "source": "autofix",
+        "keyPrefix": "autofix:passed"
+      },
+      "push": true,
+      "priority": "normal"
+    }
+  ]
+}

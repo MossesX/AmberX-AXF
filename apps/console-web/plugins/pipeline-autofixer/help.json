@@ -1,0 +1,20 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "pipeline-autofixer-help",
+  "name": "Pipeline Autofixer help",
+  "version": "0.1.0",
+  "description": "Help mode entries of the Pipeline Autofixer (help@1).",
+  "author": "Brett",
+  "tags": ["help"],
+  "data": {
+    "scope": "plugin:pipeline-autofixer",
+    "entries": [
+      { "target": "view:pipeline-autofixer", "title": "Pipeline Autofixer", "text": "Watch the VPS fix the build pipeline by itself. The terminal shows everything the headless session reads and writes, the list shows every action, check and test with its result, time and cost, and the totals show progress, cost so far and what is next. Nothing to press: it runs until the full pipeline test passes.", "kind": "screen" },
+      { "target": "pipeline-autofixer", "title": "Pipeline Autofixer settings", "text": "Install and uninstall. Uninstalling removes the runs, the task memory, the activity list and the terminal transcript." }
+    ],
+    "intros": [
+      { "screen": "pipeline-autofixer", "title": "Pipeline Autofixer", "steps": [ { "say": "The VPS is fixing the pipeline by itself. Watch the terminal and the activity list; it only tells you when something is missing that it can't get itself.", "target": "" } ] }
+    ]
+  }
+}
