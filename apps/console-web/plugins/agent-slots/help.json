@@ -37,6 +37,13 @@
         "title": "Builds at once",
         "text": "How many builds (headless sessions and swarm jobs) run together (default 8). One setting: the VPS refuses the next one past it and the queue holds it until a place frees. Only Brett changes it.",
         "kind": "field"
+      },
+      {
+        "target": "add-rule",
+        "title": "Add rule",
+        "text": "Adds rule. Part of Agent cap.",
+        "kind": "button",
+        "draft": true
       }
     ],
     "intros": []

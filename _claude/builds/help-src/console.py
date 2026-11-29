@@ -37,9 +37,6 @@ S("view:agent-manager", "Agent manager", "Your named agents (Molly and friends):
 S("view:ai-assistant", "AI assistant", "Ask Claude about the console, the framework or your builds.")
 S("view:plan-studio", "Plan Studio", "Every plan in one place. 'Put it in a plan for later' lands here, parked — it only becomes a build when you say Turn into a build.", "Switch between Tree, Grid, Board and Roadmap at the top.", related=["view:builds"])
 S("view:plugin-manager", "Plugin Manager", "Every plugin: what it does, its switch, logs, settings and what it needs. Turn one off and it's gone from every screen.", "Tap a plugin, then its Settings.")
-S("view:plugin-update", "Plugin Update", "New versions of your plugins, and replacing one built by another model.")
-S("view:project-wizard", "New project", "Make a new project: an AXF app, a GitHub repo or a folder, with its manifest and Claude files.")
-S("view:session-checkin", "Sessions", "Every Claude session that checked in: where it ran, what it's doing.")
 S("view:theme-manager", "Theme manager", "Make and edit colour and style themes.")
 S("view:todo-manager", "Todos", "Your to-do list.")
 S("view:voice-notes", "Voice notes", "Record a note out loud; it's transcribed and kept.")
@@ -47,7 +44,6 @@ S("view:output-recorder", "Audio out", "Records what the phone plays (never the 
 S("view:audio-extract", "Audio Extract", "Pulls the audio out of a video.")
 S("view:brand-library", "Brand library", "Logos, animated marks and icon packs for your apps.")
 S("view:claude-handoff", "Claude handoff", "Hands work to another Claude account with everything it needs.")
-S("view:context-menu-designer", "Context menu designer", "Design what the right-click / long-press menu shows.")
 S("view:mcp", "MCP servers", "The MCP servers the console talks to.")
 S("view:approvals-log", "Approvals", "Every approval and veto call: who asked, what, when, and what happened.")
 for v, t in {"apps": "Apps", "audit": "Audit", "devices": "Devices", "jobs": "Jobs", "services": "Services"}.items():

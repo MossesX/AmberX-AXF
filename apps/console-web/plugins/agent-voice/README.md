@@ -31,8 +31,8 @@ Generic, names no plugin: slots `assistant.head`, `assistant.mic`, `assistant.re
 `axf:assistant.agent` {window, agentId, agentName, open} (re-sent on `axf:assistant.hello`), `axf:assistant.reply`
 {agentId, agentName, text, convId, viaVoice}, and in: `axf:assistant.input` {text, send, partial},
 `axf:assistant.focus` {agentId}. Only the chat window used last takes input. With the `assistant.mic` slot empty the
-assistant shows a stand-in mic (`ai-assistant/web/voicemic.tsx`): "Agent voice isn't installed …" + Install it
-(plugins-menu / plugin-manager installer when present), "installed but off? Switch it on" (plugin switches) and
+assistant shows a stand-in mic (`ai-assistant/web/voicemic.tsx`): "Agent voice isn't installed …" + Install from the catalog
+(the plugin-manager installer when present), "installed but off? Switch it on" (plugin switches) and
 "Install it with <agent>" (a new chat with the selected agent).
 
 ## Never fighting over the microphone

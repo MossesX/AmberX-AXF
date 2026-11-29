@@ -126,10 +126,7 @@ const OUTLINE: T[] = [
     t('Build tools', 'hammer', [
       p('Build manager', 'plugin', 'Everything still to build in one list: pending items, queue steps and plan features, with source, model, time left, steps, needs-split, a live tracker of running builds, the Built history with cost, and Start build now.', ['click Builds', 'click Build manager', 'click Filter & sort', 'click Live'], C, 'Toggle From a prompt: only builds started from a chat stay.'),
       p('Codebase changes', 'plugin', 'Every request to build, edit, remove or fix is an entry with steps and a result, stored on axHub. A banner shows open entries; stuck ones get a trash can.', ['click Codebase changes', 'click an entry'], C),
-      p('Fable rebuilds', 'plugin', 'Every item parked for Fable: what it replaces, its branch, its differences report and screenshots, and Copy Fable brief.', ['click Fable rebuilds'], C),
-      p('Feature assistant', 'plugin', 'Describe a feature and the AXF expert drafts plan entries; Build with Mosses plans and orders an unbuilt feature and opens the chat.', ['click Plan', 'click Describe a feature'], C),
       p('Push banner', 'plugin', 'Every branch ahead of main and every open pull request: Ready to merge, Needs main pulled in, Open PR, Merge after every check passed, and a Done group.', ['hl Push banner', 'click a PR title'], C),
-      p('Main build status', 'plugin', 'A status widget on the banner: green tick, red cross, or spinning while main builds, with the failed jobs one tap away.', ['click main ✓'], C),
       p('Activity', 'plugin', 'A banner whenever anything is in progress: GitHub runs, console updates, AI replies, VPS fixes and Claude Code sessions, each with steps.', ['click Activity banner'], C),
     ]),
     t('AI', 'sparkles', [
@@ -151,8 +148,6 @@ const OUTLINE: T[] = [
       p('Plugin Manager', 'plugin', 'Cards, table, detail and dependency graph for every plugin; install from the catalog, logs, files and lifecycle.', ['click Plugin Manager', 'click Table'], C),
     ]),
     t('Projects and hand-off', 'folder', [
-      p('Project wizard', 'plugin', 'Five steps from a source to a project with a manifest, Claude files and homes on GitHub, the VPS or this device.', ['click New project'], C),
-      p('Session check-in', 'plugin', 'Every new Claude Code session opens with grouped questions and is logged.', ['click Sessions'], C),
       p('Claude handoff', 'plugin', 'Assemble prompt builds the handoff kit, publishes it and copies the one prompt that moves the project to a new Claude account; the installation page on axHub ticks off live.', ['click Tools', 'click Assemble prompt'], C),
       p('MCP client', 'plugin', 'Connect to any MCP server, list its tools, resources and prompts, call one with JSON arguments, confirm destructive tools.', ['click MCP servers', 'click Connect'], C),
       p('Approvals banner and alerts bell', 'plugin', 'axHub approvals waiting show as a banner and open by themselves; the bell counts unread alerts.', ['hl approvals', 'click bell'], C),

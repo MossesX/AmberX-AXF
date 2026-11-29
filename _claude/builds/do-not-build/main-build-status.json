@@ -1,0 +1,18 @@
+{
+  "id": "main-build-status",
+  "kind": "plugin",
+  "name": "Main build status",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s4",
+  "reason": "Redundant banner dot. Red CI on main is already raised by the systems check (ci-main).",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 10, verdict SAFE)",
+  "doNotRebuild": [
+    "The main CI status widget on the banner (status/main-build) and its panel (main-build-status.open)",
+    "Its settings tab and the /api/plugins/main-build-status routes"
+  ],
+  "stillKept": [
+    "The systems check item for red CI on main (ci-main)",
+    "The framework status widget type and the alerts bell"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s4-20261129-142528/main-build-status (plugin folder; it had no stored data on the live console)"
+}

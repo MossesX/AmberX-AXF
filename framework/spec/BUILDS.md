@@ -241,7 +241,7 @@ stale), shared by every checkout on the machine, and a new file takes the folder
    `/projects/amberx-axf/_claude/builds/journal/` → written to the hub home.
 2. Seal full and past-month parts, hash all, write the pointer, run `verify` (every repo line must be on the hub).
 3. `git rm --cached` the parts; `_claude/builds/journal/` into `.gitignore`; `.gitattributes` swaps the `journal/*.jsonl`
-   line for `journal.json`; one commit on the build branch. `md-studio` keeps skipping the folder.
+   line for `journal.json`; one commit on the build branch.
 4. Prune the stale hub `_claude/builds/journal` copy (hub delete = axHub veto call with a reason) and keep claude-sync from
    carrying the spool there.
 5. `--apply` refuses to run when the pointer already says `home: 'hub'`; `--dry` writes nothing.

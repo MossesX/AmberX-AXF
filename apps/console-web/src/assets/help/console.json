@@ -219,24 +219,6 @@
         "kind": "screen"
       },
       {
-        "target": "view:plugin-update",
-        "title": "Plugin Update",
-        "text": "New versions of your plugins, and replacing one built by another model.",
-        "kind": "screen"
-      },
-      {
-        "target": "view:project-wizard",
-        "title": "New project",
-        "text": "Make a new project: an AXF app, a GitHub repo or a folder, with its manifest and Claude files.",
-        "kind": "screen"
-      },
-      {
-        "target": "view:session-checkin",
-        "title": "Sessions",
-        "text": "Every Claude session that checked in: where it ran, what it's doing.",
-        "kind": "screen"
-      },
-      {
         "target": "view:theme-manager",
         "title": "Theme manager",
         "text": "Make and edit colour and style themes.",
@@ -270,12 +252,6 @@
         "target": "view:claude-handoff",
         "title": "Claude handoff",
         "text": "Hands work to another Claude account with everything it needs.",
-        "kind": "screen"
-      },
-      {
-        "target": "view:context-menu-designer",
-        "title": "Context menu designer",
-        "text": "Design what the right-click / long-press menu shows.",
         "kind": "screen"
       },
       {
@@ -1100,6 +1076,12 @@
         "target": "remove-link",
         "title": "Remove link",
         "text": "Takes this link off the item. The page it points to is not touched.",
+        "kind": "button"
+      },
+      {
+        "target": "check-again",
+        "title": "Check again",
+        "text": "Asks axHub again whether you are signed in, then loads the page if you are.",
         "kind": "button"
       }
     ],

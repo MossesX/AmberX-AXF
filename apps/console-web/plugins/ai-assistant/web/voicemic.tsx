@@ -9,7 +9,6 @@ import { createPortal } from 'react-dom';
 import { Button, Icon, usePortalRoot, useRuntime } from '@console/axf/react';
 
 const INSTALLERS = [
-  { action: 'plugins-menu.install', label: 'Install it' },
   { action: 'plugin-manager.install', label: 'Install from the catalog' },
 ];
 

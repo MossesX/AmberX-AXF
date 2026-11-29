@@ -45,9 +45,9 @@ ENTRIES = [
     {"id": "approvals.review", "title": "Review what needs approval", "group": "approvals", "say": ["approve"], "fields": [], "run": {"kind": "builtin", "what": "approvals.review"}, "effect": "write", "source": "builtin"},
     {"id": "approvals.all", "title": "Approve everything pending", "group": "approvals", "confirm": True, "say": ["approve all"], "fields": [], "run": {"kind": "builtin"}, "effect": "write", "source": "builtin"},
     {"id": "listener.help", "title": "What can I say", "group": "listener", "say": ["what can i say"], "fields": [], "run": {"kind": "builtin", "what": "help"}, "effect": "read", "source": "builtin"},
-    {"id": "project-wizard/run", "title": "Create a new project", "group": "projects", "confirm": True, "say": ["create a new project named {name}"],
+    {"id": "sample-plugin/create", "title": "Create a new project", "group": "projects", "confirm": True, "say": ["create a new project named {name}"],
      "fields": [{"name": "name", "ask": "What is the project called?"}, {"name": "kind", "ask": "What kind?", "enum": ["app", "library", "plugin", "site"], "optional": True}],
-     "run": {"kind": "plugin-route", "folder": "project-wizard", "method": "POST", "path": "/run"}, "effect": "write", "source": "phrasebook"},
+     "run": {"kind": "plugin-route", "folder": "sample-plugin", "method": "POST", "path": "/run"}, "effect": "write", "source": "phrasebook"},
     {"id": "control:pass.scopes", "title": "Veto pass", "group": "approvals", "confirm": True, "say": ["set the veto timer to {duration}"], "fields": [{"name": "duration", "ask": "For how long?", "type": "duration"}], "run": {"kind": "control", "command": {"op": "act", "target": "pass.scopes", "action": "grant"}}, "effect": "write", "source": "phrasebook"},
     {"id": "build-orchestrator/pipeline-build-action", "title": "Hold, release, archive, delete or restore a build", "group": "pipelines", "confirm": True, "say": ["stop build {id}"],
      "fields": [{"name": "id", "ask": "Which build?"}, {"name": "action", "ask": "Do what?", "enum": ["hold", "release", "delete"]}], "run": {"kind": "plugin-route"}, "effect": "write", "source": "phrasebook"},
@@ -62,20 +62,20 @@ tools = ct.tools_from_catalog(ENTRIES)
 names = {t["id"]: t for t in tools}
 check(all(re_ok for re_ok in (len(t["name"]) <= 64 and all(c.isalnum() or c in "_-" for c in t["name"]) for t in tools)), "tool names are provider-safe ([a-zA-Z0-9_-], ≤ 64)")
 check(len({t["name"] for t in tools}) == len(tools), "tool names are unique")
-check(names["project-wizard/run"]["name"] == "project-wizard__run" and names["project-wizard/run"]["parameters"]["required"] == ["name"], "fields → schema: required = the non-optional ones")
-check(names["project-wizard/run"]["parameters"]["properties"]["kind"]["enum"] == ["app", "library", "plugin", "site"], "enum fields keep their values")
+check(names["sample-plugin/create"]["name"] == "sample-plugin__create" and names["sample-plugin/create"]["parameters"]["required"] == ["name"], "fields → schema: required = the non-optional ones")
+check(names["sample-plugin/create"]["parameters"]["properties"]["kind"]["enum"] == ["app", "library", "plugin", "site"], "enum fields keep their values")
 check(names["weather/today"]["parameters"]["properties"]["days"]["type"] == "number" and names["weather/today"]["parameters"]["properties"]["city"]["description"] == "city?", "number type, the field's question is its description")
-check(names["project-wizard/run"]["confirm"] and not names["project-wizard/run"]["destructive"], "a phrasebook confirm entry confirms but is not destructive")
+check(names["sample-plugin/create"]["confirm"] and not names["sample-plugin/create"]["destructive"], "a phrasebook confirm entry confirms but is not destructive")
 check(names["notes/remove"]["destructive"] and names["notes/remove"]["confirm"], "a destructive command is flagged and confirms")
 check(not names["listener.help"]["destructive"] and not names["listener.help"]["confirm"], "a read is neither")
 check(not any(i in names for i in ("approvals.review", "approvals.all", "control:pass.scopes", "hub/approve", "action:approvals.deny")), "approve / deny / approvals / veto entries are never tools (personOnly)")
 check(ct.is_person_only(ENTRIES[7]) and ct.is_person_only(ENTRIES[8]) and not ct.is_person_only(ENTRIES[3]), "personOnly flag from the deciding words and the approvals group")
 check(all(set(t) == {"name", "description", "parameters"} for t in ct.provider_tools(tools)), "the model sees name, description and parameters only")
-check("Said like" in names["project-wizard/run"]["description"] and len(names["project-wizard/run"]["description"]) <= 300, "description: title + a spoken form, ≤ 300 chars")
+check("Said like" in names["sample-plugin/create"]["description"] and len(names["sample-plugin/create"]["description"]) <= 300, "description: title + a spoken form, ≤ 300 chars")
 check(ct.tool_name("a/b", {"a__b"}) == "a__b_2", "a clashing name gets a suffix")
 many = ENTRIES + [{"id": f"x{i}/cmd", "title": f"thing {i}", "say": [f"thing {i}"], "fields": [], "run": {"kind": "plugin-route"}, "effect": "read", "source": "registry"} for i in range(200)]
 sel = ct.select_tools(many, "today's weather in Paris")
-check(len(sel) <= ct.MAX_TOOLS and any(t["id"] == "weather/today" for t in sel) and any(t["id"] == "project-wizard/run" for t in sel), "select_tools: capped, keeps the core entries and the best word matches")
+check(len(sel) <= ct.MAX_TOOLS and any(t["id"] == "weather/today" for t in sel) and any(t["id"] == "sample-plugin/create" for t in sel), "select_tools: capped, keeps the core entries and the best word matches")
 check(not any(t["personOnly"] for t in sel), "select_tools never offers a personOnly tool")
 real = subprocess.run(["node", str(HERE / "listener.mjs"), "catalog", "--json"], cwd=REPO, capture_output=True, text=True, timeout=120)
 cat = json.loads(real.stdout.strip().splitlines()[-1])
@@ -130,10 +130,10 @@ llm = FakeLlm()
 plugin_services.provide("axf.llm@1", llm, "fake-assistant")
 mod.claude_status().data.update(failedAt=0)
 
-llm.reply = call("project-wizard__run", {"name": "Gizmo Johnson", "kind": "app"})
-r = c.post("/p/understand", json={"text": "make me a project called Gizmo Johnson"}).json()
-check(r["mode"] == "claude" and r["command"] == "project-wizard/run" and r["args"] == {"name": "Gizmo Johnson", "kind": "app"}, "understand: Claude picks a command and fills its fields")
-check(len(llm.calls) == 1 and llm.calls[0]["system"] == ci.SYSTEM and any(t["name"] == "project-wizard__run" for t in llm.calls[0]["tools"]), "understand: one call through axf.llm@1 with the system prompt and the tools")
+llm.reply = call("build-orchestrator__pipeline-request", {"title": "a dark mode for the console", "priority": "high"})
+r = c.post("/p/understand", json={"text": "file a high priority build for a dark mode for the console"}).json()
+check(r["mode"] == "claude" and r["command"] == "build-orchestrator/pipeline-request" and r["args"] == {"title": "a dark mode for the console", "priority": "high"}, "understand: Claude picks a command and fills its fields")
+check(len(llm.calls) == 1 and llm.calls[0]["system"] == ci.SYSTEM and any(t["name"] == "build-orchestrator__pipeline-request" for t in llm.calls[0]["tools"]), "understand: one call through axf.llm@1 with the system prompt and the tools")
 check(not any(ct.DECIDING_RE.search(t["name"]) for t in llm.calls[0]["tools"]), "understand: no approve / deny tool is offered")
 check(c.post("/p/understand", json={}).status_code == 400, "understand: no text → 400")
 
@@ -225,7 +225,7 @@ check(c.post("/p/understand", json={"text": "yes", "pending": {"command": "appro
 mod.claude_status().ok("claude-opus-5-5")
 c.post("/p/settings", json={"useClaude": False})
 n = len(llm.calls)
-r = c.post("/p/understand", json={"text": "create a new project named Gizmo Johnson"}).json()
+r = c.post("/p/understand", json={"text": "file a build for a dark mode"}).json()
 check(r["mode"] == "offline" and r["reason"] == "off" and len(llm.calls) == n, "switch off: offline, no Claude request at all (even while connected)")
 c.post("/p/settings", json={"useClaude": True})
 
@@ -249,14 +249,14 @@ c.post("/p/settings", json={"useClaude": True})
 
 # ---------------------------------------------------------------- history with mode (s9)
 
-c.post("/p/history", json={"entry": {"heard": "make a project", "command": "project-wizard/run", "mode": "claude", "ok": True}})
+c.post("/p/history", json={"entry": {"heard": "make a project", "command": "sample-plugin/create", "mode": "claude", "ok": True}})
 c.post("/p/history", json={"entry": {"heard": "what can i say", "command": "listener.help", "mode": "scripted", "reason": "timeout"}})
 hist = Path(os.environ["AXF_WAKE_LISTENER_DATA_DIR"]) / "history.jsonl"
 with hist.open("a") as fh:
     fh.write(json.dumps({"at": 1, "heard": "approve", "command": "approvals.review"}) + "\n")  # an entry from before Claude mode
 h = c.get("/p/history").json()
 check(all(e["mode"] in ("claude", "scripted") for e in h["entries"]) and any(e["heard"] == "approve" and e["mode"] == "scripted" for e in h["entries"]), "GET history returns mode on every entry; old entries read as scripted")
-check([e["command"] for e in c.get("/p/history?mode=claude").json()["entries"]] == ["project-wizard/run"], "GET history?mode=claude filters")
+check([e["command"] for e in c.get("/p/history?mode=claude").json()["entries"]] == ["sample-plugin/create"], "GET history?mode=claude filters")
 check(c.get("/p/history?mode=scripted").json()["entries"][0]["reason"] == "timeout", "scripted entries carry the fallback reason")
 check(c.get("/p/history?mode=bogus").status_code == 400, "a bad mode is refused")
 
@@ -269,9 +269,9 @@ check(c.post("/p/claude/on").json()["useClaude"] is True, "POST claude/on")
 check(c.post("/p/claude", json={"timeoutSec": 12}).json()["claudeTimeoutSec"] == 12 and c.post("/p/claude", json={}).status_code == 400, "POST claude sets the timeout; an empty body is refused")
 c.post("/p/claude", json={"timeoutSec": 8})
 mod.claude_status().data.update(failedAt=0, lastMode="", lastFallbackReason="", lastAt=0)
-llm.reply = call("project-wizard__run", {"name": "Gizmo"})
-t = c.post("/p/claude/test", json={"text": "new project gizmo"}).json()
-check(t["dryRun"] and t["mode"] == "claude" and t["command"] == "project-wizard/run" and t["args"]["name"] == "Gizmo", "POST claude/test: what Claude would pick, a dry run")
+llm.reply = call("build-orchestrator__pipeline-request", {"title": "a dark mode"})
+t = c.post("/p/claude/test", json={"text": "file a build for a dark mode"}).json()
+check(t["dryRun"] and t["mode"] == "claude" and t["command"] == "build-orchestrator/pipeline-request" and t["args"]["title"] == "a dark mode", "POST claude/test: what Claude would pick, a dry run")
 check(mod.claude_status().data["lastMode"] == "", "a dry run is not recorded as the last command")
 check(c.post("/p/claude/test", json={}).status_code == 400, "claude/test needs text")
 
