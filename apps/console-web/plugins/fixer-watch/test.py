@@ -5,7 +5,7 @@
 
   fold      the Python reducer port against the reference core (framework/core/fixer-run.mjs, through node): one
             event script with replays, gaps, a late parent, cost, timers, a kill and the end of the run must fold to
-            the same document in both; and against the golden fixture when it is there
+            the same document in both; and the golden fixture's scripts, detail merges, roll-ups and documents
   health    /proc/stat, /proc/meminfo and loadavg parsing, the CPU share between two samples, statvfs
   ingest    a stream-json output log and a plan log become fixer-run@1 events: actions nest under the decision that
             caused them, a TodoWrite becomes a plan, usage becomes cost, secrets are redacted, every event the writer
@@ -169,20 +169,33 @@ if NODE and CORE.exists():
     for e in script[:14]:
         half.apply(e)
     check(reference(script[:14])["state"] == json.loads(json.dumps(half.state)), "and mid-run too (a running action, a live timer)")
-    if FIXTURE.exists():
-        doc = json.loads(FIXTURE.read_text())
-        cases = [x for x in (doc.get("cases") or doc.get("scripts") or []) if isinstance(x, dict) and isinstance(x.get("events"), list)]
-        same = 0
-        for case in cases:
-            g = F.Fold()
-            for e in case["events"]:
-                g.apply(e)
-            if reference(case["events"])["state"] != json.loads(json.dumps(g.state)):
-                raise SystemExit(f"FAIL: fixture case {case.get('name') or case.get('id')} folds differently from the reference core")
-            same += 1
-        check(True, f"the golden fixture's {same} event scripts fold the same in both")
 else:
     print("  - reference core or node not here: parity with framework/core/fixer-run.mjs not checked")
+
+if FIXTURE.exists():
+    # the golden fixture (framework/spec/fixtures/fixer-run.json): the same cases the reference core is held to
+    gold = json.loads(FIXTURE.read_text())
+    plain = lambda v: json.loads(json.dumps(v))  # noqa: E731
+    for case in gold.get("scripts", []):
+        g = F.Fold()
+        counts = {r: 0 for r in F.STEP_RESULTS}
+        for e in case["events"]:
+            counts[g.apply(e)] += 1
+        if plain(g.state) != case["out"]["state"] or counts != case["out"]["results"]:
+            raise SystemExit(f"FAIL: fixture script '{case['name']}' folds differently from the golden state")
+    check(True, f"golden fixture: {len(gold.get('scripts', []))} event scripts fold to the golden documents, step results included")
+    for case in gold.get("details", []):
+        if plain(F.merge_detail(case["base"], case["more"])) != case["out"]:
+            raise SystemExit(f"FAIL: fixture detail '{case['name']}' merges differently")
+    for case in gold.get("rollups", []):
+        if F.rollup(case["children"]) != case["out"]:
+            raise SystemExit(f"FAIL: fixture rollup '{case['name']}' differs")
+    for case in gold.get("states", []):
+        if plain(F.Fold(state=case["in"]).state) != case["out"]:
+            raise SystemExit(f"FAIL: fixture state '{case['name']}' normalises differently")
+    check(True, f"golden fixture: {len(gold.get('details', []))} detail merges, {len(gold.get('rollups', []))} roll-ups and {len(gold.get('states', []))} documents normalise the same")
+else:
+    print("  - golden fixture not here: framework/spec/fixtures/fixer-run.json not replayed")
 
 big = F.Fold()
 big.apply({"v": 1, "run": "big", "seq": 1, "at": T0 % 0, "kind": "plan", "id": "p", "title": "live"})
