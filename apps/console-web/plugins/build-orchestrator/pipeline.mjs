@@ -1842,7 +1842,7 @@ export function spoolExit(args, { env = process.env } = {}) {
   const a = exitArgsOf(args);
   const file = join(dir, `${`${a.id}--${a.step || 'run'}`.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 120)}-${Date.now()}-${process.pid}.json`);
   mkdirSync(dir, { recursive: true });
-  const tmp = `${file}.tmp`; writeFileSync(tmp, `${JSON.stringify({ args: exitArgv(a), at: nowIso() })}\n`); renameSync(tmp, file);
+  const tmp = `${file}.tmp`; writeFileSync(tmp, `${JSON.stringify({ args: exitArgv(a), at: nowIso() })}\n`); renameSync(tmp, file); // axf-data: not data (a transient exit spool file: the next tick reads it and deletes it)
   return file;
 }
 

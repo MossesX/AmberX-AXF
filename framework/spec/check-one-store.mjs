@@ -235,7 +235,7 @@ const recs = existsSync(db) ? JSON.parse(readFileSync(db, 'utf8')) : {};
 const tag = (d) => createHash('sha256').update(JSON.stringify(d)).digest('hex').slice(0, 16);
 const item = (key) => (key in recs ? { key, etag: tag(recs[key]), data: recs[key] } : null);
 let result;
-if (req.op === 'snapshot') result = { items: Object.keys(recs).filter((k) => k.startsWith(req.ns + '/' + req.prefix)).sort().map(item) };
+if (req.op === 'snapshot') result = { items: Object.keys(recs).filter((k) => (req.prefixes ?? [req.prefix]).some((p) => k.startsWith(req.ns + '/' + p))).sort().map(item) };
 else if (req.op === 'get') result = { items: (req.keys ?? []).map(item) };
 else {
   const results = [];
@@ -363,7 +363,7 @@ process.stdout.write(JSON.stringify({ ok: true, result }) + '\\n');
 
   // CLI, REST and MCP: one function (profiles.mjs storeAct) behind all three, so a switch made on one is what the others read
   const profilesCli = join(ROOT, 'framework/cli/profiles.mjs');
-  const orch = join(ROOT, 'apps/console-web/plugins/build-orchestrator');
+  const orch = join(ROOT, 'apps/console-web/plugins/build-orchestrator'); // axf-plugin:build-orchestrator
   if (!readFileSync(profilesCli, 'utf8').includes('storeAct') || !existsSync(join(orch, 'plugin.json'))) {
     console.log('  (the build store profile commands are not in this checkout: the switch checks run once they are)');
   } else {
