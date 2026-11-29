@@ -71,7 +71,8 @@
       "deploy/pipeline-step-exit.sh",
       "framework/cli/main-repull.mjs",
       "framework/spec/check-ci-skip-flow.mjs",
-      "framework/spec/check-one-store.mjs"
+      "framework/spec/check-one-store.mjs",
+      "framework/spec/check-keep-landed-e2e.mjs"
     ]
   },
   "commands": {
