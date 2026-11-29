@@ -120,7 +120,7 @@ Row counts below are live `keys` rows in axf-data (not deleted); sizes are the s
 | `state.json` | 80 kB | console server | `apps/console-web/server/main.py` | `console_state` (new; key/value rows per setting) | s4.4 |
 | `deploys/log.jsonl` | 100 kB | console deploy | console server | `console_deploys` (new) | s4.4 |
 | `alerts.json`, `alerts-seen.json`, `alerts-run.json` | 400 kB | systems-check / alerts | console server | `alerts`, `alerts_seen` (new) | s4.4 |
-| `host-check.json`, `nightly.json`, `update-status.json`, `project-wizard.json` | < 4 kB each | console server | console server | `console_state` | s4.4 |
+| `host-check.json`, `nightly.json`, `update-status.json` | < 4 kB each | console server | console server | `console_state` | s4.4 |
 | `build-live/`, `build-progress/`, `build-hooks/` (19 MB) | | builds-live / build hooks | builds-live.mjs, hooks | `build_live_outbox`, `build_progress`, `build_hook_runs` (new) | s3 |
 | `main-gate/`, `console-control/`, `previews/`, `wall`, `github-app/`, `app-apks/` | < 100 kB each | console | console server | `console_state` (or one table each if they have rows) | s4.4 |
 | `data-store/` (local file backend, mode.json) | 5 MB | data-store@1 | `framework/core/data-store.mjs` | goes away at cut-over (`to: null` already) | s3 |
@@ -147,7 +147,6 @@ One table family per plugin, named `<folder>_<thing>` (dashes → underscores). 
 | activity | `reports/*` 72, `hooks/*`, `seen/dismissed/continued.json` | `activity_reports`, `activity_seen` |
 | systems-check | `health-state.json` 111 kB, `whatsnew/*` 200, `routine.json`, `whatsnew-seen.json`, `settings.json` | `health_checks`, `whatsnew_items`, `whatsnew_seen`; settings → `plugin_settings` |
 | glossary-index | `catalog.json` 2.2 MB, `changes.json`, `clip`, `demonstration` | `glossary_terms`, `glossary_changes` |
-| whats-shipped | `feed.json` 234 kB, `pr-files.json` 186 kB | `shipped_feed`, `shipped_pr_files` |
 | maintenance | `plans/*`, `snapshot.json`, `profile-cleanup`, `held.json`, `state.json` | `maintenance_plans`, `maintenance_held`; state → `plugin_settings` |
 | claude-accounts | `workers.json`, `worker-state.json`, `orgs.json`, `seen.json` | `worker_accounts` (new; the worker accounts Brett named), `worker_orgs` |
 | claude-handoff | `last-assembly.json`, `preview/*`, `session.json/.md`, `machines`, `state.json` | `handoff_runs`, `handoff_machines`; hub `_shared/_data/handoff/` (61 files) joins `handoff_runs` |

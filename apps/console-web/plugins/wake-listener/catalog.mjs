@@ -1,8 +1,7 @@
 /**
  * The voice command catalog (wake-listener@1 catalog; build console-app-wake-word-voice-listener s2, Nov 13 2026).
  *
- * Brett: "every custom command the console could need in wizard format with an entry, pipelines, create a new project
- * named Gizmo Johnson". One entry per thing the console can do, built from the API registry so a new plugin's commands
+ * Brett: "every custom command the console could need in wizard format with an entry, pipelines". One entry per thing the console can do, built from the API registry so a new plugin's commands
  * appear by themselves: every plugin command (plugin-commands@1 registry: routes, actions, reads), every control@1 target
  * (tokens, planner items, builds, notes / tasks, veto passes), the console's own navigation and settings intents, the
  * approvals review and the listener itself. Console actions registered in the open page are added by the page
@@ -65,13 +64,6 @@ const humanize = (s) => String(s ?? '').replace(/[-_.]+/g, ' ').replace(/([a-z])
  * template (strings may hold {field}, {slug:field}, {title:field}); `confirm`: say it back before running.
  */
 export const PHRASEBOOK = {
-  'project-wizard/run': {
-    title: 'Create a new project', group: 'projects', confirm: true,
-    say: ['create a new project named {name}', 'create a new project called {name}', 'create a project named {name}', 'new project named {name}', 'new project called {name}', 'create a new project', 'create a project', 'new project', 'make a new project {name}'],
-    fields: [{ name: 'name', ask: 'What is the project called?' }, { name: 'kind', ask: 'What kind: app, library, plugin or site?', enum: ['app', 'library', 'plugin', 'site'], optional: true }],
-    body: { plan: { source: { kind: 'new' }, display: '{title:name}', name: '{slug:name}', description: '', kind: '{kind|app}', visibility: 'private', port: 'no', sync: true } },
-    summary: 'create the project {title:name}',
-  },
   'build-orchestrator/pipeline-request': {
     title: 'File a build', group: 'pipelines', confirm: true,
     say: ['file a build {title}', 'file a build for {title}', 'file a build', 'ask for a build {title}', 'ask for a build', 'new build {title}', 'request a build {title}', 'request a build'],
@@ -453,5 +445,5 @@ export function speakResult(entry, result) {
 /** A short spoken help line: the groups and a few examples. */
 export function helpLine(catalog) {
   const n = catalog.entries.length;
-  return `${n} commands. Say approve to review approvals, create a new project, file a build, prioritise a build, set the veto timer to two hours, add a note, open a screen, or stop listening. Say the wake phrase first.`;
+  return `${n} commands. Say approve to review approvals, file a build, prioritise a build, set the veto timer to two hours, add a note, open a screen, or stop listening. Say the wake phrase first.`;
 }
