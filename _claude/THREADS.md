@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `fix-red-ci-blocked-builds-they-land` added (24 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `re-sync-stuck-branches-lander-can-push` added (10 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `fix-console-deep-links-open-page-lands` added (5 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `orchestrator-on-hold-status-and-tab` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 23:30 UTC · `readme-rule-every-build` note (all) · orchestrator
 - 2026-11-29 23:31 UTC · `readme-rule-every-build` note (all) · orchestrator
 - 2026-11-29 23:31 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` → landed, note (all) · watchdog
+- 2026-11-29 23:31 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
