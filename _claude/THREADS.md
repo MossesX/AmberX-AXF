@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 12:02 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
 - 2026-11-29 12:02 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
 - 2026-11-29 12:02 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
 - 2026-11-29 12:02 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 14:51 UTC · `changes-grid` → archived, note (all) · pipeline-autofixer
 - 2026-11-29 14:52 UTC · `amberx-droid` → archived, note (all) · pipeline-autofixer
 - 2026-11-29 14:52 UTC · `autofix-fix-flaky-hub-appearance-test` → landed, merged, note (all) · lander
+- 2026-11-29 14:52 UTC · `activity-hold-continue` → archived, note (all) · pipeline-autofixer
 
 ## Token passes (log)
 
