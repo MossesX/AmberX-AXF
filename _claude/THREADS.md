@@ -847,28 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `banner-group` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `banner-group-fable` added (4 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `banner-working-icon` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `banner-working-icon-fable` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `settings-asset-fable` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `hubsync` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `appearance-asset-tokens-fable` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `codebase-changes-resume` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `vinny-offline-commands` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `vinny-app-tokens` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `handoff-session-button` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `changes-grid` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `amberx-droid` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `activity-hold-continue` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `banner-details-reveal` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `widget-arrange` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `widget-arrange-fable` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `axhub-oauth-config-soft` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `banner-one-line` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `banner-one-line-fable` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `amberx-router-clash` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `banner-apply-all-keys` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `banner-apply-all-fable` added (3 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `design-package-fable` added (9 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `readme-rule-every-build` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1225,28 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 19:33 UTC · `x.lib.charts` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:33 UTC · `x.console.repo` added (5 steps) (all) · auto-migrate
 - 2026-11-29 19:33 UTC · `x.lib.hub` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:01 UTC · `merge-queue` note (all) · watchdog
+- 2026-11-29 19:01 UTC · `lenny-land-all` → complete, note (all) · verify
+- 2026-11-29 19:01 UTC · `fix-store-json-off-main-ci-check-data` note (all) · watchdog
+- 2026-11-29 19:02 UTC · `fix-store-json-off-main-ci-check-data` → failed, note (all) · watchdog
+- 2026-11-29 19:02 UTC · `fix-store-json-off-main-ci-check-data` → split (all) · orchestrator
+- 2026-11-29 19:04 UTC · `fix-store-json-off-main-ci-check-data` → pulling-main (all) · orchestrator
+- 2026-11-29 19:04 UTC · `fix-store-json-off-main-ci-check-data` branch lander/fix-store-json-off-main-ci-check-data, PR 995, note (all) · orchestrator
+- 2026-11-29 19:05 UTC · `fix-store-json-off-main-ci-check-data` → assigning-models (all) · orchestrator
+- 2026-11-29 19:05 UTC · `fix-store-json-off-main-ci-check-data` → ready, note (all) · orchestrator
+- 2026-11-29 19:05 UTC · `fix-store-json-off-main-ci-check-data` note (all) · orchestrator
+- 2026-11-29 19:05 UTC · `fix-store-json-off-main-ci-check-data` → sending (all) · orchestrator
+- 2026-11-29 19:06 UTC · `fix-store-json-off-main-ci-check-data` note (all) · orchestrator
+- 2026-11-29 19:06 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · watchdog
+- 2026-11-29 19:06 UTC · `fix-store-json-off-main-ci-check-data` → building (all) · orchestrator
+- 2026-11-29 19:06 UTC · `autofixer-merges-own-fixes-no-lander` note (all) · lander
+- 2026-11-29 19:09 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · watchdog
+- 2026-11-29 19:10 UTC · `fix-autofixer-self-merge-ci-plugin` → merging-pr, note (all) · lander
+- 2026-11-29 19:10 UTC · `fix-autofixer-self-merge-ci-plugin` PR 997 (all) · lander
+- 2026-11-29 19:10 UTC · `fix-autofixer-self-merge-ci-plugin` → pr-pulling-main (all) · lander
+- 2026-11-29 19:10 UTC · `fix-autofixer-self-merge-ci-plugin` → running-ci (all) · lander
+- 2026-11-29 19:11 UTC · `fable-no-approval` note (all) · watchdog
+- 2026-11-29 19:37 UTC · `autofixer-merges-own-fixes-no-lander` → landed, PR 996, merged (all) · claude
 
 ## Token passes (log)
 
