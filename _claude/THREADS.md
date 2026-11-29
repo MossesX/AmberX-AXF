@@ -846,15 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 21:00 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 21:00 UTC · `ci-skip-gate` note (all) · watchdog
-- 2026-11-28 21:00 UTC · `pipeline-autofixer` note (all) · watchdog
-- 2026-11-28 21:00 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
-- 2026-11-28 21:01 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 21:01 UTC · `ci-skip-gate` note (all) · watchdog
-- 2026-11-28 21:01 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 21:02 UTC · `ci-skip-gate` note (all) · watchdog
-- 2026-11-28 21:02 UTC · `fix-step-exit-lock-jam` note (all) · watchdog
 - 2026-11-28 21:03 UTC · `pipeline-autofixer` note (all) · watchdog
 - 2026-11-28 21:03 UTC · `plugin-removal-check` → assigning-models (all) · orchestrator
 - 2026-11-28 21:03 UTC · `plugin-removal-check` → ready, note (all) · orchestrator
@@ -1246,6 +1237,15 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 02:25 UTC · `fix-red-main-ci` note (all) · foreign-write
 - 2026-11-29 02:25 UTC · `fix-tick-ingest-exit-spool` note (all) · foreign-write
 - 2026-11-29 02:25 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
+- 2026-11-29 03:02 UTC · `emergency-finish-7mb-status-file` s1 done, s2 done, s3 done, s4 done, s5 done, note (all) · foreign-write
+- 2026-11-29 03:02 UTC · `fix-ci-pr945-profile-manager` s1 done, s2 done, note (all) · foreign-write
+- 2026-11-29 03:02 UTC · `fix-tick-ingest-exit-spool` added (1 steps) (all) · foreign-write
+- 2026-11-29 03:02 UTC · `fix-red-main-ci` added (2 steps) (all) · foreign-write
+- 2026-11-29 03:02 UTC · `lander-fallback` added (8 steps) (all) · foreign-write
+- 2026-11-29 03:02 UTC · `pipeline-autofixer` added (16 steps) (all) · foreign-write
+- 2026-11-29 03:02 UTC · `ci-skip-gate` added (13 steps) (all) · foreign-write
+- 2026-11-29 03:02 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
+- 2026-11-29 03:02 UTC · `plugin-removal-part-1-safe-plugins-no` added (6 steps) (all) · foreign-write
 
 ## Token passes (log)
 
