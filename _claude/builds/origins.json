@@ -4178,6 +4178,18 @@
    "from": "",
    "addenda": []
   },
+  "fix-store-json-off-main-ci-check-data": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "fix-store-json-off-main-ci-check-data--s1",
+   "brief": "# Fix: store.json-off-main CI (check-data-migrate rollback + a plugin Python test): step s1\n\nBuild fix-store-json-off-main-ci-check-data (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-store-json-off-main-ci-check-data--s1 (already cut from main) · branch claude/fix-store-json-off-main-ci-check-data--s1.\n\n## Your step\ngit merge origin/land/fix-untrack-store-json; in a fresh clone reproduce and fix check-data-migrate.mjs 'roll back … byte for byte' and the failing plugins/*/test.py; run the Build engine sweep + all plugin test.py files until green; commit and push.\n\n## The build\nPR 993 (branch land/fix-untrack-store-json: untrack _claude/builds/store.json + .gitignore + builds-store same-process lock fix; builds were cut over to the axf-data tables Nov 29 10:34 AM ET) fails CI on: (1) framework/spec/check-data-migrate.mjs test 'roll back: the backup tar restores the source byte for byte' (check-data-migrate.mjs:134, sha mismatch); (2) Web Dev Console job 'Plugin Python self-tests (every plugins/*/test.py)' — failing test not identified yet. Main is green, so both come from this branch (most likely tests/tools that read or tar the tracked _claude/builds/store.json, or the .gitignore line). First `git merge origin/land/fix-untrack-store-json` into the step branch. Reproduce both in a fresh clone (like CI), fix them so they work with store.json untracked and builds on the tables, without weakening what they check. Run the full Build engine sweep and every apps/console-web/plugins/*/test.py as android.yml does; all must pass. Commit and push. Landing this lands PR 993's change.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "fix-the-orchestrator-s-splitter-claude-print-get": {
    "said": "You're the one who knows. Tell me what's wrong.",
    "at": "2026-11-10T16:47:11.863Z",
