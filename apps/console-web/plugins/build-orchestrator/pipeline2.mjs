@@ -596,6 +596,18 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
         free -= 1;
         break;
       } catch (e) {
+        // the step's own lock refused it (build-lock code 'live': a tmux session, a claude pid or a fresh lock of
+        // <build>--<step> is up): its session is running, so it is building, not a failed launch. Counting it as one
+        // burned the step's attempts while that session worked and left the build stuck after it ended (B-3425).
+        if (e.code === 'live') {
+          const holder = e.liveness?.lock?.account || fresh.account || a.name;
+          move(b.id, 'building', { step: s.id, why: `its session is already live: ${str(e.message, 200)}`, extra: { account: holder } });
+          if (readBuild(b.id).status !== 'building') move(b.id, 'building', { why: `${s.id} is in a slot` });
+          out.waits.push({ id: b.id, step: s.id, why: 'its session is already live' });
+          logLine({ event: 'launch-live', build: b.id, step: s.id, account: holder, error: str(e.message) });
+          free -= 1;
+          break;
+        }
         tried.push(a.name); refusedNow.add(a.name);
         move(b.id, P2.FAILED, { step: s.id, why: `launch on ${a.name}: ${str(e.message)}` });
         out.failed.push({ id: b.id, step: s.id, account: a.name, error: str(e.message) });
