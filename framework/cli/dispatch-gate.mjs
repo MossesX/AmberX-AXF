@@ -22,7 +22,8 @@
  * The file holds only a hash of each token. There is no switch to turn this off.
  *
  * Only Queued builds take slots (Brett, Nov 12 2026): a build launch passes only while its build is Queued (the
- * dispatcher's launch) or already Running from that dispatch (the look waiter's relaunch). A Pending (or built, failed,
+ * dispatcher's launch), already Running from that dispatch (the look waiter's relaunch) or Fixing (the dispatcher's
+ * retry ladder relaunching it, done-means-merged@1). A Pending (or built, failed,
  * archived…) build is refused even with a valid token, and `still` (exit 3) stops a run that waited (agent-slots queue,
  * hard limit) after its build went back to Pending. agent-slots.mjs drops such a build's waiting slot entry the same way.
  *
@@ -44,7 +45,13 @@ export const SCHEMA = 'dispatch-tokens@1';
 export const DISPATCH_TTL_MS = 24 * 3600e3;
 /** The statuses a build may hold a slot in: Queued (the dispatcher takes it) and Running (that dispatch, started). */
 /** builds@1: Queued / Running. pipeline-2@1 (framework/spec/PIPELINE-2.md): a step goes out while its build is sending / building (or failed there, retrying forward). */
-export const SLOT_STATUSES = Object.freeze(['queued', 'running', 'sending', 'building']);
+/**
+ * done-means-merged@1 (Nov 17 2026): Fixing is the dispatcher's own retry ladder relaunching a failed build (retryFixing
+ * issues the token like any dispatch), so it takes a slot too. Without it the gate refused every ladder relaunch and
+ * no fixing build was ever retried (33,000+ refused relaunches in the dispatcher log by Nov 29). A launch still needs
+ * the orchestrator's token for that build: a session started by hand on a fixing build is refused as before.
+ */
+export const SLOT_STATUSES = Object.freeze(['queued', 'running', 'sending', 'building', 'fixing']);
 export const mayHoldSlot = (b) => !b || SLOT_STATUSES.includes(b.status) || (b.flow === 'pipeline-2' && b.status === 'failed' && ['sending', 'building'].includes(b.failedFrom));
 /**
  * The token a launch spends: the build's, or for a Pipeline 2.0 step its own (`<build>--<step>`, from AXF_BUILD_STEP or
