@@ -42,6 +42,7 @@
       { "route": "PUT /settings", "id": "settings-set", "title": "Change the API Browser settings", "description": "Changes the API Browser's settings: the view it opens in, the look of its view switcher (one of the three UI Review options) and whether Try it may run write calls.", "input": { "type": "object", "properties": { "defaultView": { "enum": ["grid", "tree", "cards", "coverage"] }, "look": { "enum": ["api-browser-tabs", "api-browser-rail", "api-browser-chips"] }, "tryWrites": { "type": "boolean" } }, "additionalProperties": false } }
     ]
   },
+  "tokens": { "$axf": "token-registry@1", "uses": ["--fx-accent", "--fx-border", "--fx-border-w", "--fx-danger", "--fx-dens-gap-lg", "--fx-dens-gap-md", "--fx-dens-gap-sm", "--fx-dens-gap-xs", "--fx-font-mono", "--fx-font-size", "--fx-muted", "--fx-opacity-tint", "--fx-radius-md", "--fx-radius-sm", "--fx-space", "--fx-success", "--fx-surface", "--fx-surface2", "--fx-type-scale-sm", "--fx-warning"], "defines": [] },
   "builtWith": { "model": "opus", "builtAt": "2026-11-07" },
   "help": "help.json",
   "opens": "main"

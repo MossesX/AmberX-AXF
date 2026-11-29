@@ -44,7 +44,7 @@ export const plugin: AxfWebLibrary = {
     rt.actions.register('api-browser.find', ([words = '']) => { askQuery(decodeURIComponent(words)); rt.navigate('api-browser'); }, { label: 'Find an API path in the API Browser', params: true, effect: 'navigate' });
   },
   views: { 'api-browser': { title: 'API Browser', icon: 'code', keywords: ['api', 'control', 'mcp', 'rest', 'cli', 'coverage', 'endpoints'], render: () => <ApiBrowser /> } },
-  nav: { label: 'Console', items: [{ id: 'api-browser', label: 'API Browser', icon: 'code', view: 'api-browser' }] },
+  nav: { label: 'System', items: [{ id: 'api-browser', label: 'API Browser', icon: 'code', view: 'api-browser' }] },
   settingsTabs: [{ id: FOLDER, label: 'API Browser', icon: 'code', order: 93, parent: 'plugins', description: 'Every API path of the console: which view it opens on, the look of its view switcher, and whether Try it may run changes.' }],
   settingsPanels: [
     { id: 'api-browser.settings', tab: FOLDER, title: 'API Browser', icon: 'code', order: 10, render: () => <SettingsPanel /> },
