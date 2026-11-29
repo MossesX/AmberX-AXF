@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10560,
- "updatedAt": "2026-11-29T01:43:04.209Z",
+ "rev": 10561,
+ "updatedAt": "2026-11-29T01:43:58.515Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -421467,14 +421467,15 @@
    "title": "EMERGENCY CHECK: Can these plugins go? (report only, no deletes)",
    "category": "",
    "detail": "Fable audits every plugin on the removal lists and reports which are safe to remove and which are still used. Changes nothing.\n\nBrett: run this check first, before any removal build. REPORT ONLY. Do not delete or change any plugin.\n\nFor each plugin below, find every import, call, route, MCP tool, nav link, setting, data file and Postgres table that other code depends on: framework/, apps/console-web/, deploy/, services/, the AmberX app, CI checks. Mark it:\n- SAFE: nothing kept depends on it\n- MOVE FIRST: a kept screen uses a piece of it (name the piece and where it should live)\n- KEEP: still needed (say why)\n\nPlugins:\nfeature-matrix, session-checkin, codebase-changes, agent-slots, ai-assistant, feature-assist, claude-handoff, build-breaker, builds-page, main-build-status, merge-queue-view, shipped-features, whats-shipped, notes-browser, notes-tasks, todo-manager, theme-editor, theme-manager, skin-editor, skin-gallery, plugin-manager, plugin-update, plugins-menu, changes-grid, demonstration-designer, fable-rebuilds, molly-guide, glossary-index, ref-links, md-studio, voice-notes, axhub-handoff, activity, basic-filter, status-styles, snapshot-manager, project-wizard, context-menu-designer.\n\nOutput: write _claude/builds/reports/plugin-removal-check.md with one table (plugin, verdict, what depends on it, what to move). Open a PR with only that report. No code changes.",
-   "status": "building",
+   "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "claude/plugin-removal-check--s11",
-   "pr": "954",
+   "pr": "959",
+   "mergedAt": "2026-11-29T01:43:38Z",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-29T01:30:30.843Z",
+   "updatedAt": "2026-11-29T01:43:47.233Z",
    "builtAt": "",
    "notes": [
     {
@@ -421984,6 +421985,17 @@
    "emergency": {
     "at": "2026-11-28T20:43:52.824Z",
     "by": "Brett"
+   },
+   "landed": {
+    "pr": 959,
+    "sha": "4605518d75787d8ed5d29d52c6f7a87db2c2737a",
+    "mergedAt": "2026-11-29T01:43:38Z",
+    "ci": "failure",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
    },
    "steps": [
     {
@@ -423250,7 +423262,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 267,
+   "rev": 268,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -423261,8 +423273,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T21:39:29.643Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-29T01:43:49.832Z",
+   "statusBy": "claude",
    "attempt": 2,
    "statusLog": [
     {
@@ -423334,6 +423346,12 @@
      "by": "orchestrator",
      "attempt": 2,
      "why": "s1 is in a slot"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T01:43:49.832Z",
+     "by": "claude",
+     "attempt": 2
     }
    ]
   },
