@@ -841,25 +841,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `orchestrator-on-hold-status-and-tab` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `axhub-veto-countdown-setting-read-only` added (12 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `every-plugin-screen-gets-a-settings-gear` added (21 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `settings-interface-gear-every-plugin` added (28 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `hotfix-orchestrator-grid-columns-don-t` added (11 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `amberx-open-url-must-open-page-even-when` added (15 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `reset-all-button-every-asset-override` added (11 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `alert-every-time-build-falls-back-to` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `pending-banner-list-every-pending-build` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `auto-lander-grid-one-row-per-build` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `toolbars-moved-to-side-become-vertical` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `every-settings-interface-gets` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `assets-menu-hide-any-asset-hidden-list` added (4 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `hide-any-ui-asset-global-context-menu` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `to-do-manager-fully-voice-mcp-controlled` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `fable-rebuild-to-do-manager-unlimited` added (23 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `fable-rebuild-plan-studio-cleared-out` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `plan-studio-collapse-all-expand-all` added (2 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `rebuild-ui-manager-floating-window-to` added (0 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `own-look-per-grid-and-tab-group` added (16 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `toolbar-widgets-in-any-banner-style` added (19 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `attach-widgets-to-any-toolbar-banner` added (19 steps) (all) · auto-migrate
@@ -1241,6 +1222,25 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 23:31 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → landed, note (all) · watchdog
 - 2026-11-29 23:31 UTC · `workers-api-routing` → landed, note (all) · watchdog
 - 2026-11-29 23:32 UTC · `brief-only-headless` → landed, note (all) · watchdog
+- 2026-11-29 23:32 UTC · `tabs-api-control` → fixing, note (all) · watchdog
+- 2026-11-29 23:33 UTC · `readme-rule-every-build` → landing, note (all) · pipeline
+- 2026-11-29 23:33 UTC · `readme-rule-every-build` note (all) · pipeline
+- 2026-11-29 23:34 UTC · `terminal-header-responsive` note (all) · orchestrator
+- 2026-11-29 23:34 UTC · `terminal-header-responsive` note (all) · orchestrator
+- 2026-11-29 23:34 UTC · `account-failover-notify` note (all) · pipeline
+- 2026-11-29 23:34 UTC · `land-plugin-removal-part-1-now-steps-2-6` → failed, note (all) · lander
+- 2026-11-29 23:34 UTC · `account-failover-notify` note (all) · orchestrator
+- 2026-11-29 23:36 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` note (all) · verify
+- 2026-11-29 23:36 UTC · `workers-api-routing` → complete, note (all) · verify
+- 2026-11-29 23:36 UTC · `terminal-header-responsive` → landing, note (all) · pipeline
+- 2026-11-29 23:36 UTC · `brief-only-headless` → complete, note (all) · verify
+- 2026-11-29 23:36 UTC · `terminal-header-responsive` note (all) · pipeline
+- 2026-11-29 23:36 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → complete, note (all) · verify
+- 2026-11-29 23:36 UTC · `ui-api-parity-rule` note (all) · pipeline
+- 2026-11-29 23:36 UTC · `ui-api-parity-rule` note (all) · orchestrator
+- 2026-11-29 23:41 UTC · `plan-studio-receives-a-valid-shipped-feature-man` → fixing, note (all) · watchdog
+- 2026-11-29 23:44 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · lander
+- 2026-11-29 23:49 UTC · `land-plugin-removal-part-1-now-steps-2-6` → landed, merged (all) · claude
 
 ## Token passes (log)
 
