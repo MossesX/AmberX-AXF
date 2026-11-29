@@ -466,13 +466,15 @@ jobs:
             python apps/console-web/plugins/build-orchestrator/server/test_watchdogs.py  # build-watchdogs@1 routes: status, one flat settings map (bad keys and values 400), Run asks the host, the systems check item  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/gate/test_auto_lander.py   # server auto-lander: gate REST routes, MCP parity with the CLI, systems-check item  # axf-plugin:gate
           } 2>&1 | tee /tmp/web-tests.log
-      - name: Report web/Python test failures to the "CI build errors" issue
+      - name: Report web/Python test failures (on the build branch PR, else the "CI build errors" issue)
         if: failure()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           { echo "### Web/Python tests failed on \`${{ github.ref_name }}\` — ${{ github.sha }}"; echo; echo '```'; tail -n 80 /tmp/web-tests.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||'; echo '```'; } > /tmp/web-report.md
-          N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number')
-          if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/web-report.md; else gh issue comment "$N" --body-file /tmp/web-report.md; fi
+          # a build branch (the lander's dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/web-report.md || true
+          else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/web-report.md; else gh issue comment "$N" --body-file /tmp/web-report.md; fi; fi
       - name: Plugin Python self-tests (every plugins/*/test.py; found by glob so removing a plugin never breaks CI)
         env:
           AXF_BUILD_PROFILE: all   # self-tests read the base profile's data whatever profile Brett has saved
@@ -612,13 +614,15 @@ jobs:
           done
       - name: App catalog bundle (every app's APK + apps.json, read by the Dev Console into the hub's app catalog)
         run: node framework/cli/app-bundle.mjs collect dist/app-apks --build "${{ github.run_number }}" --commit "${{ github.sha }}" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-      - name: Report compiler errors to the "CI build errors" issue (readable without artifact downloads)
+      - name: Report compiler errors (on the build branch PR, else the "CI build errors" issue; readable without artifact downloads)
         if: failure()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           { echo "### ${{ github.sha }} — $(date -u +%FT%TZ)"; echo; echo '```'; grep -hE "^e: |error:|What went wrong|> Task .* FAILED|Could not resolve|Unresolved|Execution failed" /tmp/build-framework.log /tmp/build-console.log /tmp/build-console-droid.log /tmp/test-libs.log /tmp/build-voicevault.log /tmp/build-phone-connect.log /tmp/build-axhub.log /tmp/build-apps.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||' | sort -u | head -300; echo '```'; } > /tmp/report.md
-          N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number')
-          if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/report.md; else gh issue comment "$N" --body-file /tmp/report.md; fi
+          # a build branch (the lander's dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/report.md || true
+          else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/report.md; else gh issue comment "$N" --body-file /tmp/report.md; fi; fi
       - name: Console APKs are signed with the stable key (a different key means "App not installed" on update)
         if: ${{ !cancelled() }}
         run: |
