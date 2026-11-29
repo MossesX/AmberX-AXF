@@ -127,6 +127,12 @@
         "kind": "button"
       },
       {
+        "target": "action:build-profiles.open",
+        "title": "Build profile…",
+        "text": "Opens Build profiles, where you pick the profile whose builds you work on.",
+        "kind": "menu-item"
+      },
+      {
         "target": "icon",
         "title": "Icon",
         "text": "Where you set “Icon”. Change it and the app uses the new value. Part of Build profiles.",

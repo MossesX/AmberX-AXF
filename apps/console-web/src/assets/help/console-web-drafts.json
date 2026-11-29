@@ -139,6 +139,12 @@
         "draft": true
       },
       {
+        "target": "features",
+        "title": "Features",
+        "text": "Opens the Catalog: every feature the framework has or plans, with its status.",
+        "kind": "button"
+      },
+      {
         "target": "libraries",
         "title": "Libraries",
         "text": "Shows “Libraries”.",
@@ -801,6 +807,12 @@
         "text": "Hides the \"New version of the console\" notice until the next load. Nothing reloads: part of the console may still fail to load until you press Reload.",
         "kind": "button",
         "draft": true
+      },
+      {
+        "target": "built",
+        "title": "Built count",
+        "text": "How many features in this group are built, out of all of them. Tap the row to fold or unfold the group.",
+        "kind": "button"
       },
       {
         "target": "mark-built",

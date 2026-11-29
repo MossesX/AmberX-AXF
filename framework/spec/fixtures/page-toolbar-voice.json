@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 178,
+  "count": 169,
   "phrases": [
     {
       "phrase": "press hire on the breakroom toolbar",
@@ -44,34 +44,6 @@
       "button": "budget",
       "address": "toolbar:agent-swarm/button:budget",
       "asset": "agent-swarm"
-    },
-    {
-      "phrase": "press reload on the build breaker toolbar",
-      "toolbar": "build-breaker",
-      "button": "reload",
-      "address": "toolbar:build-breaker/button:reload",
-      "asset": "build-breaker"
-    },
-    {
-      "phrase": "press expand all on the build breaker toolbar",
-      "toolbar": "build-breaker",
-      "button": "expand",
-      "address": "toolbar:build-breaker/button:expand",
-      "asset": "build-breaker"
-    },
-    {
-      "phrase": "press collapse all on the build breaker toolbar",
-      "toolbar": "build-breaker",
-      "button": "collapse",
-      "address": "toolbar:build-breaker/button:collapse",
-      "asset": "build-breaker"
-    },
-    {
-      "phrase": "press clear filters on the build breaker toolbar",
-      "toolbar": "build-breaker",
-      "button": "clear",
-      "address": "toolbar:build-breaker/button:clear",
-      "asset": "build-breaker"
     },
     {
       "phrase": "press queue selected on the builds toolbar",
@@ -198,20 +170,6 @@
       "button": "reload",
       "address": "toolbar:builds/button:reload",
       "asset": "builds"
-    },
-    {
-      "phrase": "press reload on the changes & features toolbar",
-      "toolbar": "changes-grid",
-      "button": "reload",
-      "address": "toolbar:changes-grid/button:reload",
-      "asset": "changes-grid"
-    },
-    {
-      "phrase": "press collapse all on the changes & features toolbar",
-      "toolbar": "changes-grid",
-      "button": "collapse",
-      "address": "toolbar:changes-grid/button:collapse",
-      "asset": "changes-grid"
     },
     {
       "phrase": "press sync chats on the chats toolbar",
@@ -478,27 +436,6 @@
       "button": "delete",
       "address": "toolbar:demonstration-designer/button:delete",
       "asset": "demonstration-designer"
-    },
-    {
-      "phrase": "press import open builds on the feature matrix toolbar",
-      "toolbar": "feature-matrix",
-      "button": "import",
-      "address": "toolbar:feature-matrix/button:import",
-      "asset": "feature-matrix"
-    },
-    {
-      "phrase": "press reload on the feature matrix toolbar",
-      "toolbar": "feature-matrix",
-      "button": "reload",
-      "address": "toolbar:feature-matrix/button:reload",
-      "asset": "feature-matrix"
-    },
-    {
-      "phrase": "press collapse all on the feature matrix toolbar",
-      "toolbar": "feature-matrix",
-      "button": "collapse",
-      "address": "toolbar:feature-matrix/button:collapse",
-      "asset": "feature-matrix"
     },
     {
       "phrase": "press expand all on the fixer watch plan tree toolbar",
