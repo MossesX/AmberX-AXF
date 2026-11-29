@@ -28,7 +28,6 @@
   "apps/console-web/plugins/container-access/hooks.mjs": 1,
   "apps/console-web/plugins/demonstration-designer/demos.mjs": 1,
   "apps/console-web/plugins/demonstration-designer/server/__init__.py": 1,
-  "apps/console-web/plugins/feature-matrix/matrix.mjs": 1,
   "apps/console-web/plugins/follow-amber/server/__init__.py": 1,
   "apps/console-web/plugins/gate/build-rules-runner.mjs": 1,
   "apps/console-web/plugins/gate/gate-store.mjs": 3,

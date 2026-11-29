@@ -154,12 +154,6 @@
         "kind": "toggle"
       },
       {
-        "target": "view:feature-matrix",
-        "title": "Feature matrix",
-        "text": "Each build's list of pieces with minutes, model and why. Tick = keep, untick = skip, then Apply.",
-        "kind": "screen"
-      },
-      {
         "target": "view:ui-review",
         "title": "UI Review",
         "text": "Every new screen, dialog, menu or banner a build makes waits here for your OK, with phone and desktop shots. Approve, ask for changes or reject.",
@@ -273,12 +267,6 @@
         "kind": "screen"
       },
       {
-        "target": "view:changes-grid",
-        "title": "Changes & features",
-        "text": "Every codebase change and the feature it belongs to, in one grid.",
-        "kind": "screen"
-      },
-      {
         "target": "view:claude-handoff",
         "title": "Claude handoff",
         "text": "Hands work to another Claude account with everything it needs.",
@@ -288,12 +276,6 @@
         "target": "view:context-menu-designer",
         "title": "Context menu designer",
         "text": "Design what the right-click / long-press menu shows.",
-        "kind": "screen"
-      },
-      {
-        "target": "view:fable-rebuilds",
-        "title": "Fable rebuilds",
-        "text": "Old rebuild items and their differences reports.",
         "kind": "screen"
       },
       {

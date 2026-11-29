@@ -29,7 +29,6 @@ S("view:account", "Account", "Your role and what it lets you do. Switch roles to
 S("view:builds", "Builds", "Every build of the active profile in one place. Builds view: one row per build with a live progress bar. Steps view: every step on its own row.", "Double-tap a build's name to rename it.", "This is the one builds store (builds@1). Everything else — Pending builds, the build queue, the Build manager — is just a view of it, so they can't drift apart. Changes are drafts until you tap Apply; Discard throws them away. Every save is versioned, so Restore default or the history can always get you back.", ["view:build-orchestrator", "view:pending", "view:build-manager"])
 S("view:build-orchestrator", "Build orchestrator", "Breaks every build into steps of 30 minutes or less, each pinned to Fable or Opus. When the model switches between phases it waits for your OK.", more="Tabs: Builds (like Pending builds, with more options), Approvals (phases waiting for your OK at a model switch) and Rules (the token rules: one session, no sub-agents, briefs carry only the current phase).", related=["view:builds"])
 S("view:build-manager", "Build manager", "Everything building right now and everything left: model, status, time left, steps. Start a build from here and watch it live.", related=["view:builds"])
-S("view:feature-matrix", "Feature matrix", "Each build's list of pieces with minutes, model and why. Tick = keep, untick = skip, then Apply.")
 S("view:ui-review", "UI Review", "Every new screen, dialog, menu or banner a build makes waits here for your OK, with phone and desktop shots. Approve, ask for changes or reject.", "Open one and swipe between the phone and desktop shots.", "A PR whose UI is waiting, has changes asked or is rejected is held: it won't merge until you approve it here. Screenshots that aren't for approval go to Screenshots instead.", ["view:ui-screenshots", "view:design-packs"])
 S("view:ui-screenshots", "Screenshots", "Pictures Claude took while checking things — not for approval. Every shot sits in a named, timestamped group.", "Open a group, then Send to review if one should be approved after all.", related=["view:ui-review"])
 S("view:design-packs", "Design packs", "Whole matched looks waiting for review.")
@@ -47,10 +46,8 @@ S("view:voice-notes", "Voice notes", "Record a note out loud; it's transcribed a
 S("view:output-recorder", "Audio out", "Records what the phone plays (never the mic), in parts, grouped by session.")
 S("view:audio-extract", "Audio Extract", "Pulls the audio out of a video.")
 S("view:brand-library", "Brand library", "Logos, animated marks and icon packs for your apps.")
-S("view:changes-grid", "Changes & features", "Every codebase change and the feature it belongs to, in one grid.")
 S("view:claude-handoff", "Claude handoff", "Hands work to another Claude account with everything it needs.")
 S("view:context-menu-designer", "Context menu designer", "Design what the right-click / long-press menu shows.")
-S("view:fable-rebuilds", "Fable rebuilds", "Old rebuild items and their differences reports.")
 S("view:mcp", "MCP servers", "The MCP servers the console talks to.")
 S("view:approvals-log", "Approvals", "Every approval and veto call: who asked, what, when, and what happened.")
 for v, t in {"apps": "Apps", "audit": "Audit", "devices": "Devices", "jobs": "Jobs", "services": "Services"}.items():
