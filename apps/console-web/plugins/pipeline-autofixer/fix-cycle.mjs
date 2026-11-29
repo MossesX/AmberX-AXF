@@ -116,12 +116,19 @@ function repoSlug() {
   return m[1];
 }
 
+const GH_TRIES = 3; const GH_RETRY_MS = Number(process.env.AXF_AUTOFIX_GH_RETRY_MS) || 2000;
 async function gh(method, path, body) {
-  const res = await fetch(`${API}${path}`, {
+  const send = () => fetch(`${API}${path}`, {
     method,
     headers: { authorization: `Bearer ${token()}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'axf-autofix-cycle', ...(body ? { 'content-type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+  // a GET is safe to repeat: a network error (no response at all, "fetch failed") is tried twice more before it counts;
+  // a write is never repeated blind (it may have reached GitHub)
+  let res;
+  for (let n = 1; ; n += 1) {
+    try { res = await send(); break; } catch (e) { if (method !== 'GET' || n >= GH_TRIES) throw e; await sleep(GH_RETRY_MS * n); }
+  }
   const text = await res.text(); let json = null; try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
   if (!res.ok) { const e = new Error(`GitHub ${method} ${path.split('?')[0]}: ${res.status} ${clip(json?.message || text, 200)}`); e.status = res.status; e.body = json; throw e; }
   return json;
