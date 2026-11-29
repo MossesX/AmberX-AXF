@@ -846,7 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 03:02 UTC · `lander-fallback` added (8 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `pipeline-autofixer` added (16 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `ci-skip-gate` added (13 steps) (all) · foreign-write
 - 2026-11-29 03:02 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
@@ -1246,6 +1245,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 09:27 UTC · `emergency-finish-ripping-out-7-mb-status` → split (all) · orchestrator
 - 2026-11-29 09:31 UTC · `urgent-main-ci-green` note (all) · watchdog
 - 2026-11-29 09:31 UTC · `ui-review-predicted` → landed, note (all) · watchdog
+- 2026-11-29 09:32 UTC · `agent-pick` → landed, note (all) · watchdog
 
 ## Token passes (log)
 

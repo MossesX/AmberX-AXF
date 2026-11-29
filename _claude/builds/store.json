@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10582,
- "updatedAt": "2026-11-29T09:31:59.838Z",
+ "rev": 10583,
+ "updatedAt": "2026-11-29T09:32:21.614Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -63797,7 +63797,7 @@
    "title": "Agent pick: every Claude session runs as the agent Brett assigns",
    "category": "Claude",
    "detail": "Brett, Nov 3 2026 (voice). Every Claude session (voice/chat Amber, Claude Code, headless) runs AS an agent Brett assigns. Agent manager 'Assign to Claude' + context menu; Claude settings 'Claude agent' default + 'Ask me every session' (default on); agent picker dialog (avatars, status, job, cost, hours, pay, rating; expand for all stats + hooks); MCP claude_session_start pops the picker as a console approval (+ axHub fallback + push), default agent until answered; work/cost/commits booked on the agent (AXF_AGENT), persona/voice field; claude_agent_get. Rule in RULES.md + CLAUDE.md. Zero tokens. Agent: Snap Sully.",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -63806,7 +63806,7 @@
    "mergedAt": "2026-11-04T04:11:51Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:04:24.442Z",
-   "updatedAt": "2026-11-29T08:51:33.193Z",
+   "updatedAt": "2026-11-29T09:32:06.104Z",
    "builtAt": "2026-11-03T19:55:39.343Z",
    "notes": [
     {
@@ -63832,6 +63832,10 @@
     {
      "text": "Watchdog: PR #276 merged 2026-11-04 04:11 and the build never heard: the merge is recorded, CI on 363485d7de is next.",
      "at": "2026-11-29T08:51:33.193Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on 363485d7de: landed.",
+     "at": "2026-11-29T09:32:06.104Z"
     }
    ],
    "approvals": [],
@@ -63852,9 +63856,9 @@
     "pr": 276,
     "sha": "363485d7deb35db4b5b669a636b64bfef1cb5cca",
     "mergedAt": "2026-11-04T04:11:51Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-29T09:32:06.104Z",
+    "ciRun": "commit@363485d7deb35db4b5b669a636b64bfef1cb5cca",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -64073,7 +64077,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 64,
+   "rev": 65,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -429518,7 +429522,7 @@
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T09:09:56.820Z",
-   "updatedAt": "2026-11-29T09:27:47.864Z",
+   "updatedAt": "2026-11-29T09:31:58.605Z",
    "builtAt": "",
    "notes": [
     {
@@ -429571,6 +429575,10 @@
     "maxParallel": 0,
     "budgetUsd": 0,
     "spentUsd": 0
+   },
+   "emergency": {
+    "at": "2026-11-29T09:31:58.605Z",
+    "by": "claude (Brett allowed the emergency lane, Nov 28)"
    },
    "steps": [
     {
@@ -429729,7 +429737,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 7,
+   "rev": 8,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
