@@ -473,7 +473,7 @@ export async function main(argv = process.argv.slice(2), { env = process.env, wr
     switch (args._[0]) {
       case 'run': return await cmdRun(args, ctx);
       case 'task': return await cmdTask(args, ctx);
-      case 'activity': return await cmdActivity(args, ctx);
+      case 'activity': return await cmdActivity(args, ctx); // axf-not-plugin:activity (a CLI command)
       case 'missing': return await cmdMissing(args, ctx);
       case 'totals': { const { state } = await loadState(ctx.s); const t = A.totals(state.run, state.activities, state.task); return ctx.out(t, totalsLine(t, state.run)); }
       case 'status': {

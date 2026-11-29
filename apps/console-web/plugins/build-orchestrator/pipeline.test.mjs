@@ -634,14 +634,14 @@ echo 'Sure: {"steps":[{"text":"Design the contract","model":"Fable","estimate":"
 const a = process.argv.slice(2); const build = a.includes('--build') ? a[a.indexOf('--build') + 1] : '';
 appendFileSync(${JSON.stringify(asked)}, a.join(' ') + '\\n');
 const held = !(a[0] === 'blocks' && a[1] === 'building') ? false : !JSON.parse(readFileSync(${JSON.stringify(freeFile)}, 'utf8')).includes(build);
-console.log(JSON.stringify({ held, reason: held ? 'main is red at abc123 since the skip of PR #945' : '', state: 'red', what: 'building', build }));
+console.log(JSON.stringify({ held, reason: held ? 'main is red at abc123 since the skip of PR #945' : '', state: 'red', what: 'building', build })); // theme-ok (a PR number and the CI state, not a colour)
 process.exitCode = held ? 4 : 0;
 `);
     const holdNotes = (id) => find(id).notes.filter((x) => /held: main is red after a CI skip/.test(x.text));
     let r = json(pipe('tick', '--json'));
     assert.equal(r.launched.length, 0, 'nothing starts while main holds'); assert.equal(existsSync(join(tmp, 'launches.log')), false, 'the launcher was never called');
-    assert.equal(r.mainHold.held, true); assert.equal(r.mainHold.line, 'held: main is red after a CI skip'); assert.deepEqual(r.mainHold.builds.slice().sort(), ['alpha', 'beta']); assert.match(r.mainHold.reason, /PR #945/);
-    for (const id of ['alpha', 'beta']) { assert.equal(find(id).status, 'queued', `${id} keeps its place in the Queue`); assert.equal(holdNotes(id).length, 1, `${id}: one build note`); assert.match(holdNotes(id)[0].text, /PR #945.*starts by itself when main is green again/); }
+    assert.equal(r.mainHold.held, true); assert.equal(r.mainHold.line, 'held: main is red after a CI skip'); assert.deepEqual(r.mainHold.builds.slice().sort(), ['alpha', 'beta']); assert.match(r.mainHold.reason, /PR #945/); // theme-ok (a PR number and the CI state, not a colour)
+    for (const id of ['alpha', 'beta']) { assert.equal(find(id).status, 'queued', `${id} keeps its place in the Queue`); assert.equal(holdNotes(id).length, 1, `${id}: one build note`); assert.match(holdNotes(id)[0].text, /PR #945.*starts by itself when main is green again/); } // theme-ok (a PR number and the CI state, not a colour)
     assert.ok(r.plan.waits.filter((w) => w.mainHold).every((w) => /^held: main is red after a CI skip/.test(w.why)) && r.plan.waits.filter((w) => w.mainHold).length === 2);
     assert.equal(r.idle, null, 'a held Queue is not idle'); assert.equal(r.alertsSent.filter((a) => a.kind === 'idle').length, 0, 'no "nothing running while the Queue has work" alert'); assert.equal(r.selfCheck, null, 'no self-check for a Queue that is held on purpose');
     assert.match(readFileSync(asked, 'utf8'), /^blocks building --build alpha --json$/m, 'the check is asked per build, so the fix-forward build can pass');

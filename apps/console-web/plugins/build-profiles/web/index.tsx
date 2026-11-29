@@ -520,10 +520,10 @@ function ProfileActions({ p, state, view }: { p: Profile; state: State; view?: b
 
 /* ---------------- manager page ---------------- */
 
-type SortKey = 'activity' | 'name' | 'builds' | 'spent' | 'created';
+type SortKey = 'activity' | 'name' | 'builds' | 'spent' | 'created'; // axf-not-plugin:activity (a sort key)
 type ShowKey = 'all' | 'active' | 'archived' | 'removed';
 const SORTS: { value: SortKey; label: string }[] = [
-  { value: 'activity', label: 'Last activity' }, { value: 'name', label: 'Name' }, { value: 'builds', label: 'Most builds' },
+  { value: 'activity', label: 'Last activity' }, { value: 'name', label: 'Name' }, { value: 'builds', label: 'Most builds' }, // axf-not-plugin:activity (a sort key)
   { value: 'spent', label: 'Most spent' }, { value: 'created', label: 'Newest' },
 ];
 const SHOWS: { value: ShowKey; label: string }[] = [
@@ -586,10 +586,10 @@ function Manager() {
   const rt = useRuntime();
   const s = useProfiles();
   const [q, setQ] = useState('');
-  const [sort, setSortState] = useState<SortKey>(() => oneOf(rt.settings.get(SORT_KEY), SORTS, 'activity'));
+  const [sort, setSortState] = useState<SortKey>(() => oneOf(rt.settings.get(SORT_KEY), SORTS, 'activity')); // axf-not-plugin:activity (a sort key)
   const [show, setShowState] = useState<ShowKey>(() => oneOf(rt.settings.get(SHOW_FILTER_KEY), SHOWS, 'all'));
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const setSort = (v: string) => { const k = oneOf(v, SORTS, 'activity'); setSortState(k); rt.settings.set(SORT_KEY, k); };
+  const setSort = (v: string) => { const k = oneOf(v, SORTS, 'activity'); setSortState(k); rt.settings.set(SORT_KEY, k); }; // axf-not-plugin:activity (a sort key)
   const setShow = (v: string) => { const k = oneOf(v, SHOWS, 'all'); setShowState(k); rt.settings.set(SHOW_FILTER_KEY, k); };
   useEffect(() => { void loadProfiles(); }, []);
 
@@ -620,9 +620,13 @@ function Manager() {
   const hasStats = on.some((p) => p.stats);
   return (
     <div className="fx-stack axp-build-profiles-page">
-      <p className="fx-small fx-muted axp-build-profiles__p">
-        Each profile has its own plan, build queue, pending builds, tracking and orchestrator builds. The pick is saved for every device and session.
-      </p>
+      <header className="fx-pagehead">
+        <div>
+          <p className="fx-eyebrow">Builds</p>
+          <h1>Build profiles</h1>
+          <p className="fx-muted">Each profile has its own plan, build queue, pending builds, tracking and orchestrator builds; the pick is saved for every device and session.</p>
+        </div>
+      </header>
       <div className="axp-build-profiles__totals">
         <span><strong>{on.length}</strong> on the list</span>
         {on.some((p) => p.archived) && <span><strong>{on.filter((p) => p.archived).length}</strong> archived</span>}
