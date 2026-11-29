@@ -227,7 +227,11 @@ async function copyOne(store, it, have) {
 
 function backupSource(dataDir, p, at) {
   const dir = join(dataDir, 'migration', 'backups'); mkdirSync(dir, { recursive: true });
-  const file = join(dir, `${p.ns.replace('/', '__')}-${at.replace(/[^0-9]/g, '').slice(0, 14)}.tar.gz`);
+  // a backup is never overwritten: a second apply inside the same second gets its own file (-2, -3, …), so the
+  // tarball an earlier report points at still holds the source as it was before that run
+  const stem = join(dir, `${p.ns.replace('/', '__')}-${at.replace(/[^0-9]/g, '').slice(0, 14)}`);
+  let file = `${stem}.tar.gz`;
+  for (let n = 2; existsSync(file); n += 1) file = `${stem}-${n}.tar.gz`;
   const list = join(dir, `.${process.pid}.list`);
   writeFileSync(list, p.items.map((i) => i.file).join('\n'));
   // live data: a file can vanish between the scan and the backup (rotated reports); the copy uses the bytes read at the
