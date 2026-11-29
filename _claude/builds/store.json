@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10557,
- "updatedAt": "2026-11-29T01:03:17.562Z",
+ "rev": 10558,
+ "updatedAt": "2026-11-29T01:03:38.526Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -419525,7 +419525,7 @@
    "title": "Fix: step-finish jams the pipeline lock (false failures, reruns)",
    "category": "",
    "detail": "Build orchestrator fix. On the VPS every step exit runs flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit and holds the lock 2+ minutes while it makes many data-call.mjs calls to axf-data and docker-exec curl calls to the console. 6-10 exits queue behind each other; waits past 900 s exit 1, so steps that finished and pushed are recorded as failed and relaunched (pipeline-autofixer s10 redone 5x then gave up). The full dispatcher tick (flock -w 120) loses the race and has not completed since 12:52 PM ET Nov 28, so finished builds never move to landing. Fix: (1) step exit only records the result inside the lock (one small store write); everything slow (alerts, crew messages, console calls, PR/link updates, shipped manifests) runs after the lock is released or async. (2) A lock-wait timeout must never mark a done step failed: retry the record, and treat a pushed commit plus a clean session exit as done. (3) The main tick must get the lock fairly (no starvation by exits). (4) Test: 10 concurrent exits all record within 60 s. (5) Flag on the build any step the splitter sized at 30 min or less that runs past 45 min with an active log.",
-   "status": "building",
+   "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
@@ -419533,7 +419533,7 @@
    "pr": "956",
    "mergedAt": "2026-11-28T22:55:13Z",
    "createdAt": "2026-11-28T20:38:09.829Z",
-   "updatedAt": "2026-11-29T01:00:25Z",
+   "updatedAt": "2026-11-29T01:03:16.108Z",
    "builtAt": "",
    "notes": [
     {
@@ -420332,6 +420332,21 @@
     {
      "text": "Shipped manifest sm-fix-step-exit-lock-jam rev 1 sent to Shipped features (orchestrator): PR #956, 60 file(s), 3 test line(s), 9 open.",
      "at": "2026-11-29T01:00:25Z"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
     }
    ],
    "approvals": [
@@ -421220,7 +421235,7 @@
    },
    "kind": "build",
    "planRef": "fix-step-finish-jams-the-pipelin-sk2g",
-   "rev": 260,
+   "rev": 263,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -421231,8 +421246,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T20:58:19.662Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-29T01:03:18.711Z",
+   "statusBy": "claude",
    "attempt": 1,
    "statusLog": [
     {
@@ -421290,6 +421305,12 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "s1 is in a slot"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T01:03:18.711Z",
+     "by": "claude",
+     "attempt": 1
     }
    ]
   },
