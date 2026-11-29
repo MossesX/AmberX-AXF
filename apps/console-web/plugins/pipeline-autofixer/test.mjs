@@ -6,6 +6,7 @@
 //      pinned clock; axf-data and the console are never reached.
 //   3. a dry run of the watchdog decisions: the engine's own clock (`tick`) and, when the launcher is in the tree,
 //      deploy/pipeline-autofixer/watchdog.mjs `decide` (pure) and `tick --dry-run` (writes nothing).
+//   4. the fix cycle's land path (fix-cycle.test.mjs): the autofixer merges its own fixes, retries a failed merge, undoes.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -445,6 +446,12 @@ await t('fix-cycle judges CI like the lander: a required check the CI scope skip
   assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', 'cancelled')], req).state, 'red', 'a cancelled required check is not green');
   assert.equal(judgeChecks([run('Gradle', 'success')], req).state, 'pending', 'a required check that never reported');
   assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', null, 'in_progress')], req).state, 'pending');
+});
+
+await t('fix cycle: the land path self-test (self-merge on green, failed merge, undo, guard) passes', () => {
+  const r = spawnSync(process.execPath, [join(here, 'fix-cycle.test.mjs')], { encoding: 'utf8', timeout: 600000 });
+  assert.equal(r.status, 0, `fix-cycle.test.mjs exit ${r.status}:\n${String(r.stdout).slice(-1500)}\n${String(r.stderr).slice(-3000)}`);
+  console.log(String(r.stdout).trim());
 });
 
 for (const s of skipped) console.log(`skipped: ${s}`);
