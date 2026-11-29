@@ -10,7 +10,8 @@
  *                    severity (block | warn | info), owner (console now, axf-molly once the container owns the gate)
  *                    The `auto-lander` rule (kind custom, severity info) is the server's policy for what happens when a PR
  *                    cannot land: its settings are auto-lander-policy@1 (framework/core/auto-lander.mjs, AUTO-LANDER.md).
- *   gate-rule-set@1  the rule set document: rev, at, rules (unique ids), where it was migrated from
+ *   gate-rule-set@1  the rule set document: rev, at, rules (unique ids), where it was migrated from, and `ciSkip`: when
+ *                    a build may land without CI and what holds main afterwards (build ci-skip-gate, Nov 28 2026)
  *   lander-state@1   what the Auto-lander tab, `lander.status` and voice read: status, paused, mode, the PR landing now,
  *                    the last runs, and every waiting PR with the rule that holds it and the reason in plain words
  *
@@ -43,6 +44,13 @@ export const RUN_RESULTS = Object.freeze(['landed', 'landing', 'idle', 'skipped'
 export const RUN_REASONS = Object.freeze(['switched-off', 'paused', 'queue-empty', 'ci-waiting', 'conflict', 'ui-review', 'token-missing', 'locked', 'error']);
 /** What a lander-state@1 record was built from. */
 export const STATE_SOURCES = Object.freeze(['merge-queue@1', 'landing-line@1', 'axf-molly']);
+
+/** How a CI skip is decided: ask = case by case, Brett answers; auto = the gate decides by itself when the rule matches. */
+export const CI_SKIP_DECIDE = Object.freeze(['ask', 'auto']);
+/** The models a fix-forward session may run on after a skip turned main red. */
+export const CI_SKIP_MODELS = Object.freeze(['Fable', 'Opus']);
+/** The ci-skip rules the default set carries; more may be added under `ciSkip.rules` with the same shape. */
+export const CI_SKIP_RULE_IDS = Object.freeze(['docs-only', 'last-step-only-failure']);
 
 export const ID_PATTERN = '^[a-z0-9][a-z0-9-]{0,40}$';
 export const RULES_MAX = 60;
@@ -86,18 +94,65 @@ export function ruleErrors(r, path = 'rule') {
   return out;
 }
 
+/**
+ * The `ciSkip` section of a rule set (build ci-skip-gate, Brett Nov 28 2026: "a gate/rule that decides when a build may
+ * merge without CI"). Starting rules: `docs-only` (the change touches documents only) and `last-step-only-failure` (the
+ * build's only CI failure is on its last step). Each is decided case by case for now (`decide: 'ask'`).
+ *   holdMainUntilGreen  after a skip nothing new builds or lands until main passes CI again
+ *   fixForwardModel     main red after a skip is fixed forward by a session on this model
+ *   repullAfterPatch    once main is patched every open build and branch merges main before it continues or lands
+ */
+export const CI_SKIP_DEFAULTS = Object.freeze({
+  enabled: true,
+  rules: Object.freeze({ 'docs-only': Object.freeze({ decide: 'ask' }), 'last-step-only-failure': Object.freeze({ decide: 'ask' }) }),
+  holdMainUntilGreen: true, fixForwardModel: 'Fable', repullAfterPatch: true,
+});
+
+/**
+ * A `ciSkip` section, normalised: every default it lacks is filled in, a bad value falls back to the safe side (ask,
+ * hold main, Fable, re-pull), and nothing it already carries is lost: a valid stored value stays, and so do rule entries
+ * and keys this engine does not know yet.
+ */
+export function normCiSkip(v) {
+  const x = obj(v); const given = obj(x.rules); const rules = {};
+  for (const id of [...CI_SKIP_RULE_IDS, ...Object.keys(given).filter((k) => !CI_SKIP_RULE_IDS.includes(k) && ID_RE.test(k))]) {
+    const e = obj(given[id]);
+    rules[id] = { ...e, decide: oneOf(CI_SKIP_DECIDE, e.decide, 'ask') };
+  }
+  return {
+    ...x, enabled: bool(x.enabled, CI_SKIP_DEFAULTS.enabled), rules, holdMainUntilGreen: bool(x.holdMainUntilGreen, CI_SKIP_DEFAULTS.holdMainUntilGreen),
+    fixForwardModel: oneOf(CI_SKIP_MODELS, x.fixForwardModel, CI_SKIP_DEFAULTS.fixForwardModel), repullAfterPatch: bool(x.repullAfterPatch, CI_SKIP_DEFAULTS.repullAfterPatch),
+  };
+}
+
+/** Errors in a `ciSkip` section (empty = valid). */
+export function ciSkipErrors(v, path = 'ciSkip') {
+  const out = [];
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return [`${path} is an object`];
+  for (const k of ['enabled', 'holdMainUntilGreen', 'repullAfterPatch']) if (typeof v[k] !== 'boolean') out.push(`${path}.${k} is true or false`);
+  if (!CI_SKIP_MODELS.includes(v.fixForwardModel)) out.push(`${path}.fixForwardModel is one of ${CI_SKIP_MODELS.join(', ')}`);
+  if (v.rules === null || typeof v.rules !== 'object' || Array.isArray(v.rules)) { out.push(`${path}.rules is an object`); return out; }
+  for (const id of CI_SKIP_RULE_IDS) if (!(id in v.rules)) out.push(`${path}.rules.${id} is missing`);
+  for (const [id, e] of Object.entries(v.rules)) {
+    if (!ID_RE.test(id)) out.push(`${path}.rules.${id}: the id must match ${ID_PATTERN}`);
+    if (!CI_SKIP_DECIDE.includes(obj(e).decide)) out.push(`${path}.rules.${id}.decide is one of ${CI_SKIP_DECIDE.join(', ')}`);
+  }
+  return out;
+}
+
 /** An empty rule set. */
 export function emptyRuleSet(at = new Date().toISOString()) {
   return { $axf: SET_FRAME, rev: 0, at, rules: [] };
 }
 
-/** A rule set, normalised (rules in order, duplicates by id dropped, keeping the first). */
+/** A rule set, normalised (rules in order, duplicates by id dropped, keeping the first; a `ciSkip` section it carries stays, with its defaults filled in). */
 export function normRuleSet(doc, at = new Date().toISOString()) {
   const d = obj(doc);
   const seen = new Set(); const rules = [];
   for (const r of Array.isArray(d.rules) ? d.rules : []) { const n = normRule(r); if (!n.id || seen.has(n.id)) continue; seen.add(n.id); rules.push(n); }
   return {
     $axf: SET_FRAME, rev: int(d.rev), at: iso(d.at) || at, rules: rules.slice(0, RULES_MAX),
+    ...(d.ciSkip !== undefined ? { ciSkip: normCiSkip(d.ciSkip) } : {}),
     ...(d.updatedBy ? { updatedBy: str(d.updatedBy, 80) } : {}),
     ...(d.migratedFrom ? { migratedFrom: { frame: str(d.migratedFrom.frame, 60), at: iso(d.migratedFrom.at) || at, keys: Array.isArray(d.migratedFrom.keys) ? d.migratedFrom.keys.map((k) => str(k, 60)).filter(Boolean) : [] } } : {}),
   };
@@ -110,6 +165,7 @@ export function ruleSetErrors(doc) {
   if (d.$axf !== SET_FRAME) out.push(`$axf is ${SET_FRAME}`);
   if (!Number.isInteger(d.rev) || d.rev < 0) out.push('rev is a whole number');
   if (!iso(d.at)) out.push('at is an ISO date-time');
+  if (d.ciSkip !== undefined) out.push(...ciSkipErrors(d.ciSkip));
   if (!Array.isArray(d.rules)) { out.push('rules is a list'); return out; }
   if (d.rules.length > RULES_MAX) out.push(`rules holds at most ${RULES_MAX}`);
   const ids = new Set();
@@ -185,6 +241,7 @@ export const REGISTRY = Object.freeze({
   schema: SCHEMA, version: VERSION, rule: RULE_FRAME, set: SET_FRAME, state: STATE_FRAME, run: RUN_FRAME,
   kinds: KINDS, severities: SEVERITIES, owners: OWNERS, landerStatuses: LANDER_STATUSES, landerModes: LANDER_MODES,
   waitingStates: WAITING_STATES, runResults: RUN_RESULTS, runReasons: RUN_REASONS, stateSources: STATE_SOURCES,
+  ciSkipDecide: CI_SKIP_DECIDE, ciSkipModels: CI_SKIP_MODELS, ciSkipRules: CI_SKIP_RULE_IDS,
   idPattern: ID_PATTERN, rulesMax: RULES_MAX, runsMax: RUNS_MAX, waitingMax: WAITING_MAX, textMax: TEXT_MAX,
 });
 
@@ -218,6 +275,22 @@ function settingsSchema() {
       escalateTo: { enum: ['banner', 'note', 'none'], description: 'auto-lander: where maxAttempts reached is reported' },
     },
     additionalProperties: true,
+  };
+}
+
+/** The `ciSkip` section of a rule set: when a build may land without CI, and what holds main afterwards. */
+function ciSkipSchema() {
+  const entry = { type: 'object', required: ['decide'], properties: { decide: { enum: CI_SKIP_DECIDE, description: 'ask = decided case by case; auto = the gate decides by itself when the rule matches' } }, additionalProperties: true };
+  return {
+    type: 'object', required: ['enabled', 'rules', 'holdMainUntilGreen', 'fixForwardModel', 'repullAfterPatch'], additionalProperties: true,
+    description: 'when a build may land without CI (build ci-skip-gate, Nov 28 2026); a set saved before it existed gains the defaults on read',
+    properties: {
+      enabled: { type: 'boolean', description: 'false = no build ever lands without CI' },
+      rules: { type: 'object', required: [...CI_SKIP_RULE_IDS], properties: Object.fromEntries(CI_SKIP_RULE_IDS.map((id) => [id, entry])), additionalProperties: entry, description: 'docs-only: the change touches documents only; last-step-only-failure: the only CI failure is on the last step of the build' },
+      holdMainUntilGreen: { type: 'boolean', description: 'after a skip nothing new builds or lands until main passes CI again' },
+      fixForwardModel: { enum: CI_SKIP_MODELS, description: 'main red after a skip is fixed forward by a session on this model' },
+      repullAfterPatch: { type: 'boolean', description: 'once main is patched every open build and branch merges main before it continues or lands' },
+    },
   };
 }
 
@@ -256,6 +329,7 @@ export function jsonSchemas() {
       properties: {
         $axf: { const: SET_FRAME }, rev: { type: 'integer', minimum: 0 }, at: dateTime, updatedBy: { type: 'string', maxLength: 80 },
         rules: { type: 'array', maxItems: RULES_MAX, items: { ...rule, $schema: undefined, $id: undefined }, description: 'in the order the gate reads them; ids unique' },
+        ciSkip: ciSkipSchema(),
         migratedFrom: { type: 'object', properties: { frame: { type: 'string' }, at: dateTime, keys: { type: 'array', items: { type: 'string' } } }, description: "set once by the migration from the push banner's config.json keys" },
       },
     },
@@ -302,18 +376,26 @@ export const DEFAULT_RULES = Object.freeze([
 
 /** The default rule set document. */
 export function defaultRuleSet({ at = new Date().toISOString(), owner = 'console' } = {}) {
-  return normRuleSet({ $axf: SET_FRAME, rev: 1, at, rules: DEFAULT_RULES.map((r) => ({ ...r, owner, settings: JSON.parse(JSON.stringify(r.settings)) })) }, at);
+  return normRuleSet({ $axf: SET_FRAME, rev: 1, at, rules: DEFAULT_RULES.map((r) => ({ ...r, owner, settings: JSON.parse(JSON.stringify(r.settings)) })), ciSkip: JSON.parse(JSON.stringify(CI_SKIP_DEFAULTS)) }, at);
 }
 
 /**
- * A saved rule set with every default rule it lacks appended (by id), so a rule added later (auto-lander, Nov 16 2026) joins
- * a store written before it existed. Nothing in the saved set changes; the set is returned as is when nothing is missing.
+ * The migration for a saved rule set: every default rule it lacks is appended (by id), so a rule added later (auto-lander,
+ * Nov 16 2026) joins a store written before it existed, and a set saved before the `ciSkip` section existed (Nov 28 2026)
+ * gains it with its defaults; a section saved with only some of its keys gains the rest. Nothing in the saved set changes:
+ * its rules, their settings and every ciSkip value it already carries stay. `joinedDefaults` names the rule ids that were
+ * appended, `joinedSections` the sections that were added; neither is present when nothing was missing.
  */
 export function joinDefaults(set, { at = new Date().toISOString() } = {}) {
+  const hadCiSkip = obj(set).ciSkip !== undefined;
   const s = normRuleSet(set, at);
   const have = new Set(s.rules.map((r) => r.id));
   const missing = defaultRuleSet({ at }).rules.filter((r) => !have.has(r.id)).map((r) => ({ ...r, updatedAt: at, updatedBy: 'defaults' }));
-  return missing.length ? { ...s, rules: [...s.rules, ...missing].slice(0, RULES_MAX), joinedDefaults: missing.map((r) => r.id) } : s;
+  const { updatedBy, migratedFrom, ...head } = s;
+  // the section sits right after the rules, where normRuleSet puts it, so a joined set and a saved one read the same
+  const out = hadCiSkip ? s : { ...head, ciSkip: normCiSkip(undefined), ...(updatedBy ? { updatedBy } : {}), ...(migratedFrom ? { migratedFrom } : {}) };
+  if (!missing.length) return hadCiSkip ? out : { ...out, joinedSections: ['ciSkip'] };
+  return { ...out, rules: [...s.rules, ...missing].slice(0, RULES_MAX), joinedDefaults: missing.map((r) => r.id), ...(hadCiSkip ? {} : { joinedSections: ['ciSkip'] }) };
 }
 
 // ------------------------------------------------------------------ migration from today's lander settings
@@ -336,7 +418,8 @@ export const MIGRATED_KEYS = Object.freeze(['autoLand', 'landWaitUi', 'mergeQueu
 /**
  * Today's push banner config.json → a gate-rule-set@1: the default set with `enabled` and `settings` taken from the keys
  * the lander reads now. Nothing is dropped: the lander's On/Off and mode live on in lander-state@1 (landerSettingsFrom),
- * and the keys stay in config.json until the gate plugin's store is the one writer.
+ * and the keys stay in config.json until the gate plugin's store is the one writer. config.json never carried a CI skip
+ * setting, so the set's `ciSkip` section is the default one.
  */
 export function migrate(config = {}, { at = new Date().toISOString(), by = 'migration' } = {}) {
   const c = obj(config); const a = obj(c.autoLander);

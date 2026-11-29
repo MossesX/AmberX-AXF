@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * gate-rules@1 conformance: the default rule set, the migration from today's push banner lander settings, evaluate
+ * gate-rules@1 conformance: the default rule set (with its ciSkip section: when a build may land without CI), the
+ * migration from today's push banner lander settings, the migration of a saved set (joinDefaults), evaluate
  * verdicts (green, red CI, UI Review held, code clash, draft, held by hand, a warn rule), lander-state@1 from the merge
  * queue, validation, and the schema snapshots.
  *   node framework/spec/check-gate-rules.mjs           check
@@ -32,6 +33,12 @@ const CONFIG_HAND = { landWaitUi: false, queueMode: 'stack', queueDepth: 2, auto
 const CONFIG_AUTO = { autoLander: { enabled: true, mode: 'serial', maxAttempts: 5, backoffMin: 2, fix: false } };
 /** A rule set saved before the auto-lander rule existed (the first eight defaults, rev 4). */
 const SAVED_EIGHT = (() => { const s = G.defaultRuleSet({ at: AT }); return { ...s, rev: 4, rules: s.rules.filter((r) => r.id !== 'auto-lander') }; })();
+/** A rule set saved before the ciSkip section existed (Nov 28 2026): migrated from config.json, UI Review off, the batch queue tuned by hand, rev 7. */
+const SAVED_NO_SKIP = (() => { const { ciSkip, ...s } = G.migrate(CONFIG_HAND, { at: '2026-11-20T09:00:00Z' }); return { ...s, rev: 7, updatedBy: 'brett', rules: s.rules.map((r) => (r.id === 'ci-green' ? { ...r, settings: { ...r.settings, noRunMin: 25 }, updatedBy: 'brett' } : r)) }; })();
+/** A ciSkip section saved with only some of its keys: docs-only decided by the gate, a rule and a key added later, Opus for the fix; the rest is missing. */
+const SAVED_PART_SKIP = { ...G.defaultRuleSet({ at: AT }), rev: 9, ciSkip: { enabled: false, rules: { 'docs-only': { decide: 'auto', paths: ['**/*.md'] }, 'generated-only': { decide: 'auto' } }, fixForwardModel: 'Opus', note: 'tuned Nov 28' } };
+/** ciSkip sections that must not pass validation or must fall back to the safe side. */
+const CI_SKIP_BAD = { enabled: 'yes', rules: { 'docs-only': { decide: 'always' }, 'Bad Id': { decide: 'auto' } }, holdMainUntilGreen: 0, fixForwardModel: 'Sonnet', repullAfterPatch: null };
 
 const SNAPSHOTS = {
   green: { number: 701, title: 'Skins: hot-swap tokens', build: 'skins-hot-swap', branch: 'claude/skins-hot-swap', head: 'a701a701a701a701a701a701a701a701a701a701', ci: 'success', ui: '' },
@@ -76,7 +83,7 @@ const RUNS = [
   { $axf: 'auto-lander-run@1', startedAt: '2026-11-15T11:54:00Z', finishedAt: '2026-11-15T11:54:30Z', result: 'landing', mode: 'batch', reason: 'ci-waiting', reasonText: 'Waiting for CI on the PR being landed.', landing: { pr: 540, title: 'Skins: hot-swap tokens', build: 'skins-hot-swap', ci: 'running' }, merged: [], waiting: 2 },
 ];
 
-const IN = { CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
+const IN = { CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SAVED_NO_SKIP, SAVED_PART_SKIP, CI_SKIP_BAD, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
 
 // ------------------------------------------------------------------ outputs
 
@@ -85,7 +92,8 @@ function run() {
   return {
     defaultRuleSet: set,
     migrate: { today: G.migrate(CONFIG_TODAY, { at: AT }), after705: G.migrate(CONFIG_705, { at: AT }), byHand: G.migrate(CONFIG_HAND, { at: AT }), auto: G.migrate(CONFIG_AUTO, { at: AT }), empty: G.migrate({}, { at: AT }) },
-    joinDefaults: { savedEight: G.joinDefaults(SAVED_EIGHT, { at: AT }), complete: G.joinDefaults(set, { at: AT }) },
+    joinDefaults: { savedEight: G.joinDefaults(SAVED_EIGHT, { at: AT }), complete: G.joinDefaults(set, { at: AT }), noSkip: G.joinDefaults(SAVED_NO_SKIP, { at: AT }), partSkip: G.joinDefaults(SAVED_PART_SKIP, { at: AT }) },
+    ciSkip: { defaults: G.normCiSkip(undefined), bad: G.normCiSkip(CI_SKIP_BAD), badErrors: G.ciSkipErrors(CI_SKIP_BAD), notAnObject: G.ciSkipErrors([]), setErrors: G.ruleSetErrors({ ...set, ciSkip: { ...set.ciSkip, rules: { 'docs-only': { decide: 'auto' } } } }) },
     landerSettings: { today: G.landerSettingsFrom(CONFIG_TODAY), after705: G.landerSettingsFrom(CONFIG_705), byHand: G.landerSettingsFrom(CONFIG_HAND), empty: G.landerSettingsFrom({}) },
     evaluate: Object.fromEntries(Object.entries(SNAPSHOTS).map(([k, s]) => [k, G.evaluate(set, s, { at: AT })])),
     evaluateSerial: G.evaluate(G.migrate(CONFIG_705, { at: AT }), SNAPSHOTS.redCiSerial, { at: AT }),
@@ -125,6 +133,36 @@ t('the default set: nine rules in gate order, every one on and console; every ga
   assert.deepEqual(G.ruleSetErrors(actual.defaultRuleSet), []);
   assert.deepEqual(new Set(actual.defaultRuleSet.rules.map((r) => r.kind)), new Set(G.KINDS));
 });
+t('the default set carries ciSkip: on, docs-only and last-step-only-failure both ask, main held until green, Fable fixes forward, open builds re-pull', () => {
+  const c = actual.defaultRuleSet.ciSkip;
+  assert.deepEqual(c, { enabled: true, rules: { 'docs-only': { decide: 'ask' }, 'last-step-only-failure': { decide: 'ask' } }, holdMainUntilGreen: true, fixForwardModel: 'Fable', repullAfterPatch: true });
+  assert.deepEqual(c, JSON.parse(JSON.stringify(G.CI_SKIP_DEFAULTS))); assert.deepEqual(actual.ciSkip.defaults, c); assert.deepEqual(Object.keys(c.rules), [...G.CI_SKIP_RULE_IDS]);
+  assert.deepEqual(G.ciSkipErrors(c), []); assert.deepEqual(G.CI_SKIP_DECIDE, ['ask', 'auto']);
+  for (const m of Object.values(actual.migrate)) assert.deepEqual(m.ciSkip, c); // config.json never carried a CI skip setting
+  G.defaultRuleSet({ at: AT }).ciSkip.rules['docs-only'].decide = 'auto'; assert.equal(G.defaultRuleSet({ at: AT }).ciSkip.rules['docs-only'].decide, 'ask'); // a fresh copy every time
+});
+t('a set saved before ciSkip gains the defaults and loses nothing', () => {
+  const j = actual.joinDefaults.noSkip; const { joinedSections, ciSkip, ...rest } = j;
+  assert.deepEqual(joinedSections, ['ciSkip']); assert.equal(j.joinedDefaults, undefined); assert.deepEqual(ciSkip, actual.defaultRuleSet.ciSkip);
+  assert.deepEqual(rest, G.normRuleSet(SAVED_NO_SKIP, AT)); assert.deepEqual(rest.rules, SAVED_NO_SKIP.rules); // every rule, setting, rev and migratedFrom as saved
+  assert.equal(j.rev, 7); assert.equal(j.updatedBy, 'brett'); assert.equal(j.rules.find((r) => r.id === 'ci-green').settings.noRunMin, 25); assert.equal(j.rules.find((r) => r.id === 'ui-review').enabled, false);
+  assert.deepEqual(j.migratedFrom, SAVED_NO_SKIP.migratedFrom); assert.deepEqual(G.ruleSetErrors(j), []);
+  assert.deepEqual(Object.keys(j), Object.keys(G.normRuleSet({ ...SAVED_NO_SKIP, ciSkip: {} }, AT)).concat('joinedSections')); // the section sits where a saved one does
+  const again = G.joinDefaults(j, { at: AT }); assert.equal(again.joinedSections, undefined); assert.deepEqual(again, G.normRuleSet(j, AT)); // joining twice changes nothing
+  const both = G.joinDefaults({ ...SAVED_NO_SKIP, rules: SAVED_NO_SKIP.rules.filter((r) => r.id !== 'auto-lander') }, { at: AT }); assert.deepEqual(both.joinedDefaults, ['auto-lander']); assert.deepEqual(both.joinedSections, ['ciSkip']);
+  assert.deepEqual(actual.joinDefaults.savedEight.ciSkip, actual.defaultRuleSet.ciSkip); assert.equal(actual.joinDefaults.savedEight.joinedSections, undefined);
+});
+t('a ciSkip section saved in part keeps every value it has and gains the rest', () => {
+  const j = actual.joinDefaults.partSkip; const c = j.ciSkip;
+  assert.equal(c.enabled, false); assert.equal(c.fixForwardModel, 'Opus'); assert.equal(c.note, 'tuned Nov 28');
+  assert.deepEqual(c.rules, { 'docs-only': { decide: 'auto', paths: ['**/*.md'] }, 'last-step-only-failure': { decide: 'ask' }, 'generated-only': { decide: 'auto' } });
+  assert.equal(c.holdMainUntilGreen, true); assert.equal(c.repullAfterPatch, true); assert.equal(j.joinedSections, undefined); assert.equal(j.rev, 9); assert.deepEqual(G.ruleSetErrors(j), []);
+});
+t('a bad ciSkip section is named field by field and normalises to the safe side', () => {
+  assert.deepEqual(actual.ciSkip.bad, { enabled: true, rules: { 'docs-only': { decide: 'ask' }, 'last-step-only-failure': { decide: 'ask' } }, holdMainUntilGreen: true, fixForwardModel: 'Fable', repullAfterPatch: true });
+  assert.equal(actual.ciSkip.badErrors.length, 7); assert.ok(actual.ciSkip.badErrors.some((e) => /fixForwardModel is one of Fable, Opus/.test(e))); assert.ok(actual.ciSkip.badErrors.some((e) => /last-step-only-failure is missing/.test(e)));
+  assert.deepEqual(actual.ciSkip.notAnObject, ['ciSkip is an object']); assert.deepEqual(actual.ciSkip.setErrors, ['ciSkip.rules.last-step-only-failure is missing']);
+});
 t('migration from today: batch queue, autoLand off, UI hold on, every key named, nothing dropped', () => {
   const m = actual.migrate.today; const mq = m.rules.find((r) => r.id === 'merge-queue-only');
   assert.deepEqual(m.migratedFrom.keys, ['autoLand', 'landWaitUi', 'mergeQueue', 'queueMode', 'queueDepth', 'batchSize']);
@@ -155,6 +193,7 @@ t('the auto-lander rule: the lander switch is its switch, the new keys tune it, 
 t('a saved eight-rule set gains the auto-lander rule on read; a complete set is returned as is', () => {
   const j = actual.joinDefaults.savedEight; assert.deepEqual(ids(j), ids(actual.defaultRuleSet)); assert.equal(j.rev, 4); assert.deepEqual(j.joinedDefaults, ['auto-lander']); assert.equal(j.rules.at(-1).updatedBy, 'defaults'); assert.deepEqual(G.ruleSetErrors(j), []);
   assert.equal(actual.joinDefaults.complete.joinedDefaults, undefined); assert.deepEqual(ids(actual.joinDefaults.complete), ids(actual.defaultRuleSet));
+  assert.equal(actual.joinDefaults.complete.joinedSections, undefined); assert.deepEqual(actual.joinDefaults.complete, actual.defaultRuleSet);
 });
 t('an empty config migrates to the defaults with no keys named', () => { assert.deepEqual(actual.migrate.empty.migratedFrom.keys, []); assert.deepEqual(actual.migrate.empty.rules.map((r) => r.settings), actual.defaultRuleSet.rules.map((r) => r.settings)); });
 

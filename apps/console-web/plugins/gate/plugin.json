@@ -432,6 +432,33 @@
         "description": "Stage one edit to the approval rules. It lands in a draft and changes nothing on axHub: only Brett saves the draft, with his own click in his signed-in console (Builds → VPS Configuration → Approval rules). The first matching rule wins; a tool's own entry beats every rule."
       },
       {
+        "id": "ci-skip-skips",
+        "route": "GET /ci-skip/skips",
+        "title": "CI skip: records",
+        "readOnly": true,
+        "description": "Every CI skip record (ci-skip-record@1), newest first: build, PR, rule, verdict (skip = landed without CI, no = CI decides, ask = waiting for Brett), who decided, when, the heads and the reasons."
+      },
+      {
+        "id": "ci-skip-hold",
+        "route": "GET /ci-skip/hold",
+        "title": "CI skip: the hold on main",
+        "readOnly": true,
+        "description": "The hold on main (main-hold@1): clear, watching, red, fixing or patched, since when, the skipped PR, the fix-forward session and the re-pull owed."
+      },
+      {
+        "id": "ci-skip-rules",
+        "route": "GET /ci-skip/rules",
+        "title": "CI skip: rules",
+        "readOnly": true,
+        "description": "The ciSkip section of the gate rule set: the gate on or off, each rule (docs-only, last-step-only-failure) on or off and ask or auto, hold main until green, the fix-forward model, re-pull after a patch."
+      },
+      {
+        "id": "ci-skip-decide",
+        "route": "POST /ci-skip/decide",
+        "title": "CI skip: approve or deny a skip (Brett only)",
+        "description": "Approve or deny one skip waiting for a decision ({id, decision: approve | deny}). Brett's own signed-in click only: the console token, sessions and agents are refused."
+      },
+      {
         "id": "settings",
         "route": "GET /settings",
         "title": "Gate: plugin settings",

@@ -93,6 +93,12 @@
 # re-execs itself into axf-builds.slice (CPUQuota, MemoryMax: systemd-run --scope) and puts a docker shim first on PATH
 # (deploy/build-limit/docker: --cpus / --memory / --cgroup-parent on node:* and Playwright test containers).
 # AXF_BUILD_LIMIT=off skips the gates (tests only); AXF_BUILD_SLICE=off skips the slice.
+# Re-pull main (main-hold@1, build ci-skip-gate, Brett, Nov 28 2026: "once main is patched, every open build and branch
+# re-pulls (merges) main before it continues building or lands"): before a session is started or resumed on an existing
+# build branch, framework/cli/main-repull.mjs `apply <build> --worktree <folder>` merges origin/main into it when the
+# hold says the build owes that merge. A merge that stops on conflicts (exit 5) is left in the worktree and the brief
+# starts with "Resolve the merge of main first. …"; any other failure never stops the launch (the lander holds a build
+# that still owes the merge). AXF_MAIN_REPULL=off skips it.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ORIG_ARGS=("$@")
@@ -218,6 +224,22 @@ wait_for_worker() {   # sets worker= and worker_kind= ('' = none free); waits in
   done
 }
 release_worker() { [[ -n "$login_session" && -f "$WORKERS_JS" ]] && command -v node >/dev/null && node "$WORKERS_JS" release --session "$login_session" >/dev/null 2>&1; return 0; }
+REPULL_JS="$HERE/../framework/cli/main-repull.mjs"
+repull_first=""
+repull_main() {   # merge the patched main into this build's branch first; sets repull_first (the brief's new opening) on a conflict
+  repull_first=""
+  [[ "${AXF_MAIN_REPULL:-on}" != off && -f "$REPULL_JS" ]] && command -v node >/dev/null && command -v git >/dev/null || return 0
+  local bid="${AXF_BUILD_ID:-}" br="" out="" rst=0
+  br="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" || return 0
+  [[ -n "$br" && "$br" != main && "$br" != master ]] || return 0   # a build branch only, never main itself
+  [[ -z "$bid" ]] && { read -r _ bid < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true; }
+  [[ -n "$bid" ]] || return 0
+  out="$(timeout 900 node "$REPULL_JS" apply "$bid" --worktree "$(pwd)" ${AXF_BUILD_STEP:+--step "$AXF_BUILD_STEP"} 2>/dev/null)"; rst=$?
+  if (( rst == 5 )) && [[ -n "$out" ]]; then repull_first="$out"; printf '\033[33m# re-pull: the merge of main stopped on conflicts; the session resolves it first\033[0m\n'
+  elif (( rst != 0 )); then printf '\033[33m# re-pull: %s\033[0m\n' "${out:-main-repull exit $rst}"
+  elif [[ -n "$out" && "$out" != "no re-pull owed"* ]]; then printf '\033[2m# re-pull: %s\033[0m\n' "$out"; fi
+  return 0
+}
 build_note() {   # one line on the orchestrator build this run belongs to
   local bid=""
   read -r _ bid < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true
@@ -441,7 +463,9 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   wl="$(start_watch_live "$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")")"
   # worktree guard (tracking-paths@1): a build worktree never commits store/orchestrator/origins/journal/pending/queue files
   [[ -f "$HERE/../framework/cli/worktree-setup.mjs" ]] && command -v node >/dev/null && node "$HERE/../framework/cli/worktree-setup.mjs" guard --dir "$(pwd)" 2>&1 | sed 's/^/# /' || true
+  repull_main   # main was patched after a CI skip: this branch merges it before the session goes on
   prompt="$(cat "$brief")"
+  [[ -n "$repull_first" ]] && prompt="$repull_first"$'\n\n'"$prompt"
   # brief only: the rules this job needs ride in the brief (rules brief + rule snippets by tag) when it has none yet
   [[ -n "$brief_only" && -n "$ctx_rules" && -f "$ctx_rules" ]] && prompt="$prompt"$'\n\n'"$(cat "$ctx_rules")"
   [[ -n "$wl" ]] && prompt="$prompt"$'\n\n'"$WATCH_NOTE"
@@ -663,9 +687,11 @@ fi
 if ! command -v tmux >/dev/null; then
   login_session="$session"; own_login "${account:-active}"
   ctx_plan "$session"; [[ -n "$brief_only" ]] && set -- "$@" "${ctx_args[@]}"
+  repull_main
   fb_prompt="$(cat "$brief")"; [[ -n "$brief_only" && -n "$ctx_rules" && -f "$ctx_rules" ]] && fb_prompt="$fb_prompt"$'\n\n'"$(cat "$ctx_rules")"
   # the copy is released when that claude exits (a small watcher, since nothing else stays behind to do it); the prompt
   # goes on stdin from a file (an argv string over 128 KB is E2BIG), removed when claude exits
+  [[ -n "$repull_first" ]] && fb_prompt="$repull_first"$'\n\n'"$fb_prompt"
   fb_file="$(mktemp "${TMPDIR:-/tmp}/axf-brief.XXXXXX")"; printf '%s' "$fb_prompt" > "$fb_file"
   nohup bash -c 'claude -p "${@:4}" < "$3" > "$2" 2>&1; st=$?; rm -f "$3"; [ -n "$1" ] && node "'"$LOGIN_JS"'" release --dir "$PWD" --session "'"$login_session"'" >/dev/null 2>&1; exit $st' _ "$login_dir" "$log" "$fb_file" "$@" &
   [[ -n "$slot" ]] && slots_on && node "$SLOTS" bind "$slot" --pid "$!" >/dev/null 2>&1
@@ -684,7 +710,7 @@ if [[ -n "${AXF_BUILD_ID:-}" ]] && command -v node >/dev/null && [[ -f "$LOCK_CL
 fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
-for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID; do
+for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL; do
   [[ -n "${!v:-}" ]] && envs+=(-e "$v=${!v}")
 done
 envs+=(-e "AXF_BUILD_ID=${AXF_BUILD_ID:-}")   # always set: never the tmux server's stale value from an older launch

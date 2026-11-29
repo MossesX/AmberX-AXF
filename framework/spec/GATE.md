@@ -2,7 +2,7 @@
 
 Status: contract since Nov 15 2026 (build `gate-rules-plugin-in-the-console`, Fable phase; Brett: "Where is the gate and
 rules plugin, open it on my screen"). Reference engine: `framework/core/gate-rules.mjs` (pure; `defaultRuleSet`,
-`migrate`, `evaluate`, `landerStateFrom`, validators). Registry: `framework/schemas/gate-rules.json`; JSON Schemas:
+`migrate`, `joinDefaults`, `evaluate`, `landerStateFrom`, `normCiSkip`, validators). Registry: `framework/schemas/gate-rules.json`; JSON Schemas:
 `schemas/json/gate-rule.schema.json`, `gate-rule-set.schema.json`, `lander-state.schema.json`. Fixture:
 `framework/spec/fixtures/gate-rules.json` (`spec/check-gate-rules.mjs`). Design note and the map of today's settings:
 `_claude/builds/reports/gate-rules-plugin-in-the-console.md`. Kotlin twin deferred (PORTING.md).
@@ -47,6 +47,46 @@ not a gate check: severity `info`, always `pass`. Its `settings` are `auto-lande
 `attemptTimeoutMin`, `mergeMain`, `fixSessions`, `land`, `escalateTo`) and its `enabled` is the lander's own switch; the
 VPS runner reads it through `auto-lander.policyFromRules` and obeys it with or without the console. Contract:
 `framework/spec/AUTO-LANDER.md`.
+
+## ciSkip — when a build may land without CI
+
+Build `ci-skip-gate` (Nov 28 2026, Brett: "a gate/rule that decides when a build may merge without CI"). The rule set
+document (`gate-rule-set@1`) carries one `ciSkip` section next to `rules`. It is a section, not a `gate-rule@1`: it does
+not judge a PR snapshot, it says when the `ci-green` rule may be waived and what holds main afterwards.
+
+```json
+"ciSkip": {
+  "enabled": true,
+  "rules": { "docs-only": { "decide": "ask" }, "last-step-only-failure": { "decide": "ask" } },
+  "holdMainUntilGreen": true,
+  "fixForwardModel": "Fable",
+  "repullAfterPatch": true
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | `false` = no build ever lands without CI, whatever the rules below say. |
+| `rules.docs-only` | `{ decide: "ask" }` | The change touches documents only. |
+| `rules.last-step-only-failure` | `{ decide: "ask" }` | The build's only CI failure is on its last step (the case of PR 945). |
+| `rules.<id>.decide` | `ask` | `ask` = decided case by case, Brett answers; `auto` = the gate decides by itself when the rule matches. Skips are decided case by case for now, so both start on `ask`. |
+| `holdMainUntilGreen` | `true` | Main has to pass CI before anything else is built or merged: after a skip nothing new builds or lands until main is green again. |
+| `fixForwardModel` | `Fable` | Main red after a skip is fixed forward by a session on this model (`Fable` or `Opus`). |
+| `repullAfterPatch` | `true` | Once main is patched, every open build and branch merges main before it continues building or lands. |
+
+Rules can grow: `rules` may carry more entries (id matching `idPattern`, each with `decide`), and an entry or the section
+may carry keys this engine does not know yet; normalisation keeps them. The registry lists `ciSkipDecide`,
+`ciSkipModels` and `ciSkipRules`.
+
+Migration (`joinDefaults`, run by the store on every read): a set saved before the section existed gains the defaults,
+and a section saved with only some of its keys gains the rest. Nothing is lost: rules, settings, `rev`, `migratedFrom`
+and every `ciSkip` value already stored stay as saved. The answer names what was added in `joinedSections: ["ciSkip"]`
+(next to `joinedDefaults` for appended rule ids); both are absent when nothing was missing. A bad value normalises to the
+safe side (`ask`, hold main, `Fable`, re-pull) and `ruleSetErrors` / `ciSkipErrors` name every bad field. `migrate`
+(from the push banner's `config.json`) answers the default section: `config.json` never carried a CI skip setting.
+
+This contract is the settings only. The decision (does this build match a rule) and the hold on main are their own
+engines, `framework/core/ci-skip.mjs` and `framework/core/main-hold.mjs`, which read this section.
 
 ## lander.*  — the auto-lander
 

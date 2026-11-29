@@ -19,6 +19,9 @@
  *   The gate's build rules run inside running-ci, once per green head, in a worktree of the PR branch; rules that
  *   could not run are a failure, never a pass.
  *   An emergency build is picked first (front of the line).
+ *   When CI runs (Brett, Nov 28 2026): never because a build or a step finished. The order is: build done → wait its
+ *   turn to land → the latest main pulled into the branch → CI once (the lander starts it: workflow_dispatch on the
+ *   head, at once; the workflow has no pull_request trigger, so opening or pushing a PR starts nothing) → merge.
  *   The merge rule (Brett, Nov 24 2026): a green PR is always merged as it is first, pinned to the head CI went green
  *   on. Main having moved is no reason to pull it in or to run CI again; only a merge GitHub refuses (a conflict, a
  *   head that changed) makes the lander pull main into the PR and run CI again, by itself. A build that already has
@@ -29,6 +32,16 @@
  *   Merge together (`merge-together`): every build waiting at build-complete goes into one branch and one PR, CI runs
  *   once and they merge in one go; a build that clashes in code is left out and lands by itself.
  *   After `landed` the build's merged step branches and worktrees are removed.
+ *   The CI skip gate and the main hold (Brett, Nov 28 2026; ci-skip.mjs has the seam):
+ *     Main hold: first thing in every tick the hold's driver ticks (it reads main's CI and starts the fix-forward when
+ *     main is red after a skip). While it blocks landing nothing lands, except the fix-forward build.
+ *     Re-pull: a build the hold says owes a re-pull (main was patched while it was open) gets main merged into its
+ *     landing branch before anything else, and is marked repulled. CI then runs on the new head.
+ *     CI skip: CI red or still pending on the head, and the gate answers 'skip' (a rule that decides by itself) or
+ *     'ask' with a person's approval on the record for exactly that head: the PR is merged pinned to that head without
+ *     waiting for CI (the gate's build rules included), and the hold starts (`main-hold skip <build> --pr --sha`).
+ *     'ask' with no answer yet: a red build waits in `ci-skip-ask` (no re-run, no fix session) until someone answers;
+ *     a declined skip goes back to the usual ladder. The gate saying 'no' changes nothing: CI decides, as always.
  *
  *   node deploy/lander/run.mjs tick [--dry-run] [--only <build>] [--json]   one tick
  *   … status [--json]                                       service, the build landing, the queue (merge-queue view rows)
@@ -50,7 +63,8 @@
  * Environment: AXF_LANDER_DIR (data folder: service heartbeat, control, GitHub cache, fix briefs; default
  * <AXF_CONSOLE_ROOT or /opt/axf>/.axf-console/lander), AXF_LAND_REPO (checkout to run git in), AXF_LAND_REPO_SLUG
  * (MossesX/AmberX-AXF), AXF_LAND_GITHUB_API, AXF_LANDER_SIZE_CAP (lines, overrides the config), AXF_LANDER_BUILD_RULES=off,
- * AXF_LANDER_FIX_LAUNCHER, AXF_CREW_SAY=off, AXF_LANDER_NOTIFY=off (no update command), AXF_CONSOLE_URL + AXF_TOKEN (where
+ * AXF_LANDER_FIX_LAUNCHER, AXF_CREW_SAY=off, AXF_LANDER_NOTIFY=off (no update command), AXF_LANDER_CI_SKIP=off (no CI skip
+ * gate), AXF_LANDER_MAIN_HOLD=off (no main hold), AXF_CONSOLE_URL + AXF_TOKEN (where
  * the update command goes; default: the DOMAIN and AXF_TOKEN lines of <console root>/.axf-console/env).
  */
 import { spawnSync } from 'node:child_process';
@@ -63,6 +77,7 @@ import * as G from './git.mjs';
 import { makeStore, memoryStore } from './store.mjs';
 import { FIX_MODEL, defaultFixSession, fixWorktree } from './fix-session.mjs';
 import { crewSay } from '../../framework/cli/crew-say.mjs';
+import { ASK_STATE, SKIP_STATE, defaultHold, makeCiSkip } from './ci-skip.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_REPO = resolve(HERE, '../..');
@@ -219,17 +234,23 @@ const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKi
 
 /**
  * One tick. Everything injectable for tests: s (settings), git, gh, store ({ read, write }), cfg, now, fixSession,
- * buildRules, say (crew chat), notify (the update command to the console). `syncOnly`: nothing is worked on; every build with a PR in flight only hears what
- * GitHub says about that PR (syncPrs). → { at, build, status, actions: [text], waiting: text, error }
+ * buildRules, say (crew chat), notify (the update command to the console), hold (the main hold: ci-skip.mjs defaultHold),
+ * ciSkip (the CI skip gate: ci-skip.mjs makeCiSkip; null = no gate). `syncOnly`: nothing is worked on; every build with a PR in flight only hears what
+ * GitHub says about that PR (syncPrs). → { at, build, status, actions: [text], waiting: text, error, held: why ('' =
+ * main is not held), ciSkip: '' | 'ci-skip-ask' | 'ci-skip' }
  */
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), hold, ciSkip, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
-  const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [] };
+  const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '' };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
   const ctl = readControl(s);
   // paused = no new work; recording what GitHub already did to a PR (syncOnly) is not work
   if (ctl.paused && !syncOnly) { out.waiting = 'paused'; return out; }
   if (ctl.runRequested && !dry && !syncOnly) G.writeJson(files(s).control, { ...ctl, runRequested: '' });
+  hold ??= defaultHold(s, { log });
+  if (ciSkip === undefined) ciSkip = makeCiSkip({ s, log });
+  // the main hold's own tick, first thing in every run: main's CI is read (and a fix-forward started) before anything lands
+  if (!dry && !syncOnly) { try { await hold.tick(); } catch (e) { log(`main hold: tick failed (${str(e.message, 200)})`); } }
   store ??= dry ? memoryStore((await makeStore()).read()) : await makeStore({ by: 'lander', repo: s.repo });
   const all = store.read();
   const scope = only ? all.filter((b) => b.id === only) : all;
@@ -283,6 +304,23 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
   if (pick.others.length) log(`more than one build waits to land (${pick.others.join(', ')}): one at a time, ${pick.build.id} first${L.isEmergency(pick.build) ? ' (emergency build: front of the line)' : ''}`);
   if (!pick.build) { out.waiting = 'nothing to land'; syncLine(); return done(); }
   out.build = pick.build.id;
+  // main is held (not green after a CI skip): nothing lands, except the fix-forward build, which the hold lets through
+  /** Main is held and no build in the line is let through: no build is worked on in this tick. */
+  let holdAll = false;
+  if (!syncOnly) {
+    const ask = async (id) => { try { return (await hold.blocksLanding(id)) || { held: false }; } catch (e) { log(`main hold: blocks landing failed (${str(e.message, 200)})`); return { held: false }; } };
+    const first = await ask(pick.build.id);
+    if (first.held) {
+      out.held = str(first.why, 300) || 'main is not green after a CI skip';
+      let through = '';
+      for (const id of pick.others) { if (!(await ask(id)).held) { through = id; break; } }
+      if (through) {
+        log(`main is held (${out.held}): only ${through} lands (the fix-forward build)`);
+        pick = { build: known.get(through), others: [pick.build.id, ...pick.others.filter((id) => id !== through)] };
+        out.build = through; out.others = pick.others;
+      } else holdAll = true;
+    }
+  }
   // the line as it stands before any work: a build that just finished shows "waiting to merge" and its place at once
   syncLine();
   const f = git(['fetch', '-q', '--prune', s.remote], { timeout: 180000 });
@@ -334,6 +372,20 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const act = (text) => { out.actions.push(syncOnly ? `${b.id}: ${text}` : text); log(L.say(b, text)); };
     /** Set by a retry after a refused merge: this time main does go into the PR (the merge rule's "only then"). */
     let pullNow = false;
+    /** Does the main hold say this build owes a re-pull (main was patched while it was open)? Asked once per tick. */
+    let owed;
+    const markRepulled = async () => {
+      let r = { ok: true }; try { r = (await hold.repulled(b.id)) || r; } catch (e) { r = { ok: false, why: str(e.message, 200) }; }
+      if (r.ok === false) log(L.say(b, `main hold: repulled was not recorded (${r.why || 'no answer'}): marked again on the next tick`));
+    };
+    const repullOwed = async () => {
+      if (owed !== undefined) return owed;
+      try { owed = !dry && (await hold.repullNeeded(b.id)) === true; } catch (e) { log(L.say(b, `main hold: repull-needed failed (${str(e.message, 200)})`)); owed = false; }
+      // already done on an earlier tick (main has not moved since) and only the mark was lost: mark it, pull nothing
+      const mainHead = git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${s.base}`]).out;
+      if (owed && mainHead && b.landing?.repulled?.main === mainHead) { await markRepulled(); owed = false; }
+      return owed;
+    };
     /**
      * The branch of the PR in flight: the PR's own head ref, as GitHub has it (the lander's lander/<build> branch, the
      * build's own branch when its own PR was taken, a merge-together branch). GitHub not answering: the lander's branch
@@ -494,6 +546,13 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       return pr;
     };
 
+    /** Has CI already run (or started) on this head? An answer GitHub does not give counts as yes: the PR is left as it is. */
+    const ciSeenOn = async (head) => {
+      if (!head) return true;
+      try { const runs = await checksOf(head); return L.lightOnly(runs) || L.ciOf(runs, { required: cfg.requiredChecks }).ci !== 'none'; }
+      catch (e) { log(L.say(b, `CI on ${head.slice(0, 9)} can't be read (${str(e.message, 200)}): the PR is tried as it is`)); return true; }
+    };
+
     // ---------------------------------------------------------------- the phases
     const phases = {
       /** merging-pr: the next group's step branches into one PR; each step in-pr with its prNumber. */
@@ -550,14 +609,24 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         if (b.status !== 'pr-pulling-main' && !write({ status: 'pr-pulling-main' })) return 'stop';
         const pr = await prOf(g.inFlight.pr);
         const branch = await prBranch(pr);
-        const force = pullNow || pr?.mergeable === false; pullNow = false;
+        // the re-pull the main hold asks for (main was patched after a CI skip): main goes in, whatever the branch
+        const repull = await repullOwed();
+        const force = pullNow || repull || pr?.mergeable === false; pullNow = false;
         // the merge rule: a PR that was there already is tried as it is. Main goes into it only when GitHub says it
         // cannot merge, or after a merge that was refused
-        if (!L.isLanderBranch(branch) && !force) { act(`PR #${g.inFlight.pr} is tried as it is: main is pulled in only if the merge is refused`); return 'running-ci'; }
+        // (Nov 28 2026) "as it is" is for a head CI has already run on: its one run is spent. A PR whose head has no CI
+        // gets main first, so the one run the lander starts is on the code that merges
+        if (!L.isLanderBranch(branch) && !force && await ciSeenOn(str(pr?.head?.sha, 64) || git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${branch}`]).out)) { act(`PR #${g.inFlight.pr} is tried as it is: main is pulled in only if the merge is refused`); return 'running-ci'; }
         const r = G.pullMain({ s, git, branch, force, dry, log });
         if (r.conflicts) return fail('clash-main', { why: `merging main into ${branch} conflicts in code (${r.conflicts.slice(0, 4).join(', ')})`, pr: g.inFlight.pr });
         if (!r.ok) return fail('infra', { why: r.error, pr: g.inFlight.pr });
         act(r.merged ? `main merged into PR #${g.inFlight.pr} (${str(r.sha, 9)})` : `PR #${g.inFlight.pr} already has main's code`);
+        if (repull) {
+          owed = false;
+          await markRepulled();
+          write({ landing: { repulled: { at, sha: str(r.sha, 64), main: git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${s.base}`]).out } }, note: `Lander: main was patched after a CI skip: main merged into ${branch} (${str(r.sha, 9)}) before the build lands (re-pull).` });
+          act(`re-pulled: patched main is in ${branch} (${str(r.sha, 9)})`);
+        }
         return 'running-ci';
       },
 
@@ -576,14 +645,41 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           if (b.landing?.fullKick?.head === head || dry) return;
           try { await gh('POST', `/repos/${s.slug}/actions/workflows/${cfg.workflow}/dispatches`, { ref: branch }); write({ landing: { fullKick: { head, at } } }); act(`${why} on ${head.slice(0, 9)}: started the full CI run`); } catch (e) { log(`dispatch: ${e.message}`); }
         };
+        const light = L.lightOnly(runs);
+        const ci = L.ciOf(runs, { required: cfg.requiredChecks });
+        // the CI skip gate: CI red or still pending on this head. 'skip', or 'ask' with an approval on the record for
+        // this head: merged as it is, pinned to the head, without waiting for CI. 'ask' with no answer on a red head:
+        // the build waits for the answer (no re-run, no fix session); on a pending head CI simply goes on meanwhile
+        const ciNow = light ? 'running' : ci.ci;
+        if (ciNow !== 'success' && ciSkip && !dry) {
+          const was = b.landing?.ciSkip || null;
+          let d = null;
+          try { d = await ciSkip.decide({ git, b, pr: g.inFlight.pr, branch, head, steps: g.inFlight.steps, runs, ci: ciNow, logOf, at, known: was }); } catch (e) { log(L.say(b, `CI skip gate: ${str(e.message, 200)}: CI decides`)); }
+          const why = d ? `${d.rule}${d.reasons?.[0] ? `: ${str(d.reasons[0], 300)}` : ''}` : '';
+          if (d?.go) {
+            const by = d.verdict === 'skip' ? 'the rule decides by itself' : `approved${d.by ? ` by ${d.by}` : ''}`;
+            if (!write({ landing: { green: { head, at, ciSkipped: true }, ciSkip: { state: SKIP_STATE, head, pr: g.inFlight.pr, ci: ciNow, verdict: d.verdict, rule: d.rule, reasons: d.reasons, by: d.verdict === 'skip' ? 'rule' : str(d.by, 80), record: d.record, at } }, failure: null, note: `Lander: CI skip (${why}; ${by}): PR #${g.inFlight.pr} merges at ${head.slice(0, 9)} without waiting for CI (CI is ${ciNow}). Main is held until it is green again.` })) return 'stop';
+            out.ciSkip = SKIP_STATE;
+            act(`CI skip on ${head.slice(0, 9)} (${d.rule}; ${by}): merging without waiting for CI (CI is ${ciNow})`);
+            return 'merging-main';
+          }
+          if (d?.verdict === 'ask' && d.decision !== 'declined') {
+            out.ciSkip = ASK_STATE;
+            if (was?.state !== ASK_STATE || was.head !== head || was.ci !== ciNow) {
+              if (!write({ landing: { ciSkip: { state: ASK_STATE, head, pr: g.inFlight.pr, ci: ciNow, verdict: 'ask', rule: d.rule, reasons: d.reasons, record: d.record, at } }, note: `Lander: ${ASK_STATE}: PR #${g.inFlight.pr} may land without CI (${why}). CI is ${ciNow} on ${head.slice(0, 9)}; waiting for a decision on skip record ${d.record}.` })) return 'stop';
+              act(`${ASK_STATE}: ${d.rule} matches on ${head.slice(0, 9)} (CI is ${ciNow}): waiting for a decision`);
+              if (ciNow === 'failure') say('waiting', `${b.id}: CI is red on PR #${g.inFlight.pr} (${head.slice(0, 9)}), and it may land without CI (${why}). Approve or decline the skip (record ${d.record}).`, b.id);
+            }
+            if (ciNow === 'failure') { out.waiting = `${ASK_STATE}: CI is red on ${head.slice(0, 9)}; ${d.rule} matches, waiting for a decision (skip record ${d.record})`; return 'stop'; }
+          } else if (was?.state === ASK_STATE && !write({ landing: { ciSkip: d?.decision === 'declined' ? { state: 'declined', head, rule: was.rule, by: str(d.by, 80), at } : null } })) return 'stop';
+        }
         // light PR checks only (ci-scope: a PR while the old merge queue's repo variable is on): the one CI run must be the
         // full one, so it is dispatched once per head (workflow_dispatch is always full) and only the full run counts
-        if (L.lightOnly(runs)) {
+        if (light) {
           await startFull('only light PR checks');
           if (L.ciTimedOut(since, at, cfg)) return fail('ci-timeout', { why: `no full CI run after ${cfg.ciTimeoutMin} min`, head, pr: g.inFlight.pr });
           out.waiting = 'waiting for the full CI run'; return 'stop';
         }
-        const ci = L.ciOf(runs, { required: cfg.requiredChecks });
         if (ci.ci === 'none') {
           const kick = b.landing?.ciKick;
           if (kick?.head !== head && L.ciKickDue(since, at, cfg) && !dry) {
@@ -668,10 +764,28 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         }
         const merged = [...L.landingOf(b).merged, g.inFlight.pr];
         // the merge evidence done-means-merged@1 asks of `landed`: the PR, its merge commit and CI green on the head it merged (sha pinned)
-        const lastMerge = { pr: g.inFlight.pr, sha: mergeSha || head, head, at };
+        // a CI skip: this head was let through by the gate, not by CI (the record says which rule, and who decided)
+        const skipped = b.landing?.ciSkip?.state === SKIP_STATE && b.landing.ciSkip.head === head ? b.landing.ciSkip : null;
+        const lastMerge = { pr: g.inFlight.pr, sha: mergeSha || head, head, at, ...(skipped ? { ciSkipped: true, ciSkipRule: str(skipped.rule, 80) } : {}) };
         const together = mates();
         if (!write({ landing: { merged, lastMerge, ...NEW_HEAD, mainPull: null, fixes: null }, failure: null })) return 'stop';
-        act(`PR #${g.inFlight.pr} merged into main${together.length ? ` (merge together: ${[b.id, ...together.map((m) => m.id)].join(', ')})` : ''}`);
+        act(`PR #${g.inFlight.pr} merged into main${skipped ? ' without CI (CI skip)' : ''}${together.length ? ` (merge together: ${[b.id, ...together.map((m) => m.id)].join(', ')})` : ''}`);
+        if (skipped) {
+          // the hold starts with the merge: nothing new builds or lands until main is green again. A hold that did not
+          // start is tried once more, then said out loud (main is unguarded until someone runs the command)
+          const cmd = `node framework/cli/main-hold.mjs skip ${b.id} --pr ${g.inFlight.pr} --sha ${lastMerge.sha}`;
+          let started = { ok: false, why: '' };
+          for (let i = 0; i < 2 && started.ok === false; i++) { try { started = (await hold.skip(b.id, { pr: g.inFlight.pr, sha: lastMerge.sha, head })) || { ok: true }; } catch (e) { started = { ok: false, why: str(e.message, 200) }; } }
+          try { ciSkip?.landed({ b, head, mergeSha: lastMerge.sha, at }); } catch (e) { log(L.say(b, `skip record: ${str(e.message, 200)}`)); }
+          if (started.ok === false) {
+            write({ landing: { ciSkip: { ...skipped, state: 'landed', holdStarted: false } }, note: `Lander: PR #${g.inFlight.pr} landed without CI, but the main hold did not start (${started.why || 'no answer'}). Start it: ${cmd}` });
+            act(`the main hold did not start (${started.why || 'no answer'})`);
+            say('failed', `${b.id}: PR #${g.inFlight.pr} landed without CI, but the main hold did not start (${started.why || 'no answer'}). Main is not held. Start it: ${cmd}`, b.id);
+          } else {
+            write({ landing: { ciSkip: { ...skipped, state: 'landed', holdStarted: true } } });
+            act(`main is held until it is green again (CI skip of PR #${g.inFlight.pr})`);
+          }
+        }
         if (branch !== s.base) git(['push', '-q', s.remote, '--delete', branch]);
         // merge together: the one merge is every build's merge, with the same evidence (the head CI went green on)
         for (const m of together) {
@@ -749,6 +863,13 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     try {
       let next = await syncPr();
       if (syncOnly) { if (!next && L.isHeld(b) && b.failure?.kind === 'hand-merge') await held(); return b; }
+      // a re-pull is owed (main was patched after a CI skip) and the build has its landing branch: main goes into it
+      // before anything else. A new head: CI runs on it, whatever the build was in the middle of
+      if (!next && !dry && !L.isHeld(b) && L.groupState(b).inFlight && await repullOwed()) {
+        if (!write({ status: 'merging-pr', group: true, failure: null, landing: { ...NEW_HEAD }, note: 'Lander: main was patched after a CI skip: main is merged into the landing branch before anything else (re-pull)' })) return b;
+        act('re-pull owed: main goes into the landing branch first');
+        next = 'pr-pulling-main';
+      }
       if (!next) next = L.isHeld(b) ? await held() : b.status === 'failed' ? await retry() : b.status === 'build-complete' ? 'merging-pr' : b.status;
       for (let i = 0; i < 12 && next && next !== 'stop'; i++) {
         const fn = phases[next];
@@ -816,10 +937,18 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
   };
 
   // GitHub's word on every other PR in flight first (a hand merge or a closed PR is seen even while another build lands)
-  const others = new Set(syncOnly ? [pick.build.id, ...pick.others] : pick.others);
+  // (a held main changes nothing here: what GitHub already did to a PR is recorded, nothing is worked on)
+  const others = new Set(syncOnly || holdAll ? [pick.build.id, ...pick.others] : pick.others);
   for (const o of scope.filter((x) => others.has(x.id) && L.groupState(x).inFlight)) { await run(o, { syncOnly: true }); out.waiting = ''; }
   if (syncOnly) { out.build = ''; return done(); }
-  if (ctl.mergeTogether && !dry && !only) await together();
+  if (holdAll) {
+    out.status = (known.get(pick.build.id) || pick.build).status;
+    out.waiting = `main is held: nothing lands until main is green again (${out.held})`;
+    log(out.waiting);
+    return done();
+  }
+  // while main is held only the fix-forward lands: nothing new is put together
+  if (ctl.mergeTogether && !dry && !only && !out.held) await together();
   // builds that share one PR (merge together): the one with the lowest id carries it, whichever the line shows first,
   // so the PR's own records (the green head, the attempt and fix counts) stay on one build
   const sharing = L.togetherWith([...known.values()], known.get(pick.build.id) || pick.build);

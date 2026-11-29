@@ -3,17 +3,21 @@ name: Android framework + console
 # Builds everything the sandbox cannot (Maven + Android SDK): the kernel tests, every framework module,
 # the Dev Console APK, the console app APK, and the build-engine sweep. Artifacts: console-debug.apk, console-app-debug.apk + framework maven repo.
 
+# When CI runs (Brett, Nov 28 2026): never because a build or a step finished. A build's branch gets CI once, in the
+# lander's pre-merge pass: the build waits its turn, the lander pulls the latest main into the branch and only then
+# starts this workflow on it (workflow_dispatch, deploy/lander/run.mjs running-ci), and merges on green. So there is no
+# `pull_request` trigger here and no push trigger on a build branch (claude/**, lander/**): opening a PR or pushing a
+# step starts nothing. deploy/lander/test/ci-triggers.test.mjs holds every workflow to this.
 on:
   push:
     # main, and the merge queue's branches: queue/batch (main + every PR in the batch: the one full run a batch gets) or queue/pr-<n> in stack mode
     branches: [main, 'queue/**']
-  pull_request:
   workflow_dispatch:
 
 # A queue branch that is rebuilt (a PR ahead of it was kicked out) cancels its old run instead of paying for both.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/queue/') || github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/queue/') }}
 
 permissions:
   contents: read
@@ -26,8 +30,8 @@ env:
   AXF_BUILD_PROFILE: all
 
 jobs:
-  # What this change needs (framework/cli/ci-scope.mjs): path filters per job, light checks on PRs while the merge queue
-  # is on (repo variable AXF_MERGE_QUEUE=on), and nothing again on main when the queue already ran CI on the same code.
+  # What this change needs (framework/cli/ci-scope.mjs): path filters per job, and nothing again on main when the queue
+  # already ran CI on the same code.
   scope:
     name: CI scope (what changed)
     runs-on: ubuntu-24.04   # pinned: ubuntu-latest rolls to 26.04, where Playwright 1.56 has no chromium (theme-swap)
@@ -50,6 +54,9 @@ jobs:
           AXF_MERGE_QUEUE: ${{ vars.AXF_MERGE_QUEUE }}
         run: node framework/cli/ci-scope.mjs gha --event "${{ github.event_name }}" --ref "${{ github.ref_name }}" --before "${{ github.event.before }}" >> "$GITHUB_OUTPUT"
 
+  # Never runs since the `pull_request` trigger went (a PR starts no run, so ci-scope never answers light). It stays
+  # because main's ruleset names it as a required check (deploy/branch-protection.mjs REQUIRED_CHECKS): reported as
+  # skipped on every run, it keeps that rule satisfied.
   light:
     name: Light PR checks (full run happens once, in the merge queue)
     needs: scope
@@ -177,6 +184,11 @@ jobs:
       - run: python3 apps/console-web/server/test_data_store.py      # console server data layer (data_store.py): storage-shaped calls in local, shadow, cutover and rollback against an in-process axf-data
       - run: node framework/spec/check-landing-line.mjs              # landing-line@1: one entry in flight, cancelled / superseded / stale runs re-run and never fail, red files a fix and the line moves on, pause / skip / move, merge-queue migration fixture
       - run: node framework/spec/check-gate-rules.mjs                # gate-rules@1: default rule set, migration from the lander settings, verdicts (green, red CI, UI Review held, clash, draft, held by hand, warn / off / molly-owned rules), lander-state@1 from the merge queue, schema snapshots
+      - run: node framework/spec/check-ci-skip.mjs                   # ci-skip@1: when a build may land without CI: file kinds, docs-only, last-step-only failure (the PR 945 shape), ask / auto, settings, skip records; fixtures/ci-skip.json
+      - run: node framework/spec/check-main-hold.mjs                 # main-hold@1: after a CI skip nothing builds or lands until main is green; red → one Fable fix-forward, attempts, patched → re-pull → clear; fixtures/main-hold.json
+      - run: node framework/spec/check-main-hold-cli.mjs             # the main-hold driver: status / skip / tick / blocks / repull-needed / repulled with a fake reader, launcher and liveness probe; exit 0 = free, 4 = held
+      - run: node framework/spec/check-main-repull.mjs               # main-repull: a build merges the patched main before it continues: check / apply, conflicts left for the session, step worktrees, claude-headless.sh
+      - run: node framework/spec/check-ci-skip-flow.mjs --strict     # the CI skip gate end to end (lander, dispatcher, hold driver, re-pull CLI; fakes at the edges): docs-only skip, PR 945 ask → approval, the hold blocks both, main red → one Fable fix-forward, green → patched → every open build re-pulls → clear
       - run: node framework/spec/check-host-services.mjs             # host-services@1: every deploy/host-services/services/*.json manifest, defaults and errors, sudoers lines, control targets, endpoints from env, up / degraded / down / unknown with since, call results → host_service_down, schema snapshots
       - run: node deploy/host-services/test-hostd.mjs                # axf-hostd: worker loop under the mode file, socket API, heartbeat, journald lines, host API (list, actions, confirm, settings, mode, rollback, logs), loopback token, CLI, host_service_down
       - run: node deploy/host-services/test-sudoers.mjs              # the sudo whitelist holds only what the manifests declare (axf-* expanded, no ALL / shell / free wildcard), the committed file is current
@@ -538,7 +550,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.14.3' }
       - name: Stable debug signing key (the committed apps/console-droid/app/debug.keystore), so updates install without uninstalling
-        # One committed key for every run (main, queue and pull request alike) keeps each APK installable over the previous one.
+        # One committed key for every run (main, queue and build branch alike) keeps each APK installable over the previous one.
         # The key is handed to every app build explicitly, as AGP's injected signing properties in the Gradle user home:
         # relying on the default ~/.android/debug.keystore location did not hold (each run still signed with a fresh key).
         run: |
@@ -563,7 +575,9 @@ jobs:
             for f in framework/android/axf-kernel/build/test-results/test/*.xml; do [ -f "$f" ] && grep -A6 "<failure" "$f" | head -40; done
             echo '```'
           } > /tmp/test-report.md
-          if [ "${{ github.event_name }}" = "pull_request" ]; then gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/test-report.md || true
+          # a build branch (the lander's dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/test-report.md || true
           else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/test-report.md; else gh issue comment "$N" --body-file /tmp/test-report.md; fi; fi
       - name: Generate one library per library template (compiled with the framework modules below)
         run: for t in $(ls framework/library-templates | grep -v '\.'); do node framework/cli/axf.mjs new-library ci-$t --template $t --ports android > /dev/null; done
@@ -651,7 +665,7 @@ jobs:
           name: axf-maven-repo
           path: ~/.m2/repository/ai/amberx/axf/**
       - name: Publish framework modules to GitHub Packages (main only)
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         working-directory: framework/android
         env:
           GITHUB_ACTOR: ${{ github.actor }}

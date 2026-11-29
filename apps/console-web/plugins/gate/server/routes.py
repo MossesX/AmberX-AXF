@@ -44,6 +44,11 @@ Every route runs the plugin's one Node implementation (gate.mjs api <op>), so th
   GET  build-rules/<id> · PUT build-rules/<id> {patch | fields}
   POST build-rules/<id>/toggle {enabled?}         on / off (no enabled = flip)
   POST build-rules/<id>/delete {confirm?}         two-step: the first call answers confirmation_required with a token
+  The CI skip gate (ci-skip@1, main-hold@1; server/ci_skip.py):
+  GET  ci-skip/skips [?state=waiting&build&limit]   the skip records, newest first, with what waits for a decision
+  GET  ci-skip/hold                     the hold on main after a skip: state, the skip, the red run, the fix-forward
+  POST ci-skip/decide {id, decision: approve|deny}   personOnly: Brett's own signed-in click, never a token or a session
+  GET  ci-skip/rules                    the rule set's ciSkip section: which rules are on and who decides
 
 Writes take `by` and `reason` ({title, description} or text) from the body; `by` defaults to the signed-in user.
 """
@@ -77,6 +82,10 @@ _spec_mp.loader.exec_module(mp_health)  # type: ignore[union-attr]
 _spec_ad = importlib.util.spec_from_file_location("axf_gate_approval_default_health", Path(__file__).resolve().parent / "approval_default_health.py")
 ad_health = importlib.util.module_from_spec(_spec_ad)  # "is Brett's approval default applied": a read-only systems-check item (pure)
 _spec_ad.loader.exec_module(ad_health)  # type: ignore[union-attr]
+_spec_cs = importlib.util.spec_from_file_location("axf_gate_ci_skip", Path(__file__).resolve().parent / "ci_skip.py")
+ci_skip = importlib.util.module_from_spec(_spec_cs)  # the CI skip gate: its routes, two systems-check items and alerts
+_spec_cs.loader.exec_module(ci_skip)  # type: ignore[union-attr]
+router.include_router(ci_skip.router)  # its paths carry /ci-skip themselves
 BP_CLI = ROOT / "deploy" / "branch-protection.mjs"
 STATUS = {"invalid": 400, "not_found": 404, "unavailable": 503, "failed": 502}
 MAX_BODY = 64 * 1024
@@ -177,6 +186,9 @@ def _cx() -> Any:
         return None
 
 
+ci_skip.configure(rules=lambda: run("rules_list"), cx=_cx)
+
+
 def _paused_alert(st: dict[str, Any]) -> None:
     cx = _cx()
     if cx is None:
@@ -233,7 +245,8 @@ def ensure_health() -> None:
         server = al_health.ensure(plugin_services, lambda: al_run(["status"]), lambda b: al_run(["fix", b, "--by", "systems-check"]))  # axf-not-plugin:systems-check (actor name)
         main = mp_health.ensure(plugin_services, bp_show)
         approvals = ad_health.ensure(plugin_services, lambda: _node(PLUGIN_DIR / "approval-rules.mjs", ["status"]))
-        _health_on["done"] = lander and server and main and approvals
+        skips = ci_skip.ensure(plugin_services)
+        _health_on["done"] = lander and server and main and approvals and skips
 
 
 async def _read(op: str, data: dict[str, Any]) -> JSONResponse:

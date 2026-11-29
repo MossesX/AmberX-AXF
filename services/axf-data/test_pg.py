@@ -469,6 +469,56 @@ def test_session_and_change_tables():
         assert st.fetchone('SELECT id, kind, progress, extra FROM codebase_changes') == {'id': 'chg-1', 'kind': 'fix', 'progress': 1.0, 'extra': {'steps': [], 'result': {'state': 'ok'}}}
 
 
+def test_ci_skip_tables():
+    """ci-skip: a skip decision is a ci_skips row keyed by its id; the hold on main is one document, its history in main_hold."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        skip = {'$axf': 'ci-skip@1', 'id': 'skip-945', 'build': 'build-profiles', 'pr': 945, 'rule': 'last-step-only-failure', 'verdict': 'skip', 'decidedBy': 'brett',
+                'at': '2026-11-28T10:00:00Z', 'headSha': 'aaa111', 'mainSha': 'bbb222', 'reasons': ['only the last step failed CI']}
+        url = '/v1/ci-skip/skips/skip-945.json'
+        assert c.put(url, content=json.dumps(skip), headers=J(**{'if-none-match': '*'})).status_code == 200
+        assert c.put('/v1/ci-skip/skips/skip-946.json', content=json.dumps({**skip, 'id': 'skip-946', 'pr': '', 'rule': 'docs-only', 'verdict': 'ask'}), headers=J(**{'if-none-match': '*'})).status_code == 200
+        assert c.get(url, headers=H()).json() == json.loads(canonical(skip))
+        assert st.fetchall('SELECT path, id, build, pr, rule, verdict, decided_by, head_sha, main_sha FROM ci_skips ORDER BY id') == [
+            {'path': 'skips/skip-945.json', 'id': 'skip-945', 'build': 'build-profiles', 'pr': 945, 'rule': 'last-step-only-failure', 'verdict': 'skip', 'decided_by': 'brett', 'head_sha': 'aaa111', 'main_sha': 'bbb222'},
+            {'path': 'skips/skip-946.json', 'id': 'skip-946', 'build': 'build-profiles', 'pr': None, 'rule': 'docs-only', 'verdict': 'ask', 'decided_by': 'brett', 'head_sha': 'aaa111', 'main_sha': 'bbb222'}]
+        assert st.fetchone("SELECT schema, extra FROM ci_skips WHERE id='skip-945'") == {'schema': 'ci-skip@1', 'extra': {'reasons': ['only the last step failed CI']}}
+        assert c.get('/v1/ci-skip/skips/skip-946.json', headers=H()).json()['pr'] == ''   # a value that does not fit its column stays in extra
+        # the same id written again is the same row
+        et = c.get(url, headers=H()).headers['etag']
+        assert c.put(url, content=json.dumps({**skip, 'verdict': 'no'}), headers=J(**{'if-match': et})).status_code == 200
+        assert st.fetchone("SELECT COUNT(*) AS n, MAX(verdict) AS v FROM ci_skips WHERE id='skip-945'") == {'n': 1, 'v': 'no'}
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='ci-skip' AND path='skips/skip-945.json'")['table_name'] == 'ci_skips'
+        et = c.get(url, headers=H()).headers['etag']
+        assert c.delete(url, headers=H(**{'if-match': et})).status_code == 200
+        assert st.fetchone('SELECT COUNT(*) AS n FROM ci_skips')['n'] == 1
+        # the hold: one state document; without a history list it is a head only, with one each entry is a row
+        hold = {'$axf': 'main-hold@1', 'state': 'watching', 'since': '2026-11-28T10:01:00Z', 'skip': {'build': 'build-profiles', 'pr': 945, 'mergeSha': 'ccc333'},
+                'fix': {'session': None, 'startedAt': None, 'attempts': 0}, 'patchedSha': None, 'repull': {'requiredSince': None, 'done': []}}
+        hurl = '/v1/ci-skip/main-hold.json'
+        assert c.put(hurl, content=json.dumps(hold), headers=J(**{'if-none-match': '*'})).status_code == 200
+        assert c.get(hurl, headers=H()).json() == json.loads(canonical(hold))
+        assert st.fetchone("SELECT head, lists FROM store_heads WHERE ns='ci-skip' AND path='main-hold.json'") == {'head': json.loads(canonical(hold)), 'lists': []}
+        assert st.fetchone('SELECT COUNT(*) AS n FROM main_hold')['n'] == 0
+        red = {**hold, 'state': 'red', 'repull': {'requiredSince': None, 'done': ['b1']}, 'history': [
+            {'at': 't1', 'state': 'watching', 'event': 'skip', 'sha': 'ccc333', 'build': 'build-profiles', 'by': 'lander'},
+            {'at': 't2', 'state': 'red', 'event': 'main-ci', 'sha': 'ccc333', 'conclusion': 'failure', 'run': {'id': 7}}]}
+        et = c.get(hurl, headers=H()).headers['etag']
+        assert c.put(hurl, content=json.dumps(red), headers=J(**{'if-match': et})).status_code == 200
+        assert c.get(hurl, headers=H()).json() == json.loads(canonical(red))
+        assert [(x['state'], x['event'], x['conclusion'], x['by'], x['extra']) for x in st.fetchall('SELECT state, event, conclusion, "by", extra FROM main_hold ORDER BY pos')] == [
+            ('watching', 'skip', None, 'lander', {}), ('red', 'main-ci', 'failure', None, {'run': {'id': 7}})]
+        assert st.fetchone("SELECT head->>'state' AS s, lists FROM store_heads WHERE ns='ci-skip' AND path='main-hold.json'") == {'s': 'red', 'lists': ['history']}
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='ci-skip' AND path='main-hold.json'")['table_name'] == 'main_hold'
+        # only the two paths are tables; the namespace holds records only
+        assert c.put('/v1/ci-skip/other.json', content='{"a":1}', headers=J(**{'if-none-match': '*'})).status_code == 200
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='ci-skip' AND path='other.json'")['table_name'] == ''
+        assert code(c.post('/v1/ci-skip/log:append', content='{"a":1}', headers=J())) == 'invalid_key'
+        names = {t['name']: t for t in c.get('/v1/_meta/tables', headers=H()).json()['tables']}
+        assert names['ci_skips']['group'] == 'domain' and names['ci_skips']['rows'] == 1 and names['main_hold']['rows'] == 2
+        assert 'ci-skip@1' in names['ci_skips']['holds'] and 'main-hold@1' in names['main_hold']['holds']
+
+
 def test_autofix_tables():
     """The pipeline autofixer's data (plugins/pipeline-autofixer) is rows from its first write: runs, task memory, activities, terminal, missing."""
     with PgEnv() as c:

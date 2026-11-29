@@ -4,7 +4,7 @@ process.env.AXF_CREW_SAY ??= 'off'; // group-chat posts (crew-say.mjs) stay out 
 process.env.AXF_BUILD_LIMIT ??= 'off'; // the hard build limit counts the VPS's real builds: keep these tests off it (check-build-limit.mjs covers it)
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -590,7 +590,10 @@ echo 'Sure: {"steps":[{"text":"Design the contract","model":"Fable","estimate":"
 `); chmodSync(splitter, 0o755);
   const env = { ...process.env, AXF_BUILDS_STORE: storeFile, AXF_BUILD_HOOKS: 'off', AXF_BUILDS_LIVE: '0', AXF_SHIPPED: 'off', AXF_PIPELINE_DIR: pipeDir, AXF_SLOTS_DIR: slotsDir, AXF_SLOTS_TMUX: 'off', AXF_SLOTS_MEM_GB: '8', AXF_HEADLESS_DIR: hdir,
     AXF_CLAUDE_ACCOUNTS: accountsDir, AXF_CLAUDE_SEEN: join(workersDir, 'seen.json'), AXF_CLAUDE_WORKERS: workersDir, AXF_CLAUDE_HOME: join(tmp, 'claude-home'), AXF_CLAUDE_GLOBAL: join(tmp, 'claude.json'),
-    AXF_PIPELINE_LAUNCHER: launcher, AXF_PIPELINE_SPLITTER: splitter, AXF_PIPELINE_WORKTREES: wtRoot, AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_CONSOLE: 'off', AXF_PIPELINE_SETTINGS: JSON.stringify({ parallelPerAccount: 1, idleAfterMin: 0 }), AXF_DATA_DIR: 'off', AXF_BUILD_PROFILE: 'all' };
+    AXF_PIPELINE_LAUNCHER: launcher, AXF_PIPELINE_SPLITTER: splitter, AXF_PIPELINE_WORKTREES: wtRoot, AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_CONSOLE: 'off', AXF_PIPELINE_SETTINGS: JSON.stringify({ parallelPerAccount: 1, idleAfterMin: 0 }), AXF_DATA_DIR: 'off', AXF_BUILD_PROFILE: 'all',
+    // the hold on main: a stand-in for framework/cli/main-hold.mjs that exists only while the hold case below runs
+    // (every other tick here runs with the file missing = not held)
+    AXF_PIPELINE_MAIN_HOLD: join(tmp, 'main-hold.mjs') };
   mkdirSync(join(tmp, 'claude-home'), { recursive: true }); writeFileSync(join(tmp, 'claude.json'), '{}');
   const run = (file, ...args) => { const r = spawnSync(process.execPath, [join(HERE, file), ...args], { cwd: ROOT, env, encoding: 'utf8', timeout: 120000 }); if (r.status !== 0 && !args.includes('--expect-fail')) throw new Error(`${file} ${args.join(' ')} failed (${r.status}):\n${r.stdout}\n${r.stderr}`); return r; };
   const pipe = (...a) => run('pipeline.mjs', ...a);
@@ -622,8 +625,44 @@ echo 'Sure: {"steps":[{"text":"Design the contract","model":"Fable","estimate":"
     json(pipe('queue', 'beta', '--json'));
     const bad = pipe('queue', 'alpha', '--json', '--expect-fail'); assert.notEqual(bad.status, 0, 'queueing a queued build is refused');
   });
+  // main-hold@1: `blocks building --build <id>` exits 4 while main is held, 0 for the builds named in hold-free.json
+  const early = [];
+  t('e2e hold on main: while main is red after a CI skip no Queue build starts: one note, one line, no idle alert; the fix-forward build passes', () => {
+    const cli = join(tmp, 'main-hold.mjs'); const freeFile = join(tmp, 'hold-free.json'); const asked = join(tmp, 'hold-asked.log');
+    writeFileSync(freeFile, '[]');
+    writeFileSync(cli, `import { appendFileSync, readFileSync } from 'node:fs';
+const a = process.argv.slice(2); const build = a.includes('--build') ? a[a.indexOf('--build') + 1] : '';
+appendFileSync(${JSON.stringify(asked)}, a.join(' ') + '\\n');
+const held = !(a[0] === 'blocks' && a[1] === 'building') ? false : !JSON.parse(readFileSync(${JSON.stringify(freeFile)}, 'utf8')).includes(build);
+console.log(JSON.stringify({ held, reason: held ? 'main is red at abc123 since the skip of PR #945' : '', state: 'red', what: 'building', build }));
+process.exitCode = held ? 4 : 0;
+`);
+    const holdNotes = (id) => find(id).notes.filter((x) => /held: main is red after a CI skip/.test(x.text));
+    let r = json(pipe('tick', '--json'));
+    assert.equal(r.launched.length, 0, 'nothing starts while main holds'); assert.equal(existsSync(join(tmp, 'launches.log')), false, 'the launcher was never called');
+    assert.equal(r.mainHold.held, true); assert.equal(r.mainHold.line, 'held: main is red after a CI skip'); assert.deepEqual(r.mainHold.builds.slice().sort(), ['alpha', 'beta']); assert.match(r.mainHold.reason, /PR #945/);
+    for (const id of ['alpha', 'beta']) { assert.equal(find(id).status, 'queued', `${id} keeps its place in the Queue`); assert.equal(holdNotes(id).length, 1, `${id}: one build note`); assert.match(holdNotes(id)[0].text, /PR #945.*starts by itself when main is green again/); }
+    assert.ok(r.plan.waits.filter((w) => w.mainHold).every((w) => /^held: main is red after a CI skip/.test(w.why)) && r.plan.waits.filter((w) => w.mainHold).length === 2);
+    assert.equal(r.idle, null, 'a held Queue is not idle'); assert.equal(r.alertsSent.filter((a) => a.kind === 'idle').length, 0, 'no "nothing running while the Queue has work" alert'); assert.equal(r.selfCheck, null, 'no self-check for a Queue that is held on purpose');
+    assert.match(readFileSync(asked, 'utf8'), /^blocks building --build alpha --json$/m, 'the check is asked per build, so the fix-forward build can pass');
+    // the next tick: still held, the note is not written again, and the plain output says it in one line
+    const plain = pipe('tick').stdout;
+    assert.equal(plain.split('\n').filter((l) => /held: main is red after a CI skip/.test(l)).length, 1, plain); assert.match(plain, /^held: main is red after a CI skip · not started: /m);
+    for (const id of ['alpha', 'beta']) assert.equal(holdNotes(id).length, 1, `${id}: still one build note`);
+    assert.deepEqual(JSON.parse(readFileSync(join(pipeDir, 'state.json'), 'utf8')).mainHold.noted.slice().sort(), ['alpha', 'beta']);
+    // the build the check lets through (the fix-forward build) starts; the other stays held
+    writeFileSync(freeFile, '["beta"]');
+    r = json(pipe('tick', '--json'));
+    assert.deepEqual(r.launched.map((l) => l.id), ['beta']); assert.deepEqual(r.mainHold.builds, ['alpha']); assert.equal(find('alpha').status, 'queued'); assert.equal(holdNotes('alpha').length, 1);
+    early.push(...r.launched);
+    // a check that breaks is not a hold (fail open, logged); a missing file is not one either: the next case runs without it
+    writeFileSync(cli, 'process.exit(1);\n');
+    const st = json(pipe('status', '--json')); assert.equal(st.table.queued.length, 1);
+    rmSync(cli);
+  });
   t('e2e tick: one slot per account cap; the Fable build goes to the Max account, the Opus build to the Pro one', () => {
     const r = json(pipe('tick', '--json'));
+    assert.equal(r.mainHold, null, 'main is free again: the hold is gone from the tick'); r.launched.unshift(...early);
     assert.deepEqual(r.launched.map((l) => [l.id, l.account, l.model]).sort(), [['alpha', 'w-max', 'Fable'], ['beta', 'w-pro', 'Opus']], JSON.stringify({ waits: r.plan.waits, failed: r.failed }));
     const log = readFileSync(join(tmp, 'launches.log'), 'utf8');
     assert.match(log, /--name alpha .*--account w-max/); assert.match(log, /--model claude-fable-5-2/); assert.match(log, /--name beta .*--account w-pro/); assert.match(log, /--model claude-opus-5-5/);

@@ -662,7 +662,7 @@ function sweepEnded(b, env, out) {
  */
 export function advance({ env = process.env, launch = launchStep, build = '' } = {}) {
   if (!PL) throw new Error('pipeline2: pipeline.mjs is not bound (import it, or call ready() first)');
-  const out = { split: [], rejected: [], clashes: [], clashFixes: [], prs: [], pulled: [], ready: [], launched: [], failed: [], ended: [], waits: [], active: '', emergency: [], hand: [], budget: null, ...(build ? { build } : {}) };
+  const out = { split: [], rejected: [], clashes: [], clashFixes: [], prs: [], pulled: [], ready: [], launched: [], failed: [], ended: [], waits: [], held: [], active: '', emergency: [], hand: [], budget: null, ...(build ? { build } : {}) };
   let store = loadStore();
   // sessions, their meters and tmux are on the VPS host: the budgets and the hand builds are looked after there only
   // (a test harness, which names its accounts in AXF_P2_ACCOUNTS, takes part only when it brings its own meters folder)
@@ -694,7 +694,11 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
     // the next in line starts; a clash with a build that is not on main yet goes on its record and never keeps it out
     {
       const next = nextToActivate(p2Builds(loadStore()), attemptCap(env));
-      if (next && (!build || next.id === build)) {
+      // main-hold@1: while main is red after a CI skip the next in line does not start (the check lets the
+      // fix-forward build through); the dispatcher's tick writes the build note
+      const hold = next && (!build || next.id === build) && typeof PL.mainHold === 'function' ? PL.mainHold(next.id, { env }) : null;
+      if (hold?.held) { out.held.push({ id: next.id, reason: hold.reason }); logLine({ event: 'main-hold', build: next.id, reason: hold.reason }); }
+      else if (next && (!build || next.id === build)) {
         clashAtStart(next, out);
         if (move(next.id, 'pulling-main', { why: next.status === P2.FAILED ? 'no other build is active (it failed while it waited: starting it now)' : 'no other build is active' })) active = loadStore().builds.find((x) => x.id === next.id);
       }
@@ -702,7 +706,7 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
     store = loadStore();
   }
   { const all = p2Builds(store);
-    const whyWaits = (w) => (isHeld(w) ? 'on hold: release it to give it its turn'
+    const whyWaits = (w) => (out.held.some((h) => h.id === w.id) ? PL.mainHoldWhy(out.held.find((h) => h.id === w.id).reason) : isHeld(w) ? 'on hold: release it to give it its turn'
         : allDeferred(w, all) ? `every step is deferred: it starts by itself when ${BC.refName(deferredNow(P2.liveSteps(w).find((s) => deferredNow(s, all)), all))} lands`
           : `waiting for ${active?.id ?? 'the active build'} to land (one active build at a time; nothing pulls main while one is active)`);
     for (const w of all.filter((b) => waitsTurn(b, attemptCap(env)) && !P2.isEmergency(b) && b.id !== active?.id && (!build || b.id === build))) out.waits.push({ id: w.id, why: whyWaits(w) }); }
