@@ -202,6 +202,51 @@ def test_against_a_live_host() -> None:
         h.close()
 
 
+def test_stale_code_is_flagged() -> None:
+    """A daemon that is up but runs code older than its own files on main is amber, with the commit, when it was
+    loaded and what changed; one that is merely behind HEAD (none of its files changed) stays green."""
+    hh = _load("host_health", ROOT / "apps/console-web/plugins/systems-check/server/host_health.py")  # axf-plugin:systems-check
+    old, head = "a" * 40, "b" * 40
+    base = {"unit": "axf-builds-live.service", "kind": "daemon", "status": "up", "mode": "host", "unitState": "active", "since": "2026-11-28T16:29:00Z", "reachable": True}
+    runs = {"commit": old, "startedAt": "2026-11-28T16:29:00Z", "head": head, "behind": 41}
+    rows = {"stale": {**base, "id": "builds-live", "runs": {**runs, "stale": True, "changed": ["framework/cli/builds-live.mjs", "framework/cli/builds-store.mjs"], "changedCount": 2}},
+            "behind": {**base, "id": "builds-live", "runs": {**runs, "stale": False, "changed": [], "changedCount": 0}},
+            "api": {**base, "id": "host-api", "unit": "axf-host-api.service", "runs": {**runs, "stale": True, "changed": ["deploy/host-services/axf-hostd.mjs"], "changedCount": 1}}}
+
+    class Fake:
+        endpoint_used = "unix:/x"
+        restarted: list[str] = []
+
+        def __init__(self, *keys: str) -> None:
+            self.keys = keys
+
+        def services(self, fresh: bool = False) -> dict[str, Any]:
+            return {"services": [rows[k] for k in self.keys]}
+
+        def health(self) -> dict[str, Any]:
+            return {"ok": True, "services": 2}
+
+        def unit(self, sid: str, verb: str, **kw: Any) -> dict[str, Any]:
+            Fake.restarted.append(f"{verb} {sid}: {kw['reason']['description']}")
+            return {"unit": f"axf-{sid}.service", "state": "active"}
+
+    os.environ["AXF_HOST_SERVICES"] = "1"
+    try:
+        m = {"id": "builds-live", "kind": "daemon", "unit": "axf-builds-live.service"}
+        st = hh.service_probe(lambda: Fake("stale"), m)()
+        assert st["status"] == "warn" and "runs old code: commit aaaaaaaaa, loaded 2026-11-28T16:29:00Z" in st["summary"], st
+        assert "2 of its own file(s) changed on main since (framework/cli/builds-live.mjs, framework/cli/builds-store.mjs)" in st["summary"], st
+        assert any(d.startswith("code: commit aaaaaaaaa") for d in st["details"]), st
+        ok = hh.service_probe(lambda: Fake("behind"), m)()
+        assert ok["status"] == "ok" and any("41 commit(s) behind HEAD bbbbbbbbb, none of its own files changed" in d for d in ok["details"]), ok
+        assert hh.service_fix(lambda: Fake("stale"), m)()["state"] == "done" and Fake.restarted[-1].startswith("restart builds-live: The host service runs code older"), Fake.restarted
+        api = hh.host_api_probe(lambda: Fake("api"), ["host-api", "builds-live"])()
+        assert api["status"] == "warn" and "axf-host-api.service runs old code" in api["summary"], api
+        assert hh.host_api_probe(lambda: Fake("behind"), ["host-api"])()["status"] == "ok"
+    finally:
+        os.environ.pop("AXF_HOST_SERVICES", None)
+
+
 def test_capability() -> None:
     import plugin_services
 

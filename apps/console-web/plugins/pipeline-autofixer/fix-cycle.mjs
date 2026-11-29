@@ -531,6 +531,18 @@ export async function land(slug, { title = '', body = '', message = '', probe = 
   }
 }
 
+/**
+ * The fix is on main: the VPS checkout pulls it now (the host's own update, the one cron runs) and host daemons whose
+ * own code it changed are restarted, one at a time, so the fix runs instead of waiting for someone to restart them
+ * (deploy/host-services/code-refresh.mjs pull, in a unit of its own). Best effort; a checkout the host services do
+ * not run from (a test clone, a worktree) is left alone by the hook itself.
+ */
+function codeRefresh() {
+  const hook = join(GIT_ROOT, 'deploy', 'host-services', 'code-refresh.mjs');
+  if (!existsSync(hook) || process.env.AXF_CODE_REFRESH === 'off') return;
+  try { spawnSync(process.execPath, [hook, 'pull', '--detach', '--from', 'autofixer', '--json'], { cwd: GIT_ROOT, encoding: 'utf8', timeout: 30_000 }); } catch (e) { note(`code refresh: ${e.message}`); }
+}
+
 async function finishMerged(rec, p, head, repo, { self = false, method = '' } = {}) {
   rec.mergedSha = p.merge_commit_sha; rec.mergedAt = p.merged_at; rec.phase = 'merged';
   event(rec, 'merge', true, { sha: rec.mergedSha, self }); saveCycle(rec);
@@ -543,6 +555,7 @@ async function finishMerged(rec, p, head, repo, { self = false, method = '' } = 
   if (self && rec.branch?.startsWith('autofix/')) branchDeleted = await gh('DELETE', `/repos/${repo}/git/refs/heads/${rec.branch}`).then(() => true, (e) => { note(`branch ${rec.branch}: ${e.message}`); return false; });
   if (rec.buildId) await buildNote(rec.buildId, `PR #${p.number} merged as ${rec.mergedSha}${self ? ' by the Pipeline Autofixer itself' : ''}.`);
   emit('merge', true, { slug: rec.slug, pr: p.number, ciRun: rec.ciRun ?? null, sha: rec.mergedSha, head, by: self ? BY : (p.merged_by?.login || null), self, ...(method ? { method } : {}), branchDeleted });
+  codeRefresh();
   return EXIT.ok;
 }
 

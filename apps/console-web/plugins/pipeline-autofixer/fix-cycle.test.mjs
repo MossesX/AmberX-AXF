@@ -148,7 +148,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 // ------------------------------------------------------------------------------------------------ running the CLI
 const env = {
   ...gitEnv, HOME: tmp, AXF_PLUGINS_DATA_DIR: join(tmp, 'plugins'), AXF_STATE: join(tmp, 'state.json'), AXF_DATA_URL: 'off', AXF_DATA_DIR: join(tmp, 'axf-data'),
-  AXF_AUTOFIX_NOTIFY: 'off', AXF_PIPELINE_CONSOLE: 'off', AXF_SLOTS: 'off',
+  AXF_AUTOFIX_NOTIFY: 'off', AXF_PIPELINE_CONSOLE: 'off', AXF_SLOTS: 'off', AXF_CODE_REFRESH: 'off',
   AXF_AUTOFIX_REPO: checkout, AXF_AUTOFIX_WORKTREES: join(tmp, 'worktrees'), AXF_AUTOFIX_PLAN_LOG: planLog, AXF_AUTOFIX_POLL_SEC: '1', AXF_AUTOFIX_GH_RETRY_MS: '50',
   AXF_LAND_REPO_SLUG: 'o/r', AXF_LAND_GITHUB_API: `http://127.0.0.1:${server.address().port}`,
   AXF_GITHUB_APP_DIR: join(tmp, 'gh', 'github-app'), GITHUB_TOKEN_PAT: 'test-token', AXF_MAIN_HOLD_FILE: holdFile,

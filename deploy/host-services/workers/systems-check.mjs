@@ -2,13 +2,16 @@
  * Host worker: systems check runner (host-service systems-check). Each pass refreshes the host report
  * (console-doctor.sh --report → .axf-console/host-check.json, which the console's systems check already reads) and
  * measures what only the host can see: disk use of / and the data folder, Docker space, the checkout's git state.
- * Those land in <dataDir>/checks.json as health@1 items (host-disk, host-docker-space, host-git) that the console's
- * systems check shows. `fix` runs one Auto fix from the manifest's list (confirm). Shadow: measure, never fix.
+ * Those land in <dataDir>/checks.json as health@1 items (host-disk, host-docker-space, host-git, host-code) that the
+ * console's systems check shows. host-code is which commit each host daemon started on against the checkout's HEAD
+ * (deploy/host-services/code-refresh.mjs): a daemon whose own files changed since it started is flagged, and the pass
+ * that finds one starts the refresh that restarts it (fix it yourself), so the flag only stays when that did not work.
+ * `fix` runs one Auto fix from the manifest's list (confirm). Shadow: measure, never fix.
  */
 import { statfsSync } from 'node:fs';
 
 const task = (ctx, name, timeoutMs = 300000) => ctx.sudo([`${ctx.root}/deploy/host-services/bin/axf-task`, name], { timeoutMs });
-const FIX_TASK = { 'host-report': 'doctor-report', 'host-docker': 'console-install', 'host-update-cron': 'console-install', 'host-anthropic-keyfile': 'keyfile-perms', 'host-claude-pick': 'claude-pick-install' };
+const FIX_TASK = { 'host-code': 'code-refresh', 'host-report': 'doctor-report', 'host-docker': 'console-install', 'host-update-cron': 'console-install', 'host-anthropic-keyfile': 'keyfile-perms', 'host-claude-pick': 'claude-pick-install' };
 
 function diskItem(path, label, s) {
   try {
@@ -18,6 +21,28 @@ function diskItem(path, label, s) {
     const status = pct >= s.diskErrorPct ? 'error' : pct >= s.diskWarnPct ? 'warn' : 'ok';
     return { id: `host-disk${label ? `-${label}` : ''}`, status, title: `Disk ${path}`, message: `${pct}% used, ${free} GB free`, fix: status === 'ok' ? null : { service: 'maintenance', action: 'clear-docker-cache' } };
   } catch (e) { return { id: `host-disk${label ? `-${label}` : ''}`, status: 'warn', title: `Disk ${path}`, message: `cannot read: ${e.message}` }; }
+}
+
+/**
+ * The host-code item from a host-code@1 status (code-refresh.mjs status). `since` = the stale ids of the last pass:
+ * a daemon stale for the first time is being restarted by this pass (warn only when it was already stale last time).
+ */
+export function codeItem(st, since = []) {
+  const fix = { service: 'systems-check', action: 'fix', args: { check: 'host-code' } };
+  if (!st || !Array.isArray(st.services)) return { id: 'host-code', status: 'warn', title: 'Host services code', message: 'cannot tell which commit the host services run (code-refresh.mjs status gave no answer)', stale: [] };
+  const run = st.services.filter((s) => s.active);
+  const stale = run.filter((s) => s.stale);
+  const head = String(st.head || '').slice(0, 9);
+  if (!stale.length) return { id: 'host-code', status: 'ok', title: 'Host services code', message: `${run.length} host service(s) run current code (HEAD ${head}): ${run.map((s) => `${s.id} ${String(s.commit || '').slice(0, 9)}`).join(', ')}`, stale: [] };
+  const stuck = stale.filter((s) => since.includes(s.id));
+  const say = (s) => `${s.id} runs ${String(s.commit || '').slice(0, 9) || 'an unknown commit'}${s.startedAt ? ` loaded ${s.startedAt}` : ''}: ${s.why}${s.changed?.length ? ` (${s.changed.slice(0, 3).join(', ')}${s.changedCount > 3 ? ` +${s.changedCount - 3}` : ''})` : ''}`;
+  return {
+    id: 'host-code', status: stuck.length ? 'warn' : 'ok', title: 'Host services code', stale: stale.map((s) => s.id),
+    message: stuck.length
+      ? `${stuck.length} host service(s) still run old code after a restart was tried (HEAD ${head}): ${stuck.map(say).join('; ')}. What is on main for them is not running.`
+      : `${stale.length} host service(s) on old code, being restarted now (HEAD ${head}): ${stale.map(say).join('; ')}`,
+    fix: stuck.length ? fix : null,
+  };
 }
 
 export async function measure(ctx) {
@@ -33,6 +58,13 @@ export async function measure(ctx) {
   const dirty = lines.slice(1).filter((l) => !/^\?\? /.test(l)).length;
   const behind = Number((head.match(/behind (\d+)/) || [])[1] || 0);
   items.push({ id: 'host-git', status: !g.ok ? 'error' : dirty ? 'warn' : 'ok', title: 'Checkout /opt/axf', message: !g.ok ? `git status failed: ${g.stderr.trim().slice(0, 200)}` : `${head.replace(/^## /, '')}${dirty ? `, ${dirty} changed file(s)` : ', clean'}${behind ? `, ${behind} behind` : ''}` });
+  // which commit each host daemon runs against HEAD; a stale one is restarted by the refresh this pass starts
+  const cs = await task(ctx, 'code-status', 60000).catch((e) => ({ ok: false, stdout: '', stderr: e.message }));
+  let st = null; try { st = cs.ok ? JSON.parse(cs.stdout.trim().split('\n').pop()) : null; } catch { st = null; }
+  const before = (ctx.readJson(`${ctx.dataDir}/checks.json`, null)?.items || []).find((i) => i.id === 'host-code')?.stale || [];
+  const code = codeItem(st, before);
+  if (code.stale.length && !ctx.dryRun) await task(ctx, 'code-refresh', 60000).catch(() => null);
+  items.push(code);
   return items;
 }
 

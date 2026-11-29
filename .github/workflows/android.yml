@@ -198,6 +198,7 @@ jobs:
       - run: node framework/spec/check-host-services.mjs             # host-services@1: every deploy/host-services/services/*.json manifest, defaults and errors, sudoers lines, control targets, endpoints from env, up / degraded / down / unknown with since, call results → host_service_down, schema snapshots
       - run: node deploy/host-services/test-hostd.mjs                # axf-hostd: worker loop under the mode file, socket API, heartbeat, journald lines, host API (list, actions, confirm, settings, mode, rollback, logs), loopback token, CLI, host_service_down
       - run: node deploy/host-services/test-sudoers.mjs              # the sudo whitelist holds only what the manifests declare (axf-* expanded, no ALL / shell / free wildcard), the committed file is current
+      - run: node deploy/host-services/test-code-refresh.mjs         # host daemons restart on new code after a pull: whose code a file is, only stale daemons, one at a time, mid-job skipped, start commit reported (socket, heartbeat, host API), every update path calls the hook
       - run: node deploy/host-services/axf-hostd.mjs --check         # every manifest loads and every declared action has a worker function
       - run: bash deploy/dryrun/host-services.sh                     # install-host-services.sh --dry-run / --only / --uninstall: rendered units, env files, sudoers, calls
       - run: bash deploy/dryrun/host-services-rollback.sh            # migration drill: container → shadow (runs compared) → host (cron aside) → rollback (unit stopped, cron back), verified
