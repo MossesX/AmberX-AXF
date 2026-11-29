@@ -42,6 +42,7 @@ export const NAMESPACES = Object.freeze({
   sessions: { label: 'Session archives', kinds: ['record', 'blob', 'journal'], today: '/projects/amberx-axf/_data/sessions' },
   console: { label: 'Console hub data', kinds: ['record', 'journal', 'blob'], today: '/projects/amberx-axf/_data/<folder>' },
   phone: { label: 'Phone Connect devices, pairings, commands', kinds: ['record', 'journal'], pluginFolder: 'phone-connect', today: '.axf-console/plugins/phone-connect' }, // phone-connect@1: a core namespace kept in the plugin's folder: axf-not-plugin:phone-connect
+  'ci-skip': { label: 'CI skip decisions and the hold on main', kinds: ['record'], today: '/projects/amberx-axf/_data/ci-skip' }, // ci-skip@1 skips/<id>.json, main-hold@1 main-hold.json
   _meta: { label: 'Store state', kinds: ['record', 'journal'], internal: true, today: '' },
 });
 export const LIMITS = Object.freeze({
