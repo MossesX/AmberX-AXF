@@ -51,7 +51,8 @@
  *                                  spooled). The next step goes out on the next tick, never inside an exit.
  *   Spool: AXF_PIPELINE_EXITS (default /run/axf-pipeline-exits; off under a scratch AXF_BUILDS_STORE unless set): one
  *   <name>.json per step exit holding the exit-record args (an argv array, { args: [...] }, or { build, step, session, exit,
- *   hit, account }). The tick command records each first, deletes the file, and runs its exit-post detached.
+ *   hit, account }). Every tick (tick() itself: the cron's `orchestrator.mjs tick` and `pipeline.mjs tick` alike) records
+ *   each first, deletes the file, and runs its exit-post detached.
  *   … accounts [--json]            every account as the pipeline sees it (Fable yes / no, parallel, running)
  *   … selfcheck [--request] [--reason r] [--json]   check every account one by one, release stale claims / slots / builds,
  *                                  rebuild the account snapshot, alert AmberX on a fix or an unusable account. Off the host
@@ -2065,6 +2066,12 @@ export function mainHold(build = '', { env = process.env } = {}) {
 export const mainHoldWhy = (reason = '') => (reason && reason !== MAIN_HOLD_LINE ? `${MAIN_HOLD_LINE} (${str(reason, 300)})` : MAIN_HOLD_LINE);
 
 export function tick({ env = process.env } = {}) {
+  // step exits spooled while their record could not be written come first, before anything is read or decided: the
+  // pass below then sees them. Every caller of tick() gets this (the cron's `orchestrator.mjs tick`, `pipeline.mjs
+  // tick`, a fill round). Safe to repeat (a recorded exit is recorded once, its file is gone); a failure here is
+  // logged and the tick carries on.
+  let exits = [];
+  try { exits = ingestExitSpool({ env }); } catch (e) { logLine({ event: 'exit-spool-failed', error: str(e?.message, 300) }); }
   // vps-reaper@1: the orchestrator runs the same check as the VPS cron before it decides anything (throttled)
   const reaped = reapFirstSync('dispatcher', { env });
   if (reaped?.ran && reaped.actions?.length) logLine({ event: 'reaped-ghosts', by: 'dispatcher', title: reaped.summary?.title ?? '', actions: reaped.actions.map((a) => `${a.type} ${a.what}: ${a.why}`).slice(0, 40) });
@@ -2228,7 +2235,7 @@ export function tick({ env = process.env } = {}) {
   for (const fn of TICK_HOOKS) {
     try { fn({ state: next, plan, launched, ended, failed, env }); } catch (e) { logLine({ event: 'hook-failed', error: str(e.message, 300) }); }
   }
-  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2 };
+  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2, exits };
 }
 
 const MAX_PICK_TRIES = 4;
@@ -2584,9 +2591,8 @@ async function main(argv) {
       r.tick ? (r.tick.error ? `tick failed: ${r.tick.error}` : `tick: launched ${r.tick.launched.map((l) => `${l.id} on ${l.account} (${l.model})`).join(', ') || 'nothing'}${r.tick.waits.map((w) => ` · ${w.id} waits: ${w.why}`).join('')}`) : ''].filter(Boolean).join('\n'));
   }
   if (cmd === 'tick') {
-    // step exits spooled while their record could not be written come first: the pass below then sees them
-    let exits = []; try { exits = ingestExitSpool(); } catch (e) { logLine({ event: 'exit-spool-failed', error: str(e?.message, 300) }); }
-    const r = { ...tick(), exits };
+    // tick() ingests the spooled step exits first and returns them as `exits`
+    const r = tick(); const exits = r.exits ?? [];
     return out(r, [`tick ${r.at}`, exits.length ? `spooled exits: ${exits.map((x) => `${x.id ?? x.file}${x.step ? `/${x.step}` : ''} ${x.rejected ? 'rejected' : x.deferred ? 'deferred' : x.recorded ? x.status : 'already recorded'}`).join(', ')}` : '', `split ${r.intake.split.length} · ended ${r.ended.map((e) => `${e.id} ${e.outcome}`).join(', ') || 'none'} · launched ${r.launched.map((l) => `${l.id} on ${l.account} (${l.model})`).join(', ') || 'none'}${r.failed.length ? ` · launch failed ${r.failed.map((f) => `${f.id}: ${f.error}`).join('; ')}` : ''}`,
       r.mainHold ? `${r.mainHold.line}${r.mainHold.builds.length ? ` · not started: ${r.mainHold.builds.join(', ')}` : ''}${r.mainHold.reason ? ` · ${r.mainHold.reason}` : ''}` : '',
       ...r.plan.waits.filter((w) => !w.mainHold).map((w) => `  waits: ${w.id}: ${w.why}`), r.idle ? `IDLE since ${r.idle.since}: ${r.idle.reason}` : '', r.selfCheck ? `self-check: ${r.selfCheck.line}` : ''].filter(Boolean).join('\n'));
