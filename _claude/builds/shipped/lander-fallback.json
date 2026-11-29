@@ -1,0 +1,238 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-lander-fallback",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-29T08:32:40Z",
+ "build": {
+  "id": "lander-fallback",
+  "title": "Lander fallback: combine step branches and land through a fresh PR",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.",
+  "verbatim": false,
+  "at": "2026-11-28T00:00:00Z",
+  "source": "voice",
+  "by": "lander-fallback--s2",
+  "addenda": []
+ },
+ "brief": "# Lander fallback: combine step branches and land through a fresh PR: step s5\n\nBuild lander-fallback (Pipeline 2.0), step s5 of 8. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-fallback--s5 (already cut from main) · branch claude/lander-fallback--s5.\n\n## Your step\nCreate the fallback orchestration module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback.js). Sibling modules are built in parallel and are not on main yet, so code against these contracts with lazy requires and an injectable deps parameter for tests: ./lander-fallback-combine exports combineStepBranches({buildId, repoDir, stepBranches, onConflict}) -> {ok, branch, worktree, merged, conflicts, error}; ./lander-fallback-conflict exports resolveConflict({buildId, worktree, branch, stepBranch, files}) -> {resolved, sessionId, error}; ./lander-fallback-pr exports landViaFreshPr({buildId, branch, worktree, title}) -> {ok, prNumber, prUrl, ci, merged, error}; ./lander-fallback-log exports recordAttempt(buildId, attempt) and listAttempts(buildId). Export (1) shouldFallback({build, failedTries, landerPr, lastError, now}) -> {fallback:boolean, reason}. It is true only when all steps are done and the regular path has failed at least LANDER_FALLBACK_AFTER tries (default 3, constant plus env override), with reason 'empty-lander-pr' (lander PR holds only the empty 'started' commit), 'main-gate-refused' (main gate refused a direct push), or 'stuck-finished' (build finished and not moved to landing for over 15 minutes). (2) async runLanderFallback({build, reason, deps}) which runs combine (with resolveConflict as onConflict), then landViaFreshPr, then on success marks the build landed through the lander's or store's existing mark-landed function so it frees the active place. It records an attempt for every stage outcome, guards with a per-build in-progress lock, caps fallback attempts at 3 per build, and returns {ok, landed, attempt}. Do not edit the existing lander file. Add unit tests in lander-fallback.test.js with all deps stubbed (each reason, not before N tries, success marks landed, combine failure, CI failure, lock, cap). Commit.\n\nFiles: apps/console-web/server/builds/lander-fallback.js, apps/console-web/server/builds/lander-fallback.test.js. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Nov 28 2026 (voice): make the landing fallback a permanent part of the pipeline's lander, not just the autofixer.\n\nBrett, Nov 28 2026 (voice): permanent in the pipeline.\n\nWhen a build's steps are all done but the normal lander fails to land it after a few tries (lander PR holds only the empty 'started' commit, main gate refuses a direct push, or the build sits finished and never moves to landing), the lander itself does this automatically:\n1. Cut land/<build> from current origin/main.\n2. Merge every step branch claude/<build>--sN into it; on a conflict, start a fix session to resolve it.\n3. Push it, open a PR, run CI once (or skip it when the CI skip gate allows), merge the PR.\n4. Mark the build landed so it frees the active place.\n5. Log every attempt and show it on the build.\nOnly after the regular path has failed. Tests, report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "mossesx-max-"
+ ],
+ "runs": [
+  {
+   "session": "axf-lander-fallback--s5--paulie",
+   "account": "mossesx-max-",
+   "model": "Fable",
+   "startedAt": "2026-11-29T03:26:17.354Z",
+   "endedAt": "2026-11-29T03:37:12.153Z",
+   "exit": 0,
+   "costUsd": 2.5586
+  },
+  {
+   "session": "axf-lander-fallback--s5--gina",
+   "account": "mossesx-max-",
+   "model": "Fable",
+   "startedAt": "2026-11-29T03:43:36.193Z",
+   "endedAt": "2026-11-29T03:45:33.983Z",
+   "exit": 0,
+   "costUsd": 0.1891
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Create the combine module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-combine.js; find the lander first and put it in the same folder). Export async combineStepBranches({buildId, repoDir, stepBranches, onConflict}) which: fetches origin, cuts land/<buildId> from current origin/main in a fresh temporary worktree (deleting any stale local land/<buildId> first), then merges every step branch claude/<buildId>--sN in step order with --no-ff. If stepBranches is not passed, list them from origin by the claude/<buildId>--s* pattern. On a merge conflict call onConflict({buildId, worktree, branch, stepBranch, files}) and expect {resolved:boolean, sessionId?}; if it is not resolved, abort the merge and stop. Return {ok, branch, worktree, merged:[...], conflicts:[{stepBranch, files, resolved, sessionId}], error?}. No pushing and no PR work here. Read the pipeline autofixer's existing landing fallback for reference, but do not edit it or the lander. Add unit tests in lander-fallback-combine.test.js beside it using throwaway git repos (clean merge, conflict resolved by stub, conflict unresolved). Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T03:26:17.354Z",
+   "doneAt": "2026-11-29T02:21:04.954Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Create the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the same session launcher the pipeline autofixer and fix steps already use (import it, do not edit it). The session prompt tells it to resolve the listed conflicted files, keep both steps' intent, and finish the merge commit. Wait for the session with a timeout, then verify there are no conflict markers or unmerged paths and that the merge commit exists. Return {resolved:boolean, sessionId, error?} and never throw. Add unit tests in lander-fallback-conflict.test.js with the session launcher stubbed (resolved, session fails, timeout, markers left behind). Touch only these two files. Commit.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-11-29T04:15:56.694Z",
+   "doneAt": "2026-11-29T05:21:12.733Z",
+   "actualMin": 65,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Create the fresh-PR landing module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-pr.js). Export async landViaFreshPr({buildId, branch, worktree, title}) which: pushes land/<buildId> to origin (force-with-lease, since the branch is owned by the fallback); opens a new PR against main, reusing an open PR for that branch if one exists; asks the existing CI skip gate whether CI may be skipped (import the gate, do not edit it); otherwise runs or waits for CI exactly once with no re-runs; merges the PR when CI passed or was skipped. Use the same GitHub helper (gh or API wrapper) the lander already uses. Return {ok, prNumber, prUrl, ci:'passed'|'skipped'|'failed', merged:boolean, error?} and never throw. Add unit tests in lander-fallback-pr.test.js with the GitHub and CI helpers stubbed (CI skipped, CI passed, CI failed so no merge, push rejected, existing PR reused). Touch only these two files. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T02:21:04.954Z",
+   "doneAt": "2026-11-29T03:20:10.124Z",
+   "actualMin": 59,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Create the attempt log module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-log.js). Export recordAttempt(buildId, attempt) and listAttempts(buildId). An attempt is {n, at (ISO time), reason:'empty-lander-pr'|'main-gate-refused'|'stuck-finished', stage:'combine'|'conflict'|'push'|'pr'|'ci'|'merge'|'landed', ok:boolean, branch, prNumber?, prUrl?, ci?, conflicts?, error?}. Persist attempts on the build's record in the one store, under the field landerFallback: {attempts:[...], lastAt, landed:boolean}, through the store's existing build-update API (no schema change, no new table). Cap the list at the latest 50 and also write one line per attempt to the pipeline log. Add unit tests in lander-fallback-log.test.js against a temp or stubbed store (append, numbering, cap, unknown build). Touch only these two files. Commit.",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-11-29T03:20:10.124Z",
+   "doneAt": "2026-11-29T03:26:20.832Z",
+   "actualMin": 6,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Create the fallback orchestration module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback.js). Sibling modules are built in parallel and are not on main yet, so code against these contracts with lazy requires and an injectable deps parameter for tests: ./lander-fallback-combine exports combineStepBranches({buildId, repoDir, stepBranches, onConflict}) -> {ok, branch, worktree, merged, conflicts, error}; ./lander-fallback-conflict exports resolveConflict({buildId, worktree, branch, stepBranch, files}) -> {resolved, sessionId, error}; ./lander-fallback-pr exports landViaFreshPr({buildId, branch, worktree, title}) -> {ok, prNumber, prUrl, ci, merged, error}; ./lander-fallback-log exports recordAttempt(buildId, attempt) and listAttempts(buildId). Export (1) shouldFallback({build, failedTries, landerPr, lastError, now}) -> {fallback:boolean, reason}. It is true only when all steps are done and the regular path has failed at least LANDER_FALLBACK_AFTER tries (default 3, constant plus env override), with reason 'empty-lander-pr' (lander PR holds only the empty 'started' commit), 'main-gate-refused' (main gate refused a direct push), or 'stuck-finished' (build finished and not moved to landing for over 15 minutes). (2) async runLanderFallback({build, reason, deps}) which runs combine (with resolveConflict as onConflict), then landViaFreshPr, then on success marks the build landed through the lander's or store's existing mark-landed function so it frees the active place. It records an attempt for every stage outcome, guards with a per-build in-progress lock, caps fallback attempts at 3 per build, and returns {ok, landed, attempt}. Do not edit the existing lander file. Add unit tests in lander-fallback.test.js with all deps stubbed (each reason, not before N tries, success marks landed, combine failure, CI failure, lock, cap). Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "",
+   "doneAt": "",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Wire the fallback into the existing lander and the orchestrator's landing tick. Find them under apps/console-web/server/builds/ (the lander file and the orchestrator loop that moves finished builds to landing) and edit only those existing files. Track the regular path's failed landing tries per build (persist a counter such as landTries on the build record if one does not already exist). After each failed regular try, and on each tick for builds that are finished but not in landing, call shouldFallback({build, failedTries, landerPr, lastError, now}) from ./lander-fallback; when it returns fallback:true, call runLanderFallback({build, reason}) and do not retry the regular path at the same time. ./lander-fallback is built in a parallel step and is not on main yet: require it lazily inside the call site, with the contract shouldFallback(...) -> {fallback, reason} and async runLanderFallback({build, reason}) -> {ok, landed, attempt}. The regular path must stay first and unchanged while it succeeds, and a thrown fallback must never crash the tick (catch and log). Leave the autofixer's own fallback in place. Extend the lander's existing test file with cases, stubbing ./lander-fallback: no fallback while the regular path succeeds, fallback fires after N failures, stuck-finished build is picked up by the tick, fallback error is swallowed. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T03:26:20.832Z",
+   "doneAt": "2026-11-29T04:01:52.058Z",
+   "actualMin": 36,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, prNumber, prUrl, ci, conflicts, error}], lastAt, landed}. List each attempt with time, reason in plain words (lander PR was empty / main gate refused the push / finished but never moved to landing), stage reached, ok or failed, PR link, CI passed/skipped/failed, conflict count and error text. Show a small 'landed by fallback' or 'fallback failed' badge on the build row. Hide the section when there are no attempts. If the builds API route whitelists build fields, add landerFallback to that route's payload (the builds route under apps/console-web/server/routes/; this step is the only one touching it). Do not touch apps/console-web/server/builds/. Add or extend the plugin's UI test for the section (no attempts, failed attempt, landed attempt). Commit.",
+   "model": "Fable",
+   "estimate": "13 min",
+   "estimateMin": 13,
+   "startedAt": "2026-11-29T04:07:08.929Z",
+   "doneAt": "2026-11-29T04:15:56.694Z",
+   "actualMin": 9,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "Tests and report. Add one end-to-end test as a new file apps/console-web/server/builds/lander-fallback.e2e.test.js that drives the whole fallback through the injected deps contract of ./lander-fallback: shouldFallback and runLanderFallback({build, reason, deps}), with deps combineStepBranches, resolveConflict, landViaFreshPr, recordAttempt, listAttempts and mark-landed. Use throwaway git repos with a bare 'origin' and two or three claude/<build>--sN branches, and a stubbed GitHub/CI layer. Cover: regular path fails 3 times then fallback lands and the build is marked landed and frees the active place; a conflict resolved by a stubbed fix session; CI failure leaves the build unlanded with a logged attempt; CI skipped when the skip gate allows. The sibling modules land in the same PR, so require them lazily and skip the suite with a clear message if a module is missing in this worktree. Run the existing builds test suite and record the real results. Write the report _claude/builds/reports/lander-fallback.md: what the fallback does, when it triggers (the three reasons, after N tries), module map and contracts, how attempts are logged and shown, the settings (LANDER_FALLBACK_AFTER, attempt cap), test results as actually run, and anything skipped or left open. Touch only these two files. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-29T04:01:52.058Z",
+   "doneAt": "2026-11-29T04:07:08.929Z",
+   "actualMin": 5,
+   "done": true
+  }
+ ],
+ "branch": "claude/lander-fallback--s5",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 971,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/971"
+ },
+ "landedCommit": "58e6843cba93b1ac65752a46c9e2eb23f8edb887",
+ "commits": [
+  "60e144498a81b3d5fdffa648ed23ffecc16c3247"
+ ],
+ "mergedAt": "2026-11-29T08:28:17Z",
+ "landedAt": "2026-11-29T05:22:57Z",
+ "files": [
+  "deploy/lander/lander-fallback.mjs",
+  "deploy/lander/test/lander-fallback.test.mjs"
+ ],
+ "areas": [
+  {
+   "kind": "deploy",
+   "id": "deploy",
+   "files": [
+    "deploy/lander/lander-fallback.mjs",
+    "deploy/lander/test/lander-fallback.test.mjs"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "name": "The regular path fails 3 times (three real refused pushes to main), the fallback stays off before the third, each of the three reasons starts it after, LANDER_FALLBACK_AFTER=5 holds it back; then it lands: files on main, one PR, CI started once, build landed with the merge evidence, steps in-pr, six",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "Two steps conflict on one file; the stubbed fix session resolves it in the combine worktree; the build lands with the resolved file on main and the conflict files on the attempt.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "A conflict the fix session cannot resolve: one failed conflict attempt, nothing pushed, main untouched.",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "CI fails: the build stays at build-complete and keeps the active place, the PR stays open and unmerged, the failed ci attempt is on the build and in the pipeline log; three failed runs reach the cap, the fourth does nothing; CI was started once across all of them and the PR was reused.",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "CI skipped when the gate lets the head through: no CI run, merged, main hold started, skip record closed, attempts say skipped.",
+   "command": "",
+   "result": "skip",
+   "detail": ""
+  },
+  {
+   "name": "A CI skip nobody answered: the run waits with no failed attempt and nothing merged; after approval the next call lands through the same branch and PR without combining or running CI again.",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "A held main: nothing is combined, no attempt recorded.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "The Builds page core reads the record the fallback wrote: \"fallback failed\" after the red run, \"landed by fallback\" after the next run lands.",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "**Run on Node 20 only.** Node 20 does not expand a quoted glob in node --test; the suites above were run with the shell expanding it. CI uses Node 22.",
+   "command": "node --test",
+   "result": "unknown",
+   "detail": ""
+  }
+ ],
+ "uiReview": [],
+ "cost": {
+  "usd": 2.7477,
+  "estimated": false,
+  "tokens": {
+   "input": 38,
+   "output": 843,
+   "cacheRead": 699890,
+   "cacheWrite": 81713
+  }
+ },
+ "report": "_claude/builds/reports/lander-fallback.md",
+ "open": []
+}
