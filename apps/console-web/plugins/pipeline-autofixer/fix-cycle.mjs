@@ -548,11 +548,21 @@ async function finishMerged(rec, p, head, repo, { self = false, method = '' } = 
 
 // --------------------------------------------------------------------------------------------------------- verify
 
-/** The newest push run of `wf` on main created after `run` (it contains run's commit), or null. */
+/**
+ * Which later push run on main judges a cancelled one (every later run contains its commit): the earliest that
+ * finished (not cancelled itself), else the earliest still going, else null. Taking the newest instead never settled
+ * on a busy main: each newest run was cancelled by the next push in turn, while an older later run was already green.
+ */
+export function judgingRun(runs, run) {
+  const later = (runs || []).filter((x) => x.head_branch === BASE && x.id !== run.id && Date.parse(x.created_at) > Date.parse(run.created_at))
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  return later.find((x) => x.status === 'completed' && x.conclusion !== 'cancelled') || later.find((x) => x.status !== 'completed') || null;
+}
+
+/** The push run of `wf` on main created after `run` that judges it (judgingRun), or null. */
 async function newerMainRun(repo, wf, run) {
-  const j = await gh('GET', `/repos/${repo}/actions/workflows/${encodeURIComponent(wf)}/runs?branch=${BASE}&event=push&per_page=20`);
-  const later = (j?.workflow_runs || []).filter((x) => x.head_branch === BASE && Date.parse(x.created_at) > Date.parse(run.created_at));
-  return later.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
+  const j = await gh('GET', `/repos/${repo}/actions/workflows/${encodeURIComponent(wf)}/runs?branch=${BASE}&event=push&per_page=50`);
+  return judgingRun(j?.workflow_runs, run);
 }
 
 async function mainHealth(repo, wf, sha, waitMin) {
