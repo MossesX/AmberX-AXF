@@ -140,6 +140,16 @@ try {
     assert.equal(createHash('sha256').update(readFileSync(f)).digest('hex'), before.projects['/_shared/_data/settings/apps/amberx-droid.json']);
     rmSync(out, { recursive: true, force: true });
   });
+  await t('a backup is never overwritten: two applies in the same second keep a tarball each', async () => {
+    const at = new Date().toISOString();
+    const a = await M.run({ cmd: 'apply', only: ['settings'], store, at });
+    const sha = createHash('sha256').update(readFileSync(a.namespaces[0].backup)).digest('hex');
+    put(join(R.projects, '_shared/_data/settings/apps/amberx-droid.json'), JSON.stringify({ theme: 'light', n: 2 }));
+    const b = await M.run({ cmd: 'apply', only: ['settings'], store, at });
+    assert.equal(a.ok && b.ok, true);
+    assert.notEqual(b.namespaces[0].backup, a.namespaces[0].backup);
+    assert.equal(createHash('sha256').update(readFileSync(a.namespaces[0].backup)).digest('hex'), sha, 'the first tarball is as it was written');
+  });
   await t('forced mismatch: a key edited on axf-data fails verify (and apply) with the key named', async () => {
     const cur = await store.get('builds/origins.json') || await store.get('builds/store.json');
     await store.put(`builds/${cur.path}`, { tampered: true }, { ifMatch: cur.etag });
