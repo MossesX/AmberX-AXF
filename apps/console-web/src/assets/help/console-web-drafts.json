@@ -813,6 +813,34 @@
         "title": "Built count",
         "text": "How many features in this group are built, out of all of them. Tap the row to fold or unfold the group.",
         "kind": "button"
+      },
+      {
+        "target": "mark-built",
+        "title": "Mark built",
+        "text": "Marks built.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "replace",
+        "title": "Replace",
+        "text": "Replaces the text you searched for.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "browse",
+        "title": "Browse",
+        "text": "Opens a picker to choose a folder or file.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "tone",
+        "title": "Tone",
+        "text": "Where you set “Tone”. Change it and the app uses the new value.",
+        "kind": "field",
+        "draft": true
       }
     ],
     "intros": []
