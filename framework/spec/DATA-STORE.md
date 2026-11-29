@@ -529,7 +529,7 @@ still files and move in their own steps (DATA-INVENTORY.md).
 - **The file is a read-only projection.** After every write that changed a build, the console checkout's `store.json`
   (the main checkout's, wherever the writer runs; `AXF_CONSOLE_ROOT` overrides) and its orchestrator exports are
   rewritten from the record (`projectConsole`), never to an older rev than the file holds. Console screens that still
-  read the file (activity, crew-live, the Builds page's change watch, ref-links, projects) keep showing the live store
+  read the file (activity, crew-live, the Builds page's change watch, projects) keep showing the live store
   until each reads the store itself; nothing reads the file as the store, and an edit to it is overwritten.
 - **Writers from before the cut.** A session still on code from before key-level modes keeps writing its own copy and
   publishes it to main through builds-live. Every new-code write flushes to main and pulls main back; in cutover that

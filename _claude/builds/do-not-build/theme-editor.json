@@ -1,0 +1,19 @@
+{
+  "id": "theme-editor",
+  "kind": "plugin",
+  "name": "Theme editor",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s5",
+  "reason": "Token-by-token editor for colour and style themes. Nothing outside its folder used it; it only consumed axf.token-tree@1 from the theme manager.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 17, verdict SAFE)",
+  "doNotRebuild": [
+    "The Theme editor screen (Colour and Style sections, tree / grid / swatches / compare views) and its settings tab",
+    "The theme-editor.open action and the /api/plugins/theme-editor routes"
+  ],
+  "stillKept": [
+    "Theme manager and its axf.token-tree@1 service (a separate plugin with its own move build)",
+    "Saved themes: plain asset@1 files any AXF app loads",
+    "Token control and the framework token registry"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s5-20261129-143256/theme-editor (plugin folder)"
+}

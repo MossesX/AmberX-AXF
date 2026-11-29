@@ -334,8 +334,8 @@ unchanged, so a dead host API never stops a service that was already in `host`.
 
 ### What never moves
 
-The console's UI, its REST / MCP / CLI / voice surface, the read-only git views (crew-live, codebase-changes,
-whats-shipped), the plugin command registry, recorders and anything in audit § 1b stay in the container in every mode.
+The console's UI, its REST / MCP / CLI / voice surface, the read-only git views (crew-live, codebase-changes),
+the plugin command registry, recorders and anything in audit § 1b stay in the container in every mode.
 
 ## Related contracts
 

@@ -114,6 +114,12 @@
         "text": "The “Last edited” column. Tap its header to sort the list by it.",
         "kind": "column",
         "draft": true
+      },
+      {
+        "target": "markdown",
+        "title": "Markdown",
+        "text": "Downloads the rows you see as a Markdown table.",
+        "kind": "button"
       }
     ],
     "intros": [

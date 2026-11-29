@@ -34,13 +34,13 @@ t('frecency: a use halves after the half-life, touch adds one', () => {
   assert.equal(s2.uses, 2); assert.ok(Math.abs(s2.score - 1.5) < 1e-9);
 });
 
-const enabled = ['a', 'b', 'c', 'd', 'e', 'f', 'push-banner', 'whats-shipped', 'console-commands', 'systems-check', 'plugin-manager'];
+const enabled = ['a', 'b', 'c', 'd', 'e', 'f', 'push-banner', 'alerts-bell', 'console-commands', 'systems-check', 'plugin-manager'];
 const stats: Record<string, UsageStat> = { a: { uses: 9, lastUsed: now, score: 9 }, b: { uses: 3, lastUsed: now, score: 3 }, c: { uses: 1, lastUsed: now - 30 * HALF_LIFE_MS, score: 50 }, d: { uses: 5, lastUsed: now, score: 5 } };
 
 t('startup: banners first, then core-on-start, pins, load-on-start, most used', () => {
   const cfg = normalizeLazyConfig({ preloadCount: 2, pins: ['f'], modes: { e: 'start' } });
-  const l = startupList({ enabled, cfg, banners: ['push-banner', 'whats-shipped', 'systems-check'], stats, now });
-  assert.deepEqual(l.map((x) => `${x.folder}:${x.reason}`), ['push-banner:banner', 'whats-shipped:banner', 'systems-check:banner', 'console-commands:core', 'f:pin', 'e:start', 'a:used', 'd:used']);
+  const l = startupList({ enabled, cfg, banners: ['push-banner', 'alerts-bell', 'systems-check'], stats, now });
+  assert.deepEqual(l.map((x) => `${x.folder}:${x.reason}`), ['push-banner:banner', 'alerts-bell:banner', 'systems-check:banner', 'console-commands:core', 'f:pin', 'e:start', 'a:used', 'd:used']);
 });
 
 t('startup: off plugins never load, not even as banners; unknown shapes load last to learn', () => {
