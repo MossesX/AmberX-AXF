@@ -847,13 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 13:20 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · orchestrator
-- 2026-11-29 13:21 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → sending (all) · orchestrator
-- 2026-11-29 13:22 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · orchestrator
-- 2026-11-29 13:22 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → building (all) · orchestrator
-- 2026-11-29 13:22 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 13:22 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
-- 2026-11-29 13:22 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
 - 2026-11-29 13:22 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
 - 2026-11-29 13:22 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
 - 2026-11-29 13:22 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
@@ -1247,6 +1240,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 18:48 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · orchestrator
 - 2026-11-29 18:48 UTC · `fix-autofixer-self-merge-ci-plugin` → building (all) · orchestrator
 - 2026-11-29 18:51 UTC · `plugin-lazy-load` → landed, note (all) · watchdog
+- 2026-11-29 18:51 UTC · `plugin-lazy-load` → complete, note (all) · verify
+- 2026-11-29 18:55 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · orchestrator
+- 2026-11-29 18:55 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · orchestrator
+- 2026-11-29 18:56 UTC · `fix-autofixer-self-merge-ci-plugin` → build-complete (all) · headless
+- 2026-11-29 18:56 UTC · `fix-autofixer-self-merge-ci-plugin` note (all) · orchestrator
+- 2026-11-29 18:58 UTC · `fix-store-json-off-main-ci-check-data` note (all) · watchdog
+- 2026-11-29 19:01 UTC · `lenny-land-all` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
