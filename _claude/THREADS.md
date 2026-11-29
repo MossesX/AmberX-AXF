@@ -847,41 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `dock-engine` added (4 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `theme-editor` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `token-control` added (14 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `model-upgrade-approval` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `theme-veto-pass` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `plugin-commands-auto` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `console-commands` added (8 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `pass-all` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `orch-live-sync` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `headless-tabs` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `whats-new-banner` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `notes-vault` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `kill-patches-pilot` added (8 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `toolbar-tap-confirm` added (21 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `claude-settings` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `follow-amber` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `home-cards-live` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `urgent-console-perf` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `land-merge-queue-first` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `audio-output-recorder` added (5 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `live-key-checks` added (12 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `ui-review` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `plan-studio` added (12 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `audio-extract` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `shipped-features-r2` added (22 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `amberx-claude-tokens` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `veto-everywhere` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `agent-voice` added (9 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `pr-only-merge` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `orch-pending-sync` added (3 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `asset-designer` added (17 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `walkthrough-studio-fable` added (7 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `axhub-web-rebuild` added (1 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `hubstore-fable` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `build-list-estimates-usd` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `banner-group` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `banner-group-fable` added (4 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `banner-working-icon` added (1 steps) (all) · auto-migrate
@@ -1247,6 +1212,41 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 19:26 UTC · `x.lib.charts` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:26 UTC · `x.console.repo` added (5 steps) (all) · auto-migrate
 - 2026-11-29 19:26 UTC · `x.lib.hub` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `urgent-main-ci-green` added (5 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `gizmo-companion` added (19 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `plugin-lazy-load` added (3 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `kill-patches-pilot` added (8 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `toolbar-tap-confirm` added (21 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `land-merge-queue-first` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `demonstration-designer-plugin-new-standalone` added (3 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `one-to-do-notes-and-tasks-plugin-in-the-console-take-it-out-of-amberx` added (5 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `skin-animations-swatches-skin-switch` added (8 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `plugin-removal-part-1-safe-plugins-no` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `autofixer-merges-own-fixes-no-lander` added (2 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.modules` added (8 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.deploy.console` added (2 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.state` added (8 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.uikits` added (7 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.libs.core` added (12 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.engine.uiport` added (5 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.engine.dev` added (4 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.session` added (7 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.python.port` added (17 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.plugins` added (10 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.work` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.showcase.packs` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.media` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.location` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.editor` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.ai` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.vps` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.github` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.notifications` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.sensors` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.files` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.charts` added (6 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.console.repo` added (5 steps) (all) · auto-migrate
+- 2026-11-29 19:33 UTC · `x.lib.hub` added (6 steps) (all) · auto-migrate
 
 ## Token passes (log)
 
