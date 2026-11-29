@@ -119,6 +119,7 @@ jobs:
       - run: node deploy/worker-routing.test.mjs                    # workers-api-routing: routing rules, per-account limits and queues, API spend caps, who may raise a cap
       - run: node deploy/claude-login.test.mjs                      # build-own-login: every headless build runs on its own Claude login copy (fake accounts + fake claude; logout/switch mid-run, refresh stays in the copy, no token printed)
       - run: node deploy/branch-protection.test.mjs                 # L2-09: the main ruleset (required checks = this workflow's job names, deploy-key-only bypass); nothing is applied without --yes
+      - run: node deploy/account-failover.test.mjs                  # account-failover-notify: dead login / limit / credits → the run moves, phone alert, one home per login (fake accounts + fake claude)
       - run: node framework/spec/check-build-priority.mjs           # priority tags: levels, backfill, what waits on a build, the agent queue follows priority
       - run: node framework/spec/check-build-pipeline-fill.mjs      # build-pipeline@1 fill: step dependencies (after), claims with TTL, readySteps, planFill replays fixtures/build-pipeline-fill.json
       - run: node framework/spec/check-projects.mjs                 # projects@1: a new project starts empty, AmberX AXF keeps everything, archive/delete need the id
