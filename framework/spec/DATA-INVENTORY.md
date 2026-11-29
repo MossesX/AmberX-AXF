@@ -156,6 +156,7 @@ One table family per plugin, named `<folder>_<thing>` (dashes → underscores). 
 | container-access, claude-settings, approvals-banner, gate | `audit.jsonl`, `batches`, `relay.jsonl`, `history.jsonl` 1.1 MB, `behind.json` | `plugin_audit`, `container_batches`, `approval_relay`, `gate_history` |
 | phone-connect | `devices/*`, `pairings/*`, `commands/*`, `log.jsonl`, `aliases.json`, `recorder` | `phone_devices`, `phone_pairings`, `phone_commands`, `phone_log`, `phone_aliases` |
 | todo-manager | `store.json`, `projects/*` | `todo_items`, `todo_projects` |
+| pipeline-autofixer | `runs.json`, `task.json`, `activities/<runId>/<id>.json`, `terminal/<runId>/<seq>.json`, `missing/<id>.json` (namespace `plugins/pipeline-autofixer`; born in Postgres, no file was ever the source) | `autofix_runs`, `autofix_task`, `autofix_activities`, `autofix_terminal`, `autofix_missing` (exist, `tables.py`) <!-- axf-plugin:pipeline-autofixer --> |
 | demonstration-designer, molly, molly-guide, plan-studio (local), snapshot-manager, brand-library, follow-amber, agent-voice, wake-listener, claude-badge, claude-session, output-recorder, plugin-manager, skin-editor, github-app, auto-browser, ai-keys | each < 15 kB | `plugin_settings` rows, except `snapshot_manager` snaps → `snapshots` and `ai-keys/keys.json` / `auto-browser/host-token` (secrets: stay out of the DB, move to env / axHub keys) |
 
 ## 5. Hub console data — `/projects/amberx-axf/_data/` (namespace `console/*`)
@@ -217,6 +218,23 @@ table through the same rule.
   `settings.json`, `live.json`, `build-limit*.json`, `runs/`, the reaper logs: next, same pattern.
 - **auto-lander** (`_data/auto-lander/*`) is not a data-store@1 path yet (`keyFor` → null): it needs a path rule in
   `framework/schemas/data-store.json` before it can move. Left for the contract step (Fable), with Part C's plugin dirs.
+
+## Pipeline autofixer tables (Nov 28 2026, Fable, build `pipeline-autofixer` s2) <!-- axf-plugin:pipeline-autofixer -->
+
+Namespace `plugins/pipeline-autofixer` (the plugin's dataDir; the generic `plugins` rule in <!-- axf-plugin:pipeline-autofixer -->
+`framework/schemas/data-store-paths.json` maps it, the examples there pin its keys). No JSON file holds any of it <!-- axf-plugin:pipeline-autofixer -->
+(no-json-data@1): every key is rows from its first write. <!-- axf-plugin:pipeline-autofixer -->
+
+| Key under `plugins/pipeline-autofixer/` | Table | Shape | Columns (the rest of each item stays in `extra`) |
+|---|---|---|---|
+| `runs.json` (list `runs`) <!-- axf-plugin:pipeline-autofixer --> | `autofix_runs` | DocTable, one row per run, keyed by `id` (row-level `patch`) | id, title, state, model, session, doing, next, started_at, ended_at, updated_at, progress, cost_usd |
+| `task.json` (lists `doing`, `done`, `next`, `notes`; `updatedAt`, `rereadDueAt` in `store_heads`) <!-- axf-plugin:pipeline-autofixer --> | `autofix_task` | DocTable, one row per entry, section = its list | id, text, state, at, done_at |
+| `activities/<runId>/<id>.json` <!-- axf-plugin:pipeline-autofixer --> | `autofix_activities` | RecordTable, one row per activity | id, run_id, kind, title, state (running, pass, fail, skipped), started_at, ended_at, duration_ms, cost_usd; `details` in extra (JSONB) |
+| `terminal/<runId>/<seq>.json` <!-- axf-plugin:pipeline-autofixer --> | `autofix_terminal` | RecordTable, one row per terminal chunk | run_id, seq, stream (in, out), text, at |
+| `missing/<id>.json` <!-- axf-plugin:pipeline-autofixer --> | `autofix_missing` | RecordTable, one row per missing thing | what, kind, why, at, notified |
+
+Indexes: `autofix_runs (state)`, `autofix_activities (run_id, started_at)` and `(state)`, `autofix_terminal (run_id, seq)`, <!-- axf-plugin:pipeline-autofixer -->
+`autofix_missing (notified)`. Test: `services/axf-data/test_pg.py` → `test_autofix_tables`. <!-- axf-plugin:pipeline-autofixer -->
 
 ## Order for s4 (one namespace per sub-step, each: create table, backfill, verify counts + manifest hash, cut over)
 
