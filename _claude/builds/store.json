@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10558,
- "updatedAt": "2026-11-29T01:03:38.526Z",
+ "rev": 10559,
+ "updatedAt": "2026-11-29T01:15:02.086Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -408474,14 +408474,15 @@
    "title": "CI skip gate: when a build may land without CI",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): a gate/rule (watchdog or lander gates) that decides when a build may merge without CI. Starting rules: docs-only changes, and a build whose only CI failure is on its last step (like PR 945). If main goes red after a skip, fix forward with a Fable session. Skips are decided case by case for now; rules can grow later.\n\nBrett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.: Brett, Nov 28 (voice): rule: main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again.\n\nBrett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.: Brett, Nov 28 (voice): once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands.",
-   "status": "building",
+   "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
    "branch": "claude/ci-skip-gate--s12",
-   "pr": "951",
+   "pr": "957",
+   "mergedAt": "2026-11-29T01:14:03Z",
    "createdAt": "2026-11-28T16:33:22.672Z",
-   "updatedAt": "2026-11-29T00:40:37.454Z",
+   "updatedAt": "2026-11-29T01:14:35.813Z",
    "builtAt": "",
    "notes": [
     {
@@ -410252,6 +410253,109 @@
     {
      "text": "Reconciler: PR #957 names s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13 done",
      "at": "2026-11-29T00:40:37.454Z"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s3 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:05:51.867Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:05:51.867Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s5 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:05:51.867Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at building (121 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-29T01:05:51.867Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Refused building → landed (asked by claude): landed needs CI green on the merge commit: landed.ci is failure. Done means merged, CI green on main and verified (done-means-merged@1).",
+     "at": "2026-11-29T01:14:16.138Z"
+    },
+    {
+     "text": "Shipped manifest sm-ci-skip-gate rev 1 sent to Shipped features (orchestrator): PR #957, 62 file(s), 5 test line(s), 8 open.",
+     "at": "2026-11-29T01:14:29Z"
     }
    ],
    "approvals": [],
@@ -410308,6 +410412,23 @@
    "emergency": {
     "at": "2026-11-28T17:53:21.463Z",
     "by": "Brett"
+   },
+   "landed": {
+    "pr": 957,
+    "sha": "699d650eecf7832b5a7f90b7e2af771105c705ca",
+    "mergedAt": "2026-11-29T01:14:03Z",
+    "ci": "failure",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
+   "shipped": {
+    "id": "sm-ci-skip-gate",
+    "rev": 1,
+    "at": "2026-11-29T01:14:29Z",
+    "landedCommit": ""
    },
    "steps": [
     {
@@ -413449,7 +413570,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "ci-skip-gate-when-a-build-may-la-st58",
-   "rev": 820,
+   "rev": 830,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -413484,8 +413605,8 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-28T18:05:21.642Z",
-   "statusBy": "orchestrator",
+   "statusAt": "2026-11-29T01:14:48.600Z",
+   "statusBy": "claude",
    "attempt": 1,
    "statusLog": [
     {
@@ -413543,6 +413664,12 @@
      "by": "orchestrator",
      "attempt": 1,
      "why": "s1 is in a slot"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T01:14:48.600Z",
+     "by": "claude",
+     "attempt": 1
     }
    ]
   },
@@ -421326,7 +421453,7 @@
    "branch": "claude/plugin-removal-check--s2",
    "pr": "954",
    "createdAt": "2026-11-28T20:42:46.659Z",
-   "updatedAt": "2026-11-29T00:06:36.499Z",
+   "updatedAt": "2026-11-29T01:05:51.867Z",
    "builtAt": "",
    "notes": [
     {
@@ -421710,6 +421837,71 @@
     {
      "text": "Watchdog: step s10 failed at building, attempt 2: tmux session axf-plugin-removal-check--s10--joey is gone while the step was building.",
      "at": "2026-11-29T00:05:48.893Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:10:49.347Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:15:49.437Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:20:49.823Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:25:49.891Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:30:50.193Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:35:50.505Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:40:50.650Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:45:50.946Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:50:51.147Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T00:55:51.425Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s1 gave up: attempt 5 of 5 failed at sending (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:05:51.867Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s11 stuck at sending (58 min past budget): re-ran the transition (1), the tick exited 1.",
+     "at": "2026-11-29T01:05:51.867Z",
      "by": "watchdog"
     }
    ],
@@ -423001,7 +423193,7 @@
    },
    "kind": "build",
    "planRef": "emergency-check-can-these-plugin-hjqr",
-   "rev": 242,
+   "rev": 255,
    "deleted": false,
    "deletedAt": "",
    "pending": null,

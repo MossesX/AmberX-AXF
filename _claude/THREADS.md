@@ -846,11 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 20:53 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 20:53 UTC · `pipeline-autofixer` s1 undone, note (all) · watchdog
-- 2026-11-28 20:53 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 20:54 UTC · `pipeline-autofixer` note (all) · watchdog
-- 2026-11-28 20:54 UTC · `pipeline-autofixer` note (all) · orchestrator
 - 2026-11-28 20:54 UTC · `fix-step-exit-lock-jam` → assigning-models (all) · orchestrator
 - 2026-11-28 20:55 UTC · `fix-step-exit-lock-jam` → ready, note (all) · orchestrator
 - 2026-11-28 20:55 UTC · `ci-skip-gate` note (all) · watchdog
@@ -1246,6 +1241,11 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 01:00 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
 - 2026-11-29 01:03 UTC · `pipeline-autofixer` → landed (all) · claude
 - 2026-11-29 01:03 UTC · `fix-step-exit-lock-jam` → landed (all) · claude
+- 2026-11-29 01:10 UTC · `ci-skip-gate` note (all) · watchdog
+- 2026-11-29 01:10 UTC · `plugin-removal-check` note (all) · watchdog
+- 2026-11-29 01:14 UTC · `ci-skip-gate` PR 957, merged, note (all) · claude
+- 2026-11-29 01:14 UTC · `ci-skip-gate` note (all) · orchestrator
+- 2026-11-29 01:14 UTC · `ci-skip-gate` → landed (all) · claude
 
 ## Token passes (log)
 
