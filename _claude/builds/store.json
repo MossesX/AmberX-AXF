@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10556,
- "updatedAt": "2026-11-29T01:00:53.571Z",
+ "rev": 10557,
+ "updatedAt": "2026-11-29T01:03:17.562Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -413551,7 +413551,7 @@
    "title": "Pipeline Autofixer: VPS fixes the pipeline by itself until it works",
    "category": "",
    "detail": "Brett, Nov 28 2026 (voice): a headless session on the VPS that does everything needed to fix the pipeline with zero human intervention, and a live UI screen to watch it.\n\nBrett, Nov 28 2026 (voice), rebuilt from scratch.\n\n## What it does\n- A headless Claude session starts on the VPS and runs on its own until the pipeline works. It decides what needs fixing, does it, and moves to the next thing. Zero human intervention: it never asks Brett for anything and never stops and waits for 'fix it'.\n- Each fix: make the change, pull main, run CI once, merge, test it. If something fails, it fixes it or moves on to the next thing and comes back. It stays stable and never leaves main broken.\n- It keeps a task/memory file of what it's doing, done and next, and re-reads it every 20 minutes (or when stuck) so it never forgets the task or drifts off it.\n- It only tells Brett when something is truly missing that it can't get itself (a token, a key, a third-party tool), and logs that.\n\n## UI screen (must be sick, Brett wants to watch everything)\n- Live terminal pane: the headless session's full input and output, streaming.\n- Live activity list: every action, check and test it runs, in real time, with pass / fail / running badges, start and end times, duration and cost. Expandable rows show all the details (commands, output, errors, files, PRs, CI runs).\n- Totals: overall progress, cost so far, what's next.\n\n## Last step: full pipeline test, no human\nPut a real build through the whole pipeline and prove it all works: every status and state, every badge, splitting, slots, CI, landing, catching failures (a planted failure gets caught and fixed), restarting stuck or dead things. It runs until all of that passes, with no human intervention.",
-   "status": "merging-pr",
+   "status": "landed",
    "hidden": false,
    "source": "plan-studio-2",
    "pendingId": "",
@@ -413559,7 +413559,7 @@
    "pr": "958",
    "mergedAt": "2026-11-29T00:55:20Z",
    "createdAt": "2026-11-28T17:59:26.165Z",
-   "updatedAt": "2026-11-29T00:59:51Z",
+   "updatedAt": "2026-11-29T01:02:57.975Z",
    "builtAt": "",
    "notes": [
     {
@@ -415610,6 +415610,40 @@
     {
      "text": "Shipped manifest sm-pipeline-autofixer rev 1 sent to Shipped features (orchestrator): PR #958, 61 file(s), 5 test line(s), 7 open.",
      "at": "2026-11-29T00:59:51Z"
+    },
+    {
+     "text": "Watchdog: step s2 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s4 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s6 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: step s7 gave up: attempt 5 of 5 failed at building (Fable included). Alerted Brett.",
+     "at": "2026-11-29T01:00:51.701Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "PR #958 is out of draft: the build is built, the lander takes it.",
+     "at": "2026-11-29T01:01:59.832Z",
+     "by": "orchestrator"
+    },
+    {
+     "text": "Store: refused a write by lander, nothing of it was kept: s1 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s2 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s4 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s6 attempts used up: step failed at attempt 5 of 5, so only a reset with a reason (Brett's retry, the watchdog's escalation) moves it on; s7 attempts used up: step failed at attempt 5 of",
+     "at": "2026-11-29T01:02:10.468Z",
+     "by": "store"
+    },
+    {
+     "text": "Watchdog: UI Review item r-20261128-2ad18949 → Complete: Its PR merged on main (PR #958 merged 2026-11-29T00:55:20Z (26de52a846a9); on main by squash 26de52a846a9; build pipeline-autofixer: merging-pr)",
+     "at": "2026-11-29T01:02:46.634Z"
     }
    ],
    "approvals": [
@@ -419366,7 +419400,7 @@
    "fromProfile": "main-framework",
    "kind": "build",
    "planRef": "pipeline-autofixer-vps-fixes-the-jxxt",
-   "rev": 985,
+   "rev": 992,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -419404,7 +419438,7 @@
    "legacy": [],
    "copies": [],
    "flow": "pipeline-2",
-   "statusAt": "2026-11-29T00:58:21.503Z",
+   "statusAt": "2026-11-29T01:03:01.121Z",
    "statusBy": "claude",
    "attempt": 1,
    "statusLog": [
@@ -419477,6 +419511,12 @@
      "by": "claude",
      "attempt": 1,
      "why": "fallback PR 958 merged 26de52a84"
+    },
+    {
+     "status": "landed",
+     "at": "2026-11-29T01:03:01.121Z",
+     "by": "claude",
+     "attempt": 1
     }
    ]
   },
