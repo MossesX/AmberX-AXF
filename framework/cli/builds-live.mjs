@@ -54,7 +54,7 @@ import { gitAuthEnv, githubToken, scrub } from './github.mjs';
 import { adoptStore, adoptedChanges, journalDir, journalMax, journalMode, mergeOriginsText, originsFile, readStoreNow, storeFile, storeMode, storeText, withStore } from './builds-store.mjs';
 import { emitChangesTo } from './build-hooks.mjs';
 import { readManifest } from './shipped-files.mjs';
-import { normRunEnd } from '../core/build-pipeline.mjs';
+import { isLanded, landedWins, normRunEnd } from '../core/build-pipeline.mjs';
 import { containerRuns } from './host-mode.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
@@ -95,6 +95,24 @@ export const liveOn = () => env('AXF_BUILDS_LIVE') === '1' || (env('AXF_BUILDS_L
 export const pushMode = () => (env('AXF_BUILDS_LIVE_PUSH') === 'every' ? 'every' : 'landed');
 /** Statuses of a build that is on main (done-means-merged@1: merged, CI green; `built` is the legacy word for landed). */
 export const LANDED_STATUSES = ['landed', 'built', 'complete'];
+/**
+ * The merge every sync with main uses: newer wins per build and per step (builds-merge-core mergeStores), except that
+ * landed wins over any open status whatever the timestamps say (landed-no-downgrade@1, build-pipeline.mjs landedWins).
+ * A stale copy that was written after the landing (a session that never heard of it, an old checkout) used to be the
+ * newer one and took the build back to building. → { store, taken } as mergeStores gives them.
+ */
+export function mergeLanded(base, ours, opts = {}) {
+  const m = merge.mergeStores(base, ours, opts);
+  const want = opts.ids ? new Set(opts.ids) : null;
+  const other = want ? { ...ours, builds: (ours?.builds ?? []).filter((b) => want.has(b?.id)) } : ours;
+  const w = landedWins(base, other, m.store);
+  if (!w.kept.length) return m;
+  // `taken` = the builds of base this merge changed: a build put back to base's own landed copy is not one of them
+  const was = new Map((base?.builds ?? []).map((b) => [b.id, JSON.stringify(core.normBuild(JSON.parse(JSON.stringify(b))))]));
+  const store = { ...w.store, builds: w.store.builds.map((b) => (w.kept.includes(b.id) ? core.normBuild(b) : b)) };
+  const changed = new Set(store.builds.filter((b) => w.kept.includes(b.id) && was.get(b.id) !== JSON.stringify(b)).map((b) => b.id));
+  return { store, taken: [...m.taken.filter((id) => !w.kept.includes(id) || changed.has(id)), ...[...changed].filter((id) => !m.taken.includes(id))] };
+}
 /** Does this journal entry land a build: its status moved into LANDED_STATUSES (landed → complete is not a second landing). */
 export function landsBuild(entry) {
   return (entry?.builds ?? []).some((b) => LANDED_STATUSES.includes(b.after?.status) && !LANDED_STATUSES.includes(b.before?.status));
@@ -300,13 +318,13 @@ export function publish(entries, { journalExtra = {} } = {}) {
     const base = git(['rev-parse', ref]).out;
     const mainText = show(base, STORE_REL);
     const mainStore = mainText ? core.normalizeStore(JSON.parse(mainText)) : core.emptyStore();
-    let { store: merged, taken } = merge.mergeStores(mainStore, { ...core.emptyStore(), builds: records }, { ids });
+    let { store: merged, taken } = mergeLanded(mainStore, { ...core.emptyStore(), builds: records }, { ids });
     let v = core.validateStore(merged);
     // a bad record stays out of this commit; the rest of the batch still goes (one poisoned copy used to stop every build)
     const skipped = v.ok ? [] : [...new Set(v.errors.map((e) => /^builds\[\d+\]\(([^)]+)\)/.exec(e.path)?.[1]))].filter((id) => ids.includes(id));
     if (skipped.length) {
       const kept = records.filter((r) => !skipped.includes(r.id));
-      ({ store: merged, taken } = merge.mergeStores(mainStore, { ...core.emptyStore(), builds: kept }, { ids: kept.map((r) => r.id) }));
+      ({ store: merged, taken } = mergeLanded(mainStore, { ...core.emptyStore(), builds: kept }, { ids: kept.map((r) => r.id) }));
       v = core.validateStore(merged);
     }
     if (!v.ok) return { ok: false, error: `the merged store is not valid builds@1, nothing pushed: ${v.errors.slice(0, 3).map((e) => `${e.path} ${e.message}`).join('; ')}` };
@@ -425,9 +443,9 @@ export function pullFrom(files) {
   const text = files?.[STORE_REL]; if (!text) return { ok: false };
   const main = core.normalizeStore(JSON.parse(text));
   const local = readStoreNow();
-  const { store, taken } = merge.mergeStores(local, main);
+  const { store, taken } = mergeLanded(local, main);
   // nothing here newer than main: take main's bytes, so the branch and main hold the same file (clean merges later)
-  const localOnly = merge.mergeStores(main, local).taken;
+  const localOnly = mergeLanded(main, local).taken;
   const next = localOnly.length ? store : main;
   const journals = {};
   const offMain = ['hub', 'explicit'].includes(journalMode());
@@ -450,13 +468,13 @@ function toConsole(files) {
     if (realpathSync(root) === realpathSync(REPO_ROOT) || !existsSync(join(root, STORE_REL))) return;
     const main = core.normalizeStore(JSON.parse(files[STORE_REL]));
     const theirs = core.normalizeStore(JSON.parse(readFileSync(join(root, STORE_REL), 'utf8')));
-    const { store, taken } = merge.mergeStores(theirs, main);
+    const { store, taken } = mergeLanded(theirs, main);
     for (const [rel, t] of Object.entries(files)) if (rel.startsWith(`${SHIPPED_DIR_REL}/`) && t) { mkdirSync(join(root, SHIPPED_DIR_REL), { recursive: true }); writeFileSync(join(root, rel), t); }
     if (!taken.length) return;
     // cutover: the console's store is the tables (this process's pullFrom already merged main into them); its checkout
     // file is no longer read, and its exports are regenerated by the console's own writes from the record
     if (storeOnTables()) return;
-    const consoleOnly = merge.mergeStores(main, theirs).taken.length;
+    const consoleOnly = mergeLanded(main, theirs).taken.length;
     const next = consoleOnly ? store : main;
     // build-hook@1: these builds changed in this checkout, not in the console's; their events go to the console's outbox
     // (its Shipped features sync delivers them), or the ledger never hears of ticks, PRs and manifests made in a worktree
@@ -488,7 +506,7 @@ export function syncAll({ now = false } = {}) {
   const main = mainText ? core.normalizeStore(JSON.parse(mainText)) : core.emptyStore();
   const local = readStoreNow();
   // newer here in a way that matters (realChanges): a copy that differs from main only by stamps or run bookkeeping is not sent
-  const ahead = merge.mergeStores(main, local);
+  const ahead = mergeLanded(main, local);
   const ids = ahead.taken.filter((id) => merge.realChanges(main.builds.find((x) => x.id === id), ahead.store.builds.find((x) => x.id === id)).length);
   if (!ids.length) return { ...pullMain(), pushed: [] };
   const journalExtra = {};
@@ -537,7 +555,8 @@ export function linkBuild(id, { branch: br, pr, mergedAt, landed } = {}, by = 'b
     found = b;
     if (typeof br === 'string' && br) b.branch = br;
     if (pr !== undefined && pr !== null && String(pr)) b.pr = normPr(pr);
-    if (typeof mergedAt === 'string') b.mergedAt = mergedAt;
+    // a landed build keeps its merge time: blanking it made the status derive as landing again (landed-no-downgrade@1)
+    if (typeof mergedAt === 'string' && (mergedAt || !isLanded(b))) b.mergedAt = mergedAt;
     // done-means-merged@1 evidence: the merge commit, CI on it, the verify (landed / complete need them; the store guard refuses without)
     if (landed && typeof landed === 'object') {
       const prN = Number(String(b.pr || '').replace(/\D/g, '')) || 0;
@@ -592,7 +611,7 @@ export function mergeFile(oursPath, theirsPath, path) {
   if (path.endsWith('.jsonl')) { writeFileSync(oursPath, merge.mergeJournalText(ours, theirs)); return true; }
   if (path.endsWith(ORIGINS_REL)) { writeFileSync(oursPath, mergeOriginsText(theirs, ours)); return true; }
   if (path.endsWith(STORE_REL.split('/').pop()) && path.includes('_claude/builds/') && !path.includes('/profiles/')) {
-    writeFileSync(oursPath, storeText(merge.mergeStoreFiles(ours, theirs))); return true;
+    writeFileSync(oursPath, storeText(mergeLanded(JSON.parse(theirs), JSON.parse(ours)).store)); return true;
   }
   return false;
 }
