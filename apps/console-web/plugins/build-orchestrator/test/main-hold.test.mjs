@@ -24,7 +24,7 @@ const cli = join(tmp, 'main-hold.mjs'); const freeFile = join(tmp, 'hold-free.js
 const stub = `import { readFileSync } from 'node:fs';
 const a = process.argv.slice(2); const build = a.includes('--build') ? a[a.indexOf('--build') + 1] : '';
 const held = !JSON.parse(readFileSync(${JSON.stringify(freeFile)}, 'utf8')).includes(build);
-console.log(JSON.stringify({ held, reason: held ? 'main is red at abc123 since the skip of PR #945' : '', build }));
+console.log(JSON.stringify({ held, reason: held ? 'main is red at abc123 since the skip of PR #945' : '', build })); // theme-ok (a PR number and the CI state, not a colour)
 process.exitCode = held ? 4 : 0;
 `;
 for (const k of ['AXF_DISPATCH_TOKEN', 'AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_SESSION', 'AXF_PIPELINE_LOCKED']) delete process.env[k]; // a build session's own marks stay out
@@ -53,7 +53,7 @@ eq(PL.mainHold('x', { env: { ...process.env, AXF_PIPELINE_MAIN_HOLD: 'off' } }),
 writeFileSync(cli, 'process.exit(1);\n');
 eq(PL.mainHold('x'), { held: false, reason: '' }, 'a check that fails is not a hold');
 writeFileSync(freeFile, '["fix-forward-945-1"]'); writeFileSync(cli, stub);
-eq(PL.mainHold('x'), { held: true, reason: 'main is red at abc123 since the skip of PR #945' }, 'exit 4: held, with the reason the hold gives');
+eq(PL.mainHold('x'), { held: true, reason: 'main is red at abc123 since the skip of PR #945' }, 'exit 4: held, with the reason the hold gives'); // theme-ok (a PR number and the CI state, not a colour)
 eq(PL.mainHold('fix-forward-945-1').held, false, 'exit 0: the fix-forward build is free');
 eq(PL.mainHoldWhy('main is red at abc123'), 'held: main is red after a CI skip (main is red at abc123)', 'the wait leads with the fixed line');
 
@@ -61,9 +61,9 @@ console.log('the Pipeline 2.0 pass: the next in line does not start while main h
 send('alpha');
 let r = F.advance();
 eq([get('alpha').status, r.active], ['split', ''], 'alpha is split and stays there: no build takes the active place');
-eq(r.held, [{ id: 'alpha', reason: 'main is red at abc123 since the skip of PR #945' }], 'the pass names the held build');
+eq(r.held, [{ id: 'alpha', reason: 'main is red at abc123 since the skip of PR #945' }], 'the pass names the held build'); // theme-ok (a PR number and the CI state, not a colour)
 eq(r.launched.length, 0, 'nothing is launched');
-ok(r.waits.some((w) => w.id === 'alpha' && /^held: main is red after a CI skip \(.*PR #945\)/.test(w.why)), 'alpha says what it waits for');
+ok(r.waits.some((w) => w.id === 'alpha' && /^held: main is red after a CI skip \(.*PR #945\)/.test(w.why)), 'alpha says what it waits for'); // theme-ok (a PR number and the CI state, not a colour)
 r = F.advance({ build: 'alpha' });
 eq([get('alpha').status, r.held.length], ['split', 1], 'a pass for that one build (the watchdog nudge) is held the same');
 

@@ -63,7 +63,15 @@
       "framework/spec/check-landing-line.mjs",
       "deploy/watchdog/cron.mjs",
       "deploy/watchdog/layer2.mjs",
-      "apps/console-web/scripts/status-table-shots.mjs"
+      "apps/console-web/scripts/status-table-shots.mjs",
+      "_claude/memory/docs/ci-skip-gate.md",
+      "apps/console-web/plugins/pipeline-autofixer/e2e/full-pipeline-test.mjs",
+      "apps/console-web/plugins/pipeline-autofixer/e2e/planted.mjs",
+      "apps/console-web/plugins/pipeline-autofixer/probes.mjs",
+      "deploy/pipeline-step-exit.sh",
+      "framework/cli/main-repull.mjs",
+      "framework/spec/check-ci-skip-flow.mjs",
+      "framework/spec/check-one-store.mjs"
     ]
   },
   "commands": {

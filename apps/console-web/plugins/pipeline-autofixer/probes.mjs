@@ -55,7 +55,7 @@ const CLI = {
   slots: 'framework/cli/agent-slots.mjs',
   token: 'framework/cli/github-token.mjs',
   lander: 'deploy/lander/run.mjs',
-  orchestrator: 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs',
+  orchestrator: 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs', // axf-plugin:build-orchestrator
   landingLine: 'framework/spec/check-landing-line.mjs',
   gateRules: 'framework/spec/check-gate-rules.mjs',
 };
@@ -176,7 +176,7 @@ register({
     const parts = [...new Set([...missing, ...cycles, ...(missing.length ? [] : errors)])];
     const depsOnly = !lost && !journal && errors.length <= missing.length + cycles.length;
     return fail(`verify failed: ${[lost ? `${lost} record(s) of the old files not in the store` : '', journal, list(parts, 6)].filter(Boolean).join('; ') || clip(r.out, 300)}`,
-      depsOnly ? `A step points at a step that does not exist. For each: \`node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill deps <build> <step> <existing steps|none>\`, then \`node ${CLI.store} verify\`.`
+      depsOnly ? `A step points at a step that does not exist. For each: \`node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill deps <build> <step> <existing steps|none>\`, then \`node ${CLI.store} verify\`.` // axf-plugin:build-orchestrator
         : `Read \`node ${CLI.store} verify\`; put a damaged build back with \`node ${CLI.store} history <id>\` + \`restore <id> <rev>\`; journal trouble: \`node ${CLI.store} journal verify\`.`,
       { severity: depsOnly ? 'medium' : 'critical', data: { errors: v.store?.errors || [], missing: v.deps?.missing || [], cycles: v.deps?.cycles || [], failed: v.failed || [], journal: v.journal } });
   },
@@ -210,7 +210,7 @@ register({
     const waiting = procs.filter((p) => p.comm === 'flock' && p.args.includes(PIPELINE_LOCK));
     const data = { crons, lastTick: beat?.at || '', ageMin: age == null ? null : Math.round(age), tickProcesses: ticking.map((p) => ({ pid: p.pid, sec: p.etimes })), lockWaiters: waiting.length, stateAgeMin: stateAge == null ? null : Math.round(stateAge) };
     if (!existsSync('/etc/cron.d')) return fail('no /etc/cron.d here: this is not the VPS host, the dispatcher cannot be judged', 'Run the probes on the VPS host.', { severity: 'low', data });
-    if (!crons.length) return fail('no dispatcher cron installed (/etc/cron.d/axf-orchestrator-tick is missing)', 'Reinstall it: `node deploy/watchdog/cron.mjs install` (or `node apps/console-web/plugins/build-orchestrator/install.mjs`) on the host, from /opt/axf.', { data });
+    if (!crons.length) return fail('no dispatcher cron installed (/etc/cron.d/axf-orchestrator-tick is missing)', 'Reinstall it: `node deploy/watchdog/cron.mjs install` (or `node apps/console-web/plugins/build-orchestrator/install.mjs`) on the host, from /opt/axf.', { data }); // axf-plugin:build-orchestrator
     if (age == null) return fail(`cron is installed but the tick has never written its heartbeat (${beatFile})`, `Run one tick by hand and read the error: \`cd /opt/axf && node ${CLI.orchestrator} tick\`; log: /var/log/axf-orchestrator-tick.log.`, { data });
     if (age > T.tickStaleMin) {
       return fail(`last finished tick ${mins(age)} ago (${beat.at}); ${ticking.length} tick process(es) running, ${waiting.length} process(es) waiting on ${PIPELINE_LOCK}`,
@@ -244,7 +244,7 @@ register({
   id: 'slots-holders', title: 'Agent slots: every holder is alive', severity: 'high',
   async run(ctx) {
     const r = await ctx.slots(); const s = r.json;
-    if (!s) return fail(cliWhy(r, 'agent-slots.mjs status'), `Run \`node ${CLI.slots} status\` on the host; the store is ${join(DATA, 'agent-slots')}/state.json.`);
+    if (!s) return fail(cliWhy(r, 'agent-slots.mjs status'), `Run \`node ${CLI.slots} status\` on the host; the store is ${join(DATA, 'agent-slots')}/state.json.`); // axf-plugin:agent-slots
     const tm = await ctx.tmux(); const procs = await ctx.procs(); const pids = new Set(procs.map((p) => p.pid)); const names = new Set((tm || []).map((t) => t.name));
     const mine = (s.running || []).filter((e) => !e.host || e.host === ctx.host);
     const dead = mine.filter((e) => (ageMin(e.startedAt, ctx.now) ?? 99) > 2 && !(e.pid && pids.has(e.pid)) && !(e.session && names.has(e.session)));
@@ -346,7 +346,7 @@ register({
     const waiting = (q.json.items || []).filter((b) => !b.heldAt && (rowAge(b, ctx.now) ?? 0) > T.queuedMin);
     if (!waiting.length || free === 0) return pass(`${(q.json.items || []).length} queued, ${waiting.length} past ${T.queuedMin} min, ${free ?? '?'} slot(s) free`, { queued: (q.json.items || []).map((b) => b.id), free });
     return standing(waiting, ctx.now, { what: `queued build(s) waiting over ${T.queuedMin} min with ${free ?? '?'} slot(s) free`, severity: 'high',
-      fix: 'Ask the dispatcher why: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` and `… launch-state <build>` (launch crashes, no account for its model, a hold). A dispatcher that is not ticking explains all of them at once: see probe dispatcher-tick.' });
+      fix: 'Ask the dispatcher why: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` and `… launch-state <build>` (launch crashes, no account for its model, a hold). A dispatcher that is not ticking explains all of them at once: see probe dispatcher-tick.' }); // axf-plugin:build-orchestrator
   },
 });
 
@@ -366,7 +366,7 @@ register({
     });
     if (!dead.length) return pass(`${rows.length} building, each with a live session or seen in the last ${T.buildingMin} min`, { builds: facts });
     return fail(`${dead.length} of ${rows.length} building build(s) have no session (no claude process, no tmux) and wrote nothing for over ${T.buildingMin} min: ${list(dead.map((b) => `${b.id} last seen ${b.seen == null ? 'never' : `${mins(b.seen)} ago`}`))}`,
-      'The dispatcher should start the next ready step by itself: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` shows why it does not (failed step blocking the rest, launch crashes: `… launch-state <build>`, then `… requeue-launch <build>`). Not ticking at all: probe dispatcher-tick.',
+      'The dispatcher should start the next ready step by itself: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` shows why it does not (failed step blocking the rest, launch crashes: `… launch-state <build>`, then `… requeue-launch <build>`). Not ticking at all: probe dispatcher-tick.', // axf-plugin:build-orchestrator
       { data: { builds: facts, dead: dead.map((b) => b.id) } });
   },
 });
@@ -378,7 +378,7 @@ register({
     if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
     const rows = (q.json.items || []).filter((b) => !String(b.pr || '').replace(/\D/g, '') && (rowAge(b, ctx.now) ?? 0) > T.builtMin);
     return standing(rows, ctx.now, { what: `finished build(s) with no PR after ${T.builtMin} min`, severity: 'high',
-      fix: `The lander opens the PR on its tick: \`node ${CLI.lander} show <build>\` and \`node ${CLI.lander} queue\` say why it has not (probe lander-timer first). A build with a PR opened by hand: \`node ${CLI.live} link <build> --branch <b> --pr <n>\`. Old rows with nothing to land belong in the archive: \`node apps/console-web/plugins/build-orchestrator/pipeline.mjs archive <id…>\`.` })
+      fix: `The lander opens the PR on its tick: \`node ${CLI.lander} show <build>\` and \`node ${CLI.lander} queue\` say why it has not (probe lander-timer first). A build with a PR opened by hand: \`node ${CLI.live} link <build> --branch <b> --pr <n>\`. Old rows with nothing to land belong in the archive: \`node apps/console-web/plugins/build-orchestrator/pipeline.mjs archive <id…>\`.` }) // axf-plugin:build-orchestrator
       || pass(`${q.json.total ?? (q.json.items || []).length} finished build(s) waiting to land, each with a PR or under ${T.builtMin} min old`);
   },
 });
@@ -391,7 +391,7 @@ register({
     // a retry touches the build (attempt, status log); a failed row nobody has written to since is waiting for no one
     const rows = (q.json.items || []).filter((b) => (ageMin(b.updatedAt || b.statusAt, ctx.now) ?? 1e9) > T.failedMin);
     return standing(rows, ctx.now, { what: `failed / fixing build(s) untouched for over ${T.failedMin} min`, severity: 'high',
-      fix: 'See what failed: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs attempts <id>` and `… escalated`. Retry: `… retry <id>` (or `… retry-all`); a landing failure: `node deploy/lander/run.mjs fix <id> --by autofixer`. Old rows that will never be built belong in the archive: `… archive <id…>`.' })
+      fix: 'See what failed: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs attempts <id>` and `… escalated`. Retry: `… retry <id>` (or `… retry-all`); a landing failure: `node deploy/lander/run.mjs fix <id> --by autofixer`. Old rows that will never be built belong in the archive: `… archive <id…>`.' }) // axf-plugin:build-orchestrator
       || pass(`${(q.json.items || []).length} failed / fixing build(s), all touched in the last ${T.failedMin} min`);
   },
 });
