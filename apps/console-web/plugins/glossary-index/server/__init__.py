@@ -88,7 +88,7 @@ def _tmp_json(value: Any) -> Path:
     d = data_dir() / "tmp"
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"in-{os.getpid()}-{threading.get_ident()}.json"
-    f.write_text(json.dumps(value))
+    f.write_text(json.dumps(value))  # axf-data: not data (a temp hand-off file for the Node tool, never read back)
     return f
 
 
@@ -346,7 +346,7 @@ def _tmp_named(value: Any, name: str) -> Path:
     d = data_dir() / "tmp"
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"{name}-{os.getpid()}-{threading.get_ident()}.json"
-    f.write_text(json.dumps(value))
+    f.write_text(json.dumps(value))  # axf-data: not data (a temp hand-off file for the Node tool, never read back)
     return f
 
 

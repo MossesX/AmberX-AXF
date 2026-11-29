@@ -27,7 +27,8 @@
  *
  * Env: AXF_GLOSSARY_DIR, AXF_REPO_ROOT (shared with catalog.mjs / demos.mjs). --json prints one JSON line.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { callSync, keyFor, listSync, modeOf, readJsonSync, removeSync, writeTextSync } from '../../../../framework/core/data-files.mjs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,20 @@ import { envelope, get as getAsset } from './demos.mjs';
 const ID = /^[a-z0-9][a-z0-9-]{1,47}$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
+// the store goes through data-store@1 (framework/core/data-files.mjs): plain files in local mode, axf-data when cut over
+const readStored = (p) => readJsonSync(p, null);
+/** Folder names directly inside `dir` (listSync gives files only): the key prefixes on axf-data in cutover / rollback. */
+function listDirs(dir) {
+  const probe = keyFor(join(dir, '__probe__.json'));
+  if (probe && ['cutover', 'rollback'].includes(modeOf(probe))) {
+    const [ns, ...rest] = probe.split('/');
+    const prefix = rest.slice(0, -1).join('/') + (rest.length > 1 ? '/' : '');
+    const names = new Set(); let after = '';
+    for (;;) { const l = callSync({ op: 'list', ns, prefix, after }); for (const i of l.items) { const tail = i.path.slice(prefix.length); if (tail.includes('/')) names.add(tail.split('/')[0]); } if (!l.next) break; after = l.next; }
+    return [...names].sort();
+  }
+  try { return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch { return []; }
+}
 export const WT_DIR = join(DATA_DIR, 'walkthrough');
 const dirOf = (id) => join(WT_DIR, id);
 const assertId = (id) => { if (!ID.test(id ?? '')) throw new Error(`"${id}" is not a walkthrough id (lowercase letters, digits and dashes, 2 to 48)`); };
@@ -112,7 +127,7 @@ export function assemble(rawRequest, replies = {}, { model = '', ms = 0, chainMs
 /** One demonstration@1 per feature and one book@1 whose chapters are the features (the rest of the plugin plays and edits them). */
 export function writeAssets(bundle) {
   const tags = ['walkthrough', 'glossary-walkthrough', bundle.request.audience];
-  const write = (type, a) => { mkdirSync(join(DATA_DIR, type), { recursive: true }); writeFileSync(join(DATA_DIR, type, `${a.id}.json`), `${JSON.stringify({ ...a, updatedAt: bundle.updatedAt }, null, 1)}\n`); };
+  const write = (type, a) => writeTextSync(join(DATA_DIR, type, `${a.id}.json`), `${JSON.stringify({ ...a, updatedAt: bundle.updatedAt }, null, 1)}\n`);
   const chapters = [];
   bundle.features.forEach((f, i) => {
     if (!f.demonstration) return;
@@ -127,9 +142,9 @@ export function writeAssets(bundle) {
   // a shorter regeneration leaves no stale feature demonstrations behind
   const keep = new Set(bundle.features.map((f) => f.demonstration));
   const prefix = `${bundle.id.slice(0, 40).replace(/-+$/, '')}-f`;
-  if (existsSync(join(DATA_DIR, 'demonstration'))) for (const f of readdirSync(join(DATA_DIR, 'demonstration'))) {
+  for (const f of listSync(join(DATA_DIR, 'demonstration'))) {
     const id = f.replace(/\.json$/, '');
-    if (id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length)) && !keep.has(id)) rmSync(join(DATA_DIR, 'demonstration', f), { force: true });
+    if (id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length)) && !keep.has(id)) removeSync(join(DATA_DIR, 'demonstration', f));
   }
   const book = R.normalizeBook({ about: bundle.request.prompt || bundle.name, plan: { style: 'tour', totalMinutes: 0, chapterMinutes: 5 }, chapters, keywords: R.autoKeywords(['walkthrough', bundle.name, bundle.features.map((f) => f.term)], 60) });
   write('book', envelope('book', { id: bundle.book || bundle.id, name: bundle.name, description: `Generated walkthrough: ${bundle.features.map((f) => f.term).join(', ')}`.slice(0, 600), data: book, tags, version: bundle.version }));
@@ -141,26 +156,24 @@ export function writeAssets(bundle) {
 export function save(bundle) {
   const b = W.normalizeBundle(bundle);
   assertId(b.id);
-  mkdirSync(dirOf(b.id), { recursive: true });
   const text = `${JSON.stringify(b, null, 1)}\n`;
-  writeFileSync(join(dirOf(b.id), `v${b.version}.json`), text);
-  writeFileSync(join(dirOf(b.id), 'current.json'), text);
+  writeTextSync(join(dirOf(b.id), `v${b.version}.json`), text);
+  writeTextSync(join(dirOf(b.id), 'current.json'), text);
   // keep at most WT_LIMITS.versions version files (the oldest go)
   const vs = versionFiles(b.id);
-  for (const v of vs.slice(W.WT_LIMITS.versions)) rmSync(join(dirOf(b.id), `v${v}.json`), { force: true });
+  for (const v of vs.slice(W.WT_LIMITS.versions)) removeSync(join(dirOf(b.id), `v${v}.json`));
   return b;
 }
 
 const cmpVersion = (a, b) => { const x = a.split('.').map(Number); const y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; };
 function versionFiles(id) {
-  if (!existsSync(dirOf(id))) return [];
-  return readdirSync(dirOf(id)).map((f) => /^v(\d+\.\d+\.\d+)\.json$/.exec(f)?.[1]).filter(Boolean).sort(cmpVersion);
+  return listSync(dirOf(id)).map((f) => /^v(\d+\.\d+\.\d+)\.json$/.exec(f)?.[1]).filter(Boolean).sort(cmpVersion);
 }
 
 export function current(id) {
   assertId(id);
   const f = join(dirOf(id), 'current.json');
-  try { return existsSync(f) ? W.normalizeBundle(readJson(f)) : null; } catch { return null; }
+  try { const raw = readStored(f); return raw ? W.normalizeBundle(raw) : null; } catch { return null; }
 }
 
 export function get(id, version = '') {
@@ -168,12 +181,12 @@ export function get(id, version = '') {
   if (!version) return current(id);
   if (!VERSION.test(version)) throw new Error(`"${version}" is not a version (1.2.0)`);
   const f = join(dirOf(id), `v${version}.json`);
-  return existsSync(f) ? W.normalizeBundle(readJson(f)) : null;
+  const raw = readStored(f);
+  return raw ? W.normalizeBundle(raw) : null;
 }
 
 export function list() {
-  if (!existsSync(WT_DIR)) return [];
-  return readdirSync(WT_DIR).filter((d) => ID.test(d)).map(current).filter(Boolean).map(W.summarizeBundle)
+  return listDirs(WT_DIR).filter((d) => ID.test(d)).map(current).filter(Boolean).map(W.summarizeBundle)
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 }
 
@@ -204,9 +217,9 @@ export function remove(id) {
   assertId(id);
   const cur = current(id);
   if (!cur) return false;
-  rmSync(dirOf(id), { recursive: true, force: true });
-  for (const f of cur.features) if (f.demonstration) rmSync(join(DATA_DIR, 'demonstration', `${f.demonstration}.json`), { force: true });
-  rmSync(join(DATA_DIR, 'book', `${cur.book || id}.json`), { force: true });
+  for (const f of listSync(dirOf(id))) removeSync(join(dirOf(id), f));
+  for (const f of cur.features) if (f.demonstration) removeSync(join(DATA_DIR, 'demonstration', `${f.demonstration}.json`));
+  removeSync(join(DATA_DIR, 'book', `${cur.book || id}.json`));
   try { writeCatalog({ reason: `walkthrough ${id} removed` }); } catch { /* next read */ }
   return true;
 }
@@ -231,8 +244,7 @@ export function importBundle(raw) {
     for (const a of assets) {
       if (!a || a.$axf !== 'asset@1' || !['demonstration', 'book'].includes(a.type) || !ID.test(a.id ?? '')) continue;
       const env = envelope(a.type, { id: a.id, name: a.name, description: a.description, data: a.data, tags: a.tags ?? [], author: a.author ?? 'Import', version: a.version ?? '1.0.0' });
-      mkdirSync(join(DATA_DIR, a.type), { recursive: true });
-      writeFileSync(join(DATA_DIR, a.type, `${a.id}.json`), `${JSON.stringify(env, null, 1)}\n`);
+      writeTextSync(join(DATA_DIR, a.type, `${a.id}.json`), `${JSON.stringify(env, null, 1)}\n`);
     }
     try { writeCatalog({ reason: `walkthrough ${b.id} imported` }); } catch { /* next read */ }
   } else writeAssets(b);
@@ -296,7 +308,7 @@ async function main(argv) {
   if (cmd === 'restore') { json(W.summarizeBundle(restore(rest[0], rest[1]))); return 0; }
   if (cmd === 'delete') { const ok = remove(rest[0]); json({ removed: ok }); return ok ? 0 : 2; }
   if (cmd === 'walkthrough') { const b = current(rest[0]); if (!b) { console.error(`walkthroughs: no walkthrough ${rest[0]}`); return 2; } json(W.bundleToWalkthrough(b)); return 0; }
-  if (cmd === 'export') { const x = exportBundle(rest[0]); if (flag('--out')) { writeFileSync(flag('--out'), `${JSON.stringify(x, null, 1)}\n`); json({ wrote: flag('--out'), features: x.walkthrough.features.length, assets: x.assets.length }); } else json(x); return 0; }
+  if (cmd === 'export') { const x = exportBundle(rest[0]); if (flag('--out')) { /* axf-data: not data (an export file the caller names, outside the store) */ writeFileSync(flag('--out'), `${JSON.stringify(x, null, 1)}\n`); json({ wrote: flag('--out'), features: x.walkthrough.features.length, assets: x.assets.length }); } else json(x); return 0; }
   if (cmd === 'import') { json(W.summarizeBundle(importBundle(has('--stdin') ? JSON.parse(readFileSync(0, 'utf8')) : readJson(rest[0])))); return 0; }
   console.error('usage: walkthroughs.mjs list | search <words> | plan --terms a,b [--prompt …] | assemble --request f [--replies f] | generate --terms a,b [--llm template|claude] | get <id> [--version v] | versions <id> | restore <id> <v> | delete <id> | walkthrough <id> | export <id> [--out f] | import <file>');
   return 2;
