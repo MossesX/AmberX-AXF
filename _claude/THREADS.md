@@ -847,13 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 19:18 UTC · `build-rules-tab-gate-rules-vps-owns` added (25 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `merge-main-land-console-app-part-3` added (10 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `merge-main-land-console-app-part-4` added (10 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `server-auto-lander-fixes-lands` added (25 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `stop-auto-lander-committing-tracking` added (15 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · auto-migrate
-- 2026-11-29 19:18 UTC · `plugin-removal-part-1-safe-plugins-no` added (6 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `fix-main-ci-red-plugin-lifecycle-stale` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `fix-lander-fallback-ci-plugin-lifecycle` added (1 steps) (all) · auto-migrate
 - 2026-11-29 19:18 UTC · `emergency-finish-ripping-out-7-mb-status` added (3 steps) (all) · auto-migrate
@@ -1247,6 +1240,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 20:31 UTC · `console-commands` → landed, note (all) · watchdog
 - 2026-11-29 20:31 UTC · `theme-editor` → landed, note (all) · watchdog
 - 2026-11-29 20:31 UTC · `model-upgrade-approval` → landed, note (all) · watchdog
+- 2026-11-29 20:33 UTC · `dock-engine` → complete, note (all) · verify
+- 2026-11-29 20:34 UTC · `theme-editor` → complete, note (all) · verify
+- 2026-11-29 20:34 UTC · `token-control` → complete, note (all) · verify
+- 2026-11-29 20:34 UTC · `console-commands` → complete, note (all) · verify
+- 2026-11-29 20:34 UTC · `model-upgrade-approval` → complete, note (all) · verify
+- 2026-11-29 20:40 UTC · `fix-store-json-off-main-ci-check-data` → merging-main (all) · lander
+- 2026-11-29 20:41 UTC · `fix-store-json-off-main-ci-check-data` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
