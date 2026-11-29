@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10569,
- "updatedAt": "2026-11-29T08:28:31.459Z",
+ "rev": 10570,
+ "updatedAt": "2026-11-29T08:28:50.682Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -427666,7 +427666,7 @@
    "pr": "973",
    "mergedAt": "2026-11-29T08:26:32.200Z",
    "createdAt": "2026-11-29T07:05:56.842Z",
-   "updatedAt": "2026-11-29T08:28:25.891Z",
+   "updatedAt": "2026-11-29T08:28:33Z",
    "builtAt": "",
    "notes": [
     {
@@ -427731,6 +427731,10 @@
      "text": "Lander: landed (#973).",
      "at": "2026-11-29T08:28:25.891Z",
      "by": "lander"
+    },
+    {
+     "text": "Shipped manifest sm-fix-lander-fallback-ci-plugin-lifecycle rev 1 sent to Shipped features (orchestrator): PR #973, 0 file(s), 0 test line(s), 0 open.",
+     "at": "2026-11-29T08:28:33Z"
     }
    ],
    "approvals": [],
@@ -427817,6 +427821,12 @@
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
+   },
+   "shipped": {
+    "id": "sm-fix-lander-fallback-ci-plugin-lifecycle",
+    "rev": 1,
+    "at": "2026-11-29T08:28:33Z",
+    "landedCommit": ""
    },
    "steps": [
     {
@@ -427944,7 +427954,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 47,
+   "rev": 48,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
