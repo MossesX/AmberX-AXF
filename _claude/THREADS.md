@@ -846,12 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 20:54 UTC · `fix-step-exit-lock-jam` → assigning-models (all) · orchestrator
-- 2026-11-28 20:55 UTC · `fix-step-exit-lock-jam` → ready, note (all) · orchestrator
-- 2026-11-28 20:55 UTC · `ci-skip-gate` note (all) · watchdog
-- 2026-11-28 20:55 UTC · `pipeline-autofixer` note (all) · watchdog
-- 2026-11-28 20:55 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
-- 2026-11-28 20:55 UTC · `fix-step-exit-lock-jam` note (all) · orchestrator
 - 2026-11-28 20:56 UTC · `ci-skip-gate` note (all) · watchdog
 - 2026-11-28 20:56 UTC · `pipeline-autofixer` s2 undone (all) · orchestrator
 - 2026-11-28 20:56 UTC · `fix-step-exit-lock-jam` → sending (all) · orchestrator
@@ -1246,6 +1240,12 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 01:14 UTC · `ci-skip-gate` PR 957, merged, note (all) · claude
 - 2026-11-29 01:14 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-29 01:14 UTC · `ci-skip-gate` → landed (all) · claude
+- 2026-11-29 01:20 UTC · `plugin-removal-check` note (all) · watchdog
+- 2026-11-29 01:21 UTC · `plugin-removal-check` note (all) · watchdog
+- 2026-11-29 01:22 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-29 01:29 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-29 01:29 UTC · `plugin-removal-check` note (all) · orchestrator
+- 2026-11-29 01:42 UTC · `one-store-plans-builds-one-table-build` → landed, PR 955, merged (all) · claude
 
 ## Token passes (log)
 
