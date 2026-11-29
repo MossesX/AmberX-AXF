@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "fixer-watch-layout-rail",
+ "name": "fixer-watch-layout: Strips in a side rail",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Timer, cost, health and the kill switch stacked in a rail on the right; the tabs get the full height of the page, so more of the tree or the terminal shows at once. Phone: the same as Strips on top.",
+ "tags": [
+  "ui-choice",
+  "choice-set:fixer-watch-layout",
+  "choice-option:rail"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "fixerWatch": {
+   "layout": "rail"
+  }
+ }
+}

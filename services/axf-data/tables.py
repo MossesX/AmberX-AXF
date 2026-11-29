@@ -842,6 +842,20 @@ AUTOFIX_MISSING = RecordTable('autofix_missing', 'plugins', AUTOFIX_MISSING_COLS
                               r'^pipeline-autofixer/missing/.+\.json$')
 AUTOFIX_TABLES = [AUTOFIX_RUNS, AUTOFIX_TASK, AUTOFIX_ACTIVITIES, AUTOFIX_TERMINAL, AUTOFIX_MISSING]
 
+# The fixer watch page (plugin data dir fixer-watch, namespace plugins/fixer-watch, no-json-data@1): the live stream of an  # axf-plugin:fixer-watch
+# autonomous fixer run (fixer-run@1, framework/spec/FIXER-RUN.md) is kept one row per event, never as a JSON file.
+#   events/<run>/<seq>.json         fixer_run_events    one row per event, keyed by run id + seq (unique); the five envelope
+#                                                       fields and the node fields are columns, the rest of the event
+#                                                       (detail, cost, timer, health, kill, snapshot state) is in extra
+# `seq` is the only ordering key: a resume reads WHERE run_id = … AND seq > cursor ORDER BY seq. Write the path's <seq>
+# zero-padded (8 digits) so a key listing sorts the same way.
+FIXER_RUN_EVENT_COLS = [Col('v', type='int'), Col('run_id', 'run'), Col('seq', type='int'), Col('at'), Col('kind'), Col('id'), Col('parent'), Col('node'),
+                        Col('status'), Col('title'), Col('stream'), Col('text')]
+FIXER_RUN_EVENTS = RecordTable('fixer_run_events', 'plugins', FIXER_RUN_EVENT_COLS,
+                               'fixer run events (fixer-run@1, plugins/fixer-watch/events/<run>/<seq>.json): one row per event of an autonomous fixer run, '
+                               'keyed by run id + seq; the fields of each kind that are not columns in extra',
+                               r'^fixer-watch/events/[^/]+/[^/]+\.json$')
+
 # ci-skip@1 / main-hold@1 (namespace `ci-skip`): every decision to land a build without CI, and the hold on main that
 # follows a skip (nothing new builds or lands until main is green again)
 CI_SKIP_COLS = [Col('schema', '$axf'), Col('id'), Col('build'), Col('pr', type='int'), Col('rule'), Col('verdict'), Col('decided_by', 'decidedBy'),
@@ -856,12 +870,12 @@ MAIN_HOLD = DocTable('main_hold', 'ci-skip', 'main-hold.json', {'history': ListS
 TABLES: list = [BUILD_ITEMS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  CI_SKIPS, MAIN_HOLD,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
-                 *AUTOFIX_TABLES]
+                 *AUTOFIX_TABLES, FIXER_RUN_EVENTS]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
 BACKFILL = {'build_items', 'ci_skips', 'main_hold', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
-            *(t.name for t in AUTOFIX_TABLES)}
+            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events'}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',
@@ -955,6 +969,8 @@ CREATE INDEX IF NOT EXISTS autofix_activities_run ON autofix_activities (run_id,
 CREATE INDEX IF NOT EXISTS autofix_activities_state ON autofix_activities (state);
 CREATE INDEX IF NOT EXISTS autofix_terminal_run ON autofix_terminal (run_id, seq);
 CREATE INDEX IF NOT EXISTS autofix_missing_notified ON autofix_missing (notified);
+CREATE UNIQUE INDEX IF NOT EXISTS fixer_run_events_run_seq ON fixer_run_events (run_id, seq);
+CREATE INDEX IF NOT EXISTS fixer_run_events_kind ON fixer_run_events (run_id, kind, seq);
 CREATE OR REPLACE VIEW tracker AS
   SELECT path, rid AS id, status, wave, module, COALESCE(notes, note) AS notes, extra
   FROM catalog_features WHERE ns = 'console' AND list = '*';
