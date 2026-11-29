@@ -847,36 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 11:02 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:02 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 11:02 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 11:02 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 11:03 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 11:04 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
-- 2026-11-29 11:04 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:06 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 11:06 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:06 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 11:06 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 11:06 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 11:08 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
-- 2026-11-29 11:08 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:09 UTC · `fix-fixer-watch-ci-plugin-lifecycle` s1 done (all) · headless
-- 2026-11-29 11:09 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → build-complete (all) · headless
-- 2026-11-29 11:10 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · orchestrator
-- 2026-11-29 11:10 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 11:10 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:10 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 11:10 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 11:10 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
-- 2026-11-29 11:12 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:13 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
-- 2026-11-29 11:14 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
-- 2026-11-29 11:14 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
-- 2026-11-29 11:14 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
-- 2026-11-29 11:14 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
-- 2026-11-29 11:14 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
-- 2026-11-29 11:14 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
 - 2026-11-29 11:16 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
 - 2026-11-29 11:16 UTC · `autofix-fix-cycle-gh-retry` note (all) · watchdog
 - 2026-11-29 11:17 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
@@ -1247,6 +1217,36 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 13:58 UTC · `emergency-finish-ripping-out-7-mb-status` → merging-main (all) · lander
 - 2026-11-29 13:58 UTC · `emergency-finish-ripping-out-7-mb-status` → landed, merged, note (all) · lander
 - 2026-11-29 13:59 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` → build-complete (all) · headless
+- 2026-11-29 13:59 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · orchestrator
+- 2026-11-29 14:00 UTC · `emergency-finish-ripping-out-7-mb-status` note (all) · orchestrator
+- 2026-11-29 14:01 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 14:01 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 14:01 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 14:01 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 14:01 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 14:01 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 14:04 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 14:04 UTC · `fix-fixer-watch-ci-plugin-lifecycle` note (all) · watchdog
+- 2026-11-29 14:04 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 14:04 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 14:04 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 14:04 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 14:04 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → failed, note (all) · lander
+- 2026-11-29 14:06 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → running-ci, note (all) · lander
+- 2026-11-29 14:08 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 14:08 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 14:08 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 14:08 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 14:08 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 14:10 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · watchdog
+- 2026-11-29 14:12 UTC · `autofix-fix-cycle-skipped-required` note (all) · watchdog
+- 2026-11-29 14:12 UTC · `autofix-ci-reports-to-branch-pr` note (all) · watchdog
+- 2026-11-29 14:12 UTC · `autofix-fix-outbox-probe-last-error` note (all) · watchdog
+- 2026-11-29 14:12 UTC · `autofix-fill-deps-repair-settled-step` note (all) · watchdog
+- 2026-11-29 14:12 UTC · `autofix-fix-flaky-hub-appearance-test` note (all) · watchdog
+- 2026-11-29 14:12 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → merging-main (all) · lander
+- 2026-11-29 14:13 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` note (all) · watchdog
+- 2026-11-29 14:13 UTC · `fix-fixer-watch-ci-plugin-lifecycle` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
