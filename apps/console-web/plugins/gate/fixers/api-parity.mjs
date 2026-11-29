@@ -3,7 +3,8 @@
  * same four ways: REST (/api/plugins/<folder>/…), MCP (plugin-commands@1 makes a tool of every commands.items entry),
  * the CLI (`axf <folder> <command>`, the same registry) and voice (a console action registered in the plugin's web part).
  *
- * check: per plugin in scope, a commands.items route with no handler in server/routes.py (REST), a plugin with routes
+ * check: per plugin in scope, a commands.items route with no handler in server/routes.py or a module it mounts with
+ *   include_router (REST), a plugin with routes
  *   but no commands block (MCP + CLI), a plugin with a view but no console action (voice).
  * fix ctx.add = { plugin, id, route: "POST /thing", title, description, readOnly? } scaffolds one new action or setting:
  *   the commands.items entry (→ MCP tool + CLI), a route stub in server/routes.py answering 501 until it is written, and
@@ -34,13 +35,34 @@ export function hasHandler(py, route) {
   return false;
 }
 
+/**
+ * routes.py plus every module it mounts with `router.include_router(<name>.router[, prefix="…"])` (the gate's
+ * ci_skip.py keeps its own routes, for one). The module is `<name>.py` beside routes.py, or the file an
+ * `importlib.util.spec_from_file_location(…, "<file>.py")` line loads it from. A prefix is put in front of the
+ * module's decorator paths, the way FastAPI mounts them. One level deep, the way the plugins mount them.
+ */
+export function routesText(serverDir) {
+  const py = readText(join(serverDir, 'routes.py'));
+  if (!py) return py;
+  const parts = [py];
+  const specs = {};
+  for (const m of py.matchAll(/^(\w+)\s*=\s*importlib\.util\.spec_from_file_location\([^\n]*?"([\w.-]+\.py)"\s*\)/gm)) specs[m[1]] = m[2];
+  const files = {};
+  for (const m of py.matchAll(/^(\w+)\s*=\s*importlib\.util\.module_from_spec\(\s*(\w+)\s*\)/gm)) if (specs[m[2]]) files[m[1]] = specs[m[2]];
+  for (const m of py.matchAll(/include_router\(\s*(\w+)\.router\s*(?:,\s*prefix\s*=\s*"([^"]*)")?/g)) {
+    const text = readText(join(serverDir, files[m[1]] || `${m[1]}.py`));
+    if (text) parts.push(m[2] ? text.replace(/(@router\.(?:get|post|put|patch|delete)\(\s*")/g, `$1${m[2]}`) : text);
+  }
+  return parts.join('\n');
+}
+
 const webText = (dir) => { try { return readdirSync(join(dir, 'web')).filter((f) => /\.tsx?$/.test(f)).map((f) => readText(join(dir, 'web', f))).join('\n'); } catch { return ''; } };
 
 /** One plugin's gaps, each `<folder>: <surface>: <what>`. */
 export function gaps(ctx, folder) {
   const p = plugin(ctx, folder);
   const items = commandsOf(p.manifest);
-  const py = readText(join(p.dir, 'server', 'routes.py'));
+  const py = routesText(join(p.dir, 'server'));
   const out = [];
   if (py && /@router\./.test(py) && !p.manifest.commands) out.push(`${folder}: mcp+cli: routes.py has routes but plugin.json has no commands block`);
   if (py) for (const c of items) if (c.route && !hasHandler(py, c.route)) out.push(`${folder}: rest: ${c.id} (${c.route}) has no handler in server/routes.py`);
