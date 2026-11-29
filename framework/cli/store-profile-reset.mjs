@@ -213,7 +213,7 @@ export function fileAdapter(file) {
 /** The stores before the one table, read-only: the builds store and the Plan Studio tree. */
 export async function legacyAdapter() {
   const { loadStore } = await import('./builds-store.mjs');
-  const treeUrl = new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url);
+  const treeUrl = new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url); // axf-plugin:plan-studio-2
   const tree = await import(treeUrl.href);
   return {
     name: 'legacy (builds@1 + plan-tree@1)', writable: false,

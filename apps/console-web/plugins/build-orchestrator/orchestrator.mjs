@@ -180,7 +180,8 @@ async function fullTickUnderLock(lock) {
   const check = join(HERE_DIR, 'overrun-check.mjs');
   if (existsSync(check)) {
     const env = { ...process.env }; delete env.AXF_PIPELINE_LOCKED; delete env.AXF_TICK_WAITING_FILE;
-    spawnSync(process.execPath, [check], { cwd: HERE_DIR, stdio: 'inherit', env, timeout: 120e3 });
+    // its report goes to stderr: the tick's own stdout stays the tick result alone (tick --json is read by its last line)
+    spawnSync(process.execPath, [check], { cwd: HERE_DIR, stdio: ['ignore', 2, 2], env, timeout: 120e3 });
   }
   return status;
 }
