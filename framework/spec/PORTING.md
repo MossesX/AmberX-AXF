@@ -556,3 +556,13 @@ its screen is a console-web screen; nothing on Android reads or writes these rec
 Autofixer card in AmberX), it ports `normRun`, `normTask`, `normActivity`, `normMissing`, `rereadDue` and `totals`
 (readers only, the reducer stays on the VPS) and replays the `runs`, `tasks`, `activities`, `missing`, `reread` and
 `totals` blocks of the fixture; the final `state` of each `timelines` case is a ready document to parse.
+
+## Deferred: landed-no-downgrade@1 (Nov 29 2026)
+
+Build watchdog-keep-landed s2 (Fable, web only) adds the landed rules to `framework/core/build-pipeline.mjs`:
+`LANDED_REST`, `LANDED_KEEPS`, `isLanded`, `landedAtOf`, `addedOpenSteps`, `addendumReopens`, `restoredAfter`,
+`landedMove`, `staleStepChanges`, `enforceLanded` (the store guard) and `landedWins` (the merge rule). No fixture: the
+rules are exercised with the real store, the Builds live merge and the reconciler in
+`framework/spec/check-landed-no-downgrade.mjs`. **Kotlin twin deferred** (no new Android work): only the VPS writes build
+statuses (the builds store, Builds live, the reconciler); Android reads them. A Kotlin writer of build statuses would
+port `landedMove` and `landedWins` first and replay the cases of that check.
