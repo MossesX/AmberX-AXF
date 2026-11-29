@@ -246,6 +246,23 @@ process.stdout.write(execFileSync(process.execPath, [${JSON.stringify(join(ROOT,
     assert.equal(files.sqliteUpload(f, fakeDb), true);
     const got = await fetch(`${url}/v1/plugins/shipped-features/ledger.sqlite`, { headers: H });
     assert.equal(Buffer.from(await got.arrayBuffer()).toString(), 'SQLite format 3\0 one');
+    // shadow uploads are spaced: a write inside the gap marks the file and sends nothing (the copy is the whole file)
+    const blob = async () => Buffer.from(await (await fetch(`${url}/v1/plugins/shipped-features/ledger.sqlite`, { headers: H })).arrayBuffer()).toString();
+    writeFileSync(f, 'SQLite format 3\0 one and a half');
+    assert.equal(files.sqliteUpload(f, fakeDb), false, 'inside the gap: not sent');
+    assert.equal(existsSync(`${f}.axf-dirty`), true, 'marked for the next upload');
+    assert.equal(await blob(), 'SQLite format 3\0 one');
+    const old = new Date(Date.now() - files.sqliteUploadGapMs() - 1000); utimesSync(`${f}.axf-upload-at`, old, old);
+    assert.equal(files.sqliteUpload(f, fakeDb), true, 'after the gap the next write sends one copy');
+    assert.equal(await blob(), 'SQLite format 3\0 one and a half');
+    assert.equal(existsSync(`${f}.axf-dirty`), false);
+    writeFileSync(f, 'SQLite format 3\0 forced');
+    assert.equal(files.sqliteUpload(f, fakeDb, { force: true }), true, 'force sends now');
+    process.env.AXF_DATA_SQLITE_UPLOAD_GAP_S = '0';
+    writeFileSync(f, 'SQLite format 3\0 one');
+    assert.equal(files.sqliteUpload(f, fakeDb), true, 'gap 0: every write sends');
+    delete process.env.AXF_DATA_SQLITE_UPLOAD_GAP_S;
+    assert.equal(await blob(), 'SQLite format 3\0 one');
     // someone else (axf-molly) uploads a newer copy; cutover fetches it before opening
     await fetch(`${url}/v1/plugins/shipped-features/ledger.sqlite?force=1`, { method: 'PUT', headers: { ...H, 'content-type': 'application/vnd.sqlite3' }, body: 'SQLite format 3\0 two' });
     nsMode('plugins/shipped-features', 'cutover');

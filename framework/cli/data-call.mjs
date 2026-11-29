@@ -4,7 +4,8 @@
  * reach axf-data in cutover mode). framework/core/data-files.mjs `callSync()` runs this with the request on stdin and
  * reads one JSON answer from stdout:
  *
- *   { op: 'get' | 'put' | 'patch' | 'append' | 'read' | 'list' | 'delete' | 'health', key | ns, data?, body?, ifMatch?, create?, entries?, idem?, since?, prefix? }
+ *   { op: 'get' | 'put' | 'patch' | 'append' | 'read' | 'list' | 'rows' | 'delete' | 'health', key | ns, data?, body?, ifMatch?, create?, entries?, idem?, since?, prefix?,
+ *     id?, where?, fields?, order?, limit?, offset? }
  *   → { ok: true, result } | { ok: false, code, message, rev?, etag? }
  *
  * The client is framework/core/data-store.mjs over httpBackend (AXF_DATA_URL, AXF_DATA_TOKEN), with its retries.
@@ -30,10 +31,11 @@ try {
     case 'health': result = await s.health(); break;
     case 'append': result = await s.append(req.key, req.entries, { idempotencyKey: req.idem }); break;
     case 'read': result = await s.read(req.key, { since: req.since, limit: req.limit }); break;
+    case 'rows': result = await s.rows(req.ns, { id: req.id, where: req.where, fields: req.fields, order: req.order, limit: req.limit, offset: req.offset }); break;
     case 'list': result = await s.list(req.ns, { prefix: req.prefix, after: req.after, limit: req.limit }); break;
     default: throw new DataStoreError('invalid_body', `unknown op "${req.op}"`);
   }
   out({ ok: true, result });
 } catch (e) {
-  out({ ok: false, code: e.code || 'internal', message: e.message, ...(e.rev !== undefined ? { rev: e.rev } : {}), ...(e.etag !== undefined ? { etag: e.etag } : {}) });
+  out({ ok: false, code: e.code || 'internal', message: e.message, ...(e.noRows ? { noRows: true } : {}), ...(e.rev !== undefined ? { rev: e.rev } : {}), ...(e.etag !== undefined ? { etag: e.etag } : {}) });
 }

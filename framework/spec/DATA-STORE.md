@@ -447,6 +447,38 @@ kept once (no history copies) so `sqliteHydrate` still works. `chats.db` is bigg
 (nightly cron, `POST /v1/_meta/tables/sync`, `axf data tables --sync chats`) reads the mounted file instead. Until those
 two plugins write rows themselves, their SQLite files stay the writers' truth and the rows are the queryable copy.
 
+**History stays small (Nov 29 2026).** Three things filled the store on every build change, and each is closed in the
+engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/axf-data/test_history_small.py`):
+
+- A SQLite upload keeps no history, so nothing freed the copy a new upload replaced: the 105 MB ledger, sent several
+  times a minute, left about 200 GB of unreferenced blobs in 12 hours. The replaced blob is freed in the same
+  transaction. At every start the server deletes unreferenced blobs and drops the second copy history holds of a live
+  record over 1 MiB (`AXF_DATA_SWEEP=0` turns that off).
+- A record over 1 MiB keeps every rev's line in `history` (newest `AXF_DATA_HISTORY_KEEP`, 50) but a full copy only once
+  per `AXF_DATA_HISTORY_LARGE_EVERY_S` (3600; the newest `AXF_DATA_HISTORY_KEEP_LARGE`, 10, stay). A one-build patch of
+  the builds store used to write a 16 MB copy. `GET <key>:history` marks a rev without a copy `snapshot: false`;
+  restoring one answers `invalid_body` and names the revs that can be restored. Records up to 1 MiB are unchanged.
+- The write that creates a record over 1 MiB keeps no second copy: while that rev is live the record is its copy
+  (`history?rev=` reads it). `builds/journal-large/*` records are written once and were held twice.
+
+- A journal line over 256 KiB is written as a `builds/journal-large/*` record (12,009 of them, 22 GB). What filled them
+  was not a build's change but its place: taking one build out of a profile's list renumbers every build after it
+  (1,070 builds in one line), and every 20th revision of a build was journalled whole, before and after. Six lines
+  sampled from Nov 26 held 5,820 diffs (1.1 MB) and 462 full copies (11 MB), every one of them a change of `order`
+  only. A change of place alone is now a diff at any revision (`framework/plan/builds-journal-core.mjs` `placeOnly`):
+  a renumber of 1,070 builds is one line of about 200 KB in the journal and no journal-large record. Records already
+  written stay (they are history; deleting them is an operator's call).
+
+`python3 sweep.py` (in the container: `docker exec axf-data python3 sweep.py`) reports what is already there: blobs
+nothing points at, and history copies that duplicate a live record over 1 MiB. `--apply` deletes the blobs, `--apply
+--history` also drops the duplicate copies (what a start does), `--vacuum` lets Postgres reuse the space at once. The client side sends less too:
+`sqliteUpload` spaces shadow uploads (`AXF_DATA_SQLITE_UPLOAD_GAP_S`, 300) and the builds store's status reads are row
+queries (`framework/cli/builds-store.mjs` `rowsOn`). The console server reads builds the same way
+(`apps/console-web/server/data_store.py`: `builds_page` takes a short index of every build and then the page's own
+rows, `build_row` and `build_update` read one row, `rows_query` is the call itself), and the dispatcher's one-build
+lookups are row queries by id, alias or pending id (`findBuildRow`, `build-rows.mjs` `readBuild`). An axf-data without
+the route is found out once and read through the store's key; `AXF_BUILDS_ROWS=0` forces that path on both sides.
+
 **Engine move** (`services/axf-data/engine.py`, `data-engine@1`): `sqlite → shadow → postgres`, inside the service.
 `migrate_pg.py` copies a SQLite axf-data over (backup first, every key with its rev / etag / at / by, journal lines
 verbatim, history, feed, idempotency keys) and refuses unless keys per namespace, journal lines and the manifest of every

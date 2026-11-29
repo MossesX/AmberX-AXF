@@ -103,6 +103,7 @@ jobs:
       - run: node framework/spec/check-builds-store-lock.mjs        # a store read never fails on the lock (GET /api/build-queue 500, urgent-console-perf)
       - run: node framework/spec/check-build-origin.mjs            # build-origin@1: Brett's verbatim words on every build, never lost on merge, brief capture, backfill
       - run: node framework/spec/check-builds-live.mjs              # builds-live: store writes reach main (status-only commits, rebase-retry, never forced), parallel writers, newer-wins merge driver, heal, reconciler matching
+      - run: node framework/spec/check-builds-live-tables.mjs       # builds-live once the store is on axf-data's tables: the publish never rewrites store.json on main, pull and sync take nothing from it
       - run: node framework/cli/crew-say.mjs check                 # crew-sections@1: every section that posts in the group chat has an owner on the crew (registry, events, literal ids)
       - run: node framework/spec/check-agent-slots.mjs              # agent-slots@1: cap, queue order, priority, auto-start, finished sessions closed, memory guard, hot reload, heavy lock, claude-headless.sh end to end
       - run: node framework/spec/check-build-limit.mjs              # build-limit@1: hard limit counts what really runs, N+1 refused (claude-headless.sh end to end), Brett-only set, docker/slice caps, only Queued builds take slots
@@ -177,10 +178,13 @@ jobs:
           for i in $(seq 1 30); do docker exec axf-pg pg_isready -U postgres -d axfdata && break; sleep 1; done
           AXF_DATA_TEST_DSN=postgresql://postgres:axf@127.0.0.1:5432/axfdata AXF_DATA_PG_TOOLS="docker exec -i axf-pg" AXF_DATA_PG_TOOLS_DSN=postgresql://postgres:axf@127.0.0.1:5432/axfdata \
             python3 services/axf-data/test_pg.py
+          # history stays small and no blob is left behind: a replaced SQLite upload is freed, a large record keeps one full copy per hour, sweep
+          AXF_DATA_TEST_DSN=postgresql://postgres:axf@127.0.0.1:5432/axfdata python3 services/axf-data/test_history_small.py
           docker rm -f axf-pg
       - run: node framework/spec/check-data-tables.mjs             # data-tables (DATA-INVENTORY s4.2/s4.3/s4.6): per-set file → key map, rows per table vs the files, backfill only what differs, cut refused while writers write files, Plan Studio 2 tree held on the files
       - run: node framework/spec/check-data-migrate.mjs             # data-migrate on a seeded copy of real data: dry run by default, backup first, copy, verify M0 = M1, roll back from the backup, idempotent re-run, forced mismatches fail
       - run: node framework/spec/check-builds-store-data.mjs        # builds store on data-store@1: local, shadow (mirrored store + journal), cutover (axf-data only, lock = rev check, history from the remote journal), rollback refused
+      - run: node framework/spec/check-builds-rows.mjs              # builds-store status reads are row queries on axf-data (readBuild, queryBuilds, pipelineSummary): no whole-store read, fallback found out once
       - run: node framework/spec/check-agent-slots-data.mjs         # agent-slots on data-store@1: local, the cut (copy, verify, flip the key), cutover writes (rev check instead of the mkdir lock), back to local
       - run: python3 apps/console-web/server/test_data_store.py      # console server data layer (data_store.py): storage-shaped calls in local, shadow, cutover and rollback against an in-process axf-data
       - run: node framework/spec/check-landing-line.mjs              # landing-line@1: one entry in flight, cancelled / superseded / stale runs re-run and never fail, red files a fix and the line moves on, pause / skip / move, merge-queue migration fixture

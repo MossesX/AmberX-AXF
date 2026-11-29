@@ -896,8 +896,7 @@ function withStoreOnce(fn, meta) {
  * against the rev it was read at (writeStoreRemote), plus the journal line, in one transaction. A status read is
  * readBuild (one build), queryBuilds (a page of rows by status / project, with totals) or pipelineSummary (counts, the
  * queued and the running builds): none of them hands the caller the whole store, and a row carries no steps or notes.
- * data-store@1 on main has no call that reads one row or filters rows on the server, so these still assemble the
- * record from the tables once per call; they are the one place to move onto such a call when axf-data has it.
+ * On axf-data they are row queries (rowsOn below): the store is never read whole for a status read.
  */
 /** Statuses of a build somebody is working on right now. */
 export const SUMMARY_RUNNING = Object.freeze(['running', 'fixing', 'landing', 'splitting', 'pulling-main', 'assigning-models', 'ready', 'sending', 'building', 'build-complete', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main']);
@@ -926,8 +925,67 @@ export function summaryOf(builds) {
   const running = live.filter((r) => r.status !== 'queued').sort((a, b) => cmpStr(a.slot || '~', b.slot || '~') || cmpStr(a.id, b.id));
   return { $axf: 'pipeline-summary@1', total: items.length, counts: countsOf(items), queued: queued[0] ?? null, queuedAll: queued, running };
 }
+/*
+ * Row reads (Nov 29 2026): on axf-data (cutover) the three status reads ask for rows, never for the store. axf-data
+ * filters, orders and cuts the page (GET /v1/rows/builds, services/axf-data/rows.py):
+ *   the index   six short fields of every build (id, status, dates, profiles): what the counts and the order need
+ *   the page    the rows a caller asked for, by id, with the fields a summary row shows
+ *   one build   the whole row, steps and notes included (readBuild)
+ * The 16 MB store is not read. An axf-data from before the route (`noRows`) is remembered for five minutes and the
+ * read falls back to the store's key, as before; AXF_BUILDS_ROWS=0 forces that path. The one table (tableOn) already
+ * reads row by row (build-items.mjs). On the row path `rev` is the sum of the builds' revs and the summary's `at` the
+ * newest build's updatedAt (the store's own rev and stamp are head fields no row carries): both move with the builds.
+ */
+const ROWS_NS = 'builds';
+const ROWS_PAGE = 500;
+const INDEX_FIELDS = ['id', 'status', 'rev', 'updatedAt', 'profile', 'profiles', 'deleted'];
+const SUMMARY_FIELDS = ['id', 'number', 'title', 'status', 'priority', 'pr', 'branch', 'profile', 'profiles', 'rev', 'createdAt', 'updatedAt', 'statusAt', 'statusBy', 'steps', 'pipeline', 'deleted'];
+let noRowsUntil = 0;
+/** Are status reads row queries: the store is on axf-data's own tables and this axf-data has the route. */
+export const rowsOn = () => !tableOn() && remoteOn() && process.env.AXF_BUILDS_ROWS !== '0' && Date.now() >= noRowsUntil;
+/** One row query → { rows, total }, or null when this axf-data has no row route (the caller reads the store instead). */
+function rowsCall(q) {
+  try { return files.callSync({ op: 'rows', ns: ROWS_NS, ...q }); }
+  catch (e) {
+    if (!e?.noRows) throw e;
+    if (!noRowsUntil) process.stderr.write('builds-store: this axf-data has no row query (GET /v1/rows): status reads take the whole store until it is upgraded\n');
+    noRowsUntil = Date.now() + 300000;
+    return null;
+  }
+}
+/** Every build's index fields (a few pages of short rows), or null without the route. */
+function rowsIndex() {
+  const out = [];
+  for (let offset = 0; ; offset += ROWS_PAGE) {
+    const r = rowsCall({ fields: INDEX_FIELDS, limit: ROWS_PAGE, offset });
+    if (!r) return null;
+    out.push(...r.rows);
+    if (!r.rows.length || out.length >= r.total) return out;
+  }
+}
+/** The summary fields of the builds named, in the order given (null without the route). */
+function rowsByIds(ids, fields = SUMMARY_FIELDS) {
+  const by = new Map();
+  for (let i = 0; i < ids.length; i += ROWS_PAGE) {
+    const part = ids.slice(i, i + ROWS_PAGE);
+    const r = rowsCall({ id: part, ...(fields ? { fields } : {}), limit: ROWS_PAGE });
+    if (!r) return null;
+    for (const row of r.rows) by.set(row.id, row);
+  }
+  return ids.map((id) => by.get(id)).filter(Boolean);
+}
+const revSum = (rows) => rows.reduce((n, b) => n + (Number.isInteger(b?.rev) ? b.rev : 0), 0);
 /** The pipeline in short: counts per status, the queued build, the running builds. A few rows, never the store. */
 export function pipelineSummary() {
+  const index = rowsOn() ? rowsIndex() : null;
+  if (index) {
+    const items = liveBuilds(index);
+    const live = rowsByIds(items.filter((b) => b.status === 'queued' || SUMMARY_RUNNING.includes(b.status)).map((b) => b.id));
+    if (live) {
+      const part = summaryOf(live);
+      return { ...part, total: items.length, counts: countsOf(items), rev: revSum(index), at: index.reduce((m, b) => (str(b.updatedAt) > m ? str(b.updatedAt) : m), '') };
+    }
+  }
   const s = readStore();
   return { ...summaryOf(s.builds), rev: s.rev ?? 0, at: str(s.updatedAt) };
 }
@@ -943,15 +1001,50 @@ export function queryBuilds({ status = '', project = '', limit = 50, offset = 0 
   const want = (Array.isArray(status) ? status : String(status ?? '').split(',')).map((x) => String(x).trim()).filter(Boolean);
   const lim = Math.max(1, Math.min(QUERY_MAX, Math.floor(Number(limit)) || 50));
   const off = Math.max(0, Math.floor(Number(offset)) || 0);
+  const pick = (builds) => {
+    const inProject = liveBuilds(builds).filter((b) => !project || (Array.isArray(b.profiles) ? b.profiles.includes(project) : b.profile === project));
+    const hit = (want.length ? inProject.filter((b) => want.includes(str(b.status))) : inProject)
+      .sort((a, b) => cmpStr(str(b.updatedAt), str(a.updatedAt)) || cmpStr(str(a.id), str(b.id)));
+    return { inProject, hit, page: hit.slice(off, off + lim) };
+  };
+  const answer = ({ inProject, hit }, rows, rev) => ({ $axf: 'builds-page@1', items: rows.map(summaryRow), total: hit.length, limit: lim, offset: off, next: off + rows.length < hit.length ? off + rows.length : null, counts: countsOf(inProject), rev });
+  const index = rowsOn() ? rowsIndex() : null;
+  if (index) {
+    // the filter, the order and the counts come from the index; only the page's own rows are read in full
+    const p = pick(index);
+    const rows = rowsByIds(p.page.map((b) => b.id));
+    if (rows) return answer(p, rows, revSum(index));
+  }
   const s = readStore();
-  const inProject = liveBuilds(s.builds).filter((b) => !project || (Array.isArray(b.profiles) ? b.profiles.includes(project) : b.profile === project));
-  const hit = (want.length ? inProject.filter((b) => want.includes(str(b.status))) : inProject)
-    .sort((a, b) => cmpStr(str(b.updatedAt), str(a.updatedAt)) || cmpStr(str(a.id), str(b.id)));
-  const items = hit.slice(off, off + lim).map(summaryRow);
-  return { $axf: 'builds-page@1', items, total: hit.length, limit: lim, offset: off, next: off + items.length < hit.length ? off + items.length : null, counts: countsOf(inProject), rev: s.rev ?? 0 };
+  const p = pick(s.builds);
+  return answer(p, p.page, s.rev ?? 0);
 }
 /** One build by its id, as the store holds it (no `pipelineView`: that is worked out over every build), or null. */
-export function readBuild(id) { return readStore().builds.find((b) => b.id === id) ?? null; }
+export function readBuild(id) {
+  if (rowsOn() && typeof id === 'string' && id) {
+    const r = rowsCall({ id: [id], limit: 2 });
+    if (r) return r.rows.length ? asStored(r.rows[0]) : null;
+  }
+  return readStore().builds.find((b) => b.id === id) ?? null;
+}
+// the row as a store read gives it: normalised, unknown fields kept, its origin healed from the sidecar
+const asStored = (row) => healOrigins(normKeeping({ ...core.emptyStore(), builds: [row] })).builds[0] ?? null;
+/**
+ * One build by any name it answers to (core.findBuild: its id, then its alias, then the pending id it was added
+ * under), or null. On axf-data that is one row query per name tried, never the store; no `pipelineView`.
+ */
+export function findBuildRow(name) {
+  if (rowsOn() && typeof name === 'string' && name) {
+    let ok = true;
+    for (const q of [{ id: [name] }, { where: [`alias=${name}`] }, { where: [`pendingId=${name}`] }]) {
+      const r = rowsCall({ ...q, limit: 1 });
+      if (!r) { ok = false; break; }
+      if (r.rows.length) return asStored(r.rows[0]);
+    }
+    if (ok) return null;
+  }
+  return core.findBuild(readStore(), name);
+}
 /**
  * Read one build, change it, save it: fn(build) changes it in place or returns the new record. Every guard of a store
  * write applies (done-means-merged@1, pipeline-2@1, the demo guard) and the write is versioned and journalled the same.

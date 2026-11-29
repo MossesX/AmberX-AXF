@@ -409,7 +409,7 @@ export function callSync(req) {
   try { text = execFileSync(process.execPath, [helper], { input: JSON.stringify(req), encoding: 'utf8', maxBuffer: CALL_SYNC_MAX_BUFFER, timeout: 60000 }); }
   catch (e) { throw new DataStoreError('unavailable', `data-call failed: ${clip(String(e.message), 200)}`); }
   const r = JSON.parse(text.trim().split('\n').pop());
-  if (!r.ok) throw new DataStoreError(r.code, r.message, { rev: r.rev, etag: r.etag });
+  if (!r.ok) throw Object.assign(new DataStoreError(r.code, r.message, { rev: r.rev, etag: r.etag }), r.noRows ? { noRows: true } : {});
   return r.result;
 }
 
@@ -419,7 +419,14 @@ export function callSync(req) {
  * after each write transaction, and in cutover / rollback the newest copy is fetched before opening. `<file>.axf-etag`
  * remembers the etag last synced, so a copy written elsewhere (axf-molly, another console) is fetched, and an upload
  * that finds a newer copy there is a conflict: logged as drift, then written (the ledgers re-merge from build hooks).
+ *
+ * Shadow uploads are spaced (Nov 29 2026): the copy is the whole file, and the shipped-features ledger (105 MB) was
+ * sent after every write transaction, several times a minute. In shadow the local file is the truth and axf-data a
+ * mirror, so a write inside AXF_DATA_SQLITE_UPLOAD_GAP_S (default 300; 0 = every write) of the last upload only marks
+ * the file (`<file>.axf-dirty`) and the next write after the gap sends one copy. Cutover is not spaced: there axf-data
+ * is the copy another machine opens. `force: true` sends now.
  */
+export const sqliteUploadGapMs = (env = process.env) => { const n = Number(env.AXF_DATA_SQLITE_UPLOAD_GAP_S); return (env.AXF_DATA_SQLITE_UPLOAD_GAP_S !== undefined && env.AXF_DATA_SQLITE_UPLOAD_GAP_S !== '' && Number.isFinite(n) && n >= 0 ? n : 300) * 1000; };
 export function sqliteHydrate(file) {
   const key = keyFor(file); if (!key) return false;
   const mode = modeOf(key); if (mode !== 'cutover' && mode !== 'rollback') return false;
@@ -436,10 +443,17 @@ export function sqliteHydrate(file) {
   writeFileSync(tag, rec.etag);
   return true;
 }
-export function sqliteUpload(file, db) {
+export function sqliteUpload(file, db, { force = false } = {}) {
   const key = keyFor(file); if (!key) return false;
   const mode = modeOf(key); if (mode === 'local') return false;
   if (mode === 'rollback') throw new DataStoreError('read_only', `${nsIdOf(key)} is rolling back`);
+  const stamp = `${file}.axf-upload-at`; const dirty = `${file}.axf-dirty`;
+  if (mode === 'shadow' && !force) {
+    const gap = sqliteUploadGapMs();
+    let last = 0; try { last = statSync(stamp).mtimeMs; } catch { /* never sent from here */ }
+    if (gap > 0 && Date.now() - last < gap) { try { writeFileSync(dirty, ''); } catch { /* the next write marks it */ } return false; }
+  }
+  try { writeFileSync(stamp, ''); } catch { /* unspaced: every write sends */ }   // attempts are spaced, not only successes
   const tmp = `${file}.axf-upload-${process.pid}`;
   rmSync(tmp, { force: true });
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
@@ -452,6 +466,7 @@ export function sqliteUpload(file, db) {
     try { r = put(have ? { ifMatch: have } : { force: true }); }
     catch (e) { if (e.code !== 'conflict') throw e; logDrift('write', key, 'etag', { etag: have }, { rev: e.rev, etag: e.etag }, 'a newer copy was on axf-data: overwritten'); r = put({ force: true }); }
     writeFileSync(tag, r.etag);
+    rmSync(dirty, { force: true });
     return true;
   } catch (e) {
     if (mode === 'shadow') { logDrift('write', key, 'write-failed', null, null, `${e.code || 'error'}: ${e.message}`); return false; }

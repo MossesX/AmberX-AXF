@@ -433,6 +433,22 @@ export function httpBackend(opts = {}) {
     // transaction on axf-data; only the named rows are locked. `conflict` names the items another writer changed.
     async patch(ns, path, body) { return (await send(`${url(ns, path)}:patch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json(); },
     async list(ns, o = {}) { return (await send(url(ns, '', { prefix: o.prefix, after: o.after, limit: o.limit, deleted: o.deleted ? 1 : '' }))).json(); },
+    // row query (GET /v1/rows/<namespace>): one page of a store's rows, filtered, ordered and cut on axf-data. `id`,
+    // `where` ('field=value') and `fields` take one value or a list. An axf-data from before the route answers 404 / 405.
+    async rows(namespace, o = {}) {
+      const u = new URL(`${base}/v1/rows/${encodeURIComponent(namespace)}`);
+      for (const k of ['id', 'where']) for (const v of [].concat(o[k] ?? [])) if (v !== '' && v !== null && v !== undefined) u.searchParams.append(k, String(v));
+      const fields = [].concat(o.fields ?? []).filter(Boolean).join(',');
+      for (const [k, v] of Object.entries({ fields, order: o.order, limit: o.limit, offset: o.offset })) if (v !== undefined && v !== '' && v !== null) u.searchParams.set(k, String(v));
+      let r;
+      try { r = await send(u.toString()); }
+      catch (e) {
+        // an axf-data from before the route reads /v1/rows/<x> as a key in a namespace called "rows" (or answers 404 / 405)
+        if (e instanceof DataStoreError && ['not_found', 'invalid_key', 'internal'].includes(e.code) && !/rows namespace/.test(e.message)) throw Object.assign(new DataStoreError('not_found', 'this axf-data has no row query (GET /v1/rows)'), { noRows: true });
+        throw e;
+      }
+      return r.json();
+    },
     async append(ns, path, entries, o = {}) { return (await send(`${url(ns, path)}:append`, { method: 'POST', headers: { 'content-type': 'application/json', ...(o.idempotencyKey ? { 'idempotency-key': o.idempotencyKey } : {}) }, body: JSON.stringify({ entries }) })).json(); },
     async read(ns, path, o = {}) { return (await send(url(ns, path, { since: o.tail ? undefined : Math.max(0, Number(o.since) || 0), limit: o.limit, tail: o.tail }))).json(); }, // `since` always rides along: a GET without it is a get, refused on a journal
     async changes(o = {}) { const r = await (await send(url('watch', '', { ns: Array.isArray(o.ns) ? o.ns.join(',') : o.ns, prefix: o.prefix, since: o.since, limit: o.limit, poll: 1 }))).json(); return { changes: r.changes || [], cursor: r.cursor || 0 }; },
@@ -502,6 +518,12 @@ export function createDataStore(o = {}) {
     /** patch(key, { head?, lists: { <list>: [{ key, ifRev?, item }] }, journal? }) → data-patch@1 (http backend; others answer invalid_body). */
     async patch(key, body) { const { ns, path } = parseKey(key); if (!backend.patch) throw new DataStoreError('invalid_body', `${backend.name} backend has no patch`, { ns, path }); return retrying(() => backend.patch(ns, path, body)); },
     async list(ns, opts = {}) { const { ns: head, prefix } = parseNamespace(ns); return retrying(() => backend.list(head, { ...opts, prefix: prefix + (opts.prefix || '') })); },
+    /**
+     * rows(namespace, { id?, where?, fields?, order?, limit?, offset? }) → { rows, total, limit, offset }: one page of a
+     * store's rows (the builds of the builds store), filtered and ordered on axf-data, never the whole store (http
+     * backend; others answer invalid_body). An axf-data without the route answers not_found with `noRows: true`.
+     */
+    async rows(namespace, opts = {}) { if (!backend.rows) throw Object.assign(new DataStoreError('invalid_body', `${backend.name} backend has no row query`), { noRows: true }); return retrying(() => backend.rows(String(namespace), opts)); },
     async append(key, entries, opts = {}) { const { ns, path } = parseKey(key); return retrying(() => backend.append(ns, path, entries, withBy(opts))); },
     async read(key, opts = {}) { const { ns, path } = parseKey(key); return retrying(() => backend.read(ns, path, opts)); },
     async changes(opts = {}) { return retrying(() => backend.changes(opts)); },

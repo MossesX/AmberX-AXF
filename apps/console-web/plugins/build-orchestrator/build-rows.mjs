@@ -11,17 +11,21 @@
  *   rowsByStatus(statuses)        the builds in those statuses (deleted ones left out), as { ...store head, builds }:
  *                                 what a tick plans over, never the settled history
  *
- * data-store@1 has no call that filters rows on the server yet, so rowsByStatus picks the rows out of one store read.
- * This file is the one place the dispatcher's reads move onto such a call when axf-data has it.
+ * On axf-data readBuild is a row query (builds-store.mjs findBuildRow: GET /v1/rows/builds by id, alias or pending
+ * id), so a lookup never reads the store. rowsByStatus still picks its rows out of one store read: a tick plans with
+ * the store's head (rules, meta) and each build's `pipelineView`, which is worked out over every build.
  */
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
-import { loadStore, withStore } from '../../../../framework/cli/builds-store.mjs';
+import { findBuildRow, loadStore, rowsOn, withStore } from '../../../../framework/cli/builds-store.mjs';
 
 /** Statuses of a build that waits for its turn or is being worked on (builds@1 and Pipeline 2.0): what a tick plans over. */
 export const OPEN_STATUSES = Object.freeze(storeCore.STATUSES.filter((s) => !['built', 'landed', 'complete', 'escalated', 'archived'].includes(s)));
 
-/** One build by its id or alias, as the store holds it now (with its `pipelineView`), or undefined. */
-export function readBuild(id) { return storeCore.findBuild(loadStore(), id); }
+/**
+ * One build by its id or alias, as the store holds it now, or null. On axf-data it is that one row (no
+ * `pipelineView`: the dispatcher reads the stored fields); elsewhere it comes out of the store read.
+ */
+export function readBuild(id) { return rowsOn() ? findBuildRow(id) : storeCore.findBuild(loadStore(), id); }
 
 /**
  * One per-build row update. fn(build) changes the build in place; it gets undefined when there is no such build (and
