@@ -1,7 +1,7 @@
 {
  "$axf": "builds@1",
- "rev": 10581,
- "updatedAt": "2026-11-29T09:22:55.707Z",
+ "rev": 10582,
+ "updatedAt": "2026-11-29T09:31:59.838Z",
  "migratedAt": "2026-10-31T23:41:15.585Z",
  "rules": {
   "all": {
@@ -62340,7 +62340,7 @@
    "title": "Crew: live grid of every working agent (what each is doing, cost, files, diff) + agent avatars everywhere",
    "category": "Console > Agents",
    "detail": "Brett, Nov 3 2026 (voice). Assigned agent: Ping Paulie. Console plugin 'Crew' listing every agent currently working with exactly what each is doing, live: avatar, status, build + step, model, live timer, live cost, tokens, files touched, PR. Expanded: what I'm doing now (from stream events, no LLM), step list, files with live worktree diff, recent tool calls with cost, Terminal/Session browser links, stop. Off the clock section + totals. Shared AgentAvatar framework component + agent-avatar asset used across the console, agent context menu items. Zero tokens; commands as REST+MCP+CLI. Reuses headless meters (headless-tabs), headless events/stream logs, agent-swarm roster, builds store.",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -62349,7 +62349,7 @@
    "mergedAt": "2026-11-04T03:23:06Z",
    "priority": "P0",
    "createdAt": "2026-11-03T18:15:23.310Z",
-   "updatedAt": "2026-11-29T09:21:38.876Z",
+   "updatedAt": "2026-11-29T09:23:48.887Z",
    "builtAt": "2026-11-03T19:01:09.967Z",
    "notes": [
     {
@@ -62379,6 +62379,10 @@
     {
      "text": "Watchdog: merged and CI is green on e0363c32bb: landed.",
      "at": "2026-11-29T09:21:38.876Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-29T09:23:48.887Z"
     }
    ],
    "approvals": [],
@@ -62402,9 +62406,9 @@
     "ci": "success",
     "ciAt": "2026-11-29T09:21:38.876Z",
     "ciRun": "commit@e0363c32bbe80272bde25921e1fd9f5c6d700bd1",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-29T09:23:48.887Z",
+    "verifyHow": "deploy",
+    "verifyLog": "No verify command: CI green on the merge commit is the verify."
    },
    "shipped": {
     "id": "sm-crew-live",
@@ -62576,7 +62580,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 63,
+   "rev": 64,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -64345,7 +64349,7 @@
    "title": "Terminal VPS host: headless tabs attach to build tmux sessions",
    "category": "Ops > Terminal",
    "detail": "",
-   "status": "landed",
+   "status": "complete",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -64353,7 +64357,7 @@
    "pr": "#274",
    "mergedAt": "2026-11-04T03:59:20Z",
    "createdAt": "2026-11-03T19:31:10.365Z",
-   "updatedAt": "2026-11-29T09:21:59.642Z",
+   "updatedAt": "2026-11-29T09:24:05.952Z",
    "builtAt": "2026-11-03T19:40:51.453Z",
    "notes": [
     {
@@ -64387,6 +64391,10 @@
     {
      "text": "Watchdog: merged and CI is green on f424591c8e: landed.",
      "at": "2026-11-29T09:21:59.642Z"
+    },
+    {
+     "text": "Verified on main (deploy): No verify command: CI green on the merge commit is the verify.. Complete: merged, CI green, verified.",
+     "at": "2026-11-29T09:24:05.952Z"
     }
    ],
    "approvals": [],
@@ -64410,9 +64418,9 @@
     "ci": "success",
     "ciAt": "2026-11-29T09:21:59.642Z",
     "ciRun": "commit@f424591c8e267f6d52bf2b8feff6aa45508511b9",
-    "verifiedAt": "",
-    "verifyHow": "",
-    "verifyLog": ""
+    "verifiedAt": "2026-11-29T09:24:05.952Z",
+    "verifyHow": "deploy",
+    "verifyLog": "No verify command: CI green on the merge commit is the verify."
    },
    "shipped": {
     "id": "sm-terminal-vps-host",
@@ -64540,7 +64548,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 61,
+   "rev": 62,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -65363,7 +65371,7 @@
    "title": "UI Review shows predicted pictures before a build runs",
    "category": "Console",
    "detail": "Brett, Nov 3 2026 (voice): UI Review must show PREDICTED pictures - what a build will probably look like - BEFORE it's built, so he can approve the look before an agent spends money. Agent: Snap Sully (also on ui-review-shots; built on its storage fix). Predicted mockups are made from the brief + steps (+ diff while running) by rendering real framework components with the current theme in a headless browser (reusing rebuild-shots capture, no new capture system); item status 'Predicted - approve the look'; Approve look / Ask changes (addendum to the build) / Reject (build held); setting 'Wait for my look approval before UI builds start' (default off); refresh while running, real after-shot replaces it at the end (badge Real, compare toggle); backfill for queued/running UI builds; commands declared once -> REST + MCP + CLI. Moved here from pending batch-manager (its predicted-shots part).",
-   "status": "landing",
+   "status": "landed",
    "hidden": false,
    "source": "console",
    "pendingId": "",
@@ -65372,7 +65380,7 @@
    "mergedAt": "2026-11-04T04:01:29Z",
    "priority": "P0",
    "createdAt": "2026-11-03T19:54:18.485Z",
-   "updatedAt": "2026-11-29T08:41:57.179Z",
+   "updatedAt": "2026-11-29T09:31:50.916Z",
    "builtAt": "2026-11-03T21:58:23.579Z",
    "notes": [
     {
@@ -65406,6 +65414,10 @@
     {
      "text": "Watchdog: PR #285 merged 2026-11-04 04:01 and the build never heard: the merge is recorded, CI on ee9b7b6639 is next.",
      "at": "2026-11-29T08:41:57.179Z"
+    },
+    {
+     "text": "Watchdog: merged and CI is green on ee9b7b6639: landed.",
+     "at": "2026-11-29T09:31:50.916Z"
     }
    ],
    "approvals": [],
@@ -65426,9 +65438,9 @@
     "pr": 285,
     "sha": "ee9b7b6639fed528240e26bf2e3c81dc61daefe4",
     "mergedAt": "2026-11-04T04:01:29Z",
-    "ci": "none",
-    "ciAt": "",
-    "ciRun": "",
+    "ci": "success",
+    "ciAt": "2026-11-29T09:31:50.916Z",
+    "ciRun": "commit@ee9b7b6639fed528240e26bf2e3c81dc61daefe4",
     "verifiedAt": "",
     "verifyHow": "",
     "verifyLog": ""
@@ -65581,7 +65593,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 64,
+   "rev": 65,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -73073,7 +73085,7 @@
    "pr": "#284",
    "mergedAt": "2026-11-03T22:42:17Z",
    "createdAt": "2026-11-03T21:12:18.212Z",
-   "updatedAt": "2026-11-12T03:29:47Z",
+   "updatedAt": "2026-11-29T09:31:36.944Z",
    "builtAt": "2026-11-04T12:44:12.117Z",
    "notes": [
     {
@@ -73099,10 +73111,25 @@
     {
      "text": "Refused landing → complete (asked by builds-live): complete needs the merge commit (landed.sha). Done means merged, CI green on main and verified (done-means-merged@1).",
      "at": "2026-11-27T18:05:44.558Z"
+    },
+    {
+     "text": "Watchdog: PR #284 merged 2026-11-03 22:42 and the build never heard: the merge is recorded, CI on 6113a896b1 is next.",
+     "at": "2026-11-29T09:31:36.944Z"
     }
    ],
    "approvals": [],
    "upgradeRequests": [],
+   "landed": {
+    "pr": 284,
+    "sha": "6113a896b1b2a092ebe29c578275394c7fcd0f01",
+    "mergedAt": "2026-11-03T22:42:17Z",
+    "ci": "none",
+    "ciAt": "",
+    "ciRun": "",
+    "verifiedAt": "",
+    "verifyHow": "",
+    "verifyLog": ""
+   },
    "shipped": {
     "id": "sm-urgent-main-ci-green",
     "rev": 1,
@@ -73225,11 +73252,11 @@
     "all"
    ],
    "order": {
-    "all": 142
+    "all": 148
    },
    "kind": "build",
    "planRef": "",
-   "rev": 39,
+   "rev": 50,
    "deleted": false,
    "deletedAt": "",
    "pending": {
@@ -429484,19 +429511,29 @@
    "title": "EMERGENCY: finish ripping out the 7 MB status file (redo on current main)",
    "category": "Fixes",
    "detail": "Run order item 3. The old build emergency-finish-7mb-status-file (PR 932/943, archived) pushed 5 step branches claude/emergency-finish-7mb-status-file--s1..s5 (Console API GET /api/pipeline-status; axf-data server-side row query + row patch GET/PATCH /v1/rows/<ns>; console data layer pages/patches builds through the row query; stop tracking the 12 MB orchestrator.json export; report) but they now conflict with main in android.yml, build-orchestrator/pipeline.mjs, framework/cli/builds-live.mjs, framework/cli/profiles.mjs, console server/data_store.py and its test. Redo the same intent on current main (one-store is landed: builds live in Postgres rows) using those branches and the s5 report (_claude/builds/reports/emergency-finish-7mb-status-file.md on the s5 branch) as reference: nothing reads or rewrites a whole multi-MB status/store document per change any more; callers page and patch rows. Also find what still writes large whole-document blobs into axf-data on every build change (the blobs table grew ~200 GB of unreferenced copies in 12 h on Nov 29; history ns=builds is 22 GB) and stop it, keeping history useful but small. Tests for every changed path, run the CI sweep locally, report with measured before/after blob growth.",
-   "status": "pending",
+   "status": "split",
    "hidden": false,
    "source": "console",
    "pendingId": "",
    "branch": "",
    "pr": "",
    "createdAt": "2026-11-29T09:09:56.820Z",
-   "updatedAt": "2026-11-29T09:09:56.820Z",
+   "updatedAt": "2026-11-29T09:27:47.864Z",
    "builtAt": "",
    "notes": [
     {
      "text": "Watchdog: build stuck at pending (0 min past budget): re-ran the transition (1).",
      "at": "2026-11-29T09:20:01.639Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build stuck at pending (4 min past budget): re-ran the transition (2).",
+     "at": "2026-11-29T09:24:01.519Z",
+     "by": "watchdog"
+    },
+    {
+     "text": "Watchdog: build failed at pending, attempt 1: pending did not move after 2 re-run(s) of the transition (7 min past its budget).",
+     "at": "2026-11-29T09:27:02.056Z",
      "by": "watchdog"
     }
    ],
@@ -429538,10 +429575,10 @@
    "steps": [
     {
      "id": "s1",
-     "uid": "st-mx1mbu4p1oenbn",
+     "uid": "st-mx1mypyn1l7zhw",
      "title": "",
      "text": "Server side: port s2 (axf-data GET /v1/rows/<namespace> query + PATCH /v1/rows/<namespace>/<id>) and s1 (console GET /api/pipeline-status) onto current main; resolve against one-store's tables. Tests. Commit.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "",
      "group": "",
@@ -429554,16 +429591,43 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "default",
+      "why": "no rule matched: Fable by default",
+      "lane": "orchestrator",
+      "at": "2026-11-29T09:27:44.872Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 30,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T09:09:56.821Z",
-     "updatedAt": "2026-11-29T09:09:56.821Z"
+     "updatedAt": "2026-11-29T09:27:10.850Z",
+     "statusAt": "2026-11-29T09:27:44.872Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T09:27:44.872Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     },
     {
      "id": "s2",
-     "uid": "st-mx1mbu4p1p5mev",
+     "uid": "st-mx1mypyn1mjsip",
      "title": "",
      "text": "Callers: console data layer (s3), builds-live.mjs, profiles.mjs and pipeline.mjs read and write builds through row query/patch instead of whole documents; stop tracking/exporting the 12 MB orchestrator.json (s4). Find and stop every per-change whole-document blob write into axf-data (measure blobs growth before/after over a few build changes). Tests. Commit.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "",
      "group": "",
@@ -429576,16 +429640,43 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "fable-words",
+      "why": "Work that might need Fable: \"pipeline\" might need Fable",
+      "lane": "orchestrator",
+      "at": "2026-11-29T09:27:44.872Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 40,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T09:09:56.821Z",
-     "updatedAt": "2026-11-29T09:09:56.821Z"
+     "updatedAt": "2026-11-29T09:27:10.850Z",
+     "statusAt": "2026-11-29T09:27:44.872Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T09:27:44.872Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     },
     {
      "id": "s3",
-     "uid": "st-mx1mbu4p1qdit1",
+     "uid": "st-mx1mypyn1nez1q",
      "title": "",
      "text": "Run the whole CI sweep from .github/workflows/android.yml locally (build engine sweep, web console + python tests), fix what is red, write _claude/builds/reports/finish-7mb-status-file-redo.md with measured blob growth before/after. Commit.",
-     "model": "Opus",
+     "model": "Fable",
      "why": "",
      "phase": "",
      "group": "",
@@ -429598,9 +429689,36 @@
      "done": false,
      "doneAt": "",
      "note": "",
+     "triage": {
+      "model": "Fable",
+      "rule": "contracts",
+      "why": "Contracts: it says \"engine\"",
+      "lane": "orchestrator",
+      "at": "2026-11-29T09:27:44.872Z",
+      "suggested": "Opus",
+      "facts": {
+       "files": 0,
+       "areas": 0,
+       "minutes": 20,
+       "priorFailures": 0
+      }
+     },
      "rev": 1,
      "createdAt": "2026-11-29T09:09:56.821Z",
-     "updatedAt": "2026-11-29T09:09:56.821Z"
+     "updatedAt": "2026-11-29T09:27:10.850Z",
+     "statusAt": "2026-11-29T09:27:44.872Z",
+     "statusBy": "orchestrator",
+     "attempt": 1,
+     "statusLog": [
+      {
+       "status": "pending",
+       "at": "2026-11-29T09:27:44.872Z",
+       "by": "orchestrator",
+       "attempt": 1,
+       "why": "split"
+      }
+     ],
+     "status": "pending"
     }
    ],
    "profiles": [
@@ -429611,7 +429729,7 @@
    },
    "kind": "build",
    "planRef": "",
-   "rev": 3,
+   "rev": 7,
    "deleted": false,
    "deletedAt": "",
    "pending": null,
@@ -429620,7 +429738,27 @@
    "rearranged": false,
    "removedSteps": [],
    "legacy": [],
-   "copies": []
+   "copies": [],
+   "flow": "pipeline-2",
+   "statusAt": "2026-11-29T09:27:47.864Z",
+   "statusBy": "orchestrator",
+   "attempt": 2,
+   "statusLog": [
+    {
+     "status": "failed",
+     "at": "2026-11-29T09:27:02.056Z",
+     "by": "watchdog",
+     "attempt": 1,
+     "why": "pending did not move after 2 re-run(s) of the transition (7 min past its budget)"
+    },
+    {
+     "status": "split",
+     "at": "2026-11-29T09:27:47.864Z",
+     "by": "orchestrator",
+     "attempt": 2,
+     "why": "3 steps for 6 slots"
+    }
+   ]
   }
  ]
 }
