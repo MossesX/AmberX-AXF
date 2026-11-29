@@ -847,7 +847,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `merge-main-land-console-app-part-3` added (10 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `merge-main-land-console-app-part-4` added (10 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `merge-main-land-one-source-truth-console` added (9 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `merge-main-land-server-gate-one-session` added (9 steps) (all) · auto-migrate
@@ -1247,6 +1246,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 23:01 UTC · `console-skin-axhub-only` → landed, note (all) · watchdog
 - 2026-11-29 23:03 UTC · `console-skin-axhub-only` → complete, note (all) · verify
 - 2026-11-29 23:11 UTC · `notifications-control-panel` → landed, note (all) · watchdog
+- 2026-11-29 23:11 UTC · `multi-account-headless-workers` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
