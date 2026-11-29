@@ -322,10 +322,15 @@ function writeStoreRemote(before, after, changes, entry, { draftChanged, metaCha
   try { remoteEtag = files.callSync({ op: 'patch', key, body }).record.etag; }
   catch (e) { if (e instanceof DataStoreError && (e.code === 'conflict' || e.code === 'exists')) throw new StoreConflict(e.message); throw e; }
 }
+// Lock files this process holds. A second lock() on the same file from inside the first (withStore → readStore →
+// first-use migration, when a checkout has no store file yet) joins the one already held instead of waiting on itself.
+const heldLocks = new Map();
 function lock(f, waitMs = 20000) {
   const l = `${f}.lock`; const t0 = Date.now();
+  const release = () => { const n = heldLocks.get(l) - 1; if (n > 0) heldLocks.set(l, n); else { heldLocks.delete(l); rmSync(l, { force: true }); } };
+  if (heldLocks.has(l)) { heldLocks.set(l, heldLocks.get(l) + 1); return release; }
   for (;;) {
-    try { mkdirSync(dirname(l), { recursive: true }); closeSync(openSync(l, 'wx')); return () => rmSync(l, { force: true }); }
+    try { mkdirSync(dirname(l), { recursive: true }); closeSync(openSync(l, 'wx')); heldLocks.set(l, 1); return release; }
     catch (e) {
       if (e.code !== 'EEXIST') throw e;
       try { if (Date.now() - statSync(l).mtimeMs > 30000) rmSync(l, { force: true }); } catch { /* gone */ }
