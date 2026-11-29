@@ -846,10 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-28 23:18 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:18 UTC · `pipeline-autofixer` note (all) · orchestrator
-- 2026-11-28 23:18 UTC · `ci-skip-gate` note (all) · orchestrator
-- 2026-11-28 23:18 UTC · `ci-skip-gate` note (all) · orchestrator
 - 2026-11-28 23:19 UTC · `plugin-removal-check` note (all) · orchestrator
 - 2026-11-28 23:19 UTC · `ci-skip-gate` s7 done (all) · headless
 - 2026-11-28 23:19 UTC · `plugin-removal-check` note (all) · orchestrator
@@ -1246,6 +1242,10 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 08:31 UTC · `auto-land` note (all) · watchdog
 - 2026-11-29 08:32 UTC · `menu-scroll` → landed, note (all) · watchdog
 - 2026-11-29 08:32 UTC · `ui-review-shots` note (all) · watchdog
+- 2026-11-29 08:32 UTC · `all-settings-interfaces-open-floating` note, removed (all) · builds-live
+- 2026-11-29 08:32 UTC · `emergency-finish-7mb-status-file` PR 943 (all) · builds-live
+- 2026-11-29 08:32 UTC · `start-build-hand-dispatcher-off-right` branch claude/start-build-hand-dispatcher-off-right--s1 (all) · builds-live
+- 2026-11-29 08:32 UTC · `plugin-removal-part-1-safe-plugins-no` branch lander/plugin-removal-part-1-safe-plugins-no, PR #969, note (all) · builds-live
 
 ## Token passes (log)
 
