@@ -157,6 +157,7 @@ One table family per plugin, named `<folder>_<thing>` (dashes → underscores). 
 | phone-connect | `devices/*`, `pairings/*`, `commands/*`, `log.jsonl`, `aliases.json`, `recorder` | `phone_devices`, `phone_pairings`, `phone_commands`, `phone_log`, `phone_aliases` |
 | todo-manager | `store.json`, `projects/*` | `todo_items`, `todo_projects` |
 | pipeline-autofixer | `runs.json`, `task.json`, `activities/<runId>/<id>.json`, `terminal/<runId>/<seq>.json`, `missing/<id>.json` (namespace `plugins/pipeline-autofixer`; born in Postgres, no file was ever the source) | `autofix_runs`, `autofix_task`, `autofix_activities`, `autofix_terminal`, `autofix_missing` (exist, `tables.py`) <!-- axf-plugin:pipeline-autofixer --> |
+| fixer-watch | `events/<run>/<seq>.json` (namespace `plugins/fixer-watch`; born in Postgres, no file was ever the source) | `fixer_run_events` (exists, `tables.py`) <!-- axf-plugin:fixer-watch --> |
 | demonstration-designer, molly, molly-guide, plan-studio (local), snapshot-manager, brand-library, follow-amber, agent-voice, wake-listener, claude-badge, claude-session, output-recorder, plugin-manager, skin-editor, github-app, auto-browser, ai-keys | each < 15 kB | `plugin_settings` rows, except `snapshot_manager` snaps → `snapshots` and `ai-keys/keys.json` / `auto-browser/host-token` (secrets: stay out of the DB, move to env / axHub keys) |
 
 ## 5. Hub console data — `/projects/amberx-axf/_data/` (namespace `console/*`)
@@ -249,6 +250,21 @@ Indexes: `autofix_runs (state)`, `autofix_activities (run_id, started_at)` and `
 6. **s4.6** sessions, codebase changes (largest row counts, append-only, least contended).
 
 s4 is ~2–3 h of work as listed; the orchestrator should split it into one step per line above (each ≤ 30 min).
+
+## Fixer watch table (Nov 29 2026, Fable, build `autonomous-fixer-watch-page-live-console` s5) <!-- axf-plugin:fixer-watch -->
+
+Namespace `plugins/fixer-watch` (the plugin's dataDir; the generic `plugins` rule in <!-- axf-plugin:fixer-watch -->
+`framework/schemas/data-store-paths.json` maps it, the example there pins its key). The live stream of an autonomous <!-- axf-plugin:fixer-watch -->
+fixer run (fixer-run@1, `framework/spec/FIXER-RUN.md`) is rows from its first write: no JSON file holds an event <!-- axf-plugin:fixer-watch -->
+(no-json-data@1). <!-- axf-plugin:fixer-watch -->
+
+| Key under `plugins/fixer-watch/` | Table | Shape | Columns (the rest of each event stays in `extra`) |
+|---|---|---|---|
+| `events/<run>/<seq>.json` (`<seq>` zero-padded to 8 digits) <!-- axf-plugin:fixer-watch --> | `fixer_run_events` | RecordTable, one row per event, keyed by run id + seq | v, run_id (JSON `run`), seq, at, kind, id, parent, node, status, title, stream, text; `detail`, `state` and the cost, timer, health and kill fields in extra (JSONB) |
+
+Indexes: unique `fixer_run_events (run_id, seq)` (one event per position of a run; a second key with the same run and <!-- axf-plugin:fixer-watch -->
+seq is refused) and `(run_id, kind, seq)` (one tab's events in order). A resume reads `WHERE run_id = … AND seq > <!-- axf-plugin:fixer-watch -->
+cursor ORDER BY seq`. Test: `services/axf-data/test_pg.py` → `test_fixer_run_events_table`. <!-- axf-plugin:fixer-watch -->
 
 ## Not data (stays where it is)
 
