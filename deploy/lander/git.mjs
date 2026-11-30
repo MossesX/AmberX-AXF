@@ -125,17 +125,30 @@ function inWorktree({ git, ref }, fn) {
 }
 
 /** Merge `ref` into the worktree with the merge rules. → { ok, sha } | { ok: false, conflicts } | { ok: false, error }. */
-function mergeIn({ s, g, wt, dir, ref, message, mainSide, buildsSide, log }) {
+function mergeIn({ s, g, wt, dir, ref, message, mainSide, buildsSide, theirsFor = [], log }) {
   const m = g([...driver(s), 'merge', '--no-ff', '--no-edit', '-m', message, ref], { timeout: 180000 });
-  if (!m.code) return { ok: true, resolved: [], regenerated: [], tracking: [] };
-  const left = g(['diff', '--name-only', '--diff-filter=U']).out.split('\n').filter(Boolean);
+  if (!m.code) return { ok: true, resolved: [], regenerated: [], tracking: [], fixWon: [] };
+  let left = g(['diff', '--name-only', '--diff-filter=U']).out.split('\n').filter(Boolean);
+  // fix-pr@1: a file the landed fix PR changed takes main's side (the fix's version wins; a file the fix removed goes)
+  const fixWon = [];
+  for (const f of left.filter((x) => theirsFor.includes(x))) {
+    const took = g(['checkout', '--theirs', '--', f]);
+    const staged = took.code ? g(['rm', '-q', '--', f]) : g(['add', '--', f]);
+    if (!staged.code) fixWon.push(f);
+  }
+  if (fixWon.length) { log(`the fix's version wins: ${fixWon.slice(0, 6).join(', ')}`); left = left.filter((x) => !fixWon.includes(x)); }
+  if (!left.length && fixWon.length) {
+    const c0 = g([...driver(s), 'commit', '-q', '--no-edit']);
+    if (c0.code) { g(['merge', '--abort']); return { ok: false, error: `commit: ${c0.err.slice(-200)}` }; }
+    return { ok: true, resolved: fixWon, regenerated: [], tracking: [], fixWon };
+  }
   if (!left.length) { g(['merge', '--abort']); return { ok: false, error: `merge: ${(m.err || m.out).slice(-200)}` }; }
   const res = resolveConflicts({ g, wt, dir, left, mainSide, buildsSide, log });
   if (res.conflicts) { g(['merge', '--abort']); return { ok: false, conflicts: res.conflicts }; }
   if (res.error) { g(['merge', '--abort']); return { ok: false, error: res.error.slice(-300) }; }
   const c = g([...driver(s), 'commit', '-q', '--no-edit']);
   if (c.code) { g(['merge', '--abort']); return { ok: false, error: `commit: ${c.err.slice(-200)}` }; }
-  return { ok: true, resolved: res.resolved, regenerated: res.regenerated, tracking: res.tracking || [] };
+  return { ok: true, resolved: [...fixWon, ...res.resolved], regenerated: res.regenerated, tracking: res.tracking || [], fixWon };
 }
 
 /**
@@ -238,20 +251,28 @@ export function cleanupLanded({ s, git, branches = [], extra = [], log = () => {
 /**
  * pr-pulling-main: origin/main merged into the PR branch (main's side wins tracking, builds and generated files; data
  * files union; generated files regenerate). Skipped when main moved only by status-only commits. A code conflict stops
- * it ({ conflicts }). → { ok, sha, merged } | { ok: false, conflicts } | { ok: false, error }
+ * it ({ conflicts }), except in a file named in `theirsFor` (the files of the fix PR the build lands on top of,
+ * fix-pr@1): there main's side is taken, the fix's version. → { ok, sha, merged } | { ok: false, conflicts } | { ok: false, error }
  */
-export function pullMain({ s, git, branch, force = false, dry = false, log = () => {} }) {
+export function pullMain({ s, git, branch, force = false, dry = false, theirsFor = [], log = () => {} }) {
   if (!force && !codeBehind({ s, git, br: branch })) return { ok: true, merged: false, sha: git(['rev-parse', `${s.remote}/${branch}`]).out };
   return inWorktree({ git, ref: `${s.remote}/${branch}` }, (g, wt, dir) => {
-    const r = mergeIn({ s, g, wt, dir, ref: `${s.remote}/${s.base}`, message: `Merge main into ${branch} (lander: builds files newer-wins, logs unioned, generated files regenerated)`, mainSide: 'theirs', buildsSide: 'theirs', log });
+    const r = mergeIn({ s, g, wt, dir, ref: `${s.remote}/${s.base}`, message: `Merge main into ${branch} (lander: builds files newer-wins, logs unioned, generated files regenerated)`, mainSide: 'theirs', buildsSide: 'theirs', theirsFor, log });
     if (!r.ok) return r;
     const sha = g(['rev-parse', 'HEAD']).out;
     if (dry) return { ok: true, merged: true, sha, dry: true };
     const p = g(['push', '-q', s.remote, `HEAD:refs/heads/${branch}`], { timeout: 90000 });
     if (p.code) return { ok: false, error: `push: ${p.err.slice(-200) || 'failed'}` };
     git(['fetch', '-q', s.remote, `+refs/heads/${branch}:refs/remotes/${s.remote}/${branch}`]);
-    return { ok: true, merged: true, sha, resolved: r.resolved, regenerated: r.regenerated };
+    return { ok: true, merged: true, sha, resolved: r.resolved, regenerated: r.regenerated, fixWon: r.fixWon || [] };
   });
+}
+
+/** The files one commit changed against its first parent (a merged fix PR's own files). [] when it can't be read. */
+export function filesOfCommit({ git, sha }) {
+  if (!sha) return [];
+  const r = git(['diff', '--name-only', `${sha}^1`, sha]);
+  return r.code ? [] : r.out.split('\n').filter(Boolean);
 }
 
 /**

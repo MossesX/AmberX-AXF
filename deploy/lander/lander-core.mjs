@@ -31,13 +31,20 @@
  * (`landing.attempt`, never the dispatcher's `attempt`), and the next tick retries forward by itself after a backoff:
  *   clash-steps  two steps of the group conflict in code          → split: the group's steps land one PR each
  *   clash-main   main conflicts with the PR in code               → a Fable fix session on the PR branch, then CI again
- *   ci-red       CI red on the head                               → straight to a Fable fix session on the PR as it is
- *                                                                   (no CI re-run on a real failure: red is red). Only
- *                                                                   an infra error with no test output (ciInfra: a
+ *   ci-red       CI red on the head                               → fix-pr: the fix goes out as its own PR (Brett,
+ *                                                                   Nov 30 2026). A fix build is opened on
+ *                                                                   fix/<build>-<n>, cut from main, with only the fix;
+ *                                                                   it lands by itself (one CI run, ahead of the
+ *                                                                   original), then the original lands on top with
+ *                                                                   only the red checks read (verdict fixed-by-pr). A
+ *                                                                   red fix is closed and attempt n + 1 is opened, with
+ *                                                                   no cap. Nothing is pushed onto the build's branch
+ *                                                                   and CI is never run on it again without a landed
+ *                                                                   fix (no CI re-run on a real failure: red is red).
+ *                                                                   Only an infra error with no test output (ciInfra: a
  *                                                                   cancelled / timed-out / never-started runner, or a
  *                                                                   log with a runner error and no test failure in it)
- *                                                                   is re-dispatched, once per head. Fixes used up:
- *                                                                   split, only when the failure names one step's files
+ *                                                                   is re-dispatched, once per head.
  *   rules        build rules (phase gate) fail after their fixers → a fix session, then CI again
  *   fix-timeout  a fix session pushed nothing in time             → the next fix session (the failing log attached)
  *   fix-start    a fix session did not start, several ticks running → the next try after the backoff
@@ -45,10 +52,13 @@
  *   infra        push / API / git error, build rules that could not run → the same phase again
  *   pr-closed    the PR was closed without merging                → stop until it is reopened or re-sent
  *   hand-merge   the PR was merged by hand and CI is not green on it → stop until CI is green or Brett decides
- * The ladder has a top: after `maxFixes` fix sessions on one PR, or `maxAttempts` failures in one landing run, the
+ * The ladder has a top (a red CI is not on it: its fix chain goes on until one is green, and is said on the systems
+ * check from the third attempt): after `maxFixes` fix sessions on one PR, or `maxAttempts` failures in one landing run, the
  * build stops (`failure.retry: 'hold'`, `failure.needsBrett`) with the exact failing check, is posted once, shows on the
  * systems check, and moves to the back of the merge line. `lander retry <build>` (or the reopened PR) starts it again.
  */
+
+import { lastFixPr, normFixFor, normFixPrs } from '../../framework/core/fix-pr.mjs';
 
 export const SCHEMA = 'lander@1';
 
@@ -173,6 +183,25 @@ export function isLanding(b) {
 /** Sent to emergency by Brett (pipeline-2@1 `emergency: { at, by }`): front of the merge line. */
 export const isEmergency = (b) => !!b && !!b.emergency && typeof b.emergency === 'object' && !!str(b.emergency.at);
 
+/** Is this a fix build (fix-pr@1: it carries `fixFor`, the build whose red CI it fixes)? */
+export const isFixBuild = (b) => !!normFixFor(b?.fixFor);
+/** The attempt of its newest fix that this build is landing on top of, or has landed on (0 = none). */
+export const onFixAttempt = (b) => Math.max(0, Math.floor(num(obj(obj(b?.landing).onFix).attempt)));
+/**
+ * Is a landed fix waiting for this build: its newest fix PR is on main and the build has not been landed on top of it
+ * yet? (A build that went red again on top of that fix has used it up: it waits for the next one.)
+ */
+export function fixReady(b) { const l = lastFixPr(b); return !!l && l.state === 'fix-landed' && onFixAttempt(b) !== l.attempt; }
+/** Does this build wait for a fix PR that is not on main yet (red CI, `failure.retry: fix-pr`)? The line moves on meanwhile. */
+export const waitsOnFix = (b) => b?.status === 'failed' && b.failure?.retry === 'fix-pr' && !fixReady(b);
+/** Is this build landing on top of its fix (main with the fix merged in, only the red checks read)? */
+export const landsOnFix = (b) => !!onFixAttempt(b) && b?.status !== 'failed' && b?.status !== 'landed';
+/**
+ * Minutes before the next fix attempt (or the next start of the same one) goes out: none for the first, then the
+ * lander's backoff. The chain has no cap; this only keeps a failing chain from running hot.
+ */
+export const fixBackoffMinutes = (n, cfg = DEFAULTS) => (num(n) <= 1 ? 0 : backoffMinutes(num(n) - 1, cfg));
+
 /** Stopped at the ladder's top (or on a closed PR): no retry until it is released (`lander retry`, the PR reopened). */
 export const isHeld = (b) => b?.status === 'failed' && b.failure?.retry === 'hold';
 
@@ -180,7 +209,8 @@ export const isHeld = (b) => b?.status === 'failed' && b.failure?.retry === 'hol
  * The one build the lander works on. Emergency builds go first (oldest tag first), ahead of a build already landing:
  * that one waits where it is and, once the emergency build is on main, pulls main and runs CI again before its own
  * merge. Then the build already in a landing phase, else the oldest at build-complete. A build that stopped for Brett
- * goes to the back: it never holds the line. Returns { build, others } (others = the rest of the line, in order: the
+ * goes to the back: it never holds the line. A build whose CI was red waits for its fix PR behind the ones that can
+ * land, and its fix build goes ahead of every build that has not started landing (fix-pr@1). Returns { build, others } (others = the rest of the line, in order: the
  * runner reports them and never works on two at once).
  */
 export function pickBuild(builds) {
@@ -199,7 +229,15 @@ export function lineOf(builds) {
     ...xs.filter((b) => failedIn(b) === 'build-complete').sort((x, y) => age(x).localeCompare(age(y))),
   ];
   const urgent = list.filter(isEmergency).sort((x, y) => str(x.emergency.at).localeCompare(str(y.emergency.at)) || age(x).localeCompare(age(y)));
-  return [...urgent, ...line(list.filter((b) => !isEmergency(b))), ...held.sort((x, y) => age(x).localeCompare(age(y)))];
+  // fix-pr@1: a build that waits for its fix PR frees the line (it goes behind everything that can land); a fix build
+  // goes ahead of its original and of every build that has not started landing (never ahead of the one in flight)
+  const rest = list.filter((b) => !isEmergency(b));
+  const waiting = rest.filter(waitsOnFix).sort((x, y) => age(x).localeCompare(age(y)));
+  const go = rest.filter((b) => !waitsOnFix(b));
+  const started = (b) => failedIn(b) !== 'build-complete';
+  const fixes = go.filter((b) => isFixBuild(b) && !started(b)).sort((x, y) => age(x).localeCompare(age(y)));
+  const others = line(go.filter((b) => !fixes.includes(b)));
+  return [...urgent, ...others.filter(started), ...fixes, ...others.filter((b) => !started(b)), ...waiting, ...held.sort((x, y) => age(x).localeCompare(age(y)))];
 }
 
 // ------------------------------------------------------------------ the merge line in the store, the landing state
@@ -457,7 +495,8 @@ export function backoffMinutes(n, cfg = DEFAULTS) {
  * head), infra (a red CI that is an infra error with no test output: ciInfra), fixes (fix sessions this PR has had), tiedStep (the one step a red CI names, when it names one), head, pr,
  * why, at, failing, runIds, jobIds, log, of (the failure a fix session was working on) }.
  * → { attempt, failure: { kind, status, why, head, pr, at, retry, notBefore, … } }
- * retry: rerun | split | fix | pull-main | same | hold. `hold` is the ladder's top: no retry, `needsBrett`, `stopped`
+ * retry: rerun | split | fix | fix-pr | pull-main | same | hold. `fix-pr` (a red CI): the fix goes out as its own PR off
+ * main and the build waits for it; it never stops and is not counted against `maxAttempts`. `hold` is the ladder's top: no retry, `needsBrett`, `stopped`
  * says why and `resume` keeps the retry a release starts with.
  */
 export function failure(b, kind, ctx = {}, cfg = DEFAULTS) {
@@ -473,20 +512,20 @@ export function failure(b, kind, ctx = {}, cfg = DEFAULTS) {
   else if (k === 'clash-main' || k === 'rules' || k === 'fix-timeout' || k === 'fix-start') { if (fixes < c.maxFixes) retry = 'fix'; else { stopped = fixesUsed; resume = 'fix'; } }
   else if (k === 'ci-red') {
     // no CI rerun on a real failure (Brett, Nov 30 2026): only an infra error with no test output is re-dispatched, once
+    // a real failure: the fix goes out as its own PR off main (fix-pr@1). No fix on this branch, no split, no stop:
+    // the chain of fix attempts goes on until one is green
     if (ctx.infra === true && num(ctx.reruns) < c.flakyReruns) retry = 'rerun';
-    else if (fixes < c.maxFixes) retry = 'fix';
-    else if (group > 1 && str(ctx.tiedStep)) retry = 'split';
-    else { stopped = fixesUsed; resume = 'fix'; }
+    else retry = 'fix-pr';
   } else if (k === 'ci-timeout') retry = 'rerun';
   else if (k === 'merge') retry = 'pull-main';
   else if (k === 'pr-closed') { stopped = 'the PR was closed without merging'; resume = 'same'; }
   else if (k === 'hand-merge') { stopped = 'merged by hand without green CI'; resume = 'same'; }
-  if (!stopped && attempt >= c.maxAttempts) { stopped = `attempt ${attempt} of ${c.maxAttempts}`; resume = retry; }
+  if (!stopped && retry !== 'fix-pr' && attempt >= c.maxAttempts) { stopped = `attempt ${attempt} of ${c.maxAttempts}`; resume = retry; }
   if (stopped) retry = 'hold';
   // an infra re-dispatch and the first fix session on a red CI go at once (straight to a fix session), and so does the main
   // pull after the first refused merge (the merge rule: try it, and only then pull main); everything else waits its
   // backoff (the first retry included); a stopped build has no next try
-  const now = attempt === 1 && (retry === 'rerun' || retry === 'pull-main' || (retry === 'fix' && k === 'ci-red'));
+  const now = retry === 'fix-pr' || (attempt === 1 && (retry === 'rerun' || retry === 'pull-main'));
   const wait = now ? 0 : backoffMinutes(attempt, c);
   const list = (v, f, n = 10) => (Array.isArray(v) && v.length ? v.slice(0, n).map(f).filter(Boolean) : null);
   const failing = list(ctx.failing, (x) => str(x, 120)); const runIds = list(ctx.runIds, (x) => num(x)); const jobIds = list(ctx.jobIds, (x) => num(x));
@@ -529,7 +568,7 @@ export function releaseHold(b, { at = new Date().toISOString(), by = '' } = {}) 
  * its attempt ceiling only through a write marked `reset` with a reason (the change's note), and the count starts again.
  */
 export const RESET = Object.freeze({ reset: true, attempt: 1 });
-const FAILURE_RETRIES = Object.freeze(['rerun', 'split', 'fix', 'pull-main', 'same']);
+const FAILURE_RETRIES = Object.freeze(['rerun', 'split', 'fix', 'fix-pr', 'pull-main', 'same']);
 
 /**
  * A person vouches for a PR merged by hand whose CI the lander cannot find green (`lander accept <build> --by … --why …`):
@@ -562,8 +601,37 @@ export function retryStatus(f) {
   const r = f?.retry;
   if (r === 'rerun' || r === 'fix') return 'running-ci';
   if (r === 'split') return 'merging-pr';
-  if (r === 'pull-main') return 'pr-pulling-main';
+  if (r === 'pull-main' || r === 'fix-pr') return 'pr-pulling-main'; // fix-pr: main (with the landed fix) goes in first
   return LANDING.includes(f?.status) && f.status !== 'landed' ? (f.status === 'build-complete' ? 'merging-pr' : f.status) : 'merging-pr';
+}
+
+/**
+ * May CI run (again) on `head` of this build? The rule of PR 1042 (Brett, Nov 30 2026: no CI re-run on a real failure),
+ * kept under fix-pr@1: a build whose one CI run was red gets no run on its branch until a fix for it is on main, and
+ * then only on the head main was merged into (`landing.onFix.head`). → { ok, why }. An infra error with no test
+ * output is not a verdict: its one re-dispatch per head is `rerun`, decided by failure(), and is not asked here.
+ */
+export function mayRunCi(b, head = '') {
+  const links = normFixPrs(b?.fixPrs); const last = links.at(-1) || null;
+  const f = b?.status === 'failed' ? obj(b.failure) : {};
+  const redHead = f.kind === 'ci-red' && f.infra !== true ? str(f.head, 64) : '';
+  if (!last && !redHead) return { ok: true, why: '' };
+  const on = obj(obj(b?.landing).onFix);
+  if (!last || last.state !== 'fix-landed') return { ok: false, why: `CI was red on ${str(redHead || on.failedHead, 9) || 'its head'}: no re-run without a landed fix${last ? ` (fix attempt ${last.attempt} is ${last.state})` : ''}` };
+  if (num(on.attempt) !== last.attempt || !str(on.head)) return { ok: false, why: `fix attempt ${last.attempt} is on main, and main is not merged into the build yet: CI runs on the merged head only` };
+  if (str(head) && str(head) !== str(on.head, 64)) return { ok: false, why: `CI runs once on the head main was merged into (${str(on.head, 9)}), not on ${str(head, 9)}` };
+  if (str(head) && str(head) === str(on.failedHead, 64)) return { ok: false, why: `CI was red on ${str(head, 9)}: it is not run again on that head` };
+  return { ok: true, why: '' };
+}
+
+/**
+ * The check runs a build that lands on top of its fix is judged by: only the checks that were red (by name; a failing
+ * list names `tests (timed_out)`, the run is `tests`). Everything else on the merged head is left out: the failing
+ * cycle is not run again in full.
+ */
+export function scopedRuns(runs, checks = []) {
+  const want = new Set((Array.isArray(checks) ? checks : []).map((n) => str(n, 200).replace(/ \([a-z_]+\)$/, '')));
+  return (Array.isArray(runs) ? runs : []).filter((r) => want.has(str(r?.name, 200)));
 }
 
 /** Is a failed build's retry due at `at`? Never for a stopped build. */
@@ -617,7 +685,10 @@ export function queueRows(builds) {
       if (!prs.has(n)) prs.set(n, { pr: n, steps: [], state: l.merged.includes(n) ? 'merged' : l.closed.includes(n) ? 'closed' : 'open' });
       prs.get(n).steps.push(st.id);
     }
-    rows.push({ build: b.id, title: str(b.title || b.id, 200), ...(isEmergency(b) ? { emergency: true } : {}), status: b.status, attempt: rowAttempt(b), ...(isHeld(b) ? { needsBrett: true } : {}), failure: b.status === 'failed' ? b.failure || null : null, statusAt: str(b.statusAt, 40), prs: [...prs.values()], waiting: g.waiting.map((x) => x.id), steps: landSteps(b).map((x) => ({ id: x.id, status: x.status || '', prNumber: num(x.prNumber) || null, model: x.model || '', slot: x.slot ?? null })) });
+    rows.push({ build: b.id, title: str(b.title || b.id, 200), ...(isEmergency(b) ? { emergency: true } : {}), status: b.status, attempt: rowAttempt(b), ...(isHeld(b) ? { needsBrett: true } : {}), failure: b.status === 'failed' ? b.failure || null : null, statusAt: str(b.statusAt, 40), prs: [...prs.values()], waiting: g.waiting.map((x) => x.id), steps: landSteps(b).map((x) => ({ id: x.id, status: x.status || '', prNumber: num(x.prNumber) || null, model: x.model || '', slot: x.slot ?? null })),
+      // fix-pr@1: the fix chain under an original (oldest attempt first), the original a fix build is for
+      ...(normFixPrs(b.fixPrs).length ? { fixPrs: normFixPrs(b.fixPrs), fixState: waitsOnFix(b) ? (lastFixPr(b).state === 'ci-red' ? 'fix-pending' : lastFixPr(b).state) : landsOnFix(b) ? 'landing-on-fix' : fixReady(b) ? 'fix-landed' : '' } : {}),
+      ...(isFixBuild(b) ? { fixFor: normFixFor(b.fixFor) } : {}) });
   }
   const order = (r) => (r.status === 'failed' ? buildIndex(r.failure?.status || 'build-complete') : buildIndex(r.status));
   return rows.sort((a, b) => Number(!!b.emergency) - Number(!!a.emergency) || order(b) - order(a) || a.build.localeCompare(b.build));

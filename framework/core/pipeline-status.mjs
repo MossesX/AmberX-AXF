@@ -296,7 +296,11 @@ export function normLanding(l) {
   for (const k of ['ciKick', 'fullKick', 'mainPull', 'green']) { const v = headAt(x[k]); if (v?.head) out[k] = v; }
   const fx = obj(x.fixes); if (fx && nums([fx.pr]).length && count(fx.n)) out.fixes = { pr: nums([fx.pr])[0], n: count(fx.n) };
   const lm = obj(x.lastMerge);
-  if (lm && str(lm.sha)) out.lastMerge = { pr: nums([lm.pr])[0] ?? 0, sha: str(lm.sha, 64), head: str(lm.head, 64), at: str(lm.at, 40), ...(lm.byHand === true ? { byHand: true, ci: LAND_CI.includes(lm.ci) ? lm.ci : 'unknown', by: str(lm.by, 80) } : {}) };
+  if (lm && str(lm.sha)) out.lastMerge = { pr: nums([lm.pr])[0] ?? 0, sha: str(lm.sha, 64), head: str(lm.head, 64), at: str(lm.at, 40), ...(lm.byHand === true ? { byHand: true, ci: LAND_CI.includes(lm.ci) ? lm.ci : 'unknown', by: str(lm.by, 80) } : {}), ...(lm.verdict === 'fixed-by-pr' ? { verdict: 'fixed-by-pr', fixPr: nums([lm.fixPr])[0] ?? 0, checks: strs(lm.checks, 160, 20) } : {}) };
+  // fix-pr@1: the build lands on top of its fix PR (attempt, the fix's PR and merge commit, the checks that were red,
+  // the head main was merged into, the CI run started on it); cleared with the merge
+  const of = obj(x.onFix);
+  if (of && count(of.attempt)) out.onFix = { attempt: count(of.attempt), pr: nums([of.pr])[0] ?? 0, sha: str(of.sha, 64), checks: strs(of.checks, 160, 20), head: str(of.head, 64), at: str(of.at, 40), ...(str(of.failedHead) ? { failedHead: str(of.failedHead, 64) } : {}), ...(nums([of.runId]).length ? { runId: nums([of.runId])[0] } : {}) };
   // pipeline-status@1: the lander's display state and its merge line (the place in line and the build it waits for)
   if (['waiting-to-merge', 'merging', 'running-ci', 'landed'].includes(x.state)) out.state = x.state;
   const ml = obj(x.mergeLine);
@@ -330,7 +334,7 @@ export function normLandFailure(f) {
     ...(str(x.tiedStep) ? { tiedStep: str(x.tiedStep, 80) } : {}),
     ...(of && str(of.kind) ? { of: { kind: str(of.kind, 40), why: str(of.why, 600), ...part(of) } } : {}),
     ...(fs && count(fs.n) ? { fixStart: { n: count(fs.n), at: str(fs.at, 40), why: str(fs.why, 300) } } : {}),
-    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300) } } : {}),
+    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300), ...(str(fix.build) ? { build: str(fix.build, 80), branch: str(fix.branch, 200), launches: count(fix.launches) } : {}) } } : {}),
   };
 }
 

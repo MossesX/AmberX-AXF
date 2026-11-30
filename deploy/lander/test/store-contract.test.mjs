@@ -41,23 +41,24 @@ const run = async (opts) => { const out = await tick(opts); assert.equal(out.err
 
 test('the store keeps what ends the ladder: the lander\'s own attempt, the fix count, the stop; a re-send starts again', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  const gh = github(r, () => 'failure'); gh.logs[7] = 'FAIL a.test: expected 1';
+  // failing build rules: the failure whose ladder (fix sessions on the PR branch, then the stop) the store has to keep
+  const gh = github(r);
   const now = clock(); const store = contractStore([p2(now, [['s1', 'claude/b-s1']])], { now });
   const fixes = [];
-  const opts = base(r, gh, store, now, { fixSession: (job) => { fixes.push(job); return { exit: 0, session: `fixer-${job.n}` }; } });
+  const opts = base(r, gh, store, now, { buildRules: () => ({ ok: false, failing: ['theme'], fixed: [], detail: 'FAIL a.test: expected 1' }), fixSession: (job) => { fixes.push(job); return { exit: 0, session: `fixer-${job.n}` }; } });
   await run(opts);
   let b = store.list[0];
   assert.equal(b.status, 'failed'); assert.equal(b.failedFrom, 'running-ci');
   assert.equal(b.landing.attempt, 1, 'the landing run\'s own count is kept by the store');
   assert.equal(b.attempt, 1, 'and it is the count the store\'s attempt ceiling reads: seven dispatcher retries do not lock the build in failed');
-  assert.equal(b.failure.attempt, 1); assert.deepEqual(b.failure.jobIds, [7]);
-  assert.equal(b.failure.retry, 'fix', 'a real red goes straight to a fix session');
-  await run(opts);
+  assert.equal(b.failure.attempt, 1); assert.equal(b.failure.kind, 'rules');
+  assert.equal(b.failure.retry, 'fix', 'failing rules go to a fix session on the PR branch');
+  now.add(3); await run(opts);
   b = store.list[0];
   assert.deepEqual(b.landing.fixes, { pr: 1, n: 1 }); assert.equal(b.failure.fix.n, 1); assert.equal(b.failure.fix.model, 'fable'); assert.equal(b.failure.fix.session, 'fixer-1');
   now.add(61); await run(opts);
   b = store.list[0];
-  assert.equal(b.failure.kind, 'fix-timeout'); assert.equal(b.failure.of.kind, 'ci-red'); assert.deepEqual(b.failure.of.jobIds, [7]);
+  assert.equal(b.failure.kind, 'fix-timeout'); assert.equal(b.failure.of.kind, 'rules'); assert.equal(b.failure.of.log, 'FAIL a.test: expected 1');
   now.add(9); await run(opts);
   assert.equal(fixes.length, 2); assert.equal(fixes[1].log, 'FAIL a.test: expected 1');
   now.add(61); await run(opts);
@@ -72,16 +73,16 @@ test('the store keeps what ends the ladder: the lander\'s own attempt, the fix c
   b = store.list[0];
   assert.equal(b.status, 'running-ci'); assert.equal(b.failure, undefined); assert.equal(b.landing?.attempt ?? 0, 0); assert.equal(b.landing?.fixes, undefined);
   assert.equal(b.statusLog.at(-1).reset, true, 'the re-send is a marked reset, with its reason'); assert.match(b.statusLog.at(-1).why, /re-sent by Brett/);
-  now.add(1); await run(opts); await run(opts); // red again: attempt 1, straight to fix session 1
+  now.add(1); await run(opts); now.add(3); await run(opts); // failing again: attempt 1, fix session 1
   assert.equal(fixes.length, 3); assert.equal(fixes[2].n, 1);
 });
 
 test('at the store\'s attempt ceiling a stopped build still gets out: by a re-send, and by a hand merge', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  let state = 'failure'; const gh = github(r, () => state);
+  const gh = github(r);
   const now = clock(); const store = contractStore([p2(now, [['s1', 'claude/b-s1']])], { now });
-  // CI that is red and a fix session that never starts: the ladder runs to its top, attempt 5 of 5
-  const opts = base(r, gh, store, now, { cfg: L.normConfig({ flakyReruns: 0, fixStartTries: 1 }), fixSession: () => ({ exit: 3, why: 'no account can take it' }) });
+  // build rules that fail and a fix session that never starts: the ladder runs to its top, attempt 5 of 5
+  const opts = base(r, gh, store, now, { cfg: L.normConfig({ flakyReruns: 0, fixStartTries: 1 }), buildRules: () => ({ ok: false, failing: ['theme'], fixed: [], detail: 'FAIL a.test: expected 1' }), fixSession: () => ({ exit: 3, why: 'no account can take it' }) });
   for (let i = 0; i < 30 && !L.isHeld(store.list[0]); i++) { await run(opts); now.add(31); }
   let b = store.list[0];
   assert.ok(L.isHeld(b)); assert.equal(b.failure.stopped, 'attempt 5 of 5'); assert.equal(b.attempt, P2.MAX_ATTEMPTS, 'the build sits at the contract\'s ceiling');
@@ -92,7 +93,7 @@ test('at the store\'s attempt ceiling a stopped build still gets out: by a re-se
   // to the top again, then Brett merges the PR by hand: the lander records it and the build leaves failed
   for (let i = 0; i < 30 && !L.isHeld(store.list[0]); i++) { await run(opts); now.add(31); }
   assert.equal(store.list[0].attempt, P2.MAX_ATTEMPTS);
-  gh.mergeByHand(1); state = 'success'; now.add(1);
+  gh.mergeByHand(1); now.add(1);
   await run(opts);
   b = store.list[0];
   assert.equal(b.status, 'landed'); assert.deepEqual(b.landing.merged, [1]);
