@@ -53,6 +53,48 @@ if (process.env.AXHUB_PROJECTS_DIR === '') delete process.env.AXHUB_PROJECTS_DIR
 const VERSION = 1;
 const now = () => new Date().toISOString();
 
+// ------------------------------------------------------------------ the code this process runs (code-refresh.mjs)
+
+/**
+ * The commit a checkout is on, read from .git without the git binary (the service user may not run git in a
+ * root-owned checkout). Follows a worktree's `gitdir:` file and its commondir; '' when it cannot be read.
+ */
+export function headCommit(root = ROOT) {
+  const text = (p) => { try { return readFileSync(p, 'utf8').trim(); } catch { return ''; } };
+  try {
+    let dir = join(root, '.git');
+    const link = /^gitdir:\s*(.+)$/m.exec(statSync(dir).isFile() ? text(dir) : '');
+    if (link) dir = resolve(root, link[1].trim());
+    const head = text(join(dir, 'HEAD'));
+    const ref = /^ref:\s*(\S+)$/.exec(head)?.[1];
+    if (!ref) return /^[0-9a-f]{40,64}$/.test(head) ? head : '';
+    const common = text(join(dir, 'commondir'));
+    for (const d of common ? [dir, resolve(dir, common)] : [dir]) {
+      const loose = text(join(d, ref));
+      if (/^[0-9a-f]{40,64}$/.test(loose)) return loose;
+      const packed = new RegExp(`^([0-9a-f]{40,64}) ${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm').exec(text(join(d, 'packed-refs')));
+      if (packed) return packed[1];
+    }
+  } catch { /* not a checkout */ }
+  return '';
+}
+/**
+ * What this process loaded and when: the commit is read once, as the process starts, so it names the code in memory
+ * however far the checkout moves afterwards. deploy/host-services/code-refresh.mjs compares it with the checkout's
+ * HEAD after every pull and restarts a service whose own files changed.
+ */
+export const STARTED = Object.freeze({ commit: headCommit(), at: now() });
+const JOBS = new Map(); // what this process is in the middle of (a tick, an action) → since; a restart waits for it
+let jobsChanged = () => {};
+async function job(what, fn) {
+  const key = `${what}#${randomUUID().slice(0, 6)}`;
+  JOBS.set(key, { what, since: now() });
+  try { jobsChanged(); } catch { /* the heartbeat is best effort */ }
+  try { return await fn(); } finally { JOBS.delete(key); try { jobsChanged(); } catch { /* same */ } }
+}
+/** running@1: the commit this process started on and what it is doing now (GET /v1/running, and in every heartbeat). */
+export const running = () => ({ commit: STARTED.commit, startedAt: STARTED.at, pid: process.pid, busy: [...JOBS.values()] });
+
 // ------------------------------------------------------------------ logging (journald)
 
 const LEVEL = { error: 3, warn: 4, info: 6, debug: 7 };
@@ -77,6 +119,8 @@ export function writeJson(p, v) { writeJsonSync(p, v); }
 const appendLine = (p, v) => appendJsonlSync(p, v);
 const MODE_FILE = () => dataPath(H.DEFAULTS.modeFile);
 const HISTORY_FILE = () => dataPath(`${H.DEFAULTS.stateDir}/history.jsonl`);
+/** host-code@1, written by code-refresh.mjs (root) after every pull: per service the running commit, HEAD and what changed. */
+const CODE_FILE = () => dataPath(`${H.DEFAULTS.stateDir}/code.json`);
 
 // ------------------------------------------------------------------ manifests
 
@@ -274,7 +318,7 @@ export async function runAction(m, worker, actionId, body = {}) {
   let timer;
   try {
     const result = await Promise.race([
-      Promise.resolve(fn(body.args || {}, ctx)),
+      job(`action ${actionId}`, () => fn(body.args || {}, ctx)),
       new Promise((_, rej) => { timer = setTimeout(() => rej(new H.HostServiceError('timeout', `${actionId} took longer than ${a.timeoutMs} ms`, { service: m.id, action: actionId })), a.timeoutMs); }),
     ]);
     const out = { ok: true, result: result ?? null, at: now(), durationMs: Date.now() - t0, dryRun: ctx.dryRun };
@@ -288,7 +332,7 @@ export async function runAction(m, worker, actionId, body = {}) {
 }
 
 function heartbeat(m, extra = {}) {
-  const hb = { at: now(), pid: process.pid, mode: toModeName(runMode(m.id)), version: VERSION, ...extra };
+  const hb = { at: now(), pid: process.pid, mode: toModeName(runMode(m.id)), version: VERSION, commit: STARTED.commit, startedAt: STARTED.at, busy: [...JOBS.values()], ...extra };
   writeJson(dataPath(`${m.dataDir}/heartbeat.json`), hb);
   return hb;
 }
@@ -309,12 +353,13 @@ function serviceHandler(m, worker) {
       const url = new URL(req.url, 'http://local');
       const p = url.pathname.replace(/^\/v1(?=\/)/, '');
       if (req.method === 'GET' && p === '/health') return send(res, 200, await serviceHealth(m, worker));
+      if (req.method === 'GET' && p === '/running') return send(res, 200, running());
       if (req.method === 'GET' && p === '/state') return send(res, 200, { lastRun: readJson(dataPath(`${m.dataDir}/state.json`), null), heartbeat: readJson(dataPath(`${m.dataDir}/heartbeat.json`), null) });
       if (req.method === 'GET' && p === '/settings') return send(res, 200, { settings: settingsOf(m), declared: m.settings });
       if (req.method === 'PUT' && p === '/settings') { const b = await readBody(req); const s = putSettings(m, b.set); appendLine(HISTORY_FILE(), { at: now(), service: m.id, kind: 'settings', keys: Object.keys(b.set || {}), by: b.by || '' }); return send(res, 200, { ok: true, settings: s }); }
       const am = /^\/actions\/([a-z0-9-]+)$/.exec(p);
       if (req.method === 'POST' && am) return send(res, 200, await runAction(m, worker, am[1], await readBody(req)));
-      if (req.method === 'POST' && p === '/tick') return send(res, 200, await tickOnce(m, worker));
+      if (req.method === 'POST' && p === '/tick') return send(res, 200, await job('tick', () => tickOnce(m, worker)));
       throw new H.HostServiceError('unknown_action', `no route ${req.method} ${url.pathname}`, { service: m.id });
     } catch (e) { sendError(res, e, requestId); }
   };
@@ -344,23 +389,26 @@ export async function serveService(id) {
     servers.push(lb);
   }
   if (typeof worker.start === 'function') await worker.start(makeCtx(m));
-  log('info', 'started', { socket, mode: toModeName(runMode(m.id)), runner: m.runner });
+  log('info', 'started', { socket, mode: toModeName(runMode(m.id)), runner: m.runner, commit: STARTED.commit.slice(0, 12) });
   const every = () => Math.max(5, Number(settingsOf(m).intervalSec || worker.intervalSec || m.health.intervalSec)) * 1000;
   let stopping = false;
   let timer;
   const loop = async () => {
     if (stopping) return;
-    try { await tickOnce(m, worker); } catch (e) { log('error', 'tick crashed', { error: String(e?.stack || e).slice(0, 2000) }); }
+    try { await job('tick', () => tickOnce(m, worker)); } catch (e) { log('error', 'tick crashed', { error: String(e?.stack || e).slice(0, 2000) }); }
     try { heartbeat(m); } catch (e) { log('warn', 'heartbeat not written', { error: String(e?.message || e) }); }
     if (!stopping) timer = setTimeout(loop, every());
   };
   heartbeat(m, { started: true });
+  jobsChanged = () => heartbeat(m); // a job starting or ending is in the heartbeat at once
   timer = setTimeout(loop, 250);
   const hb = setInterval(() => { try { heartbeat(m); } catch { /* logged on the next loop */ } }, Math.min(30000, every()));
   const stop = async (sig) => {
     if (stopping) return; stopping = true;
     clearTimeout(timer); clearInterval(hb);
     log('info', 'stopping', { signal: sig });
+    // a job in flight (a publish, a sync) gets to finish: up to 20 s, inside the unit's TimeoutStopSec
+    for (let i = 0; JOBS.size && i < 80; i += 1) await new Promise((r) => setTimeout(r, 250));
     try { if (typeof worker.stop === 'function') await worker.stop(makeCtx(m)); } catch (e) { log('warn', 'worker stop failed', { error: String(e?.message || e) }); }
     for (const s of servers) s.close();
     try { unlinkSync(socket); } catch { /* gone */ }
@@ -422,9 +470,25 @@ export function makeHostApi(apiManifest, { manifestsFn = () => loadManifests(), 
   const socketOf = (m) => (process.env.AXF_HOST_SOCKET_DIR ? join(SOCKET_DIR, `${m.id}.sock`) : m.socket);
   const record = (v) => appendLine(HISTORY_FILE(), { at: now(), ...v });
 
+  /**
+   * Which code a daemon runs: the commit it started on (its heartbeat) and what the last code check (code-refresh.mjs,
+   * host-code@1) said about that commit. A verdict about another commit is dropped: the daemon restarted since.
+   */
+  function codeOf(m, hb) {
+    const rec = readJson(CODE_FILE(), null);
+    const c = rec?.services?.[m.id] || null;
+    const commit = String(hb?.commit || '');
+    if (!commit && !c?.stale) return null;
+    const same = !!c && c.commit === commit;
+    return {
+      commit, startedAt: hb?.startedAt || null, head: rec?.head || '', checkedAt: rec?.at || null,
+      stale: same && c.stale === true, behind: same ? Number(c.behind) || 0 : 0,
+      changed: same && Array.isArray(c.changed) ? c.changed : [], changedCount: same ? Number(c.changedCount) || 0 : 0, why: same ? String(c.why || '') : '',
+    };
+  }
   async function stateOf(m, prev) {
     const modeState = readModeState();
-    if (m.id === H.DEFAULTS.hostApiId) return H.serviceState(m, { unitState: 'active', health: { ok: true, at: now() }, mode: 'host', pid: process.pid, enabled: true }, prev, now());
+    if (m.id === H.DEFAULTS.hostApiId) return { ...H.serviceState(m, { unitState: 'active', health: { ok: true, at: now() }, mode: 'host', pid: process.pid, enabled: true }, prev, now()), runs: codeOf(m, STARTED) };
     if (m.cron) return H.serviceState(m, cronFacts(m), prev, now());
     const f = await facts(m.unit);
     const timer = m.kind === 'tick' ? await facts(m.timer) : null;
@@ -439,7 +503,8 @@ export function makeHostApi(apiManifest, { manifestsFn = () => loadManifests(), 
     }
     const { lastRun: _sysRun, loaded: _loaded, ...unitOnly } = f;
     const st = H.serviceState(m, { ...unitOnly, timerState: timer?.unitState, health, lastRun, mode: H.modeOf(modeState, m.id) }, prev, now());
-    return { ...st, heartbeat: readJson(dataPath(`${m.dataDir}/heartbeat.json`), null) };
+    const heartbeat = readJson(dataPath(`${m.dataDir}/heartbeat.json`), null);
+    return { ...st, heartbeat, ...(m.kind === 'daemon' && !m.adopted ? { runs: codeOf(m, f.unitState === 'active' ? heartbeat : null) } : {}) };
   }
   async function states() {
     const prev = new Map((readJson(prevFile, []) || []).map((s) => [s.id, s]));
@@ -531,13 +596,15 @@ export function makeHostApi(apiManifest, { manifestsFn = () => loadManifests(), 
     try {
       const url = new URL(req.url, 'http://local');
       const p = url.pathname;
-      if (req.method === 'GET' && (p === '/v1/health' || p === '/health')) return send(res, 200, { ok: true, service: H.DEFAULTS.hostApiId, at: now(), version: VERSION, services: set.manifests.length, errors: set.errors.length });
+      if (req.method === 'GET' && (p === '/v1/health' || p === '/health')) return send(res, 200, { ok: true, service: H.DEFAULTS.hostApiId, at: now(), version: VERSION, services: set.manifests.length, errors: set.errors.length, commit: STARTED.commit, startedAt: STARTED.at });
       if (!authOk(req, isLoopback)) throw new H.HostServiceError('unauthorized', 'bearer token required on loopback', { service: H.DEFAULTS.hostApiId });
       if (!p.startsWith('/v1/')) throw new H.HostServiceError('unknown_action', `no route ${p}`);
       const parts = p.slice(4).split('/').filter(Boolean);
       const M = req.method;
       if (M === 'GET' && parts.length === 1 && parts[0] === 'services') { const st = await states(); return send(res, 200, { $axf: H.LIST_FRAME, at: now(), services: st.map((s) => ({ ...s, manifest: set.manifests.find((m) => m.id === s.id) || null })), errors: set.errors }); }
       if (M === 'GET' && parts.length === 1 && parts[0] === 'mode') return send(res, 200, readModeState());
+      if (M === 'GET' && parts.length === 1 && parts[0] === 'running') return send(res, 200, running());
+      if (M === 'GET' && parts.length === 1 && parts[0] === 'code') return send(res, 200, readJson(CODE_FILE(), null) || { $axf: 'host-code@1', at: null, head: '', services: {} });
       if (M === 'POST' && parts.length === 1 && parts[0] === 'reload') { set = manifestsFn(); return send(res, 200, { ok: true, services: set.manifests.length, errors: set.errors }); }
       if (parts[0] !== 'services' || !parts[1]) throw new H.HostServiceError('unknown_action', `no route ${M} ${p}`);
       const m = find(parts[1]);
@@ -581,7 +648,7 @@ async function serveHostApi(m) {
     try { await listen(s, { host, port }); servers.push(s); } catch (e) { log('warn', 'loopback listener not started', { host, port, error: String(e?.message || e) }); }
   }
   if (!TOKEN) log('warn', `${H.DEFAULTS.envToken} is not set: the loopback listener refuses every call but /v1/health`);
-  log('info', 'started', { socket, port, hosts, services: api.set.manifests.length, errors: api.set.errors });
+  log('info', 'started', { socket, port, hosts, services: api.set.manifests.length, errors: api.set.errors, commit: STARTED.commit.slice(0, 12) });
   const hb = setInterval(() => { try { heartbeat(m); } catch { /* data dir not writable yet */ } }, 30000);
   try { heartbeat(m, { started: true }); } catch { /* logged below on first failure */ }
   process.on('SIGHUP', () => { const s = api.reload(); log('info', 'manifests reloaded', { services: s.manifests.length, errors: s.errors }); });

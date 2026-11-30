@@ -24,6 +24,8 @@ export interface HostServiceState {
   health?: { ok: boolean; at: string; message?: string; latencyMs?: number } | null;
   lastRun?: { at: string; result: string; durationMs?: number; message?: string } | null;
   heartbeat?: { at: string; pid?: number; mode?: string } | null;
+  /** Which code a daemon runs (deploy/host-services/code-refresh.mjs): the commit it started on and when; `stale` when its own files changed on main since. */
+  runs?: { commit: string; startedAt?: string | null; head?: string; stale?: boolean; behind?: number; changed?: string[]; changedCount?: number; why?: string } | null;
   manifest?: { title?: string; description?: string; actions?: { id: string; title: string; description?: string; confirm?: boolean; modes?: string[]; args?: Record<string, { type: string; values?: string[] }> }[]; settings?: Record<string, { type: string; default: unknown; title?: string; values?: string[]; min?: number; max?: number }> } | null;
 }
 export interface HostError { $axf?: string; code: string; message: string; service?: string; action?: string }

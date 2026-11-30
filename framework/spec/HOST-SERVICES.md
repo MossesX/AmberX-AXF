@@ -240,6 +240,58 @@ a warn item without a push. The state is pure: `serviceState(manifest, facts, pr
    health, last run, Logs, Restart, Run now, its actions and settings) plus a status chip on each owning plugin's Plugin
    Manager entry; `view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=host-services` is its deep link (`settings.open:host-services`).
 
+## New code after a pull (host-code@1)
+
+A daemon loads its code once, when it starts. A pull of main changes the files in the checkout, not the process: on
+Nov 29 2026 seven daemons ran code from the day before for 28 hours, and two fixes that were on main were not running.
+`deploy/host-services/code-refresh.mjs` is the post-pull hook that closes the gap.
+
+**What a daemon reports.** `axf-hostd.mjs` reads the checkout's commit as it starts (from `.git`, no git binary: the
+service user may not run git in a root-owned checkout) and keeps it: `GET /v1/running` on its socket answers
+`{ commit, startedAt, pid, busy: [{ what, since }] }`, and the same `commit`, `startedAt` and `busy` are in every
+heartbeat. `busy` lists the tick or action in flight. On SIGTERM a daemon lets a job in flight finish (up to 20 s).
+
+**Whose code is it.** A daemon's own code is `axf-hostd.mjs`, its worker, everything those import (relative
+specifiers, followed through the files at HEAD) and its manifest; the host API owns every manifest. A daemon is
+**stale** when a file in that set differs between its start commit and HEAD. A daemon that is 40 commits behind HEAD
+on files that are not its own (builds status commits, web changes) is current and is left alone. A daemon that reports
+no commit, or a commit the checkout does not have, is stale.
+
+**The refresh** (`code-refresh.mjs run`, root):
+
+- restarts only the stale daemons whose unit is active (a stopped unit is never started by it);
+- one at a time: the next restart starts only after the last daemon is active again and answers with a new commit; a
+  daemon that does not come back within 45 s ends the pass, nothing else is taken down;
+- workers first, by id, the host API last;
+- a daemon mid-job is waited for (90 s), then skipped and taken by the next call;
+- one refresh at a time (a lock file); a second caller leaves a mark and the running one does one more pass;
+- ticks are not in the list: every run of a tick is a new process, already on the checkout's code;
+- in a checkout the units do not run from (a build worktree, a test clone) it does nothing;
+- it never fails its caller. `--detach` runs it in a transient systemd unit, so a caller inside a service that gets
+  restarted is not cut off. `AXF_CODE_REFRESH=off` switches it off.
+
+**Who calls it.** Every path that moves the checkout or puts code on main:
+
+| Path | Call |
+|---|---|
+| the update cron (`/usr/local/bin/axf-console-update`, every 5 minutes) | `run`, right after the pull, on every run (`AXF_UPDATE_AFTER_PULL` in `axf_update_script`) |
+| `deploy/install-console.sh`, `deploy/install-data.sh` | `run` |
+| the builds-live pull and sync (`axf-task builds-live-pull` / `builds-live-sync`) | `run` |
+| the lander, when a build has landed | `pull`: the host's own update script now (under its lock), then `run` |
+| the Pipeline Autofixer, after its own merge | `pull` |
+| the systems check runner, every pass that finds a stale daemon, and its Auto fix `host-code` | `run` (`axf-task code-refresh`) |
+
+**What is shown.** The refresh and `code-refresh.mjs status --write` (`axf-task code-status`, every systems check
+pass) write `_data/host-services/code.json` (`host-code@1`: `head`, and per service `commit`, `startedAt`, `stale`,
+`behind`, `changed`, `changedCount`, `why`, and the last pass). The host API adds `runs` to every daemon's state from
+its heartbeat and that file (`GET /v1/code` is the file itself); a verdict about another commit than the one the
+daemon runs now is dropped. The console shows the commit and when it was loaded in the service's row
+(Settings → Plugins → Host services, and the Systems check's Host services panel) and in the `host-service:<id>`
+check's details; a stale daemon turns that check amber with the commit, the load time and the changed files, and its
+Auto fix restarts the unit. The host's own item `host-code` (the systems check runner's `checks.json`) says "being
+restarted now" on the pass that finds a stale daemon and turns amber when it is still stale one pass later.
+Each restart is one `code-refresh` line in `_data/host-services/history.jsonl`.
+
 ## Migration
 
 Every service moves on its own, in three modes, the way data-store-mode@1 moves a namespace. The document is

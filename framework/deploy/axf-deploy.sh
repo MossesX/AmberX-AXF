@@ -200,7 +200,9 @@ axf_deploy_log() {
 # no secrets). The whole script is one { … } block, so bash has read all of it before COMMAND rewrites the file.
 # Optional, read when called: AXF_UPDATE_DEPLOY = "LOGFILE TARGET": a failed run appends a failed deploy-log@1 record
 # (needs STATUS_FILE); AXF_UPDATE_FETCH = the git command used for the fetch (default `git`; e.g. a private repo:
-# `git "${H[@]}"`), AXF_UPDATE_PRELUDE = shell lines run right after `cd DIR` (e.g. building that H array).
+# `git "${H[@]}"`), AXF_UPDATE_PRELUDE = shell lines run right after `cd DIR` (e.g. building that H array),
+# AXF_UPDATE_AFTER_PULL = shell lines run right after the pull on every run, before the "unchanged" exits (e.g. a hook
+# that restarts long-running processes whose code the pull changed; it must not fail: end it with `|| true`).
 # The script is root-only (0700): COMMAND may carry a token the installer passes on to itself.
 axf_update_script() {
   local _axf_path="$1" _axf_dir="$2" _axf_branch="$3" _axf_log="$4" _axf_cmd="$5" _axf_st="${6:-}"
@@ -217,7 +219,9 @@ axf_update_script() {
       '{' 'set -e' "cd \"$_axf_dir\"" 'export AXF_DEPLOY_WHO=update  # deploy-log@1: the installer it runs logs the deploy as an update'
     [ -n "${AXF_UPDATE_PRELUDE:-}" ] && printf '%s\n' "$AXF_UPDATE_PRELUDE"
     printf '%s\n' \
-      "before=\$(git rev-parse HEAD); ${AXF_UPDATE_FETCH:-git} fetch -q origin $_axf_branch && git reset -q --hard origin/$_axf_branch" \
+      "before=\$(git rev-parse HEAD); ${AXF_UPDATE_FETCH:-git} fetch -q origin $_axf_branch && git reset -q --hard origin/$_axf_branch"
+    [ -n "${AXF_UPDATE_AFTER_PULL:-}" ] && printf '%s\n' "$AXF_UPDATE_AFTER_PULL"
+    printf '%s\n' \
       "$_axf_cond && exit 0  # unchanged (and no marker asks for a re-run)" \
       "$_axf_data && exit 0  # only _claude/ changed (builds-live status commits): the checkout is current, nothing to rebuild"
     if [ -n "$_axf_st" ]; then

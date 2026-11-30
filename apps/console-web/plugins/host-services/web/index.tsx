@@ -7,7 +7,8 @@
  *   DataGrid row per service in two groups (moved from the console; already on the host, adopted), each with a status
  *   chip with since, mode, unit or cron file, heartbeat, last run, Restart / Start / Stop / Run; a "Host service down"
  *   note names what is down, why and since when,
- *   expanded: description, actions, logs tail, and the mode / rollback control (container → shadow → host, Roll back).
+ *   expanded: description, the commit the daemon runs and when it loaded it (a warning note when its own files changed on
+ *   main since: old code), actions, logs tail, and the mode / rollback control (container → shadow → host, Roll back).
  * - Settings → Plugins → Systems check → Host services: the same list, compact, next to the rest of the checks.
  * - HostServiceGate (src/hostServices.tsx) gives each moved plugin's own UI the "Host service down" state.
  *
@@ -76,6 +77,17 @@ function Detail({ s }: { s: HostServiceState }) {
       <div className="fx-stack">
         <p className="fx-small">{s.manifest?.description}</p>
         <p className="fx-small fx-muted">{s.reason || ''}{s.health ? ` · socket ${s.health.ok ? 'answers' : 'silent'}${s.health.latencyMs ? ` (${s.health.latencyMs} ms)` : ''}` : ''}{s.restarts ? ` · ${s.restarts} restart(s)` : ''}</p>
+        {s.runs?.commit && (s.runs.stale
+          ? (
+            <Note tone="warning" data-axf-target={`host:${s.id}/code`}>
+              <b>Runs old code</b>: commit {s.runs.commit.slice(0, 9)}{s.runs.startedAt ? `, loaded ${since(s.runs.startedAt)} ago` : ''}. {s.runs.changedCount || s.runs.changed?.length || 'Some'} of its own files changed on main since{s.runs.changed?.length ? ` (${s.runs.changed.slice(0, 3).join(', ')}${(s.runs.changedCount ?? 0) > 3 ? ` +${(s.runs.changedCount ?? 0) - 3}` : ''})` : ''}. Restart it to run what is on main.
+            </Note>
+          )
+          : (
+            <p className="fx-small fx-muted" data-axf-target={`host:${s.id}/code`}>
+              Runs commit {s.runs.commit.slice(0, 9)}{s.runs.startedAt ? `, loaded ${since(s.runs.startedAt)} ago` : ''}{s.runs.behind ? ` · ${s.runs.behind} commit(s) behind main, none touching its code` : ' · current'}
+            </p>
+          ))}
         {(s.manifest?.actions ?? []).length > 0 && (
           <div className="axp-host-services__actions" role="toolbar" aria-label={`${s.id} service actions`} data-axf-toolbar={`host-services.actions.${s.id}`}>
             {(s.manifest?.actions ?? []).map((a) => (

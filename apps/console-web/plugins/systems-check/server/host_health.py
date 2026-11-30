@@ -1,7 +1,9 @@
 """health@1 checks for the host services (host-service@1, framework/spec/HOST-SERVICES.md).
 
 One check per host service, `host-service:<id>`: the unit is active, its socket answers (the host API's health
-probe), its heartbeat is fresh. Red when the service is down, amber when it limps; green while the service is in
+probe), its heartbeat is fresh, and it runs current code: every daemon reports the commit it started on, and one whose
+own files changed on main since (deploy/host-services/code-refresh.mjs could not restart it) is amber with the commit,
+when it was loaded and what changed. Red when the service is down, amber when it limps; green while the service is in
 `container` mode (the console still runs that part, by design). The Auto fix restarts the unit through the host API
 (whitelisted sudo: /etc/sudoers.d/axf-host), or starts the timer of a stopped tick.
 
@@ -61,6 +63,27 @@ def manifests(root: Path) -> list[dict[str, Any]]:
     return out
 
 
+def code_line(st: dict[str, Any]) -> str:
+    """Which code a daemon runs, for the check's details: "code: commit abc123def, loaded 2026-11-28T16:29:00Z"."""
+    runs = st.get("runs") or {}
+    if not runs.get("commit"):
+        return ""
+    behind = f", {runs['behind']} commit(s) behind HEAD {str(runs.get('head') or '')[:9]}, none of its own files changed" if runs.get("behind") and not runs.get("stale") else ""
+    return f"code: commit {str(runs['commit'])[:9]}, loaded {runs.get('startedAt') or '?'}{behind}"
+
+
+def stale_code(st: dict[str, Any]) -> str:
+    """A sentence when the daemon runs code older than its own files on main (the host's code check said so), else ''."""
+    runs = st.get("runs") or {}
+    if not runs.get("stale"):
+        return ""
+    files = [str(f) for f in runs.get("changed") or []]
+    n = int(runs.get("changedCount") or len(files))
+    what = f"{n} of its own file(s) changed on main since ({', '.join(files[:3])}{f' +{n - 3}' if n > 3 else ''})" if files else (runs.get("why") or "its own code changed on main since")
+    commit = str(runs.get("commit") or "")[:9] or "an unknown commit"
+    return f"{st.get('unit') or st.get('id')} runs old code: commit {commit}, loaded {runs.get('startedAt') or '?'}; {what}. What is on main for it is not running until it restarts."
+
+
 def _state(client: Callable[[], hs.HostServices], sid: str) -> dict[str, Any] | None:
     lst = client().services()
     return next((s for s in lst.get("services") or [] if s.get("id") == sid), None)
@@ -90,7 +113,11 @@ def service_probe(client: Callable[[], hs.HostServices], m: dict[str, Any]) -> C
             details.append(f"heartbeat {hb}")
         if st.get("lastRun"):
             details.append(f"last run {st['lastRun'].get('at')}: {st['lastRun'].get('result')} {st['lastRun'].get('message') or ''}".strip())
+        if code_line(st):
+            details.append(code_line(st))
         since = st.get("since") or ""
+        if status == "up" and stale_code(st):
+            return {"status": "warn", "summary": stale_code(st), "details": details}
         if status == "up":
             age = _age_s(hb) if hb else None
             if m.get("kind") == "daemon" and age is not None and age > interval * 4 + 60:
@@ -119,7 +146,7 @@ def service_fix(client: Callable[[], hs.HostServices], m: dict[str, Any]) -> Cal
                 return {"state": "failed", "message": e.message}
         verb = "start" if m.get("kind") == "tick" and st.get("timerState") not in ("active", "activating") else "restart"
         try:
-            r = client().unit(sid, verb, by="systems-check", reason={"title": f"Auto fix: {verb} {st.get('unit') or sid}", "description": "The host service is down; the systems check restarts its unit through the host API's sudo whitelist."})
+            r = client().unit(sid, verb, by="systems-check", reason={"title": f"Auto fix: {verb} {st.get('unit') or sid}", "description": ("The host service runs code older than its own files on main" if stale_code(st) else "The host service is down") + "; the systems check restarts its unit through the host API's sudo whitelist."})
             return {"state": "done", "message": f"{verb} {r.get('unit')}: {r.get('state')}"}
         except hs.HostServiceError as e:
             return {"state": "failed", "message": e.message}
@@ -134,6 +161,12 @@ def host_api_probe(client: Callable[[], hs.HostServices], ids: list[str]) -> Cal
         c = client()
         try:
             h = c.health()
+            try:
+                own = next((s for s in c.services().get("services") or [] if s.get("id") == hs.HOST_API), None) or {}
+            except hs.HostServiceError:
+                own = {}
+            if stale_code(own):
+                return {"status": "warn", "summary": stale_code(own), "details": [code_line(own)]}
             return {"status": "ok", "summary": f"host API answers ({c.endpoint_used}), {h.get('services', '?')} services"}
         except hs.HostServiceError as e:
             if not e.down:
