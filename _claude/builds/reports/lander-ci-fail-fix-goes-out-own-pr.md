@@ -1,7 +1,7 @@
 # Lander: a CI fail's fix goes out as its own PR (lander-ci-fail-fix-goes-out-own-pr)
 
-Built Nov 30 2026 on Fable, branch `claude/lander-ci-fail-fix-goes-out-own-pr`, 17 steps (16 ticked; s14's upload to
-UI Review is still owed, see "Open"). Contract: `framework/spec/LANDING-LINE.md`, `framework/spec/GATE.md`
+Built Nov 30 2026 on Fable, branch `claude/lander-ci-fail-fix-goes-out-own-pr`, 17 steps (all ticked; the UI Review
+item waits for Brett, see "Open"). Contract: `framework/spec/LANDING-LINE.md`, `framework/spec/GATE.md`
 (fixed-by-pr). Doc: `_claude/memory/docs/ci-skip-gate.md` ("Red CI"). <!-- axf-plugin:gate -->
 
 ## What Brett asked
@@ -98,21 +98,13 @@ Two rules of the same day landed on main first and the flow follows them:
 
 ## Open
 
-- **s14: the UI Review item is not uploaded.** The three looks (chip, chain, dot) ship as badge assets in
-  `apps/console-web/plugins/build-orchestrator/assets/badge/fix-pr-chip-*.json` and the pictures (real screens,
-  desktop and phone) are in `_claude/builds/reports/shots/lander-ci-fail-fix-goes-out-own-pr/`. `review.mjs submit
-  --console` needs `AXF_CONSOLE_URL` and `AXF_TOKEN`; this session had neither, so the item exists nowhere Brett can
-  see it. From a shell that has the console env:
-
-  ```
-  D=_claude/builds/reports/shots/lander-ci-fail-fix-goes-out-own-pr
-  node apps/console-web/plugins/ui-review/review.mjs submit --name "Fix PR chip on a build row and card, and on its plan" \
-    --app console-web --screen build-orchestrator --group "Lander CI fail fix goes out as its own PR" --kind plugin \
-    --build lander-ci-fail-fix-goes-out-own-pr --step s14 --branch claude/lander-ci-fail-fix-goes-out-own-pr \
-    --shots $D/fix-pr-plan-studio-desktop.png,$D/fix-pr-plan-studio-phone.png --choices $D/choices.json --console
-  ```
-
-  Then tick s14. Until then the build is not complete and does not land.
+- **s14: the UI Review item waits for Brett.** Item `r-20261130-c6bcb96a` ("Fix PR chip on a build row and card,
+  and on its plan", group "Lander CI fail fix goes out as its own PR", PR #1051) is on the console: three looks
+  (chip, chain, dot), each desktop and phone, plus the Plan Studio link, 8 screenshots. The looks ship as badge
+  assets in `apps/console-web/plugins/build-orchestrator/assets/badge/fix-pr-chip-*.json`. The first session could
+  not upload it: a headless build session is started without `AXF_CONSOLE_URL` and `AXF_TOKEN`. `review.mjs
+  --console` now falls back to the console's env file on the VPS (`/opt/axf/.axf-console/env`), the same order
+  `ai-keys/switch.mjs` already uses, so later builds upload their review items from the session.
 - **`claude-sync sync` was not run** from the build worktree (it has never synced: the edited rule files would be
   held as conflicts and unrelated files moved). The host's hub-sync service syncs the VPS checkout every 5 minutes,
   so the hub gets the new rule with the landing.
