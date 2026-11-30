@@ -34,6 +34,13 @@
  *   node deploy/claude-workers.mjs rule add --json '{rule}' [--at i] · rule update <id> --json '{…}' · rule remove <id>
  *   node deploy/claude-workers.mjs rule move <id> up|down|<index> · rule on|off <id> · rules
  *   node deploy/claude-workers.mjs signin <name> · remove <name> · note <session>
+ *   node deploy/claude-workers.mjs switch <job> --from <acct> --model <m> --why credits|usage-limit [--kind build-step|
+ *                                       lander-fix|autofixer|split] [--build b] [--step s] [--exclude a,b] [--log f]
+ *                                       [--raw f] [--detail text] [--until iso|epoch] [--session s] [--by who] [--json]
+ *                                       account-switch@1: the job's account hit a limit. Marks it out until its reset,
+ *                                       picks the next account that has the SAME model (subscriptions first; an API
+ *                                       account only with overflow on) and writes the switch record. Prints the new
+ *                                       account; exit 6 + "wait <reason> <retryAt|-> <why>" when the job must wait.
  *
  * A session may lower a spend cap but never raise or remove one: that is Brett's own click in the console (Settings →
  * Plugins → Claude accounts → Job routing), which writes workers.json itself.
@@ -44,7 +51,7 @@
  * session (release, or the tmux session is gone). Neither file holds a credential, and nothing here prints one.
  * Paths: AXF_CLAUDE_WORKERS (folder of the files), AXF_HEADLESS_DIR (events.jsonl and meters), and claude-login.mjs's
  * AXF_CLAUDE_ACCOUNTS / AXF_CLAUDE_SEEN. AXF_WORKERS_ALIVE (comma list) stands in for tmux in tests.
- * Exit 0 ok, 2 bad usage or refused.
+ * Exit 0 ok, 2 bad usage or refused, 6 (switch only) the job must wait for an account.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -52,7 +59,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accounts, paths as loginPaths } from './claude-login.mjs';
 import { parseReset, rateLimitOf, tzOffsetMin } from '../framework/core/claude-limit-detect.mjs';
-import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
+import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, modelList, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
 
 export { SCHEMA, parseReset, rateLimitOf, tzOffsetMin };
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -122,7 +129,7 @@ export function hitOf(text, exit = 0) {
   return exit !== 0 && AUTH_RE.test(text) ? 'auth' : '';
 }
 
-export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0 } = {}, env = process.env, now = Date.now()) {
+export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0, models = [] } = {}, env = process.env, now = Date.now()) {
   if (!NAME_RE.test(name)) throw Object.assign(new Error(`not an account name: ${name}`), { code: 2 });
   // the real reset (the message, or the stream's rate_limit_event) benches the account until then; no reset in the
   // message: 5 hours, or a day for a weekly limit (Nov 19 2026: a fixed 5 h kept sending builds to an account days from its reset)
@@ -132,6 +139,8 @@ export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0 
   return withLock(env, () => {
     const state = loadState(env);
     state.limits[name] = { at: new Date(now).toISOString(), until: new Date(until).toISOString(), kind, reason: kind === 'usage' ? (/credit balance|out of credits/i.test(text) ? 'out of API credit' : /weekly|seven_day/i.test(text) ? 'hit its weekly limit' : 'hit its limit') : 'login failed', resetFrom: parsed ? 'message' : 'default' };
+    // a limit for one model only (account-switch@1): the account keeps working for its other models
+    const only = modelList(models); if (only.length) state.limits[name].models = only;
     saveState(state, env);
     return state.limits[name];
   });
@@ -286,14 +295,15 @@ export function setBuildAccount(name, env = process.env) {
 }
 
 /** Rows as the router sees them for one job: queued-ahead jobs count as running. */
-const routingRows = (s) => s.accounts.map((a) => ({ ...a, running: a.running.length + (a.ahead || 0),
+const routingRows = (s, model = '') => s.accounts.map((a) => ({ ...a, running: a.running.length + (a.ahead || 0),
   // usage checked before routing: a subscription with no usage left is out until its window resets, whatever the limit list says
-  limited: a.limited || (a.kind === 'subscription' && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '', kind: 'usage', reason: `no usage left (${a.usage?.window || 'window'})` } : null) }));
+  // (a limit for one model only does not hold back a job on another model)
+  limited: (a.limited && !(model && a.limited.models?.length && !a.limited.models.includes(model)) ? a.limited : null) || (a.kind === 'subscription' && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '', kind: 'usage', reason: `no usage left (${a.usage?.window || 'window'})` } : null) }));
 
 /** Where a job would go right now (nothing recorded). */
 export function preview(job = {}, { exclude = [], forSession = '' } = {}, env = process.env, now = Date.now()) {
   const s = status(env, now, { forSession });
-  return decide(s.config, routingRows(s).filter((a) => !exclude.includes(a.name)), job);
+  return decide(s.config, routingRows(s, normJob(job).model).filter((a) => !exclude.includes(a.name)), job);
 }
 
 /** The account a new job would run on now, or '' (none free). Kept for older callers. */
@@ -328,6 +338,17 @@ export function release(session, env = process.env) {
     delete state.claims[session];
     saveState(state, env);
     return had;
+  });
+}
+
+/** A session's claim follows its job to another account (account-switch@1), so the per-account counts stay right. */
+export function moveClaim(session, account, env = process.env, now = Date.now()) {
+  if (!session || !NAME_RE.test(account)) return false;
+  return withLock(env, () => {
+    const state = loadState(env);
+    state.claims[session] = { account, state: 'run', at: new Date(now).toISOString(), rule: 'account-switch' };
+    saveState(state, env);
+    return true;
   });
 }
 
@@ -500,8 +521,16 @@ const main = async () => {
       else console.log(c.rules.map((r, i) => `${i + 1}. ${r.enabled ? 'on ' : 'off'} ${r.id} → ${r.to}`).join('\n') || 'no rules');
     } else if (cmd === 'signin') console.log(`started ${signin(rest[0])}: finish the sign-in in the console's Terminal`);
     else if (cmd === 'remove') console.log(`set aside in ${remove(rest[0])}`);
+    else if (cmd === 'switch') {
+      const SW = await import('./account-switch.mjs');
+      const text = [flag('detail'), flag('log') ? tail(flag('log')) : '', flag('raw') ? tail(flag('raw'), 400) : ''].filter(Boolean).join('\n');
+      const r = await SW.switchJob({ job: rest[0] && !rest[0].startsWith('--') ? rest[0] : '', jobKind: flag('kind', 'build-step'), build: flag('build'), step: flag('step'), from: flag('from'), model: flag('model'),
+        why: flag('why'), text, until: flag('until'), exclude, session: flag('session'), by: flag('by', 'launcher') });
+      if (r.to) out(r.record, r.to);
+      else { out(r.record, `wait ${r.wait.reason} ${r.wait.retryAt || '-'} ${r.wait.detail}`); process.exitCode = SW.WAIT_EXIT; }
+    }
     else if (cmd === 'note') console.log(noteFor(rest[0]));
-    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note (see the header)'); process.exit(2); }
+    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch (see the header)'); process.exit(2); }
   } catch (e) { console.error(`claude-workers: ${e.message}`); process.exit(2); }
 };
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
