@@ -518,6 +518,18 @@
         "title": "API accounts",
         "text": "Shown when the Claude accounts plugin is off: type the API account names the dispatcher may use, separated by commas. Leave it empty to allow any of them, then press Save allowed accounts.",
         "kind": "field"
+      },
+      {
+        "target": "undo-unarchive",
+        "title": "Undo (unarchive)",
+        "text": "Undoes a park by the expected-state watchdog: the build goes back to the status it was parked from and onto the expected-state list, so the watchdog leaves it alone. Asks first. Same as POST expected-state/watchdog/restore {build, why} and node deploy/expected-state/watchdog.mjs restore <build>.",
+        "kind": "button"
+      },
+      {
+        "target": "lift-block",
+        "title": "Lift block",
+        "text": "Lifts the block on a launcher the expected-state watchdog caught starting something that is not on the list: it may start that thing again. Use it once the fix for the launcher has landed. Asks first. Same as POST expected-state/watchdog/clear {what, why}.",
+        "kind": "button"
       }
     ],
     "intros": []
