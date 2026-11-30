@@ -240,6 +240,34 @@ def test_voice() -> None:
     for phrase, cmd in fx["commands"].items():
         i = cc.voice_intent(phrase)
         assert cc.intent_command(i, "view:build-orchestrator/grid:builds/row:b1" if i.get("find") else None) == cmd, phrase
+    driver_replies = {
+        "driverClick": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "save"}}}, {"ok": True, "element": {"name": "Save"}, "changes": {"screen": "view:home"}}),
+        "driverDialog": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "remove step"}}}, {"ok": True, "element": {"name": "Remove step"}, "awaiting": "confirm-dialog", "changes": {"screen": "view:home", "dialogOpened": "Remove step?"}}),
+        "driverScreen": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "builds"}}}, {"ok": True, "element": {"name": "Builds"}, "changes": {"screen": "view:builds", "screenChanged": True}}),
+        "driverType": ({"verb": "driver", "driver": {"verb": "type", "query": {"name": "search"}, "value": "x"}}, {"ok": True, "element": {"name": "Search builds"}}),
+        "driverToggle": ({"verb": "driver", "driver": {"verb": "toggle", "query": {"name": "dark mode"}, "value": True}}, {"ok": True, "element": {"name": "Dark mode"}, "changes": {"state": {"checked": True}}}),
+        "driverAlready": ({"verb": "driver", "driver": {"verb": "toggle", "query": {"name": "dark mode"}, "value": False}}, {"ok": True, "element": {"name": "Dark mode"}, "changed": False}),
+        "driverPick": ({"verb": "driver", "driver": {"verb": "pick", "query": {"name": "model"}, "value": "opus"}}, {"ok": True, "element": {"name": "Model"}}),
+        "driverMenu": ({"verb": "driver", "driver": {"verb": "open-menu", "query": {"name": "builds"}}}, {"ok": True, "element": {"name": "Builds"}, "menu": {"items": ["Settings…", "Change…", "Move"]}}),
+        "driverElements": ({"verb": "driver", "driver": {"verb": "elements"}}, {"ok": True, "count": 2, "elements": {"elements": [{"text": "Save"}, {"label": "Build name"}]}}),
+        "driverDenied": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "approve"}}}, {"$axf": "ui-driver@1", "ok": False, "code": "denied", "message": "x"}),
+        "driverNotFound": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "sav"}}}, {"$axf": "ui-driver@1", "ok": False, "code": "not_found", "message": "x", "nearest": [{"name": "Save"}]}),
+        "driverAmbiguous": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "save"}}}, {"$axf": "ui-driver@1", "ok": False, "code": "ambiguous", "message": "x", "candidates": [{}, {}]}),
+        "driverOptions": ({"verb": "driver", "driver": {"verb": "pick", "query": {"name": "model"}, "value": "x"}}, {"$axf": "ui-driver@1", "ok": False, "code": "validation", "message": "x", "options": ["Opus", "Sonnet"]}),
+    }
+    for key, (intent, ans) in driver_replies.items():
+        assert cc.voice_reply(intent, ans) == fx["replies"][key], (key, cc.voice_reply(intent, ans), fx["replies"][key])
+    # driver phrases go to the UI driver; a press whose words match no registered target falls back to it
+    r = client.post(f"{U}/voice", json={"text": "type nightly into build name"})
+    assert fake.sent[-1]["$axf"] == "ui-driver@1" and fake.sent[-1]["verb"] == "type" and fake.sent[-1]["value"] == "nightly" and r.json()["command"]["verb"] == "driver"
+    client.post(f"{U}/voice", json={"text": "open the builds menu"})
+    assert fake.sent[-1]["verb"] == "open-menu"
+    client.post(f"{U}/voice", json={"text": "what can i press here"})
+    assert fake.sent[-1]["verb"] == "elements"
+    n = len(fake.sent)
+    d = cc.voice_intent("click approve")["driver"]
+    out = api.driver(d["verb"], {"query": d["query"]}, "voice")
+    assert out["ok"] is False and out["code"] == "denied" and len(fake.sent) == n, "approve never by voice, even through the driver fallback"
     r = client.post(f"{U}/voice", json={"text": "scroll down"})
     assert r.status_code == 200 and r.json()["command"] == {"verb": "scroll", "scroll": {"dir": "down"}} and r.json()["say"].startswith("Scrolled")
     r = client.post(f"{U}/voice", json={"text": "what time is it"})

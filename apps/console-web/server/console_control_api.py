@@ -340,12 +340,23 @@ def voice(text: str, by: str = "voice", audience: str = OWNER, grants: set[str] 
     intent = cc.voice_intent(text)
     if intent is None:
         return {"$axf": cc.FRAME, "ok": False, "code": "invalid", "message": "not a console command", "heard": text, "intent": None, "say": "That isn't a console command I know."}
+
+    def by_driver(d: dict[str, Any]) -> dict[str, Any]:
+        """The UI driver for what the phrase names on screen (REST /driver/{verb}, same guards)."""
+        body = {k: d[k] for k in ("query", "value", "menu") if k in d}
+        ans = driver(str(d.get("verb") or ""), {**body, "to": to}, by, audience, g)
+        return {**ans, "heard": text, "intent": intent, "command": {"verb": "driver", "driver": d}, "say": cc.voice_reply({**intent, "verb": "driver"}, ans)}
+
+    if intent["verb"] == "driver":
+        return by_driver(intent["driver"])
     hit: dict[str, Any] | None = None
     if intent.get("find"):
         r = guarded({"$axf": cc.FRAME, "verb": "search", "query": {"q": intent["find"]["q"], "kinds": intent["find"]["kinds"], "limit": 10}}, by, audience, g, to)
         hits = r.get("hits") or []
         within = intent.get("within")
         hit = next((h for h in hits if within and h["address"].startswith(within + "/")), None) or (hits[0] if hits else None)
+        if hit is None and intent.get("driver") and r.get("ok"):
+            return by_driver(intent["driver"])  # not a registered target: whatever is on screen by that name
         if hit is None:
             return {"$axf": cc.FRAME, "ok": False, "code": "not_found", "message": f"nothing called {intent['find']['q']}", "heard": text, "intent": intent,
                     "say": f"I couldn't find {intent['find']['q']}.", **({"openUrl": r["openUrl"]} if r.get("openUrl") else {})}

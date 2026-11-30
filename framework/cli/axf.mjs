@@ -65,6 +65,7 @@
  *   axf console do|state|targets|search|focus|scroll|plugin enable|disable|voice …  [--json]
  *   axf console chrome get|set|reset|open <type> <id> [key] [value]   one chrome instance's Interface settings
  *   axf console place [get|restore] [--from loaded|saved]            the place kept for a reload: read it, or put it back
+ *   axf console find|click|type|toggle|pick|menu|elements "<name>" …  the UI driver (ui-driver@1): anything on screen by what it says
  *                               console-control@1: drive any tab, setting, button, plugin, grid row or build step by address
  *                               (framework/cli/console-control.mjs → the console's /api/console-control routes)
  */
@@ -95,7 +96,7 @@ if (CONTROL_WORDS.has(cmd) || (cmd === 'list' && CONTROL_LIST_WORDS.has(rest[0])
   process.exit(await main([cmd, ...rest]));
 }
 // console commands (control@1 console domain) go to the plugin that provides console-commands@1 (never by folder name).
-if (cmd === 'console' && ['do', 'state', 'targets', 'search', 'focus', 'scroll', 'plugin', 'voice', 'plugin-settings', 'toolbar', 'chrome', 'place'].includes(rest[0] ?? '')) {
+if (cmd === 'console' && ['do', 'state', 'targets', 'search', 'focus', 'scroll', 'plugin', 'voice', 'plugin-settings', 'toolbar', 'chrome', 'place', 'find', 'click', 'type', 'toggle', 'pick', 'menu', 'elements'].includes(rest[0] ?? '')) {
   const { main } = await import('./console-control.mjs');
   process.exit(await main(rest));
 }

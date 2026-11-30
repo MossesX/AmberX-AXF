@@ -386,6 +386,7 @@ jobs:
             npx -y tsx framework/spec/check-console-control.mts        # console-control@1: address grammar, verbs, resolve against a target snapshot, search, scroll maths, wire codes, schemas + snapshot + fixture current
             npx -y tsx framework/spec/check-ui-driver.mts              # ui-driver@1: verbs, name folding, every match case (tiers, layers, modal reach, verb fit, plans), recorded results current, approve / deny + owner-only never drivable, destructive needs confirm
             npx -y tsx framework/spec/check-ui-driver-dom.mts          # ui-driver@1 DOM half (react/uiDriver.ts): collect page / banner / toolbar / nav / dialog / menu elements in jsdom, click, type by label (React input), switch, select / tab / custom dropdown pick, popup + context menus, submenu walk, guards, modal reach, refs
+            npx -y tsx framework/spec/check-ui-driver-cli.mts          # ui-driver@1 CLI: axf console find|click|type|toggle|pick|menu|elements map to REST /driver/{verb}, --confirm resends the token
             npx -y tsx framework/spec/check-orchestrator-focus.mts  # a build asked for by a console command: kept for the tab that mounts later, settled once shown, its row selector  # axf-plugin:build-orchestrator
             node framework/spec/check-nightly-deploy.mjs
             node framework/spec/check-plugin-commands.mjs               # plugin-commands@1: every plugin's commands and reads from routes, actions, data folder and plugin.json; projections; every plugin covered

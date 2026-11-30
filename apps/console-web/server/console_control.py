@@ -527,6 +527,10 @@ HUB_SKIN_SETTING = "get my skin only from axhub"
 HUB_SKIN_OVERRIDE_SETTING = "override axhub"
 
 
+# "what can I press here", "what's on screen": the UI driver's snapshot (UI_ELEMENTS_RE in console-control-voice.mjs)
+UI_ELEMENTS_RE = re.compile(r"^(?:what can i (?:press|click|tap|do|touch)(?: here| on (?:this|the) screen)?|what(?: s| is) on (?:the |this )?screen)$")
+
+
 def _strip(s: str) -> str:
     s = re.sub(r"^(the|a|an|my)\s+", "", s)
     return re.sub(r"\s+(screen|page|view)$", "", s).strip()
@@ -588,14 +592,28 @@ def voice_intent(text: Any) -> dict[str, Any] | None:
     if m := re.match(r"^set (?:the )?(.+?) (?:to|at) (.+)$", p):
         return {"verb": "set", "find": {"q": _strip(m.group(1)), "kinds": ["setting"]}, "value": m.group(2).strip()}
     if m := re.match(r"^(?:turn|switch) (?:the )?(.+?) (on|off)$", p):
-        return {"verb": "set", "find": {"q": _strip(m.group(1)), "kinds": ["setting"]}, "value": m.group(2) == "on"}
+        return {"verb": "set", "find": {"q": _strip(m.group(1)), "kinds": ["setting"]}, "value": m.group(2) == "on", "driver": {"verb": "toggle", "query": {"name": _strip(m.group(1))}, "value": m.group(2) == "on"}}
+    if m := re.match(r"^(?:turn|switch) (on|off) (?:the )?(.+)$", p):
+        return {"verb": "set", "find": {"q": _strip(m.group(2)), "kinds": ["setting"]}, "value": m.group(1) == "on", "driver": {"verb": "toggle", "query": {"name": _strip(m.group(2))}, "value": m.group(1) == "on"}}
+    # the UI driver (ui-driver@1): anything on screen by what it says
+    if UI_ELEMENTS_RE.match(p):
+        return {"verb": "driver", "driver": {"verb": "elements"}}
+    if m := re.match(r"^(?:type|write|enter|put) (.+?) (?:into|in to|in|on) (?:the )?(.+?)(?: field| box)?$", p):
+        return {"verb": "driver", "driver": {"verb": "type", "query": {"name": _strip(m.group(2))}, "value": m.group(1).strip()}}
+    if m := re.match(r"^(?:pick|choose|select) (.+?) (?:in|from|for|on) (?:the )?(.+?)(?: menu| list| dropdown)?$", p):
+        return {"verb": "driver", "driver": {"verb": "pick", "query": {"name": _strip(m.group(2))}, "value": m.group(1).strip()}}
+    if m := re.match(r"^right[ -]?click(?: on)?(?: the)? (.+)$", p):
+        return {"verb": "driver", "driver": {"verb": "open-menu", "query": {"name": _strip(m.group(1))}, "menu": "context"}}
+    if m := re.match(r"^(?:open|show(?: me)?)(?: the)? (?:menu (?:on|of|for) (?:the )?(.+)|(.+?) menu)$", p):
+        return {"verb": "driver", "driver": {"verb": "open-menu", "query": {"name": _strip(m.group(1) or m.group(2))}}}
     # page toolbars (page-toolbar@1): a button named with its toolbar, and what a toolbar holds
     if m := re.match(r"^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)? (?:on|in|of)(?: the)? (.+?) toolbar$", p):
-        return {"verb": "press", "find": {"q": f"{_strip(m.group(2))} {_strip(m.group(1))}", "kinds": ["button"]}, "toolbar": _strip(m.group(2))}
+        return {"verb": "press", "find": {"q": f"{_strip(m.group(2))} {_strip(m.group(1))}", "kinds": ["button"]}, "toolbar": _strip(m.group(2)),
+                "driver": {"verb": "click", "query": {"name": _strip(m.group(1)), "in": _strip(m.group(2))}}}
     if m := re.match(r"^(?:what(?:'s| is) on|what does .+ hold on|list|show(?: me)?|read(?: me)?)(?: the)? (.+?) toolbar$", p):
         return {"verb": "list", "find": {"q": _strip(m.group(1)), "kinds": ["toolbar"]}}
     if m := re.match(r"^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)?$", p):
-        return {"verb": "press", "find": {"q": _strip(m.group(1)), "kinds": ["button", "function"]}}
+        return {"verb": "press", "find": {"q": _strip(m.group(1)), "kinds": ["button", "function"]}, "driver": {"verb": "click", "query": {"name": _strip(m.group(1))}}}
     if m := re.match(rf"^{_GO}(?: the)? (.+?) settings?$", p):
         return {"verb": "open", "find": {"q": _strip(m.group(1)), "kinds": ["tab", "subtab"]}, "within": "view:settings"}
     if m := re.match(rf"^{_GO}(?: the)? (.+?) tab$", p):
@@ -608,6 +626,8 @@ def voice_intent(text: Any) -> dict[str, Any] | None:
 
 
 def intent_command(intent: dict[str, Any], hit: str | None = None) -> dict[str, Any]:
+    if intent["verb"] == "driver":
+        return {"verb": "driver", "driver": intent["driver"]}
     cmd: dict[str, Any] = {"verb": intent["verb"]}
     if intent["verb"] == "search":
         cmd["query"] = intent["query"]
@@ -630,6 +650,18 @@ def voice_reply(intent: dict[str, Any], answer: dict[str, Any] | None, label: st
             return "That deletes something. Say it again with confirm, or do it on screen."
         if (answer or {}).get("code") == "unavailable" and (answer or {}).get("openUrl"):
             return "No console is open. Open it and ask again."
+        a = answer or {}
+        if a.get("$axf") == "ui-driver@1" or intent.get("verb") == "driver":
+            name = ((intent.get("driver") or {}).get("query") or {}).get("name") or "that"
+            if a.get("code") == "denied":
+                return "That one is yours to press."
+            if a.get("code") == "not_found":
+                near = a.get("nearest") or []
+                return f"I can't see {name} on screen." + (f" Closest: {', '.join(str(n.get('name')) for n in near[:3])}." if near else "")
+            if a.get("code") == "ambiguous":
+                return f"There are {len(a.get('candidates') or []) or 'several'} called {name}. Say which: in the dialog, the toolbar, or the second one."
+            if a.get("code") == "validation" and a.get("options"):
+                return f"Options are: {', '.join(str(o) for o in a['options'][:6])}."
         return f"Couldn't: {(answer or {}).get('message') or 'that did not work'}"
     what = label or answer.get("address") or ""
     v = intent["verb"]
@@ -655,11 +687,49 @@ def voice_reply(intent: dict[str, Any], answer: dict[str, Any] | None, label: st
     if v == "set":
         val = answer.get("value", intent.get("value"))
         return f"Set {what} to {('on' if val else 'off') if isinstance(val, bool) else val}."
+    if v == "driver":
+        return driver_reply(intent.get("driver") or {}, answer)
     if v == "plugin.enable":
         return f"{what} is on."
     if v == "plugin.disable":
         loses = (answer.get("effects") or {}).get("loses") or []
         return f"{what} is off." + (f" {', '.join(d['name'] for d in loses)} lose{'s' if len(loses) == 1 else ''} a feature." if loses else "")
+    return "Done."
+
+
+def _onoff(v: Any) -> str:
+    return "off" if v is False else "on"
+
+
+def driver_reply(d: dict[str, Any], answer: dict[str, Any]) -> str:
+    """What to say after a UI driver command ran (= driverReply in console-control-voice.mjs)."""
+    name = (answer.get("element") or {}).get("name") or (d.get("query") or {}).get("name") or ""
+    ch = answer.get("changes") or {}
+    v = d.get("verb")
+    if v == "elements":
+        els = (answer.get("elements") or {}).get("elements") or []
+        n = answer.get("count") if answer.get("count") is not None else len(els)
+        names = [x for x in (e.get("text") or e.get("label") or e.get("ariaLabel") for e in els[:6]) if x]
+        return f"{n} thing{'' if n == 1 else 's'} you can press" + (f", like {', '.join(names)}" if names else "") + "." if n else "Nothing to press here."
+    if v == "click":
+        if answer.get("awaiting") == "confirm-dialog":
+            return f"{ch.get('dialogOpened')} is asking. That one is yours to confirm."
+        if ch.get("dialogOpened"):
+            return f"Clicked {name}. {ch['dialogOpened']} opened."
+        if ch.get("screenChanged"):
+            return f"Clicked {name}. Now on {ch.get('screen')}."
+        return f"Clicked {name}."
+    if v == "type":
+        return f"Typed into {name}."
+    if v == "toggle":
+        st = ch.get("state") or {}
+        on = st["checked"] if "checked" in st else st["pressed"] if "pressed" in st else d.get("value")
+        return f"{name} was already {_onoff(on)}." if answer.get("changed") is False else f"Turned {name} {_onoff(on)}."
+    if v == "pick":
+        return f"{name} was already set to that." if answer.get("changed") is False else f"Picked {d.get('value')} in {name}."
+    if v == "open-menu":
+        items = (answer.get("menu") or {}).get("items") or []
+        return f"The menu has {', '.join(items[:8])}." if items else f"Opened the menu on {name}."
     return "Done."
 
 
