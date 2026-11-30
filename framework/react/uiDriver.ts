@@ -24,6 +24,7 @@ import {
 import { CONSOLE_CONTROL_WIRE, type ScrollState } from '../core/engines/console-control';
 import { composeAddress, controlRegistry, CONTROL_SCOPE_ATTR, CONTROL_TARGET_ATTR } from './controlTargets';
 import { runScroll, scrollContainerOf } from './scrollControl';
+import { confirmedPress } from './tapConfirm';
 
 export const UI_DRIVER_ACTION = 'ui-driver';
 /** Marks on any ancestor: `data-axf-guard="person|owner"` (never drivable), `data-axf-destructive` (needs confirm). */
@@ -299,7 +300,7 @@ function outsideScroller(el: Element, rect: DOMRect): boolean {
 
 /* ================================================================== carrying a plan out */
 
-export type UiDriveOutcome = (UiDriverPlan & { done?: true; state?: Record<string, unknown>; scrollState?: ScrollState; menu?: { scopeLabel?: string; items: string[] } }) | Exclude<UiDriverResult, UiDriverPlan>;
+export type UiDriveOutcome = (UiDriverPlan & { done?: true; state?: Record<string, unknown>; scrollState?: ScrollState; menu?: { scopeLabel?: string; items: string[] }; changes?: UiDriveChanges; awaiting?: 'confirm-dialog'; via?: string }) | Exclude<UiDriverResult, UiDriverPlan>;
 
 const frame = () => new Promise<void>((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
 const settle = async () => { await frame(); await new Promise((r) => setTimeout(r, 0)); };
@@ -313,39 +314,86 @@ function bringIntoView(el: Element) {
 
 function center(el: Element) { const r = el.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; }
 
-/** A press as a mouse makes it: pointer / mouse down and up, then click (React and the tap-confirm host see a mouse). */
+/**
+ * A press as a mouse makes it, in the order a browser fires them: pointerover / enter, mouseover, pointerdown, mousedown,
+ * focus, pointerup, mouseup, click (React, Radix-style menus that open on pointerdown, and the tap-confirm host all see a
+ * mouse). The click is a confirmed press (tapConfirm.confirmedPress): the command that asked for it is the second tap.
+ * A `pointerdown` or `mousedown` a handler cancels stops focus, as in a browser.
+ */
 export function pressElement(el: Element): void {
   const view = el.ownerDocument.defaultView!;
   const at = center(el);
   const PE = (view as unknown as { PointerEvent?: typeof PointerEvent }).PointerEvent ?? view.MouseEvent;
-  el.dispatchEvent(new PE('pointerdown', { bubbles: true, cancelable: true, composed: true, button: 0, ...at, ...(PE !== view.MouseEvent ? { pointerType: 'mouse' } : {}) } as PointerEventInit));
-  el.dispatchEvent(new view.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, ...at }));
-  (el as HTMLElement).focus?.({ preventScroll: true });
-  el.dispatchEvent(new PE('pointerup', { bubbles: true, cancelable: true, composed: true, button: 0, ...at, ...(PE !== view.MouseEvent ? { pointerType: 'mouse' } : {}) } as PointerEventInit));
-  el.dispatchEvent(new view.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, ...at }));
-  (el as HTMLElement).click();
+  const ptr = (type: string, extra: Record<string, unknown> = {}) => new PE(type, { bubbles: !/enter/.test(type), cancelable: !/enter/.test(type), composed: true, button: 0, ...at, ...(PE !== view.MouseEvent ? { pointerType: 'mouse', pointerId: 1, isPrimary: true } : {}), ...extra } as PointerEventInit);
+  const mouse = (type: string, extra: Record<string, unknown> = {}) => new view.MouseEvent(type, { bubbles: !/enter/.test(type), cancelable: !/enter/.test(type), composed: true, button: 0, ...at, ...extra });
+  el.dispatchEvent(ptr('pointerover'));
+  el.dispatchEvent(ptr('pointerenter'));
+  el.dispatchEvent(mouse('mouseover'));
+  el.dispatchEvent(mouse('mouseenter'));
+  const downOk = el.dispatchEvent(ptr('pointerdown', { buttons: 1 }));
+  const mouseOk = el.dispatchEvent(mouse('mousedown', { buttons: 1, detail: 1 }));
+  if (downOk && mouseOk) (el as HTMLElement).focus?.({ preventScroll: true });
+  el.dispatchEvent(ptr('pointerup'));
+  el.dispatchEvent(mouse('mouseup', { detail: 1 }));
+  // click() keeps the browser's activation (checkbox flips, link follows, summary toggles)
+  confirmedPress(() => (el as HTMLElement).click());
 }
 
-/** Set a field's value so React's onChange fires (the prototype's setter, then input + change). */
+/** A key as a keyboard makes it: keydown, (keypress for a printable key), keyup. Answers whether keydown went through. */
+export function pressKey(el: Element, key: string, opts: { code?: string; keyCode?: number } = {}): boolean {
+  const view = el.ownerDocument.defaultView!;
+  const printable = key.length === 1;
+  const keyCode = opts.keyCode ?? (key === 'Enter' ? 13 : key === 'Escape' ? 27 : key === ' ' ? 32 : printable ? key.toUpperCase().charCodeAt(0) : 0);
+  const init = { key, code: opts.code ?? (key === ' ' ? 'Space' : printable ? `Key${key.toUpperCase()}` : key), keyCode, which: keyCode, bubbles: true, cancelable: true, composed: true } as KeyboardEventInit;
+  const go = el.dispatchEvent(new view.KeyboardEvent('keydown', init));
+  if (go && (printable || key === 'Enter')) el.dispatchEvent(new view.KeyboardEvent('keypress', { ...init, charCode: printable ? key.charCodeAt(0) : 13 } as KeyboardEventInit));
+  el.dispatchEvent(new view.KeyboardEvent('keyup', init));
+  return go;
+}
+
+const nativeSetter = (el: Element, prop: 'value' | 'checked') => {
+  const view = el.ownerDocument.defaultView!;
+  const proto = el instanceof view.HTMLTextAreaElement ? view.HTMLTextAreaElement.prototype : el instanceof view.HTMLSelectElement ? view.HTMLSelectElement.prototype : view.HTMLInputElement.prototype;
+  return Object.getOwnPropertyDescriptor(proto, prop)?.set;
+};
+
+/**
+ * Set a field's value so a React-controlled input sees it: the prototype's native setter (React's own value tracker on the
+ * instance would otherwise swallow the change), then beforeinput, input and change. Contenteditable takes text + input.
+ */
 export function setFieldValue(el: Element, value: string): void {
   const view = el.ownerDocument.defaultView!;
+  const IE = view.InputEvent ?? view.Event;
   if (el.getAttribute('contenteditable') === 'true' || el.getAttribute('contenteditable') === '') {
+    el.dispatchEvent(new IE('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertReplacementText', data: value } as InputEventInit));
     el.textContent = value;
-    el.dispatchEvent(new view.InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+    el.dispatchEvent(new IE('input', { bubbles: true, inputType: 'insertReplacementText', data: value } as InputEventInit));
     return;
   }
-  const proto = el instanceof view.HTMLTextAreaElement ? view.HTMLTextAreaElement.prototype : el instanceof view.HTMLSelectElement ? view.HTMLSelectElement.prototype : view.HTMLInputElement.prototype;
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+  if (!el.matches('select')) el.dispatchEvent(new IE('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertReplacementText', data: value } as InputEventInit));
+  const setter = nativeSetter(el, 'value');
   if (setter) setter.call(el, value); else (el as HTMLInputElement).value = value;
-  el.dispatchEvent(new view.Event('input', { bubbles: true }));
+  el.dispatchEvent(el.matches('select') ? new view.Event('input', { bubbles: true }) : new IE('input', { bubbles: true, inputType: 'insertReplacementText', data: value } as InputEventInit));
   el.dispatchEvent(new view.Event('change', { bubbles: true }));
 }
 
-function pressEnter(el: Element) {
+/**
+ * Type as a person does: focus, then a keydown / keyup around the value change (the last key of the text stands for the
+ * typing; a keydown a handler cancels leaves the field as it was, as a browser would), the value set through the native setter.
+ */
+export function typeInto(el: Element, value: string): boolean {
+  (el as HTMLElement).focus?.({ preventScroll: true });
   const view = el.ownerDocument.defaultView!;
-  const init = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true } as KeyboardEventInit;
+  const key = value.slice(-1) || 'Backspace';
+  const init = { key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, bubbles: true, cancelable: true, composed: true } as KeyboardEventInit;
   const go = el.dispatchEvent(new view.KeyboardEvent('keydown', init));
+  if (go) setFieldValue(el, value);
   el.dispatchEvent(new view.KeyboardEvent('keyup', init));
+  return go;
+}
+
+function pressEnter(el: Element) {
+  const go = pressKey(el, 'Enter');
   const form = (el as HTMLInputElement).form;
   if (go && form && el.matches('input')) (form.requestSubmit ?? form.submit).call(form);
 }
@@ -368,6 +416,50 @@ function stateAfter(el: Element): Record<string, unknown> {
   return out;
 }
 
+/* ------------------------------------------------------------------ what changed */
+
+/** What a press can change beyond the element itself: the screen, the dialogs and menus in front, the focus. */
+interface UiPageMark { screen: string; url: string; dialogs: string[]; menus: number }
+export interface UiDriveChanges {
+  /** The screen address now (`view:<id>`, else the URL path + hash) and whether the press moved there. */
+  screen: string;
+  screenChanged?: true;
+  from?: string;
+  /** A dialog that opened (its label): a destructive press's confirm dialog stays open for the person, never accepted here. */
+  dialogOpened?: string;
+  dialogsClosed?: string[];
+  menuOpened?: true;
+  menuClosed?: true;
+  /** The element's state now (checked / pressed / expanded / value). */
+  state?: Record<string, unknown>;
+  /** The element left the page (a dialog that closed, a row that was removed). */
+  gone?: true;
+}
+
+const DIALOGS = '[role="dialog"], [role="alertdialog"], dialog[open], .fx-dialog';
+function markPage(rt: AxfRuntime | null, doc: Document): UiPageMark {
+  const v = rt ? String(rt.getState().view ?? '') : '';
+  const loc = doc.defaultView?.location;
+  const url = loc ? `${loc.pathname}${loc.search}${loc.hash}` : '';
+  const dialogs = Array.from(doc.querySelectorAll(DIALOGS)).filter((d) => !hiddenByTree(d)).map((d) => surfaceLabel(d, doc) ?? 'dialog');
+  const menus = Array.from(doc.querySelectorAll('[role="menu"], .fx-ctx')).filter((m) => !hiddenByTree(m)).length;
+  return { screen: v ? `view:${v}` : url, url, dialogs, menus };
+}
+
+function diffPage(before: UiPageMark, after: UiPageMark, el: Element | null): UiDriveChanges {
+  const out: UiDriveChanges = { screen: after.screen };
+  if (after.screen !== before.screen || after.url !== before.url) { out.screenChanged = true; out.from = before.screen === after.screen ? before.url : before.screen; }
+  const left = [...before.dialogs];
+  const opened: string[] = [];
+  for (const d of after.dialogs) { const i = left.indexOf(d); if (i >= 0) left.splice(i, 1); else opened.push(d); }
+  if (opened.length) out.dialogOpened = opened[opened.length - 1];
+  if (left.length) out.dialogsClosed = left;
+  if (after.menus > before.menus) out.menuOpened = true;
+  else if (after.menus < before.menus) out.menuClosed = true;
+  if (el && el.isConnected) out.state = stateAfter(el); else if (el) out.gone = true;
+  return out;
+}
+
 /** The menu that is now in front, as names (after open-menu, so a voice can say what is in it). */
 function frontMenu(rt: AxfRuntime | null): { scopeLabel?: string; items: string[] } | undefined {
   const { snapshot } = collectUiElements(rt);
@@ -379,6 +471,20 @@ function frontMenu(rt: AxfRuntime | null): { scopeLabel?: string; items: string[
 }
 
 async function perform(rt: AxfRuntime | null, cmd: Record<string, unknown>, plan: UiDriverPlan, got: UiCollected): Promise<UiDriveOutcome> {
+  const action = plan.action as UiAction | undefined;
+  const el = action && 'ref' in action && action.ref ? got.refs.get(action.ref) ?? null : null;
+  const doc = el?.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+  const before = doc ? markPage(rt, doc) : null;
+  const out = await carryOut(rt, cmd, plan, got);
+  if (!before || !doc || !out.ok || !(out as { done?: true }).done) return out;
+  const changes = diffPage(before, markPage(rt, doc), el);
+  // a confirmed destructive press that opened the app's own confirm dialog leaves it for the person: say so
+  const destructive = !!cmd.confirm || !!got.snapshot.elements.find((e) => e.ref === plan.element?.ref)?.destructive;
+  if (changes.dialogOpened && destructive) return { ...out, changes, awaiting: 'confirm-dialog' };
+  return { ...out, changes };
+}
+
+async function carryOut(rt: AxfRuntime | null, cmd: Record<string, unknown>, plan: UiDriverPlan, got: UiCollected): Promise<UiDriveOutcome> {
   const action = plan.action as UiAction | undefined;
   if (!action) return plan;
   const el = action.ref ? got.refs.get(action.ref) : null;
@@ -404,9 +510,8 @@ async function perform(rt: AxfRuntime | null, cmd: Record<string, unknown>, plan
     }
     case 'type': {
       bringIntoView(el!);
-      (el as HTMLElement).focus?.();
       const before = el!.matches('input, textarea') ? (el as HTMLInputElement).value : textOf(el);
-      setFieldValue(el!, action.clear ? action.value : `${before}${action.value}`);
+      if (!typeInto(el!, action.clear ? action.value : `${before}${action.value}`)) return fail(CONSOLE_CONTROL_WIRE.UNAVAILABLE, `${plan.element?.name ?? 'that field'} did not take the text`, { because: 'refused', state: stateAfter(el!) });
       if (action.submit) pressEnter(el!);
       await settle();
       return done({ state: stateAfter(el!) });

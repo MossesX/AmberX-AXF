@@ -318,6 +318,13 @@ option's value), `scroll` (`scroll`, `ref?`), `open-menu` (`menu`) or `none` (a 
 answers `{ count, matches: [{ …element, matchedBy, score, can: [verbs], drivable, guard?, disabled?, destructive? }] }`, every tier,
 best first, at most `limit`; it never answers `ambiguous`, and with no match it is `ok` with `count: 0` and `nearest`.
 
+Carried out (DOM half), a done press answers `done: true` and `changes`: `{ screen, screenChanged?, from?, dialogOpened?,
+dialogsClosed?, menuOpened?, menuClosed?, state?, gone? }` (the screen address now, what opened or closed, the element's value
+now). The driver acts as a person: pointer, mouse, focus and click events in a browser's order; typing is keydown, beforeinput,
+the native value setter (so React-controlled fields see it), input, change, keyup. A driver press counts as a confirmed tap
+(`tapConfirm.confirmedPress`: the command is the second tap). A confirmed destructive press that opens the app's own confirm
+dialog leaves it open for the person and answers `awaiting: "confirm-dialog"`; the driver never accepts it by itself.
+
 Failures use console-control's wire codes, checked in this order:
 
 | Code | When | Extra |

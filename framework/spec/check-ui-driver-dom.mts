@@ -146,5 +146,46 @@ const before = log.length;
 r = await run({ verb: 'click', query: { ref } });
 check(r.ok && log.length === before + 1, 'query.ref from the last read');
 
+// ---- behaves like a person (s5): event order, tap-to-confirm, what changed
+$('#portal').innerHTML = '';
+const { installTapConfirm, confirmedPress } = await import('../react/tapConfirm.ts');
+const tap = installTapConfirm(doc, () => undefined);
+doc.body.insertAdjacentHTML('beforeend', `<div role="toolbar" aria-label="Ordered"><button id="ord">Order check</button><button id="nav2">Go to steps</button><button id="rm" data-axf-destructive>Remove step</button></div><div id="react2"></div>`);
+const seen: string[] = [];
+for (const t of ['pointerdown', 'mousedown', 'focus', 'pointerup', 'mouseup', 'click']) $('#ord').addEventListener(t, () => seen.push(t));
+r = await run({ verb: 'click', query: 'Order check' });
+check(r.ok && seen.join() === 'pointerdown,mousedown,focus,pointerup,mouseup,click', `pointer, mouse, focus, click in a browser's order (got ${seen.join()})`);
+check(r.ok && (r as { changes?: { screen?: string } }).changes?.screen !== undefined, 'a press answers what changed');
+// a finger press that is not confirmed is swallowed by the tap host; the same click inside confirmedPress goes through
+const PE2 = (W as unknown as { PointerEvent?: typeof MouseEvent }).PointerEvent ?? W.MouseEvent;
+const fingerClick = () => { const pd = new PE2('pointerdown', { bubbles: true } as MouseEventInit); Object.defineProperty(pd, 'pointerType', { value: 'touch' }); $('#ord').dispatchEvent(pd); $('#ord').dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); };
+seen.length = 0; fingerClick();
+check(!seen.includes('click'), 'tap host swallows a first finger tap');
+seen.length = 0; confirmedPress(fingerClick);
+check(seen.includes('click'), 'a confirmed (driver) press passes tap-to-confirm');
+on('nav2', 'click', () => { W.location.hash = '#steps'; });
+r = await run({ verb: 'click', query: 'Go to steps' });
+const ch = (r as { changes?: { screenChanged?: boolean; screen?: string } }).changes;
+check(r.ok && ch?.screenChanged && ch.screen?.endsWith('#steps'), 'a press that moves the screen answers the new address');
+on('rm', 'click', () => { $('#portal').innerHTML = `<div role="alertdialog" aria-modal="true" aria-label="Remove step?"><button id="yes">Remove</button></div>`; });
+r = await run({ verb: 'click', query: 'Remove step' });
+check(!r.ok && r.code === 'confirmation_required', 'destructive press still needs confirm');
+r = await run({ verb: 'click', query: 'Remove step', confirm: (r as { confirm?: string }).confirm });
+const rc = r as { changes?: { dialogOpened?: string }; awaiting?: string };
+check(r.ok && rc.changes?.dialogOpened === 'Remove step?' && rc.awaiting === 'confirm-dialog' && !!$('#yes'), 'the app confirm dialog opens and is left for the person');
+$('#portal').innerHTML = '';
+tap.dispose();
+function Checked() {
+  const [on2, setOn] = React.useState(false);
+  return React.createElement('label', { className: 'fx-switchrow' }, React.createElement('input', { id: 'rsw', type: 'checkbox', role: 'switch', checked: on2, onChange: (e: { target: HTMLInputElement }) => setOn(e.target.checked) }), React.createElement('span', { className: 'fx-switchrow__label' }, 'Auto deploy'));
+}
+await act(async () => { createRoot($('#react2')).render(React.createElement(Checked)); });
+await act(async () => { r = await run({ verb: 'toggle', query: 'Auto deploy', value: true }); });
+check(r.ok && ($('#rsw') as HTMLInputElement).checked && (r as { changes?: { state?: { checked?: boolean } } }).changes?.state?.checked === true, 'a React-controlled switch flips and reports its value');
+const keys: string[] = [];
+for (const t of ['keydown', 'beforeinput', 'input', 'keyup', 'change']) $('#name').addEventListener(t, () => keys.push(t));
+r = await run({ verb: 'type', query: 'Build name', value: 'v2' });
+check(r.ok && keys.join() === 'keydown,beforeinput,input,change,keyup' && (r as { changes?: { state?: { value?: string } } }).changes?.state?.value === 'v2', `typing fires key, input and change events (got ${keys.join()})`);
+
 console.log(`${fail ? '✗' : '✓'} ui-driver DOM: ${ok} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
