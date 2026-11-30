@@ -555,6 +555,7 @@ _watchdogs.ensure_health(FOLDER)
 from . import expected_state as _expected_state  # noqa: E402
 
 router.include_router(_expected_state.router_for(brett_click))
+_expected_state.ensure_health(FOLDER)  # health@1 `expected-state-store`: red while the watchdog can't read the builds store (never silent)
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402

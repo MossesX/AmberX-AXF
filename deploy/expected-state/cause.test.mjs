@@ -107,7 +107,7 @@ function scratch() {
   const env = { ...process.env, AXF_EXPECTED_STATE_DIR: dir, AXF_EXPECTED_STATE_NOW: AT, AXF_EXPECTED_STATE_OBSERVED: join(dir, 'observed.json'), AXF_EXPECTED_STATE_ACT_LOG: join(dir, 'acts.jsonl'), AXF_EXPECTED_STATE_BUILDS: join(dir, 'store.json'), AXF_WATCHDOG_NOTIFY_LOG: join(dir, 'fyi.jsonl'), AXF_WATCHDOG_HANDOFF_LOG: join(dir, 'handoff.jsonl'), AXF_EXPECTED_STATE_GATE_EVIDENCE: join(dir, 'gate.json'), AXF_SESSION: 'test' };
   writeFileSync(join(dir, 'state.json'), JSON.stringify(seeded()));
   writeFileSync(join(dir, 'watchdog-settings.json'), JSON.stringify({ dryRun: false }));
-  const builds = [{ id: 'stale', status: 'landing', statusBy: 'lander', notes: [] }];
+  const builds = [{ id: 'stale', status: 'landed', statusBy: 'lander', notes: [] }]; // finished: nothing may run for it any more (build-id@1: only an open build owns a session)
   writeFileSync(env.AXF_EXPECTED_STATE_BUILDS, JSON.stringify({ builds }));
   writeFileSync(env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({
     sessions: [{ name: 'axf-stale--b', createdAt: OLD, launcher: 'dispatcher:orchestrator.mjs tick' }],
@@ -125,15 +125,15 @@ test('a real pass: every stop names its launcher, blocks it, files one Fable fix
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   const by = Object.fromEntries(W.acting(out.actions).map((a) => [a.target, a.cause.key]));
-  assert.deepEqual(by, { 'build stale': 'lander', 'session axf-stale--b': 'dispatcher:orchestrator.mjs tick', 'claude -p 999999': 'cron' });
+  assert.deepEqual(by, { 'session axf-stale--b': 'dispatcher:orchestrator.mjs tick', 'claude -p 999999': 'cron' });
   assert.ok(W.acting(out.actions).every((a) => /handed to Fable fix build watchdog-fix-/.test(a.handoff)));
   const hand = t.lines(join(t.dir, 'handoff.jsonl'));
-  assert.equal(hand.length, 3);
+  assert.equal(hand.length, 2);
   assert.ok(hand.every((h) => h.handoff.steps[0].model === 'Fable'));
   const blocks = JSON.parse(t.run('blocks', '--json').stdout).blocks;
-  assert.equal(blocks.length, 3);
+  assert.equal(blocks.length, 2);
   assert.ok(blocks.every((b) => b.fix?.build?.startsWith('watchdog-fix-')));
-  assert.match(t.lines(join(t.dir, 'fyi.jsonl'))[0].body, /launched by lander/);
+  assert.match(t.lines(join(t.dir, 'fyi.jsonl'))[0].body, /launched by dispatcher:orchestrator.mjs tick/);
 
   // the gate: the dispatcher may not start build stale again; another build, or once allowed, it may
   writeFileSync(t.env.AXF_EXPECTED_STATE_GATE_EVIDENCE, JSON.stringify({ chain: ['node apps/console-web/plugins/build-orchestrator/orchestrator.mjs tick'] })); // axf-plugin:build-orchestrator
@@ -149,7 +149,7 @@ test('a real pass: every stop names its launcher, blocks it, files one Fable fix
   const r2 = JSON.parse(t.run('run', '--json').stdout);
   assert.deepEqual(W.acting(r2.actions).map((a) => a.kind), ['kill-session'], 'no grace for a blocked launcher');
   const hand2 = t.lines(join(t.dir, 'handoff.jsonl'));
-  assert.equal(hand2.length, 4); assert.ok(hand2[3].note.startsWith('watchdog-fix-'));
+  assert.equal(hand2.length, 3); assert.ok(hand2[2].note.startsWith('watchdog-fix-'));
   assert.equal(r2.escalations.length, 1);
   const esc = t.lines(join(t.dir, 'fyi.jsonl')).find((a) => a.key.startsWith('expected-state:repeat:'));
   assert.equal(esc.severity, 'critical');

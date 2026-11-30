@@ -18,20 +18,20 @@ const S = W.normSettings({});
 const healthy = { at: AT, watchdog: { timer: 'active', path: 'active', lastAt: ago(3) } };
 
 test('the watchdog: a failed unit is re-enabled, a late pass is started, down and back up are told once each', () => {
-  const down = G.guardOf({ at: AT, watchdog: { timer: 'active', path: 'failed', lastAt: ago(40) } }, S, {});
+  const down = G.guardOf({ at: AT, watchdog: { timer: 'active', path: 'failed', lastAt: ago(50) } }, S, {});
   assert.deepEqual(down.actions.map((a) => a.kind + (a.unit ? `:${a.unit}` : '')), ['enable-unit:path', 'start-pass']);
   assert.deepEqual(down.events.map((e) => e.kind), ['watchdog-down']);
   assert.equal(down.state.watchdogDown, AT);
   // still down on the next run: acts again, tells nobody again
-  const again = G.guardOf({ at: AT, watchdog: { timer: 'active', path: 'failed', lastAt: ago(42) } }, S, down.state);
+  const again = G.guardOf({ at: AT, watchdog: { timer: 'active', path: 'failed', lastAt: ago(52) } }, S, down.state);
   assert.equal(again.events.length, 0);
   assert.equal(again.actions.length, 2);
   const up = G.guardOf({ ...healthy, at: ago(-10) }, S, down.state);
   assert.deepEqual(up.events.map((e) => e.kind), ['watchdog-up']);
   assert.match(up.events[0].why, /back after 10 min/);
   assert.equal(up.state.watchdogDown, '');
-  // a pass within 2 × interval + 5 min is on time; switched off on purpose is never "down"
-  assert.equal(G.guardOf({ at: AT, watchdog: { timer: 'active', path: 'active', lastAt: ago(14) } }, S, {}).actions.length, 0);
+  // a pass within 2 × interval + 5 min (45 min at the 20-minute interval) is on time; switched off on purpose is never "down"
+  assert.equal(G.guardOf({ at: AT, watchdog: { timer: 'active', path: 'active', lastAt: ago(44) } }, S, {}).actions.length, 0);
   assert.equal(G.guardOf({ at: AT, watchdog: { timer: 'inactive', path: 'inactive', lastAt: '' } }, { ...S, enabled: false }, {}).actions.length, 0);
 });
 

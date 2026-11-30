@@ -21,7 +21,7 @@
  * (notify type expected-state.repeat). Test seams: AXF_WATCHDOG_HANDOFF_LOG=<file> records hand-offs instead of filing
  * them, AXF_EXPECTED_STATE_GATE_EVIDENCE=<json file> replaces the gate's parent chain.
  *
- * Triggers (deploy/expected-state/install.sh): axf-expected-state-watchdog.timer every 5 minutes (a `timer` pass skips
+ * Triggers (deploy/expected-state/install.sh): axf-expected-state-watchdog.timer every 20 minutes (a `timer` pass skips
  * itself until `intervalMin` has passed since the last timer pass, so the setting 5–20 needs no unit rewrite),
  * axf-expected-state-watchdog.path on every change to /opt/axf's git refs (pulls, merges, checkouts) and
  * deploy/claude-headless.sh after every session launch (`launch`). Path and launch passes closer than `minGapSec` to
@@ -113,7 +113,10 @@ export async function observe(env = process.env) {
   const o = { at, sessions: listSessions(), processes: listProcesses(at), builds: [], storeCount: null, storeError: '' };
   try {
     const api = await storeApi(env);
-    o.builds = (api.loadStore().builds ?? []).map((b) => ({ id: b.id, status: b.status, flow: b.flow || '', statusBy: b.statusBy || '' }));
+    // what the judgement needs of each build (build-id@1: a session may run only for a build that has an id and is not
+    // complete): its id and alias, where it is, its PR (the lander's fix sessions) and the session names its record carries
+    o.builds = (api.loadStore().builds ?? []).map((b) => ({ id: b.id, alias: b.alias || '', status: b.status, flow: b.flow || '', statusBy: b.statusBy || '', pr: String(b.pr ?? ''), deleted: b.deleted === true,
+      sessions: [...new Set([b.pipeline?.session, b.pipeline?.lastRun?.session, ...(Array.isArray(b.steps) ? b.steps.map((x) => x?.tmux) : [])].filter((x) => typeof x === 'string' && x))] }));
     o.storeCount = env.AXF_EXPECTED_STATE_BUILDS ? o.builds.length : await api.count();
   } catch (e) { o.storeError = String(e?.message ?? e).slice(0, 300); }
   return o;
@@ -238,7 +241,10 @@ export async function gate({ pid = process.ppid, session = '', build = '', env =
   const thing = RC.thingOf({ build, session });
   const { state } = S.load({ dir });
   const at = nowIso(env);
-  const allowedNow = (build && C.allowed(state, 'build', build, at).allowed) || (session && C.allowed(state, 'session', session, at).allowed);
+  // build-id@1: no allowed list. A block lifts when the thing it stopped now belongs to an open build
+  let builds = [];
+  try { builds = (await observe(env)).builds; } catch { /* the store away: the block stands */ }
+  const allowedNow = Boolean((build && W.isOpen(builds.find((b) => b.id === build || b.alias === build))) || (session && W.ownerOf(session, builds).open));
   const blocked = RC.blockOf(loadBlocks(dir), launcher.key, thing, { allowedNow });
   if (blocked) {
     writeJson(wfiles(dir).blocks, RC.refused(loadBlocks(dir), blocked.id, at));
@@ -293,10 +299,13 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
     if (rc.escalations.length) run.escalations = rc.escalations;
     // one FYI per thing: a session still running (dry run) or still unlisted on the next pass is not told again
     const before = new Set(Array.isArray(last.targets) ? last.targets : []);
-    const fresh = run.actions.filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump'].includes(a.kind) && !before.has(a.target));
+    const fresh = run.actions.filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump', 'store-unreadable'].includes(a.kind) && !before.has(a.target));
     if (found && settings.notify && fresh.length) run.fyi = sendFyi(W.alertOf({ ...run, actions: fresh }), env, { dir });
     else if (found && settings.notify) run.fyi = { sent: false, why: 'nothing new since the last pass' };
-    writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), targets: run.actions.filter((a) => a.kind !== 'skip' && a.kind !== 'grace').map((a) => a.target).slice(0, 500), counts: d.counts, store: d.store, seen: W.seenOf(state, observed, d.actions) });
+    writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), targets: run.actions.filter((a) => a.kind !== 'skip' && a.kind !== 'grace').map((a) => a.target).slice(0, 500), counts: d.counts, store: d.store,
+      // an unreadable builds store is never silent: since when (the console's health@1 item `expected-state-store` reads this)
+      storeUnreadableSince: d.store?.ok === null ? (last.storeUnreadableSince || at) : '', storeError: d.store?.ok === null ? String(d.store.error || '').slice(0, 300) : '',
+      seen: W.seenOf(state, observed, d.actions) });
     return run;
   } finally { try { rmdirSync(f.lock); } catch { /* gone */ } }
 }
@@ -359,7 +368,7 @@ const pick = (s) => Object.fromEntries(W.SETTING_KEYS.map((k) => [k, s[k]]));
 export async function restore(build, { why, by, env = process.env, dir = S.storeDir(env) } = {}) {
   const id = String(build ?? '').trim();
   if (!id) throw new C.ExpectedStateError('usage', 'restore <build> --why "…"');
-  if (String(why ?? '').trim().length < C.WHY_MIN) throw new C.ExpectedStateError('invalid', 'say why (--why "…"): a restore puts the build back on the expected-state list');
+  if (String(why ?? '').trim().length < C.WHY_MIN) throw new C.ExpectedStateError('invalid', 'say why (--why "…"): a restore puts a build the watchdog parked back to the status it left');
   const f = wfiles(dir);
   const parked = readJson(f.parked, {}) ?? {};
   const P2 = await import(pathToFileURL(join(S.ROOT, 'framework/core/pipeline-status.mjs')).href);
@@ -376,7 +385,7 @@ export async function restore(build, { why, by, env = process.env, dir = S.store
     return s;
   }, { by: W.BY, action: 'restore' });
   if (err) throw new C.ExpectedStateError('not_found', `${id}: ${err}`);
-  await S.run('launch', { build: id, why: `restore after a watchdog park: ${why}`, by: by || S.sender(), source: 'watchdog' }, { dir }); // on the list, or the next pass parks it again
+  // build-id@1: no list to put it back on. An open build may run because it is one (its id, not complete)
   delete parked[id]; writeJson(f.parked, parked);
   // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
   appendFileSync(f.log, `${JSON.stringify({ $axf: 'expected-state-watchdog-restore@1', at: new Date().toISOString(), build: id, to, by: by || S.sender(), why })}\n`);

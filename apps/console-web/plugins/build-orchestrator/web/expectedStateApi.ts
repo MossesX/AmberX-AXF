@@ -15,7 +15,7 @@ export type Change = { rev: number; at: string; by: string; why: string; op: str
 export type Verdict = 'allowed' | 'protected' | 'not-allowed' | 'grace' | 'kill-session' | 'kill-process' | 'park-build' | 'skip';
 export type Seen = { sessions: { name: string; createdAt: string; launcher: string; verdict: Verdict }[]; builds: { id: string; status: string; verdict: Verdict }[]; processes: { pid: number; session: string; container: boolean; verdict: Verdict }[] };
 export type Action = { kind: string; target: string; build?: string; session?: string; pid?: number; from?: string; why: string; ok?: boolean; error?: string; cause?: { key: string; kind?: string; name?: string; evidence?: string }; handoff?: string };
-export type Pass = { $axf?: string; at: string; trigger?: string; dryRun?: boolean; rev?: number; lines?: string[]; actions?: Action[]; counts?: { sessions: number; processes: number; active: number; builds: number }; store?: { ok: boolean | null; actual?: number; expected?: number; tolerance?: number; jump?: boolean; error?: string } | null; seen?: Seen; found?: number; storeCount?: number | null; fyi?: { sent: boolean } };
+export type Pass = { $axf?: string; at: string; trigger?: string; dryRun?: boolean; rev?: number; lines?: string[]; actions?: Action[]; counts?: { sessions: number; processes: number; active: number; builds: number; open?: number }; storeUnreadableSince?: string; storeError?: string; store?: { ok: boolean | null; actual?: number; expected?: number; tolerance?: number; jump?: boolean; error?: string } | null; seen?: Seen; found?: number; storeCount?: number | null; fyi?: { sent: boolean } };
 export type LogLine = Pass & { by?: string; why?: string; build?: string; to?: string; before?: Settings; after?: Settings };
 export type Settings = { enabled: boolean; dryRun: boolean; intervalMin: number; graceSec: number; minGapSec: number; notify: boolean; serverWatch: boolean; cleanup: boolean; diskPct: number; loadFactor: number; at?: string; by?: string; why?: string };
 export type GuardState = { at: string; watchdogDown?: string; consoleDown?: string; diskHigh?: string; loadHigh?: string; lastRun?: { at: string; actions: number; findings: string[]; events: string[] } };
@@ -51,7 +51,7 @@ export function statusLine(s: Status): string {
   const head = `VPS watchdog ${st.enabled ? 'on' : 'off'}${st.dryRun ? ', dry run' : ''}, every ${st.intervalMin} min.`;
   if (!last) return `${head} No check yet.`;
   const bad = last.lines?.length ?? 0;
-  return `${head} Last check ${new Date(last.at).toLocaleString()}: ${bad ? `${bad} thing${bad === 1 ? '' : 's'} not on the list` : 'everything running is allowed'}. ${Object.keys(s.parked).length} parked, ${s.blocks.length} launcher${s.blocks.length === 1 ? '' : 's'} blocked.`;
+  return `${head} Last check ${new Date(last.at).toLocaleString()}: ${bad ? `${bad} thing${bad === 1 ? '' : 's'} that belong${bad === 1 ? 's' : ''} to no open build` : 'everything running is allowed'}. ${Object.keys(s.parked).length} parked, ${s.blocks.length} launcher${s.blocks.length === 1 ? '' : 's'} blocked.`;
 }
 
 /** The stops in the log (kills and parks), newest first, with the pass they came from. */
