@@ -500,6 +500,10 @@ jobs:
           for t in $(ls framework/library-templates | grep -v '\.'); do node framework/cli/axf.mjs new-library ci-$t --template $t --ports web,python > /dev/null; node framework/cli/axf.mjs compile-library ci-$t; done
       - name: Python API + MCP smoke (health, libraries, init + install, build queue, MCP tools)
         working-directory: apps/console-web/server
+        env:
+          # the interpreter has aborted (SIGABRT, core dumped) at exit after every assert passed (Nov 30 2026): print
+          # every thread's stack when it does, so the cause shows in the log
+          PYTHONFAULTHANDLER: '1'
         run: |
           pip install -r requirements.txt httpx
           python - <<'PY'
