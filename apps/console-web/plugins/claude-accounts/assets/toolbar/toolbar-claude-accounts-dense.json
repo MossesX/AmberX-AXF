@@ -74,6 +74,13 @@
             "label": "Recent runs",
             "action": "handler:claude-accounts.runs",
             "priority": 140
+          },
+          {
+            "id": "switches",
+            "icon": "shuffle",
+            "label": "Switches",
+            "action": "handler:claude-accounts.switches",
+            "priority": 180
           }
         ]
       }
