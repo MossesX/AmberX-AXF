@@ -1,0 +1,70 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-autofixer-runs-outside-the-build-slots",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-30T00:25:44Z",
+ "build": {
+  "id": "autofixer-runs-outside-the-build-slots",
+  "title": "Autofixer runs outside the build slots",
+  "profile": "all",
+  "category": "Fixes",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "The auto fixer shouldn't even be using a slot. It runs right off the VPS ... How's it going to use the pipeline to fix it?",
+  "verbatim": true,
+  "at": "",
+  "source": "voice",
+  "by": "autofixer-runs-outside-the-build-slots--s1",
+  "addenda": []
+ },
+ "brief": "# Autofixer runs outside the build slots: step s1\n\nBuild autofixer-runs-outside-the-build-slots (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/autofixer-runs-outside-the-build-slots--s1 (already cut from main) · branch claude/autofixer-runs-outside-the-build-slots--s1.\n\n## Your step\nMake the Autofixer launch (run.sh/claude-headless path) take no build/agent slot and never be counted or reaped by build-limit/agent-slots; keep one-at-a-time via run.lock and its guards; self-test case 'every slot full, it still starts'; sweep; commit and push.\n\n## The build\nBrett, Nov 29 (voice): \"The auto fixer shouldn't even be using a slot. It runs right off the VPS ... How's it going to use the pipeline to fix it?\" Today deploy/pipeline-autofixer/run.sh launches through deploy/claude-headless.sh with a --slot (hl-* slot), so it counts against the same build slot cap (builds 6, agent-slots) the pipeline uses; when slots jam it can't start, exactly when it's needed. Change the Autofixer launch so it never claims or waits on a build/agent slot and is never counted by the build-limit / slot views (its own fixed allowance instead, still one session at a time via its run.lock, still subject to its own runaway/cost guards). Make sure claude-headless.sh / build-limit.mjs / agent-slots don't adopt or kill it as a stray build process. Update its self-test (launch with every slot full still starts), README/brief. Run the self-test and the Build engine sweep; report.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Make the Autofixer launch (run.sh/claude-headless path) take no build/agent slot and never be counted or reaped by build-limit/agent-slots; keep one-at-a-time via run.lock and its guards; self-test case 'every slot full, it still starts'; sweep; commit and push.",
+   "model": "Fable",
+   "estimate": "25 min",
+   "estimateMin": 25,
+   "startedAt": "",
+   "doneAt": "2026-11-29T22:45:09.710Z",
+   "actualMin": 0,
+   "done": true
+  }
+ ],
+ "branch": "lander/autofixer-runs-outside-the-build-slots",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1005,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1005"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-11-30T00:20:33.589Z",
+ "landedAt": "2026-11-30T00:20:33.589Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "",
+ "open": []
+}
