@@ -21,7 +21,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as DF from '../core/data-files.mjs';
@@ -82,12 +82,13 @@ function writeRecord(rec, env) { const f = fileOf(rec.id, env); try { mkdirSync(
 
 // one maker at a time on this machine: two plans created in the same instant never get the same id
 function withLock(env, fn) {
-  const dir = join(scratch(env) ? idsDir(env) : DF.roots(env).data, '.build-id.lock');
+  let dir = join(scratch(env) ? idsDir(env) : DF.roots(env).data, '.build-id.lock');
   try { mkdirSync(dirname(dir), { recursive: true }); } catch { /* read-only parent: the mkdir below says so */ }
   const until = Date.now() + 15000;
   for (;;) {
     try { mkdirSync(dir); break; } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
+      // a data folder this user cannot write (another owner, read-only): lock in the temp folder instead of failing the plan
+      if (e.code !== 'EEXIST') { if (!dir.startsWith(tmpdir())) { dir = join(tmpdir(), 'axf-build-id.lock'); continue; } throw e; }
       try { if (Date.now() - statSync(dir).mtimeMs > 30000) { rmSync(dir, { recursive: true, force: true }); continue; } } catch { continue; }
       if (Date.now() > until) throw new Error('the build ID maker is busy: try again');
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
