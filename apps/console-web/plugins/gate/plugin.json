@@ -245,7 +245,8 @@
             "flakyReruns": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 1,
+              "description": "re-dispatches per head of a red CI that is an infra error with no test output (0 or 1); a red CI with test output is never re-run and goes straight to a fix session"
             },
             "backoffBaseMin": {
               "type": "number",

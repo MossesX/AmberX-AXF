@@ -25,7 +25,7 @@ const onOff = (v: unknown) => v === true || v === 'on' || v === 'true' || v === 
 const AL_KEYS: { key: keyof AutoLanderSettings; label: string; parse: (v: unknown) => unknown }[] = [
   { key: 'enabled', label: 'Lander: land by itself', parse: onOff },
   { key: 'sizeCapLines', label: 'Lander: lines one PR may carry (size cap)', parse: (v) => Number(v) },
-  { key: 'flakyReruns', label: 'Lander: re-runs of a red CI before it counts', parse: (v) => Number(v) },
+  { key: 'flakyReruns', label: 'Lander: re-dispatch a red CI on an infra error (no test output), 0 or 1', parse: (v) => Number(v) },
   { key: 'backoffBaseMin', label: 'Lander: first wait (minutes)', parse: (v) => Number(v) },
   { key: 'backoffFactor', label: 'Lander: wait grows by', parse: (v) => Number(v) },
   { key: 'backoffMaxMin', label: 'Lander: longest wait (minutes)', parse: (v) => Number(v) },

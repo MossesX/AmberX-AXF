@@ -13,7 +13,7 @@ import { loadAutoLanderSettings, saveAutoLanderSettings } from './settingsStore'
 type Num = 'sizeCapLines' | 'flakyReruns' | 'backoffBaseMin' | 'backoffFactor' | 'backoffMaxMin' | 'ciTimeoutMin' | 'fixTimeoutMin' | 'notifyAfterAttempts';
 const NUMS: { key: Num; label: string; hint: string }[] = [
   { key: 'sizeCapLines', label: 'Lines one PR may carry', hint: 'A build whose steps change more than this lands as 2, 3 or more PRs, one at a time, in order.' },
-  { key: 'flakyReruns', label: 'Re-runs of a red CI', hint: 'The failed jobs are re-run this many times on the same head before a red CI counts (flaky checks).' },
+  { key: 'flakyReruns', label: 'Infra re-dispatch of a red CI', hint: 'A red CI that is an infra error with no test output (cancelled or lost runner, network error) is re-dispatched this many times per head (0 or 1). A red CI with test output is never re-run: it goes straight to a fix session.' },
   { key: 'backoffBaseMin', label: 'First wait (minutes)', hint: 'How long it waits before the next attempt after a failure.' },
   { key: 'backoffFactor', label: 'Wait grows by', hint: 'Each further wait is the last one times this.' },
   { key: 'backoffMaxMin', label: 'Longest wait (minutes)', hint: 'The wait never grows past this; attempts never stop.' },
