@@ -357,8 +357,16 @@ register({
     // the VPS hard build limit is full ("Builds at once reached (6/6 running on the VPS)": every slot runs a session, a
     // fix-ladder relaunch or a lander fix among them): the queue waits for one to end, which is its turn too
     const vpsFull = (w) => { const m = /^Builds at once reached \((\d+)\/(\d+) running on the VPS\)/.exec(String(w.why || '')); return !!m && Number(m[1]) >= Number(m[2]); };
-    const full = waits.find(vpsFull);
-    const held = new Set(waits.filter((w) => vpsFull(w) || (oneActive && (/^one active build at a time/.test(String(w.why || '')) || (!(st.plan.launches || []).length && /^Builds at once reached/.test(String(w.why || '')))))).map((w) => w.id));
+    // every account that may run the build is at its parallel cap ("hulu 5/5: every Fable account is at its parallel
+    // cap"): the build waits for one of that account's sessions to end, its turn as well. A count under its cap
+    // (a leaked or stale running count) is not a turn and stays stuck.
+    const capFull = (w) => {
+      const m = /^(.+): every (?:Fable )?account is at its parallel cap/.exec(String(w.why || '')); if (!m) return false;
+      const counts = [...m[1].matchAll(/(\d+)\/(\d+)/g)];
+      return counts.length > 0 && counts.every((c) => Number(c[1]) >= Number(c[2]));
+    };
+    const full = waits.find(vpsFull) || waits.find(capFull);
+    const held = new Set(waits.filter((w) => vpsFull(w) || capFull(w) || (oneActive && (/^one active build at a time/.test(String(w.why || '')) || (!(st.plan.launches || []).length && /^Builds at once reached/.test(String(w.why || '')))))).map((w) => w.id));
     const turn = waiting.filter((b) => held.has(b.id));
     waiting = waiting.filter((b) => !held.has(b.id));
     if (!waiting.length && turn.length) return pass(`${turn.length} queued build(s) wait their turn: ${clip(String((oneActive || full).why), 160)}`, { queued: (q.json.items || []).map((b) => b.id), free, turn: turn.map((b) => b.id) });
