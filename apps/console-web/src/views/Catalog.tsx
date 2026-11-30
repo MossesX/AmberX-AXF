@@ -31,7 +31,7 @@ export function Catalog() {
           <Container key={g.id} title={g.label} icon="layers" actions={<Chip>{rows.filter((i) => s.isChecked(i.id)).length}/{rows.length}</Chip>}>
             <ul className="cx-list">{rows.map((i) => { const st = s.status(i.id); return (
               <li key={i.id} className="cx-item">
-                <label className="cx-check"><input type="checkbox" checked={s.isChecked(i.id)} onChange={(e) => { s.setChecked(i.id, e.target.checked); if (e.target.checked && i.suggests.length) rt.openDialog('suggest', { item: i.id }); }} /></label>
+                <label className="cx-check"><input type="checkbox" aria-label={`Plan ${i.title}`} checked={s.isChecked(i.id)} onChange={(e) => { s.setChecked(i.id, e.target.checked); if (e.target.checked && i.suggests.length) rt.openDialog('suggest', { item: i.id }); }} /></label>
                 <div className="fx-grow"><div>{i.title} {i.recommended && <span className="fx-badge">recommended</span>}</div><div className="fx-muted fx-small fx-mono">{i.id} · {i.tag}{i.note ? ` · ${i.note}` : ''}</div></div>
                 <Chip tone={statusTone(st)}>{st}</Chip>
                 {i.suggests.length > 0 && <Button icon="sparkles" onClick={() => rt.openDialog('suggest', { item: i.id })}>{i.suggests.filter((x) => s.isChecked(x.id)).length}/{i.suggests.length}</Button>}
@@ -52,7 +52,7 @@ export function SuggestionsDialog({ itemId, close }: { itemId: string; close: ()
   return (
     <div className="fx-stack">
       <p style={{ margin: 0 }}><strong>{item.title}</strong><br /><span className="fx-muted fx-small">These features usually ship in the same library. Check the ones to build together.</span></p>
-      <ul className="cx-list">{item.suggests.map((x) => <li key={x.id} className="cx-item"><label className="cx-check"><input type="checkbox" checked={s.isChecked(x.id)} onChange={(e) => s.setChecked(x.id, e.target.checked)} /></label><div className="fx-grow">{x.title}<div className="fx-muted fx-small fx-mono">{x.id}</div></div><Chip tone={statusTone(s.status(x.id))}>{s.status(x.id)}</Chip></li>)}</ul>
+      <ul className="cx-list">{item.suggests.map((x) => <li key={x.id} className="cx-item"><label className="cx-check"><input type="checkbox" aria-label={`Plan ${x.title}`} checked={s.isChecked(x.id)} onChange={(e) => s.setChecked(x.id, e.target.checked)} /></label><div className="fx-grow">{x.title}<div className="fx-muted fx-small fx-mono">{x.id}</div></div><Chip tone={statusTone(s.status(x.id))}>{s.status(x.id)}</Chip></li>)}</ul>
       <div className="fx-row fx-row--end"><Button onClick={() => { item.suggests.forEach((x) => s.setChecked(x.id, true)); }}>Check all</Button><Button tone="primary" icon="check" onClick={() => { close(); rt.toast(`${item.suggests.filter((x) => s.isChecked(x.id)).length} related features planned.`, 'success'); }}>Done</Button></div>
     </div>
   );

@@ -241,7 +241,7 @@ export function HomeCardView({ entry, index, onDropAt }: { entry: HomeCard; inde
       <DataCard
         title={card.title || 'Card'} icon={card.icon} model={model} loading={loading} error={error} size={entry.size}
         ctx={HOME_CARD_CTX} ctxPayload={entry.id}
-        actions={<>{card.source.kind === 'command' && <IconButton icon="refresh" label="Read again" onClick={reload} />}{more}</>}
+        actions={<>{card.source.kind === 'command' && <IconButton icon="refresh" label={`${card.title || 'Card'}: read again`} onClick={reload} />}{more}</>}
       />
     </div>
   );

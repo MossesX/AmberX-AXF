@@ -36,11 +36,11 @@ export function QuickActions({ row, onChanged, compact }: { row: PluginRow; onCh
   const toggle = async () => { setBusy(true); if (await setEnabled(rt, row, !row.enabled)) onChanged(); setBusy(false); };
   return (
     <div className="axp-plugin-manager-actions fx-row fx-row--wrap">
-      <Button tone={row.enabled ? 'neutral' : 'primary'} icon={row.enabled ? 'pause' : 'play'} disabled={busy || row.removed} onClick={() => void toggle()}>
+      <Button tone={row.enabled ? 'neutral' : 'primary'} icon={row.enabled ? 'pause' : 'play'} aria-label={`${row.enabled ? 'Disable' : 'Enable'} ${row.name}`} disabled={busy || row.removed} onClick={() => void toggle()}>
         {compact ? null : row.enabled ? 'Disable' : 'Enable'}
       </Button>
-      {hasUi(row) && <Button tone="ghost" icon="external" disabled={!row.enabled} onClick={() => openUi(rt, row)}>{compact ? null : 'Open'}</Button>}
-      {hasSettings(row) && <Button tone="ghost" icon="settings" disabled={!row.enabled} onClick={() => openSettings(rt, row)}>{compact ? null : 'Settings'}</Button>}
+      {hasUi(row) && <Button tone="ghost" icon="external" aria-label={`Open ${row.name}`} disabled={!row.enabled} onClick={() => openUi(rt, row)}>{compact ? null : 'Open'}</Button>}
+      {hasSettings(row) && <Button tone="ghost" icon="settings" aria-label={`${row.name} settings`} disabled={!row.enabled} onClick={() => openSettings(rt, row)}>{compact ? null : 'Settings'}</Button>}
     </div>
   );
 }

@@ -24,7 +24,7 @@ export function Tracker() {
         {tabs.map((t) => <button key={t.id} className={`fx-chip ${t.id === tab ? 'is-selected' : ''}`} onClick={() => setTab(t.id)}>{t.label} <span className="fx-badge">{s.coverage(t.id).built}/{Object.values(s.coverage(t.id)).reduce((a, b) => a + b, 0)}</span></button>)}
         <span className="fx-grow" />
         <input className="fx-input" placeholder="filter…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 220 }} />
-        <select className="fx-input" value={only} onChange={(e) => setOnly(e.target.value as Status | 'all')} style={{ maxWidth: 160 }}><option value="all">all statuses</option>{STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+        <select className="fx-input" aria-label="Filter by status" value={only} onChange={(e) => setOnly(e.target.value as Status | 'all')} style={{ maxWidth: 160 }}><option value="all">all statuses</option>{STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}</select>
       </div>
       {cur?.groups.map((g) => {
         const rows = g.items.filter((i) => (!needle || i.title.toLowerCase().includes(needle) || i.id.includes(needle)) && (only === 'all' || s.status(i.id) === only));

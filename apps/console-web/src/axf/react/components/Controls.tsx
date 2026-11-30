@@ -190,7 +190,7 @@ export function Container({ title, icon, actions, children, className, ctx, ctxP
                 className="fx-iconbtn fx-card__toggle"
                 aria-expanded={open}
                 aria-controls={bodyId}
-                aria-label={open ? 'Collapse' : 'Expand'}
+                aria-label={`${open ? 'Collapse' : 'Expand'}${typeof title === 'string' ? ` ${title}` : ''}`}
                 onClick={() => setOpen((o) => !o)}
               >
                 <Icon name="chevron-down" size={15} className={open ? '' : 'fx-rot--90'} />
