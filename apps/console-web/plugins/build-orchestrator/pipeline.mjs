@@ -617,7 +617,7 @@ export function gateIntake({ alert = () => {}, by = GATE.GATE_BY } = {}) {
     const line = rejectionLine(x);
     logLine({ event: 'rejected', build: x.id, reason: x.reason, detail: x.detail });
     alert('rejected', { id: x.id, title: x.title, at: x.at, reason: x.reason, detail: x.detail, line });
-    crewSay('orchestrator', 'error', `Rejected ${x.id}: ${line.replace(/^Rejected: /, '')} It will not run until Brett un-rejects it.`, { ref: x.id });
+    crewSay('orchestrator', 'waiting', `Rejected ${x.id}: ${line.replace(/^Rejected: /, '')} It will not run until Brett un-rejects it.`, { ref: x.id });
   }
   return r;
 }
