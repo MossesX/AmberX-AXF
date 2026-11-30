@@ -93,6 +93,14 @@
 # re-execs itself into axf-builds.slice (CPUQuota, MemoryMax: systemd-run --scope) and puts a docker shim first on PATH
 # (deploy/build-limit/docker: --cpus / --memory / --cgroup-parent on node:* and Playwright test containers).
 # AXF_BUILD_LIMIT=off skips the gates (tests only); AXF_BUILD_SLICE=off skips the slice.
+# Outside the slots (off-slots@1, Brett, Nov 29 2026: "The auto fixer shouldn't even be using a slot. It runs right off
+# the VPS"): `--no-slot` is the Pipeline Autofixer's launch (deploy/pipeline-autofixer/run.sh, AXF_SURFACE=autofixer;
+# refused for anything else). It takes no agent slot and never waits in the queue, asks neither hard-limit gate, stays
+# out of axf-builds.slice, does not wait in a Claude account's queue and starts unbooked when the agent swarm cannot book
+# it, so it starts with every slot full: the moment it is needed. Its tmux session carries @axf_slots=off (set in the
+# same tmux command that creates it), which is how agent-slots.mjs (never adopted, closed or shown) and build-limit.mjs
+# (never counted, never moved into the slice: OFF_SLOTS_ALLOWANCE = one such session, a second one counts as a build)
+# tell it from a stray build. One at a time is run.sh's own lock and session check.
 # Re-pull main (main-hold@1, build ci-skip-gate, Brett, Nov 28 2026: "once main is patched, every open build and branch
 # re-pulls (merges) main before it continues building or lands"): before a session is started or resumed on an existing
 # build branch, framework/cli/main-repull.mjs `apply <build> --worktree <folder>` merges origin/main into it when the
@@ -109,7 +117,7 @@ export HOME
 export PATH="$HOME/.local/bin:$PATH"   # vps.run / cron shells don't load the profile; Claude Code installs here
 
 inner_skip_still="${AXF_STILL_CHECK_OFF:-}"
-step="" name="" brief="" log=".axf-headless.log" inner="" envfile="" mcp="" slot="" queued="" priority="${AXF_PRIORITY:-}" agent="${AXF_AGENT_NAME:-${AXF_AGENT:-}}" agent_line="" account="${AXF_CLAUDE_ACCOUNT:-}" login_line=""
+step="" name="" brief="" log=".axf-headless.log" inner="" envfile="" mcp="" slot="" no_slot="" queued="" priority="${AXF_PRIORITY:-}" agent="${AXF_AGENT_NAME:-${AXF_AGENT:-}}" agent_line="" account="${AXF_CLAUDE_ACCOUNT:-}" login_line=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --name) name="$2"; shift 2 ;;
@@ -118,6 +126,7 @@ while [[ $# -gt 0 ]]; do
     --inner) inner=1; shift ;;
     --envfile) envfile="$2"; shift 2 ;;
     --slot) slot="$2"; shift 2 ;;
+    --no-slot) no_slot=1; shift ;;
     --queued) queued="$2"; shift 2 ;;
     --priority) priority="$2"; shift 2 ;;
     --agent) agent="$2"; shift 2 ;;
@@ -131,6 +140,7 @@ done
 [[ "$log" =~ ^[A-Za-z0-9._-]{1,200}$ ]] || { echo "claude-headless: --log is a plain file name" >&2; exit 2; }
 [[ -z "$account" || "$account" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || { echo "claude-headless: --account is a saved account name (or active / live)" >&2; exit 2; }
 [[ -z "$step" || "$step" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo "claude-headless: --step is a step id (s3)" >&2; exit 2; }
+[[ -z "$no_slot" || ( "${AXF_SURFACE:-}" == autofixer && -z "$step" && -z "$queued" && -z "$slot" ) ]] || { echo "claude-headless: --no-slot is the Pipeline Autofixer's launch only (deploy/pipeline-autofixer/run.sh)" >&2; exit 2; }
 [[ -n "$step" ]] && export AXF_STEP_ID="$step"
 # the build lock asks about this step only (AXF_BUILD_STEP): sibling step sessions of the build run beside it on purpose
 [[ -n "$step" ]] && export AXF_BUILD_STEP="${AXF_BUILD_STEP:-$step}"
@@ -157,7 +167,7 @@ export HDIR
 WATCH_LIVE="$HERE/../framework/cli/watch-live.mjs"
 WATCH_NOTE='Watch live: Brett can watch the screen you are changing hot-render in the console. Whenever you start work on a screen or element, run `node framework/cli/axf.mjs focus <app> [route] [css-selector] --note "<what you are changing>"` (apps: console-web, axhub-web, walkthrough-studio, demo, framework, console, axhub-android, voicevault).'
 SLOTS="$HERE/../framework/cli/agent-slots.mjs"
-slots_on() { [[ "${AXF_SLOTS:-on}" != off ]] && command -v node >/dev/null && [[ -f "$SLOTS" ]]; }
+slots_on() { [[ -z "$no_slot" && "${AXF_SLOTS:-on}" != off ]] && command -v node >/dev/null && [[ -f "$SLOTS" ]]; }
 HEAVY_NOTE="Agent cap: heavy steps (pnpm/npm/vite builds, docker node:22 test runs, Playwright) share a VPS-wide lock. Run each one as \`node $SLOTS heavy -- <command>\` so only a few run at once."
 start_watch_live() {   # $1 = session name; prints the watcher pid (empty when off or unavailable)
   [[ "${AXF_WATCH_LIVE:-on}" == off ]] && return 0
@@ -217,6 +227,8 @@ wait_for_worker() {   # sets worker= and worker_kind= ('' = none free); waits in
     case "$state" in
       run) worker="$acc" worker_kind="$extra"; return 0 ;;
       queue)
+        # outside the slots: never wait in an account's queue (the caller runs on the build account or the console's)
+        if [[ -n "$no_slot" ]]; then release_worker; return 0; fi
         if [[ "$said" != "$acc $extra" ]]; then printf '\033[2m# every Claude account is full: waiting for %s (position %s in its queue)\033[0m\n' "$acc" "$extra"; said="$acc $extra"; fi
         sleep "${AXF_WORKER_POLL:-20}" ;;
       *) return 0 ;;
@@ -387,15 +399,15 @@ record_run_end() {   # $1 = exit code, $2 = signal name ('' = from the code)
 }
 
 LIMIT_JS="$HERE/../framework/cli/build-limit.mjs"
-limit_on() { [[ "${AXF_BUILD_LIMIT:-on}" != off ]] && command -v node >/dev/null && [[ -f "$LIMIT_JS" ]]; }
+limit_on() { [[ -z "$no_slot" && "${AXF_BUILD_LIMIT:-on}" != off ]] && command -v node >/dev/null && [[ -f "$LIMIT_JS" ]]; }
 
 if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # every build process (claude, tsc, test runs) lives in axf-builds.slice: CPU and memory caps for all builds together
-  if [[ "${AXF_BUILD_SLICE:-on}" != off ]] && ! grep -q '/axf-builds.slice/' /proc/self/cgroup 2>/dev/null && [[ -f /etc/systemd/system/axf-builds.slice ]] \
+  if [[ -z "$no_slot" && "${AXF_BUILD_SLICE:-on}" != off ]] && ! grep -q '/axf-builds.slice/' /proc/self/cgroup 2>/dev/null && [[ -f /etc/systemd/system/axf-builds.slice ]] \
      && command -v systemd-run >/dev/null && systemd-run --scope --quiet --collect --slice=axf-builds.slice -- true >/dev/null 2>&1; then
     exec systemd-run --scope --quiet --collect --slice=axf-builds.slice --unit="axf-run-${name//[^A-Za-z0-9_.-]/-}-$$" -- bash "$HERE/claude-headless.sh" "${ORIG_ARGS[@]}"
   fi
-  [[ -x "$HERE/build-limit/docker" && "${AXF_BUILD_SLICE:-on}" != off ]] && export PATH="$HERE/build-limit:$PATH"   # docker test runs get --cpus / --memory
+  [[ -z "$no_slot" && -x "$HERE/build-limit/docker" && "${AXF_BUILD_SLICE:-on}" != off ]] && export PATH="$HERE/build-limit:$PATH"   # docker test runs get --cpus / --memory
   if [[ -n "$envfile" && -f "$envfile" && -O "$envfile" ]]; then
     # shellcheck disable=SC1090
     source "$envfile"
@@ -645,6 +657,7 @@ if [[ -z "$queued" && -z "${AXF_AGENT_BOOKED:-}" && "${AXF_AGENT_BOOK:-on}" != o
   line="$(grep -E '^agent_id=[a-z0-9-]+ agent_name="[A-Za-z0-9 '"'"'._-]*" agent_run=[A-Za-z0-9._-]+$' <<<"$booked" | tail -1)"  # axf-plugin:agent-swarm
   if [[ -n "$line" ]]; then eval "$line"  # axf-plugin:agent-swarm
   elif grep -q 'no console plugin provides agent-jobs@1' <<<"$booked"; then echo "claude-headless: agent swarm not installed; starting unbooked" >&2  # axf-plugin:agent-swarm
+  elif [[ -n "$no_slot" ]]; then echo "claude-headless: no agent booked (${booked##*$'\n'}); starting unbooked (outside the slots)" >&2  # axf-plugin:agent-swarm
   else echo "claude-headless: not started, no agent booked: ${booked##*$'\n'}" >&2; exit 3; fi  # axf-plugin:agent-swarm
   if [[ -n "$agent_id" ]]; then  # axf-plugin:agent-swarm
     export AXF_AGENT="$agent_id" AXF_AGENT_NAME="$agent_name" AXF_AGENT_BOOKED="$agent_run"  # axf-plugin:agent-swarm
@@ -727,7 +740,8 @@ secret="$(umask 077; mktemp "${TMPDIR:-/tmp}/axf-headless-env-XXXXXX")"
   [[ -n "$tok" ]] && printf 'export AXHUB_TOKEN=%q\n' "$tok"
 } > "$secret"
 tmux new-session -d -s "$session" -x 200 -y 50 -c "$(pwd)" "${envs[@]}" \
-  bash "$HERE/claude-headless.sh" --inner --name "$slug" --agent "$agent" ${account:+--account "$account"} ${step:+--step "$step"} --envfile "$secret" --brief "$brief" --log "$log" ${slot:+--slot "$slot"} ${priority:+--priority "$priority"} -- "$@"
+  bash "$HERE/claude-headless.sh" --inner --name "$slug" --agent "$agent" ${account:+--account "$account"} ${step:+--step "$step"} --envfile "$secret" --brief "$brief" --log "$log" ${slot:+--slot "$slot"} ${no_slot:+--no-slot} ${priority:+--priority "$priority"} -- "$@" \
+  ${no_slot:+";" set-option -t "$session" @axf_slots off}   # the same tmux command: no sweep or enforcer pass ever sees it unmarked
 tmux set-option -t "$session" history-limit 50000 >/dev/null 2>&1 || true
 # Headless tabs: what the console's Terminal shows on the tab (one `tmux ls` reads them all)
 for kv in "@axf_kind=headless" "@axf_agent=$agent" "@axf_model=$model" "@axf_cwd=$(pwd)" "@axf_meter=$HDIR/$session.meter.json" "@axf_chain=$HDIR/$session.chain.json"; do

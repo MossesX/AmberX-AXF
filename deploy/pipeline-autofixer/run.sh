@@ -7,16 +7,21 @@
 #   bash deploy/pipeline-autofixer/run.sh [--resume] [--reason "<why>"] [--follow-only] [--json]
 #
 # What one launch does, in order:
-#   1. Refuses a second instance (exit 3): another run.sh holds the launch lock, a tmux session of this launcher is
-#      alive (axf-pipeline-autofixer-run, or that name with the launcher's --<agent> / -HHMMSS suffix), or the launch
-#      still waits for an agent slot. A run that already passed is not started again either (exit 3).
+#   1. Refuses a second instance (exit 3): another run.sh holds the launch lock, or a tmux session of this launcher is
+#      alive (axf-pipeline-autofixer-run, or that name with the launcher's --<agent> / -HHMMSS suffix). A run that
+#      already passed is not started again either (exit 3).
 #   2. `autofixer.mjs run start`: the current run, or a new one once the last one ended. A run the watchdog put in
 #      `restarting` keeps its id and its history.
 #   3. Writes the launch brief: the task memory (`autofixer.mjs task get`) first whenever it holds anything, so a
 #      restarted session carries on instead of starting over, then the standing brief
 #      (the plugin's brief.md), then the watchdog's nudge line.
-#   4. Starts the session through deploy/claude-headless.sh (tmux, stream-json output, its own agent slot from
-#      framework/cli/agent-slots.mjs: no slot = it waits in the launcher's queue and starts by itself).
+#   4. Starts the session through deploy/claude-headless.sh --no-slot (tmux, stream-json output), outside the build
+#      slots (Brett, Nov 29 2026: "The auto fixer shouldn't even be using a slot. It runs right off the VPS"): it takes
+#      no agent slot, never waits in the queue, is not asked at the VPS hard build limit and stays out of the builds'
+#      CPU/memory slice, so it starts with every slot full: the jam it exists to fix. Its allowance is its own and
+#      fixed: one session (this script's lock and the session check above), kept honest by the watchdog's restart cap
+#      and the run's cost meter. The slot views and the build limit never count, adopt or close it (its tmux session
+#      carries @axf_slots=off).
 #   5. Starts `transcript.mjs follow` beside it on the session's raw stream-json log, so the live terminal pane and the
 #      run's cost follow the session. A follower already following this run is left alone.
 #   6. Records the launch in <home>/launch.json for the watchdog.
@@ -39,7 +44,7 @@
 #   AXF_AUTOFIX_PLUGIN      the plugin folder (default <repo>/apps/console-web/plugins/pipeline-autofixer)
 #   AXF_AUTOFIX_ACCOUNT     a saved Claude account (or active) for the launcher's --account; default: its worker routing
 #   AXF_AUTOFIX_CLAUDE_ARGS extra claude arguments, space separated
-# Exit codes: 0 started (or queued for a slot), 1 failed, 2 usage, 3 refused (already running, or the run passed).
+# Exit codes: 0 started, 1 failed, 2 usage, 3 refused (already running, or the run passed).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ORIG_ARGS=("$@")
@@ -99,11 +104,6 @@ flock -n 9 || die 3 "another launch is in progress (lock $RT/run.lock)"
 af() { (cd "$REPO" && node "$CLI" "$@"); }
 jget() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{let v=JSON.parse(s);for(const k of process.argv[1].split("."))v=v?.[k];process.stdout.write(v==null?"":String(v))}catch{}})' "$1"; }
 live_session() { tmux ls -F '#{session_name}' 2>/dev/null | grep -E "$SESSION_RE" | head -1; }
-queued_slot() {   # the launch waits in the agent-slot queue: prints its slot id
-  local slots="$REPO/framework/cli/agent-slots.mjs"
-  [[ "${AXF_SLOTS:-on}" != off && -f "$slots" ]] || return 0
-  node "$slots" status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const q=JSON.parse(s).queue||[];const e=q.find(x=>x&&x.name===process.argv[1]);if(e)process.stdout.write(e.id)}catch{}})' "$NAME"
-}
 pid_alive() { [[ -n "${1:-}" && "$1" =~ ^[0-9]+$ ]] && kill -0 "$1" 2>/dev/null; }
 
 # ---------------------------------------------------------------- the transcript follower
@@ -133,8 +133,6 @@ fi
 # ---------------------------------------------------------------- one instance
 ses="$(live_session)"
 [[ -n "$ses" ]] && die 3 "already running: tmux session $ses (stop it first, or let the watchdog restart it)"
-slot="$(queued_slot)"
-[[ -n "$slot" ]] && die 3 "already queued for an agent slot ($slot): it starts by itself"
 [[ "$run_state" == passed ]] && die 3 "run $run_id passed: the pipeline works, nothing to start (a new run: autofixer.mjs run start --id <new id>, then run.sh)"
 
 # ---------------------------------------------------------------- the run
@@ -169,25 +167,24 @@ claude_args=(--model "$model_id" --permission-mode acceptEdits --allowedTools Ba
 # shellcheck disable=SC2206  # extra args are space separated on purpose
 [[ -n "${AXF_AUTOFIX_CLAUDE_ARGS:-}" ]] && claude_args+=(${AXF_AUTOFIX_CLAUDE_ARGS})
 
+# outside the build slots (--no-slot): no agent slot, no queue, no hard-limit gate, so a jammed pipeline cannot keep it out.
 # a clean launch: not a build step (AXF_SURFACE is set, not only unset: tmux starts the inner run in its server's
 # environment, which may carry another launch's AXF_SURFACE=pipeline; the launcher passes non-empty values with -e), not a dispatcher launch, not a hand build; the model is decided here (Opus/Fable)
 launch_out="$(cd "$REPO" && env -u AXF_BUILD_ID -u AXF_BUILD_STEP -u AXF_STEP_ID -u AXF_DISPATCH_TOKEN -u AXF_AGENT_BOOKED -u TMUX \
   AXF_SURFACE=autofixer AXF_MODEL="$MODEL" AXF_MODEL_TRIAGED=1 AXF_HAND_BUILDS=off AXF_WATCH_LIVE=off \
   AXF_AUTOFIX_RUN="$run_id" AXF_AUTOFIX_MODEL="$MODEL" \
-  bash "$LAUNCHER" --name "$NAME" ${AXF_AUTOFIX_ACCOUNT:+--account "$AXF_AUTOFIX_ACCOUNT"} --brief "$brief" --log "$LOG" -- "${claude_args[@]}" 2>&1 9>&-)"; st=$?   # 9>&-: what it leaves running must not hold the launch lock
+  bash "$LAUNCHER" --no-slot --name "$NAME" ${AXF_AUTOFIX_ACCOUNT:+--account "$AXF_AUTOFIX_ACCOUNT"} --brief "$brief" --log "$LOG" -- "${claude_args[@]}" 2>&1 9>&-)"; st=$?   # 9>&-: what it leaves running must not hold the launch lock
 printf '%s %s\n' "$(date -u +%FT%TZ)" "$(tr '\n' ' ' <<<"$launch_out" | cut -c1-600)" >> "$RT/launch.log"
 session="$(sed -nE 's/.*started (axf-[^ ]+) in.*/\1/p' <<<"$launch_out" | tail -1)"
-queued="$(sed -nE 's/.*queued at position [0-9]+ \((hl-[a-z0-9-]+).*/\1/p' <<<"$launch_out" | tail -1)"
-if (( st != 0 )) || [[ -z "$session" && -z "$queued" ]]; then
+if (( st != 0 )) || [[ -z "$session" ]]; then
   die 1 "the launcher did not start it (exit $st): $(grep -v '^$' <<<"$launch_out" | tail -1)"
 fi
 
 start_follower "$run_id"
 
-AT="$(date -u +%FT%TZ)" RUN="$run_id" SES="$session" Q="$queued" RES="$resume" WHY="$reason" MODEL_ID="$model_id" RAWF="$RAW" \
-  node -e 'const e=process.env;const doc={$axf:"autofix-launch@1",at:e.AT,run:e.RUN,session:e.SES,queued:e.Q,resume:!!e.RES,reason:e.WHY,model:e.MODEL_ID,raw:e.RAWF};
+AT="$(date -u +%FT%TZ)" RUN="$run_id" SES="$session" RES="$resume" WHY="$reason" MODEL_ID="$model_id" RAWF="$RAW" \
+  node -e 'const e=process.env;const doc={$axf:"autofix-launch@1",at:e.AT,run:e.RUN,session:e.SES,slot:"none",resume:!!e.RES,reason:e.WHY,model:e.MODEL_ID,raw:e.RAWF};
   require("fs").writeFileSync(process.argv[1]+".tmp",JSON.stringify(doc,null,1)+"\n");require("fs").renameSync(process.argv[1]+".tmp",process.argv[1]);
   if(process.argv[2])console.log(JSON.stringify({ok:true,...doc}))' "$RT/launch.json" "$json"   # axf-data: not data (host-local launch record for the watchdog)
-if [[ -n "$session" ]]; then say "started $session for run $run_id ($MODEL) in $REPO"
-else say "queued for an agent slot ($queued) for run $run_id: starts by itself when a slot frees"; fi
+say "started $session for run $run_id ($MODEL) in $REPO (outside the build slots)"
 exit 0

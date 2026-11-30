@@ -23,6 +23,10 @@
  * --memory with `docker update`. Build sessions get a `docker` shim (deploy/build-limit/docker) that adds --cpus,
  * --memory and --cgroup-parent=axf-builds.slice to `docker run` of those images.
  *
+ * Outside the slots (off-slots@1, Nov 29 2026): the Pipeline Autofixer's session (deploy/claude-headless.sh --no-slot, tmux
+ * @axf_slots=off) is no build: it passes neither gate, is never counted (status lists it under "not counted") and
+ * `enforce` never moves it into the slice. OFF_SLOTS_ALLOWANCE (1) such session; one more counts like any build.
+ *
  * One config file: <agent-slots dir>/build-limit.json (shared by the host and the console container). Set by Brett only:
  * his signed-in console (Settings → Plugins → Agent cap) or this CLI at a terminal (`set` refuses without a TTY, so a
  * headless session can't raise it). Every change is journalled in build-limit.log.jsonl.
@@ -60,17 +64,35 @@ export function slotsDir() {
   return join(homedir(), '.axf', 'agent-slots');
 }
 
-/** axf-* tmux sessions here: name → { pid, created }; null without tmux (same as agent-slots.mjs tmuxSessions()). */
+/**
+ * axf-* tmux sessions here: name → { pid, created, offSlots? }; null without tmux. Unlike agent-slots.mjs
+ * tmuxSessions(), a session outside the slots (@axf_slots=off) is listed, flagged `offSlots`: the count needs its pane
+ * to tell its claude from a stray build.
+ */
 export function tmuxSessions() {
   if (process.env.AXF_SLOTS_TMUX === 'off') return null;
-  const r = spawnSync('tmux', ['list-panes', '-a', '-F', '#{session_name}|#{pane_pid}|#{session_created}'], { encoding: 'utf8' });
+  const r = spawnSync('tmux', ['list-panes', '-a', '-F', '#{session_name}|#{pane_pid}|#{session_created}|#{@axf_slots}'], { encoding: 'utf8' });
   if (r.error) return null;
   const out = new Map();
   for (const ln of (r.stdout || '').split('\n')) {
-    const [name, pid, created] = ln.split('|');
-    if ((name ?? '').startsWith(process.env.AXF_SLOTS_PREFIX || 'axf-') && !out.has(name)) out.set(name, { pid: Number(pid), created: Number(created) * 1000 });
+    const [name, pid, created, slots] = ln.split('|');
+    if ((name ?? '').startsWith(process.env.AXF_SLOTS_PREFIX || 'axf-') && !out.has(name)) out.set(name, { pid: Number(pid), created: Number(created) * 1000, ...(slots === 'off' ? { offSlots: true } : {}) });
   }
   return out;
+}
+
+/**
+ * Sessions outside the slots (off-slots@1, Brett, Nov 29 2026: "The auto fixer shouldn't even be using a slot. It runs
+ * right off the VPS"): the Pipeline Autofixer's session (deploy/claude-headless.sh --no-slot, tmux @axf_slots=off) is no
+ * build. It holds no place, is never counted and never moved into axf-builds.slice. Its allowance is fixed: this many
+ * sessions, the oldest first; one more marked session counts as a build like any other.
+ */
+export const OFF_SLOTS_ALLOWANCE = 1;
+export const OFF_SLOTS_WHY = 'the Pipeline Autofixer: runs outside the build slots';
+/** The session names inside the off-slots allowance (oldest first, then by name). Pure. */
+export function offSlotSessions(tm) {
+  return new Set([...(tm ?? new Map())].filter(([, info]) => info?.offSlots)
+    .sort(([an, a], [bn, b]) => (a.created || 0) - (b.created || 0) || (an < bn ? -1 : 1)).slice(0, OFF_SLOTS_ALLOWANCE).map(([name]) => name));
 }
 
 export const SCHEMA = 'build-limit@1';
@@ -170,6 +192,8 @@ export function countLive(facts, limit, opts = {}) {
   const headSet = new Set(headless.map((p) => p.pid));
   const items = []; const counted = new Set(); const coveredPids = new Set(); const ignored = [];
   const pool = (name) => poolOf(name, facts.emergency);
+  const off = offSlotSessions(tm);
+  for (const name of off) ignored.push({ name, pid: tm.get(name).pid, why: OFF_SLOTS_WHY });
   for (const c of headless) {
     const up = ancestors(c.pid);
     if (up.some((a) => headSet.has(a))) continue; // a claude under another one: the outer one counts
@@ -177,19 +201,21 @@ export function countLive(facts, limit, opts = {}) {
     if (why) { ignored.push({ name: `pid ${c.pid}${c.cwd ? ` in ${c.cwd}` : ''}`, pid: c.pid, why }); up.forEach((a) => coveredPids.add(a)); coveredPids.add(c.pid); continue; }
     up.forEach((a) => coveredPids.add(a)); coveredPids.add(c.pid);
     const pane = up.map((a) => paneOf.get(a)).find(Boolean) ?? (paneOf.get(c.pid) || '');
+    if (off.has(pane)) continue; // outside the slots: no place held
     if (only && !only.test(`${pane} ${c.cwd ?? ''}`)) continue;
     if (pane) { if (counted.has(pane)) continue; counted.add(pane); if (pane === opts.self) continue; items.push({ kind: 'session', pool: pool(pane), name: pane, pid: c.pid }); }
     else items.push({ kind: 'claude', pool: 'builds', name: `pid ${c.pid}${c.cwd ? ` in ${c.cwd}` : ''}`, pid: c.pid });
   }
   if (opts.mode === 'launch') {
     for (const [name, info] of tm) {
-      if (counted.has(name) || name === opts.self || (only && !only.test(`${name} `))) continue;
+      if (counted.has(name) || off.has(name) || name === opts.self || (only && !only.test(`${name} `))) continue;
       if (info.created && now - info.created < limit.setupSec * 1000 && !(facts.finished?.(name))) { counted.add(name); items.push({ kind: 'setup', pool: pool(name), name, pid: info.pid, since: new Date(info.created).toISOString() }); }
     }
   }
   const keep = [];
   for (const r of facts.reservations ?? []) {
     if (!r || now - Date.parse(r.at || 0) > limit.reserveSec * 1000) continue;
+    if (r.session && off.has(r.session)) continue; // outside the slots: it reserves nothing
     if (r.mode === 'launch' && r.session && [...tm.keys()].some((n) => n.startsWith(r.session))) continue; // its session exists: counted as setup/session
     if (r.mode === 'launch' && r.pid && !alive(r.pid)) continue; // its launcher is gone and no session came of it: it never starts
     if (r.mode !== 'launch' && (!alive(r.pid) || coveredPids.has(r.pid))) continue; // gone, or its claude runs and counts
@@ -528,7 +554,8 @@ export function enforce() {
   const fx = hostFacts();
   if (fx && root && sliceReady()) {
     const roots = new Map(); const inPanes = new Set();
-    for (const [name, info] of fx.tmux) if (info.pid) { roots.set(name, info.pid); descendants(fx.procs, info.pid).forEach((p) => inPanes.add(p)); }
+    const off = offSlotSessions(fx.tmux); // outside the slots: never moved into the builds slice, and its claude is no stray
+    for (const [name, info] of fx.tmux) if (info.pid) { if (!off.has(name)) roots.set(name, info.pid); descendants(fx.procs, info.pid).forEach((p) => inPanes.add(p)); }
     for (const c of fx.procs.filter(isHeadlessClaude)) if (!inPanes.has(c.pid)) { roots.set(`claude-${c.pid}`, c.pid); descendants(fx.procs, c.pid).forEach((p) => inPanes.add(p)); }
     for (const [name, pid] of roots) {
       const tree = descendants(fx.procs, pid).filter((p) => !inSlice(p));
