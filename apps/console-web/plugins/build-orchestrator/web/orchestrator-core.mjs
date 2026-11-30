@@ -284,7 +284,9 @@ export function brief(build, rules = DEFAULT_RULES, { blocks = null, stepLimit =
   // the store's phase-brief-scope rule says the default scope line; the line here stays only when the settings differ
   const scopeInStore = Array.isArray(blocks?.picked) && blocks.picked.includes('phase-brief-scope') && rules.sameSession && !rules.subAgents;
   const n = nextUp(build, rules);
-  if (n.done) return `Build "${build.title}" (${build.id}) is complete.`;
+  // every step ticked: a session started now is landing it (retry ladder, CI fix), and the work it does still follows
+  // the Look and API lines, so they stay in the brief
+  if (n.done) return [`Build "${build.title}" (${build.id}) is complete.`, bl.look, bl.api].filter(Boolean).join('\n');
   const p = n.phase;
   const files = [...new Set(p.steps.filter(open).flatMap((s) => s.files))];
   const checks = [...new Set(p.steps.filter(open).flatMap((s) => s.checks))];
