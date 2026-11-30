@@ -29,6 +29,9 @@ export const VERSION = 1;
 /** kind → the document list that holds its entries. */
 export const KINDS = Object.freeze({ session: 'sessions', build: 'builds' });
 export const OPS = Object.freeze(['seed', 'reset', 'allow', 'disallow', 'store', 'replace']);
+/** The list ops, refused since Nov 30 2026 (kept in OPS so an old caller gets the reason, not "unknown op"). */
+export const LIST_OPS = Object.freeze(['allow', 'disallow', 'replace']);
+export const LISTS_RETIRED = 'The allowed lists were removed (one build ID, Nov 30 2026): the watchdog judges by the builds store. A session may run for a build that has an ID and is not complete; nothing is put on a list. To let a rejected build run, un-reject it; the Pipeline Autofixer is never touched.';
 export const SOURCES = Object.freeze(['cli', 'api', 'mcp', 'voice', 'dispatcher', 'watchdog', 'seed']);
 /** Build statuses that count as active (the watchdog compares these against `builds`). */
 export const ACTIVE_STATUSES = Object.freeze(['queued', 'running', 'waiting', 'building', 'landing', 'fixing', 'verifying']);
@@ -177,6 +180,9 @@ export function apply(state, change, { at = new Date().toISOString() } = {}) {
     }
   }
 
+  // build-id@1 (Brett, Nov 30 2026): the hand-kept allowed lists are gone. What may run is read from the builds store
+  // (a build with an id that is not complete), so nothing is put on or taken off a list any more
+  if (LIST_OPS.includes(op)) refuse('retired', LISTS_RETIRED);
   if (op === 'allow') {
     for (const i of itemsOf(c)) {
       const list = next[KINDS[i.kind]];

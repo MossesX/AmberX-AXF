@@ -38,9 +38,57 @@ HERE = Path(__file__).resolve().parent.parent
 ROOT = HERE.parents[3]
 CLI = ROOT / "deploy" / "expected-state" / "expected-state.mjs"
 GUARD = ROOT / "deploy" / "expected-state" / "guard.mjs"
-STATUS = {"invalid": 400, "usage": 400, "not_found": 404, "protected": 409, "confirm": 409, "locked": 503, "unavailable": 503}
+STATUS = {"invalid": 400, "usage": 400, "not_found": 404, "protected": 409, "confirm": 409, "retired": 410, "locked": 503, "unavailable": 503}
 SOURCES = {"api", "mcp", "voice"}
 MAX_BODY_KEYS = 20
+
+
+HEALTH_CAP = "axf.health@1"
+STORE_HEALTH_ID = "expected-state-store"
+
+
+def store_probe(status: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Red while the VPS watchdog's last pass could not read the builds store (build-id@1: never a silent pass). The
+    watchdog judges nothing while the store is away, so every stray session keeps running until it answers again."""
+    try:
+        st = status if status is not None else run("status", watchdog=True, timeout=30)
+    except HTTPException as e:
+        return {"status": "warn", "summary": f"The VPS watchdog's status can't be read: {e.detail}", "details": []}
+    last = st.get("last") or {}
+    since = str(last.get("storeUnreadableSince") or "")
+    if since:
+        return {"status": "error", "summary": f"The VPS watchdog can't read the builds store since {since}: it judges nothing until it can.",
+                "details": [f"Error: {str(last.get('storeError') or 'the store did not answer')[:240]}", f"Last pass {last.get('at') or '?'}",
+                            "Sessions and claude processes that belong to no build are NOT stopped while the store is away."]}
+    if not last:
+        return {"status": "ok", "summary": "The VPS watchdog has not run yet on this host.", "details": []}
+    counts = last.get("counts") or {}
+    return {"status": "ok", "summary": f"The VPS watchdog read the builds store on its last pass ({counts.get('builds', '?')} builds, {counts.get('open', '?')} open).", "details": [f"Last pass {last.get('at') or '?'}"]}
+
+
+_store_health_done = False
+
+
+def ensure_health(owner: str) -> bool:
+    """Registers `expected-state-store` on the systems check once it provides axf.health@1 (plugins load in any order)."""
+    global _store_health_done
+    if _store_health_done:
+        return True
+    try:
+        import plugin_services
+        reg = plugin_services.get(HEALTH_CAP)
+        if reg is None:
+            return False
+        reg.register({"id": STORE_HEALTH_ID, "label": "VPS watchdog reads the builds store", "service": "builds", "order": 58, "severity": "error",
+                      "run": lambda: store_probe(), "interval": 300,
+                      "breaks": "The watchdog can't tell which sessions belong to a build, so it stops nothing: strays keep running and keep using Claude accounts.",
+                      "links": [{"label": "Open the VPS watchdog", "href": "view:expected-state"}],
+                      "instructions": ["On the VPS: `node deploy/expected-state/watchdog.mjs run --trigger manual` shows the error of a pass.",
+                                       "`node framework/cli/builds-store.mjs verify` checks the store; `node framework/cli/data-mode.mjs status` shows where it is read from."]}, owner)
+    except Exception:  # noqa: BLE001 — the routes work without the health item
+        return False
+    _store_health_done = True
+    return True
 
 
 def run(op: str, data: dict[str, Any] | None = None, timeout: int = 60, watchdog: bool = False, guard: bool = False) -> dict[str, Any]:

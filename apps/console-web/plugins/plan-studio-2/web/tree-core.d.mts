@@ -79,6 +79,7 @@ export function tree(s: State, parent?: string | null): TreeRow[];
 export function flatten(s: State, opts?: { collapsed?: Set<string> | null; parent?: string | null }): FlatRow[];
 export function find(s: State, q: string, opts?: { kind?: string; limit?: number; under?: string }): Hit[];
 export function resolve(s: State, ref: string): Item | null;
+export function kindFor(s: State, o?: { parent?: string | null; kind?: Kind | string }): Kind;
 export function add(s: State, o: { parent?: string | null; kind?: Kind | string; title?: string; body?: string; index?: number; by?: string } & Partial<Item>): Change<{ item: Item }>;
 export function edit(s: State, ref: string, patch: Partial<Item>, by?: string): Change<{ item: Item; changed: boolean }>;
 export function rename(s: State, ref: string, title: string, by?: string): Change<{ item: Item; changed: boolean }>;

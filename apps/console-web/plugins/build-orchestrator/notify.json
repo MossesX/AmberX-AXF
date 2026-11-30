@@ -45,6 +45,35 @@
       "priority": "high"
     },
     {
+      "id": "pipeline.rejected",
+      "label": "Build rejected at intake",
+      "group": "builds",
+      "app": "console",
+      "source": "Build orchestrator dispatcher",
+      "description": "build-id@1: the intake gate refused a build before it was split: it has no build ID, a bad one, one that Plan Studio did not make, or one that was already built (a repeat). The build is parked as Rejected with the reason and never runs again until you un-reject it from your own console session (Build orchestrator → Rejected). One push per rejection.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "pipeline:rejected:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
+      "id": "pipeline.gate-failed",
+      "label": "Build ID gate could not run",
+      "group": "builds",
+      "app": "console",
+      "source": "Build orchestrator dispatcher",
+      "description": "build-id@1: the dispatcher could not read the build ID records or the builds store, so it could not check the builds waiting to be split. Nothing new is split or queued until it can; running builds carry on. Cleared by the next pass that works.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "pipeline:gate-failed"
+      },
+      "setting": "notify.blocked",
+      "push": true,
+      "priority": "high"
+    },
+    {
       "id": "pipeline.selfcheck",
       "label": "Dispatcher self-check",
       "group": "builds",

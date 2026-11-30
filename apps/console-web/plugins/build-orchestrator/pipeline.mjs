@@ -69,7 +69,9 @@
  *                                  token). The dispatcher reads the answers and never tests an account at launch time.
  *   … tab <pending|queue|active|incomplete|complete|errors|archive|deleted> [--json]   one of the orchestrator's tabs
  *   … settings [--json] | set k=v…  pipeline settings (pipeline-settings@1; apiOverflow=true|false is the overflow rule)
- *   … request --title T [--detail D | --detail-file F] [--said S] [--priority P0-P3] [--route api|subscription] [--queue] [--by who]
+ *   … request [--id <Plan Studio build id>] --title T [--detail D | --detail-file F] [--said S] [--priority P0-P3] [--route api|subscription] [--queue] [--by who]
+ *   … rejected                                  the builds and requests the build ID gate refused (build-id@1), with the reason
+ *   … unreject <build id | rejected ref>        put one back: Brett's own console session only (AXF_APPROVER)
  *                                  file a build with the orchestrator (the id is assigned here) and, with --queue, put it in the
  *                                  Queue. Every former launch path (Build manager Start, Fix with Claude, feature assist) calls this.
  *   … show <id>                    one build as the table shows it (status, steps, pipeline record)
@@ -117,11 +119,14 @@ import * as BR from '../../../../framework/core/build-rules.mjs';
 import * as RL from '../../../../framework/core/retry-ladder.mjs';
 import * as V from './verify.mjs';
 import { addendumBlock, saidBlock, subtitle } from '../../../../framework/core/build-origin.mjs';
-import { isBuildId, namesOf, planAliases, uniqueBuildId } from '../../../../framework/core/build-id.mjs';
+import { isBuildId, namesOf, planAliases } from '../../../../framework/core/build-id.mjs';
 import { effectivePriority, priorityLabel } from '../../../../framework/core/build-priority.mjs';
 import { MODEL_IDS, modelKey } from '../../../../framework/core/model-policy.mjs';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
-import { FlowRefused, StoreConflict, StoreLocked, loadStore, migrateStepDepsNow, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
+import { FlowRefused, StoreConflict, StoreLocked, loadStore, migrateBuildIdNow, migrateStepDepsNow, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
+import * as GATE from '../../../../framework/cli/build-gate.mjs';
+import { gateOf as gateOfId, readRecord as readBuildIdRecord } from '../../../../framework/cli/build-id.mjs';
+import { rejectionLine } from '../../../../framework/core/build-id.mjs';
 import { OPEN_STATUSES, readBuild, rowsByStatus, updateBuild } from './build-rows.mjs';
 import { activeProfile } from '../../../../framework/cli/persist.mjs';
 import { activeProject, readProjects } from '../../../../framework/cli/projects.mjs';
@@ -599,10 +604,32 @@ export function splitBuild(id, { provider = '', by = 'orchestrator' } = {}) {
 }
 
 /** Every build that needs the orchestrator's split gets one (a few per round); auto-queue when the Claude setting says so. */
+/**
+ * The build ID gate (build-id@1, framework/spec/BUILD-ID.md): every build waiting for the split is checked against its
+ * Plan Studio record before anything is split or queued. A refused build is parked as Rejected with the reason and
+ * one alert goes to Brett's phone; it never runs again until a person un-rejects it. → { checked, rejected, error }.
+ * A gate that cannot read its records fails closed: `error` is set and the caller splits and queues nothing this pass.
+ */
+export function gateIntake({ alert = () => {}, by = GATE.GATE_BY } = {}) {
+  let r;
+  try { r = GATE.runGate({ by }); } catch (e) { const error = str(e?.message || e, 300); logLine({ event: 'gate-failed', error }); alert('gate-failed', { error }); return { checked: 0, rejected: [], error }; }
+  for (const x of r.rejected) {
+    const line = rejectionLine(x);
+    logLine({ event: 'rejected', build: x.id, reason: x.reason, detail: x.detail });
+    alert('rejected', { id: x.id, title: x.title, at: x.at, reason: x.reason, detail: x.detail, line });
+    crewSay('orchestrator', 'waiting', `Rejected ${x.id}: ${line.replace(/^Rejected: /, '')} It will not run until Brett un-rejects it.`, { ref: x.id });
+  }
+  return r;
+}
+
 export function intake({ max = MAX_SPLITS_PER_TICK, alert = () => {} } = {}) {
   loadUpgradePolicy();
+  const out = { split: [], queued: [], skipped: [], rejected: [] };
+  // build-id@1: the gate first. Nothing is split or queued that it refused, or that it could not check
+  const gate = gateIntake({ alert });
+  out.rejected = gate.rejected.map((x) => ({ id: x.id, reason: x.reason }));
+  if (gate.error) { out.skipped.push({ id: '*', error: `the build ID gate could not run: ${gate.error}` }); return out; }
   const store = rowsByStatus(['pending', 'queued']); const settings = loadSettings(); const rules = rulesOf(store);
-  const out = { split: [], queued: [], skipped: [] };
   if (settings.splitProvider !== 'off' || process.env.AXF_PIPELINE_SPLITTER) {
     // only a build with no steps at all is split by itself: steps someone wrote by hand (even with a missing estimate) are
     // never replaced unless the console asked for a split (splitRequested); the table flags them as "needs split"
@@ -2137,6 +2164,10 @@ export function tick({ env = process.env } = {}) {
   const sent = [];
   const alert = (kind, d) => { const a = P.alertFor(kind, d); consoleApi('POST', '/api/alerts', a); sent.push({ key: a.key, kind, at: nowIso(), title: a.title }); };
   const started = nowIso();
+  // the one-id migration (build-id@1): once, journalled; every build that exists then gets its legacy record
+  // (a scratch store, AXF_BUILDS_STORE, is stamped only by the run that asks for it: the gate has no off switch, it
+  // starts with the stamp)
+  try { if ((!env.AXF_BUILDS_STORE || env.AXF_BUILD_ID_MIGRATE === '1') && !storeCore.buildIdSince(loadStore())) { const m = migrateBuildIdNow('dispatcher'); logLine({ event: 'migrate-build-id', ...m.report }); } } catch (e) { logLine({ event: 'migrate-build-id-failed', error: str(e.message, 300) }); }
   const inta = intake({ alert });
   try { assignAliases({ by: 'pipeline' }); } catch (e) { logLine({ event: 'alias-failed', error: str(e.message, 300) }); }
   const ended = checkEnds({ alert, env });
@@ -2163,6 +2194,7 @@ export function tick({ env = process.env } = {}) {
   // pipeline-2@1: the Pipeline 2.0 flow (split, one active build, main into each step, models, steps to free slots)
   let p2 = null;
   try { p2 = P2F.advance({ env }); } catch (e) { logLine({ event: 'p2-advance-failed', error: str(e.message, 300) }); p2 = { error: str(e.message, 300) }; }
+  for (const x of p2?.rejected ?? []) alert('rejected', { ...x, line: rejectionLine(x) }); // build-id@1: refused at the Pipeline 2.0 split
   // build-budget@1: one alert per pass that stopped something (the stops themselves are on the builds' records)
   if (p2?.budget?.alert) { const a = { ...P.alertFor('budget', { id: p2.budget.stopped.map((x) => x.id).join(',').slice(0, 200) }), ...p2.budget.alert }; consoleApi('POST', '/api/alerts', a); sent.push({ key: a.key, kind: 'budget', at: nowIso(), title: a.title }); }
   const plan = P.plan({ builds: runnable(store), accounts, slots: sl, settings, rules });
@@ -2341,21 +2373,48 @@ afterTick(({ env }) => {
 
 
 /**
- * File a build with the orchestrator: it assigns the id (from the title, at most 40 characters, made unique), the next tick splits it, and with
- * `queue` it goes straight to the Queue. Returns the build. This replaces every direct launch (Build manager Start,
+ * File a build with the orchestrator. build-id@1 (framework/spec/BUILD-ID.md): the build needs a Plan Studio build ID.
+ * `id` is the id of the plan it is for; without one the request makes the plan in Plan Studio and takes the id the one
+ * maker on the VPS gives it (orchestrator.mjs act → framework/cli/build-id.mjs). Nothing here names a build from its
+ * title. The next tick runs the intake gate and splits it, and with `queue` it goes straight to the Queue. Returns the build. This replaces every direct launch (Build manager Start,
  * Fix with Claude, feature assist): they all end here and the dispatcher starts the build.
  */
-export function request({ title, detail = '', said = '', priority = '', route = '', queue: toQueue = false, by = process.env.AXF_ACTOR || 'console', source = '' } = {}) {
+export function request({ id: planId = '', title, detail = '', said = '', priority = '', route = '', queue: toQueue = false, by = process.env.AXF_ACTOR || 'console', source = '', via = '' } = {}) {
   const t = str(title, 300).trim(); if (!t) throw Object.assign(new Error('a build needs a title'), { code: 2 });
   if (route && !BP.ROUTES.includes(route)) throw Object.assign(new Error(`route is api, subscription or auto, not ${route}`), { code: 2 });
-  // build-id@1: the id names the folder, the branch claude/<id> and the tmux session, so it stays within 40 characters;
-  // the title is the display name, kept whole
-  const id = uniqueBuildId(t, new Set(loadStore().builds.flatMap(namesOf)));
-  orchAct({ action: 'add', id, title: t, detail: str(detail, 8000), ...(said ? { said: str(said, 6000) } : {}), source: str(source || by, 60) }, by);
+  // an id the caller names goes through the gate now: a bad one, one Plan Studio never made or one that was already
+  // built is refused, parked as a rejected request (the alert goes out with it) and never repaired
+  if (planId) {
+    const have = storeCore.buildById(loadStore(), planId);
+    const g = gateOfId(planId, { build: have });
+    if (!g.ok && storeCore.buildIdSince(loadStore())) {
+      const entry = GATE.rejectRequest({ id: planId, title: t, reason: g.reason, detail: g.detail, source: str(source || by, 60), by: GATE.GATE_BY });
+      if (!entry.again) { try { const a = P.alertFor('rejected', { id: planId, ref: entry.ref, title: t, at: entry.at, reason: g.reason, detail: g.detail, line: rejectionLine(entry) }); makeConsole(process.env)('POST', '/api/alerts', a); } catch (e) { logLine({ event: 'alert-failed', error: str(e?.message, 200) }); } }
+      logLine({ event: 'rejected-request', build: planId, reason: g.reason, by });
+      throw Object.assign(new Error(`${rejectionLine(entry)} The request is parked as Rejected (${entry.ref}); nothing was filed.`), { code: 2, rejected: entry });
+    }
+    if (!isBuildId(planId)) throw Object.assign(new Error(`"${str(planId, 80)}" is not a build ID: give the id of the Plan Studio plan, or none to have the plan made`), { code: 2 });
+  }
+  // the id names the folder, the branch claude/<id> and the tmux session; the title is the display name, kept whole
+  const id = orchAct({ action: 'add', ...(planId ? { id: planId } : {}), title: t, detail: str(detail, 8000), ...(said ? { said: str(said, 6000) } : {}), source: str(source || by, 60), via: via || (/claude|session|agent/i.test(`${by} ${source}`) ? 'claude' : 'cli') }, by).build.id;
   const p = normPriority(priority);
   if (p || route) updateBuild(id, (rec) => { if (rec) { if (p) rec.priority = p; if (route) rec.pipeline = BP.normPipeline({ ...(rec.pipeline ?? {}), route }) ?? undefined; rec.updatedAt = nowIso(); } }, { by, action: 'pipeline:request', note: id });
   logLine({ event: 'requested', build: id, by, queue: !!toQueue, route });
   return toQueue ? queue(id, { by }) : readBuild(id);
+}
+
+/** The rejected builds and requests (build-id@1), newest first, each with its reason and plain line. */
+export function rejectedList() { return GATE.listRejected(); }
+/**
+ * Un-reject (a person only; `by` is who, checked by the caller: the console route takes it from Brett's own signed-in
+ * session, the CLI from AXF_APPROVER). A build goes back to where it was; a request that had no usable id is filed
+ * under the new plan and build ID the one maker gives it.
+ */
+export async function unrejectBuild(key, { by = '' } = {}) {
+  const r = await GATE.unreject(key, { by });
+  if (r.kind === 'request' && r.made?.id && !storeCore.buildById(loadStore(), r.made.id)) orchAct({ action: 'add', id: r.made.id, title: r.title || r.made.id, source: `un-rejected by ${by}` }, by);
+  logLine({ event: 'unrejected', key, id: r.id, by });
+  return { ...r, build: r.id ? readBuild(r.id) : null };
 }
 
 /** The per-build override: api (API-key accounts only), subscription (never API), auto ('' = the default rules). */
@@ -2545,9 +2604,18 @@ async function main(argv) {
     if (has('request')) { const b = setPipeline(rest[0], { splitRequested: nowIso() }, { note: `Split asked for by ${by}.`, by, action: 'pipeline:split-request' }); return out({ ok: true, id: b.id, requested: b.pipeline.splitRequested }, `${b.id}: split on the next tick`); }
     const r = splitBuild(rest[0], { provider: flag('provider'), by }); return out({ ok: true, ...r }, `${r.id}: ${r.note}`);
   }
+  if (cmd === 'rejected') { const l = rejectedList(); return out({ ok: true, rejected: l }, l.map((r) => `${r.key}  ${r.reason}  ${str(r.at, 16)}  ${r.title || ''}\n    ${r.line}`).join('\n') || 'Nothing is rejected.'); }
+  if (cmd === 'unreject') {
+    // a person only: AXF_APPROVER is set by the console server after it checked the click is Brett's own signed-in session
+    const who = str(process.env.AXF_APPROVER, 80).trim();
+    if (!rest[0]) throw Object.assign(new Error('unreject <build id | rejected ref>'), { code: 2 });
+    if (!who) throw Object.assign(new Error('un-reject is Brett\'s own decision, from his signed-in console session: a session, an agent or the console token cannot do it'), { code: 3 });
+    const r = await unrejectBuild(rest[0], { by: who });
+    return out({ ok: true, ...r }, `${r.id || rest[0]}: un-rejected by ${who}${r.to ? ` (back to ${r.to})` : ''}${r.made ? ` (new plan and build ID ${r.made.id})` : ''}`);
+  }
   if (cmd === 'request') {
     const df = flag('detail-file'); const detail = df ? readFileSync(df, 'utf8') : flag('detail');
-    const b = request({ title: flag('title'), detail, said: flag('said'), priority: flag('priority'), route: flag('route') === 'auto' ? '' : flag('route'), queue: has('queue'), by, source: flag('source') });
+    const b = request({ id: flag('id'), title: flag('title'), detail, said: flag('said'), priority: flag('priority'), route: flag('route') === 'auto' ? '' : flag('route'), queue: has('queue'), by, source: flag('source') });
     return out({ ok: true, id: b.id, status: b.status, build: { id: b.id, title: b.title, status: b.status } }, `${b.id} filed${b.status === 'queued' ? ' and queued: the dispatcher starts it' : ' in Pending'}`);
   }
   if (cmd === 'aliases') { const r = assignAliases({ apply: has('apply'), all: has('all'), by }); return out({ ok: true, applied: has('apply'), aliases: r }, r.map((x) => `${x.id} → ${x.alias}`).join('\n') || 'every build id is a valid build name'); }

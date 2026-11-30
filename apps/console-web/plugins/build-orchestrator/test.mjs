@@ -11,7 +11,7 @@ const seedBlocks = (b) => BR.briefBlocks(JSON.parse(readFileSync(BR.seedPath(), 
 
 let n = 0; const t = (name, fn) => { fn(); n += 1; };
 const steps = [{ text: 'design', model: 'Fable', estimate: '25 min' }, { text: 'contract', model: 'Fable', estimate: '20 min' }, { text: 'wire', model: 'Opus', estimate: '30 min' }, { text: 'review', model: 'Fable', estimate: '15 min' }];
-let s = c.apply(c.emptyState(), { action: 'add', title: 'Demo build', steps }).state;
+let s = c.apply(c.emptyState(), { action: 'add', id: 'demo-build', title: 'Demo build', steps }).state;
 const b = () => s.builds[0];
 t('phases group same-model steps', () => { const p = c.phases(b()); assert.equal(p.length, 3); assert.deepEqual(p.map((x) => x.model), ['Fable', 'Opus', 'Fable']); assert.equal(p[0].gate, false); assert.equal(p[1].gate, true); });
 t('progress + by model', () => { const p = c.progress(b()); assert.equal(p.minutesLeft, 90); assert.equal(p.byModel.Fable, 60); assert.equal(p.switches, 2); });
@@ -47,15 +47,15 @@ t('Brett\'s approval opens the upgrade and records who, how and the request', ()
   assert.equal(a.by, 'brett'); assert.equal(a.via, 'console'); assert.equal(a.kind, 'upgrade'); assert.equal(a.request, b().upgradeRequests[0].id); assert.equal(b().upgradeRequests[0].state, 'approved');
 });
 t('raising an open step\'s model is an upgrade too', () => {
-  const x = c.apply(c.emptyState(), { action: 'add', title: 'E', steps: [{ text: 'a', model: 'Opus' }] }).state;
+  const x = c.apply(c.emptyState(), { action: 'add', id: 'e', title: 'E', steps: [{ text: 'a', model: 'Opus' }] }).state;
   assert.throws(() => c.apply(x, { action: 'edit-step', id: 'e', step: 's1', stepData: { model: 'Fable' } }), /needs Brett's approval/);
   assert.throws(() => c.apply(x, { action: 'update', id: 'e', steps: [{ id: 's1', text: 'a', model: 'Fable' }] }), /needs Brett's approval/);
   assert.equal(c.apply(x, { action: 'edit-step', id: 'e', step: 's1', stepData: { model: 'Fable' }, approver: BRETT }).state.builds[0].steps[0].model, 'Fable');
-  const y = c.apply(c.emptyState(), { action: 'add', title: 'D', steps: [{ text: 'a', model: 'Fable' }] }).state;
+  const y = c.apply(c.emptyState(), { action: 'add', id: 'd', title: 'D', steps: [{ text: 'a', model: 'Fable' }] }).state;
   assert.equal(c.apply(y, { action: 'edit-step', id: 'd', step: 's1', stepData: { model: 'Opus' } }).state.builds[0].steps[0].model, 'Opus'); // lowering is fine
 });
 t('deny-upgrade needs Brett too', () => {
-  let x = c.apply(c.emptyState(), { action: 'add', title: 'U', steps: [{ text: 'a', model: 'Opus' }, { text: 'b', model: 'Fable' }] }).state;
+  let x = c.apply(c.emptyState(), { action: 'add', id: 'u', title: 'U', steps: [{ text: 'a', model: 'Opus' }, { text: 'b', model: 'Fable' }] }).state;
   x = c.apply(x, { action: 'request-upgrade', id: 'u', phase: 1 }).state;
   assert.throws(() => c.apply(x, { action: 'deny-upgrade', id: 'u', phase: 1 }), /needs Brett's approval/);
   assert.equal(c.apply(x, { action: 'deny-upgrade', id: 'u', phase: 1, approver: BRETT }).state.builds[0].upgradeRequests[0].state, 'denied');
@@ -66,39 +66,39 @@ t('estimates', () => { assert.equal(c.estimateMinutes('2 h'), 120); assert.equal
 t('15-minute steps (the one step cap, pipeline-2@1 STEP_MAX_MINUTES): a ceiling the rule can lower, never raise; older steps keep 30', () => {
   assert.equal(c.STEP_MINUTES, 15); assert.equal(c.DEFAULT_RULES.maxStepMinutes, 15); assert.equal(c.maxStep({ maxStepMinutes: 30 }), 15); assert.equal(c.maxStep({ maxStepMinutes: 5 }), 5); assert.equal(c.maxStep({}), 15);
   assert.equal(c.stepLimit({ createdAt: '2026-11-01T00:00:00.000Z' }, c.DEFAULT_RULES), 30); assert.equal(c.stepLimit({ createdAt: '2026-11-20T00:00:00.000Z' }, c.DEFAULT_RULES), 15); assert.equal(c.stepLimit({}, c.DEFAULT_RULES), 15);
-  const r = c.apply(c.emptyState(), { action: 'add', title: 'Mid', steps: [{ text: 'twenty', estimate: '20 min' }] }); assert.deepEqual(c.splitCheck(r.state.builds[0]).reasons, ['step 1 is 20 min (limit 15 min)']);
+  const r = c.apply(c.emptyState(), { action: 'add', id: 'mid', title: 'Mid', steps: [{ text: 'twenty', estimate: '20 min' }] }); assert.deepEqual(c.splitCheck(r.state.builds[0]).reasons, ['step 1 is 20 min (limit 15 min)']);
   const kept = c.normalizeState({ builds: [{ id: 'old', title: 'Old', steps: [{ text: 'old step', estimate: '30 min', createdAt: '2026-11-01T00:00:00.000Z' }] }] }); assert.equal(c.splitCheck(kept.builds[0]).needsSplit, false, 'createdAt survives normalisation');
   assert.equal(c.apply(c.emptyState(), { action: 'rules', rules: { maxStepMinutes: 30 } }).state.rules.maxStepMinutes, 15, 'the rule cannot raise the ceiling');
   assert.equal(c.apply(c.emptyState(), { action: 'rules', rules: { maxStepMinutes: 6 } }).state.rules.maxStepMinutes, 6);
 });
 t('steps are checkpoints inside one session: the brief says commit + push + tick per step, no relaunch', () => {
-  const fresh = c.apply(c.emptyState(), { action: 'add', title: 'Fresh', steps: [{ text: 'first', model: 'Opus', estimate: '10 min' }] }).state.builds[0];
+  const fresh = c.apply(c.emptyState(), { action: 'add', id: 'fresh', title: 'Fresh', steps: [{ text: 'first', model: 'Opus', estimate: '10 min' }] }).state.builds[0];
   const br = c.brief(fresh, undefined, { blocks: seedBlocks(fresh) }); assert.match(br, /Checkpoints: Steps are checkpoints inside this ONE session/); assert.match(br, /teps ≤ 15 min/); assert.match(br, /Tick each step right after its commit/);
   assert.doesNotMatch(c.brief(fresh), /Checkpoints:/, 'no store blocks = no rule text of its own');
   assert.match(c.CHECKPOINT_RULE, /ONE session/); assert.match(c.CHECKPOINT_RULE, /commit it on your branch, push, then tick it done/); assert.match(c.CHECKPOINT_RULE, /Never ask for a new prompt or a relaunch per step/);
 });
-t('split check flags big steps', () => { const r = c.apply(c.emptyState(), { action: 'add', title: 'Big', steps: [{ text: 'all', estimate: '2 h' }] }); assert.equal(c.splitCheck(r.state.builds[0]).needsSplit, true); });
+t('split check flags big steps', () => { const r = c.apply(c.emptyState(), { action: 'add', id: 'big', title: 'Big', steps: [{ text: 'all', estimate: '2 h' }] }); assert.equal(c.splitCheck(r.state.builds[0]).needsSplit, true); });
 t('import from pending keeps the model', () => { const r = c.apply(c.emptyState(), { action: 'import', item: { id: 'p1', title: 'P', model: 'Fable', subPrompts: [{ text: 'a', estimate: '10 min' }] } }); assert.equal(r.state.builds[0].steps[0].model, 'Fable'); assert.equal(r.state.builds[0].pendingId, 'p1'); });
 t('hide, archive, move, edit, remove step', () => {
-  let x = c.apply(c.emptyState(), { action: 'add', title: 'M', steps }).state;
+  let x = c.apply(c.emptyState(), { action: 'add', id: 'm', title: 'M', steps }).state;
   x = c.apply(x, { action: 'hide', id: 'm' }).state; assert.equal(x.builds[0].hidden, true);
   x = c.apply(x, { action: 'move-step', id: 'm', step: 's3', dir: 'up' }).state; assert.equal(x.builds[0].steps[1].id, 's3');
   x = c.apply(x, { action: 'edit-step', id: 'm', step: 's3', stepData: { model: 'Fable' }, approver: BRETT }).state; assert.equal(c.phases(x.builds[0]).length, 1);
   x = c.apply(x, { action: 'remove-step', id: 'm', step: 's4' }).state; assert.equal(x.builds[0].steps.length, 3);
   x = c.apply(x, { action: 'archive', id: 'm' }).state; assert.equal(x.builds[0].status, 'archived');
 });
-t('duplicate id refused', () => assert.throws(() => c.apply(s, { action: 'add', title: 'Demo build' }), /already/));
+t('duplicate id refused', () => assert.throws(() => c.apply(s, { action: 'add', id: 'demo-build', title: 'Demo build' }), /already/));
 t('labelled phases + groups + categories', () => {
   const st = [{ text: 'a', model: 'Fable', estimate: '10 min', phase: 'P1', group: 'G1' }, { text: 'b', model: 'Fable', estimate: '10 min', phase: 'P1', group: 'G2' }, { text: 'c', model: 'Fable', estimate: '10 min', phase: 'P2', group: 'G3' }, { text: 'd', model: 'Opus', estimate: '10 min', phase: 'P3' }];
-  const x = c.apply(c.emptyState(), { action: 'add', title: 'L', category: 'Cat', steps: st }).state; const ps = c.phases(x.builds[0]);
+  const x = c.apply(c.emptyState(), { action: 'add', id: 'l', title: 'L', category: 'Cat', steps: st }).state; const ps = c.phases(x.builds[0]);
   assert.deepEqual(ps.map((p) => p.name), ['P1', 'P2', 'P3']); assert.deepEqual(ps.map((p) => p.gate), [false, false, true]);
   assert.deepEqual(ps[0].groups.map((g) => g.label), ['G1', 'G2']); assert.equal(x.builds[0].category, 'Cat');
-  const y = c.apply(x, { action: 'add', title: 'Other' }).state; assert.deepEqual(c.categories(y.builds).map((k) => k.name), ['Cat', c.UNCATEGORISED]);
+  const y = c.apply(x, { action: 'add', id: 'other', title: 'Other' }).state; assert.deepEqual(c.categories(y.builds).map((k) => k.name), ['Cat', c.UNCATEGORISED]);
   assert.match(c.brief(x.builds[0]), /— G1 —/); assert.equal(c.sortBuilds(y.builds, 'title')[0].title, 'L');
   const z = c.apply(y, { action: 'update', id: 'other', category: 'New' }).state; assert.equal(z.builds[1].category, 'New');
 });
 t('rename keeps the id; an empty name is refused', () => {
-  let x = c.apply(c.emptyState(), { action: 'add', title: 'R', steps }).state;
+  let x = c.apply(c.emptyState(), { action: 'add', id: 'r', title: 'R', steps }).state;
   x = c.apply(x, { action: 'rename', id: 'r', title: 'New name' }).state; assert.equal(x.builds[0].id, 'r'); assert.equal(x.builds[0].title, 'New name');
   x = c.apply(x, { action: 'rename-step', id: 'r', step: 's2', title: 'Step name' }).state; assert.equal(x.builds[0].steps[1].title, 'Step name'); assert.equal(x.builds[0].steps[1].text, 'contract');
   assert.throws(() => c.apply(x, { action: 'rename', id: 'r', title: ' ' }), /needs a name/);
@@ -108,7 +108,7 @@ const dir = mkdtempSync(join(tmpdir(), 'orch-')); process.env.AXF_BUILDS_STORE =
 process.env.AXF_FABLE_UPGRADE_APPROVAL = '1'; // these checks cover the approval rule (setting on); the off case is below
 const cli = await import('./orchestrator.mjs');
 const { loadPending } = await import('../../../../framework/cli/pending.mjs');
-cli.act({ action: 'add', title: 'Cli', steps: [{ text: 'one', model: 'Opus', estimate: '5 min' }] });
+cli.act({ action: 'add', id: 'cli', title: 'Cli', steps: [{ text: 'one', model: 'Opus', estimate: '5 min' }] });
 cli.act({ action: 'step', id: 'cli', step: 's1' });
 t('CLI: an approver comes only from Brett\'s environment, never from the change', () => {
   assert.equal(cli.withApprover({ action: 'approve', approver: { by: 'brett', via: 'console' } }, { CLAUDECODE: '1' }).approver, undefined, 'a session passing an approver in --json');
@@ -116,7 +116,7 @@ t('CLI: an approver comes only from Brett\'s environment, never from the change'
   assert.deepEqual(cli.withApprover({ action: 'approve' }, { AXF_APPROVER: 'brett', AXF_APPROVER_VIA: 'console' }).approver, { by: 'brett', via: 'console' });
 });
 t('CLI: a session can ask for an upgrade (axHub confirm call) but not approve it', () => {
-  cli.act({ action: 'add', title: 'Up', steps: [{ text: 'a', model: 'Opus', estimate: '5 min' }, { text: 'b', model: 'Fable', estimate: '5 min' }] });
+  cli.act({ action: 'add', id: 'up', title: 'Up', steps: [{ text: 'a', model: 'Opus', estimate: '5 min' }, { text: 'b', model: 'Fable', estimate: '5 min' }] });
   cli.act({ action: 'step', id: 'up', step: 's1' });
   const saved = { ...process.env }; process.env.CLAUDECODE = '1'; process.env.AXF_APPROVER = 'brett'; process.env.AXF_APPROVER_VIA = 'console';
   try { assert.throws(() => cli.act({ action: 'approve', id: 'up', phase: 1, approver: { by: 'brett', via: 'console' } }), /needs Brett's approval/); } finally { for (const k of ['CLAUDECODE', 'AXF_APPROVER', 'AXF_APPROVER_VIA']) if (k in saved) process.env[k] = saved[k]; else delete process.env[k]; }
@@ -162,7 +162,7 @@ t('the asset-conformance and API rules reach the brief from the build rules stor
 t('approvals off: an upgrade phase is clear, ticking it records the switch (approvals + a build note)', () => {
   c.setUpgradePolicy({ approvalRequired: false, source: 'test' });
   try {
-    let x = c.apply(c.emptyState(), { action: 'add', title: 'Auto', steps: [{ text: 'a', model: 'Opus', estimate: '5 min' }, { text: 'b', model: 'Fable', estimate: '5 min' }] }).state;
+    let x = c.apply(c.emptyState(), { action: 'add', id: 'auto', title: 'Auto', steps: [{ text: 'a', model: 'Opus', estimate: '5 min' }, { text: 'b', model: 'Fable', estimate: '5 min' }] }).state;
     x = c.apply(x, { action: 'step', id: 'auto', step: 's1' }).state;
     assert.equal(c.nextUp(x.builds[0]).needsApproval, false); assert.notEqual(x.builds[0].status, 'waiting');
     const br = c.brief(x.builds[0], x.rules); assert.doesNotMatch(br, /STOP/); assert.match(br, /no approval needed/); assert.match(br, /set to Fable and runs on Fable/);
@@ -175,16 +175,16 @@ t('approvals off: an upgrade phase is clear, ticking it records the switch (appr
 t('approvals off: request-upgrade upgrades at once (closes nothing open), raising a step needs nobody, deny still needs Brett', () => {
   c.setUpgradePolicy({ approvalRequired: false, source: 'test' });
   try {
-    let x = c.apply(c.emptyState(), { action: 'add', title: 'Req', steps: [{ text: 'a', model: 'Opus', estimate: '5 min', done: true }, { text: 'b', model: 'Fable', estimate: '5 min' }] }).state;
+    let x = c.apply(c.emptyState(), { action: 'add', id: 'req', title: 'Req', steps: [{ text: 'a', model: 'Opus', estimate: '5 min', done: true }, { text: 'b', model: 'Fable', estimate: '5 min' }] }).state;
     x = c.apply(x, { action: 'request-upgrade', id: 'req', phase: 1 }).state;
     assert.equal(x.builds[0].upgradeRequests.length, 0); assert.equal(x.builds[0].approvals[0].via, 'policy');
-    x = c.apply(x, { action: 'add', title: 'Raise', steps: [{ text: 'a', model: 'Opus', estimate: '5 min' }] }).state;
+    x = c.apply(x, { action: 'add', id: 'raise', title: 'Raise', steps: [{ text: 'a', model: 'Opus', estimate: '5 min' }] }).state;
     x = c.apply(x, { action: 'edit-step', id: 'raise', step: 's1', stepData: { model: 'Fable' } }).state; assert.equal(x.builds[1].steps[0].model, 'Fable');
     assert.throws(() => c.apply(x, { action: 'deny-upgrade', id: 'req', phase: 1 }), /needs Brett's approval/);
   } finally { c.setUpgradePolicy({ approvalRequired: true, source: 'test' }); }
 });
 t('approvals off: an open request filed while they were on is closed when the phase starts', () => {
-  let x = c.apply(c.emptyState(), { action: 'add', title: 'Old', steps: [{ text: 'a', model: 'Opus', estimate: '5 min', done: true }, { text: 'b', model: 'Fable', estimate: '5 min' }] }).state;
+  let x = c.apply(c.emptyState(), { action: 'add', id: 'old', title: 'Old', steps: [{ text: 'a', model: 'Opus', estimate: '5 min', done: true }, { text: 'b', model: 'Fable', estimate: '5 min' }] }).state;
   x = c.apply(x, { action: 'request-upgrade', id: 'old', phase: 1 }).state; assert.equal(x.builds[0].upgradeRequests[0].state, 'open');
   c.setUpgradePolicy({ approvalRequired: false, source: 'test' });
   try { x = c.apply(x, { action: 'step', id: 'old', step: 's2' }).state; assert.equal(x.builds[0].upgradeRequests[0].state, 'approved'); }

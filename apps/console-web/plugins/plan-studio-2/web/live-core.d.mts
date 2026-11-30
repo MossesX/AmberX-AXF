@@ -98,3 +98,4 @@ export function actionTarget(state: State, builds: Build[], ref: string): { buil
 export function normLook(v: unknown, state?: string): Look;
 export function normLooks(saved: unknown): Record<LiveState, Look>;
 export function lookClasses(l: Look): string;
+export function planRefOf(b: { id?: string; planRef?: string; source?: string } | null | undefined): string;

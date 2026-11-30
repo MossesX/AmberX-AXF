@@ -4,28 +4,39 @@
  *
  * Brett, Nov 29 2026: "You need to put a watchdog in the VPS to make sure this never happens again."
  *
- * One pass compares what runs (`observed`) with what may run (the expected-state document) and returns the actions:
+ * One build ID (Brett, Nov 30 2026; framework/spec/BUILD-ID.md): there is no hand-kept list of allowed builds or
+ * sessions any more. What may run is read from the builds store on every pass: a build that has an id and is not
+ * complete may have sessions; an axf session or a claude process that belongs to no such build may not.
+ *
+ * One pass compares what runs (`observed`) with the builds and returns the actions:
  *
  *   observed = { at,
  *     sessions:  [{ name, createdAt }],                       live tmux sessions (only axf-* ones are judged)
  *     processes: [{ pid, args, session, container, startedAt }]   live `claude -p` processes; session = the tmux
  *                                                             session it runs in ('' = none), container = inside docker
- *     builds:    [{ id, status, flow }],                      every build in the store (only active ones are judged)
+ *     builds:    [{ id, alias, status, flow, pr, deleted, sessions: [name…] }],   every build in the store; `sessions` =
+ *                                                             the session names its record carries (steps, last run)
  *     storeCount, storeError }                                the store's build count (null + error when unreadable)
  *   last = { storeCount }                                     the previous pass (for the jump check)
  *
- *   action = { kind: 'kill-session' | 'kill-process' | 'park-build' | 'store-jump' | 'grace' | 'skip',
- *              target, why, build?, from?, pid?, protected? }
+ *   action = { kind: 'kill-session' | 'kill-process' | 'store-jump' | 'store-unreadable' | 'grace' | 'skip',
+ *              target, why, build?, pid?, protected? }
  *
  * Rules:
- *   - anything a protected entry allows, and anything with "pipeline-autofixer" in its name or command line, is never
- *     touched (a hard guard on top of the file, so a broken or replaced file still never stops the Pipeline Autofixer);
- *   - an axf-* session not on the list: killed; younger than `graceSec` it gets one pass of grace (a launcher that
- *     registers right after it starts);
+ *   - the Pipeline Autofixer is never touched: anything with "pipeline-autofixer" in its name or command line, and the
+ *     sessions and builds of its own canary and fix runs (axf-autofix-*, autofix-*). A hard guard in the code;
+ *   - an open build = it has an id, is not deleted, and is not complete (landed, complete, built), archived or rejected;
+ *   - an axf-* session belongs to a build when its name is axf-<build id>--<agent> (or the build's alias, or a step
+ *     session axf-<build id>-<step>--<agent>), when the build's record names the session, or when it is the lander's
+ *     fix session for that build's PR (axf-lander-fix-pr<N>-…). A session that belongs to no open build is killed;
+ *     younger than `graceSec` it gets one pass of grace (the launcher starts the session a moment before the record
+ *     says so);
  *   - a `claude -p` process: judged by its session; one outside any tmux session and outside docker is killed when it
  *     is older than the grace; one inside a container is only reported (the console's own runs);
- *   - a build in an active status not on the list: parked (archived, with the status it left in `archivedFrom`, so
- *     `restore` puts it back); a session of that build is killed with it;
+ *   - builds are never parked by this watchdog: a build that should not run is refused by the intake gate
+ *     (framework/cli/build-gate.mjs), which parks it as Rejected, and its sessions then belong to no open build;
+ *   - a builds store that cannot be read: NOTHING is stopped that pass (with no builds, every session would look
+ *     orphaned) and the pass reports `store-unreadable`, which the IO side raises as a health@1 alert. Never silent;
  *   - the store: further than its tolerance from `expectedBuilds`, or from the previous pass's count, is a jump:
  *     flagged, never acted on.
  * Kinds of thing to judge are open: a new one is one more block in `decide()` and one more `kind` of action.
@@ -37,7 +48,7 @@ export const SCHEMA = 'expected-state-watchdog@1';
 export const RUN_FRAME = 'expected-state-watchdog-run@1';
 export const BY = 'expected-state-watchdog';
 export const TRIGGERS = Object.freeze(['timer', 'path', 'launch', 'manual', 'install', 'guard']);
-export const INTERVAL = Object.freeze({ min: 5, max: 20, default: 5 });
+export const INTERVAL = Object.freeze({ min: 5, max: 20, default: 20 }); // Brett, Nov 30 2026: every 20 minutes
 /** On by default; dry-run on by default until every launcher writes the file first (the PR says why). */
 export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, dryRun: true, intervalMin: INTERVAL.default, graceSec: 90, minGapSec: 30, notify: true,
   // the server watch (guard.mjs, server-core.mjs): disk, load, the console; cleanup = free disk / stop the cause by itself
@@ -45,8 +56,17 @@ export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, dryRun: true, int
 export const SETTING_KEYS = Object.freeze(Object.keys(DEFAULT_SETTINGS));
 /** Session names the watchdog judges. Every other tmux session (Brett's own shells) is not its business. */
 export const SESSION_PREFIX = 'axf-';
-/** The hard guard: never touched, whatever the file says. */
+/** The hard guard: the Pipeline Autofixer and its own canary and fix runs are never touched, whatever else is true. */
 export const NEVER_TOUCH = /pipeline-autofixer/i;
+const AUTOFIX_SESSION = /^axf-autofix-/i;
+const AUTOFIX_BUILD = /^autofix-/i;
+/** Is this session, build or command line the Pipeline Autofixer's? */
+export const isAutofixer = (kind, name) => { const n = String(name ?? ''); return NEVER_TOUCH.test(n) || (kind === 'session' && AUTOFIX_SESSION.test(n)) || (kind === 'build' && AUTOFIX_BUILD.test(n)); };
+
+/** Statuses of a build that is over or parked: its sessions have no business running. */
+export const CLOSED = Object.freeze(['landed', 'complete', 'built', 'archived', 'rejected']);
+/** An open build: it has an id, is not deleted, and is not complete, archived or rejected. The only thing that may own a session. */
+export const isOpen = (b) => !!b && typeof b.id === 'string' && !!b.id && !b.deleted && !CLOSED.includes(String(b.status ?? ''));
 
 const P2_ACTIVE = Object.freeze(['splitting', 'split', 'pulling-main', 'assigning-models', 'ready', 'sending', 'building', 'build-complete', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main']);
 /** Statuses that count as active: the contract's ACTIVE_STATUSES plus every Pipeline 2.0 status between pending and landed. */
@@ -82,55 +102,69 @@ export function buildOfSession(name) {
   return n.startsWith(SESSION_PREFIX) && cut > SESSION_PREFIX.length ? n.slice(SESSION_PREFIX.length, cut) : '';
 }
 
-const ageSec = (since, at) => { const t = Date.parse(since || ''); return Number.isFinite(t) ? (Date.parse(at) - t) / 1000 : Infinity; };
-const guarded = (state, kind, name, at) => NEVER_TOUCH.test(name) || C.isProtected(state, kind, name, at);
+/** The name part of an axf session: axf-<this>--<agent>, or everything after axf- when there is no agent part. */
+const partOf = (name) => { const n = String(name ?? ''); if (!n.startsWith(SESSION_PREFIX)) return ''; const cut = n.lastIndexOf('--'); return cut > SESSION_PREFIX.length ? n.slice(SESSION_PREFIX.length, cut) : n.slice(SESSION_PREFIX.length); };
+const prOf = (b) => /(\d+)\s*$/.exec(String(b?.pr ?? ''))?.[1] ?? '';
+/**
+ * The build a session belongs to and whether that build is open. → { build: id | '', open, why }.
+ * An exact name wins over a prefix, so a session of a finished build "foo-bar" is never taken for a step of an open "foo".
+ */
+export function ownerOf(name, builds) {
+  const list = Array.isArray(builds) ? builds.filter((b) => b && typeof b.id === 'string' && b.id) : [];
+  const part = partOf(name);
+  const named = list.find((b) => Array.isArray(b.sessions) && b.sessions.includes(name));
+  const exact = list.find((b) => b.id === part || (b.alias && b.alias === part));
+  const fix = /^lander-fix-pr(\d+)(?:-|$)/.exec(part);
+  const landing = fix ? list.filter((b) => prOf(b) === fix[1]) : [];
+  const step = exact || !part ? null : list.filter((b) => part.startsWith(`${b.id}-`) || (b.alias && part.startsWith(`${b.alias}-`))).sort((a, b) => b.id.length - a.id.length)[0] ?? null;
+  const owner = named ?? exact ?? landing.find(isOpen) ?? landing[0] ?? step ?? null;
+  if (!owner) return { build: '', open: false, why: fix ? `no build has PR ${fix[1]}` : part ? `no build has the ID "${part}"` : 'its name names no build' };
+  return { build: owner.id, open: isOpen(owner), why: isOpen(owner) ? `belongs to ${owner.id} (${owner.status})` : `its build ${owner.id} is ${owner.deleted ? 'deleted' : owner.status}` };
+}
 
-/** One pass → { actions, counts, store }. */
+const ageSec = (since, at) => { const t = Date.parse(since || ''); return Number.isFinite(t) ? (Date.parse(at) - t) / 1000 : Infinity; };
+
+/** One pass → { actions, counts, store }. `state` = the expected-state document (only its store reference is read). */
 export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}, blocks = null } = {}) {
   const s = normSettings(settings);
   const o = obj(observed); const at = o.at || new Date().toISOString();
   const actions = [];
-  const parked = new Set();
-
-  // builds first: a session of a parked build goes with it
-  for (const b of Array.isArray(o.builds) ? o.builds : []) {
-    if (!b?.id || !isActive(b.status)) continue;
-    if (guarded(state, 'build', b.id, at)) { actions.push({ kind: 'skip', target: `build ${b.id}`, protected: true, why: 'protected: the Pipeline Autofixer\'s own' }); continue; }
-    const v = C.allowed(state, 'build', b.id, at);
-    if (v.allowed) continue;
-    parked.add(b.id);
-    actions.push({ kind: 'park-build', target: `build ${b.id}`, build: b.id, from: b.status, flow: b.flow || '', by: b.statusBy || '', why: `active (${b.status}) but ${v.reason}` });
-  }
-
+  const builds = Array.isArray(o.builds) ? o.builds : [];
   const sessions = (Array.isArray(o.sessions) ? o.sessions : []).filter((x) => String(x?.name ?? '').startsWith(SESSION_PREFIX));
+  // an unreadable store: nothing is judged (with no builds every session would look orphaned). Reported, never silent
+  const blind = o.storeCount == null;
   const killed = new Set();
-  for (const x of sessions) {
-    if (guarded(state, 'session', x.name, at)) continue;
-    const v = C.allowed(state, 'session', x.name, at);
-    const build = buildOfSession(x.name);
-    if (v.allowed && !parked.has(build)) continue;
-    const why = parked.has(build) && v.allowed ? `its build ${build} is parked` : v.reason;
-    // a launcher blocked from starting this same thing (expected-state-cause@1) gets no grace: it was told once already
-    const blocked = blocks && x.launcher ? RC.blockOf(blocks, RC.attribute({ hint: x.launcher }).key, RC.thingOf({ build, session: x.name })) : null;
-    if (!parked.has(build) && !blocked && ageSec(x.createdAt, at) < s.graceSec) { actions.push({ kind: 'grace', target: `session ${x.name}`, why: `${why}; started ${Math.round(ageSec(x.createdAt, at))} s ago, stopped on the next pass if still not allowed` }); continue; }
-    killed.add(x.name);
-    actions.push({ kind: 'kill-session', target: `session ${x.name}`, session: x.name, build, launcher: x.launcher || '', why: blocked ? `${why}; started again by ${blocked.launcher.key}, blocked since ${blocked.firstAt} (block ${blocked.id})` : why });
-  }
 
-  for (const p of Array.isArray(o.processes) ? o.processes : []) {
-    if (!p?.pid || NEVER_TOUCH.test(`${p.args ?? ''} ${p.session ?? ''}`)) continue;
-    if (p.session) {
-      if (killed.has(p.session)) continue; // goes with its session
-      if (!p.session.startsWith(SESSION_PREFIX) || guarded(state, 'session', p.session, at)) continue;
-      const v = C.allowed(state, 'session', p.session, at);
-      if (v.allowed && !parked.has(buildOfSession(p.session))) continue;
-      if (sessions.some((x) => x.name === p.session)) continue; // the session's own verdict (grace or kill) covers it
-      actions.push({ kind: 'kill-process', target: `claude -p ${p.pid}`, pid: p.pid, session: p.session, why: `runs in session ${p.session}: ${v.allowed ? 'its build is parked' : v.reason}` });
-      continue;
+  if (!blind) {
+    for (const x of sessions) {
+      if (isAutofixer('session', x.name)) continue;
+      const own = ownerOf(x.name, builds);
+      if (own.open || isAutofixer('build', own.build)) continue;
+      const why = own.build ? own.why : `${own.why}: it belongs to no open build`;
+      // a launcher blocked from starting this same thing (expected-state-cause@1) gets no grace: it was told once already
+      const blocked = blocks && x.launcher ? RC.blockOf(blocks, RC.attribute({ hint: x.launcher }).key, RC.thingOf({ build: own.build || buildOfSession(x.name), session: x.name })) : null;
+      if (!blocked && ageSec(x.createdAt, at) < s.graceSec) { actions.push({ kind: 'grace', target: `session ${x.name}`, why: `${why}; started ${Math.round(ageSec(x.createdAt, at))} s ago, stopped on the next pass if it still belongs to no open build` }); continue; }
+      killed.add(x.name);
+      actions.push({ kind: 'kill-session', target: `session ${x.name}`, session: x.name, build: own.build || buildOfSession(x.name), launcher: x.launcher || '', why: blocked ? `${why}; started again by ${blocked.launcher.key}, blocked since ${blocked.firstAt} (block ${blocked.id})` : why });
     }
-    if (p.container) { actions.push({ kind: 'skip', target: `claude -p ${p.pid}`, pid: p.pid, why: 'inside a container (the console\'s own run): reported, not stopped' }); continue; }
-    if (ageSec(p.startedAt, at) < s.graceSec) { actions.push({ kind: 'grace', target: `claude -p ${p.pid}`, pid: p.pid, why: 'outside every tmux session; just started' }); continue; }
-    actions.push({ kind: 'kill-process', target: `claude -p ${p.pid}`, pid: p.pid, session: '', args: p.args || '', why: 'a claude -p process outside every tmux session: nothing on the expected-state list runs it' });
+
+    for (const p of Array.isArray(o.processes) ? o.processes : []) {
+      if (!p?.pid || NEVER_TOUCH.test(`${p.args ?? ''} ${p.session ?? ''}`)) continue;
+      if (p.session) {
+        if (killed.has(p.session)) continue; // goes with its session
+        if (!p.session.startsWith(SESSION_PREFIX) || isAutofixer('session', p.session)) continue;
+        const own = ownerOf(p.session, builds);
+        if (own.open || isAutofixer('build', own.build)) continue;
+        if (sessions.some((x) => x.name === p.session)) continue; // the session's own verdict (grace or kill) covers it
+        actions.push({ kind: 'kill-process', target: `claude -p ${p.pid}`, pid: p.pid, session: p.session, why: `runs in session ${p.session}: ${own.why}` });
+        continue;
+      }
+      if (p.container) { actions.push({ kind: 'skip', target: `claude -p ${p.pid}`, pid: p.pid, why: 'inside a container (the console\'s own run): reported, not stopped' }); continue; }
+      if (ageSec(p.startedAt, at) < s.graceSec) { actions.push({ kind: 'grace', target: `claude -p ${p.pid}`, pid: p.pid, why: 'outside every tmux session; just started' }); continue; }
+      actions.push({ kind: 'kill-process', target: `claude -p ${p.pid}`, pid: p.pid, session: '', args: p.args || '', why: 'a claude -p process outside every tmux session: it belongs to no build' });
+    }
+  } else {
+    actions.push({ kind: 'store-unreadable', target: 'the builds store', why: `${String(o.storeError || 'the store did not answer').slice(0, 300)}: nothing was judged this pass (${sessions.length} axf session${sessions.length === 1 ? '' : 's'} left as they are)` });
   }
 
   let store = null;
@@ -148,7 +182,7 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
     }
   }
 
-  const counts = { sessions: sessions.length, processes: (o.processes ?? []).length, active: (o.builds ?? []).filter((b) => isActive(b?.status)).length, builds: (o.builds ?? []).length };
+  const counts = { sessions: sessions.length, processes: (o.processes ?? []).length, active: builds.filter((b) => isActive(b?.status)).length, open: builds.filter(isOpen).length, builds: builds.length };
   return { actions, counts, store };
 }
 
@@ -156,17 +190,21 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
  *  in a container and cannot see the host's tmux, so it reads this from the last pass). Capped: SEEN_MAX per list. */
 export const SEEN_MAX = 200;
 export function seenOf(state, observed, actions = []) {
-  const o = obj(observed); const at = o.at || new Date().toISOString();
+  const o = obj(observed);
+  const all = Array.isArray(o.builds) ? o.builds : [];
   const verdict = (target) => actions.find((a) => a.target === target);
-  const one = (kind, name, target) => {
-    if (guarded(state, kind, name, at)) return 'protected';
-    const a = verdict(target);
-    return a ? a.kind : (C.allowed(state, kind, name, at).allowed ? 'allowed' : 'not-allowed');
+  const session = (name) => {
+    if (isAutofixer('session', name)) return 'protected';
+    const a = verdict(`session ${name}`);
+    if (a) return a.kind;
+    const own = ownerOf(name, all);
+    return own.open || isAutofixer('build', own.build) ? 'allowed' : 'not-allowed';
   };
   const sessions = (Array.isArray(o.sessions) ? o.sessions : []).filter((x) => String(x?.name ?? '').startsWith(SESSION_PREFIX)).slice(0, SEEN_MAX)
-    .map((x) => ({ name: x.name, createdAt: x.createdAt || '', launcher: x.launcher || '', verdict: one('session', x.name, `session ${x.name}`) }));
-  const builds = (Array.isArray(o.builds) ? o.builds : []).filter((b) => b?.id && isActive(b.status)).slice(0, SEEN_MAX)
-    .map((b) => ({ id: b.id, status: b.status, verdict: one('build', b.id, `build ${b.id}`) }));
+    .map((x) => ({ name: x.name, createdAt: x.createdAt || '', launcher: x.launcher || '', build: ownerOf(x.name, all).build, verdict: session(x.name) }));
+  // every open build that is at work: what may own a session right now
+  const builds = all.filter((b) => b?.id && isActive(b.status) && isOpen(b)).slice(0, SEEN_MAX)
+    .map((b) => ({ id: b.id, status: b.status, verdict: isAutofixer('build', b.id) ? 'protected' : 'allowed' }));
   const processes = (Array.isArray(o.processes) ? o.processes : []).filter((p) => p?.pid).slice(0, SEEN_MAX)
     .map((p) => ({ pid: p.pid, session: p.session || '', container: Boolean(p.container), verdict: NEVER_TOUCH.test(`${p.args ?? ''} ${p.session ?? ''}`) ? 'protected' : verdict(`claude -p ${p.pid}`)?.kind ?? 'allowed' }));
   return { sessions, builds, processes };
@@ -177,7 +215,7 @@ export const acting = (actions) => actions.filter((a) => ['kill-session', 'kill-
 
 /** One plain line per action (the log, the CLI and the FYI use the same words). */
 export function line(a, { dryRun = false } = {}) {
-  const verb = { 'kill-session': 'stopped', 'kill-process': 'stopped', 'park-build': 'parked (archived)', 'store-jump': 'flagged a jump in', grace: 'gave grace to', skip: 'left alone' }[a.kind] ?? a.kind;
+  const verb = { 'kill-session': 'stopped', 'kill-process': 'stopped', 'park-build': 'parked (archived)', 'store-jump': 'flagged a jump in', 'store-unreadable': 'could not read', grace: 'gave grace to', skip: 'left alone' }[a.kind] ?? a.kind;
   const would = dryRun && ['kill-session', 'kill-process', 'park-build'].includes(a.kind) ? `would have ${verb}` : verb;
   return `${would} ${a.target}${a.from ? ` (was ${a.from})` : ''}: ${a.why}${a.cause ? ` · launched by ${a.cause.key}` : ''}${a.handoff ? ` · ${a.handoff}` : ''}${a.ok === false ? ` · FAILED: ${a.error || 'no answer'}` : ''}`;
 }
@@ -185,17 +223,18 @@ export function line(a, { dryRun = false } = {}) {
 /** The FYI for a pass (null = nothing to say). Source pipeline, key expected-state:watchdog:<at> (notify.json). */
 export function alertOf(run) {
   const r = obj(run);
-  const did = (r.actions ?? []).filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump'].includes(a.kind));
+  const did = (r.actions ?? []).filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump', 'store-unreadable'].includes(a.kind));
   if (!did.length) return null;
-  const stops = did.filter((a) => a.kind !== 'store-jump');
+  const stops = did.filter((a) => !['store-jump', 'store-unreadable'].includes(a.kind));
   const jump = did.find((a) => a.kind === 'store-jump');
-  const head = stops.length ? `${r.dryRun ? 'would stop' : 'stopped'} ${stops.length} thing${stops.length === 1 ? '' : 's'} not on the expected-state list` : '';
+  const blind = did.find((a) => a.kind === 'store-unreadable');
+  const head = stops.length ? `${r.dryRun ? 'would stop' : 'stopped'} ${stops.length} thing${stops.length === 1 ? '' : 's'} that belong${stops.length === 1 ? 's' : ''} to no open build` : '';
   const blocks = new Set(stops.map((a) => a.block).filter(Boolean)).size;
   const fixes = new Set(stops.map((a) => /fix build (\S+)/.exec(a.handoff ?? '')?.[1]).filter(Boolean)).size;
   const rc = [blocks ? `blocked ${blocks} launcher${blocks === 1 ? '' : 's'}` : '', fixes ? `opened ${fixes} fix session${fixes === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
-  const title = `Watchdog ${[head, rc, jump ? 'builds store jumped' : ''].filter(Boolean).join(' · ')}${r.dryRun ? ' (dry run)' : ''}`;
+  const title = `Watchdog ${[head, rc, jump ? 'builds store jumped' : '', blind ? 'could not read the builds store: nothing was judged' : ''].filter(Boolean).join(' · ')}${r.dryRun && stops.length ? ' (dry run)' : ''}`;
   return {
-    source: 'pipeline', key: `expected-state:watchdog:${r.at}`, severity: jump || (!r.dryRun && stops.some((a) => a.ok === false)) ? 'warning' : 'info',
+    source: 'pipeline', key: `expected-state:watchdog:${r.at}`, severity: blind ? 'error' : jump || (!r.dryRun && stops.some((a) => a.ok === false)) ? 'warning' : 'info',
     link: 'view:expected-state',
     title, body: [...did.slice(0, 20).map((a) => `• ${line(a, { dryRun: r.dryRun })}`), did.length > 20 ? `… and ${did.length - 20} more in the watchdog log` : '',
       stops.length && !r.dryRun ? 'Undo a park: node deploy/expected-state/watchdog.mjs restore <build>' : ''].filter(Boolean).join('\n').slice(0, 1500),
