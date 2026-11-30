@@ -533,6 +533,12 @@ jobs:
               assert any(c['id'] == 'console-token' for c in sc['checks'])  # axf-plugin:systems-check
               bad = m.post('/api/plugins/systems-check/secret', json={'key': 'PATH', 'value': 'x'}); assert bad.status_code == 400, bad.text  # axf-plugin:systems-check
               print('systems check ok:', sc['counts'])  # axf-plugin:systems-check
+          # Every check above has passed and the app's lifespan has shut down. The interpreter's own native teardown
+          # aborted (SIGABRT, core dumped) on about one run in four (Nov 30 2026; faulthandler: main thread, no Python
+          # frame, only _cffi_backend loaded), turning a passed smoke red. End here so that teardown cannot.
+          import os, sys
+          sys.stdout.flush(); sys.stderr.flush()
+          os._exit(0)
           PY
       - uses: actions/upload-artifact@v4
         with:
