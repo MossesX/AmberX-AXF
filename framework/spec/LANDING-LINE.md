@@ -1,0 +1,140 @@
+# LANDING-LINE — landing-line@1 and the fix-PR flow
+
+Status: contract since Nov 14 2026 (build `replace-merge-queue-one-time-landing`; Brett: "We gotta get rid of that
+merge tier and start landing them one at a time"). The fix-PR flow was added Nov 30 2026 (build
+`lander-ci-fail-fix-goes-out-own-pr`). Reference engine: `framework/core/landing-line.mjs` (pure: no IO, no git, no
+model). Registry: `framework/schemas/landing-line.json`. Fixture: `framework/spec/fixtures/landing-line-migrate.json`
+and `fixtures/landing-line-fix-pr.json` (`spec/check-landing-line.mjs`). Runner on the VPS: `deploy/lander/run.mjs`
+(lander@1), which keeps the same rules on the builds store. Kotlin twin deferred (PORTING.md).
+
+## The line
+
+One ordered line of finished builds / PRs. They land one after the other, each on the main it will sit on. Exactly one
+entry is in flight; nothing is stacked on it.
+
+```
+waiting → merging-main → regenerating → checking → landing → landed
+              │               │            │          └→ merging-main   (main moved under it: once more)
+              └→ fix-filed    └→ fix-filed ├→ checking     (cancelled / superseded / stale run: not a result)
+                 (conflict)                └→ fix-pending  (failure / timed_out: red, see "Red CI" below)
+any live state → paused (by hand) → waiting (resume);  any live state → skipped (by hand, out of the line)
+fix-filed → waiting when the conflict fix lands on the branch (new head)
+```
+
+A cancelled, superseded or stale CI run is never a verdict: a result is only success (green) or failure / timed_out
+(red). Everything else re-runs on the same head and is logged as a retry on the attempt.
+
+## Red CI: the fix goes out as its own PR
+
+Brett, Nov 30 2026 (voice): "a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own
+branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the
+fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun
+of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never
+a skip."
+
+The rules, in order:
+
+1. A build runs CI once. Red is red: no re-run of CI on the build's branch, and no fix commit on it.
+2. The lander opens a **fix build**: its own record (`fixFor` names the original), its own branch `fix/<build>-<n>` cut
+   from `origin/main`, carrying only the fix for the failing checks. No feature work.
+3. The fix build lands by itself, ahead of its original in the line: one CI run, merged with its head pinned.
+4. A fix whose CI run is red is closed and the next fix attempt (`n + 1`) is opened the same way, again off main.
+   The chain has no cap: it goes on until one is green. After 3 attempts a systems check banner item says so; the
+   chain still goes on. There is no skip and no hand fix: nothing but a landed fix moves the original on.
+5. Once a fix is on main, the original lands on top: main is merged into its branch, and only the checks that were
+   red (the ones the fix was for) must pass on the merged head. The failing cycle is not run again in full. The
+   landing carries the gate verdict `fixed-by-pr` (GATE.md).
+6. The rule of PR 1042 stays: CI is never run again on a real failure without a fix. The only CI run a red build gets
+   after its one run is the one on the merged head of rule 5, and only when a fix for that red head has landed. An
+   infra error with no test output (a cancelled, timed-out or never-started runner) is still re-dispatched once per
+   head: it is not a verdict.
+
+A code conflict while merging main is not this flow: it has no red check to fix off main. It stays `fix-filed` and is
+resolved on the branch.
+
+### States
+
+| State | Held by | Meaning |
+| --- | --- | --- |
+| `ci-red` | a fix entry (terminal), a fix link | The one CI run was red. An original entry never rests here: the same transition files the fix and it is `fix-pending`. A fix entry whose run is red leaves the line as `ci-red` (history); its link on the original says `ci-red`. |
+| `fix-pending` | the original, a fix link | A fix build is filed (`fix/<build>-<n>` off main); its session is working. The slot is free: the line moves on. |
+| `fix-open` | the original, a fix link | The fix build finished and is in the line, right ahead of its original: its PR is open and gets its one CI run. |
+| `fix-landed` | the original, a fix link | The fix is on main. The original takes the slot next. |
+| `landing-on-fix` | the original (in flight) | Main (with the fix) is merged into the original's branch; only the checks that were red are read on the merged head. |
+
+`fix-pending`, `fix-open`, `fix-landed` and `landing-on-fix` are live states; `landing-on-fix` holds the slot;
+`ci-red` is terminal (history only).
+
+### Transitions
+
+```
+original:  checking ──check red──▶ fix-pending ──(fix entry added)──▶ fix-open ──(fix landed)──▶ fix-landed
+                                       ▲                                 │                          │ start
+                                       └────────(fix red: attempt n+1)───┘                          ▼
+                                       ▲                                                     landing-on-fix
+                                       └───────────────check red (attempt n+1)───────────────┤ check green
+                                                                                             ▼
+                                                                                          landing → landed
+fix entry: (add, ahead of its original) waiting → merging-main → regenerating → checking ─┬ green → landing → landed
+                                                                                          └ red   → ci-red (history)
+```
+
+| From | Event | To | What happens |
+| --- | --- | --- | --- |
+| `checking` (an original) | `check`, red | `fix-pending` | The attempt closes `red` with step `ci-red`. Fix link `n` is appended (`state: fix-pending`, `failedHead`, `failedChecks`) and the entry's `fix` is the request the host files (`fixRequest`: id `fix-<build>-<n>`, branch `fix/<build>-<n>`, base `main`, priority `P0`). The slot is free. |
+| `fix-pending` | `add` of an entry with `fixFor` | `fix-open` | The fix entry goes in right ahead of its original (never ahead of the one in flight). The link takes its PR and `state: fix-open`. |
+| `checking` (a fix entry) | `check`, red | `ci-red` (fix entry, history) and `fix-pending` (original) | The fix entry leaves the line. Its link says `ci-red`; link `n + 1` is appended, a new request is on the original. No fix is filed on the fix's own branch. |
+| `landing` (a fix entry) | `landed` | `landed` (fix entry) and `fix-landed` (original) | The link says `fix-landed` with the merge sha. |
+| `fix-landed` | `start` | `landing-on-fix` | Takes the slot; a new attempt opens with `onFix: n`. `next()` offers a `fix-landed` entry like a waiting one. |
+| `landing-on-fix` | `merged-main` | `landing-on-fix` | The merged head is recorded. |
+| `landing-on-fix` | `conflict` | `fix-filed` | Main with the fix conflicts in code: a conflict fix on the branch, as always. |
+| `landing-on-fix` | `check` | `landing` / `fix-pending` / same | Only the runs named in the landed link's `failedChecks` are read (`scopedRuns`). Green: `landing`, with `ci.by: fixed-by-pr`. Red: the next fix attempt. Running, cancelled, stale: same state. No named check has reported: `none`, it waits. |
+| `landing` (fixed by a PR) | `main-moved`, `land-rejected` | `landing-on-fix` | Main goes in again and the same checks are read again; never the full cycle. |
+| `fix-pending`, `fix-open`, `fix-landed` | `rejoin`, `land`, `check` | refused | No hand fix and no skip: a new head pushed onto the branch, or a merge without a landed fix, is not a way on. |
+| any of the four live states | `pause`, `resume`, `move`, `remove`, `skip` | as for every entry | Taking an entry out of the line by hand stays possible (it lands nothing). `resume` goes back to the state it was paused from. |
+
+`redo` guard (rule 6): `mayCheck(entry, head)` answers `{ ok, why }`. It is `ok` for a head that has had no verdict
+yet, and for the merged head of an entry whose newest fix link is `fix-landed`. It refuses every other head of an
+entry with a red verdict on it. The runner asks it before it starts a CI run.
+
+### Records
+
+Entry (landing-entry@1) additions:
+
+| Field | On | Shape |
+| --- | --- | --- |
+| `fixes` | the original | `[{ n, build, branch, pr, state, at, failedHead, failedChecks, runUrl, sha? }]`, oldest first. `state` is one of `fix-pending`, `fix-open`, `ci-red`, `fix-landed`. |
+| `fixFor` | a fix entry | `{ entry, build, attempt, failedHead, failedChecks }`: the original's entry id and build id, the attempt number. |
+| `fix` | the original, while `fix-pending` | the request the host files (kind `ci`: `attempt`, `base: main`, `branch: fix/<build>-<n>`). |
+| `ci.by` | an entry landing on a fix | `fixed-by-pr`; `ci.fix` is the fix PR. |
+| `needsLook` | the original | `true` from the third fix attempt on (`FIX_BANNER_AFTER`): the host raises a systems check banner item. The chain goes on. |
+
+Builds store (builds@1), written by the lander:
+
+| Field | On | Shape |
+| --- | --- | --- |
+| `fixFor` | the fix build | `{ build, attempt, failedHead, failedChecks }` |
+| `fixPrs` | the original build | `[{ build, pr, branch, attempt, state, at }]`, oldest first, same states as the links above |
+
+### The VPS runner (lander@1) on the same rules
+
+`deploy/lander/run.mjs` works on the builds store, one build at a time. The flow above maps to:
+
+| Line state | Builds store |
+| --- | --- |
+| `fix-pending` | original: `failed` in `running-ci`, `failure.kind: ci-red`, `failure.retry: fix-pr`, newest `fixPrs[]` link `fix-pending`; the fix build is `building` (its session is `axf-fix-<build>-<n>`) |
+| `fix-open` | the fix build is at `build-complete` or in a landing phase; the merge line puts it right ahead of its original |
+| `ci-red` (a fix) | the fix build is closed (`failed`, stopped, `failure.stopped: fix attempt n was red`), its PR closed; attempt `n + 1` is opened |
+| `fix-landed` | the fix build is `landed`; the original's link says `fix-landed` |
+| `landing-on-fix` | original: `pr-pulling-main` (main merged in, `main-repull.mjs apply`), then `running-ci` with `landing.onFix` set: only the checks in `fixFor.failedChecks` are read |
+| `landing` on a fix | original: `merging-main`; `landing.lastMerge.verdict` and `landed.verdict` are `fixed-by-pr` |
+
+## One surface, four transports
+
+| What | REST | MCP | CLI | Voice | Deep link |
+| --- | --- | --- | --- | --- | --- |
+| The line (fix chain under each original) | `GET /api/plugins/merge-queue/landing` | `landing-list` (plugin-commands@1) | `node framework/cli/landing-line.mjs status`, `node deploy/lander/run.mjs line` | "what is landing" | `view:merge-queue` | <!-- axf-plugin:merge-queue -->
+| A build's fix PRs | `GET /api/plugins/build-orchestrator/fix-prs/<build>` | `build-orchestrator_fix-prs` | `orchestrator.mjs fix-prs <id>` | `build.fixPrs` ("fix PRs of …") | `row:<build>/fix-pr:<n>` | <!-- axf-plugin:build-orchestrator -->
+| A plan item's fix PRs | `GET /api/plugins/plan-studio-2/fix-prs/<item>` | `plan-studio-2_fix-prs` | `tree.mjs fix-prs <item>` | `plan.fixPrs` | `item:<item>/fix-pr:<n>` | <!-- axf-plugin:plan-studio-2 -->
+
+Every transport answers with the same record (`fix-prs@1`: `{ build, fixFor, fixPrs, chain }`).
