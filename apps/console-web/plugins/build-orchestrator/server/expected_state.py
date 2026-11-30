@@ -1,0 +1,124 @@
+"""Expected state (expected-state@1) on the console: what may run on the VPS right now, and every change to it.
+
+One file on the VPS lists the tmux sessions that may exist, the builds that may be active and the one builds store
+with its expected build count (deploy/expected-state/expected-state.mjs, framework/spec/EXPECTED-STATE.md). Claude,
+every session and every launcher update it before they change what runs; Brett only reads it. Every route runs the
+same CLI that sessions run, so REST, MCP (the expected-state-* plugin commands), the CLI and voice are one path.
+
+  GET  /expected-state                 the document, its summary, where the file is (seeded false = no file yet: the seed)
+  GET  /expected-state/history         every change, newest first: who, when, why, the request word for word (?limit=&since=)
+  GET  /expected-state/check           may this run now? (?kind=session|build&name=)
+  POST /expected-state/allow           {kind, match, why, until?, label?} or {items: [{kind, match}], why}
+  POST /expected-state/disallow        {kind, match, why} or {items, why}; protected entries are refused
+  POST /expected-state/launch          {build, why, until?}: the build and its sessions (axf-<build>--*) in one change
+  POST /expected-state/finish          {build, why}: both off again
+  PUT  /expected-state/store           {expectedBuilds | sync: true, tolerance?, key?, where?, mode?, why}
+  POST /expected-state/reset           {why, confirm: true}: back to the seed (only the Pipeline Autofixer runs)
+
+A refusal is the CLI's own answer: 400 invalid, 404 not on the list, 409 protected or confirm first.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any, Callable
+
+from fastapi import APIRouter, HTTPException, Request
+
+HERE = Path(__file__).resolve().parent.parent
+ROOT = HERE.parents[3]
+CLI = ROOT / "deploy" / "expected-state" / "expected-state.mjs"
+STATUS = {"invalid": 400, "usage": 400, "not_found": 404, "protected": 409, "confirm": 409, "locked": 503, "unavailable": 503}
+SOURCES = {"api", "mcp", "voice"}
+MAX_BODY_KEYS = 20
+
+
+def run(op: str, data: dict[str, Any] | None = None, timeout: int = 60) -> dict[str, Any]:
+    """One op through expected-state.mjs → its answer; a refusal becomes the matching HTTP status with its words."""
+    try:
+        p = subprocess.run(["node", str(CLI), "api", op], cwd=ROOT, capture_output=True, text=True, timeout=timeout, input=json.dumps(data or {}))
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "the expected state took too long to answer") from None
+    except OSError as e:
+        raise HTTPException(503, f"the expected state could not run: {str(e)[:200]}") from None
+    lines = p.stdout.strip().splitlines()
+    try:
+        out = json.loads(lines[-1]) if lines else None
+    except json.JSONDecodeError:
+        out = None
+    if not isinstance(out, dict):
+        raise HTTPException(502, (p.stderr or p.stdout or "no output").strip()[-400:])
+    if not out.get("ok"):
+        raise HTTPException(STATUS.get(str(out.get("code")), 502), str(out.get("message") or "refused")[:400])
+    return out
+
+
+async def _json(request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001 — an empty body is an empty request
+        return {}
+    return body if isinstance(body, dict) and len(body) <= MAX_BODY_KEYS else {}
+
+
+def router_for(actor: Callable[[Request], str]) -> APIRouter:
+    r = APIRouter()
+
+    def change(request: Request, body: dict[str, Any], op: str, keys: tuple[str, ...]) -> dict[str, Any]:
+        """The fields a change may carry, who sent it (Brett's own click, else what the caller says, else api) and
+        the request word for word."""
+        who = actor(request)
+        data = {k: body[k] for k in keys if k in body}
+        source = str(body.get("source") or "")
+        data.update(why=str(body.get("why") or ""), by=f"console:{who}" if who else str(body.get("by") or "api")[:120],
+                    source=source if source in SOURCES else "api", session=str(body.get("session") or "")[:160],
+                    buildId=str(body.get("buildId") or "")[:160],
+                    said=f"{request.method} {request.url.path} {json.dumps({k: v for k, v in body.items() if k != 'said'}, ensure_ascii=False)}"[:4000])
+        return run(op, data)
+
+    @r.get("/expected-state")
+    def expected_state() -> dict[str, Any]:
+        return run("get")
+
+    @r.get("/expected-state/history")
+    def expected_state_history(limit: int = 100, since: str = "") -> dict[str, Any]:
+        return run("history", {"limit": max(1, min(int(limit), 5000)), "since": since[:40]})
+
+    @r.get("/expected-state/check")
+    def expected_state_check(kind: str = "", name: str = "") -> dict[str, Any]:
+        if kind not in ("session", "build") or not name.strip():
+            raise HTTPException(400, "send ?kind=session|build&name=<name>")
+        return run("check", {"kind": kind, "name": name.strip()[:400]})
+
+    @r.post("/expected-state/allow")
+    async def expected_state_allow(request: Request) -> dict[str, Any]:
+        return change(request, await _json(request), "allow", ("kind", "match", "items", "label", "until"))
+
+    @r.post("/expected-state/disallow")
+    async def expected_state_disallow(request: Request) -> dict[str, Any]:
+        return change(request, await _json(request), "disallow", ("kind", "match", "items"))
+
+    @r.post("/expected-state/launch")
+    async def expected_state_launch(request: Request) -> dict[str, Any]:
+        return change(request, await _json(request), "launch", ("build", "label", "until"))
+
+    @r.post("/expected-state/finish")
+    async def expected_state_finish(request: Request) -> dict[str, Any]:
+        return change(request, await _json(request), "finish", ("build",))
+
+    @r.put("/expected-state/store")
+    async def expected_state_store(request: Request) -> dict[str, Any]:
+        body = await _json(request)
+        if body.get("sync") is not True and "sync" in body:
+            body.pop("sync")
+        return change(request, body, "store", ("expectedBuilds", "sync", "tolerance", "key", "where", "mode"))
+
+    @r.post("/expected-state/reset")
+    async def expected_state_reset(request: Request) -> dict[str, Any]:
+        body = await _json(request)
+        if body.get("confirm") is not True:
+            raise HTTPException(409, "reset drops every entry that is not in the seed: send confirm: true")
+        return change(request, body, "reset", ("confirm",))
+
+    return r

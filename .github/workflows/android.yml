@@ -116,6 +116,7 @@ jobs:
       - run: node deploy/claude-login-notify.test.mjs               # every Claude sign-in verified and every token refresh confirmed saved: one phone alert each, never a token
       - run: node deploy/claude-workers.test.mjs                    # worker accounts: routing, limits, failover, cost per account
       - run: node --test 'deploy/watchdog/*.test.mjs'              # pipeline-watchdog@2: stuck statuses, dead tmux, usage limits → failed + retried forward on another account; layer 3 heals and alerts once; schedules retire the old crons
+      - run: node --test deploy/expected-state/expected-state.test.mjs   # expected-state@1: what may run on the VPS (seed = only the Pipeline Autofixer, protected), allow / disallow / launch / finish / store with who + why, history word for word, refusals write nothing, concurrent writers
       - run: node deploy/worker-routing.test.mjs                    # workers-api-routing: routing rules, per-account limits and queues, API spend caps, who may raise a cap
       - run: node deploy/claude-login.test.mjs                      # build-own-login: every headless build runs on its own Claude login copy (fake accounts + fake claude; logout/switch mid-run, refresh stays in the copy, no token printed)
       - run: node deploy/branch-protection.test.mjs                 # L2-09: the main ruleset (required checks = this workflow's job names, deploy-key-only bypass); nothing is applied without --yes
@@ -464,6 +465,7 @@ jobs:
             python apps/console-web/plugins/build-orchestrator/server/test_emergency.py  # send to emergency: 403 for the console token, agents and sessions; Brett's signed-in click tags the build and grants the emergency slots (orchestrator + Plan Studio 2.0 routes)  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/plan-studio-2/server/test_orchestrate.py  # sent plans through the server: 409 while locked, the orchestrator's steps listed, its actions through axf.build-dispatch@1, cancel unlocks  # axf-plugin:plan-studio-2
             python apps/console-web/plugins/build-orchestrator/server/test_watchdogs.py  # build-watchdogs@1 routes: status, one flat settings map (bad keys and values 400), Run asks the host, the systems check item  # axf-plugin:build-orchestrator
+            python apps/console-web/plugins/build-orchestrator/server/test_expected_state.py  # expected-state@1 routes: the seed before a file exists, launch / allow / finish / store / reset through the real CLI, who + why + the request word for word, 400 / 404 / 409 refusals  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/gate/test_auto_lander.py   # server auto-lander: gate REST routes, MCP parity with the CLI, systems-check item  # axf-plugin:gate
           } 2>&1 | tee /tmp/web-tests.log
       - name: Report web/Python test failures (on the build branch PR, else the "CI build errors" issue)

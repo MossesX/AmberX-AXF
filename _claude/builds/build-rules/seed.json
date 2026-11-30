@@ -148,6 +148,35 @@
     },
     {
       "$axf": "build-rule@1",
+      "id": "expected-state-first",
+      "title": "Expected state first: update what may run before changing what runs",
+      "text": "Expected state first (expected-state@1, Nov 29 2026, Brett: \"You're gonna constantly keep updating him all the time with every change.\"): one file on the VPS lists what may run right now (tmux sessions, active builds, the active builds store and its build count) and the watchdog stops whatever is not on it. Before you queue, launch, relaunch or stop anything that runs on the VPS (a build, a tmux or headless session, a cron or unit that starts them), or move, restore or re-import the builds store, update the file yourself, saying why: `node deploy/expected-state/expected-state.mjs launch <build> --why \"…\"` (the build and its sessions), `allow session|build <name> --why \"…\" [--until 2h]`, `finish <build> --why \"…\"` when it is done, `store --sync --why \"…\"` after builds were added or removed on purpose. Never start something that is not on it, never ask Brett to update it (he only reads it), and never take the Pipeline Autofixer's protected entries off. Read it with `get`, `check session|build <name>` and `history`. Spec: `framework/spec/EXPECTED-STATE.md`.",
+      "doer": "session",
+      "kind": "mechanical",
+      "phase": "dispatch",
+      "enabled": true,
+      "check": "",
+      "autofix": "",
+      "briefBlock": "rules",
+      "applies": "all",
+      "when": {},
+      "sources": [
+        {
+          "source": "brett:2026-11-29T00:00:00Z",
+          "file": "",
+          "line": 0,
+          "text": "You need to put a watchdog in the VPS to make sure this never happens again. Why can't we have a watchdog that you keep updated on the regular that just keeps us straight? You're gonna constantly keep updating him all the time with every change. That's not going to be anything I have to do, right? It's going to be automatically updated.",
+          "pass": 2
+        }
+      ],
+      "rev": 1,
+      "createdAt": "2026-11-15T14:30:00Z",
+      "updatedAt": "2026-11-15T14:30:00Z",
+      "updatedBy": "migration",
+      "note": "Brett, Nov 29 2026 (build expected-state-watchdog-vps-only-what). The file and its one command: deploy/expected-state/expected-state.mjs; REST, MCP and voice: the Build orchestrator's expected-state-* commands. The VPS watchdog compares what really runs against it."
+    },
+    {
+      "$axf": "build-rule@1",
       "id": "claude-settings-first",
       "title": "Read Claude settings first and follow them",
       "text": "Claude settings (Brett, Nov 3 2026): at session start and before acting, read Claude settings (`claude_settings_get`, or `node apps/console-web/plugins/claude-settings/claude-settings.mjs get`) and follow them. Owner-only ones (No wait, Include irreversible, launch without asking, default model, UI Review gate, raising caps) change only with Brett's own click in the console.",
@@ -4140,6 +4169,6 @@
     "file": "_claude/builds/reports/build-rules-tab-gate-rules-vps-owns/inventory.json",
     "at": "2026-11-15T14:30:00Z",
     "pass": 2,
-    "count": 119
+    "count": 120
   }
 }

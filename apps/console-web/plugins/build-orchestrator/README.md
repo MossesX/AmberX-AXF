@@ -123,6 +123,18 @@ a watch cannot load or its last run failed; Auto fix reinstalls the cron and run
 | Voice / actions | `watchdogs.status`, `watchdogs.run[:<watch>[:<build>]]`, `watchdogs.scan[:<watch>]`, `watchdogs.set:<key>:<value>`, `watchdogs.open[:caught\|watches\|settings]` (and the older `watchdog.status`, `watchdog.run[:<build>]`) |
 | Deep link | `build-orchestrator.focus:watchdog[?build=<id>]`; console-control `panel:build-orchestrator.watchdogs`, `setting:orchestrator.watchdogs.<key>` |
 
+### Expected state (expected-state@1)
+
+One file on the VPS says what may run right now: tmux sessions, active builds, the active builds store and its build
+count (`framework/spec/EXPECTED-STATE.md`). Sessions and launchers update it before they change what runs; Brett only
+reads it. `server/expected_state.py` runs the same command sessions run, `deploy/expected-state/expected-state.mjs`.
+
+| Reach it | How |
+|---|---|
+| REST | `GET expected-state`, `GET expected-state/history?limit=&since=`, `GET expected-state/check?kind=&name=`, `POST expected-state/allow\|disallow {kind, match \| items, why}`, `POST expected-state/launch\|finish {build, why}`, `PUT expected-state/store {expectedBuilds \| sync, tolerance, why}`, `POST expected-state/reset {why, confirm: true}` |
+| MCP / voice | plugin commands `expected-state`, `expected-state-history`, `expected-state-check`, `expected-state-allow`, `expected-state-disallow`, `expected-state-launch`, `expected-state-finish`, `expected-state-store`, `expected-state-reset` |
+| CLI | `axf expected-state …` (= `node deploy/expected-state/expected-state.mjs …`) |
+
 The older per-watch routes and commands still answer (`watchdog/*` for the row cleaner, `recovery-watchdog/*` for the
 session watch).
 
