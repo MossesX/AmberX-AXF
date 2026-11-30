@@ -83,7 +83,7 @@ import { fileURLToPath } from 'node:url';
 import * as L from './lander-core.mjs';
 import * as G from './git.mjs';
 import { makeStore, memoryStore } from './store.mjs';
-import { FIX_MODEL, defaultFixSession, fixWorktree } from './fix-session.mjs';
+import { FIX_MODEL, defaultFixSession, fixLimitState, fixWorktree } from './fix-session.mjs';
 import { crewSay } from '../../framework/cli/crew-say.mjs';
 import { ASK_STATE, SKIP_STATE, defaultHold, makeCiSkip } from './ci-skip.mjs';
 
@@ -264,7 +264,7 @@ export function defaultCodeRefresh(s) {
   };
 }
 
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => fixLimitState(session, since), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -861,7 +861,14 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const src = fr.of?.kind ? fr.of : fr;
         if (fr.fix?.at) {
           if (head && head !== fr.fix.head) { if (!write({ status: 'running-ci', note: `Lander: the fix pushed ${head.slice(0, 9)}; CI runs on it` })) return 'stop'; act(`the fix pushed ${head.slice(0, 9)}`); return 'running-ci'; }
-          if (L.fixTimedOut(fr.fix, at, cfg)) return fail('fix-timeout', { why: `fix session ${fr.fix.n || 1} (${fr.fix.session || 'no session name'}) pushed nothing to ${branch} in ${cfg.fixTimeoutMin} min`, head, pr, of: src });
+          // account-switch@1: a fix session that hit an account limit is not a failed fix. Waiting for an account with its
+          // model: it keeps its place (the watchdog's retry pass resumes it); moved to another account: its time runs
+          // from the move. Neither charges the fix budget.
+          let lim = { waiting: null, lastSwitchAt: '' };
+          try { lim = fixLimit(fr.fix.session, fr.fix.at) || lim; } catch { /* no switch log: the plain timeout */ }
+          if (lim.waiting) { out.waiting = `fix session ${fr.fix.n || 1} (${fr.fix.session}) waits for an account with ${lim.waiting.model || fr.fix.model || FIX_MODEL} (${str(lim.waiting.waitReason || 'limit', 60)}); the fix budget is not charged`; return 'stop'; }
+          const clock = lim.lastSwitchAt && lim.lastSwitchAt > fr.fix.at ? { ...fr.fix, at: lim.lastSwitchAt } : fr.fix;
+          if (L.fixTimedOut(clock, at, cfg)) return fail('fix-timeout', { why: `fix session ${fr.fix.n || 1} (${fr.fix.session || 'no session name'}) pushed nothing to ${branch} in ${cfg.fixTimeoutMin} min`, head, pr, of: src });
           out.waiting = `fix session ${fr.fix.n || 1}${fr.fix.session ? ` (${fr.fix.session})` : ''} works on ${branch} (${fr.fix.model || FIX_MODEL}, since ${fr.fix.at})`; return 'stop';
         }
         if (dry) { out.waiting = `would start a fix session on ${branch}`; return 'stop'; }

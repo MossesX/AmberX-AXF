@@ -607,3 +607,25 @@ test('L2-12: a killed tick\'s lock is dropped at once; a running tick\'s lock ho
   writeFileSync(f, ''); assert.equal(takeLock(f).ok, false);
   utimesSync(f, old, old); const late = takeLock(f); assert.ok(late.ok); late.release();
 });
+
+// ------------------------------------------------------------------ account-switch@1: a limit is not a failed fix
+
+test('account-switch@1: a fix session waiting for an account with its model is not charged at the fix timeout', async () => {
+  const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
+  const gh = github(r, () => 'failure');
+  const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  let fixes = 0; let waiting = true; let moved = '';
+  const fixLimit = () => ({ waiting: waiting ? { model: 'fable', waitReason: 'no-account-with-model' } : null, lastSwitchAt: moved });
+  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, fixTimeoutMin: 60 }), fixLimit, fixSession: () => { fixes++; return { exit: 0, session: 'axf-lander-fix-pr1-1', model: 'fable' }; } });
+  await tick(opts); now.add(3); await tick(opts);
+  assert.equal(fixes, 1);
+  now.add(90); const out = await tick(opts);
+  assert.match(out.waiting, /waits for an account with fable/);
+  assert.equal(store.list[0].failure.kind === 'fix-timeout', false, 'no fix-timeout while it waits');
+  assert.equal(fixes, 1, 'no second fix session started');
+  // it resumed on another account 10 min ago: the timeout runs from the move
+  waiting = false; moved = new Date(Date.parse(now()) - 10 * 60e3).toISOString();
+  const out2 = await tick(opts);
+  assert.match(out2.waiting, /works on/);
+  assert.equal(fixes, 1);
+});
