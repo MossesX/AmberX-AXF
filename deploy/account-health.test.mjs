@@ -4,7 +4,7 @@
  * No network, no claude binary, no real accounts: a temp folder for every path, fake probes and a fake fetch.
  *   node deploy/account-health.test.mjs
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -120,6 +120,25 @@ ea = await P.probeApi({ name: 'k1', kind: 'api' }, cfg, { env, now, fetchImpl: f
 ok(ea.status === 'expired' && ea.why === 'API key refused', 'a refused key = expired');
 ea = await P.probeApi({ name: 'nokey', kind: 'api' }, cfg, { env, now, fetchImpl: fakeFetch([]) });
 ok(ea.status === 'unknown' && /no API key/.test(ea.why), 'no key saved = unknown, nothing sent');
+
+console.log('a subscription check on the account\'s one shared login (fake claude, fake network)');
+{
+  const bin = join(tmp, 'fake-claude.sh'); const seen = join(tmp, 'fake-claude.env');
+  // the fake renews the token in the config dir it was given, as Claude Code does, and answers "ok"
+  writeFileSync(bin, `#!/bin/sh\nenv > '${seen}'\nprintf '%s' '{"claudeAiOauth":{"accessToken":"at-renewed","refreshToken":"rt-renewed","expiresAt":1794000000000}}' > "$CLAUDE_CONFIG_DIR/.credentials.json"\necho '{"type":"assistant","message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"ok"}]}}'\necho '{"type":"result","total_cost_usd":0.0015,"usage":{"input_tokens":361}}'\n`);
+  chmodSync(bin, 0o755);
+  login('w3', 'rt-w3');
+  const heard = [];
+  const fetchImpl = async (url, o = {}) => { heard.push([url, o.headers?.Authorization]); return /usage/.test(url) ? { status: 200, json: async () => ({ five_hour: { utilization: 10 }, seven_day: { utilization: 20 } }) } : { status: 200, json: async () => ({ data: [{ id: 'claude-opus-5-5' }] }) }; };
+  const es = await P.probeSubscription({ name: 'w3', kind: 'subscription' }, cfg, { env: { ...env, AXF_PROBE_CLAUDE: bin }, now, fetchImpl });
+  const ran = Object.fromEntries(readFileSync(seen, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  ok(ran.CLAUDE_CONFIG_DIR === join(A, '.shared', 'w3'), 'the check runs on the account\'s one shared config dir, not a private copy');
+  ok(ran.CLAUDE_CODE_DISABLE_CLAUDE_MDS === '1' && ran.CLAUDE_CODE_DISABLE_AUTO_MEMORY === '1', 'no CLAUDE.md and no auto memory');
+  ok(es.status === 'ok' && es.models.join() === 'opus', 'the session answered: ok, models from the list');
+  ok(heard.length === 2 && heard.every(([, a]) => a === 'Bearer at-renewed'), 'the usage and models reads use the token the check just renewed');
+  ok(JSON.parse(readFileSync(join(A, '.shared', 'w3', '.credentials.json'), 'utf8')).claudeAiOauth.refreshToken === 'rt-renewed', 'the renewal stays in the one shared login');
+  rmSync(join(A, 'w3'), { recursive: true, force: true }); rmSync(join(A, '.shared', 'w3'), { recursive: true, force: true });
+}
 
 console.log('a whole check: store, notifications, back / out');
 reset();

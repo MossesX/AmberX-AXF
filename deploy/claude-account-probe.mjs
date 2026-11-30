@@ -159,7 +159,9 @@ function bareCopy(L, name, env) {
   mkdirSync(base, { recursive: true, mode: 0o700 }); chmodSync(base, 0o700);
   const snap = L.snapshot({ dir: base, session: `probe-${name}`, account: name, env });
   for (const n of readdirSync(snap.dir)) { const f = join(snap.dir, n); try { if (lstatSync(f).isSymbolicLink()) unlinkSync(f); } catch { /* raced */ } }
-  const g = readJson(join(snap.dir, '.claude.json'));
+  // a saved subscription runs in its account's one shared config dir (claude-login.mjs shareHome): never edited here;
+  // --strict-mcp-config, --setting-sources "" and the env below keep its MCP servers, settings, hooks and CLAUDE.md out
+  const g = snap.shared ? null : readJson(join(snap.dir, '.claude.json'));
   if (g && typeof g === 'object') {
     for (const k of ['mcpServers', 'projects', 'oauthAccount']) delete g[k];
     writeFileSync(join(snap.dir, '.claude.json'), JSON.stringify(g), { mode: 0o600 });
@@ -181,6 +183,7 @@ export async function probeSubscription(row, cfg, { env = process.env, fetchImpl
       const e = L.childEnv(snap, env);
       for (const k of Object.keys(e)) if (/^CLAUDECODE$|^CLAUDE_CODE_(ENTRYPOINT|SSE_PORT|SESSION)|^AXF_(SESSION|SURFACE)$|^MCP_/.test(k)) delete e[k];
       e.PATH = `${join(homedir(), '.local', 'bin')}:${e.PATH || '/usr/bin:/bin'}`;
+      Object.assign(e, { CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' });
       const args = ['-p', PROMPT, '--model', 'opus', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '',
         '--system-prompt', SYSTEM, '--no-session-persistence', '--max-turns', '1'];
       const r = await runClaude(env.AXF_PROBE_CLAUDE || 'claude', args, { cwd: join(probeDir(env), 'cwd'), env: e }, cfg.timeoutSec * 1000);
@@ -188,7 +191,8 @@ export async function probeSubscription(row, cfg, { env = process.env, fetchImpl
       hit = W.hitOf(`${session.errorText} ${r.stderr}`, session.ok ? 0 : (r.exit || 1));
       if (r.exit === 124 && !hit) session.errorText = `no answer in ${cfg.timeoutSec} s`;
     }
-    const c = readJson(join(snap.dir, '.credentials.json'))?.claudeAiOauth;
+    // the login it ran on: the shared config dir's credentials (a renewal by this check lands there), else the copy
+    const c = readJson(join(snap.config || snap.dir, '.credentials.json'))?.claudeAiOauth ?? readJson(join(snap.dir, '.credentials.json'))?.claudeAiOauth;
     access = c?.accessToken || snap.env?.CLAUDE_CODE_OAUTH_TOKEN || '';
     expiresAt = c?.expiresAt ? iso(c.expiresAt) : '';
   } catch (e) {

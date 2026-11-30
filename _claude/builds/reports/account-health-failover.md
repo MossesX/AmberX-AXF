@@ -1,7 +1,22 @@
 # Account health check + one shared status store (account-health-failover)
 
-Build `account-health-failover` (Opus, Nov 8 2026), branch `claude/account-health-failover`, stacked on
-`claude/account-failover-notify` (PR #392), which is stacked on #389. Land #389, then #392, then this one.
+Build `account-health-failover` (Opus, Nov 8 2026; re-landed Nov 30 2026), branch `claude/account-health-failover`.
+
+**Re-land (Nov 30 2026).** The first PR (#394) was stacked on #392, which was stacked on #389. When #389 merged its
+branch was deleted, GitHub closed #392 and then #394 unmerged, and nothing moved them for 21 days. #392 was re-landed on
+current main as #1015 (`claude/account-failover-notify`). This branch is #1015's head plus this build's four commits,
+picked onto it, and the PR targets `main` directly, so a deleted base branch can't close it again. Merge #1015 first or
+just this one: either way the work lands once. What changed against the Nov 8 version:
+- Main now runs every build on a subscription account in that account's one shared config dir
+  (`~/.claude-accounts/.shared/<name>`, under a host-wide token lock). The check session uses it too. It reads the
+  token from there after the session (a renewal lands in the one shared login, never in a private copy), and it runs
+  with `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. The shared dir links the user's
+  CLAUDE.md, so the run's flags alone no longer kept it out. New test: a fake `claude` checks the config dir, the
+  env, and that the usage and models reads use the renewed token.
+- `markLimit` keeps main's real resets (message, stream `rate_limit_event`, a day for a weekly limit) and still writes
+  the shared store. The status rows carry main's `usage` / `usageLeft` next to the store's `models` / `health`.
+- `deploy/account-health.test.mjs` runs in CI (`android.yml`). `claude-workers.test.mjs` resets the store before main's
+  build-account cases.
 
 Brett asked for five parts (A-E). B (failover), C (phone alert on every account problem) and D (one home per login, why
 account-1's refresh failed) were already built by the parallel build `account-failover-notify` (#392) when this one
