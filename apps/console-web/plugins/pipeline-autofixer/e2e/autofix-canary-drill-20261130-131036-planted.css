@@ -1,0 +1,6 @@
+/*
+ * PLANTED FAILURE: Pipeline Autofixer recovery drill (e2e/planted.mjs), canary autofix-canary-drill-20261130-131036.
+ * This file fails the theme check on purpose (a literal colour) so the lander has a red check to catch and fix.
+ * The fix: delete this file. It must never reach main.
+ */
+.autofix-canary-planted { color: #ff00aa; }
