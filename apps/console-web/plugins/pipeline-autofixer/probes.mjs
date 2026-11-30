@@ -555,6 +555,25 @@ containerProbe('container-console', 'Console container healthy', ['axf-console']
   '`docker logs --tail 80 axf-console`, then `docker start axf-console`; `bash /opt/axf/deploy/console-doctor.sh` checks the rest; the updater (/usr/local/bin/axf-console-update, log /var/log/axf-console-update.log) rebuilds it.');
 
 register({
+  id: 'build-rule-checks', title: 'Every switched-on build rule has its check script on main', severity: 'high',
+  async run() {
+    // A build session may add a rule to the live store before the PR with its check script has landed (docs-readme,
+    // Nov 29 2026): then ci-checks runs a script that is not there and fails every build in the pipeline.
+    const file = join(DATA, 'build-rules', 'store.json');
+    const store = readJson(file);
+    if (!store) return pass(`${file} is not here or not readable: nothing to check`);
+    const on = (store.rules || []).filter((r) => r && r.enabled !== false && String(r.check || '').trim());
+    const scripts = (cmd) => String(cmd).split(/\s+/).filter((t) => /^[\w./-]+\.(?:mjs|cjs|js|sh)$/.test(t) && !t.startsWith('/'));
+    const broken = on.map((r) => ({ id: r.id, check: r.check, missing: scripts(r.check).filter((p) => !existsSync(join(ROOT, p))), by: r.updatedBy || '' }))
+      .filter((r) => r.missing.length);
+    const data = { checked: on.map((r) => r.id), broken };
+    if (!broken.length) return pass(`${on.length} switched-on rule(s) with a check, every script present`, data);
+    return fail(`${broken.length} switched-on build rule(s) run a check script that is not on main, so their check fails every build: ${list(broken.map((r) => `${r.id} (${r.missing.join(', ')}${r.by ? `, last set by ${r.by}` : ''})`))}`,
+      'Switch the rule off until the PR that adds its script has landed: Builds → VPS Configuration → Build rules (or the gate plugin\'s build_rules_toggle op). Switch it back on once the script is on main.', { data });
+  },
+});
+
+register({
   id: 'state-litter', title: 'Pipeline state folder has no leftover temp files', severity: 'low',
   async run(ctx) {
     const dir = join(DATA, 'pipeline'); let names;
