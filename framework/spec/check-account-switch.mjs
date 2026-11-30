@@ -10,13 +10,12 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import * as A from '../core/account-switch.mjs';
+import * as D from '../core/claude-limit-detect.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIX = join(ROOT, 'framework/spec/fixtures/account-switch.json');
-const DETECT = join(ROOT, 'framework/core/claude-limit-detect.mjs');
-const D = existsSync(DETECT) ? await import(pathToFileURL(DETECT).href) : null;
 let n = 0; let failed = 0;
 const ok = (c, what) => { n++; if (!c) { failed++; console.error(`FAIL ${what}`); } };
 const eq = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
@@ -81,8 +80,45 @@ const LOG = [
 ];
 const FILTERS = [{}, { build: 'demo' }, { account: 'moses' }, { since: '2026-11-30T09:00:00.000Z' }, { since: String(Date.parse('2026-11-30T09:00:00.000Z')) }, { outcome: 'waiting', build: 'other' }, { account: 'nobody' }];
 
-// The limit detector's cases (the Claude CLI's own messages); filled in when the detector is there.
-const DETECT_CASES = D?.FIXTURE_CASES ?? [];
+// The limit detector's cases: the Claude CLI's own out-of-credits and usage-limit messages, their reset-time hints, and
+// what must not count. `stdout` / `stderr` are the tails a caller passes.
+const j = (o) => JSON.stringify(o);
+const DETECT_CASES = [
+  { name: 'weekly limit with a dated reset', exit: 1, stdout: "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)", stderr: '' },
+  { name: 'session limit, reset as a wall-clock time in a zone', exit: 1, stdout: "You've hit your session limit · resets 3pm (America/New_York)", stderr: '' },
+  { name: '5-hour limit, curly apostrophe', exit: 1, stdout: 'You’ve hit your 5-hour limit ∙ resets in 4h 30m', stderr: '' },
+  { name: 'plain limit, no reset time', exit: 1, stdout: "You've hit your limit", stderr: '' },
+  { name: 'the old epoch form', exit: 1, stdout: 'Claude AI usage limit reached|1796100000', stderr: '' },
+  { name: 'usage limit reached, reset on a weekday', exit: 1, stdout: 'Claude usage limit reached. Your limit resets Thursday at 9am (UTC).', stderr: '' },
+  { name: 'limit reached with an ISO reset', exit: 1, stdout: '5-hour limit reached ∙ resets 2026-11-30T15:00:00Z', stderr: '' },
+  { name: 'a limit for one model: Fable', exit: 1, stdout: "You've hit your Fable limit ∙ resets Dec 2, 9am (UTC)", stderr: '' },
+  { name: 'a limit for one model: Opus weekly', exit: 1, stdout: "You've hit your Opus weekly limit ∙ resets Mon 9:30am (UTC)", stderr: '' },
+  { name: 'a limit for one model: Sonnet counts as opus', exit: 1, stdout: 'Sonnet weekly limit reached ∙ resets in 2 days', stderr: '' },
+  { name: 'out of extra usage', exit: 1, stdout: "You're out of extra usage · resets 3am (UTC)", stderr: '' },
+  { name: 'a clean exit still counts', exit: 0, stdout: "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)", stderr: '' },
+  { name: 'a killed session still shows its limit', exit: 143, stdout: "building…\nYou've hit your daily limit ∙ resets 11pm (UTC)", stderr: '' },
+  { name: 'the newest message gives the reset time', exit: 1, stdout: "You've hit your session limit ∙ resets 11am (UTC)\nretrying\nYou've hit your session limit ∙ resets 1pm (UTC)", stderr: '' },
+  { name: 'out of API credit', exit: 1, stdout: '', stderr: 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}' },
+  { name: 'credit balance is too low (short form)', exit: 1, stdout: 'Credit balance is too low', stderr: '' },
+  { name: 'out of credits', exit: 1, stdout: '', stderr: 'Error: this organization is out of credits' },
+  { name: 'billing_error', exit: 1, stdout: '', stderr: 'API Error: 402 {"type":"error","error":{"type":"billing_error","message":"Payment required"}}' },
+  { name: 'credits win over a usage limit', exit: 1, stdout: "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)", stderr: 'Credit balance is too low' },
+  { name: 'stream-json: the result line', exit: 1, stdout: j({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)" }), stderr: '' },
+  { name: 'stream-json: a synthetic assistant message', exit: 1, stdout: j({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text: 'Claude AI usage limit reached|1796100000' }] } }), stderr: '' },
+  { name: 'stream-json: a rejected rate_limit_event', exit: 1, stdout: j({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: 1796100000 } }), stderr: '' },
+  { name: 'stream-json: a rejected rate_limit_event for one model', exit: 1, stdout: j({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day_fable', resetsAt: 1796100000 } }), stderr: '' },
+  { name: 'stream-json: an allowed rate_limit_event is not a limit', exit: 0, stdout: j({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', resetsAt: 1796100000 } }), stderr: '' },
+  { name: 'stream-json: the model writing the words is not a limit', exit: 0, stdout: j({ type: 'assistant', message: { model: 'claude-fable-5-2', content: [{ type: 'text', text: "The test prints You've hit your weekly limit." }] } }), stderr: '' },
+  { name: 'stream-json: a tool result with the words is not a limit', exit: 1, stdout: j({ type: 'user', message: { content: [{ type: 'tool_result', content: 'Credit balance is too low' }] } }), stderr: '' },
+  { name: 'a dead login is not a limit', exit: 1, stdout: 'Invalid API key · Please run /login', stderr: '' },
+  { name: 'an expired token is not a limit', exit: 1, stdout: '', stderr: 'OAuth token has expired' },
+  { name: 'a short rate limit (429) is not a limit', exit: 1, stdout: '', stderr: 'API Error: 429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your organization rate limit"}}' },
+  { name: 'an overloaded API (529) is not a limit', exit: 1, stdout: '', stderr: 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}' },
+  { name: 'a crash is not a limit', exit: 139, stdout: 'Segmentation fault', stderr: '' },
+  { name: 'the build limit is not an account limit', exit: 3, stdout: 'Not started: the VPS hard build limit stayed full for a day.', stderr: '' },
+  { name: 'a clean run', exit: 0, stdout: '■ done', stderr: '' },
+  { name: 'nothing at all', exit: 1, stdout: '', stderr: '' },
+];
 
 const out = {
   $axf: A.SCHEMA,
@@ -93,12 +129,12 @@ const out = {
   ids: [[NOW, 'axf-Demo build', '1a2b'], ['', '', ''], [Date.parse(NOW), 'fix/demo#2', 'ZZ9!']].map((args) => ({ args, id: A.switchId(...args) })),
   waiting: { log: LOG, waitingOf: A.waitingOf(LOG).map((r) => r.id), byModel: A.waitingByModel(LOG) },
   filters: FILTERS.map((f) => ({ filter: f, ids: A.filterSwitches(LOG, f).map((r) => r.id) })),
-  ...(D ? { detect: DETECT_CASES.map((c) => ({ ...c, result: D.classify(c.exit, c.stdout, c.stderr, { now: c.now ?? NOW }) })) } : {}),
+  detect: DETECT_CASES.map((c) => ({ ...c, now: NOW, result: D.classify(c.exit, c.stdout, c.stderr, { now: Date.parse(NOW) }) })),
 };
 
 if (process.argv.includes('--write')) {
   writeFileSync(FIX, `${JSON.stringify(out, null, 2)}\n`);
-  console.log(`account-switch@1: fixture written (${out.picks.length} picks, ${out.records.length} records${D ? `, ${out.detect.length} limit cases` : ''})`);
+  console.log(`account-switch@1: fixture written (${out.picks.length} picks, ${out.records.length} records, ${out.detect.length} limit cases)`);
   process.exit(0);
 }
 
@@ -163,6 +199,20 @@ const schema = JSON.parse(readFileSync(join(ROOT, 'framework/schemas/account-swi
 for (const c of fx.records ?? []) for (const k of schema.required) ok(k in (c.result ?? {}), `${c.name}: the record has the schema's required field ${k}`);
 for (const k of Object.keys(A.normSwitchRecord({}))) ok(k in schema.properties, `the schema describes the record field ${k}`);
 eq(schema.properties.outcome.enum, A.OUTCOMES, 'the schema lists the same outcomes as the engine');
+
+// the detector: only the three kinds, a reset in the future, credits name no model, and what never counts
+eq(D.KINDS, ['credits', 'usage-limit', 'none'], 'the detector answers credits | usage-limit | none');
+for (const c of fx.detect ?? []) {
+  const r = c.result ?? {};
+  ok(D.KINDS.includes(r.kind), `${c.name}: kind ${r.kind}`);
+  ok(r.resetAt === '' || Date.parse(r.resetAt) > Date.parse(c.now), `${c.name}: a reset time is in the future or empty`);
+  ok(r.kind !== 'none' ? r.match.length > 0 && r.match.length <= 300 : r.match === '' && r.resetAt === '' && r.model === '', `${c.name}: the matched line is given for a limit and only then`);
+  ok(r.model === '' || (r.kind === 'usage-limit' && ['fable', 'opus'].includes(r.model)), `${c.name}: a model is only named by a usage limit`);
+  ok(/not a limit|clean run|nothing at all|is not an account limit/.test(c.name) === (r.kind === 'none'), `${c.name}: classified ${r.kind}`);
+}
+for (const kind of ['credits', 'usage-limit']) ok((fx.detect ?? []).filter((c) => c.result?.kind === kind).length >= 4, `the fixture covers ${kind}`);
+ok((fx.detect ?? []).some((c) => c.result?.model === 'fable') && (fx.detect ?? []).some((c) => c.result?.model === 'opus'), 'the fixture covers a limit for one model');
+eq(A.WHYS, D.KINDS.filter((k) => k !== 'none'), "the record's why words are the detector's kinds");
 
 if (failed) { console.error(`account-switch@1: ${failed} of ${n} checks failed`); process.exit(1); }
 console.log(`account-switch@1: ${n} checks ok`);

@@ -1770,5 +1770,449 @@
       },
       "ids": []
     }
+  ],
+  "detect": [
+    {
+      "name": "weekly limit with a dated reset",
+      "exit": 1,
+      "stdout": "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T03:00:00.000Z",
+        "model": "",
+        "match": "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)"
+      }
+    },
+    {
+      "name": "session limit, reset as a wall-clock time in a zone",
+      "exit": 1,
+      "stdout": "You've hit your session limit · resets 3pm (America/New_York)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-11-30T20:00:00.000Z",
+        "model": "",
+        "match": "You've hit your session limit · resets 3pm (America/New_York)"
+      }
+    },
+    {
+      "name": "5-hour limit, curly apostrophe",
+      "exit": 1,
+      "stdout": "You’ve hit your 5-hour limit ∙ resets in 4h 30m",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-11-30T14:30:00.000Z",
+        "model": "",
+        "match": "You’ve hit your 5-hour limit ∙ resets in 4h 30m"
+      }
+    },
+    {
+      "name": "plain limit, no reset time",
+      "exit": 1,
+      "stdout": "You've hit your limit",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "",
+        "model": "",
+        "match": "You've hit your limit"
+      }
+    },
+    {
+      "name": "the old epoch form",
+      "exit": 1,
+      "stdout": "Claude AI usage limit reached|1796100000",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T04:40:00.000Z",
+        "model": "",
+        "match": "Claude AI usage limit reached|1796100000"
+      }
+    },
+    {
+      "name": "usage limit reached, reset on a weekday",
+      "exit": 1,
+      "stdout": "Claude usage limit reached. Your limit resets Thursday at 9am (UTC).",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-03T09:00:00.000Z",
+        "model": "",
+        "match": "Claude usage limit reached. Your limit resets Thursday at 9am (UTC)."
+      }
+    },
+    {
+      "name": "limit reached with an ISO reset",
+      "exit": 1,
+      "stdout": "5-hour limit reached ∙ resets 2026-11-30T15:00:00Z",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-11-30T15:00:00.000Z",
+        "model": "",
+        "match": "5-hour limit reached ∙ resets 2026-11-30T15:00:00Z"
+      }
+    },
+    {
+      "name": "a limit for one model: Fable",
+      "exit": 1,
+      "stdout": "You've hit your Fable limit ∙ resets Dec 2, 9am (UTC)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-02T09:00:00.000Z",
+        "model": "fable",
+        "match": "You've hit your Fable limit ∙ resets Dec 2, 9am (UTC)"
+      }
+    },
+    {
+      "name": "a limit for one model: Opus weekly",
+      "exit": 1,
+      "stdout": "You've hit your Opus weekly limit ∙ resets Mon 9:30am (UTC)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-07T09:30:00.000Z",
+        "model": "opus",
+        "match": "You've hit your Opus weekly limit ∙ resets Mon 9:30am (UTC)"
+      }
+    },
+    {
+      "name": "a limit for one model: Sonnet counts as opus",
+      "exit": 1,
+      "stdout": "Sonnet weekly limit reached ∙ resets in 2 days",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-02T10:00:00.000Z",
+        "model": "opus",
+        "match": "Sonnet weekly limit reached ∙ resets in 2 days"
+      }
+    },
+    {
+      "name": "out of extra usage",
+      "exit": 1,
+      "stdout": "You're out of extra usage · resets 3am (UTC)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T03:00:00.000Z",
+        "model": "",
+        "match": "You're out of extra usage · resets 3am (UTC)"
+      }
+    },
+    {
+      "name": "a clean exit still counts",
+      "exit": 0,
+      "stdout": "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T03:00:00.000Z",
+        "model": "",
+        "match": "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)"
+      }
+    },
+    {
+      "name": "a killed session still shows its limit",
+      "exit": 143,
+      "stdout": "building…\nYou've hit your daily limit ∙ resets 11pm (UTC)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-11-30T23:00:00.000Z",
+        "model": "",
+        "match": "You've hit your daily limit ∙ resets 11pm (UTC)"
+      }
+    },
+    {
+      "name": "the newest message gives the reset time",
+      "exit": 1,
+      "stdout": "You've hit your session limit ∙ resets 11am (UTC)\nretrying\nYou've hit your session limit ∙ resets 1pm (UTC)",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-11-30T13:00:00.000Z",
+        "model": "",
+        "match": "You've hit your session limit ∙ resets 1pm (UTC)"
+      }
+    },
+    {
+      "name": "out of API credit",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "API Error: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"}}",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "credits",
+        "resetAt": "",
+        "model": "",
+        "match": "API Error: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"}}"
+      }
+    },
+    {
+      "name": "credit balance is too low (short form)",
+      "exit": 1,
+      "stdout": "Credit balance is too low",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "credits",
+        "resetAt": "",
+        "model": "",
+        "match": "Credit balance is too low"
+      }
+    },
+    {
+      "name": "out of credits",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "Error: this organization is out of credits",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "credits",
+        "resetAt": "",
+        "model": "",
+        "match": "Error: this organization is out of credits"
+      }
+    },
+    {
+      "name": "billing_error",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "API Error: 402 {\"type\":\"error\",\"error\":{\"type\":\"billing_error\",\"message\":\"Payment required\"}}",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "credits",
+        "resetAt": "",
+        "model": "",
+        "match": "API Error: 402 {\"type\":\"error\",\"error\":{\"type\":\"billing_error\",\"message\":\"Payment required\"}}"
+      }
+    },
+    {
+      "name": "credits win over a usage limit",
+      "exit": 1,
+      "stdout": "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)",
+      "stderr": "Credit balance is too low",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "credits",
+        "resetAt": "",
+        "model": "",
+        "match": "Credit balance is too low"
+      }
+    },
+    {
+      "name": "stream-json: the result line",
+      "exit": 1,
+      "stdout": "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"result\":\"You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)\"}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T03:00:00.000Z",
+        "model": "",
+        "match": "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)"
+      }
+    },
+    {
+      "name": "stream-json: a synthetic assistant message",
+      "exit": 1,
+      "stdout": "{\"type\":\"assistant\",\"message\":{\"model\":\"<synthetic>\",\"content\":[{\"type\":\"text\",\"text\":\"Claude AI usage limit reached|1796100000\"}]}}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T04:40:00.000Z",
+        "model": "",
+        "match": "Claude AI usage limit reached|1796100000"
+      }
+    },
+    {
+      "name": "stream-json: a rejected rate_limit_event",
+      "exit": 1,
+      "stdout": "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"status\":\"rejected\",\"rateLimitType\":\"seven_day\",\"resetsAt\":1796100000}}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T04:40:00.000Z",
+        "model": "",
+        "match": "usage limit reached (seven_day) \"resetsAt\":1796100000000"
+      }
+    },
+    {
+      "name": "stream-json: a rejected rate_limit_event for one model",
+      "exit": 1,
+      "stdout": "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"status\":\"rejected\",\"rateLimitType\":\"seven_day_fable\",\"resetsAt\":1796100000}}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T04:40:00.000Z",
+        "model": "fable",
+        "match": "usage limit reached (seven_day_fable) \"resetsAt\":1796100000000"
+      }
+    },
+    {
+      "name": "stream-json: an allowed rate_limit_event is not a limit",
+      "exit": 0,
+      "stdout": "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"status\":\"allowed\",\"rateLimitType\":\"five_hour\",\"resetsAt\":1796100000}}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "stream-json: the model writing the words is not a limit",
+      "exit": 0,
+      "stdout": "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-fable-5-2\",\"content\":[{\"type\":\"text\",\"text\":\"The test prints You've hit your weekly limit.\"}]}}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "stream-json: a tool result with the words is not a limit",
+      "exit": 1,
+      "stdout": "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"content\":\"Credit balance is too low\"}]}}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "a dead login is not a limit",
+      "exit": 1,
+      "stdout": "Invalid API key · Please run /login",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "an expired token is not a limit",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "OAuth token has expired",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "a short rate limit (429) is not a limit",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "API Error: 429 {\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"This request would exceed your organization rate limit\"}}",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "an overloaded API (529) is not a limit",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "a crash is not a limit",
+      "exit": 139,
+      "stdout": "Segmentation fault",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "the build limit is not an account limit",
+      "exit": 3,
+      "stdout": "Not started: the VPS hard build limit stayed full for a day.",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "a clean run",
+      "exit": 0,
+      "stdout": "■ done",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "nothing at all",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    }
   ]
 }

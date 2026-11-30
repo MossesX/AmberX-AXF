@@ -51,9 +51,10 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, re
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accounts, paths as loginPaths } from './claude-login.mjs';
+import { parseReset, rateLimitOf, tzOffsetMin } from '../framework/core/claude-limit-detect.mjs';
 import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
 
-export { SCHEMA };
+export { SCHEMA, parseReset, rateLimitOf, tzOffsetMin };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOUR = 3600e3;
 const DAY = 24 * HOUR;
@@ -61,7 +62,6 @@ const DAY = 24 * HOUR;
 const COOLDOWN = { usage: 5 * HOUR, auth: 10 * 60e3 };
 const LIMIT_RE = /hit your (?:weekly |daily |session |5-hour )?limit|usage limit reached|out of credits|credit balance is too low/i;
 const AUTH_RE = /invalid api key|please run \/login|oauth token (?:has )?expired|authentication_error|not logged in/i;
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
@@ -114,84 +114,6 @@ export function withLock(env, fn) {
     }
   }
   try { return fn(); } finally { rmSync(f, { force: true }); }
-}
-
-/** Minutes `tz` is ahead of UTC at `utcMs` (0 for UTC or a zone this runtime does not know). */
-export function tzOffsetMin(tz, utcMs) {
-  if (!tz || /^(utc|gmt|z)$/i.test(tz)) return 0;
-  try {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utcMs)).map((p) => [p.type, p.value]));
-    const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute), Number(parts.second));
-    return Math.round((asUtc - utcMs) / 60e3);
-  } catch { return 0; }
-}
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-/** A wall-clock time in `tz` → UTC ms (the offset is taken at that moment, so a DST edge lands right). */
-const wallToUtc = (y, mo, d, h, mi, tz) => { const guess = Date.UTC(y, mo, d, h, mi); return guess - tzOffsetMin(tz, guess - tzOffsetMin(tz, guess) * 60e3) * 60e3; };
-
-/**
- * When a usage limit ends, from the message (ms; 0 when the text doesn't say). Every shape Claude Code prints:
- *   "resets Nov 21, 3am (UTC)" · "resets 3pm (America/New_York)" · "resets Mon 9:30am" · "resets Thursday at 9am"
- *   "resets in 3 days" · "resets in 4h 30m" · "resets 2026-11-21T03:00:00Z" · "limit reached|1795503600" (epoch s)
- *   "resetsAt":1795503600 (a stream-json rate_limit_event). A time without a zone is UTC.
- */
-export function parseReset(text, now = Date.now()) {
-  const t = String(text ?? '');
-  let m = /"resetsAt"\s*:\s*(\d{9,13})/.exec(t) || /limit reached\|(\d{9,13})/i.exec(t);
-  if (m) { const n = Number(m[1]); const at = n < 1e12 ? n * 1000 : n; return at > now ? at : 0; }
-  m = /resets?\s+(?:at\s+)?(\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)/i.exec(t);
-  if (m) { const at = Date.parse(/Z|[+-]\d{2}:?\d{2}$/.test(m[1]) ? m[1] : `${m[1]}Z`); return Number.isFinite(at) && at > now ? at : 0; }
-  m = /resets?\s+in\s+((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m)\b[\s,and]*)+)/i.exec(t);
-  if (m) {
-    let ms = 0; for (const [, n, u] of m[1].matchAll(/(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m)\b/gi)) ms += Number(n) * (/^d/i.test(u) ? DAY : /^h/i.test(u) ? HOUR : 60e3);
-    return ms ? now + ms : 0;
-  }
-  const tz = /\(([A-Za-z_]+(?:\/[A-Za-z_+-]+)*)\)/.exec(t.slice(t.search(/resets?/i)))?.[1] || 'UTC';
-  m = /resets?\s+(?:at\s+|on\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(?:at\s+)?)?(?:(\d{1,2})(?::(\d{2}))?\s*(am|pm))?/i.exec(t);
-  if (m && (m[1] || m[3])) {
-    const month = m[1] ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
-    if (m[1] && month >= 0 && m[2]) {
-      const hour = m[3] ? (Number(m[3]) % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0) : 0;
-      const y = new Date(now).getUTCFullYear();
-      let at = wallToUtc(y, month, Number(m[2]), hour, Number(m[4] ?? 0), tz);
-      if (at <= now) at = wallToUtc(y + 1, month, Number(m[2]), hour, Number(m[4] ?? 0), tz);
-      return at;
-    }
-    if (!m[1] && m[3]) {
-      const hour = (Number(m[3]) % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0);
-      const local = new Date(now + tzOffsetMin(tz, now) * 60e3);
-      let at = wallToUtc(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), hour, Number(m[4] ?? 0), tz);
-      if (at <= now) at += DAY;
-      return at;
-    }
-  }
-  m = /resets?\s+(?:at\s+|on\s+)?(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(t);
-  if (m) {
-    const want = DAYS.indexOf(m[1].toLowerCase());
-    const hour = (Number(m[2]) % 12) + (m[4].toLowerCase() === 'pm' ? 12 : 0);
-    const local = new Date(now + tzOffsetMin(tz, now) * 60e3);
-    const ahead = (want - local.getUTCDay() + 7) % 7;
-    let at = wallToUtc(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + ahead, hour, Number(m[3] ?? 0), tz);
-    if (at <= now) at += 7 * DAY;
-    return at;
-  }
-  return 0;
-}
-
-/** The last rate_limit_event of a stream-json run ({ status, resetsAt (ms), window, utilization 0..1 }) or null. */
-export function rateLimitOf(text) {
-  let last = null;
-  for (const line of String(text ?? '').split('\n')) {
-    if (!line.includes('rate_limit_event')) continue;
-    try {
-      const i = JSON.parse(line).rate_limit_info; if (!i || typeof i !== 'object') continue;
-      const wins = i.unifiedWindows && typeof i.unifiedWindows === 'object' ? Object.entries(i.unifiedWindows) : [];
-      const worst = wins.map(([w, v]) => ({ window: w, utilization: Number(v?.utilization) || 0, resetsAt: Number(v?.resetsAt) || 0, status: String(v?.status || '') })).sort((a, b) => b.utilization - a.utilization)[0];
-      const resetsAt = Number(i.resetsAt) || worst?.resetsAt || 0;
-      last = { status: String(i.status || worst?.status || ''), window: String(i.rateLimitType || worst?.window || ''), utilization: Math.max(0, Math.min(1, worst?.utilization ?? (i.status === 'rejected' ? 1 : 0))), resetsAt: resetsAt ? (resetsAt < 1e12 ? resetsAt * 1000 : resetsAt) : 0 };
-    } catch { /* not JSON */ }
-  }
-  return last;
 }
 
 /** What stopped a run: 'usage', 'auth' or ''. A dead login only counts on a failed exit: a build may print those words. */
