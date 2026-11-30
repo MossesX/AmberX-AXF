@@ -192,3 +192,28 @@ Reach it: CLI `watchdog.mjs blocks [--all]`, `clear …`, `gate …` · REST `GE
 `POST …/watchdog/clear` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands
 `expected-state-watchdog-blocks`, `expected-state-watchdog-clear`; `expected-state-watchdog` (status) lists the open
 blocks too.
+
+## The page (view:expected-state)
+
+Console → Builds → **VPS watchdog** (`apps/console-web/plugins/build-orchestrator/web/ExpectedState.tsx`): Brett's
+monitor. It re-reads every 15 s while open and on every `builds.updated` event; there is no Refresh button. Tabs
+(framework TabGroup `expected-state.tabs`):
+
+| Tab | Shows |
+|---|---|
+| Allowed vs running | the expected-state list beside what the last check saw running (`seen` in `watchdog-last.json`: every `axf-*` session with its launcher, every active build, every `claude -p`), each with its verdict |
+| Stopped | everything stopped, parked or flagged, why, what launched it and its fix build; **Undo (unarchive)** on a parked build (= `restore`) |
+| Launchers & fixes | every block (open and cleared), how often it was hit and refused, the Fable fix build it opened; **Lift block** (= `clear`) |
+| Checks | the last check and every check that found something; settings changes and undos |
+| List changes | every change to the expected-state list, word for word, who and when |
+| Settings | on/off, dry run, interval (5–20 min), grace, FYI to the phone |
+
+The console runs in a container and cannot see the host's tmux, so "actually running" is what the last check saw
+(`seenOf()` in `watchdog-core.mjs`, at most 200 per list).
+
+| Door | How |
+|---|---|
+| Deep link | `view:expected-state`, `view:expected-state/tab:expected-state.tabs=<tab>`; action `expected-state.open[:<tab>]` (the FYI's link) |
+| Console actions / voice | `expected-state.open`, `expected-state.status`, `expected-state.set:<key>:<value>`, `expected-state.restore:<build>`, `expected-state.clear:<block>` |
+| Console control | `panel:expected-state` (get / set the tab), `setting:expected-state.watchdog.<enabled\|dryRun\|intervalMin\|graceSec\|notify>` |
+| REST / MCP / CLI | the routes, plugin commands and `watchdog.mjs` commands above: the page calls the same routes |

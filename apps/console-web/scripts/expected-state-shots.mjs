@@ -100,7 +100,7 @@ try {
     if (!known) say(`${device}: the build-orchestrator plugin never registered`);
     for (const tab of tabs) {
       let r;
-      for (let i = 0; i < 10; i++) { r = await run({ verb: 'invoke', address: `fn:expected-state.open`, args: [tab] }); if (r.ok) break; r = await page.evaluate((t) => { window.location.hash = '#/expected-state'; return { ok: true, via: 'hash', t }; }, tab); await sleep(2000); }
+      for (let i = 0; i < 10; i++) { r = await run({ verb: 'open', address: 'view:expected-state' }); if (r.ok) break; await sleep(2000); }
       await page.waitForSelector('[data-axf-target="view:expected-state"]', { timeout: 60_000 }).catch((e) => say(`view: ${e.message.split('\n')[0]}`));
       await page.locator(`[role="tab"]`, { hasText: new RegExp(`^${{ running: 'Allowed vs running', stopped: 'Stopped', blocks: 'Launchers', checks: 'Checks', changes: 'List changes', settings: 'Settings' }[tab]}`) }).first().click({ timeout: 10_000 }).catch((e) => say(`tab ${tab}: ${e.message.split('\n')[0]}`));
       say(`${tab} ${device}: open → ${JSON.stringify(r).slice(0, 160)}`);
