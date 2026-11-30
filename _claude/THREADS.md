@@ -33,7 +33,7 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 ## Active
 
 | Thread | State | Branch | PR | Queued / next | Updated |
-| Whole console drivable by voice (`whole-console-drivable-by-voice`) | in-pr | `claude/whole-console-drivable-by-voice` |  |  | 2026-11-30 |
+| Whole console drivable by voice (`whole-console-drivable-by-voice`) | review | `claude/whole-console-drivable-by-voice` | #1049 | All 21 steps done: UI driver on REST / MCP / CLI / voice, reach walker + CI ratchet (unlabeled 492 → 2, outranked 692 → 221, ambiguous 939 → 278), Autofixer e2e. Report `_claude/builds/reports/whole-console-drivable-by-voice.md`. Needs: merge, then console redeploy. | 2026-11-30 |
 | autofix-canary-20261130-115556 (`autofix-canary-20261130-115556`) | in-pr | `claude/autofix-canary-20261130-115556` |  |  | 2026-11-30 |
 | Lander: no CI rerun on real failures, straight to a fix session (`lander-no-ci-rerun-real-failures`) | in-pr | `claude/lander-no-ci-rerun-real-failures` |  |  | 2026-11-30 |
 | autofix-canary-20261130-072537 (`autofix-canary-20261130-072537`) | in-pr | `claude/autofix-canary-20261130-072537` |  |  | 2026-11-30 |
