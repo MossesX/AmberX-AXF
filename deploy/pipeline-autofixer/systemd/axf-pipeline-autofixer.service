@@ -1,6 +1,6 @@
 # axf-pipeline-autofixer.service: starts the Pipeline Autofixer's headless session (autofix@1, Pipeline 2.0) through
-# deploy/pipeline-autofixer/run.sh: a tmux session axf-pipeline-autofixer-run on its own agent slot, plus its transcript
-# follower. run.sh moves itself into a scope of its own, so both outlive this oneshot unit; a second start while it
+# deploy/pipeline-autofixer/run.sh: a tmux session axf-pipeline-autofixer-run outside the build slots (no agent slot,
+# not counted at the VPS build limit, so it starts with every slot full), plus its transcript follower. run.sh moves itself into a scope of its own, so both outlive this oneshot unit; a second start while it
 # runs is refused by run.sh (exit 3, counted as success here). axf-pipeline-autofixer-watchdog.timer restarts it when it
 # dies. Installed by deploy/pipeline-autofixer/install.sh; @DIR@ is the checkout (/opt/axf).
 # Log: journalctl -u axf-pipeline-autofixer, and /var/lib/axf-pipeline-autofixer/launch.log.

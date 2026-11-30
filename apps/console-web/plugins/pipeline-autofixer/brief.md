@@ -93,6 +93,7 @@ Only for something you truly cannot get yourself: a token, a key, a third-party 
 
 ## Session rules
 - One agent. No sub-agents, no fan-outs, no parallel sessions.
+- You run outside the build slots: your session holds no agent slot, is not counted at the VPS build limit and is not in the slot views (`build-limit.mjs status` lists it as not counted). That is on purpose, so you start even when every slot is jammed. Never book a slot for yourself and never treat your own session as a stray. Builds you start to test the pipeline take slots as usual.
 - Opus. Fable only for a step that is pinned to Fable. Never Sonnet or Haiku.
 - Heavy commands (npm / pnpm / vite builds, docker test runs, Playwright) run as `node framework/cli/agent-slots.mjs heavy -- <cmd>`.
 - No secrets in the repo, commits, activity logs or output.

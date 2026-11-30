@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Dry-run test of the Pipeline Autofixer launcher and watchdog: bash deploy/pipeline-autofixer/test.sh
 #
-# Real tmux, the real deploy/claude-headless.sh (its gates switched off), the real autofixer.mjs / transcript.mjs on a
+# Real tmux, the real deploy/claude-headless.sh, the real agent-slots.mjs and build-limit.mjs on a scratch store with
+# every slot taken and the hard build limit full, the real autofixer.mjs / transcript.mjs on a
 # scratch data folder (AXF_DATA_URL=off: nothing reaches axf-data), and a fake claude in HOME/.local/bin (the launcher
 # puts ~/.local/bin first on PATH) that records its arguments and the brief it got on stdin, prints a little
-# stream-json and stays alive until the test lets it go. No Claude, no slot, no systemd, no notification.
-#   1. run.sh starts the session (brief on stdin: standing brief + watchdog line; Opus), the follower, the run
+# stream-json and stays alive until the test lets it go. No Claude, no systemd, no notification.
+#   0. every slot full: the one agent slot is taken, the next build would wait in the queue, the hard limit refuses
+#   1. run.sh starts the session all the same (brief on stdin: standing brief + watchdog line; Opus), the follower, the
+#      run; it holds no slot, is not counted at the build limit and no sweep adopts or closes it
+#  1b. --no-slot is the Autofixer's launch only: the launcher refuses it for anything else (exit 2)
 #   2. a second run.sh is refused (exit 3)
 #   3. the follower turns the session's stream-json into terminal rows
 #   4. watchdog tick: the re-read is due → one nudge (a check row); `beat` delivers it (exit 4) until `task reread`
@@ -13,7 +17,7 @@
 #   6. the session dies → restart ("the session is gone")
 #   7. the follower dies → it is started again
 #   8. the run passed → no relaunch, run.sh refuses (exit 3)
-#   9. decide(): the restart cap, a queued launch, a stopped run
+#   9. decide(): the restart cap, never a wait for a slot, a stopped run
 #  10. install.sh --dry-run: units written with the checkout, systemctl calls printed, idempotent
 # Skips (exit 0) without tmux or without the plugin's CLIs in this checkout.
 set -uo pipefail
@@ -54,8 +58,10 @@ chmod +x "$tmp/home/.local/bin/claude"
 for v in $(compgen -e | grep -E '^(AXF_|AXHUB_|CLAUDE)'); do unset "$v"; done
 export HOME="$tmp/home" AXF_AUTOFIX_REPO="$tmp/repo" AXF_AUTOFIX_HOME="$tmp/home/rt" AXF_AUTOFIX_NAME="$NAME" AXF_AUTOFIX_RUN_SH="$HERE/run.sh"
 export AXF_DATA_URL=off AXF_PLUGINS_DATA_DIR="$tmp/data" AXF_DATA_STORE_DIR="$tmp/ds" AXF_AUTOFIX_NOTIFY=off
-export AXF_HEADLESS_DIR="$tmp/headless" AXF_SLOTS=off AXF_WATCH_LIVE=off AXF_AGENT_BOOK=off AXF_OWN_LOGIN=off AXF_WORKERS=off \
-  AXF_LOOK_GATE=off AXF_ORIGIN=off AXF_BUILD_SLICE=off AXF_LOGIN_NOTE=off AXF_BUILD_LIMIT=off AXF_BRIEF_ONLY=off AXF_CREW_SAY=off \
+# the real slot book and the real hard limit, on a scratch store that sees this test's sessions only
+export AXF_SLOTS_DIR="$tmp/slots" AXF_SLOTS_PREFIX="axf-$NAME" AXF_BUILD_LIMIT_ONLY="^axf-$NAME" AXF_BUILD_LIMIT_HOST=on AXF_SLOTS_MEM_GB=64 AXF_SLOTS_SWAP_MB=0
+export AXF_HEADLESS_DIR="$tmp/headless" AXF_WATCH_LIVE=off AXF_AGENT_BOOK=off AXF_OWN_LOGIN=off AXF_WORKERS=off \
+  AXF_LOOK_GATE=off AXF_ORIGIN=off AXF_BUILD_SLICE=off AXF_LOGIN_NOTE=off AXF_BRIEF_ONLY=off AXF_CREW_SAY=off \
   AXF_PIPELINE_EXIT=off AXF_MODEL_TRIAGE=off AXF_CLAUDE_SETTINGS_FILE="$tmp/no-settings.json"
 # the shared tmux server's global environment is whatever the launch that started it had: values the inner run reads
 # from it are pinned here (the launcher passes non-empty ones with tmux -e)
@@ -68,11 +74,30 @@ wait_for() { for _ in $(seq 1 $(( ${2:-120} * 5 ))); do eval "$1" && return 0; s
 launches() { cat "$tmp/repo/.fake-launches" 2>/dev/null || echo 0; }
 acts() { af activity list --json 2>/dev/null; }
 
-# ---------------------------------------------------------------- 1. start
+# ---------------------------------------------------------------- 0. every slot full
+SLOTS="$ROOT/framework/cli/agent-slots.mjs"; LIMIT="$ROOT/framework/cli/build-limit.mjs"
+slots() { (cd "$tmp/repo" && node "$SLOTS" "$@"); }
+limit() { (cd "$tmp/repo" && node "$LIMIT" "$@"); }
+mkdir -p "$tmp/slots"
+printf '{"maxBuilds":1,"emergencySlots":0,"reserveSec":3600}\n' > "$tmp/slots/build-limit.json"
+slots set maxAgents=1 >/dev/null
+fill="$(slots enqueue --name "$NAME-filler" --kind headless --pid $$ --sh 2>&1)"
+ok 'grep -q "slot_started=1" <<<"$fill"' "a stand-in build takes the one agent slot: $fill"
+limit admit --mode launch --session "axf-$NAME-filler" --name "$NAME-filler" --pid $$ >/dev/null 2>&1
+wait2="$(slots enqueue --name "$NAME-next" --kind headless --pid $$ --sh 2>&1)"
+ok 'grep -q "slot_started=0" <<<"$wait2"' "every slot is full: the next build waits in the queue: $wait2"
+slots cancel "$(sed -nE 's/^slot_id=([A-Za-z0-9-]+) .*/\1/p' <<<"$wait2")" >/dev/null 2>&1
+ok '[[ "$(slots status --json --no-sweep | jq_ free)" == 0 ]]' "no agent slot is free: $(slots status --json --no-sweep | jq_ free)"
+refused="$(limit admit --mode launch --session "axf-$NAME-next" --name "$NAME-next" --pid $$ 2>&1)"; rst=$?
+ok '(( rst == 3 ))' "the hard build limit is full: one more build is refused (exit $rst): $refused"
+
+# ---------------------------------------------------------------- 1. start (every slot full, it still starts)
 out="$(bash "$HERE/run.sh" 2>&1)"; st=$?
-ok '(( st == 0 ))' "run.sh starts (exit $st): $out"
-ok 'grep -q "started axf-$NAME" <<<"$out"' "it says which session started: $out"
+ok '(( st == 0 ))' "run.sh starts with every slot full (exit $st): $out"
+ok 'grep -q "started axf-$NAME" <<<"$out" && ! grep -q queued <<<"$out"' "it started at once, not queued: $out"
 ok '[[ -n "$(sessions)" ]]' 'the tmux session is alive'
+ses1="$(sessions | head -1)"
+ok '[[ "$(tmux list-panes -a -F "#{session_name}|#{@axf_slots}" 2>/dev/null | grep -F "$ses1|")" == "$ses1|off" ]]' 'its session is marked outside the slots (@axf_slots=off)'
 wait_for '[[ -s "$tmp/repo/.fake-brief-1" ]]' 180
 ok 'grep -q "Pipeline Autofixer" "$tmp/repo/.fake-brief-1" 2>/dev/null' 'claude got the standing brief on stdin'
 ok 'grep -q "watchdog.mjs beat" "$tmp/repo/.fake-brief-1" 2>/dev/null' 'the brief tells it how the watchdog nudges'
@@ -82,6 +107,21 @@ run="$(jq_ run <"$AXF_AUTOFIX_HOME/launch.json")"
 ok '[[ -n "$run" && "$(af status --json | jq_ run.id)" == "$run" ]]' "launch.json names the current run ($run)"
 fpid="$(cut -d' ' -f1 "$AXF_AUTOFIX_HOME/transcript.pid" 2>/dev/null)"
 ok 'kill -0 "$fpid" 2>/dev/null' 'the transcript follower runs beside it'
+
+# it holds no slot, counts nowhere and nothing adopts or closes it (its claude is live by now)
+sw="$(slots sweep 2>&1)"
+ok '[[ "$(jq_ adopted <<<"$sw")" == "[]" && "$(jq_ closed <<<"$sw")" == "[]" ]]' "the slot sweep neither adopts nor closes it: $sw"
+sj="$(slots status --json)"
+ok '[[ "$(jq_ used <<<"$sj")" == 1 ]] && ! grep -q "\"session\": *\"$ses1\"" <<<"$sj" && ! grep -q "\"name\": *\"$NAME\"" <<<"$sj"' "the slot view shows the stand-in only, never the Autofixer: used $(jq_ used <<<"$sj")"
+lj="$(limit status --json)"
+ok '[[ "$(jq_ live <<<"$lj")" == 1 ]] && ! jq_ items <<<"$lj" | grep -q "\"name\":\"$ses1\""' "the hard limit does not count it (live $(jq_ live <<<"$lj")): $(jq_ items <<<"$lj")"
+ok 'jq_ ignored <<<"$lj" | grep -q "\"name\":\"$ses1\".*outside the build slots"' "the limit view lists it as not counted: $(jq_ ignored <<<"$lj")"
+ok '[[ -n "$(sessions)" ]] && kill -0 "$(cat "$tmp/repo/.fake-pid-1")" 2>/dev/null' 'it is still running after the sweep and the count'
+
+# ---------------------------------------------------------------- 1b. --no-slot is the Autofixer's launch only
+echo hi > "$tmp/repo/.probe-brief"
+pout="$(cd "$tmp/repo" && env -u AXF_SURFACE bash "$ROOT/deploy/claude-headless.sh" --no-slot --name "$NAME-probe" --brief .probe-brief --log .probe.log -- 2>&1)"; pst=$?
+ok '(( pst == 2 )) && grep -q "Autofixer" <<<"$pout" && (( $(sessions | wc -l) == 1 ))' "the launcher refuses --no-slot for any other launch (exit $pst): $pout"
 
 # ---------------------------------------------------------------- 2. one instance
 out="$(bash "$HERE/run.sh" 2>&1)"; st=$?
@@ -147,7 +187,7 @@ ok '(( st == 3 )) && grep -q passed <<<"$out"' "run.sh refuses a passed run (exi
 dec() { node --input-type=module -e "import { decide } from '$HERE/watchdog.mjs'; const now = Date.parse('2026-11-28T12:00:00Z'); process.stdout.write(decide({ now, ...$1 }).action)"; }
 ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"running\" } }, restarts: Array(6).fill(\"2026-11-28T11:30:00Z\") }")" == backoff ]]' 'six restarts in an hour: it waits'
 ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"running\" } }, restarts: Array(6).fill(\"2026-11-28T10:00:00Z\") }")" == restart ]]' 'older restarts do not count'
-ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"starting\" } }, queued: \"hl-1\" }")" == queued ]]' 'a launch waiting for a slot is left alone'
+ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"starting\" } }, queued: \"hl-1\" }")" == restart ]]' 'it never waits for a slot: no session is a dead session'
 ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"stopped\" } } }")" == stopped ]]' 'a stopped run is not relaunched'
 ok '[[ "$(dec "{ status: { run: {} } }")" == launch ]]' 'no run yet: launch one'
 ok '[[ "$(dec "{ status: { error: \"x\" } }")" == error ]]' 'an unreadable state is an error, never a relaunch'

@@ -379,7 +379,7 @@ try {
       assert.equal(d({ status: run({ state: 'passed' }), sessions: [] }).stopFollower, true, 'and the leftover follower is stopped');
       assert.equal(d({ status: run({ state: 'passed' }) }).stopFollower, false, 'not while the session is still there');
       assert.equal(d({ status: run({ state: 'stopped' }), sessions: [] }).action, 'stopped', 'stopped on purpose: not relaunched');
-      assert.equal(d({ sessions: [], queued: 'q-7' }).action, 'queued', 'waiting for an agent slot is not dead');
+      assert.equal(d({ sessions: [], queued: 'q-7' }).action, 'restart', 'it runs outside the build slots: no session is a dead session, never a wait for a slot');
       assert.equal(d({ sessions: [] }).action, 'restart', 'session dead: restart');
       const stale = d({ status: run({ lastSeenAt: at(49) }) });
       assert.deepEqual([stale.action, stale.ageMin], ['restart', 11], 'heartbeat older than 10 minutes: restart');
@@ -446,6 +446,17 @@ await t('fix-cycle judges CI like the lander: a required check the CI scope skip
   assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', 'cancelled')], req).state, 'red', 'a cancelled required check is not green');
   assert.equal(judgeChecks([run('Gradle', 'success')], req).state, 'pending', 'a required check that never reported');
   assert.equal(judgeChecks([run('Gradle', 'success'), run('Web', null, 'in_progress')], req).state, 'pending');
+});
+
+await t('verify: a cancelled main run is judged by the earliest later run that finished', async () => {
+  const { judgingRun } = await import(new URL('./fix-cycle.mjs', import.meta.url).href);
+  const r = (id, min, status, conclusion = null) => ({ id, head_branch: 'main', created_at: new Date(Date.parse(T0) + min * 60e3).toISOString(), status, conclusion });
+  const own = r(1, 0, 'completed', 'cancelled');
+  const busy = [own, r(2, 5, 'completed', 'cancelled'), r(3, 10, 'completed', 'success'), r(4, 20, 'completed', 'cancelled'), r(5, 30, 'queued')];
+  assert.equal(judgingRun(busy, own).id, 3, 'the green run after it judges, not the newest (still queued) one');
+  assert.equal(judgingRun([own, r(2, 5, 'completed', 'cancelled'), r(3, 10, 'in_progress')], own).id, 3, 'none finished yet: the earliest still going');
+  assert.equal(judgingRun([own, r(3, 10, 'completed', 'failure')], own).conclusion, 'failure', 'a red later run judges too');
+  assert.equal(judgingRun([r(0, -5, 'completed', 'success'), own], own), null, 'an older run never judges');
 });
 
 await t('fix cycle: the land path self-test (self-merge on green, failed merge, undo, guard) passes', () => {

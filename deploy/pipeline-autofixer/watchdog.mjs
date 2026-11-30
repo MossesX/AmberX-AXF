@@ -16,7 +16,6 @@
  *                    session is gone).
  *   stopped          someone stopped the run on purpose: nothing is started again.
  *   no run yet       start one (run.sh).
- *   queued           the launch waits for an agent slot in the launcher's queue: it starts by itself, nothing to do.
  *   session gone, or no heartbeat for STALE_MIN (10) minutes
  *                    restart: kill what is left of the session, `run state restarting` (its running rows end as fail),
  *                    a `restart` activity with the reason, the command and the launcher's answer, then
@@ -31,7 +30,8 @@
  * command the session runs every few minutes anyway (its heartbeat); the launch brief run.sh writes tells it so.
  *
  * Heartbeat age is measured from the newest of the run's lastSeenAt / startedAt, the tmux session's creation time and
- * the last launch, so a session that just started after waiting for a slot is not restarted for the wait.
+ * the last launch, so a session that just started is not restarted before its first heartbeat. The session runs outside
+ * the build slots (run.sh: claude-headless.sh --no-slot), so a launch never waits in a queue: it starts or it failed.
  *
  * Environment: AXF_AUTOFIX_REPO, AXF_AUTOFIX_HOME, AXF_AUTOFIX_NAME, AXF_AUTOFIX_PLUGIN (as run.sh),
  * AXF_AUTOFIX_RUN_SH (default run.sh beside this), AXF_AUTOFIX_STALE_MIN (10), AXF_AUTOFIX_MAX_RESTARTS (6 an hour),
@@ -97,13 +97,6 @@ export function world(env = process.env) {
         .filter(([n]) => n && re.test(n)).map(([n, c]) => ({ name: n, createdAt: Number(c) * 1000 || 0 }));
     },
     kill(name) { return run('tmux', ['kill-session', '-t', `=${name}`]).code === 0; },
-    queued() {
-      if (env.AXF_SLOTS === 'off') return '';
-      const slots = join(p.repo, 'framework', 'cli', 'agent-slots.mjs');
-      if (!existsSync(slots)) return '';
-      const r = run(process.execPath, [slots, 'status', '--json'], { timeout: 30000 });
-      try { return (JSON.parse(r.out).queue || []).find((e) => e && e.name === p.name)?.id || ''; } catch { return ''; }
-    },
     launch(args) { return run('bash', [p.runSh, ...args], { timeout: 300000 }); },
     follower() { const [pid, runId] = (existsSync(p.follower) ? readFileSync(p.follower, 'utf8') : '').trim().split(/\s+/); return { pid: Number(pid) || 0, runId: runId || '', alive: alive(Number(pid)) }; },
     stopFollower(pid) { try { process.kill(pid, 'SIGTERM'); return true; } catch { return false; } },
@@ -115,15 +108,14 @@ function alive(pid) { if (!pid) return false; try { process.kill(pid, 0); return
 
 /**
  * What one tick does. → { action, why, ageMin? }
- *   action: none | passed | stopped | queued | launch | restart | backoff | nudge | follower | error
+ *   action: none | passed | stopped | launch | restart | backoff | nudge | follower | error
  */
-export function decide({ status, sessions = [], queued = '', launch = null, due = false, follower = null, restarts = [], now, staleMin = STALE_MIN, maxRestarts = MAX_RESTARTS, nudge = null }) {
+export function decide({ status, sessions = [], launch = null, due = false, follower = null, restarts = [], now, staleMin = STALE_MIN, maxRestarts = MAX_RESTARTS, nudge = null }) {
   if (!status || status.error) return { action: 'error', why: `the run's state cannot be read: ${status?.error || 'nothing came back'}` };
   const run = status.run || {};
   if (run.state === 'passed') return { action: 'passed', why: `run ${run.id} passed: not relaunching`, stopFollower: !sessions.length && !!follower?.alive };
   if (run.state === 'stopped') return { action: 'stopped', why: `run ${run.id} was stopped: not relaunching` };
   if (!run.id) return { action: 'launch', why: 'no run yet' };
-  if (queued) return { action: 'queued', why: `waiting for an agent slot (${queued})` };
   const recent = restarts.filter((t) => now - ms(t) < 3600000);
   const restart = (why, extra = {}) => (recent.length >= maxRestarts
     ? { action: 'backoff', why: `${why}; ${recent.length} restarts in the last hour (max ${maxRestarts}): waiting`, ...extra }
@@ -157,10 +149,9 @@ export function tick({ env = process.env, w = world(env), dry = false } = {}) {
   const sessions = status.error ? [] : w.sessions();
   const runState = status.run?.state;
   const live = !status.error && status.run?.id && !['passed', 'stopped'].includes(runState);
-  const queued = live && !sessions.length ? w.queued() : '';
   const due = live && sessions.length ? w.taskDue() : false;
   const d = decide({
-    status, sessions, queued, launch: readJson(p.launch), due, follower: status.run?.id ? w.follower() : null, restarts: st.restarts || [], now,
+    status, sessions, launch: readJson(p.launch), due, follower: status.run?.id ? w.follower() : null, restarts: st.restarts || [], now,
     staleMin: num(env.AXF_AUTOFIX_STALE_MIN, STALE_MIN), maxRestarts: num(env.AXF_AUTOFIX_MAX_RESTARTS, MAX_RESTARTS), nudge: readJson(p.nudge),
   });
   const res = { at: iso(now), run: status.run?.id || '', state: runState || '', sessions: sessions.map((s) => s.name), ...d, dry };
@@ -198,7 +189,7 @@ export function tick({ env = process.env, w = world(env), dry = false } = {}) {
     const f = w.follower(); res.ok = w.stopFollower(f.pid); rmSync(p.nudge, { force: true });
   }
   writeJson(p.state, { $axf: 'autofix-watchdog@1', lastTick: res, restarts });
-  if (!['none', 'queued', 'passed', 'stopped'].includes(d.action) || d.stopFollower) {
+  if (!['none', 'passed', 'stopped'].includes(d.action) || d.stopFollower) {
     mkdirSync(dirname(p.log), { recursive: true });
     appendFileSync(p.log, `${JSON.stringify(res)}\n`); // axf-data: not data (host-local action log)
   }

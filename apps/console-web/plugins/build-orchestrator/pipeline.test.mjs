@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as P from './pipeline-core.mjs';
 import * as OC from './web/orchestrator-core.mjs';
-import { verdict as dispatchVerdict } from '../../../../framework/cli/dispatch-gate.mjs';
+import { mayHoldSlot, verdict as dispatchVerdict } from '../../../../framework/cli/dispatch-gate.mjs';
 import * as BP from '../../../../framework/core/build-pipeline.mjs';
 import * as BR from '../../../../framework/core/build-rules.mjs';
 import { setUpgradePolicy } from '../../../../framework/core/model-switch.mjs';
@@ -462,6 +462,11 @@ t('dispatch gate: a build launch needs the orchestrator token for that build; ot
   assert.match(dispatchVerdict({ b, name: 'alpha' }).why, /no orchestrator dispatch token.*pipeline\.mjs queue alpha/);
   assert.match(dispatchVerdict({ b, name: 'alpha', token: 'axd_x', rec: null }).why, /not dispatched by the orchestrator/);
   assert.match(dispatchVerdict({ b, name: 'alpha', token: 'axd_x', rec: { ...rec, hash: 'f'.repeat(64) } }).why, /not alpha's/);
+});
+
+t('dispatch gate: Queued, Running and Fixing (the retry ladder\'s relaunch) take a slot; Pending, failed, built do not', () => {
+  for (const status of ['queued', 'running', 'fixing']) assert.equal(mayHoldSlot({ id: 'a', status }), true, status);
+  for (const status of ['pending', 'failed', 'built', 'escalated', 'archived']) assert.equal(mayHoldSlot({ id: 'a', status }), false, status);
 });
 
 // ---------------- done-means-merged@1: a dispatcher tick simulation (detector → ladder → relaunch), with its own clock

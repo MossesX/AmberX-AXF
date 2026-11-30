@@ -17,6 +17,15 @@ to watch it. Contract: autofix@1 (`framework/core/pipeline-autofix.mjs`, `framew
   undoing its own earlier change (a revert through its own PR). A runaway guard parks a cycle that failed 6 times in
   6 hours; a held main lets only a fix of main through. Every merge, retry and undo is a row in the activity list
   and an action in Fixer Watch.
+- It runs outside the build slots (Brett, Nov 29 2026: "The auto fixer shouldn't even be using a slot. It runs right
+  off the VPS ... How's it going to use the pipeline to fix it?"). Its launch (`deploy/pipeline-autofixer/run.sh`,
+  `claude-headless.sh --no-slot`) takes no agent slot, never waits in the queue, is not asked at the VPS hard build
+  limit and stays out of the builds' CPU/memory slice, so it starts with every slot full. The slot views and the
+  build limit never count, adopt or close it (its tmux session carries `@axf_slots=off`; `build-limit.mjs status`
+  lists it under "not counted"). Its allowance is its own and fixed: one session at a time (run.sh's `run.lock` and
+  session check), held in check by the watchdog's restart cap (6 an hour), the fix cycle's runaway guard and the
+  run's cost meter. `bash deploy/pipeline-autofixer/test.sh` proves it: every slot taken, the hard limit full, it
+  still starts.
 - It keeps a task memory (doing, done, next, notes) and re-reads it every 20 minutes, or at once when stuck.
 - It notifies only when something is truly missing that it can't get itself (a token, a key, a third-party tool),
   once per missing thing, and logs it. One more notification when the full pipeline test passes.

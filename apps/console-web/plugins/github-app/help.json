@@ -47,6 +47,12 @@
         "title": "GitHub",
         "text": "The GitHub App's settings.",
         "kind": "tab"
+      },
+      {
+        "target": "open-on-github",
+        "title": "Open on GitHub",
+        "text": "Opens the app's page on GitHub in a new tab.",
+        "kind": "link"
       }
     ],
     "intros": []

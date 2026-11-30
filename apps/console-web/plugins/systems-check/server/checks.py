@@ -46,7 +46,7 @@ DOCS = {
 SERVICES = [
     {"id": "console", "label": "Dev Console", "icon": "shield", "description": "The console's own token, credential file and plugins."},
     {"id": "github", "label": "GitHub", "icon": "branch", "description": "Repo access, CI downloads and publishing settings to every clone."},
-    {"id": "claude", "label": "Anthropic & Claude", "icon": "sparkles", "description": "API key, Claude Code on the VPS, sign-in, rules sync and the session check-in."},
+    {"id": "claude", "label": "Anthropic & Claude", "icon": "sparkles", "description": "API key, Claude Code on the VPS, sign-in and rules sync."},
     {"id": "vps", "label": "VPS & mosh", "icon": "monitor", "description": "The server the console runs on: mosh, firewall, Docker, auto-update."},
     {"id": "hostinger", "label": "Hostinger", "icon": "cloud", "description": "Hostinger API for VPS and DNS management."},
     {"id": "coolify", "label": "Coolify", "icon": "box", "description": "The deploy platform in front of every app."},
@@ -428,7 +428,6 @@ HOST_CHECKS: dict[str, dict[str, Any]] = {
     "host-claude-login": {"service": "claude", "title": "Claude sign-in on the VPS", "order": 22, "instructions": ["Run claude, then /login, and sign in with your Claude plan (or save an API key: claude-pick --set-key)."], "links": [{"label": "Claude Code setup", "url": DOCS["claude_code"]}]},
     "host-claude-pick": {"service": "claude", "title": "claude-pick launcher (model + sign-in choice)", "order": 23, "instructions": ["bash /opt/axf/deploy/claude-pick.sh --install"]},
     "host-claude-sync": {"service": "claude", "title": "claude-sync (rules + memory from the hub)", "order": 24, "instructions": ["git clone https://github.com/MossesX/axHub ~/axHub", "node ~/axHub/clients/claude-code/claude-sync.mjs install"]},
-    "host-session-checkin": {"service": "claude", "title": "Session check-in on the VPS", "order": 25, "instructions": ["Nothing to do: sessions start without check-in questions (Oct 26 2026).", "To bring the questions back, set \"ask\": true in the check-in config (Settings → Plugins → Session check-in)."], "links": [{"label": "Claude Code hooks", "url": DOCS["claude_hooks"]}]},
     "host-anthropic-keyfile": {"service": "claude", "title": "API key file (~/.anthropic-key)", "order": 26, "instructions": ["claude-pick --set-key (stores it owner-only)", "chmod 600 ~/.anthropic-key"]},
     "host-git-auth": {"service": "github", "title": "GitHub access from the VPS", "order": 12, "instructions": ["git -C /opt/axf fetch   (should work without a password prompt)", "If it fails: gh auth login, or store a token with git's credential helper."]},
     "host-axhub-web-retired": {"service": "axhub", "title": "axHub web app retired (VPS clean-up)", "order": 62, "instructions": [
