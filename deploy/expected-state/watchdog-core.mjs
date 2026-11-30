@@ -196,9 +196,9 @@ export function alertOf(run) {
   const title = `Watchdog ${[head, rc, jump ? 'builds store jumped' : ''].filter(Boolean).join(' · ')}${r.dryRun ? ' (dry run)' : ''}`;
   return {
     source: 'pipeline', key: `expected-state:watchdog:${r.at}`, severity: jump || (!r.dryRun && stops.some((a) => a.ok === false)) ? 'warning' : 'info',
-    link: 'expected-state.open:stopped',
+    link: 'view:expected-state',
     title, body: [...did.slice(0, 20).map((a) => `• ${line(a, { dryRun: r.dryRun })}`), did.length > 20 ? `… and ${did.length - 20} more in the watchdog log` : '',
       stops.length && !r.dryRun ? 'Undo a park: node deploy/expected-state/watchdog.mjs restore <build>' : ''].filter(Boolean).join('\n').slice(0, 1500),
-    meta: { kind: 'expected-state.watchdog', trigger: r.trigger, dryRun: Boolean(r.dryRun), actions: did.slice(0, 100) },
+    meta: { kind: 'expected-state.watchdog', trigger: String(r.trigger ?? ''), dryRun: Boolean(r.dryRun), count: did.length, targets: did.slice(0, 40).map((a) => a.target).join(', ').slice(0, 1500) }, // flat: the console refuses nested meta (422)
   };
 }

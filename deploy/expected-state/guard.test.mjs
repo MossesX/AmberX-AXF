@@ -95,6 +95,9 @@ test('alerts: one per event with what was done; a cleanup with no event still te
   assert.equal(quiet[0].title, 'VPS cleaned up');
   assert.match(quiet[0].body, /freed 4 GB/);
   assert.equal(G.alertOfGuard({ at: AT, events: [], actions: [{ kind: 'start-pass', why: 'late', ok: true }] }).length, 0);
+  // the console takes flat meta only (str | int | float | bool): anything else is refused with 422
+  for (const a of [...al, ...quiet]) for (const [k, v] of Object.entries(a.meta)) assert.ok(['string', 'number', 'boolean'].includes(typeof v), `meta.${k} is flat`);
+  for (const a of [...al, ...quiet]) assert.match(a.link, /^(view:|settings:|https?:\/\/)/, 'the console takes view:, settings: or http(s) links only');
   // the notify types match the keys
   const types = JSON.parse(readFileSync(join(HERE, '../../apps/console-web/plugins/build-orchestrator/notify.json'), 'utf8'));
   const list = Object.values(types).find(Array.isArray);

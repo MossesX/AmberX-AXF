@@ -143,6 +143,17 @@ function scratch({ dryRun }) {
   return { dir, env, run, lines };
 }
 
+test('every alert the watchdog sends has flat meta (the console refuses anything else with 422)', async () => {
+  const RC = await import('./cause-core.mjs');
+  const run = { at: AT, trigger: 'timer', dryRun: true, actions: [{ kind: 'park-build', target: 'build x', build: 'x', from: 'landing', why: 'w', cause: { key: 'lander', kind: 'lander' }, block: 'b1', handoff: 'blocked (b1), handed to Fable fix build watchdog-fix-1' }, { kind: 'store-jump', target: 'store s', why: '+150' }] };
+  const block = { id: 'lander-1', launcher: { key: 'lander', kind: 'lander' }, thing: 'build:x', count: 2, fix: { build: 'watchdog-fix-1', at: AT }, firstAt: AT, lastAt: AT };
+  for (const a of [W.alertOf(run), RC.escalationOf(block, { at: AT })]) {
+    for (const [k, v] of Object.entries(a.meta)) assert.ok(['string', 'number', 'boolean'].includes(typeof v), `${a.key} meta.${k} is flat`);
+    assert.match(a.link, /^(view:|settings:|https?:\/\/)/, 'the console takes view:, settings: or http(s) links only');
+  }
+  assert.match(W.alertOf(run).title, /blocked 1 launcher, opened 1 fix session/);
+});
+
 test('a real pass in dry run: decides, logs, sends the FYI, stops and parks nothing', () => {
   const t = scratch({ dryRun: true });
   const r = t.run('run', '--trigger', 'timer', '--json');

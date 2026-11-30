@@ -213,12 +213,12 @@ export function escalationOf(b, { at } = {}) {
   const x = obj(b); if (!x.id) return null;
   return {
     source: 'pipeline', key: `expected-state:repeat:${x.id}:${x.escalations || 1}`, severity: 'critical',
-    link: 'expected-state.open:blocks',
+    link: 'view:expected-state',
     title: `Repeat offender: ${x.launcher?.key} keeps starting ${x.thing} off the expected-state list`,
     body: [`${x.launcher?.key} started ${x.thing} ${x.count} times; the watchdog stopped it each time${x.launcherCount > x.count ? ` (${x.launcherCount} stops over all its blocks)` : ''}.`,
       `Since ${x.firstAt}, last ${x.lastAt || at}. Launcher evidence: ${x.launcher?.via || 'none'}.`,
       x.fix?.build ? `Fix build ${x.fix.build} (Fable) has it; the launcher stays blocked until it lands and the block is cleared.` : 'No fix build yet: the next pass files one.',
       `Clear once fixed: node deploy/expected-state/watchdog.mjs clear ${x.id} --why "…"`].join('\n').slice(0, 1500),
-    meta: { kind: 'expected-state.repeat', block: x.id, launcher: x.launcher, thing: x.thing, count: x.count, fix: x.fix },
+    meta: { kind: 'expected-state.repeat', block: String(x.id ?? ''), launcher: String(x.launcher?.key ?? ''), thing: String(x.thing ?? ''), count: Number(x.count) || 0, fix: String(x.fix?.build ?? '') }, // flat: the console refuses nested meta (422)
   };
 }

@@ -140,11 +140,11 @@ export function alertOfGuard(run) {
   const out = arr(r.events).map((e) => ({
     source: 'pipeline', key: `${HEALTH.has(e.kind) ? KEYS.health : KEYS.server}${e.kind}:${e.since || r.at}`,
     severity: /-down$|-high$/.test(e.kind) ? (e.kind === 'console-down' || e.kind === 'watchdog-down' ? 'critical' : 'warning') : 'info',
-    title: TITLE[e.kind] ?? e.kind, body: body(e.why), link: 'expected-state.open:checks',
-    meta: { kind: HEALTH.has(e.kind) ? 'expected-state.health' : 'expected-state.server', event: e.kind, actions: did.slice(0, 50) },
+    title: TITLE[e.kind] ?? e.kind, body: body(e.why), link: 'view:expected-state',
+    meta: { kind: HEALTH.has(e.kind) ? 'expected-state.health' : 'expected-state.server', event: e.kind, actions: did.length }, // flat: the console refuses nested meta (422)
   }));
   if (!out.length && did.some((a) => a.kind !== 'start-pass')) {
-    out.push({ source: 'pipeline', key: `${KEYS.server}cleanup:${r.at}`, severity: did.some((a) => a.ok === false) ? 'warning' : 'info', title: 'VPS cleaned up', body: body(''), link: 'expected-state.open:checks', meta: { kind: 'expected-state.server', event: 'cleanup', actions: did.slice(0, 50) } });
+    out.push({ source: 'pipeline', key: `${KEYS.server}cleanup:${r.at}`, severity: did.some((a) => a.ok === false) ? 'warning' : 'info', title: 'VPS cleaned up', body: body(''), link: 'view:expected-state', meta: { kind: 'expected-state.server', event: 'cleanup', actions: did.length } });
   }
   return out;
 }

@@ -306,7 +306,7 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
 export function sendFyi(alert, env = process.env, { dir = S.storeDir(env), queue = true } = {}) {
   const r = postAlert(alert, env);
   // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
-  if (alert && !r.sent && queue && r.why !== 'AXF_PIPELINE_CONSOLE=off') { appendFileSync(wfiles(dir).outbox, `${JSON.stringify({ at: nowIso(env), alert })}\n`); r.queued = true; }
+  if (alert && !r.sent && queue && !r.refused && r.why !== 'AXF_PIPELINE_CONSOLE=off') { appendFileSync(wfiles(dir).outbox, `${JSON.stringify({ at: nowIso(env), alert })}\n`); r.queued = true; }
   return r;
 }
 
@@ -316,11 +316,16 @@ export function flushOutbox(env = process.env, dir = S.storeDir(env)) {
   if (!existsSync(f)) return { sent: 0, left: 0 };
   const rows = readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   let i = 0;
-  for (; i < rows.length; i++) if (!postAlert({ ...rows[i].alert, body: `${rows[i].alert.body ?? ''}\n(held since ${rows[i].at}: the console was away)`.trim() }, env).sent) break;
+  let dropped = 0;
+  for (; i < rows.length; i++) {
+    const r = postAlert({ ...rows[i].alert, body: `${rows[i].alert.body ?? ''}\n(held since ${rows[i].at}: the console was away)`.trim() }, env);
+    if (r.refused) { dropped += 1; continue; } // the console will never take it: not a reason to hold the rest
+    if (!r.sent) break;
+  }
   const left = rows.slice(i);
   // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
   writeFileSync(f, left.map((x) => `${JSON.stringify(x)}\n`).join(''));
-  return { sent: i, left: left.length };
+  return { sent: i - dropped, dropped, left: left.length };
 }
 
 function postAlert(alert, env = process.env) {
@@ -329,9 +334,12 @@ function postAlert(alert, env = process.env) {
   if (env.AXF_WATCHDOG_NOTIFY_LOG) { appendFileSync(env.AXF_WATCHDOG_NOTIFY_LOG, `${JSON.stringify(alert)}\n`); return { sent: true, key: alert.key }; } // axf-data: not data (test sink)
   const name = env.AXF_PIPELINE_CONSOLE || 'axf-console';
   if (name === 'off') return { sent: false, why: 'AXF_PIPELINE_CONSOLE=off' };
-  const cmd = `curl -s -m 20 -X POST -H "Authorization: Bearer $AXF_TOKEN" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${env.AXF_CONSOLE_PORT || 7090}/api/alerts"`;
+  // -w: curl -s exits 0 on a 4xx too, so the answer's status decides (a 422 went unnoticed until Nov 30 2026)
+  const cmd = `curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $AXF_TOKEN" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${env.AXF_CONSOLE_PORT || 7090}/api/alerts"`;
   const r = sh('docker', ['exec', '-i', name, 'sh', '-c', cmd], { input: JSON.stringify(alert), timeout: 30000 });
-  return !r.error && r.status === 0 ? { sent: true, key: alert.key } : { sent: false, why: 'the console did not answer' };
+  const code = String(r.stdout ?? '').trim();
+  if (!r.error && r.status === 0 && /^2\d\d$/.test(code)) return { sent: true, key: alert.key };
+  return { sent: false, why: r.error || r.status !== 0 || !code || code === '000' ? 'the console did not answer' : `the console refused it (HTTP ${code})`, refused: /^4\d\d$/.test(code) };
 }
 
 export function changeSettings(patch, { why, by, dir = S.storeDir() } = {}) {
