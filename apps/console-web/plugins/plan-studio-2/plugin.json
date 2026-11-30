@@ -50,7 +50,9 @@
       ".github/workflows/android.yml",
       "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md",
       "framework/spec/check-build-items.mjs",
-      "framework/cli/store-profile-reset.mjs"
+      "framework/cli/store-profile-reset.mjs",
+      "framework/cli/build-id.mjs",
+      "framework/spec/check-build-id-makers.mjs"
     ]
   },
   "commands": {

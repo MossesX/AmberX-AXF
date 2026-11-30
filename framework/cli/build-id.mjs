@@ -132,7 +132,7 @@ export async function createPlanAndId(o = {}) {
   const env = o.env ?? process.env;
   if (o.plan || o.adopt || o.builds || (scratch(env) && !env.AXF_PLAN_TREE_DIR)) return createBuildId(o);
   let ps = null;
-  try { ps = await import(new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url).href); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+  try { ps = await import(new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url).href); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; } // axf-plugin:plan-studio-2
   if (typeof ps?.createPlan !== 'function') return createBuildId(o);
   return ps.createPlan({ title: o.title, body: o.body || '', via: o.via || 'console', by: o.by || '' });
 }

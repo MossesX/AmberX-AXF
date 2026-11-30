@@ -33,8 +33,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MAKER = 'framework/core/build-id.mjs';
 const MAKER_IO = 'framework/cli/build-id.mjs';
-/** Where a plan is created: the only caller of the maker's IO besides its own CLI. */
-const PLAN_CREATION = 'apps/console-web/plugins/plan-studio-2/tree.mjs';
+/** Who may call the maker's IO: its own CLI, and the place a plan is created (one line per caller, so a removed plugin takes its line with it). */
+const CREATORS = [MAKER_IO];
+CREATORS.push('apps/console-web/plugins/plan-studio-2/tree.mjs'); // axf-plugin:plan-studio-2
 const SCAN = ['framework', 'apps/console-web/server', 'apps/console-web/plugins', 'apps/console-web/src', 'apps/console-web/scripts', 'deploy', 'services'];
 const EXT = /\.(mjs|js|cjs|ts|tsx|mts|py|sh)$/;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '__pycache__', '.venv', 'fixtures', 'fixtures-journal']);
@@ -52,7 +53,7 @@ const RULES = [
     why: 'uses the maker\'s naming helpers: only framework/core/build-id.mjs turns words into a build ID' },
   { id: 'maker-call', re: /\bmakeBuildId\s*\(/, allow: (rel) => rel === MAKER || rel === MAKER_IO,
     why: 'calls the maker directly: only framework/cli/build-id.mjs (createBuildIdSync, on the VPS) does' },
-  { id: 'create-call', re: /\bcreateBuildId(Sync)?\s*\(/, allow: (rel) => rel === MAKER_IO || rel === PLAN_CREATION,
+  { id: 'create-call', re: /\bcreateBuildId(Sync)?\s*\(/, allow: (rel) => CREATORS.includes(rel),
     why: 'makes a build ID itself: ask for one instead (requestBuildId / requestBuildIdSync / POST /api/build-id)' },
   { id: 'own-maker', re: /\b(?:function\s+|const\s+|let\s+|var\s+|def\s+)(?:make|new|unique|gen(?:erate)?|next|mint|derive)_?[Bb]uild_?[Ii]d\w*\s*[=(]|\b(?:function\s+|const\s+|def\s+)build_?[Ii]d(?:For|From|Of[A-Z]|_for|_from)\w*\s*[=(]|\bconst\s+buildId\s*=\s*\([^)]*\)\s*=>/, allow: (rel) => rel === MAKER,
     why: 'defines its own build ID maker: there is one, makeBuildId in framework/core/build-id.mjs' },
@@ -119,9 +120,9 @@ export function selfTest() {
     ['slug-helper', 'apps/console-web/plugins/x/a.mjs', "const id = uniqueBuildId(title, taken);"],
     ['slug-helper', 'framework/plan/store.mjs', "import { shortBuildId } from '../core/build-id.mjs';"],
     ['maker-call', 'apps/console-web/plugins/x/a.mjs', "const made = makeBuildId({ title });"],
-    ['create-call', 'apps/console-web/plugins/build-orchestrator/pipeline.mjs', "const { id } = createBuildIdSync({ title: t });"],
+    ['create-call', 'apps/console-web/plugins/build-orchestrator/pipeline.mjs', "const { id } = createBuildIdSync({ title: t });"], // axf-plugin:build-orchestrator
     ['own-maker', 'deploy/lander/x.mjs', "function newBuildId(title) { return title; }"],
-    ['own-maker', 'apps/console-web/plugins/plan-studio-2/tree.mjs', "const buildId = (title, taken) => { return base; };"],
+    ['own-maker', 'apps/console-web/plugins/plan-studio-2/tree.mjs', "const buildId = (title, taken) => { return base; };"], // axf-plugin:plan-studio-2
     ['own-maker', 'apps/console-web/server/x.py', "def make_build_id(title: str) -> str:"],
     ['id-from-title', 'framework/cli/x.mjs', "const buildId = slug(title).slice(0, 40);"],
     ['id-from-title', 'apps/console-web/server/x.py', "build_id = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-') if False else slugify(title)"],
@@ -132,8 +133,8 @@ export function selfTest() {
   const good = [
     [MAKER, "export function makeBuildId({ title = '' } = {}) { const id = uniqueBuildId(t, has); }"],
     [MAKER_IO, "const made = B.makeBuildId({ title, taken });"],
-    [PLAN_CREATION, "try { made = BID.createBuildIdSync({ title: args.title, via }); } catch (e) { throw makerError(e); }"],
-    ['apps/console-web/plugins/build-orchestrator/orchestrator.mjs', "const made = requestBuildIdSync({ title: String(change.title) });"],
+    ['apps/console-web/plugins/plan-studio-2/tree.mjs', "try { made = BID.createBuildIdSync({ title: args.title, via }); } catch (e) { throw makerError(e); }"], // axf-plugin:plan-studio-2
+    ['apps/console-web/plugins/build-orchestrator/orchestrator.mjs', "const made = requestBuildIdSync({ title: String(change.title) });"], // axf-plugin:build-orchestrator
     ['apps/console-web/plugins/x/a.mjs', "const buildId = String(req.params.id);"],
     ['apps/console-web/plugins/x/a.mjs', "const id = `row-${i}`;"],
     ['deploy/expected-state/cause-core.mjs', "  const ref = `${FIX_PREFIX}${slug(l.key, 30) || 'unknown'}-${hash(x.id)}`;"],

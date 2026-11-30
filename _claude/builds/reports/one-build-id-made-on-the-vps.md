@@ -115,9 +115,12 @@ assets, help coverage, control inventory; `tsc --noEmit` clean for the two plugi
 Not run here: `services/axf-data/test_pg.py` (no Postgres on this host; the new `test_build_ids_table` runs in CI),
 the vite build and Playwright theme-swap.
 
-Failing before this build and still failing, same place, on untouched main: `check-build-hook.mjs` (runs out of
-memory), `check-shipped-manifest.mjs` ("landed with no merge time" case), `build-orchestrator/test.mjs` line 134
+All 92 `framework/spec/check-*.mjs` were run. Failing before this build and still failing, same place, on untouched
+main: `check-build-hook.mjs` (runs out of memory), `check-shipped-manifest.mjs` ("landed with no merge time" case),
+`check-agent-slots.mjs` (74 of 79), `check-landed-no-downgrade.mjs` (1 of 114), `build-orchestrator/test.mjs` line 134
 ("repo store: orchestrator builds are valid", data-dependent). Not caused by this build and not fixed in it.
+`check-build-limit.mjs` failed once when six checks ran at the same time and passes on its own (98 of 98). The plugin
+lifecycle check passes for all 63 plugins once the session's own untracked brief file is left out.
 
 One mistake of mine during the build: a test run wrote two build-ID records into the real
 `/projects/amberx-axf/_data/build-ids` folder (a scratch store without its own records folder). I deleted both and

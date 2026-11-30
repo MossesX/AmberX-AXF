@@ -38,7 +38,7 @@ store = alert, never silent. Autofixer stays never-touched." This section replac
 - **The document** keeps only the store reference (`store`: where the one builds store is and how many builds it
   should hold) and its history. `allow`, `disallow` and `replace` (and the commands `launch` / `finish`) are refused
   with code `retired` (HTTP 410). `check session|build <name>` answers from the builds store by the rules above.
-- **Reach**: REST `GET /api/plugins/build-orchestrator/expected-state/check`, `…/watchdog`, `…/watchdog/settings`;
+- **Reach**: REST `GET /api/plugins/build-orchestrator/expected-state/check`, `…/watchdog`, `…/watchdog/settings`; <!-- axf-plugin:build-orchestrator -->
   the plugin commands `expected-state-check`, `expected-state-watchdog*` (MCP, CLI, voice);
   `node deploy/expected-state/expected-state.mjs check …`, `node deploy/expected-state/watchdog.mjs run|status|settings`.
 

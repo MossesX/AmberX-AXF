@@ -942,7 +942,7 @@ export function writeSchemas(outDir = join(FRAMEWORK_DIR, 'schemas/json')) {
   // build-watchdog@1: the stuck-build recovery record on builds@1 (recoveries[]), the probe, the decision and the settings
   const wreg = join(FRAMEWORK_DIR, 'schemas/build-watchdog.json'); writeFileSync(wreg, JSON.stringify(buildWatchdogJsonSchema(), null, 2) + '\n'); written.push(wreg);
   // build-id@1: one build ID made on the VPS (the id, its provenance record, the intake gate, the rejection)
-  { const bireg = join(FRAMEWORK_DIR, 'schemas/build-id.json'); writeFileSync(bireg, JSON.stringify(buildIdJsonSchema(), null, 2) + '\n'); written.push(bireg); }
+  { const bireg = join(FRAMEWORK_DIR, 'schemas/build-id.json'); writeFileSync(bireg, JSON.stringify(buildIdJsonSchema(), null, 2) + '\n'); written.push(bireg); } // axf-data: not data (a generated schema file in the repo, written by `axf schemas`)
   // demo-run@1: the guided live demo of the orchestrator (acts demo-act@1, results act-result@1, the state machine's events and summary)
   const ldreg = join(FRAMEWORK_DIR, 'schemas/live-demo.json'); writeFileSync(ldreg, JSON.stringify(liveDemoJsonSchema(), null, 2) + '\n'); written.push(ldreg);
   // shipped-manifest@1: what the orchestrator sends Shipped features when a build lands
