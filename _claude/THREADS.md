@@ -842,10 +842,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:42 UTC · `vps-sets-every-build-status-manifest` → pending, note (all) · cli
-- 2026-11-29 22:42 UTC · `urgent-amberx-veto-notice-alarm-too-loud-approve` note (all) · watchdog
-- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` s1 done (all) · headless
-- 2026-11-29 22:42 UTC · `api-fully-drives-every-field-type-forms` → queued, note (all) · cli
 - 2026-11-29 22:42 UTC · `molly-native-expenses` note (all) · watchdog
 - 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` → build-complete (all) · orchestrator
 - 2026-11-29 22:42 UTC · `api-fully-drives-every-field-type-forms` → pending, note (all) · cli
@@ -1242,6 +1238,10 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 01:21 UTC · `orch-self-check-stuck` note (all) · watchdog
 - 2026-11-30 01:21 UTC · `console-commands-reliable` note (all) · watchdog
 - 2026-11-30 01:51 UTC · `window-resize-fix-threads` → landed, note (all) · watchdog
+- 2026-11-30 01:53 UTC · `window-resize-fix-threads` → complete, note (all) · verify
+- 2026-11-30 02:07 UTC · `host-services-restart-new-code-after` note (all) · lander
+- 2026-11-30 02:18 UTC · `host-services-restart-new-code-after` note (all) · lander
+- 2026-11-30 02:31 UTC · `axhub-veto-pass-web` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
