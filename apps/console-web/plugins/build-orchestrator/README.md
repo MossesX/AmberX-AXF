@@ -72,43 +72,25 @@ runs every watch that is on and due, writes what each caught to one log, and sen
 | Watch | File | What it catches | What it does |
 |---|---|---|---|
 | `sessions` | `watchdog/sessions.mjs` (build-watchdog@1) | builds marked running whose session is stuck, was killed or failed | reset and requeue, retry, another account, give up past the cap (details in the next section) |
-| `stale` | `watchdog/stale.mjs` + `stale-core.mjs` (stale-status@1) | builds standing in `landing`, `fixing` or `merging` past their limit with nothing moving | the next action on their ladder (table below) |
 | `rows` | `watchdog/rows.mjs` (stale-row@1) | rows on Pending, the Queue, Building, the merge queue or UI Review whose PR merged or closed | completed or removed, logged in the Cleanups log |
 
 A watch is a module exporting `WATCH = { id, label, what, schema, settings(), set(patch), scan(), run() }`; the list is
 `WATCH_FILES` in `watchdog.mjs`, and `register(watch)` adds one at run time. A watch that throws or cannot load is
-recorded and never stops the others. Pipeline 2.0 builds are skipped by all three: `deploy/watchdog` is their watchdog.
+recorded and never stops the others. Pipeline 2.0 builds are skipped by both: `deploy/watchdog` is their watchdog.
 
-**The stale-status ladder** (`stale-core.mjs` `decide`, done-means-merged@1's line). "Standing" is measured from the
-build's last real progress (a failure recorded, an attempt, a ticked step, a launch, the merge), never from `updatedAt`.
-
-| Found | Action |
-|---|---|
-| its PR merged and the build never heard | `record-merge`: `mergedAt` + the merge commit on the build, a failure from before the merge cleared, status `landing` |
-| merged, CI green on the merge commit | `land`: `landed.ci = success`, status `landed` (through `guardStatus`) |
-| merged, CI on the merge commit red, cancelled or missing, but main green now with the merge in it | `land`, with `landed.ciRun = main@<sha>` naming the proof |
-| merged, CI red on the merge commit and main red too (or the merge commit is main's newest) | `fail`: a `ci-red` failure at the merge commit, status `fixing` |
-| merged, CI on the merge commit not green, CI on main's newest commit still running or unreadable | wait: main's result decides |
-| merged, CI still running or none | wait `ciWaitMin`, then `escalate` |
-| `fixing` with a failure and nothing tried | `ladder`: the retry ladder's next rung as ONE step on the build (what failed, what to do differently, what done means), the attempt on its log, and the build back in the Queue. The launcher only starts Queued builds, so a rung runs through the Queue like the land-clash bounce |
-| `fixing`, the ladder ran out | `escalate`: status `escalated`, banner item, one push |
-| `fixing` with no failure on it | `to-landing` (every step done and a PR) or `requeue` |
-| `landing` / `merging`, the PR open, closed or missing | `fail`: a `stalled` (or `push-fail`) failure; the dispatcher's retry runner answers it |
-
-Never touched: a build with a live session, a lander fix agent or an attempt in flight; a build pushed less than
-`cooldownMin` ago; a build whose PR state could not be read from GitHub (nothing is pushed blind). A pass acts on the
-longest-standing builds first, at most `maxPerPass`, and sends at most `maxLaunchPerPass` builds towards a session
-(default 1, so a backlog drains one build per pass; 0 = bookkeeping only, nothing is queued or failed).
+**The `stale` watch was removed for good (Nov 30 2026).** Its `fail` and `ladder` actions put old landing builds back
+to work: after the database cutover of Nov 29 2026 it revived 150+ of them. Builds standing in an active status are the
+expected-state watchdog's now (`deploy/expected-state`, `framework/spec/EXPECTED-STATE.md`): one that is not on the
+expected-state list is parked (archived, undo with `watchdog.mjs restore`), never pushed back to work. Its settings
+(`stale.*`) and files (`watchdogs-stale*.json`) are deleted by the next pass (`RETIRED_WATCHES`).
 
 **Settings** are one flat map: `enabled` (the master switch), `alerts` (`batch` / `each` / `off`; a give-up always
-alerts) and each watch's own under `<watch>.<key>`: `sessions.staleMin`, `sessions.maxRetries`, `stale.limit.landing`
-(90), `stale.limit.fixing` (60), `stale.limit.merging` (30), `stale.ciWaitMin`, `stale.cooldownMin`,
-`stale.maxLaunchPerPass`, `rows.intervalMin`, … Each watch stores its own where it always did.
+alerts) and each watch's own under `<watch>.<key>`: `sessions.staleMin`, `sessions.maxRetries`, `rows.intervalMin`, … Each watch stores its own where it always did.
 
 **Files** (the pipeline folder, shared with the console): `watchdogs.json` (`lastTick`, the heartbeat of every cron
 minute; `lastPass`, the last time a watch ran; each watch's last run),
 `watchdogs-caught.jsonl` (watchdog-catch@1: watch, build, status, cause, action, rung, ok, gaveUp, notified, note),
-`watchdogs-settings.json`, `watchdogs-request.json`, `watchdogs-stale.json` (the stale watch's last push per build).
+`watchdogs-settings.json`, `watchdogs-request.json`.
 
 **Alerts and health.** Notify types `watchdog.caught` (FYI), `watchdog.fix` (a recovered session, FYI) and
 `watchdog.gave-up` (alert). Systems check item **Build watchdog runs**: red when on and no heartbeat for 5 minutes, amber when
@@ -278,7 +260,7 @@ missing main-hold.mjs, a check that fails or one that times out means not held (
 
 `node apps/console-web/plugins/build-orchestrator/pipeline.test.mjs` (pure rules and the CLI end to end on a scratch
 store with a fake launcher), `node …/test-watchdog.mjs` (the session watch on a temp store, fake probe), `node …/test/watchdogs.test.mjs` (the one
-watchdog and the stale-status table), `node …/test/watchdogs-store.test.mjs` (the stale watch's writes on a scratch store),
+watchdog),
 `python3 …/server/test_watchdogs.py` (the routes), `node …/test/watchdog.test.mjs` (the row cleaner), `bash
 …/test-watchdog-e2e.sh` (a fake claude started through the dispatcher and claude-headless.sh, killed, recovered and
 relaunched; needs tmux), `node framework/spec/check-build-watchdog.mjs`, `node framework/spec/check-build-pipeline.mjs`, `node framework/spec/check-builds-store.mjs`.

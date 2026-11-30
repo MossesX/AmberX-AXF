@@ -1321,7 +1321,7 @@
         "id": "watchdogs-settings-set",
         "route": "PUT /watchdogs/settings",
         "title": "Change build watchdog settings",
-        "description": "Change any watchdog setting: switch the watchdog or one watch on or off (enabled, stale.enabled), thresholds (stale.limit.landing, stale.limit.fixing, sessions.staleMin), caps (stale.maxLaunchPerPass, sessions.maxRetries), intervals and alerts. Send {key: value}; each value is checked and unknown keys are refused.",
+        "description": "Change any watchdog setting: switch the watchdog or one watch on or off (enabled, sessions.enabled, rows.enabled), thresholds (sessions.staleMin), caps (sessions.maxRetries), intervals and alerts. Send {key: value}; each value is checked and unknown keys are refused.",
         "input": {
           "type": "object",
           "additionalProperties": true,

@@ -5,8 +5,8 @@
  *
  *   sessions   the server watchdog: builds marked running whose session is stuck, was killed or failed are reset and
  *              requeued, retried, or moved to another account (watchdog/sessions.mjs, build-watchdog@1)
- *   stale      builds standing in one status (landing, fixing, merging) too long are pushed to the next action on their
- *              ladder: the lander nudged, the retry ladder's next rung, an escalation (watchdog/stale.mjs, stale-status@1)
+ *   (stale)    removed Nov 30 2026: builds standing active too long are the expected-state watchdog's now
+ *              (deploy/expected-state/watchdog.mjs): parked when not on the list, never pushed back to work
  *   rows       rows left on a list after their PR merged or closed are completed or removed (watchdog/rows.mjs,
  *              stale-row@1)
  *
@@ -22,7 +22,7 @@
  *   … run [--watch id] [--build id] [--force] [--by who] [--json]   one pass now (--force: also watches that are off or not due)
  *   … caught [--watch id] [--build id] [--limit n] [--json]         what was caught, newest first
  *   … settings [--json]                        every setting: enabled, alerts, <watch>.<key>
- *   … set key=value… [--by who] | set --patch '{…}'                change settings (set sessions.maxRetries=5 stale.enabled=off)
+ *   … set key=value… [--by who] | set --patch '{…}'                change settings (set sessions.maxRetries=5 rows.enabled=off)
  *   … request [--watch id] [--build id] [--by who]                  ask the host for a pass (the console container can't see tmux)
  *   … cron                                     what the cron runs: a requested pass, else every watch that is due
  *   … install-cron | remove-cron | cron-status the VPS schedule (/etc/cron.d/axf-build-watchdog, watchdog/cron.mjs)
@@ -43,7 +43,12 @@ export const CATCH = 'watchdog-catch@1';
 export const STATE = 'watchdogs-state@1';
 export const HERE = dirname(fileURLToPath(import.meta.url));
 /** The watches, in the order a pass runs them: a dead session is recovered before its build is judged stale. */
-export const WATCH_FILES = Object.freeze({ sessions: 'watchdog/sessions.mjs', stale: 'watchdog/stale.mjs', rows: 'watchdog/rows.mjs' });
+// The `stale` watch (watchdog/stale.mjs, stale-status@1) was removed for good (Nov 30 2026): its fail and ladder
+// actions pushed old landing builds back to work. The expected-state watchdog (deploy/expected-state) took over: a
+// build standing active without being on the expected-state list is parked, never revived.
+export const WATCH_FILES = Object.freeze({ sessions: 'watchdog/sessions.mjs', rows: 'watchdog/rows.mjs' });
+/** Watches removed for good: their settings and memory files are deleted from the watchdog's folder on the next pass. */
+export const RETIRED_WATCHES = Object.freeze({ stale: ['watchdogs-stale-settings.json', 'watchdogs-stale.json'] });
 /** The alert link: the orchestrator's Watchdog tab (`?build=<id>` for one build). */
 export const ALERT_LINK = 'build-orchestrator.focus:watchdog';
 export const ALERT_SOURCE = 'watchdog';
@@ -242,10 +247,19 @@ const dueAt = (st, intervalMin) => (Date.parse(st?.lastRun || '') || 0) + Math.m
  * the state file and the alerts. A watch that throws is recorded and never stops the next one.
  * → { $axf, at, by, ran: [{ id, caught, gaveUp, watching, skipped, errors, durationMs }], notRun: [{ id, why }], catches, alerts }
  */
+/** A removed watch leaves nothing behind: its files, its state and its settings keys go. */
+async function retireWatches(state, env) {
+  for (const [id, files] of Object.entries(RETIRED_WATCHES)) {
+    if (state.watches?.[id]) delete state.watches[id];
+    for (const f of files) { try { DF.removeSync(await fileOf(f, env)); } catch { /* gone */ } }
+  }
+}
+
 export async function pass({ env = process.env, only = '', build = '', force = false, by = 'watchdog', now = Date.now(), watchOpts = {} } = {}) {
   const at = new Date(now).toISOString();
   const host = await hostSettings(env);
   const state = await loadState(env);
+  await retireWatches(state, env);
   const ran = []; const notRun = []; const catches = []; const labels = {};
   for (const w of await loadWatches(only)) {
     if (!w.watch) { notRun.push({ id: w.id, why: `cannot load: ${w.error}` }); state.watches[w.id] = { ...(state.watches[w.id] ?? {}), lastError: w.error, lastErrorAt: at }; continue; }
