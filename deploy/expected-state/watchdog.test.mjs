@@ -38,6 +38,23 @@ test('only what the file allows survives: sessions killed, active builds parked,
   assert.equal(r.store.ok, true);
 });
 
+test('what a pass saw running, each with its verdict (the console page reads it from the last pass)', () => {
+  const state = withBuild('mine');
+  const observed = {
+    at: AT,
+    sessions: [{ name: 'axf-mine--gina', createdAt: OLD }, { name: 'axf-old-build--amy', createdAt: OLD, launcher: 'lander' }, { name: 'axf-new--x', createdAt: AT }, { name: 'axf-pipeline-autofixer-1', createdAt: OLD }, { name: 'main', createdAt: OLD }],
+    processes: [{ pid: 42, session: 'axf-mine--gina' }, { pid: 43, session: '', container: true }],
+    builds: [{ id: 'mine', status: 'running' }, { id: 'old-build', status: 'landing' }, { id: 'done-one', status: 'landed' }],
+    storeCount: 1086,
+  };
+  const d = W.decide(state, observed);
+  const seen = W.seenOf(state, observed, d.actions);
+  assert.deepEqual(seen.sessions.map((x) => `${x.name} ${x.verdict}`), ['axf-mine--gina allowed', 'axf-old-build--amy kill-session', 'axf-new--x grace', 'axf-pipeline-autofixer-1 protected']);
+  assert.equal(seen.sessions[1].launcher, 'lander');
+  assert.deepEqual(seen.builds.map((b) => `${b.id} ${b.verdict}`), ['mine allowed', 'old-build park-build']);
+  assert.deepEqual(seen.processes.map((p) => `${p.pid} ${p.verdict}`), ['42 allowed', '43 skip']);
+});
+
 test('the Pipeline Autofixer is never touched, even when the file has lost its entries', () => {
   const bare = C.normState({ $axf: C.SCHEMA, sessions: [], builds: [] });
   const r = W.decide(bare, {
@@ -137,6 +154,8 @@ test('a real pass in dry run: decides, logs, sends the FYI, stops and parks noth
   assert.equal(JSON.parse(readFileSync(t.env.AXF_EXPECTED_STATE_BUILDS, 'utf8')).builds[1].status, 'landing');
   assert.equal(t.lines(join(t.dir, 'fyi.jsonl')).length, 1);
   assert.equal(t.lines(join(t.dir, 'watchdog.jsonl')).length, 1);
+  const last = JSON.parse(readFileSync(join(t.dir, 'watchdog-last.json'), 'utf8'));
+  assert.ok(last.seen.sessions.some((x) => x.name === 'axf-stale--b' && x.verdict === 'kill-session'), 'the last pass keeps what it saw');
   // the interval: a second timer pass right away is skipped
   assert.match(t.run('run', '--trigger', 'timer').stdout, /skipped: last timer pass/);
 });

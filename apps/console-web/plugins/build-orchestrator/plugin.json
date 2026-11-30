@@ -12,6 +12,7 @@
   ],
   "provides": [
     "view:build-orchestrator",
+    "view:expected-state",
     "settings-tab:build-orchestrator",
     "service:orchestrator@1",
     "service:axf.build-dispatch@1",

@@ -213,7 +213,7 @@ export function escalationOf(b, { at } = {}) {
   const x = obj(b); if (!x.id) return null;
   return {
     source: 'pipeline', key: `expected-state:repeat:${x.id}:${x.escalations || 1}`, severity: 'critical',
-    link: '#/settings/plugins/build-orchestrator?tab=expected-state',
+    link: 'expected-state.open:blocks',
     title: `Repeat offender: ${x.launcher?.key} keeps starting ${x.thing} off the expected-state list`,
     body: [`${x.launcher?.key} started ${x.thing} ${x.count} times; the watchdog stopped it each time${x.launcherCount > x.count ? ` (${x.launcherCount} stops over all its blocks)` : ''}.`,
       `Since ${x.firstAt}, last ${x.lastAt || at}. Launcher evidence: ${x.launcher?.via || 'none'}.`,

@@ -149,6 +149,26 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
   return { actions, counts, store };
 }
 
+/** What a pass saw running, each with its verdict (the console page's "allowed vs actually running"; the console runs
+ *  in a container and cannot see the host's tmux, so it reads this from the last pass). Capped: SEEN_MAX per list. */
+export const SEEN_MAX = 200;
+export function seenOf(state, observed, actions = []) {
+  const o = obj(observed); const at = o.at || new Date().toISOString();
+  const verdict = (target) => actions.find((a) => a.target === target);
+  const one = (kind, name, target) => {
+    if (guarded(state, kind, name, at)) return 'protected';
+    const a = verdict(target);
+    return a ? a.kind : (C.allowed(state, kind, name, at).allowed ? 'allowed' : 'not-allowed');
+  };
+  const sessions = (Array.isArray(o.sessions) ? o.sessions : []).filter((x) => String(x?.name ?? '').startsWith(SESSION_PREFIX)).slice(0, SEEN_MAX)
+    .map((x) => ({ name: x.name, createdAt: x.createdAt || '', launcher: x.launcher || '', verdict: one('session', x.name, `session ${x.name}`) }));
+  const builds = (Array.isArray(o.builds) ? o.builds : []).filter((b) => b?.id && isActive(b.status)).slice(0, SEEN_MAX)
+    .map((b) => ({ id: b.id, status: b.status, verdict: one('build', b.id, `build ${b.id}`) }));
+  const processes = (Array.isArray(o.processes) ? o.processes : []).filter((p) => p?.pid).slice(0, SEEN_MAX)
+    .map((p) => ({ pid: p.pid, session: p.session || '', container: Boolean(p.container), verdict: NEVER_TOUCH.test(`${p.args ?? ''} ${p.session ?? ''}`) ? 'protected' : verdict(`claude -p ${p.pid}`)?.kind ?? 'allowed' }));
+  return { sessions, builds, processes };
+}
+
 /** Actions that change something (what dry-run reports and what the FYI lists). */
 export const acting = (actions) => actions.filter((a) => ['kill-session', 'kill-process', 'park-build'].includes(a.kind));
 
@@ -170,7 +190,7 @@ export function alertOf(run) {
   const title = `Watchdog ${[head, jump ? 'builds store jumped' : ''].filter(Boolean).join(' · ')}${r.dryRun ? ' (dry run)' : ''}`;
   return {
     source: 'pipeline', key: `expected-state:watchdog:${r.at}`, severity: jump || (!r.dryRun && stops.some((a) => a.ok === false)) ? 'warning' : 'info',
-    link: '#/settings/plugins/build-orchestrator?tab=expected-state',
+    link: 'expected-state.open:stopped',
     title, body: [...did.slice(0, 20).map((a) => `• ${line(a, { dryRun: r.dryRun })}`), did.length > 20 ? `… and ${did.length - 20} more in the watchdog log` : '',
       stops.length && !r.dryRun ? 'Undo a park: node deploy/expected-state/watchdog.mjs restore <build>' : ''].filter(Boolean).join('\n').slice(0, 1500),
     meta: { kind: 'expected-state.watchdog', trigger: r.trigger, dryRun: Boolean(r.dryRun), actions: did.slice(0, 100) },
