@@ -1,0 +1,5 @@
+{
+ "$axf": "ui-api-map@1",
+ "note": "ui-api@1 maps for UI that is not in a plugin (framework/cli/ui-parity.mjs). Keys are view ids; same shape as plugin.json ui.views.",
+ "areas": { "console": { "views": {} }, "framework": { "views": {} } }
+}
