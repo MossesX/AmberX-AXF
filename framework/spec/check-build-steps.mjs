@@ -21,7 +21,7 @@ t('SPLIT_LIMIT_MINUTES is 30', () => assert.equal(pc.SPLIT_LIMIT_MINUTES, 30));
 
 // ---- pending: steps on sub prompts
 let s = pc.emptyPending();
-t('add big item', () => { const r = pc.apply(s, { action: 'add', title: 'Big build', estimate: '2 h' }, T0); s = r.state; assert.equal(s.items[0].id, 'big-build'); });
+t('add big item', () => { const r = pc.apply(s, { action: 'add', id: 'big-build', title: 'Big build', estimate: '2 h' }, T0); s = r.state; assert.equal(s.items[0].id, 'big-build'); });
 t('big item without steps needs split', () => { const c = pc.splitCheck(s.items[0]); assert.equal(c.needsSplit, true); assert.equal(c.totalMinutes, 120); assert.match(c.reasons[0], /no steps/); });
 t('small item never needs split', () => assert.equal(pc.needsSplit({ estimate: '30 min' }), false));
 t('no estimate = not flagged', () => assert.equal(pc.needsSplit({ subPrompts: [] }), false));

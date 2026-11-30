@@ -11,7 +11,7 @@
  */
 import * as tc from './web/tree-core.mjs';
 import * as live from './web/live-core.mjs';
-import { assertUnlocked, load, save, sendToBuild, storeBuilds, storeDir, onHub } from './tree.mjs';
+import { addItem, assertUnlocked, load, save, sendToBuild, storeBuilds, storeDir, onHub } from './tree.mjs';
 
 export { storeDir, onHub };
 export const FOLDER = 'plan-studio-2';
@@ -101,7 +101,7 @@ export function savePlan(raw = {}, meta = {}) {
   if (!was && !text(raw.title).trim()) throw new Error('a plan needs a title');
   const before = s;
   let id = was?.id; let changed = !was;
-  if (was) { const r = tc.edit(s, was.id, patchOf(raw, was), by); s = r.state; changed = r.changed; } else { const r = tc.add(s, { kind: 'plan', parent: parentFor(s, raw.category), by, ...patchOf(raw, null) }); s = r.state; id = r.item.id; }
+  if (was) { const r = tc.edit(s, was.id, patchOf(raw, was), by); s = r.state; changed = r.changed; } else { const r = addItem(s, { kind: 'plan', parent: parentFor(s, raw.category), by, ...patchOf(raw, null) }, { via: meta.via, by }); s = r.state; id = r.item.id; } // build-id@1: the plan's id is its build ID, from the one maker
   if (Array.isArray(raw.steps)) {
     const known = new Map(stepsOf(s, id).map((x) => [x.id, x]));
     for (const st of raw.steps) {

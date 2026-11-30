@@ -277,13 +277,15 @@ export function fixRequest(e, { why = '', files = [], failing = [], runUrl = '',
   const text = why || (kind === 'conflict'
     ? `Merging main into ${e.branch || base} conflicts in code (${list(files, 4).join(', ')}). Resolve the conflicts, keep both sides' intent, push.`
     : redReason(e, { failing, runUrl }));
-  // red CI: the fix is its own build on its own branch off main, one per attempt (fix/<build>-<n>); it never touches e.branch
+  // red CI: the fix is its own build on its own branch off main, one per attempt (fix/<build>-<n>); it never touches e.branch.
+  // `id` names the request. The fix BUILD's id is not made here (build-id@1): the host asks the one maker with the words
+  // in `ask`, which usually gives this same name; the fix entry that joins the line carries the id the maker gave
   // (`onBranch`: a kick-out migrated from merge-queue@1, filed on the branch before this rule; its record stays as it was)
   if (kind === 'ci' && !onBranch) {
     const n = num(attempt) || (lastFix(e)?.n || 0) + 1;
     return {
       id: `fix-${slug.slice(0, 34 - String(n).length)}-${n}`, title: `Fix CI: ${e.title || base}`.slice(0, 120), kind, for: e.id, pr: e.pr || 0,
-      branch: `fix/${slug}-${n}`, base: 'main', attempt: n, head: e.head, text, failing: list(failing, 10), files: [], runUrl: str(runUrl, 300), priority: 'P0',
+      ask: `Fix ${base} ${n}`.slice(0, 120), branch: `fix/${slug}-${n}`, base: 'main', attempt: n, head: e.head, text, failing: list(failing, 10), files: [], runUrl: str(runUrl, 300), priority: 'P0',
     };
   }
   return {

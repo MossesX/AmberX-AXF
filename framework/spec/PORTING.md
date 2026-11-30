@@ -589,3 +589,4 @@ rules are exercised with the real store, the Builds live merge and the reconcile
 `framework/spec/check-landed-no-downgrade.mjs`. **Kotlin twin deferred** (no new Android work): only the VPS writes build
 statuses (the builds store, Builds live, the reconciler); Android reads them. A Kotlin writer of build statuses would
 port `landedMove` and `landedWins` first and replay the cases of that check.
+| build-id@1 (one build ID made on the VPS: the one maker `makeBuildId`, provenance `build-id-record@1`, the intake gate `gateBuildId`, `build-rejection@1`; Nov 30 2026, build `one-build-id-made-on-the-vps`) | `framework/core/build-id.mjs`; schema `framework/schemas/build-id.json`; spec `framework/spec/BUILD-ID.md` (checkers `spec/check-build-id.mjs`, `spec/check-build-id-makers.mjs`). **Kotlin twin deferred** (no Android surface makes or gates builds): Android port on hold, Brett Oct 21 2026. |

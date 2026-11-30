@@ -14,6 +14,7 @@ const FS = await import('../fix-session.mjs');
 const C = await import('../ci-skip.mjs');
 const F = await import('../../../framework/core/fix-pr.mjs');
 const { makeGit } = await import('../git.mjs');
+const { makeBuildId } = await import('../../../framework/core/build-id.mjs');
 
 const headOf = (r, br) => sh(r.work, 'rev-parse', `origin/${br}`);
 /** CI by head: every head in `red` fails `tests` (job 7); `lint` (job 8) always passes. */
@@ -362,14 +363,23 @@ test('fix-pr.mjs: open is once per attempt, refuses a fix build, and status / li
   const r = repo({ 'claude/b': { 'b.txt': 'b\n' } });
   const now = clock(); const store = memoryStore([one('b', 'claude/b', { status: 'failed' })], { now });
   const git = makeGit(r.work); const H = headOf(r, 'claude/b');
-  const o = FP.open({ store, git, s: r.s, build: 'b', head: H, failing: ['tests', 'tests', 'lint (timed_out)'], why: 'CI is red', pr: 7, at: now() });
+  // build-id@1: open never makes an id. Without one it says which words to ask the maker with; with one it files the build
+  const need = FP.open({ store, git, s: r.s, build: 'b', head: H, failing: ['tests'], at: now() });
+  assert.equal(need.ok, false); assert.equal(need.needsId, true); assert.equal(need.title, 'Fix b 1'); assert.equal(store.list.length, 1, 'nothing was filed');
+  const id = makeBuildId({ title: need.title, taken: new Set(store.list.map((x) => x.id)), via: 'cli', by: 'lander' }).id;
+  assert.equal(id, 'fix-b-1');
+  const o = FP.open({ store, git, s: r.s, build: 'b', id, head: H, failing: ['tests', 'tests', 'lint (timed_out)'], why: 'CI is red', pr: 7, at: now() });
   assert.equal(o.ok, true); assert.equal(o.created, true); assert.equal(o.build, 'fix-b-1'); assert.equal(o.branch, 'fix/b-1'); assert.equal(o.attempt, 1); assert.equal(o.needsLook, false);
   const again = FP.open({ store, git, s: r.s, build: 'b', head: H, failing: ['tests'], at: now() });
   assert.equal(again.ok, true); assert.equal(again.created, false); assert.equal(again.attempt, 1); assert.equal(store.list.length, 2, 'one fix build per attempt');
   assert.equal(FP.open({ store, git, s: r.s, build: 'fix-b-1', head: H }).ok, false, 'a fix build gets no fix of its own');
   assert.equal(FP.open({ store, git, s: r.s, build: 'nope' }).ok, false);
   const dry = FP.open({ store, git, s: r.s, build: 'b', head: H, dry: true });
-  assert.equal(dry.dry, true); assert.equal(store.list.length, 2);
+  assert.equal(dry.dry, true); assert.equal(dry.build, 'fix-b-1'); assert.equal(store.list.length, 2);
+  // a fix build that stands for the attempt although its link was never written (a tick died in between) is taken: no second id
+  const lost = memoryStore([one('z', 'claude/b', { status: 'failed' }), FP.fixBuildRecord({ id: 'z', title: 'Z' }, { id: 'fix-z-1', n: 1, head: H, failing: ['tests'], at: now() })], { now });
+  const taken = FP.open({ store: lost, git, s: r.s, build: 'z', head: H, failing: ['tests'], at: now() });
+  assert.equal(taken.ok, true); assert.equal(taken.build, 'fix-z-1'); assert.equal(taken.created, false); assert.equal(lost.list.length, 2); assert.equal(byId(lost, 'z').fixPrs[0].build, 'fix-z-1');
   assert.deepEqual(byId(store, 'fix-b-1').fixFor.failedChecks, ['tests', 'lint (timed_out)']);
   const st = FP.status({ store, build: 'b', slug: 'o/r' });
   assert.equal(st.$axf, 'fix-prs@1'); assert.equal(st.state, 'fix-pending'); assert.equal(st.count, 1); assert.equal(st.fixPrs[0].target, 'row:b/fix-pr:1'); assert.equal(st.label, 'Fix PR · attempt 1 · Fix pending');
@@ -432,8 +442,11 @@ test('the fix brief: only the failing checks, on the fix branch off main, no fea
   assert.ok(!/\{\{(?!title\}\})[a-zA-Z]+\}\}/.test(t), 'every placeholder of the template is filled');
   assert.ok(!/HEAD:main/.test(t), 'nothing in the brief sends anything to main');
   // the names: the session is the fix build's id (tmux axf-fix-…), in its own worktree
-  assert.equal(F.fixBuildId('help-coverage', 2), 'fix-help-coverage-2'); assert.equal(F.fixBranch('help-coverage', 2), 'fix/help-coverage-2'); assert.equal(F.fixBranchOfId('fix-help-coverage-2'), 'fix/help-coverage-2');
-  assert.ok(F.fixBuildId('x'.repeat(80), 12).length <= 80); assert.equal(F.fixBranchOfId('help-coverage'), '');
+  // the names: the lander asks the one maker for the id with these words; the branch is named after the id it got
+  assert.equal(F.fixBuildTitle('help-coverage', 2), 'Fix help-coverage 2');
+  assert.equal(makeBuildId({ title: F.fixBuildTitle('help-coverage', 2), taken: new Set(), via: 'cli', by: 'lander' }).id, 'fix-help-coverage-2', 'the maker turns the words into fix-<build>-<n>');
+  assert.ok(makeBuildId({ title: F.fixBuildTitle('x'.repeat(40), 12), taken: new Set(), via: 'cli', by: 'lander' }).id.length <= 40, 'whatever the build, the id fits build-id@1');
+  assert.equal(F.fixBranchOfId('fix-help-coverage-2'), 'fix/help-coverage-2'); assert.equal(F.fixBranchOfId('some-other-id'), 'fix/some-other-id'); assert.equal(F.fixBranchOfId(''), '');
   assert.match(FS.fixPrWorktree('fix-help-coverage-2', { AXF_PIPELINE_WORKTREES: '/w' }), /^\/w\/fix-help-coverage-2$/);
 });
 
@@ -501,30 +514,22 @@ test('the fix chain shows under its original: the lander line, the merge queue r
   assert.ok(!('fixPrs' in q.rows.find((r) => r.build === 'other')), 'absent on every other build');
 });
 
-test('install on landing: the lander\'s installer needs the fix-PR parts in the checkout, reloads its unit and allows fix sessions in the expected-state file', async () => {
+test('install on landing: the lander\'s installer needs the fix-PR parts in the checkout and reloads its unit; a fix session belongs to its fix build (no allowed list)', async () => {
   const { spawnSync } = await import('node:child_process');
   const { mkdtempSync, mkdirSync, readFileSync, cpSync, rmSync, existsSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { fileURLToPath } = await import('node:url');
+  const W = await import('../../expected-state/watchdog-core.mjs');
   const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
   const dir = mkdtempSync(join(tmpdir(), 'lander-install-'));
   mkdirSync(join(dir, 'systemd')); writeFileSync(join(dir, 'store.json'), '{"$axf":"builds@1","rev":1,"builds":[]}');
-  const env = { ...process.env, AXF_SYSTEMD_DIR: join(dir, 'systemd'), AXF_LANDER_DIR: join(dir, 'lander'), AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_CREW_SAY: 'off', AXF_LANDER_MAIN_HOLD: 'off', AXF_LANDER_CI_SKIP: 'off', AXF_LANDER_FALLBACK: 'off', AXF_EXPECTED_STATE_DIR: join(dir, 'es') };
-  const sh1 = (script, root = ROOT) => spawnSync('bash', ['-c', `source "${ROOT}framework/deploy/axf-deploy.sh"; ${script}`], { cwd: root, env, encoding: 'utf8' });
+  const env = { ...process.env, AXF_SYSTEMD_DIR: join(dir, 'systemd'), AXF_LANDER_DIR: join(dir, 'lander'), AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_CREW_SAY: 'off', AXF_LANDER_MAIN_HOLD: 'off', AXF_LANDER_CI_SKIP: 'off', AXF_LANDER_FALLBACK: 'off' };
+  const sh1 = (script) => spawnSync('bash', ['-c', `source "${ROOT}framework/deploy/axf-deploy.sh"; ${script}`], { cwd: ROOT, env, encoding: 'utf8' });
   // the dry run: the unit files are written, the calls are printed, nothing on the host changes
   const dry = sh1(`axf_lander_install "${ROOT}" --dry-run`);
   assert.equal(dry.status, 0, dry.stderr);
-  assert.match(dry.stdout, /systemctl daemon-reload\nsystemctl enable --now axf-lander\.timer\nnode deploy\/expected-state\/expected-state\.mjs allow session 'axf-fix-\*' build 'fix-\*'/);
+  assert.match(dry.stdout, /systemctl daemon-reload\nsystemctl enable --now axf-lander\.timer/);
   assert.match(readFileSync(join(dir, 'systemd', 'axf-lander.service'), 'utf8'), /deploy\/lander\/run\.mjs tick/);
-  // the allowance itself, on a scratch expected-state file: the lander's fix builds and their sessions, nothing else; once
-  const es = (...a) => spawnSync('node', [join(ROOT, 'deploy/expected-state/expected-state.mjs'), ...a], { cwd: ROOT, env, encoding: 'utf8' });
-  assert.equal(es('check', 'session', 'axf-fix-skins-2--joey').status, 3, 'not allowed before the install');
-  assert.equal(sh1(`axf_lander_expect_fixes "${ROOT}"`).status, 0);
-  assert.equal(es('check', 'session', 'axf-fix-skins-2--joey').status, 0); assert.equal(es('check', 'build', 'fix-skins-2').status, 0);
-  assert.equal(es('check', 'session', 'axf-skins--joey').status, 3, 'any other session is still not on the list'); assert.equal(es('check', 'build', 'skins').status, 3);
-  const before = es('get', '--json').stdout;
-  assert.equal(sh1(`axf_lander_expect_fixes "${ROOT}"`).status, 0);
-  assert.equal(JSON.parse(es('get', '--json').stdout).state?.rev ?? JSON.parse(es('get', '--json').stdout).rev, JSON.parse(before).state?.rev ?? JSON.parse(before).rev, 'a host that already allows them is left as it is');
   // a checkout without the fix brief is refused: the lander could not start a fix build
   const bare = join(dir, 'bare'); mkdirSync(join(bare, 'deploy', 'lander'), { recursive: true }); mkdirSync(join(bare, 'framework', 'core'), { recursive: true });
   for (const f of ['deploy/lander/run.mjs', 'deploy/lander/fix-pr.mjs', 'deploy/lander/fix-session.mjs', 'framework/core/fix-pr.mjs']) cpSync(join(ROOT, f), join(bare, f));
@@ -532,4 +537,11 @@ test('install on landing: the lander\'s installer needs the fix-PR parts in the 
   assert.equal(no.status, 1); assert.match(no.stderr, /has no deploy\/lander\/fix-brief\.md \(fix-pr@1/);
   assert.ok(existsSync(join(ROOT, 'deploy/lander/fix-brief.md')));
   rmSync(dir, { recursive: true, force: true });
+  // expected-state@1 since build-id@1: what may run is read from the builds store. A fix session is named after its fix
+  // build, so it belongs to that build's open record; once the fix build landed or was closed it belongs to nothing open
+  const fix = FP.fixBuildRecord({ id: 'skins', title: 'Skins' }, { id: 'fix-skins-2', n: 2, head: 'a'.repeat(40), failing: ['tests'] });
+  assert.deepEqual(W.ownerOf('axf-fix-skins-2--joey', [fix]), { build: 'fix-skins-2', open: true, why: 'belongs to fix-skins-2 (building)' });
+  assert.equal(W.ownerOf('axf-fix-skins-2--joey', [{ ...fix, status: 'landed' }]).open, false);
+  assert.equal(W.ownerOf('axf-fix-skins-2--joey', [{ ...fix, status: 'archived' }]).open, false);
+  assert.equal(W.ownerOf('axf-fix-skins-3--joey', [fix]).build, '', 'a session no fix build stands for belongs to nobody');
 });

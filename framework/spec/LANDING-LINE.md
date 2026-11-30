@@ -36,7 +36,10 @@ The rules, in order:
 
 1. A build runs CI once. Red is red: no re-run of CI on the build's branch, and no fix commit on it.
 2. The lander opens a **fix build**: its own record (`fixFor` names the original), its own branch `fix/<build>-<n>` cut
-   from `origin/main`, carrying only the fix for the failing checks. No feature work.
+   from `origin/main`, carrying only the fix for the failing checks. No feature work. Its build ID is not made by the
+   lander (build-id@1, `BUILD-ID.md`): the lander asks the one maker on the VPS with the words `Fix <build> <n>`
+   (`fixBuildTitle`), which usually answers `fix-<build>-<n>`; the branch is named after the id it got
+   (`fixBranchOfId`), and the fix build has its plan in Plan Studio like every build.
 3. The fix build lands by itself, ahead of its original in the line: one CI run, merged with its head pinned.
 4. A fix whose CI run is red is closed and the next fix attempt (`n + 1`) is opened the same way, again off main.
    The chain has no cap: it goes on until one is green. After 3 attempts a systems check banner item says so; the
@@ -122,7 +125,7 @@ Builds store (builds@1), written by the lander:
 
 | Line state | Builds store |
 | --- | --- |
-| `fix-pending` | original: `failed` in `running-ci`, `failure.kind: ci-red`, `failure.retry: fix-pr`, newest `fixPrs[]` link `fix-pending`; the fix build is `building` (its session is `axf-fix-<build>-<n>`) |
+| `fix-pending` | original: `failed` in `running-ci`, `failure.kind: ci-red`, `failure.retry: fix-pr`, newest `fixPrs[]` link `fix-pending`; the fix build is `building`, a hand build whose session is named after it (`axf-<fix build id>--<agent>`: the VPS watchdog reads the builds store, so the session belongs to the fix build's open record and needs no entry anywhere) |
 | `fix-open` | the fix build is at `build-complete` or in a landing phase; the merge line puts it right ahead of its original |
 | `ci-red` (a fix) | the fix build is closed (`failed`, stopped, `failure.stopped: fix attempt n was red`), its PR closed; attempt `n + 1` is opened |
 | `fix-landed` | the fix build is `landed`; the original's link says `fix-landed` |

@@ -9,7 +9,9 @@
  * This file is the lander's side of it (run.mjs calls it; nothing here merges anything):
  *   open     from a red CI verdict on a build: the fix build's record in the builds store (`fixFor` set, priority Urgent,
  *            `said` = Brett's rule, a hand build so the dispatcher never starts it and the lander lands it), the branch
- *            fix/<build>-<n> cut from origin/main on GitHub, and the link on the original's `fixPrs[]`. Once per
+ *            fix/<build>-<n> cut from origin/main on GitHub, and the link on the original's `fixPrs[]`. The fix
+ *            build's ID is never made here (build-id@1): `id` is the one the lander asked the maker on the VPS for,
+ *            with the words `fixBuildTitle` (usually fix-<build>-<n>). Once per
  *            attempt: a second call for the same attempt changes nothing. The session is started by `launch` (the
  *            fix brief, deploy/lander/fix-brief.md, through deploy/claude-headless.sh).
  *   sync     the links follow their fix builds: fix-pending → fix-open (the fix build finished: its PR) → fix-landed,
@@ -44,11 +46,10 @@ export const isFixBuild = (b) => !!F.normFixFor(b?.fixFor);
 /**
  * The fix build's record, pure: a Pipeline 2.0 hand build (it runs beside the line, the dispatcher and the watchdog
  * never start it, the lander lands it) that is `building` on its one step, on fix/<build>-<n>.
- *   orig = the original build, n = the attempt, head = the head whose CI run was red, failing = the red checks,
- *   why = the failure in one line, pr = the original's PR
+ *   orig = the original build, id = the fix build's ID (from the maker), n = the attempt, head = the head whose CI run
+ *   was red, failing = the red checks, why = the failure in one line, pr = the original's PR
  */
-export function fixBuildRecord(orig, { n, head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander' } = {}) {
-  const id = F.fixBuildId(orig.id, n); const branch = F.fixBranch(orig.id, n);
+export function fixBuildRecord(orig, { id, branch = F.fixBranchOfId(id), n, head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander' } = {}) {
   const title = `Fix CI: ${str(orig.title || orig.id, 240)} (attempt ${n})`;
   const fixFor = F.normFixFor({ build: orig.id, attempt: n, failedHead: head, failedChecks: failing });
   const detail = [
@@ -86,13 +87,15 @@ export function cutFixBranch({ git, remote = 'origin', base = 'main', branch }) 
 }
 
 /**
- * Open the fix for a red CI verdict on `build` (the original; for a fix build whose own run was red, pass the original
- * and `after`: the attempt that was red). → { ok, build (the fix build's id), branch, attempt, created, link, record,
- * why }. Idempotent per attempt: an attempt that is already on its way (fix-pending / fix-open) is answered as it is.
+ * Open the fix for a red CI verdict on `build` (the original). → { ok, build (the fix build's id), branch, attempt,
+ * created, link, record, why }. Idempotent per attempt: an attempt that is already on its way (fix-pending / fix-open)
+ * is answered as it is, and a fix build that already stands for the attempt (an earlier tick got that far) is taken.
+ * `id` = the build ID for a new fix build, asked of the one maker by the caller (`needsId` in the answer says one is
+ * needed: call again with it). No id is ever made here.
  *   store   the lander's seam: read(), write(id, change), create(record)
  *   git     the lander's git runner; `dry` cuts no branch and writes nothing
  */
-export function open({ store, git, s = { remote: 'origin', base: 'main' }, build, head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander', dry = false, log = () => {} } = {}) {
+export function open({ store, git, s = { remote: 'origin', base: 'main' }, build, id: givenId = '', head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander', dry = false, log = () => {} } = {}) {
   const all = store.read();
   const orig = all.find((b) => b.id === (typeof build === 'string' ? build : build?.id));
   if (!orig) return { ok: false, why: `no build ${typeof build === 'string' ? build : build?.id || '<build>'}` };
@@ -101,16 +104,21 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
   // an attempt that is on its way is the answer: one fix at a time per build
   const live = last && ['fix-pending', 'fix-open'].includes(last.state) ? last : null;
   const n = live ? live.attempt : F.nextFixAttempt(orig);
-  const id = F.fixBuildId(orig.id, n); const branch = F.fixBranch(orig.id, n);
   const checks = F.normFixFor({ build: orig.id, attempt: n, failedHead: head, failedChecks: failing }).failedChecks;
+  // the fix build of this attempt, when it is there already: the link's, else an open record that names this attempt
+  const standing = (live ? all.find((b) => b.id === live.build) : null)
+    || all.find((b) => { const ff = F.normFixFor(b.fixFor); return ff && ff.build === orig.id && ff.attempt === n && b.status !== 'archived' && b.failure?.retry !== 'closed'; }) || null;
+  const id = standing?.id || str(givenId, 80);
+  if (!id) return { ok: false, needsId: true, title: F.fixBuildTitle(orig.id, n), attempt: n, why: `fix attempt ${n} needs a build ID from the maker (build-id@1)` };
+  const branch = str(standing?.branch, 200) || live?.branch || F.fixBranchOfId(id);
   if (dry) return { ok: true, build: id, branch, attempt: n, created: !live, link: live || F.normFixPr({ build: id, pr: 0, branch, attempt: n, state: 'fix-pending', at }), dry: true };
   const cut = cutFixBranch({ git, remote: s.remote, base: s.base, branch });
   if (!cut.ok) return { ok: false, build: id, branch, attempt: n, why: cut.why };
-  let record = all.find((b) => b.id === id) || null;
+  let record = standing;
   let created = false;
   if (!record) {
     if (typeof store.create !== 'function') return { ok: false, build: id, branch, attempt: n, why: 'the builds store cannot create a build (store.create is missing)' };
-    const made = store.create(fixBuildRecord(orig, { n, head, failing: checks, why, pr, at, by }));
+    const made = store.create(fixBuildRecord(orig, { id, branch, n, head, failing: checks, why, pr, at, by }));
     if (!made?.ok) return { ok: false, build: id, branch, attempt: n, why: `the fix build was not created: ${str(made?.why, 300) || 'the store refused it'}` };
     record = made.build; created = true;
     log(`${orig.id}: fix build ${id} created (attempt ${n}, ${branch} off ${s.base} at ${str(cut.sha, 9)})`);

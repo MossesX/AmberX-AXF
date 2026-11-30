@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODEL_IDS, MODEL_LABELS, modelKey } from '../../framework/core/model-policy.mjs';
 import { triageLaunch } from '../../framework/cli/model-triage.mjs';
-import { FIX_RULE_SAID, fixBuildId } from '../../framework/core/fix-pr.mjs';
+import { FIX_RULE_SAID } from '../../framework/core/fix-pr.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -183,28 +183,17 @@ export function fixPrBrief({ orig, fixId, branch, n = 1, head = '', failing = []
 }
 
 /**
- * The expected-state file hears about the fix build before its session starts (expected-state@1: every launcher says
- * what it starts, and why, first). → { ok, why }. AXF_LANDER_EXPECTED_STATE=off skips it (tests, a host without it).
- */
-export function expectFixBuild(s, { fixId, why, env = process.env } = {}) {
-  if (env.AXF_LANDER_EXPECTED_STATE === 'off') return { ok: true, skipped: true, why: '' };
-  const cli = join(s.repo, 'deploy', 'expected-state', 'expected-state.mjs');
-  if (!existsSync(cli)) return { ok: true, skipped: true, why: '' };
-  const r = spawnSync(process.execPath, [cli, 'launch', fixId, '--why', str(why, 400), '--by', 'lander', '--json'], { cwd: s.repo, encoding: 'utf8', timeout: 30000, env });
-  return r.status === 0 ? { ok: true, why: '' } : { ok: false, why: str((r.stderr || r.stdout || '').trim().split('\n').filter(Boolean).pop() || r.error?.message || `expected-state exited ${r.status}`, 300) };
-}
-
-/**
  * Start the session of a fix build (fix-pr@1). → { exit, session, why, queued, worktree, model }: exit 0 = it started (or
  * waits for a slot in the launcher's own queue). The session is named after the fix build (`fix-<build>-<n>`, tmux
  * `axf-fix-…`), in a worktree on fix/<build>-<n>: the launcher's hand-build hooks carry the record on from there (the
  * session running = `building`; ended cleanly with commits = pushed, `build-complete`, over to the lander).
- * Before anything starts the expected-state file is told (`expected-state.mjs launch <fix build> --why …`); a launch it
- * cannot record does not start.
+ * Nothing else has to be told: the VPS watchdog reads the builds store (expected-state@1 since build-id@1: no allowed
+ * list), and a session named `axf-<fix build id>--<agent>` belongs to the fix build's own open record.
  */
 export function defaultFixPrSession(s, { env = process.env, launcher = env.AXF_LANDER_FIX_LAUNCHER || join(s.repo, 'deploy', 'claude-headless.sh') } = {}) {
   return ({ git, orig, fix, branch, n = 1, head = '', failing = [], why = '', log = '', pr = 0 }) => {
-    const fixId = str(fix?.id, 80) || fixBuildId(orig.id, n);
+    const fixId = str(fix?.id, 80);
+    if (!fixId) return { exit: 1, session: '', why: 'the fix build has no id' };
     const dir = fixPrWorktree(fixId, env);
     const cut = cutFixPrWorktree({ git, remote: s.remote, branch, dir });
     if (!cut.ok) return { exit: 1, session: '', why: cut.why };
@@ -213,8 +202,6 @@ export function defaultFixPrSession(s, { env = process.env, launcher = env.AXF_L
     const brief = join(notes, `${fixId}.md`);
     // axf-data: not data (a host-local brief for one headless session; build state is in the builds store)
     writeFileSync(brief, `${fixPrBrief({ orig, fixId, branch, n, head, failing, why, log, pr, base: s.base, remote: s.remote, worktree: dir, model: m.key, links: orig.fixPrs || [], originalBranch: [...new Set([orig.branch, ...(orig.steps || []).map((x) => x?.branch), `lander/${orig.id}`].filter(Boolean))].slice(0, 6).join('`, `') })}\n`);
-    const said = expectFixBuild(s, { fixId, why: `lander: fix attempt ${n} for ${orig.id}${pr ? ` (PR #${pr})` : ''}: its one CI run was red on ${str(head, 9) || 'its head'}; the fix goes out as its own PR on ${branch}`, env });
-    if (!said.ok) return { exit: 1, session: '', why: `expected-state was not updated (${said.why}): nothing starts unannounced` };
     const args = ['--name', fixId, '--brief', brief, '--log', `${fixId}.log`, '--priority', 'urgent', '--', '--model', MODEL_IDS[m.key], ...CLAUDE_ARGS];
     // a hand build's launch: no build id, step or dispatch token of the lander's goes with it (the launcher files and
     // ends the record by the session's name). AXF_MODEL_TRIAGED: the gate already answered for this launch
@@ -230,22 +217,32 @@ export function defaultFixPrSession(s, { env = process.env, launcher = env.AXF_L
 }
 
 /**
- * A fix build is over (landed, or closed because its CI run was red): the expected-state file is told (`finish`), and
- * its worktree and local branch go. Best effort, never throws: → { ok, why }.
+ * A fix build is over (landed, or closed because its CI run was red): its worktree goes. Best effort, never throws:
+ * → { ok, why }. (The VPS watchdog needs no telling: a landed or archived fix build is not an open build any more.)
  */
 export function defaultFixEnd(s, { env = process.env } = {}) {
-  return ({ git, id, why = '' }) => {
+  return ({ git, id }) => {
     const out = { ok: true, why: '' };
     try {
-      const cli = join(s.repo, 'deploy', 'expected-state', 'expected-state.mjs');
-      if (env.AXF_LANDER_EXPECTED_STATE !== 'off' && existsSync(cli)) {
-        const r = spawnSync(process.execPath, [cli, 'finish', id, '--why', str(why, 400) || `lander: fix build ${id} is over`, '--by', 'lander', '--json'], { cwd: s.repo, encoding: 'utf8', timeout: 30000, env });
-        if (r.status !== 0) { out.ok = false; out.why = str((r.stderr || r.stdout || '').trim().split('\n').filter(Boolean).pop(), 300); }
-      }
       const dir = fixPrWorktree(id, env);
       if (git && existsSync(join(dir, '.git'))) { git(['worktree', 'remove', '--force', dir]); git(['worktree', 'prune']); }
     } catch (e) { out.ok = false; out.why = str(e.message, 300); }
     return out;
+  };
+}
+
+/**
+ * A fix build's ID (build-id@1, framework/spec/BUILD-ID.md): the lander asks the one maker on the VPS, like every
+ * other creator (`requestBuildIdSync`: the maker's own CLI in a child process), with the words fix-pr.mjs gives it
+ * (`Fix <build> <n>`). The answer is usually `fix-<build>-<n>`; whatever it is, it is the fix build's id, its
+ * session's name and (after `fix/`) its branch. The fix build gets its plan in Plan Studio with it, as every build does.
+ * → async ({ title, body }) => id; it throws when no id was made (the lander tries again on its next tick).
+ */
+export function defaultFixId(s, { env = process.env } = {}) {
+  let ask = null;
+  return async ({ title, body = '' }) => {
+    ask ??= (await import(new URL(`file://${join(s.repo, 'framework', 'cli', 'build-id.mjs')}`).href)).requestBuildIdSync;
+    return ask({ title, body: str(body, 8000), via: 'cli', by: 'lander', env }).id;
   };
 }
 

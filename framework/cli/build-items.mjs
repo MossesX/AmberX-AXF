@@ -30,6 +30,7 @@
  * Every call here is synchronous (the builds store is): one child process (build-items-call.mjs) lists the profile's keys
  * and fetches only the rows whose etag it has not seen (a per-machine cache), so a read costs one list call.
  */
+import { planRefOf } from '../core/build-id.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -83,7 +84,7 @@ export function composeRow({ profile, plan = null, build = null, pos = 0 }) {
     priority: str(build?.priority) || str(plan?.item.priority),
     createdAt: str((plan?.item ?? build).createdAt), updatedAt: str(src.updatedAt),
   };
-  if (build) { row.buildId = str(build.id); row.planRef = str(build.planRef); row.deleted = build.deleted === true; row.pos = pos; row.build = build; }
+  if (build) { row.buildId = str(build.id); row.planRef = planRefOf(build); row.deleted = build.deleted === true; row.pos = pos; row.build = build; }
   if (plan) row.plan = { item: plan.item, nodes: plan.nodes ?? [] };
   return row;
 }
@@ -135,7 +136,8 @@ const liveBuild = (b) => !!b && b.deleted !== true && !['archived', 'landed', 'c
 export function placeBuild(profile, build, { rows, planRows }) {
   const have = rows.get(build.id);
   if (have) return { key: have.key, origin: have.row.plan ? 'plan' : 'build', row: have.row, etag: have.etag, evict: null };
-  const p = build.planRef ? planRows.get(build.planRef) : null;
+  const ref = planRefOf(build) || (planRows.has(build.id) ? build.id : ''); // build-id@1: the plan has the build's own id (or the old alias)
+  const p = ref ? planRows.get(ref) : null;
   if (p && p.row.plan && (!p.row.build || !liveBuild(p.row.build))) return { key: p.key, origin: 'plan', row: p.row, etag: p.etag, evict: p.row.build ?? null };
   return { key: rowKey(profile, 'build', build.id), origin: 'build', row: null, etag: '', evict: null };
 }

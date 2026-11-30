@@ -9,6 +9,7 @@ process.env.AXF_CREW_SAY = 'off';
 process.env.AXF_LANDER_NOTIFY = 'off'; // no update command to a real console from a test (tests that check it inject `notify`)
 const { makeGit } = await import('../git.mjs');
 const L = await import('../lander-core.mjs');
+const { makeBuildId } = await import('../../../framework/core/build-id.mjs');
 
 export const sh = (cwd, ...args) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8' }); if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
 
@@ -84,7 +85,18 @@ export const clock = (start = Date.parse('2026-11-19T12:00:00Z')) => { let t = s
 export const onMain = (r, f) => { sh(r.work, 'fetch', '-q', 'origin'); return spawnSync('git', ['cat-file', '-e', `origin/main:${f}`], { cwd: r.work }).status === 0; };
 export const statuses = (b) => (b.statusLog || []).map((x) => x.status);
 /** The tick's options: real git in the clone, the fakes, build rules that pass, a fix session that "starts". */
-export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixEnd: () => ({ ok: true }), say: () => {}, ...more });
+export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixEnd: () => ({ ok: true }), fixId: fixIdFake(store), say: () => {}, ...more });
+
+/**
+ * The one maker, asked the way the lander asks it (build-id@1): the pure maker over the ids the store holds. A test
+ * may call it; nothing else in the lander makes an id.
+ */
+export function fixIdFake(store) {
+  const made = [];
+  const fn = async ({ title }) => { const id = makeBuildId({ title, taken: new Set([...(store.list || store.read()).map((b) => b.id), ...made]), via: 'cli', by: 'lander' }).id; made.push(id); return id; };
+  fn.made = made;
+  return fn;
+}
 
 /**
  * A fix build's session, faked (fix-pr@1): it commits `files` on the fix branch (cut from main by the lander), pushes,

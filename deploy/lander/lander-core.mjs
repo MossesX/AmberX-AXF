@@ -176,6 +176,9 @@ export const failedIn = (b) => (b?.status === 'failed' ? str(b.failure?.status, 
 /** Is the build the lander's (at build-complete, in a landing phase, or failed in one)? */
 export function isLanding(b) {
   if (!b || b.deleted || b.hidden || b.archived) return false;
+  // build-id@1 (framework/spec/BUILD-ID.md): the lander works on a build by its id and nothing else, so a record without
+  // one is never in the line; a build the intake gate rejected is not landed until a person un-rejects it
+  if (typeof b.id !== 'string' || !b.id || b.status === 'rejected' || b.rejection) return false;
   // a fix build whose one CI run was red is closed (fix-pr@1): it is out of the line for good, the next attempt is another build
   if (b.status === 'failed' && b.failure?.retry === 'closed') return false;
   const s = failedIn(b);

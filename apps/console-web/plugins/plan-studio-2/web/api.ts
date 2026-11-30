@@ -95,7 +95,7 @@ async function post(op: Op, body: Record<string, unknown>, { quiet = false } = {
     return r;
   } finally { set({ busy: false }); }
 }
-export const addItem = (o: { parent?: string | null; kind?: string; title: string; body?: string; index?: number; priority?: string; model?: string; minutes?: number; tags?: string[]; status?: string }) => post('add', o);
+export const addItem = (o: { parent?: string | null; kind?: string; title: string; body?: string; index?: number; priority?: string; model?: string; minutes?: number; tags?: string[]; status?: string }) => post('add', { ...o, via: 'button' }); // via: which surface asked for the plan's build ID (build-id@1)
 export const renameItem = (id: string, title: string) => post('rename', { id, title });
 export const editItem = (id: string, patch: Partial<Item>) => post('edit', { id, patch });
 export const moveItem = (id: string, parent: string | null, index?: number) => post('move', { id, parent, index });

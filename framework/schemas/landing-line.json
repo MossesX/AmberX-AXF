@@ -98,7 +98,8 @@
         "runUrl": { "type": "string", "maxLength": 300 },
         "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
         "base": { "type": "string", "description": "kind ci: the branch the fix is cut from (main); the fix never goes onto the entry's own branch" },
-        "attempt": { "type": "integer", "minimum": 1, "description": "kind ci: the fix attempt (fix/<build>-<attempt>)" }
+        "attempt": { "type": "integer", "minimum": 1, "description": "kind ci: the fix attempt (fix/<build>-<attempt>)" },
+        "ask": { "type": "string", "maxLength": 120, "description": "kind ci: the words the host asks the one build ID maker with (build-id@1) for the fix build's id; `id` above names the request, never a build made here" }
       }
     },
     "attempt": {

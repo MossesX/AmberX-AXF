@@ -2,7 +2,8 @@
  * VPS watchdog (view:expected-state): Brett's monitor for the expected-state watchdog (expected-state-watchdog@1,
  * framework/spec/EXPECTED-STATE.md). Read-mostly and live: it re-reads every LIVE_MS while open and on every
  * builds.updated event, with no Refresh button. Tabs (framework TabGroup, id expected-state.tabs):
- *   Allowed vs running   the expected-state list beside what the last check saw running, each with its verdict
+ *   Allowed vs running   what may run (open builds and their sessions, read from the builds store) beside what the last
+ *                        check saw running, each with its verdict
  *   Stopped              everything the watchdog stopped, parked or flagged, why, and what launched it; Undo on a park
  *   Launchers & fixes    the launchers blocked from starting it again and the Fable fix build each one opened
  *   Checks               the last check and every check that found something
@@ -16,7 +17,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { AxfRuntime } from '@console/axf/core';
-import { Button, Chip, Section, Switch, TabGroup, TextField, controlRegistry, useRuntime } from '@console/axf/react';
+import { Button, Chip, Note, Section, Switch, TabGroup, TextField, controlRegistry, useRuntime } from '@console/axf/react';
 import { onBuildsUpdated } from './live';
 import {
   ES_TABS, SETTING_KEYS, SETTING_TITLE, clearBlock, esTab, isEsTab, isSettingKey, loadBlocks, loadGuard, loadGuardLog, loadHistory, loadLog, loadState, loadStatus, onEsTab,
@@ -46,8 +47,8 @@ export function registerExpectedState(rt: AxfRuntime): void {
   rt.actions.register('expected-state.restore', ([build = '']) => {
     const b = decodeURIComponent(build).trim();
     if (!b) { rt.toast('Say which build to bring back, for example expected-state.restore:my-build.', 'warning', T); return; }
-    void restoreBuild(b, `undo the watchdog's park ${BY_CONSOLE}`).then((r) => rt.toast(`${r.build} is back (${r.status}) and on the expected-state list.`, 'success', T), fail);
-  }, { label: 'VPS watchdog: undo a park (unarchive the build and put it on the list)', params: true, effect: 'destructive' });
+    void restoreBuild(b, `undo the watchdog's park ${BY_CONSOLE}`).then((r) => rt.toast(`${r.build} is back (${r.status}). Nothing is put on a list.`, 'success', T), fail);
+  }, { label: 'VPS watchdog: undo a park (unarchive the build)', params: true, effect: 'destructive' });
   rt.actions.register('expected-state.clear', ([what = '']) => {
     const w = decodeURIComponent(what).trim();
     if (!w) { rt.toast('Say a block id, a launcher or a thing, for example expected-state.clear:lander-abc123.', 'warning', T); return; }
@@ -104,7 +105,7 @@ export function ExpectedStatePage() {
     try { await fn(); rt.toast(ok, 'success', T); await reload(); } catch (e) { rt.toast((e as Error).message, 'danger', T); } finally { setBusy(''); }
   };
   const restore = (build: string) => {
-    void act(`restore:${build}`, () => restoreBuild(build, `undo the watchdog's park ${BY_CONSOLE}`), `${build} is back and on the list.`);
+    void act(`restore:${build}`, () => restoreBuild(build, `undo the watchdog's park ${BY_CONSOLE}`), `${build} is back.`);
   };
   const clear = (b: Block) => {
     void act(`clear:${b.id}`, () => clearBlock(b.id, `lifted ${BY_CONSOLE}`), `Block ${b.id} lifted.`);
@@ -117,7 +118,7 @@ export function ExpectedStatePage() {
         <div>
           <p className="fx-eyebrow">Build orchestrator · expected state</p>
           <h1>VPS watchdog</h1>
-          <p className="fx-muted">Only what is on the expected-state list may run on the VPS. Claude and every session keep the list up to date; this page is for watching. It updates by itself.</p>
+          <p className="fx-muted">Only a build that has a build ID and is not complete may run on the VPS, with its sessions. There is no list to keep: the watchdog reads the builds store every 20 minutes and stops what belongs to no such build. The Pipeline Autofixer is never touched. It updates by itself.</p>
         </div>
       </header>
       {error && <p className="axp-build-orchestrator__wd-err" role="alert">{error}</p>}
@@ -147,7 +148,7 @@ function Summary({ d }: { d: Data }) {
       {s.dryRun && <Chip tone="warning">dry run: stops nothing</Chip>}
       <Chip>every {s.intervalMin} min</Chip>
       <Chip tone={s.enabled && late ? 'danger' : undefined}>last check {ago(last?.at)}{s.enabled && late ? ' (late)' : ''}</Chip>
-      <Chip tone={last?.lines?.length ? 'danger' : 'success'}>{last ? (last.lines?.length ? `${last.lines.length} not on the list` : 'all allowed') : 'no check yet'}</Chip>
+      <Chip tone={last?.lines?.length ? 'danger' : 'success'}>{last ? (last.lines?.length ? `${last.lines.length} belong to no open build` : 'all belong to a build') : 'no check yet'}</Chip>
       <Chip>{Object.keys(d.status.parked).length} parked</Chip>
       <Chip tone={d.status.blocks.length ? 'accent' : undefined}>{d.status.blocks.length} launcher{d.status.blocks.length === 1 ? "" : "s"} blocked</Chip>
       <Chip>list rev {d.state.state.rev}{d.state.seeded ? '' : ' (seed)'}</Chip>
@@ -165,16 +166,14 @@ function Running({ d }: { d: Data }) {
   const st = d.state.state; const seen = d.status.last?.seen; const dry = Boolean(d.status.last?.dryRun);
   return (
     <div className="axp-build-orchestrator__wd-list">
-      <Section title="Allowed to run (the expected-state list)">
+      <Section title="Allowed to run (read from the builds store)">
+        {/* build-id@1 (Nov 30 2026): no hand-kept list. What may run is every build with an ID that is not complete */}
         <ul className="axp-build-orchestrator__wd-rows">
-          {[...st.sessions.map((e) => ({ kind: 'session', e })), ...st.builds.map((e) => ({ kind: 'build', e }))].map(({ kind, e }) => (
-            <li key={`${kind}:${e.match}`} className="is-done">
-              <strong>{e.label || e.match}</strong> <Chip>{kind}</Chip>{e.protected && <> <Chip tone="success">protected</Chip></>}{e.until && <> <Chip>until {when(e.until)}</Chip></>}
-              <div>{e.match}{e.why ? `: ${e.why}` : ''}</div>
-              <div className="axp-build-orchestrator__wd-muted">{e.by || 'seed'} · {when(e.at)}</div>
-            </li>
-          ))}
+          <li className="is-done"><strong>Open builds</strong> <Chip>build</Chip><div>A build that has a build ID and is not complete, archived or rejected: {d.status.last?.counts?.open ?? 'not counted yet'} on the last check.</div></li>
+          <li className="is-done"><strong>Their sessions</strong> <Chip>session</Chip><div>axf-&lt;build ID&gt;--&lt;agent&gt;, a step session of the build, a session its record names, and the lander's fix session for its PR.</div></li>
+          <li className="is-done"><strong>The Pipeline Autofixer</strong> <Chip tone="success">protected</Chip><div>Its own session and its canary and fix runs are never touched.</div></li>
         </ul>
+        {d.status.last?.storeUnreadableSince ? <Note tone="danger">The watchdog cannot read the builds store since {when(d.status.last.storeUnreadableSince)}: it judges nothing until it can ({d.status.last.storeError || 'the store did not answer'}).</Note> : null}
         {st.store && <p className="axp-build-orchestrator__wd-muted">Builds store {st.store.where}:{st.store.key} should hold {st.store.expectedBuilds} builds (±{st.store.tolerance}).</p>}
       </Section>
       <Section title={`Actually running (seen by the last check, ${ago(d.status.last?.at)})`}>

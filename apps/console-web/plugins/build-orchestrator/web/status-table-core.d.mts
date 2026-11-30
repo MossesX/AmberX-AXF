@@ -11,6 +11,8 @@ export type RowClash = { reason: string; answer: '' | 'run-all' | 'defer'; answe
 export type TableRow = { clash?: RowClash | null; fix?: RowFix | null; id: string; title: string; status: BuildStatus; attempt: number; flow: string; emergency: boolean; emergencyBy: string; steps: StepRow[]; done: number; total: number; model: string; account: string; slot: string; prNumber: number; pr: string; branch: string; at: string; by: string; createdAt: string; updatedAt: string; number: string; view: PipelineView; split: SplitInfo | null; splitLabel: string };
 export type TableFilter = { status?: string | string[]; queue?: boolean; landed?: boolean; account?: string; model?: string; date?: string; text?: string };
 export const BUILD_STATUSES: readonly BuildStatus[];
+export const PARKED_STATUSES: readonly string[];
+export const TABLE_STATUSES: readonly string[];
 export const STEP_STATUSES: readonly StepStatus[];
 export const MERGE_QUEUE: readonly BuildStatus[];
 export const TERMINAL: readonly BuildStatus[];

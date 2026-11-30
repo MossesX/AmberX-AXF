@@ -104,12 +104,12 @@ if (PS?.api) {
   for (let i = 1; i <= 5; i += 1) api({ op: 'add', kind: 'step', title: `Add a line to docs/sync-walk-${i}.md`, parent: plan.id });
   build = api({ op: 'build', id: plan.id }).build.id;
   const b = get(build);
-  ok(b && b.status === 'pending' && b.planRef === planId, `the plan is one build in the builds store (${build}), linked to its plan`);
+  ok(b && b.status === 'pending' && b.id === planId && !b.planRef, `the plan is one build in the builds store (${build}): the plan and its build share one id (build-id@1)`);
   ok(row(build)?.view.label && row(build)?.view.line, `pending: badge "${row(build)?.view.label}", line "${row(build)?.view.line}"`);
 } else {
   skip('Plan Studio 2.0', 'the plan-studio-2 plugin is not on this checkout: the build is seeded straight into the store');
   build = 'sync-walk';
-  BS.withStore((s) => { s.builds.push(core.normBuild(P2.transition({ id: build, title: 'Sync walk', flow: P2.FLOW, source: 'plan-studio-2', planRef: 'sync-walk-plan', steps: [] }, 'pending', { by: 'test' }).rec)); return s; }, { by: 'test' }); // the build's `source` value, not a path into that plugin (axf-not-plugin:plan-studio-2)
+  BS.withStore((s) => { s.builds.push(core.normBuild(P2.transition({ id: build, title: 'Sync walk', flow: P2.FLOW, source: 'plan-studio-2', steps: [] }, 'pending', { by: 'test' }).rec)); return s; }, { by: 'test' }); // the build's `source` value, not a path into that plugin (axf-not-plugin:plan-studio-2)
   ok(get(build)?.status === 'pending', 'the build is in the scratch store at pending');
 }
 

@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import * as P2 from '../core/pipeline-status.mjs';
 import * as core from '../plan/builds-store-core.mjs';
 import { modelKey } from '../core/model-policy.mjs';
-import { fixBranchOfId } from '../core/fix-pr.mjs';
+import { fixBranchOfId, isFixBuildId } from '../core/fix-pr.mjs';
 import { activeProfile } from './persist.mjs';
 import { loadStore, setFlowStatus, withStore } from './builds-store.mjs';
 import { crewSay } from './crew-say.mjs';
@@ -101,7 +101,7 @@ export function eligible({ name = '', dir = '', env = process.env } = {}) {
   if (!dir || !existsSync(dir)) return { ok: false, why: 'no worktree folder' };
   const branch = branchOf(dir, env);
   // a fix build (fix-pr@1: the lander's fix for a red CI) works on fix/<build>-<n>, the branch its id names
-  if (branch !== `claude/${id}` && !(fixBranchOfId(id) && branch === fixBranchOfId(id))) return { ok: false, why: `branch ${branch || '(none)'} is not this session's build branch (claude/${id})` };
+  if (branch !== `claude/${id}` && !(isFixBuildId(id) && branch === fixBranchOfId(id))) return { ok: false, why: `branch ${branch || '(none)'} is not this session's build branch (claude/${id})` };
   return { ok: true, why: '', id, branch };
 }
 

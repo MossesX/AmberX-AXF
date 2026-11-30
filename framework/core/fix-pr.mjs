@@ -33,18 +33,19 @@ const str = (v, n = 300) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const int = (v) => { const n = Number(String(v ?? '').replace(/^#/, '')); return Number.isInteger(n) && n > 0 ? n : 0; };
 const sha = (v) => (/^[0-9a-f]{7,64}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
 const checks = (v) => [...new Set((Array.isArray(v) ? v : []).map((x) => str(x, 160)).filter(Boolean))].slice(0, CHECKS_MAX);
-const slug = (id) => String(id || '').replace(/[^a-z0-9-]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
 
-/** Is `id` a fix build's id (`fix-<build>-<n>`)? */
-export const isFixBuildId = (id) => /^fix-.+-\d+$/.test(String(id || ''));
-/** The fix build of attempt `n` for `build`: its id and its branch (off main). Ids stay within builds@1's 80 characters. */
-export const fixBuildId = (build, n) => `fix-${slug(build).slice(0, 80 - 5 - String(int(n) || 1).length)}-${int(n) || 1}`;
-/** fix/<build>-<n>: the fix build's id with `/` after `fix`, so the branch and the build always name each other. */
-export const fixBranch = (build, n) => fixBuildId(build, n).replace(/^fix-/, 'fix/');
-/** The branch of a fix build, from its id ('' when the id is not a fix build's). */
-export const fixBranchOfId = (id) => (isFixBuildId(id) ? String(id).replace(/^fix-/, 'fix/') : '');
-/** The tmux / headless session a fix build's session runs in (`axf-fix-*`: expected-state allows the pattern). */
-export const fixSessionName = (build, n) => `axf-fix-${slug(build).slice(0, 60)}-${int(n) || 1}`;
+/**
+ * The words a fix build's ID is asked for with (build-id@1: the one maker on the VPS turns them into the id, usually
+ * `fix-<build>-<n>`; nothing here makes an id). They are also the title of the fix build's plan in Plan Studio.
+ */
+export const fixBuildTitle = (build, n) => `Fix ${str(build, 80)} ${int(n) || 1}`;
+/** Does `id` read like a fix build's (the maker's id for those words starts with `fix-`)? A hint, never a test of what a build is: `fixFor` is. */
+export const isFixBuildId = (id) => /^fix-[a-z0-9]/.test(String(id || ''));
+/**
+ * The branch of a fix build, from the id the maker gave it: `fix/<build>-<n>` for `fix-<build>-<n>` (the branch and
+ * the build name each other), `fix/<id>` for any other id. Cut from main by the lander.
+ */
+export const fixBranchOfId = (id) => (isFixBuildId(id) ? String(id).replace(/^fix-/, 'fix/') : id ? `fix/${String(id)}` : '');
 
 /**
  * A fix attempt's place in the console (console-control@1). The address is `row:<build>/step:fix-pr-<n>`: a row of the

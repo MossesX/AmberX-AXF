@@ -80,11 +80,19 @@ export const normBudgetStop = (x) => (x && typeof x === 'object' && !Array.isArr
 export const isBudgetStopped = (b) => !!normBudgetStop(b?.budgetStop);
 /** A Pipeline 2.0 build may also be archived (removed from the table); that is the one way out of the flow. */
 export const EXIT = 'archived';
+/**
+ * build-id@1 (framework/spec/BUILD-ID.md): a build the intake gate refused is parked as `rejected`. It leaves the flow the
+ * way an archived build does (it remembers where it was in `archivedFrom` and returns only there), and the builds store
+ * lets only a person take it back (enforceBuildId).
+ */
+export const REJECTED = 'rejected';
+/** The statuses beside the flow: archived, rejected. */
+export const PARKED = Object.freeze([EXIT, REJECTED]);
 
 export const BUILD_LABELS = Object.freeze({
   pending: 'Pending', splitting: 'Splitting', split: 'Pending', 'pulling-main': 'Pulling in main', 'assigning-models': 'Assigning models',
   ready: 'Ready for build', sending: 'Sending to slot', building: 'Building', 'build-complete': 'Build complete', 'merging-pr': 'Merging to one PR',
-  'pr-pulling-main': 'Pulling in main (PR)', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed', failed: 'Failed',
+  'pr-pulling-main': 'Pulling in main (PR)', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed', failed: 'Failed', rejected: 'Rejected',
 });
 export const STEP_LABELS = Object.freeze({
   pending: 'Pending', 'pulling-main': 'Pulling in main', ready: 'Ready', sending: 'Sending to slot', building: 'Building', completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed',
@@ -151,10 +159,10 @@ export const archivedFromOf = (rec) => (isStatus(rec?.archivedFrom, 'build') ? r
 export function checkTransition(rec, to, kind = 'build', { reset = false, max = MAX_ATTEMPTS } = {}) {
   let cur = str(rec?.status, 40);
   if (cur === to) return { ok: true, why: '', retry: false, same: true };
-  if (kind === 'build' && to === EXIT) return { ok: true, why: '', retry: false, archive: true };
+  if (kind === 'build' && PARKED.includes(to)) return { ok: true, why: '', retry: false, archive: true };
   if (!isStatus(to, kind)) return { ok: false, why: `"${to}" is not a ${kind} status of ${SCHEMA} (${statusesOf(kind).join(', ')})` };
   const flow = flowOf(kind); const last = flow[flow.length - 1];
-  if (kind === 'build' && cur === EXIT) {
+  if (kind === 'build' && PARKED.includes(cur)) {
     const back = archivedFromOf(rec);
     if (!back) return rec?.flow === FLOW ? (to === flow[0] ? { ok: true, why: '', retry: false, unarchive: true } : { ok: false, why: `an archived build returns to the status it was archived from: nothing is recorded for this one, so only ${flow[0]}` }) : { ok: true, why: '', retry: false, entered: true };
     if (to === back || (to === FAILED && back !== last)) return { ok: true, why: '', retry: false, unarchive: true, back };
@@ -236,7 +244,7 @@ export function normFields(o, kind = 'build') {
   if (str(x.statusBy)) out.statusBy = str(x.statusBy, 80);
   if (Number(x.attempt) >= 1) out.attempt = Math.floor(Number(x.attempt));
   if (str(x.failedFrom) && isStatus(x.failedFrom, kind)) out.failedFrom = x.failedFrom;
-  if (kind === 'build' && x.status === EXIT && isStatus(x.archivedFrom, 'build')) out.archivedFrom = x.archivedFrom;
+  if (kind === 'build' && PARKED.includes(x.status) && isStatus(x.archivedFrom, 'build')) out.archivedFrom = x.archivedFrom;
   const log = (Array.isArray(x.statusLog) ? x.statusLog : []).map(normLogLine).filter(Boolean).slice(-LOG_MAX);
   if (log.length) out.statusLog = log;
   if (kind === 'step') {
@@ -343,7 +351,7 @@ const sameStatus = (a, b) => (a?.status ?? '') === (b?.status ?? '');
 
 /** Has the build reached status `s` (a failed build counts where it failed, an archived one where it was archived from)? */
 function reached(b, s) {
-  const st = b?.status === EXIT ? archivedFromOf(b) : str(b?.status, 40);
+  const st = PARKED.includes(b?.status) ? archivedFromOf(b) : str(b?.status, 40);
   return rank(st === FAILED ? str(b?.failedFrom, 40) : st) >= rank(s);
 }
 /** Split or later: the build's steps keep their identity (none removed, none replaced by another). */
@@ -412,7 +420,7 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     const byId = new Map(prevSteps.map((s) => [s.id, s]));
     const locked = !!prev && stepsLocked(prev) && !(canResplit(prev) && marked(prev, b, 'resplit'));
     const frozen = !!prev && stepsFrozen(prev);
-    const over = [EXIT, BUILD_FLOW[BUILD_FLOW.length - 1]].includes(next.status);
+    const over = [...PARKED, BUILD_FLOW[BUILD_FLOW.length - 1]].includes(next.status);
     const seen = new Set();
     let stepsChanged = false;
     const steps = (next.steps ?? []).map((s) => {
@@ -689,7 +697,7 @@ export function normSplit(s, steps = []) {
  * build-complete). Work it out once per read and hand it to pipelineView instead of the list.
  */
 export function pipelineContext(allBuilds = []) {
-  const all = (Array.isArray(allBuilds) ? allBuilds : []).filter((b) => b && b.flow === FLOW && !b.deleted && b.status !== EXIT);
+  const all = (Array.isArray(allBuilds) ? allBuilds : []).filter((b) => b && b.flow === FLOW && !b.deleted && !PARKED.includes(b.status));
   const holder = activeBuild(all).active;
   const landing = (b) => LANDING_GROUP.includes(b.status) || (b.status === FAILED && LANDING_GROUP.includes(b.failedFrom));
   const inRun = all.filter(landing).sort((a, b) => isoOf(a, 'merging-pr').localeCompare(isoOf(b, 'merging-pr')) || str(a.id).localeCompare(str(b.id)));
@@ -739,6 +747,8 @@ export function pipelineView(build, all = []) {
     if (!info || !(isP2(b) || state === 'landed')) {
       // outside the contract: the raw status, as it is
       const label = raw ? (BUILD_LABELS[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1).replace(/-/g, ' ')) : 'Unknown';
+      // build-id@1: a build the intake gate refused says why, and that only a person puts it back
+      if (raw === REJECTED) { const rj = obj(b.rejection); return { state: raw, label, tone: 'danger', icon: 'alert', line: `${str(rj?.detail, 600) || 'The intake gate refused it.'} It will not run again until a person un-rejects it.`, attempt, waitingOn: null, mergeLine: null, split, rejection: rj ? { reason: str(rj.reason, 40), detail: str(rj.detail, 600), at: str(rj.at, 40) } : null }; }
       return { state: raw, label, tone: 'muted', icon: 'circle', line: '', attempt, waitingOn: null, mergeLine: null, split };
     }
     const from = str(b.failedFrom, 40);

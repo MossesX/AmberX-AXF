@@ -223,7 +223,7 @@ export function recordFromManifest(m, now = nowIso()) {
  */
 export function ship(id, { manifest: over = null, source = 'orchestrator', by = process.env.AXF_ACTOR || 'orchestrator', env = process.env, dry = false, now = nowIso() } = {}) {
   const store = loadStore();
-  const rec = core.findBuild(store, id) ?? null;
+  const rec = core.buildById(store, id) ?? null;
   const prev = readManifest(rec?.id || id, env);
   const base = rec ? rec : { id, title: over?.build?.title || id, branch: over?.branch || '', steps: [], origin: null };
   const found = gather(base, { env, hint: { landedCommit: over?.landedCommit, commits: over?.commits, branch: over?.branch } });
@@ -240,7 +240,7 @@ export function ship(id, { manifest: over = null, source = 'orchestrator', by = 
   const file = writeManifest(m, env);
   let created = false;
   withStore((s) => {
-    let b = core.findBuild(s, m.build.id);
+    let b = core.buildById(s, m.build.id);
     if (!b) { b = recordFromManifest(m, now); s.builds.push(b); created = true; }
     b.shipped = SM.refOf(m);
     if (!b.branch && m.branch) b.branch = m.branch;
@@ -281,7 +281,7 @@ export function findUnshipped({ from, env = process.env } = {}) {
     const br = /\b(claude\/[A-Za-z0-9._/-]+)/.exec(subject)?.[1]?.replace(/[.,;)]+$/, '');
     if (!br || branches.has(br) || out.some((x) => x.branch === br)) continue;
     const id = core.slug(branchShort(br));
-    if (readManifest(id, env) || core.findBuild(store, id)) continue;
+    if (readManifest(id, env) || core.buildById(store, id)) continue;
     out.push({ id, why: `landed on main ${when.slice(0, 16)} (${sha.slice(0, 9)}) with no store build`, branch: br, landedCommit: sha, fromGit: true });
   }
   return out;
@@ -324,7 +324,7 @@ async function main(argv) {
   const readInput = (f) => JSON.parse(f === '-' ? readFileSync(0, 'utf8') : readFileSync(resolve(f), 'utf8'));
   const [cmd = 'list', id] = args;
   if (cmd === 'gather') {
-    const b = core.findBuild(loadStore(), id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 2 });
+    const b = core.buildById(loadStore(), id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 2 });
     const m = SM.manifestFromBuild(b, gather(b), { now: nowIso(), source: 'orchestrator' }); return out(m, JSON.stringify(m, null, 1));
   }
   if (cmd === 'ship') {

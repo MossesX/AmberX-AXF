@@ -1868,6 +1868,7 @@ import host_services_routes  # noqa: E402
 
 app.include_router(host_services_routes.router_for(auth))
 app.include_router(__import__("builds_events").router_for(auth))  # builds-events@1 (server/builds_events.py): POST /api/builds/updated, GET /api/builds/events (SSE)
+app.include_router(__import__("build_id").router_for(auth))  # build-id@1 (server/build_id.py): POST /api/build-id (the one place a surface asks for a build ID), GET /api/build-id/<id>
 
 
 async def _host_error(_request: Request, exc: Exception) -> JSONResponse:

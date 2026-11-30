@@ -92,6 +92,8 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as core from '../plan/builds-store-core.mjs';
+import { isBuildId } from '../core/build-id.mjs';
+import { migrateLegacy, requestBuildIdSync } from './build-id.mjs';
 import * as merge from '../plan/builds-merge-core.mjs';
 import { mergeOrigin } from '../core/build-origin.mjs';
 import { RESTORE_NOTE, enforceLanded, isLanded, migrateDoneStore } from '../core/build-pipeline.mjs';
@@ -872,7 +874,15 @@ function withStoreOnce(fn, meta) {
   // (the record stays as it was, plus one note), it is logged here and in the journal line, and comes back in `refused`
   // (setFlowStatus throws on it); meta.strict === false keeps the content and drops only the status. A hand-made legal
   // move gets its at / by
-  const flowed = P2.enforceFlow(start, guarded.store, { by: meta.by || 'cli', strict: meta.strict !== false });
+  // build-id@1 (framework/spec/BUILD-ID.md): planRef is a read-only alias, and a rejected build leaves `rejected` only
+  // through a person's un-reject (meta.unreject, set by the personOnly action)
+  const ided = core.enforceBuildId(start, guarded.store, { unreject: meta.unreject === true });
+  if (ided.refused.length) {
+    const text = ided.refused.map((x) => `build-id: refused ${x.id} ${x.field} ${x.from || '(none)'} → ${x.to || '(none)'}: ${x.why}`);
+    process.stderr.write(text.map((t) => `builds-store: ${t}\n`).join(''));
+    meta = { ...meta, note: clip([meta.note, ...text].filter(Boolean).join(' · '), 2000) };
+  }
+  const flowed = P2.enforceFlow(start, ided.store, { by: meta.by || 'cli', strict: meta.strict !== false });
   // S5-01: whatever fn, the guards or a merge rebuilt, a stored field this checkout does not know stays on its record
   const next = stripView(keepStore(start, flowed.store));
   giveNumbers(start, next);
@@ -891,7 +901,7 @@ function withStoreOnce(fn, meta) {
   if (guarded.refused.length) process.stderr.write(guarded.refused.map((x) => `builds-store: refused ${x.id} ${x.from} → ${x.to}: ${x.why}\n`).join(''));
   const saved = saveStore(start, next, meta);
   if (exportsOn()) exportAll(saved.store);
-  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...flowed.refused], flowRefused: flowed.refused, landedRefused: kept.refused, landedDropped: kept.dropped };
+  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...ided.refused, ...flowed.refused], flowRefused: flowed.refused, landedRefused: kept.refused, landedDropped: kept.dropped };
 }
 
 // ------------------------------------------------------------------ one build as one row (pipeline status, Nov 25 2026)
@@ -1058,11 +1068,11 @@ export function findBuildRow(name) {
  */
 export function withBuild(id, fn, meta = {}) {
   const r = withStore((s) => {
-    const b = core.findBuild(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' });
+    const b = core.buildById(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' }); // build-id@1: the status is written to the record with this id only
     const out = fn(b); if (out && out !== b) s.builds[s.builds.indexOf(b)] = out;
     return s;
   }, meta);
-  return { build: core.findBuild(r.store, id), changes: r.changes, rev: r.rev, refused: r.refused, flowRefused: r.flowRefused };
+  return { build: core.buildById(r.store, id), changes: r.changes, rev: r.rev, refused: r.refused, flowRefused: r.flowRefused };
 }
 /**
  * A profile's builds in the orchestrator@1 shape (what the retired orchestrator.json held), straight from the store:
@@ -1094,7 +1104,7 @@ export class FlowRefused extends Error { constructor(m, d = {}) { super(m); this
 export function setFlowStatus(id, to, { step = '', by = 'pipeline', why = '', extra = null, mutate = null, action = 'flow-status', reset = false, resplit = false } = {}) {
   let out = null;
   const r = withStore((s) => {
-    const b = core.findBuild(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' });
+    const b = core.buildById(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' });
     const at = new Date().toISOString();
     if (step) {
       const i = b.steps.findIndex((x) => x.id === step || x.uid === step);
@@ -1112,7 +1122,7 @@ export function setFlowStatus(id, to, { step = '', by = 'pipeline', why = '', ex
     b.updatedAt = at;
     return s;
   }, { by, action, note: clip(`${id}${step ? `/${step}` : ''} → ${to}${why ? `: ${why}` : ''}`, 500) });
-  const b = core.findBuild(r.store, id);
+  const b = core.buildById(r.store, id);
   const no = (r.flowRefused ?? []).filter((x) => x.id === b?.id);
   if (no.length) throw new FlowRefused(`${id}${step ? `/${step}` : ''}: ${no.map((x) => x.why).join('; ')}`, { id, step, to, refused: no });
   out = { build: b, step: step ? b.steps.find((x) => x.id === step || x.uid === step) : null, rev: r.rev };
@@ -1416,6 +1426,22 @@ export function migrateStepDepsNow(by = 'migration') {
   return { report, rev: r.rev };
 }
 
+/**
+ * Run the one-id migration under the store lock (journalled once as `migrate-build-id`), then give every build that
+ * exists a `legacy` provenance record. Idempotent: a second run stamps nothing and writes only what is missing.
+ */
+export function migrateBuildIdNow(by = 'migration', { dry = false } = {}) {
+  if (dry) { const m = core.migrateBuildId(loadStore(), { by }); return { report: m.report, dry: true }; }
+  let report;
+  const already = core.buildIdSince(readStore());
+  const r = already ? { rev: readStore().rev } : withStore((s) => { const m = core.migrateBuildId(s, { by }); report = m.report; return m.store; }, { by, action: 'migrate-build-id', note: `one build ID v${core.BUILD_ID_VERSION} (build-id@1): plan and build share the id; planRef stays as a read-only alias on the records that have one` });
+  const store = readStore();
+  report = report ?? core.migrateBuildId(store, { by }).report;
+  const since = core.buildIdSince(store);
+  const legacy = migrateLegacy({ apply: true, builds: store.builds, before: since });
+  return { report: { ...report, since, legacyWrote: legacy.wrote.length, legacyKept: legacy.kept, legacySkipped: legacy.skipped }, rev: r.rev };
+}
+
 export const currentProfile = () => activeProfile().id;
 
 async function main(argv) {
@@ -1543,6 +1569,12 @@ async function main(argv) {
     const rows = r.builds.flatMap((b) => b.fields.map((f) => `${b.id} ${f.text}: ${f.fixed} put back${f.left ? `, ${f.left} with no clean copy in the journal` : ''}\n    was  …${f.before}\n    now  …${f.after}`));
     return out({ ok: !r.left, ...r }, `${r.apply ? 'repaired' : 'dry run (--apply writes)'}: ${r.builds.length} build(s) with damaged text, ${r.fixed} character(s) put back, ${r.left} left\n${rows.join('\n')}`);
   }
+  if (cmd === 'migrate-build-id') {
+    // build-id@1 (framework/spec/BUILD-ID.md): stamp the store once (journalled) and give every build that exists its legacy record
+    const r = migrateBuildIdNow(process.env.AXF_ACTOR || 'cli', { dry: rest.includes('--dry') });
+    const x = r.report;
+    return out({ ok: true, ...r }, `${r.dry ? 'dry run: ' : ''}one build ID v${x.version}: ${x.stamped ? (r.dry ? 'would stamp the store' : 'stamped the store') : `already stamped (${x.since})`}; ${x.builds} builds, ${x.aliasKept} keep a planRef alias${r.dry ? '' : `; ${x.legacyWrote} legacy record(s) written, ${x.legacyKept} already there`}${x.badIds?.length ? `; ${x.badIds.length} id(s) that are not valid build IDs and have no alias` : ''}`);
+  }
   if (cmd === 'export') { exportNow(); return out({ ok: true }, 'exports written'); }
   if (cmd === 'migrate-deps') {
     const dry = rest.includes('--dry');
@@ -1626,6 +1658,13 @@ async function main(argv) {
 
 /** Apply a profile's draft (returns a Promise when the draft renames the profile: the registry is written after). */
 export function applyDraftNow(profile, by = 'console') {
+  // build-id@1: every build a harvest makes gets its id from the one maker first (never from the store); the ids are
+  // written onto the draft, so a retry after a failed apply reuses them
+  const need = core.draftOf(readStore(), profile).ops.flatMap((op, i) => (op.op === 'harvest' ? op.into.map((t, k) => ({ i, k, t })) : [])).filter((x) => !isBuildId(str(x.t.id)));
+  if (need.length) {
+    const made = need.map((x) => ({ ...x, id: requestBuildIdSync({ title: x.t.title, via: by === 'cli' ? 'cli' : 'console', by }).id }));
+    withStore((x) => { const d = core.draftOf(x, profile); for (const m of made) { const t = d.ops[m.i]?.into?.[m.k]; if (t && !isBuildId(str(t.id))) t.id = m.id; } return x; }, { by, action: 'draft-build-ids', note: `build IDs for ${made.length} harvested build(s): ${made.map((m) => m.id).join(', ')}` });
+  }
   const r = withStore((x) => { const a = core.applyDraft(x, profile, { by }); return { store: a.store, log: a.log, profileName: a.profileName }; }, { by, action: 'apply-draft', note: `Steps view draft applied (${profile})` });
   if (r.profileName) {
     // profiles.mjs owns the registry; imported lazily so the store has no hard dependency on it

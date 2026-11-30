@@ -88,7 +88,7 @@ of the failing cycle. A fix PR that fails gets another fix session, same way, un
 a skip."
 
 ```
-build's one CI run red ─▶ fix build fix-<build>-<n> (branch fix/<build>-<n>, cut from main, only the fix)
+build's one CI run red ─▶ fix build (id from the one maker, usually fix-<build>-<n>; branch fix/<build>-<n> off main)
         │                       ├─ its session ends with commits ─▶ lands by itself: one CI run, merged, head pinned
         │                       │        ├─ green ─▶ fix on main ─▶ main merged into the original
         │                       │        │                              └─ only the checks that were red are read
@@ -106,8 +106,9 @@ build's one CI run red ─▶ fix build fix-<build>-<n> (branch fix/<build>-<n>,
 - The chain has no cap. Attempts and restarts wait the lander's backoff. From the third attempt the chain is on the
   lander status (`fixChains`) and the systems check item of the lander; Fix there starts the next attempt now.
 - A file both the fix PR and the build changed takes the fix's version when main is merged into the build.
-- The fix build is a hand build (`hand`): the dispatcher never starts it; its session is `axf-fix-<build>-<n>--<agent>`
-  and the expected-state file allows `fix-*` / `axf-fix-*` (`axf_lander_expect_fixes`).
+- The fix build is a hand build (`hand`): the dispatcher never starts it. Its build ID comes from the one maker on the
+  VPS (build-id@1; the lander asks with `Fix <build> <n>`, the answer is usually `fix-<build>-<n>`), and its session is
+  named after it (`axf-<fix build id>--<agent>`), so the VPS watchdog sees it belongs to an open build.
 - States a build shows: Fix pending, Fix PR open, Fix landed, Landing on the fix (`ci-red` is a fix attempt that was red).
 
 | Read it | How |

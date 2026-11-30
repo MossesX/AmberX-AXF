@@ -95,7 +95,7 @@ import { fileURLToPath } from 'node:url';
 import * as L from './lander-core.mjs';
 import * as G from './git.mjs';
 import { makeStore, memoryStore } from './store.mjs';
-import { FIX_MODEL, defaultFixEnd, defaultFixPrSession, defaultFixSession, fixPrWorktree, fixWorktree } from './fix-session.mjs';
+import { FIX_MODEL, defaultFixEnd, defaultFixId, defaultFixPrSession, defaultFixSession, fixPrWorktree, fixWorktree } from './fix-session.mjs';
 import * as FP from './fix-pr.mjs';
 import * as F from '../../framework/core/fix-pr.mjs';
 import { crewSay } from '../../framework/cli/crew-say.mjs';
@@ -257,7 +257,7 @@ const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKi
 /**
  * One tick. Everything injectable for tests: s (settings), git, gh, store ({ read, write, create }), cfg, now, fixSession
  * (a fix session on a PR branch: conflicts, rules), fixPr (the session of a fix build, on its own branch off main: red CI),
- * fixEnd (a fix build is over: expected-state finish, its worktree goes),
+ * fixEnd (a fix build is over: its worktree goes), fixId (asks the one maker on the VPS for a fix build's ID: build-id@1),
  * buildRules, say (crew chat), notify (the update command to the console), hold (the main hold: ci-skip.mjs defaultHold),
  * ciSkip (the CI skip gate: ci-skip.mjs makeCiSkip; null = no gate), fallback (the landing fallback: { shouldFallback,
  * runLanderFallback }, lander-fallback.mjs when left out; null = none). `syncOnly`: nothing is worked on; every build with a PR in flight only hears what
@@ -280,7 +280,7 @@ export function defaultCodeRefresh(s) {
   };
 }
 
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixPr = defaultFixPrSession(s), fixEnd = defaultFixEnd(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixPr = defaultFixPrSession(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -443,16 +443,23 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const live = link && ['fix-pending', 'fix-open'].includes(link.state) ? link : null;
     if (live?.state === 'fix-open') return said(`fix attempt ${live.attempt} (${live.build}${live.pr ? `, PR #${live.pr}` : ''}) is landing: this build lands on top of it`);
     const n = live ? live.attempt : F.nextFixAttempt(b);
-    const fixId = F.fixBuildId(b.id, n);
-    const fixB = known.get(fixId) || null;
-    const started = fr.fix?.build === fixId ? fr.fix : null;
-    if (live && fixB && started?.session && ['sending', 'building'].includes(fixB.status)) return said(`fix attempt ${n} (${fixId}, ${started.session}) works on ${live.branch}`);
+    const fixB = live ? known.get(live.build) || null : null;
+    const started = Number(fr.fix?.n) === n && fr.fix?.build ? fr.fix : null;
+    if (live && fixB && started?.session && ['sending', 'building'].includes(fixB.status)) return said(`fix attempt ${n} (${live.build}, ${started.session}) works on ${live.branch}`);
     // the next attempt after a red one, or the same attempt started again (its session never started, crashed, or ended
     // with nothing to land): after the backoff on the record (`lander retry <build>` makes it due now)
     const launches = Math.max(0, Number(started?.launches) || 0);
     if (fr.notBefore && Date.parse(at) < Date.parse(fr.notBefore)) return said(`fix attempt ${n} ${launches ? 'is started again' : 'goes out'} at ${fr.notBefore} (backoff)`);
     const text = fr.log || (fr.jobIds?.length ? await logOf(fr.jobIds) : '');
-    const o = FP.open({ store: fixStore, git, s, build: b.id, head: fr.head, failing: fr.failing || [], why: fr.why, pr: fr.pr, at, log });
+    const ask = { store: fixStore, git, s, build: b.id, head: fr.head, failing: fr.failing || [], why: fr.why, pr: fr.pr, at, log };
+    let o = FP.open(ask);
+    if (o.needsId) {
+      // build-id@1: a new fix build's ID comes from the one maker on the VPS; the lander only asks, with the words
+      let made = '';
+      try { made = str(await fixId({ title: o.title, body: `Fix build for ${b.id}${fr.pr ? ` (PR #${fr.pr})` : ''}, attempt ${n}: its one CI run was red${fr.failing?.length ? ` (${fr.failing.slice(0, 4).join(', ')})` : ''}. Opened by the lander; the fix goes out as its own PR off ${s.base}.` }), 80); }
+      catch (e) { o = { ok: false, why: `no build ID was made (${str(e.message, 200)})` }; }
+      if (made) o = FP.open({ ...ask, id: made });
+    }
     if (!o.ok) { tell(`fix attempt ${n} was not opened: ${o.why} (again on the next tick)`); return said(`fix attempt ${n} was not opened: ${o.why}`); }
     if (o.created) tell(`CI red: fix attempt ${n} goes out as its own PR (${o.build}, ${o.branch} off ${s.base}); nothing is pushed onto this build's branch`);
     let job;
@@ -905,7 +912,9 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           const v = fixedByVerdict({ b, head, runs, onFix });
           if (!v.ok) { out.waiting = `not ${F.FIXED_BY_PR} yet: ${v.reason}`; log(L.say(b, out.waiting)); return 'stop'; }
         }
-        if (!dry && b.landing?.green?.head !== head && !write({ landing: { green: { head, at } } })) return 'stop';
+        // a green head with the rules passed means the fix sessions so far got the PR through CI: a later problem (main
+        // clashing on the merge) starts its own fix budget. The landing run's attempt ceiling still ends the ladder
+        if (!dry && b.landing?.green?.head !== head && !write({ landing: { green: { head, at }, fixes: null } })) return 'stop';
         if (scoped) {
           // the rest of the run on the merged head is not waited for; what still runs is cancelled after the merge
           cancelAfterMerge = [...new Set(runs.filter((x) => x?.status && x.status !== 'completed').map((x) => L.runIdOf(x)).filter(Boolean))];

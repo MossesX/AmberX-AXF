@@ -21,6 +21,14 @@ test('statuses only move forward; failed retries forward into a landing phase', 
   assert.ok(!L.canMoveStep('in-pr', 'completed'));
 });
 
+test('build-id@1: a build with no id or a rejected build is never in the merge line', () => {
+  const ok = { id: 'ok', status: 'build-complete', completedAt: at };
+  const line = L.lineOf([{ status: 'build-complete', completedAt: at }, { id: '', status: 'build-complete' }, { id: 'rej', status: 'rejected', rejection: { reason: 'not-from-plan-studio' }, archivedFrom: 'build-complete' },
+    { id: 'still', status: 'build-complete', rejection: { reason: 'repeat' } }, ok]);
+  assert.deepEqual(line.map((b) => b.id), ['ok']);
+  assert.equal(L.pickBuild([{ id: 'rej', status: 'rejected', rejection: { reason: 'bad-format' } }]).build, null);
+});
+
 test('one build at a time: the one in flight first, else the oldest build-complete', () => {
   const builds = [
     { id: 'a', status: 'build-complete', completedAt: '2026-11-19T10:00:00Z' },
