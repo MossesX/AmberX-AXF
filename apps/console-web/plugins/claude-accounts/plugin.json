@@ -23,7 +23,9 @@
     "settings-panel:claude-accounts.one-account",
     "service:axf.job-routing@1",
     "action:claude-accounts.overflow-on",
-    "action:claude-accounts.overflow-off"
+    "action:claude-accounts.overflow-off",
+    "action:claude-accounts.switches",
+    "settings-panel:claude-accounts.switches"
   ],
   "requires": [
     "service:axf.headless@1",

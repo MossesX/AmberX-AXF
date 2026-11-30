@@ -4,7 +4,7 @@
   "id": "claude-accounts",
   "name": "Claude accounts",
   "version": "1.0.0",
-  "description": "The Claude accounts toolbar: switch the account the console runs on, check every account now (sign-in, credits, Fable), refresh the list, and jump to job routing, the worker accounts or the recent headless runs.",
+  "description": "The Claude accounts toolbar: switch the account the console runs on, check every account now (sign-in, credits, Fable), refresh the list, and jump to job routing, the worker accounts the recent headless runs, or the account switches (jobs moved off an account at its limit, and jobs waiting for one).",
   "author": "AmberX AXF",
   "tags": ["page", "claude-accounts", "accounts"],
   "data": {
@@ -29,7 +29,8 @@
         "items": [
           { "id": "routing", "icon": "shuffle", "label": "Job routing", "action": "handler:claude-accounts.routing", "priority": 220 },
           { "id": "workers", "icon": "user", "label": "Add a worker", "action": "handler:claude-accounts.workers", "priority": 160 },
-          { "id": "runs", "icon": "clock", "label": "Recent runs", "action": "handler:claude-accounts.runs", "priority": 140 }
+          { "id": "runs", "icon": "clock", "label": "Recent runs", "action": "handler:claude-accounts.runs", "priority": 140 },
+          { "id": "switches", "icon": "shuffle", "label": "Switches", "action": "handler:claude-accounts.switches", "priority": 180 }
         ]
       }
     ]

@@ -5,13 +5,14 @@
  * only runs headless jobs: the console stays on the active account.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Chip, Container, Icon, Note, PageToolbar, SelectField, TextField, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { Button, Chip, Container, Icon, Note, PageToolbar, SelectField, TabGroup, TextField, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import type { AxfRuntime } from '@console/axf/core';
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { pluginFetch } from '@console/plugins';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
 import { JobRouting, ROUTING_ASSETS, loadRouting, useApiAccounts } from './routing';
+import { Switches } from './switches';
 import './claude-accounts.css';
 
 const ID = 'ai.amberx.axf.console.claude-accounts';
@@ -278,8 +279,21 @@ function Save() {
   return <div className="fx-stack"><SaveForm view={view} /><AddHelp /></div>;
 }
 
+/** The page's tabs (console-control@1 `tab:claude-accounts.tabs=accounts | switches`; deep link view:claude-accounts/tab:switches). */
+type PageTab = 'accounts' | 'switches';
+const tabListeners = new Set<(t: PageTab) => void>();
+let pageTab: PageTab = 'accounts';
+/** Open a page tab from outside the page (the claude-accounts.switches action, a deep link). */
+export function showTab(rt: AxfRuntime, t: PageTab) { pageTab = t; tabListeners.forEach((f) => f(t)); rt.navigate(VIEW); }
+
 function Page() {
   const { refresh } = useAccounts();
+  const [tab, setTabState] = useState<PageTab>(() => {
+    const fromHash = /tab[:=]switches/.test(globalThis.location?.hash ?? '') ? 'switches' : '';
+    return (fromHash || pageTab) as PageTab;
+  });
+  useEffect(() => { const f = (t: PageTab) => setTabState(t); tabListeners.add(f); return () => { tabListeners.delete(f); }; }, []);
+  const setTab = (t: PageTab) => { pageTab = t; setTabState(t); };
   // the Claude accounts toolbar (page-toolbar@1, assets/toolbar/claude-accounts.json)
   const rt = useRuntime();
   const go = (cls: string) => { document.querySelector(`.${cls}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return { section: cls.replace('axp-claude-accounts__', '') }; };
@@ -289,6 +303,7 @@ function Page() {
     'claude-accounts.routing': () => go('axp-claude-accounts__routing'),
     'claude-accounts.workers': () => go('axp-claude-accounts__workers'),
     'claude-accounts.runs': () => go('axp-claude-accounts__runs'),
+    'claude-accounts.switches': () => { setTab('switches'); return { tab: 'switches' }; },
   });
   return (
     <div className="fx-stack fx-stack--lg">
@@ -301,12 +316,19 @@ function Page() {
         <Button size="sm" tone="ghost" icon="refresh" onClick={() => void refresh()}>Refresh</Button>
       </header>
       <PageToolbar view="claude-accounts" />
-      <Container title="One account" icon="check"><OneAccount /></Container>
-      <Container title="Accounts" icon="key"><Accounts manage /></Container>
-      <Container title="Job routing" icon="shuffle" className="axp-claude-accounts__routing"><JobRouting /></Container>
-      <Container title="Add a worker account" icon="user" className="axp-claude-accounts__workers"><Workers /></Container>
-      <Container title="Recent headless runs" icon="clock" className="axp-claude-accounts__runs"><Runs /></Container>
-      <Container title="Add an account" icon="plus"><Save /></Container>
+      <TabGroup<PageTab> id="claude-accounts.tabs" label="Claude accounts" value={tab} onChange={setTab}
+        tabs={[{ value: 'accounts', label: 'Accounts', icon: 'key' }, { value: 'switches', label: 'Switches', icon: 'shuffle' }]}>
+        {tab === 'switches'
+          ? <Container title="Account switches" icon="shuffle" className="axp-claude-accounts__switches-box"><Switches /></Container>
+          : <div className="fx-stack fx-stack--lg">
+            <Container title="One account" icon="check"><OneAccount /></Container>
+            <Container title="Accounts" icon="key"><Accounts manage /></Container>
+            <Container title="Job routing" icon="shuffle" className="axp-claude-accounts__routing"><JobRouting /></Container>
+            <Container title="Add a worker account" icon="user" className="axp-claude-accounts__workers"><Workers /></Container>
+            <Container title="Recent headless runs" icon="clock" className="axp-claude-accounts__runs"><Runs /></Container>
+            <Container title="Add an account" icon="plus"><Save /></Container>
+          </div>}
+      </TabGroup>
     </div>
   );
 }
@@ -343,6 +365,7 @@ export const plugin: AxfWebLibrary = {
     const overflow = (on: boolean) => () => { void pluginFetch(FOLDER, 'settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiOverflow: on }) }); };
     rt.actions.register('claude-accounts.overflow-on', overflow(true), { label: 'Turn Claude API overflow on' });
     rt.actions.register('claude-accounts.overflow-off', overflow(false), { label: 'Turn Claude API overflow off' });
+    rt.actions.register('claude-accounts.switches', () => showTab(rt, 'switches'), { label: 'Claude account switches' });
     // the Job routing layouts are settings assets (the UI Review options): in the registry, so the asset library lists them
     for (const a of ROUTING_ASSETS) rt.registry.register(a as Parameters<typeof rt.registry.register>[0], 'app', ID);
     void loadRouting().catch(() => undefined);
@@ -358,6 +381,7 @@ export const plugin: AxfWebLibrary = {
   settingsPanels: [
     { id: 'claude-accounts.one-account', tab: VIEW, title: 'One account', icon: 'check', order: 0, render: () => <OneAccount /> },
     { id: 'claude-accounts.list', tab: VIEW, title: 'Accounts', icon: 'key', order: 1, render: () => <Accounts manage /> },
+    { id: 'claude-accounts.switches', tab: VIEW, title: 'Account switches', icon: 'shuffle', order: 2, render: () => <Switches layout="compact" /> },
     { id: 'claude-accounts.routing', tab: VIEW, title: 'Job routing', icon: 'shuffle', order: 2, render: () => <JobRouting /> },
     { id: 'claude-accounts.workers', tab: VIEW, title: 'Add a worker account', icon: 'user', order: 3, render: () => <Workers /> },
     { id: 'claude-accounts.runs', tab: VIEW, title: 'Recent headless runs', icon: 'clock', order: 3, render: () => <Runs /> },
