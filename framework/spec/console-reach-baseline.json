@@ -5,15 +5,15 @@
   "tolerance": 0.03,
   "walked": {
     "targets": 226,
-    "opened": 178,
+    "opened": 177,
     "elements": 23165,
-    "checked": 11465
+    "checked": 11441
   },
   "counts": {
     "unreachable": 0,
-    "unlabeled": 492,
-    "outranked": 692,
-    "ambiguous": 939,
+    "unlabeled": 3,
+    "outranked": 634,
+    "ambiguous": 791,
     "failedScreens": 48
   }
 }

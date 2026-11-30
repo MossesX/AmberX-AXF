@@ -106,7 +106,9 @@ export function reach(opts = {}) {
   if (opts.writeBaseline) {
     // a ratchet: the baseline is only lowered, never raised (--force for a deliberate reset, e.g. a walker change)
     if (baseline && !c.ok && !opts.force) return { ...res, ok: false, code: 1, over: c.over, under: c.under, note: 'refused: findings went up; fix them, or --force when the walker itself changed' };
-    writeBaseline(counts, report); return { ...res, code: 0, wrote: BASELINE };
+    // each kind keeps the lower of the old baseline and this walk (a kind inside the tolerance never raises it)
+    const lowered = opts.force || !baseline?.counts ? counts : Object.fromEntries(KINDS.map((k) => [k, Math.min(counts[k], baseline.counts[k] ?? counts[k])]));
+    writeBaseline(lowered, report); return { ...res, code: 0, wrote: BASELINE };
   }
   return { ...res, ok: c.ok, code: c.ok ? 0 : 1, over: c.over, under: c.under };
 }
