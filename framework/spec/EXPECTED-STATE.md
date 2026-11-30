@@ -1,0 +1,258 @@
+# Expected state (expected-state@1)
+
+Brett, Nov 29 2026: "You need to put a watchdog in the VPS to make sure this never happens again. Why can't we have a
+watchdog that you keep updated on the regular that just keeps us straight? … You're gonna constantly keep updating him
+all the time with every change." and "That's not going to be anything I have to do, right? It's going to be
+automatically updated. It's just going to be for me to monitor."
+
+What happened: the database cutover of Nov 29 2026 brought about 1,000 old builds back, 150+ of them marked landing,
+and the lander kept opening repair sessions on them while only the Pipeline Autofixer was supposed to run. Nothing on
+the VPS knew what was *supposed* to run, so nothing could tell.
+
+## The file
+
+One file on the VPS says what may run right now. Everything else that runs is wrong by definition.
+
+| | |
+|---|---|
+| Where | `/projects/amberx-axf/_data/expected-state/state.json` on the VPS (`AXF_EXPECTED_STATE_DIR` elsewhere, `~/.axf/expected-state` off the VPS) |
+| History | `history.jsonl` beside it: one `expected-state-change@1` line per change, append-only |
+| Contract | `deploy/expected-state/expected-state-core.mjs` (pure) |
+| Command | `deploy/expected-state/expected-state.mjs` (the only writer) |
+| Seed | `deploy/expected-state/seed.json`: only the Pipeline Autofixer runs |
+
+```jsonc
+{ "$axf": "expected-state@1", "version": 1, "rev": 7, "updatedAt": "…", "updatedBy": "…", "why": "…",
+  "sessions": [ entry ],   // tmux sessions that may exist
+  "builds":   [ entry ],   // builds that may stand in an active status
+  "store": { "key": "builds/store.json", "where": "axf-data", "mode": "cutover",
+             "expectedBuilds": 1086, "tolerance": 25, "at": "…", "by": "…", "why": "…" } }
+
+entry = { "match": "axf-my-build--*", "label": "", "why": "…", "by": "…", "at": "…", "until": "", "protected": false }
+```
+
+- `match` is an exact name or a glob where `*` is any run of characters. A bare `*` is refused.
+- `until` empty = allowed until taken off. With a time, the entry allows nothing once it has passed and leaves the
+  file with the next change (that change's history line lists it under `expired`).
+- `protected` is set only by the seed. No command takes a protected entry off, replaces it or shortens it. The
+  Pipeline Autofixer's entries are protected: its session (`axf-pipeline-autofixer-*`) and the canary and fix builds it
+  files itself (`autofix-*`, sessions `axf-autofix-*`). The watchdog never touches what a protected entry allows.
+- `store` names the one active builds store and how many builds it should hold. A count further than `tolerance` from
+  `expectedBuilds` is a jump (old builds re-imported, a store swapped or wiped): `storeCheck()`.
+- Until a file exists, every read answers with the seed (`seeded: false`), so a fresh host is never "everything
+  allowed". The first change writes the seed first, as its own history line.
+- Unknown top-level keys are kept on every write. A new kind of thing to allow (a systemd unit, a cron, a container)
+  is one more entry in `KINDS`; nothing else changes shape.
+
+## The rule
+
+Every change updates the file first, automatically. Brett never updates it; he only reads it.
+
+Before a session, launcher, dispatcher or lander queues, launches, relaunches or stops anything that runs on the VPS,
+or moves, restores or re-imports the builds store, it runs the command with the reason:
+
+```
+node deploy/expected-state/expected-state.mjs launch <build> --why "…" [--until 2h]   the build + its sessions (axf-<build>--*)
+node deploy/expected-state/expected-state.mjs finish <build> --why "…"                both off again
+node deploy/expected-state/expected-state.mjs allow session|build <name-or-glob> [session|build <…>] --why "…" [--until …] [--label …]
+node deploy/expected-state/expected-state.mjs disallow session|build <name-or-glob> --why "…"
+node deploy/expected-state/expected-state.mjs store --sync | --expected <n> [--tolerance <n>] --why "…"
+node deploy/expected-state/expected-state.mjs get [--full] | history [--limit n] [--since iso] | check session|build <name> | path
+node deploy/expected-state/expected-state.mjs reset --why "…" --confirm                back to the seed
+```
+
+`--why` is required on every change (three characters or more). Who is `--by`, else `AXF_SESSION`, else the tmux
+session's name, else `user@host`. Exit codes: 0 ok, 1 failed, 2 usage or invalid, 3 not allowed / refused. `check`
+exits 0 when allowed and 3 when not, so a launcher can gate on it.
+
+The rule is build rule `expected-state-first` (in every build brief and every interactive session, build-rules@1) and
+a line in `CLAUDE.md`.
+
+## History: word for word
+
+Every change appends one line:
+
+```jsonc
+{ "$axf": "expected-state-change@1", "rev": 8, "at": "…", "by": "axf-my-build--gina", "why": "…", "op": "allow",
+  "source": "cli",            // cli · api · mcp · voice · dispatcher · watchdog · seed
+  "session": "…", "build": "…", "host": "…",
+  "said": "expected-state launch my-build --why \"Brett queued it from the console\"",   // the request as it was sent
+  "added": [{ "kind": "build", "match": "my-build" }], "removed": [], "expired": [],
+  "store": null,              // { before, after } when the store entry changed
+  "counts": { "sessions": 3, "builds": 2 } }
+```
+
+A refused change writes nothing: not to the file, not to the history.
+
+## Reach it
+
+| | |
+|---|---|
+| CLI | `node deploy/expected-state/expected-state.mjs …`, `axf expected-state …` |
+| REST | `/api/plugins/build-orchestrator/expected-state` (GET), `…/history`, `…/check?kind=&name=`, POST `…/allow`, `…/disallow`, `…/launch`, `…/finish`, PUT `…/store`, POST `…/reset` (`confirm: true`) <!-- axf-plugin:build-orchestrator --> |
+| MCP / voice | the Build orchestrator's plugin commands `expected-state`, `expected-state-history`, `expected-state-check`, `expected-state-allow`, `expected-state-disallow`, `expected-state-launch`, `expected-state-finish`, `expected-state-store`, `expected-state-reset` |
+
+All four run the same command (`expected-state.mjs api <op>`), so they refuse and record alike. Brett's own click in
+the console is recorded as `console:<name>` whatever the request says.
+
+## For the watchdog
+
+The watchdog (same build, later steps) reads the file through the contract and never writes entries of its own
+accord: `allowed(state, 'session' | 'build', name)`, `isProtected(…)`, `storeCheck(state, liveCount)`,
+`ACTIVE_STATUSES` (the build statuses that count as active). What it stops, parks or blocks is its own log; this file
+stays the one statement of what may run.
+
+## The watchdog (expected-state-watchdog@1)
+
+| | |
+|---|---|
+| Decisions | `deploy/expected-state/watchdog-core.mjs` (pure: `decide()`, `alertOf()`, settings) |
+| Runner | `deploy/expected-state/watchdog.mjs` (`run`, `status`, `log`, `settings`, `restore`; also `expected-state watchdog …`) |
+| Units | `deploy/expected-state/systemd/`: `axf-expected-state-watchdog@.service` (one pass, `%i` = trigger), `.timer` (every 5 min), `.path` (the checkout's git refs); `deploy/expected-state/install.sh` |
+| Files | beside the expected-state file: `watchdog-settings.json`, `watchdog-last.json`, `watchdog.jsonl` (every pass that found something, settings changes, restores), `watchdog-parked.json` |
+
+Triggers: the timer every 5 minutes (setting `intervalMin` 5–20: a timer pass skips itself until that long since the
+last one), every change to `/opt/axf`'s git refs (pull, merge, checkout: the path unit), and every session launch
+(`deploy/claude-headless.sh` starts `axf-expected-state-watchdog@launch.service`). Path and launch passes closer than
+`minGapSec` (30 s) to the last pass are skipped.
+
+One pass compares, against the file:
+
+| Seen | Not allowed → |
+|---|---|
+| tmux sessions named `axf-*` (others are not its business) | `tmux kill-session`; a session younger than `graceSec` (90 s) gets one pass of grace |
+| `claude -p` processes, by the tmux session they run in | SIGTERM; one in no tmux session after the grace too; one inside a container is only reported |
+| builds in an active status (`ACTIVE_STATUSES` + every Pipeline 2.0 status between pending and landed) | parked: archived with `archivedFrom` and a note; its sessions are stopped with it |
+| the store's build count | further than `tolerance` from `expectedBuilds`, or from the last pass: flagged, never acted on |
+
+Never touched: anything a protected entry allows, and anything with `pipeline-autofixer` in its name or command line
+(a guard in the code, so a broken file still never stops the Pipeline Autofixer).
+
+Reversible: `watchdog.mjs restore <build> --why "…"` puts a parked build back to the status it left and on the list
+(`launch`), so the next pass leaves it. A stopped session is relaunched by the dispatcher once its build is back.
+
+Settings (`watchdog.mjs settings --enabled on|off --dry-run on|off --interval 5-20 --grace <s> --notify on|off --why "…"`):
+on, **dry run on** by default. Dry run decides, logs and sends the FYI with "would have", and stops nothing; it stays on
+until every launcher (dispatcher, lander, hand builds) writes the file before it starts something, or the first
+enforcing pass would park every build the dispatcher holds.
+
+FYI: one alert per pass that found something, `POST /api/alerts` source `pipeline`, key `expected-state:watchdog:<at>`,
+notify type `expected-state.watchdog` (build orchestrator `notify.json`), pushed to AmberX at normal priority.
+
+Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/watchdog`, `…/watchdog/log`, <!-- axf-plugin:build-orchestrator -->
+`PUT …/watchdog/settings`, `POST …/watchdog/restore` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin
+commands `expected-state-watchdog`, `expected-state-watchdog-log`, `expected-state-watchdog-settings`,
+`expected-state-watchdog-restore`. A pass itself runs on the host only (it needs the host's tmux and processes).
+
+## Root cause (expected-state-cause@1)
+
+Stopping a thing is not enough: whatever started it would start it again. For every session, `claude -p` process and
+build the watchdog stops, it records what launched it, blocks that launcher from starting the same thing again, and
+hands the cause to a Fable fix build. Nothing is fixed by hand.
+
+| | |
+|---|---|
+| Decisions | `deploy/expected-state/cause-core.mjs` (pure: `attribute()`, `thingOf()`, `record()`, `blockOf()`, `clear()`, `fixBuild()`, `escalationOf()`) |
+| Runner | `deploy/expected-state/watchdog.mjs` (`blocks`, `clear`, `gate`; the pass does the rest) |
+| File | `watchdog-blocks.json` beside the expected-state file (`expected-state-blocks@1`) |
+
+**What launched it** (`attribute()`, nearest evidence first): a launch stamp (`@axf_launcher` on the tmux session,
+written by `claude-headless.sh` from the gate's answer; `AXF_LAUNCHER` in a process's environment), else the parent
+chain's command lines (the dispatcher `orchestrator.mjs tick` / `pipeline.mjs tick` before `cron`, since cron runs it;
+the lander; the console; an interactive `claude` = a session), else the systemd unit (`axf-lander.service`,
+`cron.service`, any other `*.service` = `systemd:<unit>`), else the tmux session the process runs in, else for a build
+who put it in its active status (`statusBy`), else a login shell, else `unknown` (orphaned, no stamp). Launcher kinds
+are an open list: `dispatcher · lander · cron · systemd · session · console · shell · unknown`; the key is `kind:name`.
+
+**The same thing** (`thingOf()`): `build:<id>` (a session of a build is its build), `session:<name>` without the
+`-HHMMSS` a relaunch beside a live one gets, `process:<command line>` with its numbers masked.
+
+**The block** (out of dry run): one per (launcher key, thing), id `<launcher>-<hash>`. It holds until it is cleared
+(`watchdog.mjs clear <block id | launcher key | thing> --why "…"`) or the thing is put on the expected-state list
+(approved since: nothing to block). Enforced twice: `claude-headless.sh` asks `watchdog.mjs gate --pid $$ --session …
+--build …` before every tmux session (exit 3 refuses the launch and gives back its slot and limit place; the refusal is
+counted on the block), and the next pass gives a blocked launcher's session no grace. A gate that cannot answer never
+stops a launch.
+
+**The fix** (`fixBuild()`): every new block files one build `watchdog-fix-<launcher>-<hash>` in the orchestrator,
+queued, one step pinned to **Fable**, carrying the evidence and the order: fix the launcher in code so it writes the
+expected-state file first (`expected-state.mjs launch`) or does not start the thing; never by hand, never by widening
+the file; a test; clear the block when merged. The fix build is put on the expected-state list first (3 days), or the
+watchdog would park it. A block hit again adds a note to its fix build instead of filing a second one.
+
+**Repeat offenders**: a block hit `REPEAT_AT` (2) times, or a launcher with `LAUNCHER_REPEAT_AT` (3) stops over its open
+blocks, is escalated on AmberX: `POST /api/alerts` source `pipeline`, key `expected-state:repeat:<block>:<n>`, severity
+critical, notify type `expected-state.repeat` (pushed, high), at most once per block every 6 hours. A cleared block hit
+again starts with its old count, so it is a repeat offender at once.
+
+Dry run reports the launcher of every would-be stop ("would block it and hand it to a Fable fix build") and writes no
+block and files nothing.
+
+Reach it: CLI `watchdog.mjs blocks [--all]`, `clear …`, `gate …` · REST `GET …/expected-state/watchdog/blocks`,
+`POST …/watchdog/clear` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands
+`expected-state-watchdog-blocks`, `expected-state-watchdog-clear`; `expected-state-watchdog` (status) lists the open
+blocks too.
+
+## The page (view:expected-state)
+
+Console → Builds → **VPS watchdog** (`apps/console-web/plugins/build-orchestrator/web/ExpectedState.tsx`): Brett's <!-- axf-plugin:build-orchestrator -->
+monitor. It re-reads every 15 s while open and on every `builds.updated` event; there is no Refresh button. Tabs
+(framework TabGroup `expected-state.tabs`):
+
+| Tab | Shows |
+|---|---|
+| Allowed vs running | the expected-state list beside what the last check saw running (`seen` in `watchdog-last.json`: every `axf-*` session with its launcher, every active build, every `claude -p`), each with its verdict |
+| Stopped | everything stopped, parked or flagged, why, what launched it and its fix build; **Undo (unarchive)** on a parked build (= `restore`) |
+| Launchers & fixes | every block (open and cleared), how often it was hit and refused, the Fable fix build it opened; **Lift block** (= `clear`) |
+| Checks | the last check and every check that found something; settings changes and undos |
+| List changes | every change to the expected-state list, word for word, who and when |
+| Settings | on/off, dry run, interval (5–20 min), grace, FYI to the phone |
+
+The console runs in a container and cannot see the host's tmux, so "actually running" is what the last check saw
+(`seenOf()` in `watchdog-core.mjs`, at most 200 per list).
+
+| Door | How |
+|---|---|
+| Deep link | `view:expected-state`, `view:expected-state/tab:expected-state.tabs=<tab>`; action `expected-state.open[:<tab>]` (the FYI's link) |
+| Console actions / voice | `expected-state.open`, `expected-state.status`, `expected-state.set:<key>:<value>`, `expected-state.restore:<build>`, `expected-state.clear:<block>` |
+| Console control | `panel:expected-state` (get / set the tab), `setting:expected-state.watchdog.<enabled\|dryRun\|intervalMin\|graceSec\|notify>` |
+| REST / MCP / CLI | the routes, plugin commands and `watchdog.mjs` commands above: the page calls the same routes |
+
+## The guard and the server watch (expected-state-guard@1)
+
+| | |
+|---|---|
+| Decisions | `deploy/expected-state/server-core.mjs` (pure: `guardOf()`, `serverOf()`, `alertOfGuard()`) |
+| Runner | `deploy/expected-state/guard.mjs` (`run [--dry-run]`, `status`, `log`) |
+| Units | `axf-expected-state-guard.service` + `.timer` (every 2 minutes), installed by `install.sh` with the watchdog's |
+| Files | beside the expected-state file: `guard-state.json`, `guard.jsonl`, `watchdog-outbox.jsonl` |
+
+**Never quits.** Each run checks the watchdog: its timer and path units active (a failed one is `reset-failed` and
+re-enabled), a pass within 2 × `intervalMin` + 5 min (else one is started). "Watchdog down" and "watchdog back up"
+each go to the phone once (notify type `expected-state.health`, high). Switched off on purpose is not down. The pass
+unit has `StartLimitIntervalSec=0`: on Nov 30 2026 a burst of ref changes tripped systemd's start limit and failed the
+path unit for good, which is the first thing the guard caught.
+
+**The server** (setting `serverWatch`, on): the disk over `diskPct` (85) is cleaned in order of least harm (setting
+`cleanup`, on): the Docker build cache older than a day, build folders (`AXF_BUILDS_DIR`, `/root/axf-builds`) of
+builds that are finished or gone from the store, untouched 3 days, not on the list and not in use by any process
+(`git worktree remove`, else `rm`), backups (`AXF_BACKUP_DIRS`, `/root/backups`) beyond the newest 3 and older than 7
+days. The 5-minute load over cores × `loadFactor` (2) stops only processes over 50 % CPU for 30 min in the folder of a
+build that is not on the list; everything else is named in the alert. The console not answering `/api/health` twice in
+a row is restarted (`docker restart`). Each goes to the phone once when it starts and once when it is back to normal
+(notify type `expected-state.server`, high), with what was done and how much disk it freed. Nothing with
+`pipeline-autofixer` in it is touched.
+
+**No alert is lost.** An alert the console does not take (down, restarting) waits in `watchdog-outbox.jsonl` and is
+sent, oldest first and marked "held since …", by the first guard run that finds the console up. The watchdog's own
+FYIs use the same outbox.
+
+**Word for word.** Every update Claude and sessions send the expected state is a history line with `by`, `at`, `source`
+and `said` (the request as sent) — see History above; the page's List changes tab shows them.
+
+Reach it: CLI `node deploy/expected-state/guard.mjs status|log|run --dry-run` · REST `GET …/expected-state/guard`,
+`…/guard/log` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands `expected-state-guard`,
+`expected-state-guard-log`; settings `serverWatch`, `cleanup`, `diskPct`, `loadFactor` through
+`expected-state-watchdog-settings`, `expected-state.set:<key>:<value>` and `setting:expected-state.watchdog.<key>` ·
+the page: summary chips (watchdog / console down since, disk / load high, alerts held, guard last ran), Checks →
+Server and guard, Settings.

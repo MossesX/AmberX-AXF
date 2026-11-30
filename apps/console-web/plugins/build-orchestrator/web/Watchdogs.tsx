@@ -74,7 +74,7 @@ export function registerWatchdogs(rt: AxfRuntime): void {
   }, { label: 'Build watchdog: what would it catch now (dry run)', params: true, effect: 'read' });
   rt.actions.register('watchdogs.set', ([key = '', value = '']) => {
     const k = decodeURIComponent(key); const v = decodeURIComponent(value);
-    if (!k || !v) { rt.toast('Say a setting and a value, for example watchdogs.set:stale.limit.fixing:45.', 'warning', T); return; }
+    if (!k || !v) { rt.toast('Say a setting and a value, for example watchdogs.set:sessions.maxRetries:5.', 'warning', T); return; }
     void (cache ? Promise.resolve(cache) : loadWatchdogsSettings()).then((s) => saveWatchdogsSettings({ [k]: parseValue(s.schema[k], v) })).then((s) => { cache = s; rt.toast(`${k} is ${String(s.values[k])}.`, 'success', T); }, fail);
   }, { label: 'Build watchdog: change a setting', params: true, effect: 'write' });
 

@@ -115,6 +115,13 @@
           "framework/core"
         ],
         "why": "The CI skip rules of the gate rule set (gate-rules@1 `ciSkip.rules`, the gate plugin's rules.json): framework/core holds the section's defaults, the lander keeps the same defaults for a rule set it cannot read. One file."
+      },
+      {
+        "stores": [
+          "plugin:build-orchestrator",
+          "deploy/expected-state"
+        ],
+        "why": "The expected-state watchdog's one settings file (deploy/expected-state/watchdog-core.mjs holds its defaults); the plugin's web types (web/expectedStateApi.ts) describe the same file for the Expected state screen."
       }
     ],
     "differentSettings": {
@@ -126,6 +133,9 @@
       "project": "The recorder's target project and hub sync's project are separate picks.",
       "graceMin": "Three watchdogs, each with its own grace period: the recovery watchdog (build-watchdog@1), watchdog 2 and the reaper.",
       "maxAttempts": "Attempts of different units: a Pipeline 2.0 step (watchdog 2), a landing run (lander, auto-lander policy), a retry ladder rung.",
+      "dryRun": "The dry-run switch of two separate watchdogs, each in its own settings file: the expected-state watchdog and the reaper.",
+      "cleanup": "Two unrelated clean-ups, each in its own settings file: the expected-state server watch freeing disk or stopping the cause by itself, and the lander removing a landed build's branches and worktrees.",
+      "notify": "The phone FYI switch of two separate watchdogs, each in its own settings file: the expected-state watchdog and the reaper.",
       "user": "The host account a host service runs as (host-services@1 manifest default) and the terminal's SSH login name are separate things."
     }
   }

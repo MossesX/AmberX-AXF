@@ -12,6 +12,7 @@
   ],
   "provides": [
     "view:build-orchestrator",
+    "view:expected-state",
     "settings-tab:build-orchestrator",
     "service:orchestrator@1",
     "service:axf.build-dispatch@1",
@@ -77,7 +78,13 @@
       "framework/cli/main-repull.mjs",
       "framework/spec/check-ci-skip-flow.mjs",
       "framework/spec/check-one-store.mjs",
-      "framework/spec/check-keep-landed-e2e.mjs"
+      "framework/spec/check-keep-landed-e2e.mjs",
+      "framework/spec/EXPECTED-STATE.md",
+      "apps/console-web/scripts/expected-state-shots.mjs",
+      "deploy/expected-state/cause.test.mjs",
+      "deploy/expected-state/guard.test.mjs",
+      "deploy/expected-state/watchdog.mjs",
+      "deploy/expected-state/watchdog.test.mjs"
     ]
   },
   "commands": {
@@ -1308,7 +1315,7 @@
         "route": "GET /watchdogs/settings",
         "title": "Build watchdog settings",
         "readOnly": true,
-        "description": "Every watchdog setting in one flat map with its type, range and title: enabled (the master switch), alerts (batch, each, off), and each watch's own under <watch>.<key>, e.g. sessions.maxRetries, stale.limit.fixing, stale.maxLaunchPerPass, rows.intervalMin.",
+        "description": "Every watchdog setting in one flat map with its type, range and title: enabled (the master switch), alerts (batch, each, off), and each watch's own under <watch>.<key>, e.g. sessions.maxRetries, sessions.staleMin, rows.intervalMin.",
         "input": {
           "type": "object",
           "properties": {}
@@ -1319,7 +1326,7 @@
         "id": "watchdogs-settings-set",
         "route": "PUT /watchdogs/settings",
         "title": "Change build watchdog settings",
-        "description": "Change any watchdog setting: switch the watchdog or one watch on or off (enabled, stale.enabled), thresholds (stale.limit.landing, stale.limit.fixing, sessions.staleMin), caps (stale.maxLaunchPerPass, sessions.maxRetries), intervals and alerts. Send {key: value}; each value is checked and unknown keys are refused.",
+        "description": "Change any watchdog setting: switch the watchdog or one watch on or off (enabled, sessions.enabled, rows.enabled), thresholds (sessions.staleMin), caps (sessions.maxRetries), intervals and alerts. Send {key: value}; each value is checked and unknown keys are refused.",
         "input": {
           "type": "object",
           "additionalProperties": true,
@@ -1570,6 +1577,524 @@
           ]
         },
         "output": "{ build, status, retries, recoveries: [watchdog-recovery@1] }"
+      },
+      {
+        "id": "expected-state",
+        "route": "GET /expected-state",
+        "title": "What may run on the VPS now",
+        "readOnly": true,
+        "description": "The expected state: the tmux sessions that may exist, the builds that may be active, the entries the watchdog never touches (the Pipeline Autofixer) and the one active builds store with its expected build count. Claude and every session keep it up to date by themselves; Brett only reads it. Say 'what is allowed to run' or 'show the expected state'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ state: expected-state@1, summary: expected-state-summary@1, seeded, path }"
+      },
+      {
+        "id": "expected-state-history",
+        "route": "GET /expected-state/history",
+        "title": "Every change to the expected state",
+        "readOnly": true,
+        "description": "Everything Claude, sessions and launchers told the expected state, newest first: who, when, why, the request word for word, what it allowed and what it took off.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "description": "how many (default 100)"
+            },
+            "since": {
+              "type": "string",
+              "description": "only changes at or after this ISO time"
+            }
+          }
+        },
+        "output": "{ history: [expected-state-change@1], path }"
+      },
+      {
+        "id": "expected-state-check",
+        "route": "GET /expected-state/check",
+        "title": "May this session or build run now",
+        "readOnly": true,
+        "description": "Whether one tmux session or one build is on the expected-state list right now, with the entry that allows it or the reason it is not allowed.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "session (a tmux session) or build"
+            },
+            "name": {
+              "type": "string",
+              "description": "the session name or build id"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
+        },
+        "output": "{ allowed, kind, name, entry, reason, rev }"
+      },
+      {
+        "id": "expected-state-allow",
+        "route": "POST /expected-state/allow",
+        "title": "Allow a session or build to run",
+        "description": "Put a tmux session or a build on the expected-state list before it starts, with the reason. An entry with the same name is replaced. Protected entries cannot be changed.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "session (a tmux session) or build"
+            },
+            "match": {
+              "type": "string",
+              "description": "the exact name, or a pattern with * (axf-my-build--*)"
+            },
+            "items": {
+              "type": "array",
+              "description": "several in one change: [{kind, match, label?, until?}]",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "match": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "label": {
+              "type": "string",
+              "description": "a short name for the entry"
+            },
+            "until": {
+              "type": "string",
+              "description": "allowed until then: 30m, 2h, 7d or an ISO time; empty = until taken off"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the history word for word"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
+            },
+            "source": {
+              "type": "string",
+              "description": "api (default), mcp or voice"
+            }
+          },
+          "required": [
+            "why"
+          ]
+        },
+        "output": "{ state, summary, entry: expected-state-change@1, said }"
+      },
+      {
+        "id": "expected-state-disallow",
+        "route": "POST /expected-state/disallow",
+        "title": "Take a session or build off the allowed list",
+        "description": "Take a tmux session or a build off the expected-state list once it has finished or must not run any more. Protected entries (the Pipeline Autofixer) are refused.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "session (a tmux session) or build"
+            },
+            "match": {
+              "type": "string",
+              "description": "the exact name, or a pattern with * (axf-my-build--*)"
+            },
+            "items": {
+              "type": "array",
+              "description": "several in one change: [{kind, match, label?, until?}]",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "match": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the history word for word"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
+            },
+            "source": {
+              "type": "string",
+              "description": "api (default), mcp or voice"
+            }
+          },
+          "required": [
+            "why"
+          ]
+        },
+        "output": "{ state, summary, entry: expected-state-change@1, said }"
+      },
+      {
+        "id": "expected-state-launch",
+        "route": "POST /expected-state/launch",
+        "title": "Allow a build and its sessions",
+        "description": "One change that allows a build and its sessions (axf-<build>--*) before the build is queued or launched.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "the build id"
+            },
+            "label": {
+              "type": "string"
+            },
+            "until": {
+              "type": "string",
+              "description": "allowed until then: 30m, 2h, 7d or an ISO time; empty = until taken off"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the history word for word"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
+            },
+            "source": {
+              "type": "string",
+              "description": "api (default), mcp or voice"
+            }
+          },
+          "required": [
+            "build",
+            "why"
+          ]
+        },
+        "output": "{ state, summary, entry: expected-state-change@1, said }"
+      },
+      {
+        "id": "expected-state-finish",
+        "route": "POST /expected-state/finish",
+        "title": "Take a build and its sessions off the allowed list",
+        "description": "One change that takes a build and its sessions (axf-<build>--*) off the expected-state list once the build has landed or been stopped.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "the build id"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the history word for word"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
+            },
+            "source": {
+              "type": "string",
+              "description": "api (default), mcp or voice"
+            }
+          },
+          "required": [
+            "build",
+            "why"
+          ]
+        },
+        "output": "{ state, summary, entry: expected-state-change@1, said }"
+      },
+      {
+        "id": "expected-state-store",
+        "route": "PUT /expected-state/store",
+        "title": "Set the active builds store and its expected build count",
+        "description": "Which builds store is the active one and how many builds it should hold, with the allowed drift. sync: true counts the live store. The watchdog flags a store whose count jumps past the tolerance (old builds re-imported).",
+        "input": {
+          "type": "object",
+          "properties": {
+            "expectedBuilds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sync": {
+              "type": "boolean",
+              "description": "count the live store instead of giving a number"
+            },
+            "tolerance": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "key": {
+              "type": "string"
+            },
+            "where": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the history word for word"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
+            },
+            "source": {
+              "type": "string",
+              "description": "api (default), mcp or voice"
+            }
+          },
+          "required": [
+            "why"
+          ]
+        },
+        "output": "{ state, summary, entry: expected-state-change@1, said }"
+      },
+      {
+        "id": "expected-state-reset",
+        "route": "POST /expected-state/reset",
+        "title": "Reset the expected state to the Pipeline Autofixer only",
+        "destructive": true,
+        "description": "Back to the seed: only the Pipeline Autofixer may run; every other entry is dropped (the history keeps them). Needs confirm: true.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the history word for word"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true"
+            }
+          },
+          "required": [
+            "why",
+            "confirm"
+          ]
+        },
+        "output": "{ state, summary, entry: expected-state-change@1, said }"
+      },
+      {
+        "id": "expected-state-watchdog",
+        "route": "GET /expected-state/watchdog",
+        "title": "Show the expected-state watchdog",
+        "description": "The VPS watchdog that holds everything to the expected-state file: on/off, dry run, interval (5-20 min), grace, FYI, the last pass (what it stopped, parked or flagged) and the builds it parked.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings, last, parked, blocks, files }"
+      },
+      {
+        "id": "expected-state-watchdog-log",
+        "route": "GET /expected-state/watchdog/log",
+        "title": "Show what the expected-state watchdog did",
+        "description": "Every pass that found something, newest first: each session or claude -p process stopped, each build parked (archived), each store jump flagged, with why; settings changes and restores too.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "description": "how many (default 20)"
+            }
+          }
+        },
+        "output": "{ log: [expected-state-watchdog-run@1] }"
+      },
+      {
+        "id": "expected-state-watchdog-settings",
+        "route": "PUT /expected-state/watchdog/settings",
+        "title": "Change the expected-state watchdog settings",
+        "description": "Switch the watchdog on or off, dry run on or off (dry run decides and reports, stops nothing), the interval (5-20 minutes), the grace for a new session (seconds) and the AmberX FYI.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "dryRun": {
+              "type": "boolean"
+            },
+            "intervalMin": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 20
+            },
+            "graceSec": {
+              "type": "integer"
+            },
+            "notify": {
+              "type": "boolean"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the watchdog log"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking; Brett's own click is recorded as console:<name>"
+            },
+            "serverWatch": {
+              "type": "boolean",
+              "description": "watch disk, load and the console"
+            },
+            "cleanup": {
+              "type": "boolean",
+              "description": "free disk and stop the cause by itself (else only tell)"
+            },
+            "diskPct": {
+              "type": "integer",
+              "minimum": 50,
+              "maximum": 99,
+              "description": "disk use (%) that starts a cleanup"
+            },
+            "loadFactor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "load above cores x this is high"
+            }
+          },
+          "required": [
+            "why"
+          ]
+        },
+        "output": "{ settings }"
+      },
+      {
+        "id": "expected-state-watchdog-restore",
+        "route": "POST /expected-state/watchdog/restore",
+        "title": "Undo a park by the expected-state watchdog",
+        "description": "Puts a build the watchdog parked back: on the expected-state list (with its sessions) and back to the status it was parked from.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "the build id"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the watchdog log"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking; Brett's own click is recorded as console:<name>"
+            }
+          },
+          "required": [
+            "build",
+            "why"
+          ]
+        },
+        "output": "{ build, status }"
+      },
+      {
+        "id": "expected-state-watchdog-blocks",
+        "route": "GET /expected-state/watchdog/blocks",
+        "title": "Show the launchers the expected-state watchdog blocked",
+        "description": "Root cause of every stop: what launched it (cron, the lander, a dispatcher tick, a session, a systemd unit), the block that keeps that launcher from starting the same thing again, how often it tried, launches the gate refused, and the Fable fix build that has it.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "integer",
+              "description": "1 = cleared blocks too"
+            }
+          }
+        },
+        "output": "{ blocks: [block of expected-state-blocks@1] }"
+      },
+      {
+        "id": "expected-state-watchdog-clear",
+        "route": "POST /expected-state/watchdog/clear",
+        "title": "Clear a block the expected-state watchdog put on a launcher",
+        "description": "Lets a blocked launcher start that thing again, once its fix build has landed. Takes a block id, a launcher key (every open block of it) or a thing (build:<id>).",
+        "input": {
+          "type": "object",
+          "properties": {
+            "what": {
+              "type": "string",
+              "description": "a block id, a launcher key or a thing"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words (the fix PR); kept in the watchdog log"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking; Brett's own click is recorded as console:<name>"
+            }
+          },
+          "required": [
+            "what",
+            "why"
+          ]
+        },
+        "output": "{ cleared: [block id], blocks }"
+      },
+      {
+        "id": "expected-state-guard",
+        "route": "GET /expected-state/guard",
+        "title": "Is the VPS watchdog up, and the server healthy",
+        "readOnly": true,
+        "description": "The guard (every 2 minutes): whether the expected-state watchdog is down and since when, whether the disk is high, the load is high or the console is down, and how many phone alerts wait for the console. Say 'is the watchdog up' or 'how is the server'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ state: expected-state-guard@1 | null, outbox }"
+      },
+      {
+        "id": "expected-state-guard-log",
+        "route": "GET /expected-state/guard/log",
+        "title": "What the guard did on the server",
+        "readOnly": true,
+        "description": "Every guard run that found or did something, newest first: the watchdog restarted, disk cleaned (Docker cache, old build folders, backups), leftovers stopped for load, the console restarted, and each back to normal.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "how many (default 20)"
+            }
+          }
+        },
+        "output": "{ log: [expected-state-guard-run@1] }"
       }
     ]
   },

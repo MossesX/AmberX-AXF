@@ -1,0 +1,17 @@
+# axf-expected-state-guard.service: one guard run (deploy/expected-state/guard.mjs, expected-state-guard@1): keeps the
+# expected-state watchdog running (re-enables its units, starts a pass when one is late, tells the phone when it is
+# down and when it is back) and watches the server (disk, load, the console), cleaning up or stopping the cause and
+# telling Brett. Alerts the console cannot take wait in the outbox and go out when it is back.
+# Installed by deploy/expected-state/install.sh; @DIR@ is the checkout (/opt/axf).
+# Log: journalctl -u axf-expected-state-guard, and guard.jsonl beside the expected-state file.
+[Unit]
+Description=AXF expected-state guard (keeps the watchdog up, watches the server)
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=@DIR@
+Environment=AXF_ROOT=@DIR@
+ExecStart=/bin/sh -c 'f=@DIR@/deploy/expected-state/guard.mjs; [ -f "$$f" ] || { echo "no $$f yet"; exit 0; }; exec /usr/bin/env node "$$f" run'
+TimeoutStartSec=10min
+Nice=5

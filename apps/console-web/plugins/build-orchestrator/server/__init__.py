@@ -550,6 +550,12 @@ from . import watchdogs as _watchdogs  # noqa: E402
 router.include_router(_watchdogs.router_for(FOLDER, brett_click))
 _watchdogs.ensure_health(FOLDER)
 
+# ---- expected state (expected-state@1): what may run on the VPS right now and every change to it, word for word
+# (server/expected_state.py; the file and its one command are deploy/expected-state/expected-state.mjs).
+from . import expected_state as _expected_state  # noqa: E402
+
+router.include_router(_expected_state.router_for(brett_click))
+
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402
 

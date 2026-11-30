@@ -1,0 +1,16 @@
+# axf-expected-state-watchdog.path: a watchdog pass on every change to /opt/axf's checkout (a pull, a merge, a
+# checkout or reset moves one of these refs). Passes closer than minGapSec to the last one are skipped by the pass.
+# Installed by deploy/expected-state/install.sh; @DIR@ is the checkout (/opt/axf).
+[Unit]
+Description=AXF expected-state watchdog on changes to @DIR@
+
+[Path]
+PathChanged=@DIR@/.git/HEAD
+PathChanged=@DIR@/.git/ORIG_HEAD
+PathChanged=@DIR@/.git/FETCH_HEAD
+PathChanged=@DIR@/.git/refs/heads/main
+PathChanged=@DIR@/.git/packed-refs
+Unit=axf-expected-state-watchdog@path.service
+
+[Install]
+WantedBy=paths.target
