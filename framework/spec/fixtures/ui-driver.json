@@ -1,5 +1,179 @@
 {
   "$doc": "ui-driver@1 match cases (spec/CONSOLE-CONTROL.md → The UI driver). `cases[].expect` is the contract, written by hand: `ref` is result.element.ref, `candidates` / `refs` are the refs of result.candidates / result.matches in order, `drivable` the matches' drivable flags, every other key equals the result's key (or failure extra) of the same name. `results` (same order as cases) is the reference engine's full answer; every port reproduces it.",
+  "registry": {
+    "frame": "ui-driver@1",
+    "elementsFrame": "ui-elements@1",
+    "verbs": {
+      "find": {
+        "effect": "read",
+        "requires": "control.console.read",
+        "needsQuery": false,
+        "takes": [
+          "query",
+          "options"
+        ]
+      },
+      "click": {
+        "effect": "write",
+        "requires": "control.console.write",
+        "needsQuery": true,
+        "takes": [
+          "query",
+          "confirm"
+        ]
+      },
+      "type": {
+        "effect": "write",
+        "requires": "control.console.write",
+        "needsQuery": true,
+        "takes": [
+          "query",
+          "value",
+          "options"
+        ]
+      },
+      "toggle": {
+        "effect": "write",
+        "requires": "control.console.write",
+        "needsQuery": true,
+        "takes": [
+          "query",
+          "value"
+        ]
+      },
+      "pick": {
+        "effect": "write",
+        "requires": "control.console.write",
+        "needsQuery": true,
+        "takes": [
+          "query",
+          "value",
+          "confirm"
+        ]
+      },
+      "scroll": {
+        "effect": "navigate",
+        "requires": "control.console.navigate",
+        "needsQuery": false,
+        "takes": [
+          "query",
+          "scroll"
+        ]
+      },
+      "open-menu": {
+        "effect": "navigate",
+        "requires": "control.console.navigate",
+        "needsQuery": true,
+        "takes": [
+          "query",
+          "options"
+        ]
+      }
+    },
+    "tiers": {
+      "ref": 110,
+      "target": 100,
+      "text": 90,
+      "label": 80,
+      "ariaLabel": 70,
+      "title": 60,
+      "placeholder": 60,
+      "prefix": 40,
+      "words": 30,
+      "all": 0
+    },
+    "scopes": [
+      "page",
+      "banner",
+      "toolbar",
+      "nav",
+      "dialog",
+      "menu",
+      "popover",
+      "toast",
+      "drawer"
+    ],
+    "menus": [
+      "popup",
+      "context"
+    ],
+    "roleAliases": {
+      "field": "textbox",
+      "box": "textbox",
+      "input": "textbox",
+      "text field": "textbox",
+      "text box": "textbox",
+      "text input": "textbox",
+      "edit": "textbox",
+      "search": "searchbox",
+      "search box": "searchbox",
+      "search field": "searchbox",
+      "search bar": "searchbox",
+      "dropdown": "combobox",
+      "drop down": "combobox",
+      "select": "combobox",
+      "picker": "combobox",
+      "tick box": "checkbox",
+      "tickbox": "checkbox",
+      "check box": "checkbox",
+      "toggle": "switch",
+      "radio button": "radio",
+      "menu item": "menuitem",
+      "hyperlink": "link",
+      "btn": "button",
+      "line": "row"
+    },
+    "typeRoles": [
+      "textbox",
+      "searchbox",
+      "combobox",
+      "spinbutton"
+    ],
+    "toggleRoles": [
+      "checkbox",
+      "switch",
+      "radio",
+      "menuitemcheckbox",
+      "menuitemradio"
+    ],
+    "pickRoles": [
+      "combobox",
+      "listbox",
+      "radiogroup",
+      "tablist",
+      "menu"
+    ],
+    "guardScopes": [
+      "approval",
+      "approvals"
+    ],
+    "guardButtons": [
+      "approve",
+      "deny",
+      "veto",
+      "reject"
+    ],
+    "destructiveWords": [
+      "delete",
+      "remove",
+      "discard",
+      "reset",
+      "restore",
+      "uninstall",
+      "wipe",
+      "clear",
+      "erase",
+      "revoke",
+      "kill",
+      "force",
+      "drop",
+      "purge"
+    ],
+    "findLimit": 12,
+    "findMax": 50,
+    "nearestMax": 5,
+    "nearestMin": 0.45
+  },
   "folds": [
     {
       "text": "Settings…",
@@ -1590,6 +1764,1278 @@
           "m6"
         ]
       }
+    }
+  ],
+  "results": [
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e1",
+        "name": "Save",
+        "role": "button",
+        "scope": "page",
+        "target": "view:builds/button:save"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e1"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e2",
+        "name": "Save as…",
+        "role": "button",
+        "scope": "page"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e2"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e30",
+        "name": "Save & close",
+        "role": "button",
+        "scope": "page"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e30"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e29",
+        "name": "Café menu",
+        "role": "link",
+        "scope": "page"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e29"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "toggle",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "e6",
+        "name": "Dark mode",
+        "role": "switch",
+        "scope": "page",
+        "target": "view:builds/setting:axf.display.dark"
+      },
+      "action": {
+        "do": "toggle",
+        "ref": "e6",
+        "to": true
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e5",
+        "name": "Search",
+        "role": "button",
+        "scope": "banner",
+        "scopeLabel": "Activity"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e5"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "type",
+      "matchedBy": "ariaLabel",
+      "score": 70,
+      "element": {
+        "ref": "e4",
+        "name": "Search",
+        "role": "searchbox",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar"
+      },
+      "action": {
+        "do": "type",
+        "ref": "e4",
+        "value": "voice",
+        "clear": true,
+        "submit": false
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "title",
+      "score": 60,
+      "element": {
+        "ref": "e3",
+        "name": "Refresh",
+        "role": "button",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar",
+        "target": "view:builds/button:refresh"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e3"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "type",
+      "matchedBy": "placeholder",
+      "score": 60,
+      "element": {
+        "ref": "e4",
+        "name": "Search",
+        "role": "searchbox",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar"
+      },
+      "action": {
+        "do": "type",
+        "ref": "e4",
+        "value": "x",
+        "clear": false,
+        "submit": true
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "prefix",
+      "score": 40,
+      "element": {
+        "ref": "e3",
+        "name": "Refresh",
+        "role": "button",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar",
+        "target": "view:builds/button:refresh"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e3"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_found",
+      "message": "nothing on screen is \"sav\"",
+      "nearest": [
+        {
+          "name": "Save",
+          "role": "button",
+          "scope": "page",
+          "target": "view:builds/button:save"
+        },
+        {
+          "name": "Save as…",
+          "role": "button",
+          "scope": "page"
+        }
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "type",
+      "matchedBy": "words",
+      "score": 30,
+      "element": {
+        "ref": "e28",
+        "name": "Scale of the font",
+        "role": "textbox",
+        "scope": "page"
+      },
+      "action": {
+        "do": "type",
+        "ref": "e28",
+        "value": "1.2",
+        "clear": true,
+        "submit": false
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "target",
+      "score": 100,
+      "element": {
+        "ref": "e1",
+        "name": "Save",
+        "role": "button",
+        "scope": "page",
+        "target": "view:builds/button:save"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e1"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "target",
+      "score": 100,
+      "element": {
+        "ref": "e3",
+        "name": "Refresh",
+        "role": "button",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar",
+        "target": "view:builds/button:refresh"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e3"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_found",
+      "message": "nothing on screen is \"refresh\"",
+      "nearest": [
+        {
+          "name": "Refresh",
+          "role": "button",
+          "scope": "toolbar",
+          "scopeLabel": "Builds toolbar",
+          "target": "view:builds/button:refresh"
+        },
+        {
+          "name": "Refresh",
+          "role": "menuitem",
+          "scope": "menu",
+          "scopeLabel": "Builds"
+        }
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "ref",
+      "score": 110,
+      "element": {
+        "ref": "e2",
+        "name": "Save as…",
+        "role": "button",
+        "scope": "page"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e2"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_found",
+      "message": "nothing on screen is \"e99\"",
+      "nearest": []
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "ariaLabel",
+      "score": 70,
+      "element": {
+        "ref": "e22",
+        "name": "Settings",
+        "role": "button",
+        "scope": "nav",
+        "scopeLabel": "Main navigation"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e22"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e21",
+        "name": "Settings…",
+        "role": "menuitem",
+        "scope": "menu",
+        "scopeLabel": "Builds"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e21"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "ariaLabel",
+      "score": 70,
+      "element": {
+        "ref": "e22",
+        "name": "Settings",
+        "role": "button",
+        "scope": "nav",
+        "scopeLabel": "Main navigation"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e22"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e31",
+        "name": "Refresh",
+        "role": "menuitem",
+        "scope": "menu",
+        "scopeLabel": "Builds"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e31"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e3",
+        "name": "Refresh",
+        "role": "button",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar",
+        "target": "view:builds/button:refresh"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e3"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e20",
+        "name": "Details",
+        "role": "button",
+        "scope": "banner",
+        "scopeLabel": "Systems check"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e20"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e19",
+        "name": "Details",
+        "role": "button",
+        "scope": "page"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e19"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "ambiguous",
+      "message": "\"run now\" names 2 things on screen; say which (in, role or nth)",
+      "candidates": [
+        {
+          "ref": "e16",
+          "name": "Run now",
+          "role": "button",
+          "scope": "toolbar",
+          "scopeLabel": "Gate rules",
+          "nth": 1
+        },
+        {
+          "ref": "e17",
+          "name": "Run now",
+          "role": "button",
+          "scope": "banner",
+          "scopeLabel": "Systems check",
+          "nth": 2
+        }
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e16",
+        "name": "Run now",
+        "role": "button",
+        "scope": "toolbar",
+        "scopeLabel": "Gate rules"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e16"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e17",
+        "name": "Run now",
+        "role": "button",
+        "scope": "banner",
+        "scopeLabel": "Systems check"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e17"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "ambiguous",
+      "message": "\"run now\" names 2 things on screen; say which (in, role or nth)",
+      "candidates": [
+        {
+          "ref": "e16",
+          "name": "Run now",
+          "role": "button",
+          "scope": "toolbar",
+          "scopeLabel": "Gate rules",
+          "nth": 1
+        },
+        {
+          "ref": "e17",
+          "name": "Run now",
+          "role": "button",
+          "scope": "banner",
+          "scopeLabel": "Systems check",
+          "nth": 2
+        }
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "unavailable",
+      "message": "Run now is disabled right now",
+      "because": "disabled"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "type",
+      "matchedBy": "ariaLabel",
+      "score": 70,
+      "element": {
+        "ref": "e4",
+        "name": "Search",
+        "role": "searchbox",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar"
+      },
+      "action": {
+        "do": "type",
+        "ref": "e4",
+        "value": "a",
+        "clear": true,
+        "submit": false
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "type",
+      "matchedBy": "ariaLabel",
+      "score": 70,
+      "element": {
+        "ref": "e4",
+        "name": "Search",
+        "role": "searchbox",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar"
+      },
+      "action": {
+        "do": "type",
+        "ref": "e4",
+        "value": "a",
+        "clear": true,
+        "submit": false
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "toggle",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "e6",
+        "name": "Dark mode",
+        "role": "switch",
+        "scope": "page",
+        "target": "view:builds/setting:axf.display.dark"
+      },
+      "action": {
+        "do": "none",
+        "ref": "e6"
+      },
+      "changed": false
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "toggle",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "e7",
+        "name": "Auto-queue pending",
+        "role": "checkbox",
+        "scope": "page"
+      },
+      "action": {
+        "do": "toggle",
+        "ref": "e7",
+        "to": false
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "toggle",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e27",
+        "name": "Bold",
+        "role": "button",
+        "scope": "page"
+      },
+      "action": {
+        "do": "toggle",
+        "ref": "e27",
+        "to": true
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_implemented",
+      "message": "Save (button) does not answer toggle",
+      "can": [
+        "find",
+        "click",
+        "scroll"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_implemented",
+      "message": "Refresh (button) does not answer type",
+      "can": [
+        "find",
+        "click",
+        "scroll",
+        "open-menu"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "pick",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "e8",
+        "name": "Model",
+        "role": "combobox",
+        "scope": "page"
+      },
+      "action": {
+        "do": "pick",
+        "ref": "e8",
+        "option": "sonnet"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "pick",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "e8",
+        "name": "Model",
+        "role": "combobox",
+        "scope": "page"
+      },
+      "action": {
+        "do": "pick",
+        "ref": "e8",
+        "option": "fable"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "pick",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "e8",
+        "name": "Model",
+        "role": "combobox",
+        "scope": "page"
+      },
+      "action": {
+        "do": "none",
+        "ref": "e8"
+      },
+      "changed": false
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "validation",
+      "message": "Model has no option \"gpt\"",
+      "options": [
+        "Fable",
+        "Opus",
+        "Sonnet",
+        "Haiku"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "unavailable",
+      "message": "Haiku cannot be picked right now",
+      "because": "disabled",
+      "option": "haiku"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "pick",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "e26",
+        "name": "Density",
+        "role": "radiogroup",
+        "scope": "page"
+      },
+      "action": {
+        "do": "pick",
+        "ref": "e26",
+        "option": "roomy"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "confirmation_required",
+      "message": "Delete all builds is destructive: send the command again with confirm",
+      "confirm": "ui-driver:menu:builds menu=delete-all"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "open-menu",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e23",
+        "name": "More",
+        "role": "button",
+        "scope": "toolbar",
+        "scopeLabel": "Builds toolbar"
+      },
+      "action": {
+        "do": "open-menu",
+        "ref": "e23",
+        "menu": "popup"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "open-menu",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e9",
+        "name": "Pipeline",
+        "role": "tab",
+        "scope": "page",
+        "target": "view:builds/tab:orchestrator.sections=pipeline"
+      },
+      "action": {
+        "do": "open-menu",
+        "ref": "e9",
+        "menu": "context"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_implemented",
+      "message": "Save (button) does not answer open-menu",
+      "can": [
+        "find",
+        "click",
+        "scroll"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_implemented",
+      "message": "Pipeline has no popup menu",
+      "menus": [
+        "context"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "scroll",
+      "action": {
+        "do": "scroll",
+        "scroll": {
+          "dir": "down",
+          "amount": 0.5
+        }
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "scroll",
+      "matchedBy": "prefix",
+      "score": 40,
+      "element": {
+        "ref": "e24",
+        "name": "Full API and voice control Fable running",
+        "role": "row",
+        "scope": "page",
+        "target": "view:builds/tab:orchestrator.sections=pipeline/grid:queue/row:abc"
+      },
+      "action": {
+        "do": "scroll",
+        "ref": "e24",
+        "scroll": {
+          "dir": "to"
+        }
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "find",
+      "count": 3,
+      "matches": [
+        {
+          "ref": "e16",
+          "name": "Run now",
+          "role": "button",
+          "scope": "toolbar",
+          "scopeLabel": "Gate rules",
+          "matchedBy": "text",
+          "score": 90,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true
+        },
+        {
+          "ref": "e17",
+          "name": "Run now",
+          "role": "button",
+          "scope": "banner",
+          "scopeLabel": "Systems check",
+          "matchedBy": "text",
+          "score": 90,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true
+        },
+        {
+          "ref": "e15",
+          "name": "Run now",
+          "role": "button",
+          "scope": "toolbar",
+          "scopeLabel": "Auto-lander",
+          "matchedBy": "text",
+          "score": 90,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true,
+          "disabled": true
+        }
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "find",
+      "count": 1,
+      "matches": [
+        {
+          "ref": "e11",
+          "name": "Approve",
+          "role": "button",
+          "scope": "banner",
+          "scopeLabel": "Pending approval",
+          "matchedBy": "text",
+          "score": 90,
+          "can": [
+            "find"
+          ],
+          "drivable": false,
+          "guard": "person"
+        }
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "find",
+      "count": 32,
+      "matches": [
+        {
+          "ref": "e21",
+          "name": "Settings…",
+          "role": "menuitem",
+          "scope": "menu",
+          "scopeLabel": "Builds",
+          "matchedBy": "all",
+          "score": 0,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true
+        },
+        {
+          "ref": "e31",
+          "name": "Refresh",
+          "role": "menuitem",
+          "scope": "menu",
+          "scopeLabel": "Builds",
+          "matchedBy": "all",
+          "score": 0,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true
+        },
+        {
+          "ref": "e32",
+          "name": "Builds menu",
+          "role": "menu",
+          "scope": "menu",
+          "scopeLabel": "Builds",
+          "matchedBy": "all",
+          "score": 0,
+          "can": [
+            "find",
+            "click",
+            "pick",
+            "scroll"
+          ],
+          "drivable": true
+        }
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "find",
+      "count": 0,
+      "matches": [],
+      "nearest": []
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "denied",
+      "message": "Approve is for a person to press: only Brett's own hand in the console does it",
+      "requires": "person",
+      "personOnly": true,
+      "guard": "person"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "denied",
+      "message": "Deny is for a person to press: only Brett's own hand in the console does it",
+      "requires": "person",
+      "personOnly": true,
+      "guard": "person"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "denied",
+      "message": "Okay is for a person to press: only Brett's own hand in the console does it",
+      "requires": "person",
+      "personOnly": true,
+      "guard": "person"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "denied",
+      "message": "Approve is for a person to press: only Brett's own hand in the console does it",
+      "requires": "person",
+      "personOnly": true,
+      "guard": "person"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "denied",
+      "message": "Approve is for a person to press: only Brett's own hand in the console does it",
+      "requires": "person",
+      "personOnly": true,
+      "guard": "person"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "denied",
+      "message": "API key is owner-only: only Brett's own hand in the console does it",
+      "requires": "person",
+      "personOnly": true,
+      "guard": "owner"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "not_implemented",
+      "message": "Approve (button) does not answer toggle",
+      "can": [
+        "find"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "confirmation_required",
+      "message": "Delete build is destructive: send the command again with confirm",
+      "confirm": "ui-driver:view:builds/button:delete-build"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "e13",
+        "name": "Delete build",
+        "role": "button",
+        "scope": "page",
+        "target": "view:builds/button:delete-build"
+      },
+      "action": {
+        "do": "click",
+        "ref": "e13"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "confirmation_required",
+      "message": "Delete build is destructive: send the command again with confirm",
+      "confirm": "ui-driver:view:builds/button:delete-build"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "confirmation_required",
+      "message": "Reset layout is destructive: send the command again with confirm",
+      "confirm": "ui-driver:button:reset layout"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "invalid",
+      "message": "click needs a query",
+      "problems": [
+        "click needs a query"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "invalid",
+      "message": "type needs a value (text)",
+      "problems": [
+        "type needs a value (text)"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "invalid",
+      "message": "toggle value must be true, false or \"toggle\"",
+      "problems": [
+        "toggle value must be true, false or \"toggle\""
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "invalid",
+      "message": "scroll to needs a query (the element to bring into view)",
+      "problems": [
+        "scroll to needs a query (the element to bring into view)"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "invalid",
+      "message": "verb must be one of find, click, type, toggle, pick, scroll, open-menu",
+      "problems": [
+        "verb must be one of find, click, type, toggle, pick, scroll, open-menu"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "invalid",
+      "message": "no field address",
+      "problems": [
+        "no field address"
+      ]
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "m3",
+        "name": "Save",
+        "role": "button",
+        "scope": "dialog",
+        "scopeLabel": "Edit build"
+      },
+      "action": {
+        "do": "click",
+        "ref": "m3"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "unavailable",
+      "message": "\"refresh\" is behind the Edit build dialog",
+      "because": "behind-dialog",
+      "dialog": "Edit build"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": false,
+      "code": "unavailable",
+      "message": "\"view:builds/button:save\" is behind the Edit build dialog",
+      "because": "behind-dialog",
+      "dialog": "Edit build"
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "click",
+      "matchedBy": "text",
+      "score": 90,
+      "element": {
+        "ref": "m5",
+        "name": "Undo",
+        "role": "button",
+        "scope": "toast",
+        "scopeLabel": "Saved"
+      },
+      "action": {
+        "do": "click",
+        "ref": "m5"
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "type",
+      "matchedBy": "label",
+      "score": 80,
+      "element": {
+        "ref": "m6",
+        "name": "Name",
+        "role": "textbox",
+        "scope": "dialog",
+        "scopeLabel": "Edit build"
+      },
+      "action": {
+        "do": "type",
+        "ref": "m6",
+        "value": "New name",
+        "clear": true,
+        "submit": false
+      }
+    },
+    {
+      "$axf": "ui-driver@1",
+      "ok": true,
+      "verb": "find",
+      "count": 4,
+      "matches": [
+        {
+          "ref": "m5",
+          "name": "Undo",
+          "role": "button",
+          "scope": "toast",
+          "scopeLabel": "Saved",
+          "matchedBy": "all",
+          "score": 0,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true
+        },
+        {
+          "ref": "m2",
+          "name": "Cancel",
+          "role": "button",
+          "scope": "dialog",
+          "scopeLabel": "Edit build",
+          "matchedBy": "all",
+          "score": 0,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true
+        },
+        {
+          "ref": "m3",
+          "name": "Save",
+          "role": "button",
+          "scope": "dialog",
+          "scopeLabel": "Edit build",
+          "matchedBy": "all",
+          "score": 0,
+          "can": [
+            "find",
+            "click",
+            "scroll"
+          ],
+          "drivable": true
+        },
+        {
+          "ref": "m6",
+          "name": "Name",
+          "role": "textbox",
+          "scope": "dialog",
+          "scopeLabel": "Edit build",
+          "matchedBy": "all",
+          "score": 0,
+          "can": [
+            "find",
+            "click",
+            "type",
+            "scroll"
+          ],
+          "drivable": true
+        }
+      ]
     }
   ]
 }
