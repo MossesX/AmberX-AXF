@@ -874,14 +874,24 @@ MAIN_HOLD = DocTable('main_hold', 'ci-skip', 'main-hold.json', {'history': ListS
                      'the hold on main after a CI skip (main-hold@1, ci-skip/main-hold.json): the one state document (state, since, skip, fix, patchedSha, repull) '
                      'in store_heads; one row per entry of its history list')
 
+# account-switch@1 (namespace `accounts`): every time a job moved to another Claude account on a limit, or had to wait
+# for one (framework/spec/ACCOUNT-SWITCH.md). The waiting list is the rows whose outcome is `waiting`.
+ACCOUNT_SWITCH_COLS = [Col('schema', '$axf'), Col('id'), Col('job_kind', 'jobKind'), Col('job'), Col('build'), Col('step'), Col('from_account', 'from'), Col('to_account', 'to'),
+                       Col('to_kind', 'toKind'), Col('model'), Col('why'), Col('at'), Col('reset_at', 'resetAt'), Col('outcome'), Col('wait_reason', 'waitReason'),
+                       Col('retry_at', 'retryAt'), Col('resumed_at', 'resumedAt'), Col('resumed_on', 'resumedOn'), Col('decided_by', 'by')]
+ACCOUNT_SWITCHES = RecordTable('account_switches', 'accounts', ACCOUNT_SWITCH_COLS,
+                               'Claude account switches (account-switch@1, accounts/switches/<id>.json): one row per job that moved to another account on a credit or usage '
+                               'limit, or that waits for one; the matched message and the overflow flag in extra',
+                               r'^switches/[^/]+\.json$')
+
 TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
-                 CI_SKIPS, MAIN_HOLD,
+                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
                  *AUTOFIX_TABLES, FIXER_RUN_EVENTS]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
+BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
             *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events'}
 
 HOLDS = {

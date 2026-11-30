@@ -596,6 +596,29 @@ def test_ci_skip_tables():
         assert 'ci-skip@1' in names['ci_skips']['holds'] and 'main-hold@1' in names['main_hold']['holds']
 
 
+def test_account_switches_table():
+    """accounts: a switch (or a wait) is an account_switches row keyed by its id; the waiting list is a query on outcome."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        sw = {'$axf': 'account-switch@1', 'id': 'sw-20261130T101500-axf-demo-1a2b', 'jobKind': 'build-step', 'job': 'axf-demo', 'build': 'demo', 'step': 's3', 'from': 'hulu', 'to': 'moses',
+              'toKind': 'subscription', 'model': 'fable', 'why': 'usage-limit', 'detail': "You've hit your weekly limit", 'at': '2026-11-30T10:15:00.000Z', 'resetAt': '2026-12-01T03:00:00.000Z',
+              'outcome': 'switched', 'waitReason': '', 'retryAt': '', 'resumedAt': '', 'resumedOn': '', 'overflow': False, 'by': 'launcher'}
+        url = f"/v1/accounts/switches/{sw['id']}.json"
+        assert c.put(url, content=json.dumps(sw), headers=J(**{'if-none-match': '*'})).status_code == 200
+        wait = {**sw, 'id': 'sw-20261130T101600-axf-demo-3c4d', 'to': '', 'toKind': '', 'outcome': 'waiting', 'waitReason': 'all-limited', 'retryAt': '2026-12-01T03:00:00.000Z'}
+        assert c.put(f"/v1/accounts/switches/{wait['id']}.json", content=json.dumps(wait), headers=J(**{'if-none-match': '*'})).status_code == 200
+        assert c.get(url, headers=H()).json() == sw
+        assert st.fetchall('SELECT id, job_kind, build, from_account, to_account, model, why, outcome, wait_reason, decided_by FROM account_switches ORDER BY id') == [
+            {'id': sw['id'], 'job_kind': 'build-step', 'build': 'demo', 'from_account': 'hulu', 'to_account': 'moses', 'model': 'fable', 'why': 'usage-limit', 'outcome': 'switched', 'wait_reason': '', 'decided_by': 'launcher'},
+            {'id': wait['id'], 'job_kind': 'build-step', 'build': 'demo', 'from_account': 'hulu', 'to_account': '', 'model': 'fable', 'why': 'usage-limit', 'outcome': 'waiting', 'wait_reason': 'all-limited', 'decided_by': 'launcher'}]
+        assert st.fetchone("SELECT extra FROM account_switches WHERE id=%s", (sw['id'],))['extra'] == {'detail': "You've hit your weekly limit", 'overflow': False}
+        assert st.fetchone("SELECT COUNT(*) AS n FROM account_switches WHERE outcome='waiting'")['n'] == 1
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='accounts' AND path=%s", (f"switches/{sw['id']}.json",))['table_name'] == 'account_switches'
+        # a key outside switches/ stays a plain record
+        assert c.put('/v1/accounts/other.json', content='{"a":1}', headers=J(**{'if-none-match': '*'})).status_code == 200
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='accounts' AND path='other.json'")['table_name'] == ''
+
+
 def test_autofix_tables():
     """The pipeline autofixer's data (plugins/pipeline-autofixer) is rows from its first write: runs, task memory, activities, terminal, missing."""
     with PgEnv() as c:
