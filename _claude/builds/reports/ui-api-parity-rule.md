@@ -44,26 +44,25 @@ because sessions on other branches would be told to run a check they don't have 
   and new `control:<address>` (a console-control target with a `state` read, verified in the plugin's sources).
 - A ref that names nothing is an error.
 - The console's own screens and the framework React layer and libs are areas too (map file `framework/spec/ui-api-map.json`,
-  none yet).
+  empty so far).
 - `check` fails on errors, on a new UI with any gap, on an area whose gaps rise past `framework/spec/ui-parity-baseline.json`
   (it only comes down), and on a mapped view that isn't full.
 - Also `gaps [area]`, `show <area>`, `audit`, `links`, `write-baseline`.
 - Schema: `plugin.schema.json` → `ui` (copied into the four app bakes that matched main's framework copy, lock hashes updated).
 - CI: `android.yml`, next to the console-control check.
 
-**3. Audit + the two fixes.** `_claude/builds/reports/ui-api-parity-rule/audit.md`: 72 of 74 UI areas lack full parity,
-2,797 gaps. At full parity now:
+**3. Audit + the two fixes.** `_claude/builds/reports/ui-api-parity-rule/audit.md`: 64 of 65 UI areas lack full parity,
+2,629 gaps. At full parity now:
 - `glossary-index`: the Demonstration Designer view and the Book Builder, plus the glossary page, both dialogs and the
   settings tab. #393's work applied cleanly: `demo-new` / `demo-change` ops, on-screen state as setting keys,
   `demo.*` / `book.*` voice actions, every control mapped. Re-fitted to main: a renamed button, three tab rows the
   new scanner sees, the settings tab.
-- `demonstration-designer`: the newer standalone Designer that replaced the glossary's view on main. Its commands
-  already covered every action. Added: a console-control state target `view:demonstration-designer/panel:pitch`
-  (topic, length, voice, pace, open pitch, stage), aria-labels on two row buttons, and the full map.
+- The standalone `demonstration-designer` plugin was also brought to full parity here, then main removed it
+  (`plugin-removal-part-1-safe-plugins-no`, Nov 29; on the do-not-build list). The merge takes main's deletion.
 
 The rest: the six Nov 8 pending builds (`ui-api-parity-builds` / `-agents` / `-console` / `-look` / `-media` /
-`-framework`) still cover their areas. The 19 areas none of them names (plugins added since) went into a new pending
-build, `ui-api-parity-newer-plugins` (19 steps, Opus, ~6 h).
+`-framework`) still cover their areas. Their 16 steps for plugins removed on Nov 29 are now skipped. The 18 areas none
+of them names (plugins added since) went into a new pending build, `ui-api-parity-newer-plugins` (18 steps, Opus, ~5.5 h).
 
 **4. Deep links.** Every plugin view, dialog and settings tab has a URL (`node framework/cli/ui-parity.mjs links
 [--base=https://…]`), opened by main's `?axf-open=` handler (`src/native/axfNative.ts`, also reached by the Android
@@ -80,10 +79,10 @@ so a dialog link failed. `dialog` now goes to the runtime's `dialog` action (`na
 
 | Check | Result |
 |---|---|
-| `framework/spec/check-ui-parity.mjs` (new) | 31 passed |
+| `framework/spec/check-ui-parity.mjs` (new) | 28 passed |
 | `framework/cli/ui-parity.mjs check` (new) | ok |
 | glossary-index `test.mts` | pass (incl. the two ui-api@1 tests from #393) |
-| demonstration-designer `test.mjs`, both `toolbar.test.mjs` | pass |
+| glossary-index `toolbar.test.mjs` | pass |
 | `src/native/nativeRules.test.mjs` | 11 passed (+1 assert) |
 | build-orchestrator `pipeline.test.mjs` | 71 passed |
 | plugin-commands, gate api-parity, console-control, toolbars, chrome-assets, theme, glossary catalog `--check`, plugin-lifecycle (both), control-inventory `--check`, console `tsc --noEmit` | green |
@@ -93,4 +92,4 @@ Not mine, red on main too: `build-orchestrator/test.mjs` fails its first store a
 
 ## UI Review
 
-No new look. Two aria-labels and a non-visual state target. Nothing submitted.
+No visible change. Nothing submitted.

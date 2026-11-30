@@ -1,0 +1,20 @@
+{
+  "id": "session-checkin",
+  "kind": "plugin",
+  "name": "Session check-in",
+  "removedAt": "2026-11-29",
+  "removedBy": "plugin-removal-part-1-safe-plugins-no, step s5",
+  "reason": "Questions at the start of every Claude Code session plus the Sessions browser. No kept code imported it or called its routes; its hooks were already off on the VPS.",
+  "source": "_claude/builds/reports/plugin-removal-check.md (row 2, verdict SAFE)",
+  "doNotRebuild": [
+    "The SessionStart / SessionEnd check-in hooks (checkin.mjs detect / end) and their installer",
+    "The Sessions screen, the Session check-in settings tab and wizard, and the /api/plugins/session-checkin routes",
+    "The fixed baseline build cost estimate (baseline/, calibration.json, pricing.json)",
+    "The host-session-checkin row in the systems check and console-doctor.sh"
+  ],
+  "stillKept": [
+    "The archive in sessions/ (repo and hub) and the sessions table",
+    "_claude/memory/docs/session-checkin.md as the record of what it did (a build rule cites it)"
+  ],
+  "backup": "/root/backups/plugin-removal-part-1/s5-20261129-143256/session-checkin (plugin folder)"
+}

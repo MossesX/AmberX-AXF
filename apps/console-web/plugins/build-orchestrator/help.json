@@ -494,6 +494,12 @@
         "title": "New build store",
         "text": "Type a name and press Create to make a new, empty build store. It does not become active until you pick it.",
         "kind": "field"
+      },
+      {
+        "target": "group",
+        "title": "Group",
+        "text": "Pick the group the selected builds go into.",
+        "kind": "field"
       }
     ],
     "intros": []

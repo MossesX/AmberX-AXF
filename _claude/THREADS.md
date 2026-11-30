@@ -401,9 +401,7 @@ All 8 steps done on the branch. Waits on Brett's UI Review, then the merge queue
 - **First message:** "Carry on build toolbar-tap-confirm (Urgent) from s8 on branch claude/toolbar-tap-confirm; read _claude/builds/reports/toolbar-tap-confirm.md first."
 ### Banner reference links (`banner-ref-links`, Current, Opus) — branch `claude/banner-ref-links`
 - **Asked (Brett, Nov 3 2026, voice):** "In the banner entries … where things are mentioned that do have a spot … clicking, double clicking … the text itself … make it open that part. Whatever it's referenced to." Build: s1 ref@1 resolver, s2 interaction, s3 every section, s4 through the generic renderer (don't touch banner-pack #251 / banner-editor #254 / banners-one), s5 commands + tests + shots + UI Review + report + PR.
-- **On the branch:** `framework/core/engines/refs.mjs` (+ `.d.mts`, fixture `framework/spec/fixtures/refs.json`, `framework/spec/check-refs.mjs`), `framework/react/components/RefText.tsx` (+ CSS in `framework/ui/axf.css`), `ActionMeta.effect`, RefText in push-banner / codebase-changes / build-manager / main-build-status, plugin `apps/console-web/plugins/ref-links/` (refs.mjs runner + CLI, server routes, web source, tests). Console re-baked. <!-- axf-plugin:ref-links -->
 - **Left:** PR #287 merge (automatic once CI is green and Brett approves UI Review r-20261103-1ad2ede3). Follow-ups in the report's Known gaps (swarm roster agents, a `touches` field on builds, UI Review deep link, Fable review of ref@1).
-- **Checks:** `node framework/spec/check-refs.mjs`, `node apps/console-web/plugins/ref-links/test.mjs`, `python3 apps/console-web/plugins/ref-links/server/test_ref_links.py`, `node framework/cli/check-theme.mjs`, `node framework/cli/check-controls.mjs`, `node framework/spec/check-plugin-commands.mjs`, `node framework/cli/plugin-lifecycle.mjs check ref-links`, `cd apps/console-web && npx tsc --noEmit`. <!-- axf-plugin:ref-links -->
 - **First message to carry on:** "Carry on banner-ref-links on branch claude/banner-ref-links: read the To carry on block in _claude/THREADS.md and finish s5."
 ### UI Review predicted looks (`ui-review-predicted`, Urgent, Opus) — branch `claude/ui-review-predicted`
 - **Asked (Brett, Nov 3 2026, voice):** UI Review shows predicted pictures of what a build will look like before it is built; approve the look before money is spent; setting to wait for look approval (default off); refresh while running, real shots replace it at the end; backfill queued/running UI builds; commands once → REST + MCP + CLI. Agent Snap Sully (booked, source assign).
@@ -461,11 +459,8 @@ Done (PR open). If a later session must carry on: read `_claude/builds/reports/o
 ### dock-engine, md-studio, theme-editor (profile Urgent)
 - Asked in full: the orchestrator builds' detail (Brett Nov 2 2026 21:30 ET). Order: dock-engine (Fable) first; md-studio after it; theme-editor any time.
 - First messages: "Carry on dock-engine (Urgent) from s1 on Fable: `AXF_BUILD_PROFILE=all node apps/console-web/plugins/build-orchestrator/orchestrator.mjs brief dock-engine`." <!-- axf-plugin:build-orchestrator -->
-  theme-editor: done (Nov 3 2026, PR #243, waiting in UI Review). Nothing to carry on unless Brett asks for changes there.
   "Carry on token-control (Urgent) from s1 on Fable: `AXF_BUILD_PROFILE=all node apps/console-web/plugins/build-orchestrator/orchestrator.mjs brief token-control`." <!-- axf-plugin:build-orchestrator -->
-  "Carry on theme-editor (Urgent) from s1 on Opus: `AXF_BUILD_PROFILE=all node apps/console-web/plugins/build-orchestrator/orchestrator.mjs brief theme-editor`." <!-- axf-plugin:build-orchestrator -->
   token-control: see its own block below (Fable phase done Nov 3 2026).
-  md-studio: built Nov 3 2026 on `claude/md-studio` (Opus, agent Reel Rhonda); s10 left = PR merge (push banner) + Brett's UI Review. Follow-ups not built: "Open context in MD Studio" on approval rows in axHub / AmberX (deep link `?md-context=<id or path>` and command `open-context` are ready; per-session context md files do not exist yet). Report `_claude/builds/reports/md-studio.md`. <!-- axf-plugin:md-studio -->
 
 ### Theme veto pass (orchestrator `theme-veto-pass`, profile Urgent) — branch `claude/theme-veto-pass`
 - Asked (Brett Nov 3 2026, voice, GO given): a timed override: "allow theme changes for the next 30 minutes" makes token changes run with no veto for that window. Grant approved once (traces to Brett), expiry server-side, deletes never covered, banner chip with live countdown (revoke / extend, warning 2 min before), audit + THREADS line per grant and change, `pass.undo`, read tools annotated read-only + recommended axHub policy, contract with axHub build `axhub-veto-pass`.
@@ -486,7 +481,6 @@ Done (PR open). If a later session must carry on: read `_claude/builds/reports/o
 - To carry on (only if the review asks for changes or CI fails): branch `claude/token-control-opus`; checks `node apps/console-web/plugins/token-control/test.mjs`, `npx -y tsx framework/spec/check-control.mts`, `node framework/cli/check-theme.mjs`, `node framework/cli/check-controls.mjs`, `node framework/cli/plugin-lifecycle.mjs check token-control`, `cd apps/console-web && npx tsc --noEmit`. Shots: `/tmp/tc-shots/shots.json` pattern with `rebuild-shots.mjs --env AXF_APPEARANCE_HUB=off`. <!-- axf-plugin:token-control -->
 - Follow-ups worth a build (not started): axHub `list_services` couldn't be checked from this session (permission), so confirm `control_*` shows through axHub's console service; per-asset overrides (`axf.tokens.<set>.<asset id>`) exist in the engine but no transport writes them yet; Kotlin twin deferred (Android on hold). <!-- axf-plugin:build-orchestrator -->
 - **dock-engine is built** (Nov 3 2026, headless Fable run `molly-fable`, branch `claude/molly-fable`): `framework/core/engines/dock.ts` (dock@1: pane tree, drop zones, pane limit, splitters, snapshots), asset type dock-layout@1 (`framework/assets/dock-layout`, ten starters, baked into every app), `framework/react/windows/DockHost.tsx` (DockHost / DockPaneView / DockDropOverlay / Pane layout dialog), `WindowManager` dock methods, actions `windows.redockInto` / `windows.layout`. Checks: `npx -y tsx framework/spec/check-dock.mts`, check-theme, check-controls. UI Review: submitted headlessly (item r-20261103-80e15b02, group "molly-fable - Nov 3 6:46 AM": Libraries → Docked comparisons with two panes + splitter, Pane layout dialog; desktop + phone), waiting for Brett.
-- First messages: "Carry on md-studio (Urgent) from s1 on Opus: `AXF_BUILD_PROFILE=all node apps/console-web/plugins/build-orchestrator/orchestrator.mjs brief md-studio`" (build on DockHost: `DockHost`, `wm.splitGroup`, `wm.dropTab`, `wm.applyPreset`, dialog `dock-layout`). <!-- axf-plugin:build-orchestrator -->
 
 ### xLayout (orchestrator `xlayout`, profile Big Dog) — branches `claude/molly-fable` (#245) + `claude/xlayout-opus` (#252)
 - Asked (Brett Nov 2 2026 13:46 ET, in full in the orchestrator build's detail): Molly must look like ONE app. Plugin xLayout renders a single banner, application menu, navigation menu and context menu over the whole page, merging AmberX, axHub web and the Dev Console; IDE-style switch (draggable, resizable, dockable panes, pane limit, ~10 preset layouts with preview before apply); plugin toolbars (up to 3, show/hide + default location in the plugin's settings); Toolbar designer dialog (its OWN plugin `toolbar-designer`, reached through a capability service) opened from a settings hook and from right-click on any toolbar, items from every plugin/screen, opening in main area, floating window or (IDE on) a pane. Standalone apps stay exactly as they are. Patches is paused: don't touch it.
@@ -847,26 +841,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `orchestrator-on-hold-status-and-tab` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `axhub-veto-countdown-setting-read-only` added (12 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `every-plugin-screen-gets-a-settings-gear` added (21 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `settings-interface-gear-every-plugin` added (28 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `hotfix-orchestrator-grid-columns-don-t` added (11 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `amberx-open-url-must-open-page-even-when` added (15 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `reset-all-button-every-asset-override` added (11 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `alert-every-time-build-falls-back-to` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `pending-banner-list-every-pending-build` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `auto-lander-grid-one-row-per-build` added (5 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `toolbars-moved-to-side-become-vertical` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `every-settings-interface-gets` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `assets-menu-hide-any-asset-hidden-list` added (4 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `hide-any-ui-asset-global-context-menu` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `to-do-manager-fully-voice-mcp-controlled` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `fable-rebuild-to-do-manager-unlimited` added (23 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `fable-rebuild-plan-studio-cleared-out` added (3 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `plan-studio-collapse-all-expand-all` added (2 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `rebuild-ui-manager-floating-window-to` added (0 steps) (all) · auto-migrate
-- 2026-11-29 22:22 UTC · `own-look-per-grid-and-tab-group` added (16 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `toolbar-widgets-in-any-banner-style` added (19 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `attach-widgets-to-any-toolbar-banner` added (19 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `icon-packs-with-drag-drop-pack-designer` added (31 steps) (all) · auto-migrate
@@ -1247,6 +1221,26 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 23:31 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → landed, note (all) · watchdog
 - 2026-11-29 23:31 UTC · `workers-api-routing` → landed, note (all) · watchdog
 - 2026-11-29 23:32 UTC · `brief-only-headless` → landed, note (all) · watchdog
+- 2026-11-29 23:32 UTC · `tabs-api-control` → fixing, note (all) · watchdog
+- 2026-11-29 23:33 UTC · `readme-rule-every-build` → landing, note (all) · pipeline
+- 2026-11-29 23:33 UTC · `readme-rule-every-build` note (all) · pipeline
+- 2026-11-29 23:34 UTC · `terminal-header-responsive` note (all) · orchestrator
+- 2026-11-29 23:34 UTC · `terminal-header-responsive` note (all) · orchestrator
+- 2026-11-29 23:34 UTC · `account-failover-notify` note (all) · pipeline
+- 2026-11-29 23:34 UTC · `land-plugin-removal-part-1-now-steps-2-6` → failed, note (all) · lander
+- 2026-11-29 23:34 UTC · `account-failover-notify` note (all) · orchestrator
+- 2026-11-29 23:36 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` note (all) · verify
+- 2026-11-29 23:36 UTC · `workers-api-routing` → complete, note (all) · verify
+- 2026-11-29 23:36 UTC · `terminal-header-responsive` → landing, note (all) · pipeline
+- 2026-11-29 23:36 UTC · `brief-only-headless` → complete, note (all) · verify
+- 2026-11-29 23:36 UTC · `terminal-header-responsive` note (all) · pipeline
+- 2026-11-29 23:36 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → complete, note (all) · verify
+- 2026-11-29 23:36 UTC · `ui-api-parity-rule` note (all) · pipeline
+- 2026-11-29 23:36 UTC · `ui-api-parity-rule` note (all) · orchestrator
+- 2026-11-29 23:41 UTC · `plan-studio-receives-a-valid-shipped-feature-man` → fixing, note (all) · watchdog
+- 2026-11-29 23:44 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · lander
+- 2026-11-29 23:49 UTC · `land-plugin-removal-part-1-now-steps-2-6` → landed, merged (all) · claude
+- 2026-11-29 23:49 UTC · `plugin-removal-part-1-safe-plugins-no` → landed, PR 1003, merged (all) · claude
 
 ## Token passes (log)
 

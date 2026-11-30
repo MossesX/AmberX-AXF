@@ -113,7 +113,7 @@
         "title": "Understand with Claude when connected (Claude mode)",
         "text": "On (the default): while Claude is connected, Claude understands what you say, picks the command and fills its fields from your words. It asks only for what is missing and asks you to confirm anything that changes or deletes something. Off: the scripted matcher answers every command, and nothing you say is sent to Claude.",
         "more": "The setting is axf.voice.useClaude. Claude is reached through the AI assistant (axf.llm@1), the same connection the Claude badge tests. When Claude is not connected, is out of credits, answers with another model or takes longer than the wait setting, the same words go to the scripted matcher and its wizard, so nothing you said is lost. After a failure Claude is skipped for a minute, then tried again. Also: REST /api/plugins/wake-listener/claude, MCP wake-listener_claude-on / _claude-off / _claude / _claude-test, CLI axf voice claude on|off|status|test, voice 'use Claude for voice' / 'stop using Claude for voice'.",
-        "tryIt": "Say your wake phrase, then 'make me a project called Gizmo Johnson'.",
+        "tryIt": "Say your wake phrase, then 'file a build for a dark mode'.",
         "kind": "toggle"
       },
       {

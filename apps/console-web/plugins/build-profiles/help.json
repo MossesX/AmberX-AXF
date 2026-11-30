@@ -145,6 +145,12 @@
         "text": "Where you set “To”. Change it and the app uses the new value. Part of Build profiles.",
         "kind": "field",
         "draft": true
+      },
+      {
+        "target": "view",
+        "title": "View",
+        "text": "Opens the removed profile's builds read-only, so you can look before you restore it or delete its data.",
+        "kind": "button"
       }
     ],
     "intros": []

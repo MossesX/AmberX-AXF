@@ -325,7 +325,7 @@
       {
         "action": "wake-listener.wizard",
         "id": "wizard",
-        "title": "Start a spoken wizard for a catalog entry in the open console (args = the entry id, e.g. project-wizard/run)",
+        "title": "Start a spoken wizard for a catalog entry in the open console (args = the entry id, e.g. build-orchestrator/pipeline-request)",
         "input": {
           "type": "object",
           "properties": {

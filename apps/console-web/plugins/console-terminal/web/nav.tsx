@@ -5,8 +5,7 @@
  *   - collapsed = icons only, open = full list; on a phone it is a drawer (hamburger in the tab strip, swipe from the
  *     left edge to open, swipe back to close). Open / collapsed, the groups and the sort are remembered per browser.
  *   - sections: My sessions (Brett's own tmux / Claude Code sessions, his claude.ai chats as feeds), Agents (headless
- *     builds: agent, model, live cost, status), Connections (where a new tab can open), Recent (ended; links to the
- *     Session browser). Each item shows when it started and a running timer.
+ *     builds: agent, model, live cost, status), Connections (where a new tab can open), Recent (ended). Each item shows when it started and a running timer.
  *   - tap = open or focus its tab (My sessions open as a read-only mirror; Jump in makes it writable); right-click /
  *     long-press = Open, Open in a new window, Jump in, Open in Moshi, Stop (with a confirm), Session info.
  *   - live: one websocket (nav/ws) for every terminal window on the page; it falls back to polling GET nav.
@@ -207,7 +206,6 @@ export function SessionsRail({ hostId, drawer, onDrawer }: { hostId: string; dra
         </button>
         {!shut && items.map(row)}
         {!shut && items.length === 0 && <div className={`${N}__empty`}>{id === 'mine' ? (m?.vps.ready === false ? 'VPS host not set up' : 'Nothing running') : id === 'agents' ? 'No headless builds running' : id === 'recent' ? 'Nothing ended yet' : 'None'}</div>}
-        {!shut && id === 'recent' && <button type="button" className={`fx-menu__item ${N}__link`} onClick={() => rt.navigate('session-checkin')}><Icon name="list" size={13} /><span className="fx-grow">Session browser</span><Icon name="arrow-right" size={12} /></button>}
       </div>
     );
   };

@@ -62,9 +62,6 @@ check_all() {
   elif [ -x "$USER_HOME/.local/bin/claude-pick" ]; then put host-claude-pick warn "claude-pick is installed but no shell alias points claude at it"
   else put host-claude-pick warn "claude-pick isn't installed: launches don't ask for the model"; fi
   if have claude-sync; then put host-claude-sync ok "claude-sync installed"; else put host-claude-sync warn "claude-sync isn't installed: rules and memory don't sync from the hub"; fi
-  # Session check-in asks nothing at login (Oct 26 2026, Brett): installed or not is fine, the hook stays silent.
-  if grep -qs "session-checkin/checkin.mjs" "$USER_HOME/.claude/settings.json" "$DIR/.claude/settings.json" "$DIR/.claude/settings.local.json"; then put host-session-checkin ok "session check-in hook installed, silent (no questions at login)"
-  else put host-session-checkin ok "session check-in off (no questions at login)"; fi
   if [ -f "$USER_HOME/.anthropic-key" ]; then
     m=$(stat -c %a "$USER_HOME/.anthropic-key" 2>/dev/null); [ "$m" = "600" ] && put host-anthropic-keyfile ok "~/.anthropic-key is owner-only" || put host-anthropic-keyfile error "~/.anthropic-key is mode $m (should be 600)"
   else put host-anthropic-keyfile info "no ~/.anthropic-key (only needed for API-key sign-in)"; fi
@@ -99,7 +96,6 @@ fix() {
     host-claude-pick) ask "Install claude-pick as the claude launcher?" && bash "$DIR/deploy/claude-pick.sh" --install ;;
     host-claude-sync) if [ -f "$USER_HOME/axHub/clients/claude-code/claude-sync.mjs" ]; then ask "Install claude-sync from ~/axHub?" && node "$USER_HOME/axHub/clients/claude-code/claude-sync.mjs" install
                       else echo "  git clone https://github.com/MossesX/axHub ~/axHub && node ~/axHub/clients/claude-code/claude-sync.mjs install"; fi ;;
-    host-session-checkin) echo "  Nothing to do: the session check-in asks no questions at login (its config's ask: true turns them back on)." ;;
     host-anthropic-keyfile) ask "Make ~/.anthropic-key owner-only (chmod 600)?" && chmod 600 "$USER_HOME/.anthropic-key" ;;
     host-git-auth) echo "  Store GitHub access for the clone: gh auth login   (or a token in git's credential helper), then: git -C $DIR fetch" ;;
     host-moshi-key)

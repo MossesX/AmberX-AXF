@@ -2,7 +2,7 @@
 /**
  * ui-api@1 parity check (framework/cli/ui-parity.mjs), build ui-api-parity-rule: the control scan names what a map
  * keys on, refs resolve or say why, the ratchet holds, a mapped view must be full, the glossary's Demonstration
- * Designer and Book Builder (and the Demonstration Designer plugin) are at full parity, and every plugin view, dialog
+ * Designer and Book Builder are at full parity, and every plugin view, dialog
  * and settings tab has a deep link (`?axf-open=`, console-control@1).
  *   node framework/spec/check-ui-parity.mjs
  */
@@ -35,7 +35,7 @@ eq(openTargetOf('dialog', 'glossary-index.book-wizard'), 'dialog:glossary-index.
 eq(openTargetOf('settings', 'glossary-index'), 'view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=glossary-index', 'a plugin settings tab is its Settings → Plugins sub-tab address');
 const L = links(build(), 'https://console.test');
 ok(L.length > 50 && L.every((l) => l.url.startsWith('https://console.test/?axf-open=')), 'every plugin view, dialog and settings tab has a link');
-for (const v of ['demo-designer', 'book-builder', 'glossary-index', 'demonstration-designer']) ok(L.some((l) => l.kind === 'view' && l.id === v && l.url === `https://console.test/?axf-open=view:${v}`), `${v} has its link`);
+for (const v of ['demo-designer', 'book-builder', 'glossary-index']) ok(L.some((l) => l.kind === 'view' && l.id === v && l.url === `https://console.test/?axf-open=view:${v}`), `${v} has its link`);
 
 /* ---- refs ---- */
 const plugin = { folder: 'p', commands: new Map([['go', {}]]) };
@@ -57,16 +57,13 @@ for (const v of ['demo-designer', 'book-builder']) {
   ok(view.mapped && view.state.length >= 4 && view.actions >= 30, `${v}: mapped, its state readable, its actions named`);
   ok(view.state.some((s) => s.startsWith('value:')), `${v}: what is on screen is a setting key the API reads and sets`);
 }
-const dd = model.areas.find((a) => a.id === 'demonstration-designer');
-ok(dd && dd.full, 'the Demonstration Designer plugin is at full parity');
-ok(dd.views.find((v) => v.id === 'demonstration-designer').state.includes('control:view:demonstration-designer/panel:pitch'), 'its on-screen picks are a console-control state target');
 ok(model.areas.every((a) => a.errors.length === 0), `no UI map names an op that doesn't exist: ${model.areas.flatMap((a) => a.errors.map((e) => `${a.id}: ${e}`)).join('; ')}`);
 const verdict = check(model);
 ok(verdict.ok, `the repo passes: ${verdict.problems.join('; ')}`);
 
 /* ---- the ratchet ---- */
 const base = baselineOf(model);
-ok(!('glossary-index' in base.areas) && !('demonstration-designer' in base.areas), 'a full area has no baseline entry');
+ok(!('glossary-index' in base.areas), 'a full area has no baseline entry');
 const worse = { areas: model.areas.map((a) => (a.id === 'console' ? { ...a, gaps: [...a.gaps, { what: 'action', label: 'New button', file: 'x.tsx' }] } : a)) };
 ok(check(worse, base).problems.some((q) => /console: \d+ gap\(s\), the baseline allows/.test(q)), 'a new gap over the baseline fails');
 const fresh = { areas: [...model.areas, { id: 'new-plugin', kind: 'plugin', views: [], gaps: [{ what: 'state', label: 'v' }], errors: [] }] };
