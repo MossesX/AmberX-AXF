@@ -540,6 +540,7 @@
       "deploy/account-switch.mjs",
       "deploy/account-switch.test.mjs",
       "deploy/account-switch-install.mjs",
+      "apps/console-web/scripts/claude-accounts-switches-shots.mjs",
       "framework/spec/ACCOUNT-SWITCH.md"
     ],
     "keeps": [

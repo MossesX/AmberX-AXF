@@ -1,17 +1,18 @@
 {
- "$axf": "asset@1",
- "type": "settings",
- "id": "claude-accounts-switches-mx3pzb7m-claude-accounts-switches-split",
- "name": "claude-accounts-switches-mx3pzb7m: Switches: side by side",
- "version": "0.1.0",
- "author": "UI Review choices",
- "description": "Waiting jobs beside the switch log on a wide screen (each scrolls in its half; stacked on a phone).",
- "tags": [
-  "ui-choice",
-  "choice-set:claude-accounts-switches-mx3pzb7m",
-  "choice-option:claude-accounts-switches-split"
- ],
- "data": {
-  "view": "split"
- }
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "claude-accounts-switches-mx3pzb7m-claude-accounts-switches-split",
+  "name": "claude-accounts-switches-mx3pzb7m: Switches: side by side",
+  "version": "0.1.0",
+  "author": "UI Review choices",
+  "description": "Waiting jobs beside the switch log on a wide screen (each scrolls in its half; stacked on a phone).",
+  "tags": [
+    "ui-choice",
+    "choice-set:claude-accounts-switches-mx3pzb7m",
+    "choice-option:claude-accounts-switches-split"
+  ],
+  "data": {
+    "view": "split",
+    "builtFor": "plugin:claude-accounts"
+  }
 }

@@ -1,17 +1,18 @@
 {
- "$axf": "asset@1",
- "type": "settings",
- "id": "claude-accounts-switches-mx3pzb7m-claude-accounts-switches-compact",
- "name": "claude-accounts-switches-mx3pzb7m: Switches: compact",
- "version": "0.1.0",
- "author": "UI Review choices",
- "description": "Dense rows: more switches on one screen; the same columns and controls.",
- "tags": [
-  "ui-choice",
-  "choice-set:claude-accounts-switches-mx3pzb7m",
-  "choice-option:claude-accounts-switches-compact"
- ],
- "data": {
-  "view": "compact"
- }
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "claude-accounts-switches-mx3pzb7m-claude-accounts-switches-compact",
+  "name": "claude-accounts-switches-mx3pzb7m: Switches: compact",
+  "version": "0.1.0",
+  "author": "UI Review choices",
+  "description": "Dense rows: more switches on one screen; the same columns and controls.",
+  "tags": [
+    "ui-choice",
+    "choice-set:claude-accounts-switches-mx3pzb7m",
+    "choice-option:claude-accounts-switches-compact"
+  ],
+  "data": {
+    "view": "compact",
+    "builtFor": "plugin:claude-accounts"
+  }
 }

@@ -76,7 +76,7 @@ try {
     await page.waitForFunction(() => typeof window.axfConsoleControl === 'function', null, { timeout: 90_000 });
     const run = (cmd) => page.evaluate((c) => window.axfConsoleControl(c), cmd);
     let known = false;
-    for (let i = 0; i < 150 && !known; i++) { known = !!(await run({ verb: 'state', address: 'plugin:ai.amberx.axf.console.claude-accounts' })).ok; if (!known) await sleep(1000); }
+    for (let i = 0; i < 150 && !known; i++) { known = !!(await run({ verb: 'state', address: 'plugin:ai.amberx.axf.console.claude-accounts' })).ok; if (!known) await sleep(1000); } // axf-plugin:claude-accounts
     if (!known) say(`${device}: the claude-accounts plugin never registered`);
     for (const layout of tabs) {
       let r;

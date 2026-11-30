@@ -80,7 +80,7 @@ F.stepExit('alpha', 's1', { exit: 1, hit: 'usage', account: was });
 eq([get('alpha').steps[0].status, get('alpha').steps[0].failedFrom], ['failed', 'building'], 'a usage-limit exit = failed at building');
 r = F.advance();
 A = get('alpha');
-eq([A.steps[0].status, A.steps[0].attempt], ['building', 3], 'relaunched forward (never back to ready), attempt 3');
+eq([A.steps[0].status, A.steps[0].attempt], ['building', 2], 'relaunched forward (never back to ready), still attempt 2 (an account limit is not charged as an attempt, account-switch@1)');
 ok(A.steps[0].account !== was && A.steps[0].account !== 'bad', `on another account (${was} → ${A.steps[0].account})`);
 F.stepExit('alpha', 's1', { exit: 0 });
 eq(get('alpha').status, 'build-complete', 'every step completed = build complete (the lander takes it)');

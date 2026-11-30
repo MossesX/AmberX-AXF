@@ -12,6 +12,7 @@
     "ui-choices:claude-accounts-switches"
   ],
   "data": {
-    "view": "split"
+    "view": "split",
+    "builtFor": "plugin:claude-accounts"
   }
 }
