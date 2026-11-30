@@ -255,7 +255,10 @@ check(sm._eastern(sm.datetime(2026, 7, 1, 12, tzinfo=sm.timezone.utc)).hour == 8
 gl = c.get("/p/shots").json()
 check(all(x["group"]["id"] in {g["id"] for g in gl["groups"]} and x["group"]["name"] for x in gl["shots"]), "every screenshot has a group (id + name)")
 check(all(g["$axf"] == "ui-review-group@1" for g in gl["groups"]), "groups are ui-review-group@1")
-check(next(g for g in gl["groups"] if g["id"] == sa["group"]["id"])["name"] == "sess-1 - " + sm.stamp(sm._now()), "no group given = '<session> - <YYYY-MM-DD HH:mm>'")
+# the name is stamped when the shot was uploaded, not now: stamping the clock here failed whenever a minute turned
+# between the upload and this check (red Web job on PR 1030, Nov 30 2026)
+ga = next(g for g in gl["groups"] if g["id"] == sa["group"]["id"])
+check(ga["name"] == "sess-1 - " + sm.stamp(ga["createdAt"]), "no group given = '<session> - <YYYY-MM-DD HH:mm>'")
 g1 = c.post("/p/shots", json={**SHOT, "group": "Breakroom check - Oct 31 8:20 PM", "files": [{"name": "a-phone.png", "data": b64, "title": "A phone"}, {"name": "a-desktop.png", "data": b64, "title": "A desktop"}]}).json()
 check(g1["shots"][0]["group"]["id"] == g1["shots"][1]["group"]["id"] == g1["group"]["id"] and g1["group"]["name"] == "Breakroom check - Oct 31 8:20 PM" and g1["group"]["app"] == "Breakroom", "named group made, one per upload")
 g2 = c.post("/p/shots", json={**SHOT, "group": "breakroom CHECK - oct 31 8:20 pm", "title": "Shot b", "data": b64}).json()
