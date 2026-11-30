@@ -182,7 +182,11 @@ Console). A console acks a console-control command with its answer envelope, so 
 
 Status: contract since Nov 30 2026 (build `whole-console-drivable-by-voice`, Fable). Reference: `framework/core/engines/ui-driver.ts`
 (pure: fold, match, rank, guard, plan). Fixture: `framework/spec/fixtures/ui-driver.json` (`check-ui-driver.mts`). Kotlin twin
-deferred (Android on hold, PORTING.md). The DOM half (collect the elements, carry out the plan) is a later step of the same build.
+deferred (Android on hold, PORTING.md). DOM half: `framework/react/uiDriver.ts`, installed by AxfProvider
+(`collectUiElements` → the snapshot, `runUiDriver` → plan and carry out, `walkUiMenu` → open a menu and walk its submenus by
+name, the `ui-driver:<json>` action on console.actions; check `framework/spec/check-ui-driver-dom.mts`). Ancestors may mark
+`data-axf-guard="person|owner"` and `data-axf-destructive`; `data-axf-approval`, `data-axf-owner-only` and password fields are
+guarded too. An element with a registered `button` / `function` address is pressed through console-control's `press`.
 
 ### Why
 
