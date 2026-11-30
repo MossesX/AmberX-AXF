@@ -31,6 +31,7 @@
  *   axf console type "<field>" "<text>"  ·  axf console type "<text>" into "<field>"   [--append] [--submit]
  *   axf console toggle "<switch>" [on|off]     axf console pick "<select>" "<option>"     axf console menu "<name>" [--context]
  *   axf console elements [--in …] [--role …]   what can be pressed on screen now
+ *   axf console resolve "<name>"                which screen a plugin or screen name opens (ambiguous / nearest)
  *   axf console scroll <dir> "<name>" · scroll to "<name>"   scroll the pane an element is in / bring it into view
  *   --confirm on a destructive click / pick sends the token the first answer asks for (confirmation_required → again)
  *   --json  the answer as JSON · --remote <url>  another console
@@ -39,7 +40,7 @@
  */
 import { pathToFileURL } from 'node:url';
 
-export const CONTROL_SUBCOMMANDS = new Set(['do', 'state', 'targets', 'search', 'focus', 'scroll', 'plugin', 'voice', 'plugin-settings', 'toolbar', 'chrome', 'place', ...['find', 'click', 'type', 'toggle', 'pick', 'menu', 'elements']]);
+export const CONTROL_SUBCOMMANDS = new Set(['do', 'state', 'targets', 'search', 'focus', 'scroll', 'plugin', 'voice', 'plugin-settings', 'toolbar', 'chrome', 'place', ...['find', 'click', 'type', 'toggle', 'pick', 'menu', 'elements', 'resolve']]);
 /** The UI driver's subcommands (REST /driver/{verb}). */
 export const DRIVER_SUBCOMMANDS = ['find', 'click', 'type', 'toggle', 'pick', 'menu', 'elements'];
 /** A console-control address (view:, setting:, …) as opposed to a name on screen. */
@@ -132,6 +133,12 @@ export function toRequest(argv) {
       for (const k of ['in', 'role', 'to']) if (typeof flags[k] === 'string') p.set(k, flags[k]);
       const qs = p.toString();
       return { method: 'GET', path: `/driver/elements${qs ? `?${qs}` : ''}`, driver: true };
+    }
+    case 'resolve': {
+      // which screen a name opens (any plugin or screen by display name or alias); `axf console open <name>` opens it
+      const name = args.join(' ').trim();
+      if (!name) throw new Error('usage: axf console resolve "<plugin or screen name>"');
+      return { method: 'GET', path: `/resolve?name=${encodeURIComponent(name)}` };
     }
     case 'state': return args[0] ? { method: 'GET', path: `/state?address=${encodeURIComponent(args[0])}` } : { method: 'GET', path: '/state' };
     case 'targets': {
@@ -274,9 +281,10 @@ export function describeDriver(r) {
 /** A few readable lines for an answer. */
 export function describe(r) {
   if (!r.ok) return [`✗ ${r.code}: ${r.message}`, ...(r.openUrl ? [`  open the console: ${r.openUrl}`] : []), ...(r.nearest?.length ? [`  nearest: ${r.nearest.map((n) => (typeof n === 'string' ? n : n.name)).join(', ')}`] : []),
-    ...(r.candidates?.length ? [`  which one: ${r.candidates.map((c) => `${c.nth}. ${c.name}${c.scopeLabel ? ` (${c.scopeLabel})` : ''}`).join(' · ')}`] : []), ...(r.confirm && r.code === 'confirmation_required' ? ['  send again with --confirm'] : [])];
+    ...(r.candidates?.length ? [`  which one: ${r.candidates.map((c, i) => `${c.nth ?? i + 1}. ${c.name ?? c.label}${c.scopeLabel ? ` (${c.scopeLabel})` : c.address ? ` (${c.address})` : ''}`).join(' · ')}`] : []), ...(r.confirm && r.code === 'confirmation_required' ? ['  send again with --confirm'] : [])];
   const out = [];
   if (r.$axf === 'ui-driver@1') return describeDriver(r);
+  if (r.verb === 'resolve') return [`✓ ${r.label} → ${r.address} (${r.matchedBy})`, ...(r.alternatives?.length ? [`  also: ${r.alternatives.map((a) => a.label).join(', ')}`] : [])];
   if (Array.isArray(r.hits)) for (const h of r.hits) out.push(`${h.address}  ${h.label}${h.detail ? `  · ${h.detail}` : ''}`);
   else if (Array.isArray(r.targets)) { out.push(`${r.targets.length} targets (${r.source ?? 'console'})`); for (const t of r.targets.slice(0, 200)) out.push(`${t.address}  ${t.label}`); }
   else out.push(`✓ ${r.verb ?? 'ok'}${r.address ? ` ${r.address}` : ''}${r.value !== undefined ? ` = ${JSON.stringify(r.value)}` : ''}${r.enabled !== undefined ? ` (${r.enabled ? 'on' : 'off'})` : ''}`);

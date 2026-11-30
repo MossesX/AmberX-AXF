@@ -1130,7 +1130,7 @@ def _register_control_tools(mcp: MCPServer, control: Callable[[dict[str, Any]], 
 
 CONSOLE_TOOLS = ("console_open", "console_dialog", "console_settings", "console_action", "console_back", "console_where", "console_list", "console_clients", "console_refresh",
                  "console_screenshot")
-FOLLOW_TOOLS = ("console_show", "console_follow")  # Follow Amber plugin (follow-amber@1)
+FOLLOW_TOOLS = ("console_show", "console_follow", "console_resolve")  # Follow Amber plugin (follow-amber@1)
 # Opening and moving only navigate, so they are annotated read-only: axHub's recommended preset (decision #112) runs
 # read-only tools at once, and navigation never waits on a veto countdown (Brett, Nov 3 2026: Follow Amber).
 NAVIGATE = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -1138,6 +1138,15 @@ Delivery = str  # "recent" (the console used last), "all", or a client id from c
 
 
 _control_run: Callable[[dict[str, Any]], dict[str, Any]] | None = None  # set by _register_console_control_tools
+
+
+def resolve_name(name: str) -> dict[str, Any]:
+    """console_control.resolve_name in this process (the static inventory is in the repo either way)."""
+    import console_control as cc  # noqa: PLC0415 — the same module REST uses
+    try:
+        return cc.resolve_name(name)
+    except cc.ControlError as e:
+        return e.envelope()
 
 
 async def _control_focus(address: str, verb: str = "focus", to: str = "recent", reason: str = "") -> dict[str, Any]:
@@ -1184,7 +1193,15 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
         console on Brett's phone) or failed. Not sure of the name? console_list(kind="screens", q="…") first."""
         if ADDRESS_RE.match(screen.strip()):
             return await _control_focus(screen.strip() if not focus else f"{screen.strip()}/{focus}", "focus", to)
-        return await go({"op": "act", "target": "console.screens", "path": screen, "action": "open", "input": inp(to, focus=focus)})
+        try:
+            return await go({"op": "act", "target": "console.screens", "path": screen, "action": "open", "input": inp(to, focus=focus)})
+        except ToolError as e:
+            if "not_found" not in str(e):
+                raise
+            res = await anyio.to_thread.run_sync(lambda: resolve_name(screen))  # any plugin or screen by name or alias
+            if not res.get("ok"):
+                return {**res, "status": "failed"}
+            return {**(await _control_focus(res["address"] if not focus else f"{res['address']}/{focus}", "focus", to)), "resolved": res}
 
     @mcp.tool(annotations=NAVIGATE)
     async def console_dialog(dialog: str = "", arg: str = "", action: Literal["open", "close"] = "open", to: Delivery = "recent") -> dict[str, Any]:
@@ -1279,7 +1296,21 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
                 return {**r, "phone": {"ok": True, "shown": True, "message": "the console app on the phone opened it (no reload)"}}
             ph = await anyio.to_thread.run_sync(lambda: follow_call("phone", {"address": target.strip()}))
             return {**r, **({"phone": ph["phone"]} if ph.get("phone") else {})}
-        return await follow("show", target=target, highlight=highlight, say=say, to=to, focus=focus)
+        r = await follow("show", target=target, highlight=highlight, say=say, to=to, focus=focus)
+        if not r.get("ok") and r.get("code") == "not_found":
+            res = await anyio.to_thread.run_sync(lambda: resolve_name(target))  # any plugin or screen by name or alias
+            if not res.get("ok"):
+                return {**r, **res, "status": "failed"}
+            return {**(await console_show(res["address"] if not focus else f"{res['address']}/{focus}", highlight, say, "", to)), "resolved": res}
+        return r
+
+    @mcp.tool(annotations=READ)
+    async def console_resolve(name: str) -> dict[str, Any]:
+        """Which screen a name opens: any plugin or screen by its display name or alias ("pipeline autofixer",
+        "autofixer", "orchestrator"), the same resolution console_show, console_open, REST /resolve, `axf console open`
+        and voice "open <name>" use. Answers {address, label, matchedBy, alternatives}, or ambiguous with `candidates`
+        (ask which) or not_found with `nearest`."""
+        return await anyio.to_thread.run_sync(lambda: resolve_name(name))
 
     @mcp.tool(annotations=READ)
     async def console_follow() -> dict[str, Any]:

@@ -10,6 +10,8 @@
     POST /voice     {text, to?}             a spoken phrase → its command, run; `say` = the line to speak back
     POST /driver/{find|click|type|toggle|pick|scroll|menu}  {query | name, in? (or within), role?, nth?, value?, scroll?, options?,
                     confirm?, reason?, by?, to?, timeoutS?}   the UI driver (ui-driver@1): anything on screen by what it says
+    GET  /resolve?name=                     a plugin or screen by display name or alias → its address (ambiguous / not_found say so)
+    POST /open-by-name {name, focus?, to?}  resolve, then open it in the live console (= console_show / console_open by name)
     GET  /driver/elements?in=&role=        what is on screen now (ui-elements@1); refs work in the next command
     POST /ui        {verb, query, …}        the same driver, verb in the body (CONSOLE-CONTROL.md → Transports)
 
@@ -349,6 +351,17 @@ def voice(text: str, by: str = "voice", audience: str = OWNER, grants: set[str] 
 
     if intent["verb"] == "driver":
         return by_driver(intent["driver"])
+    # "open <name>": any plugin or screen by its display name or alias; ambiguity is asked back, never guessed
+    f = intent.get("find") or {}
+    if intent["verb"] == "open" and "plugin" in (f.get("kinds") or []) and not intent.get("within"):
+        res = resolve(f.get("q", ""))
+        if res.get("ok"):
+            ans = guarded({"$axf": cc.FRAME, "verb": "open", "address": res["address"]}, by, audience, g, to)
+            return {**ans, "heard": text, "intent": intent, "resolved": {k: res[k] for k in ("address", "label", "kind", "matchedBy") if k in res},
+                    "command": {"verb": "open", "address": res["address"]}, "say": cc.voice_reply(intent, ans, res.get("label", ""))}
+        if res.get("code") == "ambiguous":
+            labels = [c["label"] for c in res["candidates"]]
+            return {**res, "heard": text, "intent": intent, "say": f"Which one: {', '.join(labels[:-1])} or {labels[-1]}?" if len(labels) > 1 else f"Did you mean {labels[0]}?"}
     hit: dict[str, Any] | None = None
     if intent.get("find"):
         r = guarded({"$axf": cc.FRAME, "verb": "search", "query": {"q": intent["find"]["q"], "kinds": intent["find"]["kinds"], "limit": 10}}, by, audience, g, to)
@@ -511,6 +524,26 @@ def driver(verb: str, b: dict[str, Any], by: str = "", audience: str = OWNER, gr
     return driver_run(cmd, who, audience, grants if grants is not None else {"*"}, str(b.get("to") or "recent"), timeout_f)
 
 
+def resolve(name: str) -> dict[str, Any]:
+    """A name → the address to open (console_control.resolve_name), as a console-control@1 envelope."""
+    try:
+        r = cc.resolve_name(name)
+    except cc.ControlError as e:
+        return e.envelope()
+    return {"$axf": cc.FRAME, "verb": "resolve", **r}
+
+
+def open_by_name(name: str, by: str = "api", audience: str = OWNER, grants: set[str] | None = None, to: str = "recent", focus: str = "") -> dict[str, Any]:
+    """Resolve a plugin or screen by name, then open it (focused) in the live console. An ambiguous or unknown name is
+    answered as such (candidates / nearest), never guessed."""
+    r = resolve(name)
+    if not r.get("ok"):
+        return r
+    address = f"{r['address']}/{focus}" if focus else r["address"]
+    ans = guarded({"$axf": cc.FRAME, "verb": "focus", "address": address}, by, audience, grants if grants is not None else {"*"}, to)
+    return {**ans, "resolved": {k: r[k] for k in ("name", "address", "label", "kind", "matchedBy", "via") if k in r}}
+
+
 def _kinds(v: str | None) -> list[str] | None:
     ks = [k.strip() for k in (v or "").split(",") if k.strip()]
     return ks or None
@@ -537,6 +570,18 @@ def router_for(auth: Any) -> APIRouter:
     async def drive(request: Request, verb: str, b: dict[str, Any]) -> JSONResponse:
         audience, name = audience_of(request)
         return answer(await run_in_threadpool(driver, verb, b, name, audience, grants_of(request)))
+
+    @r.get("/resolve")
+    async def resolve_route(request: Request, name: str = "") -> JSONResponse:
+        r = resolve(name)
+        return JSONResponse(r, status_code=200 if r.get("ok") else cc.STATUS.get(str(r.get("code")), 500))
+
+    @r.post("/open-by-name")
+    async def open_by_name_route(request: Request) -> JSONResponse:
+        b = await _body(request)
+        audience, who = audience_of(request)
+        r = await run_in_threadpool(open_by_name, str(b.get("name") or ""), str(b.get("by") or who)[:80], audience, grants_of(request), str(b.get("to") or "recent"), str(b.get("focus") or ""))
+        return answer(r) if isinstance(r.get("policy"), dict) else JSONResponse(r, status_code=200 if r.get("ok") else cc.STATUS.get(str(r.get("code")), 500))
 
     @r.get("/driver/elements")
     async def driver_elements(request: Request, within: str = Query("", alias="in"), role: str = "", to: str = "recent") -> JSONResponse:

@@ -488,6 +488,31 @@ def test_mcp_driver_tools() -> None:
     del res
 
 
+def test_open_by_name() -> None:
+    """Any plugin or screen by display name or alias: exact wins, a plugin's own screen beats a namesake, ambiguity is
+    reported with candidates, nothing gives nearest; REST /resolve + /open-by-name and voice "open <name>" agree."""
+    reset()
+    r = cc.resolve_name("Pipeline Autofixer")
+    assert r["ok"] and r["address"] == "view:pipeline-autofixer" and r["matchedBy"] == "exact", r
+    assert cc.resolve_name("autofixer")["address"] == "view:pipeline-autofixer", "a keyword alias"
+    assert cc.resolve_name("the build orchestrator screen")["address"] == "view:build-orchestrator", "noise words; the plugin's own screen"
+    assert cc.resolve_name("plugins")["address"] == "view:settings/tab:settings.tabs=plugins", "an exact name beats words in a higher tier"
+    amb = cc.resolve_name("approval")
+    assert amb["ok"] is False and amb["code"] == "ambiguous" and len(amb["candidates"]) >= 2, amb
+    assert cc.resolve_name("zzqqxx")["code"] == "not_found"
+    j = client.get(f"{U}/resolve", params={"name": "fixer watch"}).json()
+    assert j["ok"] and j["address"] == "view:fixer-watch"
+    assert client.get(f"{U}/resolve", params={"name": "approval"}).status_code == 409
+    r2 = client.post(f"{U}/open-by-name", json={"name": "pipeline autofixer"})
+    assert r2.status_code == 200 and fake.sent[-1] == {**fake.sent[-1], "verb": "focus", "address": "view:pipeline-autofixer"} and r2.json()["resolved"]["label"] == "Pipeline Autofixer"
+    n = len(fake.sent)
+    assert client.post(f"{U}/open-by-name", json={"name": "approval"}).status_code == 409 and len(fake.sent) == n, "ambiguous: nothing opened"
+    v = client.post(f"{U}/voice", json={"text": "open the pipeline autofixer"}).json()
+    assert v["ok"] and fake.sent[-1]["address"] == "view:pipeline-autofixer" and v["say"].startswith("Opened"), v
+    v = client.post(f"{U}/voice", json={"text": "open approval"}).json()
+    assert v["code"] == "ambiguous" and v["say"].startswith("Which one"), v
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in list(globals().items()):
