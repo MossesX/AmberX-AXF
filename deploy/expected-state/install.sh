@@ -18,7 +18,7 @@ SRC="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../../framework/deploy/axf-deploy.sh
 . "$SRC/framework/deploy/axf-deploy.sh"
 
-dry="${AXF_DEPLOY_DRY:-}" uninstall="" DIR=/opt/axf
+dry="${AXF_DEPLOY_DRY:-}" uninstall="" DIR=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) dry=1 ;;
@@ -28,7 +28,9 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
-[[ -d "$DIR" ]] || DIR="$SRC"
+# A --dir is used as given (it may not exist on this machine: a dry run elsewhere). Without one: /opt/axf, or this
+# checkout when there is no /opt/axf.
+if [[ -z "$DIR" ]]; then DIR=/opt/axf; [[ -d "$DIR" ]] || DIR="$SRC"; fi
 SD="${AXF_SYSTEMD_DIR:-/etc/systemd/system}"
 UNITS=(axf-expected-state-watchdog@.service axf-expected-state-watchdog.timer axf-expected-state-watchdog.path axf-expected-state-guard.service axf-expected-state-guard.timer)
 sc() { if [[ -n "$dry" ]]; then echo "systemctl $*"; else systemctl "$@"; fi; }
