@@ -11,9 +11,9 @@
   },
   "counts": {
     "unreachable": 0,
-    "unlabeled": 3,
-    "outranked": 634,
-    "ambiguous": 791,
+    "unlabeled": 2,
+    "outranked": 221,
+    "ambiguous": 278,
     "failedScreens": 48
   }
 }
