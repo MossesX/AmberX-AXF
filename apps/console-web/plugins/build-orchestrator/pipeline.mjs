@@ -1679,7 +1679,7 @@ export const finishedWork = (b) => !!b && b.flow !== P2.FLOW && (b.steps?.length
 
 /**
  * A builds@1 build in the Queue with every step done (a hand retry of a finished build, Nov 30 2026: B-3438 sat there
- * with PR #1035 open while the dispatcher said "every step is done: nothing to run") goes to `landing`, the auto-lander
+ * with PR 1035 open while the dispatcher said "every step is done: nothing to run") goes to `landing`, the auto-lander
  * lands it (done-means-merged@1). A build on hold stays where it is. → [{ id, status }]
  */
 export function landFinishedQueued() {
@@ -1689,6 +1689,34 @@ export function landFinishedQueued() {
     setPipeline(b.id, { note: '' }, { status: 'landing', note: `Every step is done (${b.pr || b.branch}): nothing to run in the Queue, the auto-lander lands it (done-means-merged@1).`, action: 'pipeline:end' });
     logLine({ event: 'queued-finished-to-landing', build: b.id, pr: b.pr || '', branch: b.branch || '' });
     out.push({ id: b.id, status: 'landing' });
+  }
+  return out;
+}
+
+/**
+ * A builds@1 build at `landing` (every step done, its work on a branch or a PR) is handed to the lander (lander@1). The
+ * auto-lander that landed builds@1 builds was retired on Nov 19 2026 in favour of the lander, which only takes Pipeline
+ * 2.0 builds from `build-complete`; since then such a build waited at `landing` with nothing to land it (the full
+ * pipeline test's canary, Nov 30 2026). The handover makes it a Pipeline 2.0 build at `build-complete` with its done
+ * steps `completed`: the lander then lands it on its own branch and open PR, like a hand build. → [{ id, status }]
+ */
+export function handLandingToLander() {
+  const out = [];
+  for (const b of rowsByStatus(['landing']).builds) {
+    if (b.status !== 'landing' || !finishedWork(b)) continue;
+    const at = nowIso();
+    updateBuild(b.id, (rec) => {
+      if (!rec || rec.status !== 'landing' || !finishedWork(rec)) return;
+      // tagged as a hand build (pipeline-2@1 `hand`): built outside the Pipeline 2.0 line, it lands beside it and never
+      // takes the one active place (the next Queue build is not held back while it lands)
+      rec.flow = P2.FLOW; rec.hand = rec.hand || { at, by: 'dispatcher' }; rec.status = 'build-complete'; rec.statusAt = at; rec.statusBy = 'dispatcher';
+      rec.statusLog = [...(Array.isArray(rec.statusLog) ? rec.statusLog : []), { status: 'build-complete', at, by: 'dispatcher', why: 'builds@1 build finished: handed to the lander' }].slice(-50);
+      for (const s of rec.steps ?? []) if (s.done && !s.skip) s.status = 'completed';
+      rec.notes.push({ text: `Every step is done (${rec.pr || rec.branch}): handed to the lander at build-complete; it lands the build on its own branch and PR.`, at });
+      rec.updatedAt = at;
+    }, { by: 'dispatcher', action: 'pipeline:hand-to-lander', note: b.id });
+    logLine({ event: 'handed-to-lander', build: b.id, pr: b.pr || '', branch: b.branch || '' });
+    out.push({ id: b.id, status: 'build-complete' });
   }
   return out;
 }
@@ -2127,6 +2155,8 @@ export function tick({ env = process.env } = {}) {
   try { retries = retryFixing({ env, accounts, settings, rules, alert }); } catch (e) { logLine({ event: 'retry-failed', error: str(e.message, 300) }); }
   // a Queue build with every step done has nothing to run and would wait there for ever: it goes to the lander
   try { if (landFinishedQueued().length) store = rowsByStatus(OPEN_STATUSES); } catch (e) { logLine({ event: 'land-finished-failed', error: str(e.message, 300) }); }
+  // a builds@1 build at landing has no auto-lander any more: the lander takes it from build-complete
+  try { if (handLandingToLander().length) store = rowsByStatus(OPEN_STATUSES); } catch (e) { logLine({ event: 'hand-to-lander-failed', error: str(e.message, 300) }); }
   // pipeline-2@1: the Pipeline 2.0 flow (split, one active build, main into each step, models, steps to free slots)
   let p2 = null;
   try { p2 = P2F.advance({ env }); } catch (e) { logLine({ event: 'p2-advance-failed', error: str(e.message, 300) }); p2 = { error: str(e.message, 300) }; }
