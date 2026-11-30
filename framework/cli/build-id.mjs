@@ -69,6 +69,15 @@ export function listRecords({ env = process.env } = {}) {
   for (const name of DF.listSync(idsDir(env))) { if (!name.endsWith('.json')) continue; const r = readRecord(name.slice(0, -5), { env }); if (r) out.push(r); }
   return out;
 }
+/** The ids that have a record: one listing (the gate's "is there a record" for a whole pass). Throws when unreadable. */
+export function listNames({ env = process.env } = {}) { return DF.listSync(idsDir(env)).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5)); }
+/** The record a person's un-reject writes for an id the maker did not make (framework/cli/build-gate.mjs unreject only). */
+export function writeApproved({ id, title = '', by = '', at = '', plan = '' } = {}, { env = process.env } = {}) {
+  const rec = B.approvedRecord({ id, title, by, at, host: hostname(), plan });
+  if (!rec || !safeName(rec.id) || !str(by).trim()) throw new Error('an approved record needs an id and the person who approved it');
+  if (readRecord(rec.id, { env })) return readRecord(rec.id, { env });
+  writeRecord(rec, env); return rec;
+}
 function writeRecord(rec, env) { const f = fileOf(rec.id, env); try { mkdirSync(dirname(f), { recursive: true }); } catch { /* axf-data only */ } DF.writeJsonSync(f, rec); }
 
 // one maker at a time on this machine: two plans created in the same instant never get the same id
@@ -184,7 +193,7 @@ export function gateOf(id, { env = process.env, build = null } = {}) {
  * created before `before`, default now). Idempotent; a build made after the rule without a record gets none: the gate
  * refuses it. → { wrote: [id…], kept: n, skipped: [id…] }
  */
-export async function migrateLegacy({ apply = false, env = process.env, builds = null, before = '', now = () => new Date().toISOString() } = {}) {
+export function migrateLegacy({ apply = false, env = process.env, builds = null, before = '', now = () => new Date().toISOString() } = {}) {
   const list = builds ?? storeBuilds();
   const have = new Set(listRecords({ env }).map((r) => r.id));
   const out = { apply, wrote: [], kept: 0, skipped: [] };
@@ -221,7 +230,7 @@ async function main(argv) {
   }
   if (cmd === 'list') { const l = listRecords(); return out({ ok: true, records: l }, l.map((r) => `${r.id}  ${r.origin}  ${r.via}  ${r.at.slice(0, 10)}  ${r.title}`).join('\n') || 'No build IDs.'); }
   if (cmd === 'migrate') {
-    const r = await migrateLegacy({ apply: argv.includes('--apply'), before: flag('before') });
+    const r = migrateLegacy({ apply: argv.includes('--apply'), before: flag('before') });
     return out({ ok: true, ...r }, `${r.apply ? 'wrote' : 'would write'} ${r.wrote.length} legacy record(s), ${r.kept} already there${r.skipped.length ? `, ${r.skipped.length} skipped` : ''}`);
   }
   throw new Error('usage: build-id.mjs create "<title>" | get <id> | check <id> | list | migrate [--apply]   [--json]');

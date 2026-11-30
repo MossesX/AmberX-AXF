@@ -124,6 +124,8 @@ export function makeBuildId({ title = '', taken = new Set(), via = 'console', by
   const has = takenFn(taken);
   // adopt: a Plan Studio item that is sent as a plan without having been created as one (a section, an imported or
   // duplicated plan) keeps its item id as its build ID, when that id is a valid, free build ID. Still made here only.
+  // demo-build@1 keeps the `demo-` prefix for the live demo's throwaway builds, which the gate lets through: never a real id
+  if (/^demo-/.test(adopt || shortBuildId(t))) throw new Error('a build ID cannot start with "demo-": that prefix is the live demo\'s (demo-build@1)');
   if (adopt && !isBuildId(adopt)) throw new Error(`"${text(adopt, 80)}" cannot be a build ID (1 to ${BUILD_ID_MAX} lowercase letters, digits and dashes)`);
   if (adopt && has(adopt)) throw new Error(`"${adopt}" is already a build ID`);
   const id = adopt || uniqueBuildId(t, has);
@@ -149,7 +151,7 @@ export function normRecord(r) {
 export const isProvenanceOf = (record, id) => !!record && typeof record === 'object' && record.$axf === RECORD && record.id === id && ORIGINS.includes(record.origin);
 
 /** True when the build's work is already done (built, landing, landed, complete, or shipped): the same id again is a repeat. */
-export const isLanded = (build) => !!build && typeof build === 'object' && !build.deleted && (LANDED_STATUSES.includes(build.status) || !!build.shipped || !!build.landed?.at);
+export const isLanded = (build) => !!build && typeof build === 'object' && !build.deleted && (LANDED_STATUSES.includes(build.status) || !!build.shipped || !!build.landed?.at || !!build.landedAt || !!build.mergedAt);
 
 /** Format only: { ok } or { ok: false, reason, detail }. A legacy long id is valid when `legacy` says its record allows it. */
 export function validateBuildId(id, { legacy = false } = {}) {

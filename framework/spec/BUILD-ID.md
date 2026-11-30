@@ -63,8 +63,9 @@ Read and written through `framework/core/data-files.mjs`, so it follows the name
 
 - A plan created after this rule gets its build id at creation: the plan item's id in the Plan Studio tree IS the
   build id. Sending it to build makes the builds store record with the same id. No `planRef` is written.
-- A plan that existed before the rule keeps its item id; the migration gives it a `legacy` record, so that id is its
-  build id from then on.
+- A plan that existed before the rule, and any other item sent as a plan without having been created as one (a
+  section, a duplicated or imported plan), keeps its item id: the maker adopts it as the build ID at the moment it is
+  sent (`makeBuildId({ adopt })`), when it is a valid, free build ID. Still made in the one place, with a record.
 - A record that already has a `planRef` (builds sent before this rule, plan epics from the build queue) keeps it
   verbatim. It is read-only: `findBuild(store, ref)` resolves the id, then the alias (build-id@1 `alias`, legacy long
   ids), then a stored `planRef`. On every store write (`enforceBuildId` in `withStore`) a changed `planRef` is put
@@ -76,9 +77,10 @@ Read and written through `framework/core/data-files.mjs`, so it follows the name
 
 `migrateBuildIdNow` (`framework/cli/builds-store.mjs`; run by the dispatcher on its first pass and by the install on
 landing) stamps `meta.versions.buildId = { version: 1, at, by }` in one journalled write (`migrate-build-id`). No record
-is rewritten and no id changes. The stamp's `at` is the moment the rule starts: every build in the store then, and every
-Plan Studio plan, gets a `legacy` provenance record (`migrateLegacy`); a build created later without a record gets
-none, and the gate refuses it.
+is rewritten and no id changes. The stamp's `at` is the moment the rule starts: every build in the store then
+gets a `legacy` provenance record (`migrateLegacy`); a build created later without a record gets none, and the gate
+refuses it. Until the stamp is there the gate judges nothing. A scratch store (`AXF_BUILDS_STORE`, tests) is stamped
+only by the run that asks for it.
 
 ## The gate (`gateBuildId`)
 
@@ -93,15 +95,24 @@ Run on the VPS at intake (splitting), before anything is split, queued or launch
 | `repeat` | the id's build is already built, landed or complete (`isLanded`), or was shipped |
 
 A legacy record (`origin: legacy`) passes the provenance test: builds that existed before the rule keep running.
-Nothing ever invents an id to get past the gate.
+Nothing ever invents an id to get past the gate. Demo builds (demo-build@1: throwaway, named by the demo script with
+the reserved `demo-` prefix) are not real builds and are not judged; the maker never gives out a `demo-` id.
+
+Where it runs (`framework/cli/build-gate.mjs`): the dispatcher's every pass (`pipeline.mjs` `gateIntake`, first thing
+in `intake`), over every build in `pending`, `queued` or `splitting`; again in the Pipeline 2.0 splitter for a build
+that reached it some other way; and in `request()` for an id the caller names. A gate that cannot read its records
+fails closed: nothing is split or queued that pass, and one alert says so.
 
 A refused build is parked as `rejected` (builds@1 status) with `rejection: { reason, detail, at, by, from }`
 (`build-rejection@1`) on its own record. A request that has no usable id cannot be a row, so it is kept in the store's
 `meta.rejected` list (the same `build-rejection@1` plus `title` and a `ref` that is not a build id). Either way one phone
 alert goes out through `axf.notify@1` (`build-orchestrator` → `build-rejected`), and the dispatcher, the retry ladder,
 the watchdog and the lander never touch a rejected build. Only a person can put it back (`unreject`, personOnly): a
-`repeat` goes back to its earlier status with the override recorded; a request with no id gets one from the maker,
-because a person asked for it.
+rejected build goes back to the status it was rejected from, and when its id had no record the person's word becomes
+the record (`origin: approved`); a rejected repeat is closed and that id may run once more; a request with no usable
+id gets a new plan and build ID from the maker, because a person asked for it. Un-reject is never a command a session,
+an agent or the console token can run: REST, MCP, the CLI and voice all end at the same check (Brett's own signed-in
+console session).
 
 ## Status follows the id
 

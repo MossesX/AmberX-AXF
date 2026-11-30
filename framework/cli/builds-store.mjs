@@ -93,7 +93,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as core from '../plan/builds-store-core.mjs';
 import { isBuildId } from '../core/build-id.mjs';
-import { requestBuildIdSync } from './build-id.mjs';
+import { migrateLegacy, requestBuildIdSync } from './build-id.mjs';
 import * as merge from '../plan/builds-merge-core.mjs';
 import { mergeOrigin } from '../core/build-origin.mjs';
 import { RESTORE_NOTE, enforceLanded, isLanded, migrateDoneStore } from '../core/build-pipeline.mjs';
@@ -1430,7 +1430,7 @@ export function migrateStepDepsNow(by = 'migration') {
  * Run the one-id migration under the store lock (journalled once as `migrate-build-id`), then give every build that
  * exists a `legacy` provenance record. Idempotent: a second run stamps nothing and writes only what is missing.
  */
-export async function migrateBuildIdNow(by = 'migration', { dry = false } = {}) {
+export function migrateBuildIdNow(by = 'migration', { dry = false } = {}) {
   if (dry) { const m = core.migrateBuildId(loadStore(), { by }); return { report: m.report, dry: true }; }
   let report;
   const already = core.buildIdSince(readStore());
@@ -1438,8 +1438,7 @@ export async function migrateBuildIdNow(by = 'migration', { dry = false } = {}) 
   const store = readStore();
   report = report ?? core.migrateBuildId(store, { by }).report;
   const since = core.buildIdSince(store);
-  const { migrateLegacy } = await import('./build-id.mjs');
-  const legacy = await migrateLegacy({ apply: true, builds: store.builds, before: since });
+  const legacy = migrateLegacy({ apply: true, builds: store.builds, before: since });
   return { report: { ...report, since, legacyWrote: legacy.wrote.length, legacyKept: legacy.kept, legacySkipped: legacy.skipped }, rev: r.rev };
 }
 
