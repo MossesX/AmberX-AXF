@@ -36,10 +36,12 @@ import * as RC from './cause-core.mjs';
 export const SCHEMA = 'expected-state-watchdog@1';
 export const RUN_FRAME = 'expected-state-watchdog-run@1';
 export const BY = 'expected-state-watchdog';
-export const TRIGGERS = Object.freeze(['timer', 'path', 'launch', 'manual', 'install']);
+export const TRIGGERS = Object.freeze(['timer', 'path', 'launch', 'manual', 'install', 'guard']);
 export const INTERVAL = Object.freeze({ min: 5, max: 20, default: 5 });
 /** On by default; dry-run on by default until every launcher writes the file first (the PR says why). */
-export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, dryRun: true, intervalMin: INTERVAL.default, graceSec: 90, minGapSec: 30, notify: true });
+export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, dryRun: true, intervalMin: INTERVAL.default, graceSec: 90, minGapSec: 30, notify: true,
+  // the server watch (guard.mjs, server-core.mjs): disk, load, the console; cleanup = free disk / stop the cause by itself
+  serverWatch: true, cleanup: true, diskPct: 85, loadFactor: 2 });
 export const SETTING_KEYS = Object.freeze(Object.keys(DEFAULT_SETTINGS));
 /** Session names the watchdog judges. Every other tmux session (Brett's own shells) is not its business. */
 export const SESSION_PREFIX = 'axf-';
@@ -58,7 +60,8 @@ const int = (v, d, lo, hi) => { const n = Math.round(Number(v)); return Number.i
 export function normSettings(s) {
   const o = obj(s); const d = DEFAULT_SETTINGS;
   return { ...o, enabled: bool(o.enabled, d.enabled), dryRun: bool(o.dryRun, d.dryRun), intervalMin: int(o.intervalMin, d.intervalMin, INTERVAL.min, INTERVAL.max),
-    graceSec: int(o.graceSec, d.graceSec, 0, 3600), minGapSec: int(o.minGapSec, d.minGapSec, 0, 600), notify: bool(o.notify, d.notify) };
+    graceSec: int(o.graceSec, d.graceSec, 0, 3600), minGapSec: int(o.minGapSec, d.minGapSec, 0, 600), notify: bool(o.notify, d.notify),
+    serverWatch: bool(o.serverWatch, d.serverWatch), cleanup: bool(o.cleanup, d.cleanup), diskPct: int(o.diskPct, d.diskPct, 50, 99), loadFactor: int(o.loadFactor, d.loadFactor, 1, 10) };
 }
 
 /** A settings change → the new settings, or a refusal (intervalMin outside 5–20 is refused, not clamped). */
@@ -187,7 +190,10 @@ export function alertOf(run) {
   const stops = did.filter((a) => a.kind !== 'store-jump');
   const jump = did.find((a) => a.kind === 'store-jump');
   const head = stops.length ? `${r.dryRun ? 'would stop' : 'stopped'} ${stops.length} thing${stops.length === 1 ? '' : 's'} not on the expected-state list` : '';
-  const title = `Watchdog ${[head, jump ? 'builds store jumped' : ''].filter(Boolean).join(' · ')}${r.dryRun ? ' (dry run)' : ''}`;
+  const blocks = new Set(stops.map((a) => a.block).filter(Boolean)).size;
+  const fixes = new Set(stops.map((a) => /fix build (\S+)/.exec(a.handoff ?? '')?.[1]).filter(Boolean)).size;
+  const rc = [blocks ? `blocked ${blocks} launcher${blocks === 1 ? '' : 's'}` : '', fixes ? `opened ${fixes} fix session${fixes === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+  const title = `Watchdog ${[head, rc, jump ? 'builds store jumped' : ''].filter(Boolean).join(' · ')}${r.dryRun ? ' (dry run)' : ''}`;
   return {
     source: 'pipeline', key: `expected-state:watchdog:${r.at}`, severity: jump || (!r.dryRun && stops.some((a) => a.ok === false)) ? 'warning' : 'info',
     link: 'expected-state.open:stopped',

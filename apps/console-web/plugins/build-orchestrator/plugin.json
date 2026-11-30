@@ -1960,6 +1960,26 @@
             "by": {
               "type": "string",
               "description": "who is asking; Brett's own click is recorded as console:<name>"
+            },
+            "serverWatch": {
+              "type": "boolean",
+              "description": "watch disk, load and the console"
+            },
+            "cleanup": {
+              "type": "boolean",
+              "description": "free disk and stop the cause by itself (else only tell)"
+            },
+            "diskPct": {
+              "type": "integer",
+              "minimum": 50,
+              "maximum": 99,
+              "description": "disk use (%) that starts a cleanup"
+            },
+            "loadFactor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "load above cores x this is high"
             }
           },
           "required": [
@@ -2039,6 +2059,37 @@
           ]
         },
         "output": "{ cleared: [block id], blocks }"
+      },
+      {
+        "id": "expected-state-guard",
+        "route": "GET /expected-state/guard",
+        "title": "Is the VPS watchdog up, and the server healthy",
+        "readOnly": true,
+        "description": "The guard (every 2 minutes): whether the expected-state watchdog is down and since when, whether the disk is high, the load is high or the console is down, and how many phone alerts wait for the console. Say 'is the watchdog up' or 'how is the server'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ state: expected-state-guard@1 | null, outbox }"
+      },
+      {
+        "id": "expected-state-guard-log",
+        "route": "GET /expected-state/guard/log",
+        "title": "What the guard did on the server",
+        "readOnly": true,
+        "description": "Every guard run that found or did something, newest first: the watchdog restarted, disk cleaned (Docker cache, old build folders, backups), leftovers stopped for load, the console restarted, and each back to normal.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "how many (default 20)"
+            }
+          }
+        },
+        "output": "{ log: [expected-state-guard-run@1] }"
       }
     ]
   },

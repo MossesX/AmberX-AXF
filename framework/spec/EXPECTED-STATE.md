@@ -217,3 +217,42 @@ The console runs in a container and cannot see the host's tmux, so "actually run
 | Console actions / voice | `expected-state.open`, `expected-state.status`, `expected-state.set:<key>:<value>`, `expected-state.restore:<build>`, `expected-state.clear:<block>` |
 | Console control | `panel:expected-state` (get / set the tab), `setting:expected-state.watchdog.<enabled\|dryRun\|intervalMin\|graceSec\|notify>` |
 | REST / MCP / CLI | the routes, plugin commands and `watchdog.mjs` commands above: the page calls the same routes |
+
+## The guard and the server watch (expected-state-guard@1)
+
+| | |
+|---|---|
+| Decisions | `deploy/expected-state/server-core.mjs` (pure: `guardOf()`, `serverOf()`, `alertOfGuard()`) |
+| Runner | `deploy/expected-state/guard.mjs` (`run [--dry-run]`, `status`, `log`) |
+| Units | `axf-expected-state-guard.service` + `.timer` (every 2 minutes), installed by `install.sh` with the watchdog's |
+| Files | beside the expected-state file: `guard-state.json`, `guard.jsonl`, `watchdog-outbox.jsonl` |
+
+**Never quits.** Each run checks the watchdog: its timer and path units active (a failed one is `reset-failed` and
+re-enabled), a pass within 2 × `intervalMin` + 5 min (else one is started). "Watchdog down" and "watchdog back up"
+each go to the phone once (notify type `expected-state.health`, high). Switched off on purpose is not down. The pass
+unit has `StartLimitIntervalSec=0`: on Nov 30 2026 a burst of ref changes tripped systemd's start limit and failed the
+path unit for good, which is the first thing the guard caught.
+
+**The server** (setting `serverWatch`, on): the disk over `diskPct` (85) is cleaned in order of least harm (setting
+`cleanup`, on): the Docker build cache older than a day, build folders (`AXF_BUILDS_DIR`, `/root/axf-builds`) of
+builds that are finished or gone from the store, untouched 3 days, not on the list and not in use by any process
+(`git worktree remove`, else `rm`), backups (`AXF_BACKUP_DIRS`, `/root/backups`) beyond the newest 3 and older than 7
+days. The 5-minute load over cores × `loadFactor` (2) stops only processes over 50 % CPU for 30 min in the folder of a
+build that is not on the list; everything else is named in the alert. The console not answering `/api/health` twice in
+a row is restarted (`docker restart`). Each goes to the phone once when it starts and once when it is back to normal
+(notify type `expected-state.server`, high), with what was done and how much disk it freed. Nothing with
+`pipeline-autofixer` in it is touched.
+
+**No alert is lost.** An alert the console does not take (down, restarting) waits in `watchdog-outbox.jsonl` and is
+sent, oldest first and marked "held since …", by the first guard run that finds the console up. The watchdog's own
+FYIs use the same outbox.
+
+**Word for word.** Every update Claude and sessions send the expected state is a history line with `by`, `at`, `source`
+and `said` (the request as sent) — see History above; the page's List changes tab shows them.
+
+Reach it: CLI `node deploy/expected-state/guard.mjs status|log|run --dry-run` · REST `GET …/expected-state/guard`,
+`…/guard/log` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands `expected-state-guard`,
+`expected-state-guard-log`; settings `serverWatch`, `cleanup`, `diskPct`, `loadFactor` through
+`expected-state-watchdog-settings`, `expected-state.set:<key>:<value>` and `setting:expected-state.watchdog.<key>` ·
+the page: summary chips (watchdog / console down since, disk / load high, alerts held, guard last ran), Checks →
+Server and guard, Settings.

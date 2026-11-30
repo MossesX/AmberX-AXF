@@ -276,6 +276,34 @@
       },
       "push": true,
       "priority": "high"
+    },
+    {
+      "id": "expected-state.health",
+      "label": "VPS watchdog down or back up",
+      "group": "builds",
+      "app": "console",
+      "source": "Expected-state guard",
+      "description": "expected-state-guard@1: the guard (every 2 minutes) found the expected-state watchdog down (a unit failed or stopped, no pass for 2 intervals) and restarted it, or found it back up. Pushed once when it goes down and once when it is back.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "expected-state:health:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
+      "id": "expected-state.server",
+      "label": "VPS server: disk, load, console",
+      "group": "builds",
+      "app": "console",
+      "source": "Expected-state guard",
+      "description": "expected-state-guard@1: the server watch found the disk filling up (cleared the Docker build cache, finished build folders, old backups), the load above cores x loadFactor (stopped leftovers of builds not on the expected-state list), or the console not answering (restarted it), and says what it did; and once more when each is back to normal. Alerts held while the console was down are sent when it is back.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "expected-state:server:"
+      },
+      "push": true,
+      "priority": "high"
     }
   ]
 }

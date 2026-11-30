@@ -6,6 +6,9 @@
 # Log: journalctl -u 'axf-expected-state-watchdog@*', and watchdog.jsonl beside the expected-state file.
 [Unit]
 Description=AXF expected-state watchdog pass (%i)
+# a burst of git ref changes (a pull touches several refs) must never trip systemd's start limit: that failed the
+# path unit for good on Nov 30 2026. The pass itself skips within minGapSec of the last one, so starts stay cheap.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

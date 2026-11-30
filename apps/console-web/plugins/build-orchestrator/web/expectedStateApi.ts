@@ -17,23 +17,28 @@ export type Seen = { sessions: { name: string; createdAt: string; launcher: stri
 export type Action = { kind: string; target: string; build?: string; session?: string; pid?: number; from?: string; why: string; ok?: boolean; error?: string; cause?: { key: string; kind?: string; name?: string; evidence?: string }; handoff?: string };
 export type Pass = { $axf?: string; at: string; trigger?: string; dryRun?: boolean; rev?: number; lines?: string[]; actions?: Action[]; counts?: { sessions: number; processes: number; active: number; builds: number }; store?: { ok: boolean | null; actual?: number; expected?: number; tolerance?: number; jump?: boolean; error?: string } | null; seen?: Seen; found?: number; storeCount?: number | null; fyi?: { sent: boolean } };
 export type LogLine = Pass & { by?: string; why?: string; build?: string; to?: string; before?: Settings; after?: Settings };
-export type Settings = { enabled: boolean; dryRun: boolean; intervalMin: number; graceSec: number; minGapSec: number; notify: boolean; at?: string; by?: string; why?: string };
+export type Settings = { enabled: boolean; dryRun: boolean; intervalMin: number; graceSec: number; minGapSec: number; notify: boolean; serverWatch: boolean; cleanup: boolean; diskPct: number; loadFactor: number; at?: string; by?: string; why?: string };
+export type GuardState = { at: string; watchdogDown?: string; consoleDown?: string; diskHigh?: string; loadHigh?: string; lastRun?: { at: string; actions: number; findings: string[]; events: string[] } };
+export type GuardRun = { at: string; lines?: string[]; findings: { kind: string; why: string }[]; events: { kind: string; why: string }[]; facts?: { disk?: { mount: string; usePct: number; availGb: number }[]; load?: number[]; cores?: number } };
 export type Block = { id: string; launcher: { key: string; kind?: string; name?: string }; thing: string; count: number; refused?: number; firstAt: string; lastAt: string; fix?: { build: string; at: string }; cleared?: { at: string; by: string; why: string } };
 export type Status = { settings: Settings; last: Pass | null; parked: Record<string, { from: string; at: string; why: string }>; blocks: Block[] };
 
-export const SETTING_KEYS = ['enabled', 'dryRun', 'intervalMin', 'graceSec', 'notify'] as const;
+export const SETTING_KEYS = ['enabled', 'dryRun', 'intervalMin', 'graceSec', 'notify', 'serverWatch', 'cleanup', 'diskPct', 'loadFactor'] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
-export const SETTING_TITLE: Record<SettingKey, string> = { enabled: 'Watchdog on', dryRun: 'Dry run (decide and tell, stop nothing)', intervalMin: 'Check every (minutes, 5 to 20)', graceSec: 'Grace for a new session (seconds)', notify: 'FYI to the phone' };
+export const SETTING_TITLE: Record<SettingKey, string> = { enabled: 'Watchdog on', dryRun: 'Dry run (decide and tell, stop nothing)', intervalMin: 'Check every (minutes, 5 to 20)', graceSec: 'Grace for a new session (seconds)', notify: 'FYI to the phone', serverWatch: 'Watch the server (disk, load, console)', cleanup: 'Clean up and stop the cause by itself', diskPct: 'Disk use that starts a cleanup (%)', loadFactor: 'Load is high above cores ×' };
+const NUMBER_KEYS: readonly string[] = ['intervalMin', 'graceSec', 'diskPct', 'loadFactor'];
 export const isSettingKey = (k: string): k is SettingKey => (SETTING_KEYS as readonly string[]).includes(k);
 const truthy = (v: unknown) => v === true || ['on', 'true', '1', 'yes'].includes(String(v).toLowerCase());
 /** A spoken or typed value as the setting's type. */
-export const parseSetting = (k: SettingKey, v: unknown): boolean | number => (k === 'intervalMin' || k === 'graceSec' ? Number(v) : truthy(v));
+export const parseSetting = (k: SettingKey, v: unknown): boolean | number => (NUMBER_KEYS.includes(k) ? Number(v) : truthy(v));
 
 export const esApi = pluginApi(FOLDER, 'VPS watchdog', { unavailable: 'The build orchestrator is switched off or its server part is not running.' });
 export const loadState = () => esApi.call<StateRes>('expected-state');
 export const loadStatus = () => esApi.call<Status & { ok: boolean }>('expected-state/watchdog');
 export const loadLog = (limit = 50) => esApi.call<{ log: LogLine[] }>(`expected-state/watchdog/log?limit=${limit}`);
 export const loadBlocks = (all = false) => esApi.call<{ blocks: Block[] }>(`expected-state/watchdog/blocks${all ? '?all=1' : ''}`);
+export const loadGuard = () => esApi.call<{ state: GuardState | null; outbox: number }>('expected-state/guard');
+export const loadGuardLog = (limit = 30) => esApi.call<{ log: GuardRun[] }>(`expected-state/guard/log?limit=${limit}`);
 export const loadHistory = (limit = 50) => esApi.call<{ history: Change[] }>(`expected-state/history?limit=${limit}`);
 export const saveSetting = (patch: Partial<Record<SettingKey, boolean | number>>, why: string) => esApi.put<{ settings: Settings }>('expected-state/watchdog/settings', { ...patch, why });
 export const restoreBuild = (build: string, why: string) => esApi.post<{ build: string; status: string }>('expected-state/watchdog/restore', { build, why });

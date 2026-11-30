@@ -7,6 +7,7 @@
 #   axf-expected-state-watchdog@.service   one pass; %i = the trigger (timer, path, launch)
 #   axf-expected-state-watchdog.timer      a pass every 5 minutes (the setting intervalMin 5-20 is applied by the pass)
 #   axf-expected-state-watchdog.path       a pass on every change to the checkout's git refs (pulls, merges)
+#   axf-expected-state-guard.{service,timer} every 2 min: keeps the watchdog up, watches disk, load and the console (guard.mjs)
 # deploy/claude-headless.sh starts a `launch` pass after every session it starts. Settings live beside the
 # expected-state file (watchdog.mjs settings); a first install writes none, so the defaults hold: on, dry run.
 # Idempotent. --dry-run (or AXF_DEPLOY_DRY=1) writes the units to $AXF_SYSTEMD_DIR and prints the systemctl calls.
@@ -29,11 +30,11 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -d "$DIR" ]] || DIR="$SRC"
 SD="${AXF_SYSTEMD_DIR:-/etc/systemd/system}"
-UNITS=(axf-expected-state-watchdog@.service axf-expected-state-watchdog.timer axf-expected-state-watchdog.path)
+UNITS=(axf-expected-state-watchdog@.service axf-expected-state-watchdog.timer axf-expected-state-watchdog.path axf-expected-state-guard.service axf-expected-state-guard.timer)
 sc() { if [[ -n "$dry" ]]; then echo "systemctl $*"; else systemctl "$@"; fi; }
 
 if [[ -n "$uninstall" ]]; then
-  sc disable --now axf-expected-state-watchdog.timer axf-expected-state-watchdog.path
+  sc disable --now axf-expected-state-guard.timer axf-expected-state-watchdog.timer axf-expected-state-watchdog.path
   for u in "${UNITS[@]}"; do rm -f "$SD/$u"; done
   sc daemon-reload
   echo "expected-state watchdog: units removed (settings, log and parked list stay)"
@@ -42,7 +43,8 @@ fi
 
 for u in "${UNITS[@]}"; do axf_systemd_unit "$HERE/systemd/$u" "$DIR" >/dev/null; done
 sc daemon-reload
-sc enable --now axf-expected-state-watchdog.timer axf-expected-state-watchdog.path
+sc reset-failed axf-expected-state-watchdog.path 'axf-expected-state-watchdog@path.service' 2>/dev/null || true
+sc enable --now axf-expected-state-watchdog.timer axf-expected-state-watchdog.path axf-expected-state-guard.timer
 if [[ -n "$dry" ]]; then echo "systemctl start --no-block axf-expected-state-watchdog@install.service"; exit 0; fi
 systemctl start --no-block axf-expected-state-watchdog@install.service
 echo "expected-state watchdog: installed (${UNITS[*]}) from $DIR; $(node "$DIR/deploy/expected-state/watchdog.mjs" status 2>/dev/null | head -1 || echo 'status unavailable')"

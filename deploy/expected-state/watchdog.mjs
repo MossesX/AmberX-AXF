@@ -49,7 +49,8 @@ import * as RC from './cause-core.mjs';
 import * as S from './expected-state.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const FILES = Object.freeze({ settings: 'watchdog-settings.json', last: 'watchdog-last.json', log: 'watchdog.jsonl', parked: 'watchdog-parked.json', blocks: 'watchdog-blocks.json', lock: 'watchdog.lock' });
+export const FILES = Object.freeze({ settings: 'watchdog-settings.json', last: 'watchdog-last.json', log: 'watchdog.jsonl', parked: 'watchdog-parked.json', blocks: 'watchdog-blocks.json', lock: 'watchdog.lock',
+  outbox: 'watchdog-outbox.jsonl', guard: 'guard-state.json', guardLog: 'guard.jsonl' });
 export const wfiles = (dir = S.storeDir()) => Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k, join(dir, f)]));
 
 const readJson = (f, d = null) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
@@ -57,6 +58,9 @@ const readJson = (f, d = null) => { try { return JSON.parse(readFileSync(f, 'utf
 function writeJson(f, v) { mkdirSync(dirname(f), { recursive: true }); const t = `${f}.${process.pid}.tmp`; writeFileSync(t, `${JSON.stringify(v, null, 1)}\n`); renameSync(t, f); }
 const nowIso = (env = process.env) => (Date.parse(env.AXF_EXPECTED_STATE_NOW || '') ? new Date(env.AXF_EXPECTED_STATE_NOW).toISOString() : new Date().toISOString());
 const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', timeout: 15000, ...opts });
+
+/** The guard writes its state the same atomic way. */
+export const writeState = (f, v) => writeJson(f, v);
 
 export const loadSettings = (dir = S.storeDir()) => W.normSettings(readJson(wfiles(dir).settings, {}));
 
@@ -96,7 +100,7 @@ export function listProcesses(at) {
     .map((r) => ({ pid: r.pid, args: r.args.slice(0, 300), session: sessionOf(r.pid), container: inContainer(r.pid), startedAt: new Date(Date.parse(at) - r.etimes * 1000).toISOString(), ...launchEvidence(r.pid, rows) }));
 }
 
-async function storeApi(env = process.env) {
+export async function storeApi(env = process.env) {
   const f = env.AXF_EXPECTED_STATE_BUILDS;
   if (f) return { loadStore: () => readJson(f, { builds: [] }), withStore: (fn) => { const s = readJson(f, { builds: [] }); const r = fn(s); writeJson(f, r?.builds ? r : s); return r; }, count: () => (readJson(f, { builds: [] }).builds ?? []).length };
   const m = await import(pathToFileURL(join(S.ROOT, 'framework/cli/builds-store.mjs')).href);
@@ -220,7 +224,7 @@ async function rootCause(actions, observed, { dry, env, dir, at }) {
     for (const x of stops.filter((y) => y.thing === b.thing && y.cause.key === b.launcher.key)) { x.block = b.id; x.handoff = `blocked launcher started it again (${b.count}×)${n.ok ? `, noted on ${b.fix?.build}` : ''}`; }
   }
   writeJson(f.blocks, doc);
-  const escalations = repeats.map((b) => ({ block: b.id, sent: sendFyi(RC.escalationOf({ ...b, fix: doc.blocks[b.id]?.fix ?? b.fix }, { at }), env) }));
+  const escalations = repeats.map((b) => ({ block: b.id, sent: sendFyi(RC.escalationOf({ ...b, fix: doc.blocks[b.id]?.fix ?? b.fix }, { at }), env, { dir }) }));
   return { escalations };
 }
 
@@ -287,14 +291,37 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
     // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
     if (found) appendFileSync(f.log, `${JSON.stringify(run)}\n`);
     if (rc.escalations.length) run.escalations = rc.escalations;
-    if (found && settings.notify) run.fyi = sendFyi(W.alertOf(run), env);
+    if (found && settings.notify) run.fyi = sendFyi(W.alertOf(run), env, { dir });
     writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), counts: d.counts, store: d.store, seen: W.seenOf(state, observed, d.actions) });
     return run;
   } finally { try { rmdirSync(f.lock); } catch { /* gone */ } }
 }
 
-export function sendFyi(alert, env = process.env) {
+/** One alert to the console (→ AmberX). One the console does not take (down, restarting) goes to the outbox beside the
+ *  file and is sent by the next guard run that finds the console up (flushOutbox), so no alert is lost. */
+export function sendFyi(alert, env = process.env, { dir = S.storeDir(env), queue = true } = {}) {
+  const r = postAlert(alert, env);
+  // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
+  if (alert && !r.sent && queue && r.why !== 'AXF_PIPELINE_CONSOLE=off') { appendFileSync(wfiles(dir).outbox, `${JSON.stringify({ at: nowIso(env), alert })}\n`); r.queued = true; }
+  return r;
+}
+
+/** Send what the outbox holds, oldest first; stops at the first refusal (the console is still away). → { sent, left } */
+export function flushOutbox(env = process.env, dir = S.storeDir(env)) {
+  const f = wfiles(dir).outbox;
+  if (!existsSync(f)) return { sent: 0, left: 0 };
+  const rows = readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  let i = 0;
+  for (; i < rows.length; i++) if (!postAlert({ ...rows[i].alert, body: `${rows[i].alert.body ?? ''}\n(held since ${rows[i].at}: the console was away)`.trim() }, env).sent) break;
+  const left = rows.slice(i);
+  // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
+  writeFileSync(f, left.map((x) => `${JSON.stringify(x)}\n`).join(''));
+  return { sent: i, left: left.length };
+}
+
+function postAlert(alert, env = process.env) {
   if (!alert) return { sent: false };
+  if (env.AXF_WATCHDOG_NOTIFY_REFUSE) return { sent: false, why: 'the console did not answer' }; // test: the console is away
   if (env.AXF_WATCHDOG_NOTIFY_LOG) { appendFileSync(env.AXF_WATCHDOG_NOTIFY_LOG, `${JSON.stringify(alert)}\n`); return { sent: true, key: alert.key }; } // axf-data: not data (test sink)
   const name = env.AXF_PIPELINE_CONSOLE || 'axf-console';
   if (name === 'off') return { sent: false, why: 'AXF_PIPELINE_CONSOLE=off' };

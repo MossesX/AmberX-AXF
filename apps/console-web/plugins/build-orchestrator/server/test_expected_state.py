@@ -113,6 +113,12 @@ def main() -> None:
     check(route[("GET", "/expected-state/watchdog/blocks")]()["blocks"] == [], "no launcher is blocked before the watchdog stopped anything")
     refused(lambda: run(route[("POST", "/expected-state/watchdog/clear")](Req({"what": "cron"}))), 400, "a clear without a reason is refused")
     refused(lambda: run(route[("POST", "/expected-state/watchdog/clear")](Req({"what": "cron", "why": "fix landed"}))), 404, "a clear with no open block to match")
+    # the guard (expected-state-guard@1): read-only from the console
+    g = route[("GET", "/expected-state/guard")]()
+    check(g["state"] is None and g["outbox"] == 0, "the guard before its first run: no state, nothing held")
+    check(route[("GET", "/expected-state/guard/log")](limit=5)["log"] == [], "the guard log is empty before its first run")
+    s2 = run(route[("PUT", "/expected-state/watchdog/settings")](Req({"diskPct": 90, "cleanup": False, "why": "watch only"})))["settings"]
+    check(s2["diskPct"] == 90 and s2["cleanup"] is False and s2["serverWatch"] is True, "the server watch settings go through the same route")
     print(f"expected-state api: {n} checks passed")
 
 

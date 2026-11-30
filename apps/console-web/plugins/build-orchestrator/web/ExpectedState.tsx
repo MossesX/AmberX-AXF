@@ -19,9 +19,9 @@ import type { AxfRuntime } from '@console/axf/core';
 import { Button, Chip, Section, Switch, TabGroup, TextField, controlRegistry, useRuntime } from '@console/axf/react';
 import { onBuildsUpdated } from './live';
 import {
-  ES_TABS, SETTING_KEYS, SETTING_TITLE, clearBlock, esTab, isEsTab, isSettingKey, loadBlocks, loadHistory, loadLog, loadState, loadStatus, onEsTab,
+  ES_TABS, SETTING_KEYS, SETTING_TITLE, clearBlock, esTab, isEsTab, isSettingKey, loadBlocks, loadGuard, loadGuardLog, loadHistory, loadLog, loadState, loadStatus, onEsTab,
   parseSetting, restoreBuild, saveSetting, showEsTab, statusLine, stopsOf,
-  type Block, type Change, type EsTab, type LogLine, type SettingKey, type Settings, type StateRes, type Status, type Verdict,
+  type Block, type Change, type EsTab, type GuardRun, type GuardState, type LogLine, type SettingKey, type Settings, type StateRes, type Status, type Verdict,
 } from './expectedStateApi';
 
 const T = 'VPS watchdog';
@@ -79,7 +79,8 @@ const VERDICT: Record<Verdict, { label: string; tone?: 'success' | 'warning' | '
 };
 const Mark = ({ v, dry }: { v: Verdict; dry?: boolean }) => { const x = VERDICT[v] ?? { label: v }; return <Chip tone={x.tone}>{dry && /stopped|parked/.test(x.label) ? `would be ${x.label}` : x.label}</Chip>; };
 
-type Data = { state: StateRes; status: Status; log: LogLine[]; blocks: Block[]; history: Change[] };
+type Data = { state: StateRes; status: Status; log: LogLine[]; blocks: Block[]; history: Change[]; guard: { state: GuardState | null; outbox: number }; guardLog: GuardRun[] };
+const none = { state: null, outbox: 0 };
 
 export function ExpectedStatePage() {
   const rt = useRuntime();
@@ -88,8 +89,9 @@ export function ExpectedStatePage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   useEffect(() => onEsTab(setTab), []);
-  const reload = useCallback(() => Promise.all([loadState(), loadStatus(), loadLog(100), loadBlocks(true), loadHistory(100)])
-    .then(([state, status, log, blocks, history]) => { cache = status.settings; setData({ state, status, log: log.log, blocks: blocks.blocks, history: history.history }); setError(''); }, (e: Error) => setError(e.message)), []);
+  const reload = useCallback(() => Promise.all([loadState(), loadStatus(), loadLog(100), loadBlocks(true), loadHistory(100),
+    loadGuard().catch(() => none), loadGuardLog(30).catch(() => ({ log: [] as GuardRun[] }))])
+    .then(([state, status, log, blocks, history, guard, guardLog]) => { cache = status.settings; setData({ state, status, log: log.log, blocks: blocks.blocks, history: history.history, guard, guardLog: guardLog.log }); setError(''); }, (e: Error) => setError(e.message)), []);
   useEffect(() => {
     void reload();
     const t = window.setInterval(() => { if (document.visibilityState !== 'hidden') void reload(); }, LIVE_MS);
@@ -149,6 +151,12 @@ function Summary({ d }: { d: Data }) {
       <Chip>{Object.keys(d.status.parked).length} parked</Chip>
       <Chip tone={d.status.blocks.length ? 'accent' : undefined}>{d.status.blocks.length} launcher{d.status.blocks.length === 1 ? "" : "s"} blocked</Chip>
       <Chip>list rev {d.state.state.rev}{d.state.seeded ? '' : ' (seed)'}</Chip>
+      {d.guard.state?.watchdogDown && <Chip tone="danger">watchdog down since {when(d.guard.state.watchdogDown)}</Chip>}
+      {d.guard.state?.consoleDown && <Chip tone="danger">console down since {when(d.guard.state.consoleDown)}</Chip>}
+      {d.guard.state?.diskHigh && <Chip tone="warning">disk high</Chip>}
+      {d.guard.state?.loadHigh && <Chip tone="warning">load high</Chip>}
+      {d.guard.outbox > 0 && <Chip tone="warning">{d.guard.outbox} alerts held</Chip>}
+      <Chip>guard {d.guard.state ? `ran ${ago(d.guard.state.at)}` : 'not run yet'}</Chip>
     </div>
   );
 }
@@ -245,6 +253,19 @@ function Checks({ d }: { d: Data }) {
           </ul>
         ) : <p className="axp-build-orchestrator__wd-muted">None yet.</p>}
       </Section>
+      <Section title="Server and guard (every 2 minutes)">
+        {d.guardLog.length ? (
+          <ul className="axp-build-orchestrator__wd-rows">
+            {d.guardLog.map((g) => (
+              <li key={g.at} className={g.events.some((e) => /-down$|-high$/.test(e.kind)) ? 'is-remove' : 'is-done'}>
+                <strong>{when(g.at)}</strong>{g.events.map((e) => <span key={e.kind}> <Chip>{e.kind}</Chip></span>)}
+                {g.findings.map((x, i) => <div key={`f${i}`}>{x.why}</div>)}
+                {(g.lines ?? []).map((l, i) => <div key={`l${i}`} className="axp-build-orchestrator__wd-muted">{l}</div>)}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="axp-build-orchestrator__wd-muted">{d.guard.state ? 'Nothing found on the server lately.' : 'The guard has not run yet.'}</p>}
+      </Section>
       {other.length > 0 && (
         <Section title="Settings changes and undos">
           <ul className="axp-build-orchestrator__wd-rows">
@@ -281,6 +302,10 @@ function SettingsTab({ s, busy, onSave }: { s: Settings; busy: string; onSave: (
       <Switch label={SETTING_TITLE.notify} checked={s.notify} disabled={!!busy} onChange={(v) => onSave('notify', v)} />
       <NumberSetting k="intervalMin" value={s.intervalMin} min={5} max={20} busy={busy} onSave={onSave} />
       <NumberSetting k="graceSec" value={s.graceSec} min={0} max={3600} busy={busy} onSave={onSave} />
+      <Switch label={SETTING_TITLE.serverWatch} checked={s.serverWatch} disabled={!!busy} onChange={(v) => onSave('serverWatch', v)} />
+      <Switch label={SETTING_TITLE.cleanup} checked={s.cleanup} disabled={!!busy || !s.serverWatch} onChange={(v) => onSave('cleanup', v)} hint="Docker build cache, finished build folders older than 3 days, old backups; leftovers of builds not on the list when the load is high; the console when it stops answering." />
+      <NumberSetting k="diskPct" value={s.diskPct} min={50} max={99} busy={busy} onSave={onSave} />
+      <NumberSetting k="loadFactor" value={s.loadFactor} min={1} max={10} busy={busy} onSave={onSave} />
       {s.at && <p className="axp-build-orchestrator__wd-muted">Last changed {when(s.at)} by {s.by}: {s.why}</p>}
     </div>
   );
