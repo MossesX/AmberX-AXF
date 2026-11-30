@@ -22,7 +22,7 @@
     "at": { "$ref": "#/$defs/iso", "description": "When the switch was decided" },
     "resetAt": { "$ref": "#/$defs/isoOrEmpty", "description": "When the from-account works again" },
     "outcome": { "enum": ["switched", "waiting", "resumed", "dropped"], "description": "switched = went on at once on `to`; waiting = parked, no account has the model; resumed = a waiting job the retry pass started again; dropped = a waiting job that no longer exists" },
-    "waitReason": { "type": "string", "pattern": "^$|^[a-z][a-z0-9-]{0,39}$", "examples": ["no-accounts", "model-unavailable", "api-only", "all-limited", "all-tried"], "description": "Why the job waits; \"\" unless it waited" },
+    "waitReason": { "type": "string", "pattern": "^$|^[a-z][a-z0-9-]{0,39}$", "examples": ["no-accounts", "all-tried", "model-unavailable", "api-only", "all-limited"], "description": "Why the job waits; \"\" unless it waited" },
     "retryAt": { "$ref": "#/$defs/isoOrEmpty", "description": "Waiting: the first time an account with the model frees up" },
     "resumedAt": { "$ref": "#/$defs/isoOrEmpty" },
     "resumedOn": { "$ref": "#/$defs/accountOrEmpty", "description": "The account a waiting job resumed on" },

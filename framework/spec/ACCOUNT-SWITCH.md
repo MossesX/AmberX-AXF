@@ -132,13 +132,15 @@ The waiting list is every record whose `outcome` is `waiting`.
 | `reason` | Means |
 | --- | --- |
 | `no-accounts` | no enabled account at all |
-| `model-unavailable` | no enabled account can run this model |
+| `all-tried` | every enabled account was already tried in this job run (one account only: the one that hit its limit) |
+| `model-unavailable` | accounts are left, but none of them can run this model (or the job names no model) |
 | `api-only` | only API accounts have the model free and overflow is off |
-| `all-limited` | every account with the model is on its limit (or capped) |
-| `all-tried` | every account with the model was already tried in this job run |
+| `all-limited` | every account left with the model is on its limit, or over its spend cap |
+
+Checked in that order; the first that holds is the reason.
 
 `retryAt` is the earliest `limited.until` among the enabled accounts that have the model and may be used under the
-current overflow setting (`''` when none has a reset time).
+current overflow setting (`''` when none has a reset time). The from-account counts: it frees up at its own reset.
 
 What the host does on a wait:
 
