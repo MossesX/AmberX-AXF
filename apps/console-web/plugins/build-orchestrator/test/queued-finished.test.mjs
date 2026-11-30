@@ -25,6 +25,7 @@ store.withStore((s) => {
     build('held', { branch: 'claude/held', pipeline: { heldAt: '2026-11-30T05:00:00.000Z', heldBy: 'console', heldWhy: 'test' } }),
     build('retried', { status: 'pending', branch: 'claude/retried', pr: '2000' }),
     build('retried-open', { status: 'pending', branch: 'claude/retried-open', steps: [step('s1', true), step('s2', false)] }),
+    build('gone', { status: 'landing', branch: 'claude/gone', pr: '3000', deleted: true, deletedAt: '2026-11-30T05:00:00.000Z' }),
   );
   return s;
 }, { by: 'test', action: 'seed' });
