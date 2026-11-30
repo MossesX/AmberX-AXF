@@ -24,7 +24,7 @@ const seeded = () => C.apply({}, { op: 'seed', seed: S.seedDoc(), why: 'first do
 
 test('attribute: the nearest meaningful launcher wins (dispatcher under cron), stamps first, then unit, session, statusBy', () => {
   const via = (e) => RC.attribute(e).key;
-  assert.equal(via({ chain: ['bash deploy/claude-headless.sh --name x', 'node apps/console-web/plugins/build-orchestrator/orchestrator.mjs tick', '/usr/sbin/CRON -f'] }), 'dispatcher:orchestrator.mjs tick');
+  assert.equal(via({ chain: ['bash deploy/claude-headless.sh --name x', 'node apps/console-web/plugins/build-orchestrator/orchestrator.mjs tick', '/usr/sbin/CRON -f'] }), 'dispatcher:orchestrator.mjs tick'); // axf-plugin:build-orchestrator
   assert.equal(via({ chain: ['/bin/sh -c node deploy/lander/lander.mjs run'], unit: 'axf-lander.service' }), 'lander:lander.mjs');
   assert.equal(via({ chain: ['/bin/sh -c /root/sweep.sh', '/usr/sbin/CRON -f'] }), 'cron');
   assert.equal(via({ chain: ['node /opt/axf/x.mjs'], unit: 'axf-agent-swarm.service' }), 'systemd:axf-agent-swarm.service');
@@ -136,7 +136,7 @@ test('a real pass: every stop names its launcher, blocks it, files one Fable fix
   assert.match(t.lines(join(t.dir, 'fyi.jsonl'))[0].body, /launched by lander/);
 
   // the gate: the dispatcher may not start build stale again; another build, or once allowed, it may
-  writeFileSync(t.env.AXF_EXPECTED_STATE_GATE_EVIDENCE, JSON.stringify({ chain: ['node apps/console-web/plugins/build-orchestrator/orchestrator.mjs tick'] }));
+  writeFileSync(t.env.AXF_EXPECTED_STATE_GATE_EVIDENCE, JSON.stringify({ chain: ['node apps/console-web/plugins/build-orchestrator/orchestrator.mjs tick'] })); // axf-plugin:build-orchestrator
   const g = t.run('gate', '--session', 'axf-stale--b', '--build', 'stale');
   assert.equal(g.status, 3); assert.match(g.stdout, /refused: dispatcher:orchestrator.mjs tick may not start build:stale again/);
   const ok = t.run('gate', '--session', 'axf-other--b', '--build', 'other');

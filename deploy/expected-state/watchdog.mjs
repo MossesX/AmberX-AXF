@@ -158,7 +158,7 @@ export async function parkBuild(a, { env = process.env, at } = {}) {
 // ---------------------------------------------------------------- root cause (expected-state-cause@1, cause-core.mjs)
 
 export const loadBlocks = (dir = S.storeDir()) => RC.normBlocks(readJson(wfiles(dir).blocks, RC.emptyBlocks()));
-const ORCH = () => join(S.ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs');
+const ORCH = () => join(S.ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs'); // axf-plugin:build-orchestrator
 
 /** The evidence for one action → what launched it. A session is judged by its launch stamp, else by who made its build active. */
 export function causeOf(a, observed) {

@@ -139,7 +139,7 @@ enforcing pass would park every build the dispatcher holds.
 FYI: one alert per pass that found something, `POST /api/alerts` source `pipeline`, key `expected-state:watchdog:<at>`,
 notify type `expected-state.watchdog` (build orchestrator `notify.json`), pushed to AmberX at normal priority.
 
-Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/watchdog`, `…/watchdog/log`,
+Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/watchdog`, `…/watchdog/log`, <!-- axf-plugin:build-orchestrator -->
 `PUT …/watchdog/settings`, `POST …/watchdog/restore` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin
 commands `expected-state-watchdog`, `expected-state-watchdog-log`, `expected-state-watchdog-settings`,
 `expected-state-watchdog-restore`. A pass itself runs on the host only (it needs the host's tmux and processes).
@@ -195,7 +195,7 @@ blocks too.
 
 ## The page (view:expected-state)
 
-Console → Builds → **VPS watchdog** (`apps/console-web/plugins/build-orchestrator/web/ExpectedState.tsx`): Brett's
+Console → Builds → **VPS watchdog** (`apps/console-web/plugins/build-orchestrator/web/ExpectedState.tsx`): Brett's <!-- axf-plugin:build-orchestrator -->
 monitor. It re-reads every 15 s while open and on every `builds.updated` event; there is no Refresh button. Tabs
 (framework TabGroup `expected-state.tabs`):
 

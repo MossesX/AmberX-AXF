@@ -99,7 +99,7 @@ test('alerts: one per event with what was done; a cleanup with no event still te
   for (const a of [...al, ...quiet]) for (const [k, v] of Object.entries(a.meta)) assert.ok(['string', 'number', 'boolean'].includes(typeof v), `meta.${k} is flat`);
   for (const a of [...al, ...quiet]) assert.match(a.link, /^(view:|settings:|https?:\/\/)/, 'the console takes view:, settings: or http(s) links only');
   // the notify types match the keys
-  const types = JSON.parse(readFileSync(join(HERE, '../../apps/console-web/plugins/build-orchestrator/notify.json'), 'utf8'));
+  const types = JSON.parse(readFileSync(join(HERE, '../../apps/console-web/plugins/build-orchestrator/notify.json'), 'utf8')); // axf-plugin:build-orchestrator
   const list = Object.values(types).find(Array.isArray);
   for (const k of Object.values(G.KEYS)) assert.ok(list.some((t) => t.match?.keyPrefix === k), `a notify type for ${k}`);
 });

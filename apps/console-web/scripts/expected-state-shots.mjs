@@ -1,7 +1,7 @@
 /**
  * Screenshots of the VPS watchdog page (view:expected-state, build expected-state-watchdog-vps-only-what) for UI
  * Review → Screenshots: desktop and phone, one per tab (ES_SHOTS_ONLY=running,stopped picks tabs), against
- * `vite preview` of dist/ with /api/plugins/build-orchestrator/expected-state… answered from a fixed fixture (no VPS).
+ * `vite preview` of dist/ with /api/plugins/build-orchestrator/expected-state… answered from a fixed fixture (no VPS). axf-plugin:build-orchestrator
  *
  *   node scripts/expected-state-shots.mjs <out-dir>        (build first: npm run build)
  *   ES_SHOTS_PORT=<port> (default: a free one) · PW_CHROMIUM=<chromium path>
@@ -57,7 +57,7 @@ const STATUS = { ok: true, $axf: 'expected-state-watchdog@1', settings: SETTINGS
 const LOG = { ok: true, log: [PASS, { $axf: 'expected-state-watchdog-settings@1', at: at(600), by: SETTINGS.by, why: SETTINGS.why, before: { ...SETTINGS, dryRun: false }, after: SETTINGS }, ENFORCED] };
 const HISTORY = { ok: true, history: [
   { rev: 12, at: at(40), by: 'dispatcher', why: 'the build runs its Opus phase', op: 'allow', source: 'dispatcher', said: 'expected-state launch expected-state-watchdog-vps-only-what --why "the build runs its Opus phase" --until 6h', added: [{ kind: 'build', match: 'expected-state-watchdog-vps-only-what' }, { kind: 'session', match: 'axf-expected-state-watchdog-vps-only-what--*' }] },
-  { rev: 11, at: at(400), by: 'console:brett', why: 'done with it', op: 'disallow', source: 'api', said: 'POST /api/plugins/build-orchestrator/expected-state/finish {"build":"old-split","why":"done with it"}', removed: [{ kind: 'build', match: 'old-split' }] }] };
+  { rev: 11, at: at(400), by: 'console:brett', why: 'done with it', op: 'disallow', source: 'api', said: 'POST /api/plugins/build-orchestrator/expected-state/finish {"build":"old-split","why":"done with it"}', removed: [{ kind: 'build', match: 'old-split' }] }] }; // axf-plugin:build-orchestrator
 const ME = { wall: false, hub: '', appearanceHub: 'off', user: null, admin: true, role: 'admin', themes: true, plugins: [] };
 
 const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { cwd: APP, detached: true, stdio: process.env.ES_SHOTS_DEBUG ? 'inherit' : 'ignore' });
