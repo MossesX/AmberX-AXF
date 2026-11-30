@@ -363,6 +363,64 @@ def test_place() -> None:
     assert client.get(f"{U}/place").status_code == 503
 
 
+def test_driver_routes() -> None:
+    """ui-driver@1 over REST: every verb relays the driver frame; approvals and owner-only refused server-side; no console;
+    timeout."""
+    reset()
+    for verb, body, want in [
+        ("find", {"query": "save"}, {"verb": "find", "query": {"name": "save"}}),
+        ("click", {"name": "Save", "in": "dialog"}, {"verb": "click", "query": {"name": "Save", "in": "dialog"}}),
+        ("type", {"query": {"label": "Build name"}, "value": "nightly"}, {"verb": "type", "value": "nightly"}),
+        ("toggle", {"name": "Dark mode", "value": "on"}, {"verb": "toggle", "value": True}),
+        ("pick", {"name": "Model", "value": "Opus"}, {"verb": "pick", "value": "Opus"}),
+        ("scroll", {"dir": "down"}, {"verb": "scroll", "scroll": {"dir": "down"}}),
+        ("menu", {"name": "Builds", "menu": "context"}, {"verb": "open-menu", "options": {"menu": "context"}}),
+    ]:
+        r = client.post(f"{U}/driver/{verb}", json=body)
+        assert r.status_code == 200, (verb, r.json())
+        sent_cmd = fake.sent[-1]
+        assert sent_cmd["$axf"] == "ui-driver@1", verb
+        for k, v in want.items():
+            assert sent_cmd.get(k) == v, (verb, k, sent_cmd)
+    r = client.get(f"{U}/driver/elements?in=dialog&role=button")
+    assert r.status_code == 200 and fake.sent[-1]["verb"] == "elements" and fake.sent[-1]["in"] == "dialog"
+    r = client.post(f"{U}/ui", json={"verb": "click", "query": "Save"})
+    assert r.status_code == 200 and fake.sent[-1]["query"] == {"name": "Save"}, "POST /ui takes the verb in the body"
+    # shape errors
+    assert client.post(f"{U}/driver/click", json={}).status_code == 400
+    assert client.post(f"{U}/driver/type", json={"name": "x"}).status_code == 400
+    assert client.post(f"{U}/driver/fly", json={"name": "x"}).status_code == 400
+    # person-only and owner-only: refused before the console sees anything
+    n = len(fake.sent)
+    for body in ({"name": "Approve"}, {"name": "deny build"}, {"name": "OK", "in": "approvals"}, {"target": "view:approvals/button:approve"}):
+        r = client.post(f"{U}/driver/click", json=body)
+        assert r.status_code == 403 and r.json()["personOnly"] is True, body
+    assert len(fake.sent) == n, "refusals never reach the console"
+    owner = next((s for s in cc.inventory().get("settings", []) or [] if s.get("personOnly")), None)
+    if owner:
+        r = client.post(f"{U}/driver/toggle", json={"target": owner["address"]})
+        assert r.status_code == 403 and r.json()["guard"] == "owner"
+    # find on an approval still reads (drivable false comes from the console)
+    assert client.post(f"{U}/driver/find", json={"name": "Approve"}).status_code == 200
+    # destructive with confirm is tagged confirm
+    r = client.post(f"{U}/driver/click", json={"name": "Delete build", "confirm": "ui-driver:button:delete-build"})
+    assert r.json()["policy"]["tag"] == "confirm"
+    # no console open
+    fake.open = False
+    r = client.post(f"{U}/driver/click", json={"name": "Save"})
+    assert r.status_code == 503 and r.json()["because"] == "no console open" and r.json()["openUrl"]
+    fake.open = True
+    # a console that never answers: timeout
+    import time as _t
+    slow = fake.control
+    fake.control = lambda *a, **k: (_t.sleep(3), slow(*a, **k))[1]  # type: ignore[method-assign]
+    try:
+        r = client.post(f"{U}/driver/click", json={"name": "Save", "timeoutS": 1})
+        assert r.status_code == 503 and r.json()["because"] == "timeout"
+    finally:
+        fake.control = slow  # type: ignore[method-assign]
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in list(globals().items()):

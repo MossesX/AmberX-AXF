@@ -8,6 +8,10 @@
     POST /scroll    {dir, amount?, to?, address?}   scroll the active pane (or the pane of `address`)
     POST /plugins/{id}/enable|disable  {force?, by?}  turn a plugin on / off (server-side, no browser needed)
     POST /voice     {text, to?}             a spoken phrase → its command, run; `say` = the line to speak back
+    POST /driver/{find|click|type|toggle|pick|scroll|menu}  {query | name, in?, role?, nth?, value?, scroll?, options?,
+                    confirm?, reason?, by?, to?, timeoutS?}   the UI driver (ui-driver@1): anything on screen by what it says
+    GET  /driver/elements?in=&role=        what is on screen now (ui-elements@1); refs work in the next command
+    POST /ui        {verb, query, …}        the same driver, verb in the body (CONSOLE-CONTROL.md → Transports)
 
 Commands that need the page go to the open console over the console-commands relay (console-commands@1 `control`); the
 answer is the console's own envelope with its live `state`. No console open → 503 `unavailable` with `openUrl`.
@@ -23,7 +27,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
@@ -43,6 +47,11 @@ VERB_RULES: dict[str, tuple[str, str]] = {
     "set": ("write", "control.console.write"), "scroll": ("navigate", "control.console.navigate"), "focus": ("navigate", "control.console.navigate"),
     "search": ("read", "control.console.read"), "list": ("read", "control.console.read"),
     "plugin.enable": ("write", "control.plugins.write"), "plugin.disable": ("write", "control.plugins.write"),
+    # the UI driver (ui-driver@1); `scroll` is shared with console-control and navigates in both
+    "find": ("read", "control.console.read"), "elements": ("read", "control.console.read"),
+    "click": ("write", "control.console.write"), "type": ("write", "control.console.write"),
+    "toggle": ("write", "control.console.write"), "pick": ("write", "control.console.write"),
+    "open-menu": ("navigate", "control.console.navigate"),
 }
 RATE_WINDOW_S = 10.0
 RATE_MAX = 120         # commands per caller per window (reads and navigation)
@@ -64,6 +73,8 @@ def policy_of(cmd: dict[str, Any]) -> dict[str, Any]:
         effect, requires = VERB_RULES["open"]
     tag = "allow" if effect in ("read", "navigate") else "veto"
     destructive = False
+    if cmd.get("$axf") == DRIVER_FRAME and cmd.get("confirm") and effect == "write":
+        tag, destructive = "confirm", True
     if cmd.get("verb") == "press":
         word = str(cmd.get("address") or "").rsplit("/", 1)[-1].split(":", 1)[-1]
         spec = cc.press_spec(str(cmd.get("address") or ""))
@@ -128,8 +139,9 @@ def _shown_value(cmd: dict[str, Any]) -> Any:
 
 def audit(cmd: dict[str, Any], r: dict[str, Any], by: str, audience: str, policy: dict[str, Any]) -> None:
     """One line per command: data/audit.jsonl and the console's terminal log."""
-    line = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "by": by, "audience": audience, "verb": cmd.get("verb"), "address": cmd.get("address"),
-            "value": _shown_value(cmd), "query": (cmd.get("query") or {}).get("q"), "reason": cmd.get("reason"), "policy": policy["tag"],
+    q = cmd.get("query") if isinstance(cmd.get("query"), dict) else {}
+    line = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "by": by, "audience": audience, "verb": cmd.get("verb"), "address": cmd.get("address") or q.get("target"),
+            "value": _shown_value(cmd), "query": q.get("q") or q.get("name") or q.get("text") or q.get("label") or q.get("ref"), "reason": cmd.get("reason"), "policy": policy["tag"],
             "ok": bool(r.get("ok")), "code": r.get("code"), "source": r.get("source") or ("console" if r.get("client") else None), "client": r.get("client")}
     line = {k: v for k, v in line.items() if v not in (None, "")}
     try:
@@ -142,7 +154,7 @@ def audit(cmd: dict[str, Any], r: dict[str, Any], by: str, audience: str, policy
     try:
         import console_context
         if console_context.log is not None:
-            console_context.log("console-control", f"{by}: {cmd.get('verb')} {cmd.get('address') or (cmd.get('query') or {}).get('q') or ''} → {'ok' if r.get('ok') else r.get('code')}")
+            console_context.log("console-control", f"{by}: {cmd.get('verb')} {line.get('address') or line.get('query') or ''} → {'ok' if r.get('ok') else r.get('code')}")
     except Exception:  # noqa: BLE001 — tests without the console
         pass
 
@@ -344,6 +356,146 @@ def voice(text: str, by: str = "voice", audience: str = OWNER, grants: set[str] 
     return {**ans, "heard": text, "intent": intent, "command": {k: v for k, v in cmd.items() if k != "$axf"}, "say": cc.voice_reply(intent, ans, (hit or {}).get("label", ""))}
 
 
+# ---------------------------------------------------------------------- the UI driver (ui-driver@1)
+
+DRIVER_FRAME = "ui-driver@1"
+# REST / MCP / CLI verb → the driver's verb (`menu` is the short name of open-menu)
+DRIVER_VERBS = {"find": "find", "click": "click", "type": "type", "toggle": "toggle", "pick": "pick", "scroll": "scroll", "menu": "open-menu", "open-menu": "open-menu", "elements": "elements"}
+DRIVER_QUERY_KEYS = ("name", "text", "label", "ariaLabel", "target", "ref", "role", "in", "nth")
+DRIVER_NEEDS_QUERY = ("click", "type", "toggle", "pick", "open-menu")
+DRIVER_TIMEOUT_S = 20.0
+DRIVER_TIMEOUT_MAX_S = 60.0
+# approval surfaces (= UI_DRIVER_GUARD_SCOPES) and the decision words (= the engine's guard); never driven, whatever the page says
+GUARD_SCOPES = ("approval", "approvals")
+DECIDING_WORDS = ("approve", "deny", "veto", "reject")
+
+
+def driver_normalize(verb: str, b: dict[str, Any]) -> dict[str, Any]:
+    """A ui-driver@1 command from a REST / MCP / CLI body. `query` may be a string (a name), an object, or spread on the
+    body (`name`, `in`, `role`, `nth`, `target`, `ref`). Raises invalid; the engine in the console checks the rest."""
+    v = DRIVER_VERBS.get(str(verb or "").strip().lower())
+    if v is None:
+        raise cc.ControlError("invalid", f"verb must be one of {', '.join(k for k in DRIVER_VERBS if k != 'open-menu')}", field="verb")
+    cmd: dict[str, Any] = {"$axf": DRIVER_FRAME, "verb": v}
+    raw = b.get("query")
+    if isinstance(raw, str) and raw.strip():
+        q: dict[str, Any] = {"name": raw.strip()}
+    elif isinstance(raw, dict):
+        q = {k: raw[k] for k in DRIVER_QUERY_KEYS if raw.get(k) not in (None, "")}
+    else:
+        q = {}
+    for k in DRIVER_QUERY_KEYS:
+        if k not in q and b.get(k) not in (None, ""):
+            q[k] = b[k]
+    if "nth" in q:
+        try:
+            q["nth"] = int(q["nth"])
+        except (TypeError, ValueError):
+            raise cc.ControlError("invalid", "nth must be a whole number (1 = the first)", field="nth") from None
+    if v == "elements":
+        cmd.update({k: q[k] for k in ("in", "role") if k in q})
+        return cmd
+    if q:
+        cmd["query"] = q
+    named = any(q.get(k) not in (None, "") for k in ("name", "text", "label", "ariaLabel", "target", "ref"))
+    if v in DRIVER_NEEDS_QUERY and not named:
+        raise cc.ControlError("invalid", f"{verb} needs something to name the element (query, name, target or ref)", field="query")
+    if v == "type" and not isinstance(b.get("value"), str):
+        raise cc.ControlError("invalid", "type needs value (the text)", field="value")
+    if v == "pick" and b.get("value") in (None, ""):
+        raise cc.ControlError("invalid", "pick needs value (the option)", field="value")
+    if v == "toggle" and "value" in b and b["value"] is not None:
+        val = b["value"]
+        if isinstance(val, str):
+            low = val.strip().lower()
+            val = True if low in cc.TRUE_WORDS else False if low in ("false", "off", "no", "0", "disable", "disabled") else "toggle" if low == "toggle" else val
+        if val not in (True, False, "toggle"):
+            raise cc.ControlError("invalid", "toggle value is true, false or \"toggle\"", field="value")
+        cmd["value"] = val
+    elif "value" in b and b["value"] not in (None, ""):
+        cmd["value"] = b["value"]
+    if v == "scroll":
+        sc = b.get("scroll") if isinstance(b.get("scroll"), dict) else {k: b[k] for k in ("dir", "amount") if k in b}
+        if sc.get("dir") is None and named:
+            sc = {"dir": "to"}
+        if str(sc.get("dir") or "") not in SCROLL_DIRS:
+            raise cc.ControlError("invalid", f"scroll.dir must be one of {', '.join(SCROLL_DIRS)}", field="scroll.dir")
+        cmd["scroll"] = {k: sc[k] for k in ("dir", "amount") if sc.get(k) not in (None, "")}
+    for k in ("options", "confirm", "reason"):
+        if b.get(k) not in (None, "", {}):
+            cmd[k] = b[k]
+    if v == "open-menu" and b.get("menu") in ("popup", "context"):
+        cmd["options"] = {**(cmd.get("options") or {}), "menu": b["menu"]}
+    return cmd
+
+
+def _first_word(s: Any) -> str:
+    w = str(s or "").strip().lower().split()
+    return w[0] if w else ""
+
+
+def driver_precheck(cmd: dict[str, Any]) -> None:
+    """Refusals that don't need the page, server-side as well as in the console: approvals and decisions are Brett's own
+    tap, owner-only settings his own click (CONSOLE-CONTROL.md → What is never drivable). `find` / `elements` still read."""
+    if cmd.get("verb") in ("find", "elements", "scroll"):
+        return
+    q = cmd.get("query") or {}
+    scope = str(q.get("in") or "").strip().lower()
+    if scope in GUARD_SCOPES:
+        raise cc.ControlError("denied", "approvals are decisions only Brett makes with his own tap", requires="person", personOnly=True, guard="person")
+    for k in ("name", "text", "label", "ariaLabel"):
+        if _first_word(q.get(k)) in DECIDING_WORDS:
+            raise cc.ControlError("denied", f"{q[k]} is a decision only Brett makes with his own tap", requires="person", personOnly=True, guard="person")
+    target = str(q.get("target") or "")
+    if target:
+        leaf = target.rsplit("/", 1)[-1]
+        if leaf.startswith("setting:"):
+            spec = cc.setting_spec(target)
+            if spec is not None and (spec.get("personOnly") or spec.get("ownerOnly")):
+                raise cc.ControlError("denied", f"{spec.get('label') or spec.get('key')} is owner-only: only Brett's own click in the console changes it", requires="person", personOnly=True, guard="owner")
+        else:
+            spec = cc.press_spec(target)
+            if bool(spec and spec.get("personOnly")) or cc.DECIDING_RE.search(leaf.split(":", 1)[-1]):
+                raise cc.ControlError("denied", f"{(spec or {}).get('label') or leaf} is a decision only Brett makes with his own tap", requires="person", personOnly=True, guard="person")
+
+
+def driver_run(cmd: dict[str, Any], by: str, audience: str, grants: set[str], to: str = "recent", timeout_s: float | None = None) -> dict[str, Any]:
+    """Precheck, then the guarded relay to the live console, bounded by a timeout (the relay tries consoles in turn; a page
+    that never answers must not hold the caller). No console open → unavailable with openUrl."""
+    try:
+        driver_precheck(cmd)
+    except cc.ControlError as e:
+        r = {**e.envelope(), "$axf": DRIVER_FRAME, "verb": cmd.get("verb")}
+        policy = policy_of(cmd)
+        audit(cmd, r, by, audience, {**policy, "tag": "person"})
+        return {**r, "policy": {"tag": "person", "effect": policy["effect"], "readOnly": policy["readOnly"], "destructive": False}}
+    limit = min(max(float(timeout_s or DRIVER_TIMEOUT_S), 1.0), DRIVER_TIMEOUT_MAX_S)
+    box: dict[str, Any] = {}
+    t = threading.Thread(target=lambda: box.__setitem__("r", guarded(cmd, by, audience, grants, to)), daemon=True, name="ui-driver")
+    t.start()
+    t.join(limit)
+    if "r" not in box:
+        return {"$axf": DRIVER_FRAME, "ok": False, "code": "unavailable", "because": "timeout", "verb": cmd.get("verb"),
+                "message": f"the console did not answer within {limit:.0f} s (it may still be carrying the command out)", "openUrl": CONSOLE_URL + "/"}
+    r = box["r"]
+    return r if r.get("$axf") else {**r, "$axf": DRIVER_FRAME}
+
+
+def driver(verb: str, b: dict[str, Any], by: str = "", audience: str = OWNER, grants: set[str] | None = None) -> dict[str, Any]:
+    """One driver command from a body (what /driver/{verb} answers; MCP and the CLI use it too)."""
+    try:
+        cmd = driver_normalize(verb, b)
+    except cc.ControlError as e:
+        return {**e.envelope(), "$axf": DRIVER_FRAME}
+    who = str(b.get("by") or by or "api")[:80]
+    timeout = b.get("timeoutS")
+    try:
+        timeout_f = float(timeout) if timeout not in (None, "") else None
+    except (TypeError, ValueError):
+        timeout_f = None
+    return driver_run(cmd, who, audience, grants if grants is not None else {"*"}, str(b.get("to") or "recent"), timeout_f)
+
+
 def _kinds(v: str | None) -> list[str] | None:
     ks = [k.strip() for k in (v or "").split(",") if k.strip()]
     return ks or None
@@ -366,6 +518,27 @@ def router_for(auth: Any) -> APIRouter:
         if b.get("by"):
             cmd["by"] = str(b["by"])[:80]
         return await go(request, cmd, str(b.get("to") or "recent"))
+
+    async def drive(request: Request, verb: str, b: dict[str, Any]) -> JSONResponse:
+        audience, name = audience_of(request)
+        return answer(await run_in_threadpool(driver, verb, b, name, audience, grants_of(request)))
+
+    @r.get("/driver/elements")
+    async def driver_elements(request: Request, within: str = Query("", alias="in"), role: str = "", to: str = "recent") -> JSONResponse:
+        return await drive(request, "elements", {"in": within, "role": role, "to": to})
+
+    @r.get("/ui/elements")
+    async def ui_elements(request: Request, within: str = Query("", alias="in"), role: str = "", to: str = "recent") -> JSONResponse:
+        return await drive(request, "elements", {"in": within, "role": role, "to": to})
+
+    @r.post("/driver/{verb}")
+    async def driver_route(request: Request, verb: str) -> JSONResponse:
+        return await drive(request, verb, await _body(request))
+
+    @r.post("/ui")
+    async def ui_route(request: Request) -> JSONResponse:
+        b = await _body(request)
+        return await drive(request, str(b.get("verb") or ""), b)
 
     @r.get("/targets")
     async def targets_route(request: Request, under: str = "", kinds: str = "", source: str = "auto") -> JSONResponse:
