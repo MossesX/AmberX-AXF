@@ -250,7 +250,11 @@ async function poll(probe, timeoutMs, everyMs = POLL_MS) {
   }
 }
 /** A status the canary must never reach on the way: stop the wait at once with why. */
-const fatalIf = (s) => (S.bad.includes(s.status) ? { ok: false, fatal: true, evidence: { status: s.status, note: clip(s.b.pipeline?.note || s.b.failure?.why || '', 300), failure: s.b.failure ?? null } } : null);
+// While the lander lands the canary (lander@1), `failed` with a retry on the way is the lander working (a merge GitHub
+// refused → main pulled in and CI again; a red head → a fix session): the stage keeps polling. Only a landing the lander
+// stopped (its ladder's top, held for Brett) is fatal there.
+const landerRetrying = (s) => s.status === 'failed' && !!s.b.failure?.retry && s.b.failure.retry !== 'hold' && !s.b.failure?.stopped;
+const fatalIf = (s, { landing = false } = {}) => (S.bad.includes(s.status) && !(landing && landerRetrying(s)) ? { ok: false, fatal: true, evidence: { status: s.status, note: clip(s.b.pipeline?.note || s.b.failure?.why || '', 300), failure: s.b.failure ?? null } } : null);
 
 // ------------------------------------------------------------------------------------------------- stages
 
@@ -362,7 +366,7 @@ export const STAGES = [
     async run(ctx) {
       return poll(async () => {
         const s = await readCanary(ctx.id);
-        const f = fatalIf(s); if (f) return f;
+        const f = fatalIf(s, { landing: true }); if (f) return f;
         const steps = (s.b.steps ?? []).filter((x) => !x.skip);
         const open = steps.filter((x) => !stepDone(x)).map((x) => x.id);
         const lv = json(node(LIVE, ['status', '--json'], { timeoutSec: 60 })) ?? {};
@@ -379,7 +383,7 @@ export const STAGES = [
     async run(ctx) {
       return poll(async () => {
         const s = await readCanary(ctx.id);
-        const f = fatalIf(s); if (f) return f;
+        const f = fatalIf(s, { landing: true }); if (f) return f;
         if (!after(s.status, 'built', 'done')) return { ok: false, evidence: { status: s.status } };
         const { why, prs } = await canaryPrs(ctx.id, s.b.pr);
         if (why) return { ok: false, evidence: { status: s.status, error: why } };
@@ -391,27 +395,31 @@ export const STAGES = [
     },
   },
   {
-    name: 'ci', title: 'CI ran once', timeoutMin: 60, badge: 'built',
+    name: 'ci', title: 'CI ran once per head', timeoutMin: 60, badge: 'built',
     async run(ctx) {
       return poll(async () => {
         const s = await readCanary(ctx.id);
-        const f = fatalIf(s); if (f) return f;
+        const f = fatalIf(s, { landing: true }); if (f) return f;
         const n = ctx.pr || Number(String(s.b.pr || '').match(/(\d+)\s*$/)?.[1]);
         if (!n) return { ok: false, evidence: { status: s.status, error: 'no PR yet' } };
         const pr = await gh(`/repos/{repo}/pulls/${n}`);
         if (!pr.ok) return { ok: false, evidence: { error: pr.why } };
-        const ref = pr.body.head.ref;
-        const runs = await gh(`/repos/{repo}/actions/runs?branch=${encodeURIComponent(ref)}&event=pull_request&per_page=100`);
+        const ref = pr.body.head.ref; const sha = pr.body.head.sha;
+        // every event: the lander starts CI itself (workflow_dispatch on the head; the workflow has no pull_request
+        // trigger), and after a refused merge it pulls main in and runs CI once on that new head
+        const runs = await gh(`/repos/{repo}/actions/runs?branch=${encodeURIComponent(ref)}&per_page=100`);
         if (!runs.ok) return { ok: false, evidence: { error: runs.why } };
-        const list = (runs.body.workflow_runs ?? []).map((r) => ({ id: r.id, name: r.name, sha: r.head_sha, attempt: r.run_attempt, status: r.status, conclusion: r.conclusion || '' }));
-        const per = {}; for (const r of list) (per[r.name] ??= []).push(r);
+        const list = (runs.body.workflow_runs ?? []).map((r) => ({ id: r.id, name: r.name, event: r.event, sha: r.head_sha, attempt: r.run_attempt, status: r.status, conclusion: r.conclusion || '' }));
+        // CI runs once per head: the same workflow twice on one head (or a re-run attempt) is the rule broken
+        const per = {}; for (const r of list) (per[`${r.name}@${r.sha}`] ??= []).push(r);
         const twice = Object.entries(per).filter(([, v]) => v.length > 1 || v.some((r) => r.attempt > 1)).map(([k]) => k);
-        const running = list.filter((r) => r.status !== 'completed');
-        const red = list.filter((r) => r.status === 'completed' && !['success', 'skipped', 'neutral'].includes(r.conclusion));
-        ctx.ciHead = list[0]?.sha || '';
-        const ev = { pr: n, head: ref, sha: pr.body.head.sha, runs: list, ...(twice.length ? { ranMoreThanOnce: twice } : {}), ...(red.length ? { red: red.map((r) => r.name) } : {}) };
+        const onHead = list.filter((r) => r.sha === sha);
+        const running = onHead.filter((r) => r.status !== 'completed');
+        const red = onHead.filter((r) => r.status === 'completed' && !['success', 'skipped', 'neutral'].includes(r.conclusion));
+        if (onHead.length && !running.length && !red.length) ctx.ciHead = sha;
+        const ev = { pr: n, head: ref, sha, status: s.status, runs: list, ...(twice.length ? { ranMoreThanOnce: twice } : {}), ...(red.length ? { red: red.map((r) => r.name) } : {}) };
         if (twice.length) return { ok: false, fatal: true, evidence: ev };
-        return { ok: list.length > 0 && !running.length && !red.length, evidence: ev };
+        return { ok: onHead.length > 0 && !running.length && !red.length, evidence: ev };
       }, this.timeoutMin * 60e3);
     },
   },
@@ -420,7 +428,7 @@ export const STAGES = [
     async run(ctx) {
       return poll(async () => {
         const s = await readCanary(ctx.id);
-        const f = fatalIf(s); if (f) return f;
+        const f = fatalIf(s, { landing: true }); if (f) return f;
         const n = ctx.pr || Number(String(s.b.pr || '').match(/(\d+)\s*$/)?.[1]);
         if (!n) return { ok: false, evidence: { error: 'no PR' } };
         const pr = await gh(`/repos/{repo}/pulls/${n}`);
@@ -430,8 +438,9 @@ export const STAGES = [
         let green = s.b.landing?.green?.head || s.b.landing?.lastMerge?.head || s.b.landed?.head || ctx.ciHead || '';
         let greenFrom = green ? 'store' : '';
         if (!green) { // no green head on record: the head CI last ran green on, from GitHub
-          const runs = await gh(`/repos/{repo}/actions/runs?branch=${encodeURIComponent(pr.body.head.ref)}&event=pull_request&per_page=100`);
-          green = (runs.body?.workflow_runs ?? []).find((r) => r.status === 'completed' && ['success', 'skipped', 'neutral'].includes(r.conclusion))?.head_sha || '';
+          const runs = await gh(`/repos/{repo}/actions/runs?branch=${encodeURIComponent(pr.body.head.ref)}&per_page=100`); // every event: the lander's CI is workflow_dispatch
+          const okRuns = (runs.body?.workflow_runs ?? []).filter((r) => r.status === 'completed' && ['success', 'skipped', 'neutral'].includes(r.conclusion));
+          green = (okRuns.find((r) => r.head_sha === head) || okRuns[0])?.head_sha || '';
           greenFrom = green ? 'ci-runs' : '';
         }
         const pinned = !!green && green === head;
@@ -445,7 +454,7 @@ export const STAGES = [
     async run(ctx) {
       return poll(async () => {
         const s = await readCanary(ctx.id);
-        const f = fatalIf(s); if (f) return f;
+        const f = fatalIf(s, { landing: true }); if (f) return f;
         const landed = s.b.landed ?? {};
         run('git', ['fetch', '-q', 'origin', 'main'], { timeoutSec: 120 });
         const file = run('git', ['show', `origin/main:${CANARY_FILE}`], { timeoutSec: 30 });
