@@ -872,7 +872,15 @@ function withStoreOnce(fn, meta) {
   // (the record stays as it was, plus one note), it is logged here and in the journal line, and comes back in `refused`
   // (setFlowStatus throws on it); meta.strict === false keeps the content and drops only the status. A hand-made legal
   // move gets its at / by
-  const flowed = P2.enforceFlow(start, guarded.store, { by: meta.by || 'cli', strict: meta.strict !== false });
+  // build-id@1 (framework/spec/BUILD-ID.md): planRef is a read-only alias, and a rejected build leaves `rejected` only
+  // through a person's un-reject (meta.unreject, set by the personOnly action)
+  const ided = core.enforceBuildId(start, guarded.store, { unreject: meta.unreject === true });
+  if (ided.refused.length) {
+    const text = ided.refused.map((x) => `build-id: refused ${x.id} ${x.field} ${x.from || '(none)'} → ${x.to || '(none)'}: ${x.why}`);
+    process.stderr.write(text.map((t) => `builds-store: ${t}\n`).join(''));
+    meta = { ...meta, note: clip([meta.note, ...text].filter(Boolean).join(' · '), 2000) };
+  }
+  const flowed = P2.enforceFlow(start, ided.store, { by: meta.by || 'cli', strict: meta.strict !== false });
   // S5-01: whatever fn, the guards or a merge rebuilt, a stored field this checkout does not know stays on its record
   const next = stripView(keepStore(start, flowed.store));
   giveNumbers(start, next);
@@ -891,7 +899,7 @@ function withStoreOnce(fn, meta) {
   if (guarded.refused.length) process.stderr.write(guarded.refused.map((x) => `builds-store: refused ${x.id} ${x.from} → ${x.to}: ${x.why}\n`).join(''));
   const saved = saveStore(start, next, meta);
   if (exportsOn()) exportAll(saved.store);
-  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...flowed.refused], flowRefused: flowed.refused, landedRefused: kept.refused, landedDropped: kept.dropped };
+  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...ided.refused, ...flowed.refused], flowRefused: flowed.refused, landedRefused: kept.refused, landedDropped: kept.dropped };
 }
 
 // ------------------------------------------------------------------ one build as one row (pipeline status, Nov 25 2026)
@@ -1414,6 +1422,23 @@ export function migrateStepDepsNow(by = 'migration') {
   let report;
   const r = withStore((s) => { const m = core.migrateStepDeps(s, { by }); report = m.report; return m.store; }, { by, action: 'migrate-step-deps', note: `step dependencies v${core.STEP_DEPS_VERSION} (build-pipeline@1): older builds keep no dependsOn and run one step at a time` });
   return { report, rev: r.rev };
+}
+
+/**
+ * Run the one-id migration under the store lock (journalled once as `migrate-build-id`), then give every build that
+ * exists a `legacy` provenance record. Idempotent: a second run stamps nothing and writes only what is missing.
+ */
+export async function migrateBuildIdNow(by = 'migration', { dry = false } = {}) {
+  if (dry) { const m = core.migrateBuildId(loadStore(), { by }); return { report: m.report, dry: true }; }
+  let report;
+  const already = core.buildIdSince(readStore());
+  const r = already ? { rev: readStore().rev } : withStore((s) => { const m = core.migrateBuildId(s, { by }); report = m.report; return m.store; }, { by, action: 'migrate-build-id', note: `one build ID v${core.BUILD_ID_VERSION} (build-id@1): plan and build share the id; planRef stays as a read-only alias on the records that have one` });
+  const store = readStore();
+  report = report ?? core.migrateBuildId(store, { by }).report;
+  const since = core.buildIdSince(store);
+  const { migrateLegacy } = await import('./build-id.mjs');
+  const legacy = await migrateLegacy({ apply: true, builds: store.builds, before: since });
+  return { report: { ...report, since, legacyWrote: legacy.wrote.length, legacyKept: legacy.kept, legacySkipped: legacy.skipped }, rev: r.rev };
 }
 
 export const currentProfile = () => activeProfile().id;

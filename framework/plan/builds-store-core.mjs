@@ -21,7 +21,12 @@
  *     branch, pr, createdAt, updatedAt, builtAt, notes, approvals, steps) plus
  *     profiles: [profileId…]      the profiles it belongs to (a field, never a copy; one record shown in each)
  *     order: { <profile>: n }     its place in that profile's list (the build queue = this order for plan epics)
- *     kind: 'build' | 'epic'      epic = a plan epic from the build queue (planRef = its plan feature id)
+ *     kind: 'build' | 'epic'      epic = a plan epic from the build queue
+ *     planRef                      build-id@1: a READ ALIAS on records made before Nov 30 2026 (the Plan Studio item or
+ *                                  plan feature the build was sent from). A plan and its build share one id now, so
+ *                                  no new record gets one and an existing one never changes (enforceBuildId);
+ *                                  findBuild resolves it after the id and the alias.
+ *     rejection                    build-rejection@1: why the intake gate refused it (status `rejected`)
  *     rev                          bumped on every change to the record (the journal keeps every revision)
  *     deleted, deletedAt           soft delete: nothing is ever dropped from the store
  *     pending                      what only the Pending list knew (model, its own status, estimate, source, planId,
@@ -57,7 +62,7 @@ import * as P2 from '../core/pipeline-status.mjs';
 import { normDecision } from '../core/model-triage.mjs';
 import { guardStatus, normAttempts, normEscalation, normFailure, normLanded, normPipeline } from '../core/build-pipeline.mjs';
 import { normRecoveries, normRecovery } from '../core/build-watchdog.mjs';
-import { isBuildId, namesOf, shortBuildId, uniqueBuildId } from '../core/build-id.mjs';
+import { REJECTED_STATUS, isBuildId, namesOf, normRejection, resolveBuild, shortBuildId, uniqueBuildId } from '../core/build-id.mjs';
 import { DEMO_PREFIX, demoTag, demoViolations, isDemo, isDemoId } from '../core/demo-build.mjs';
 
 /*
@@ -82,7 +87,12 @@ export const MODELS = ['Fable', 'Opus'];
  * the merge commit), `complete` (landed + the feature verify passed), `escalated` (the retry ladder ran out: banner +
  * push). `built` stays as a legacy word read as landed; the pipeline never writes it again.
  */
-export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', 'archived'];
+/*
+ * build-id@1 (Nov 30 2026, framework/spec/BUILD-ID.md): `rejected` = the intake gate refused the build (no Plan Studio
+ * record for its id, a bad id). It carries `rejection` ({ reason, detail, at, by, from }) and never runs again until a
+ * person un-rejects it (enforceBuildId).
+ */
+export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', 'archived', REJECTED_STATUS];
 /** pipeline-2@1 (framework/spec/PIPELINE-2.md, Nov 19 2026): a `flow: 'pipeline-2'` build uses P2.BUILD_STATUSES, forward-only (enforceFlow). */
 export const STATUSES = [...LEGACY_STATUSES, ...P2.P2_ONLY];
 /** Statuses that count as finished work (progress, Pending list): every step done, whatever the PR is doing. */
@@ -291,7 +301,8 @@ export function normBuild(b, ctx = {}) {
     order,
     ...(fromProfile ? { fromProfile } : {}), // the profile it lived in before the Nov 7 2026 merge into `all`
     kind: o.kind === 'epic' ? 'epic' : 'build',
-    planRef: str(o.planRef, 80),
+    planRef: str(o.planRef, 80), // build-id@1: read alias of records made before the rule; never written again
+    ...(normRejection(o.rejection) ? { rejection: normRejection(o.rejection) } : {}), // build-id@1: why the intake gate refused it
     rev: Number.isInteger(o.rev) && o.rev > 0 ? o.rev : 1,
     deleted: o.deleted === true,
     deletedAt: o.deleted === true ? str(o.deletedAt, 40) : '',
@@ -318,10 +329,17 @@ export function normalizeStore(s) {
     rev: Number.isInteger(o.rev) ? o.rev : 0,
     migratedAt: str(o.migratedAt, 40),
     rules: foldRetired(o.rules && typeof o.rules === 'object' ? clone(o.rules) : {}),
-    meta: { queue: foldRetired(clone(o.meta?.queue ?? {}), mergeQueueMeta), pending: foldRetired(clone(o.meta?.pending ?? {})), ...normVersions(o.meta?.versions), ...(o.meta?.doneMeansMerged && typeof o.meta.doneMeansMerged === 'object' ? { doneMeansMerged: clone(o.meta.doneMeansMerged) } : {}) }, // doneMeansMerged: the one-off migration's record (build-pipeline.mjs migrateDoneStore)
+    meta: { queue: foldRetired(clone(o.meta?.queue ?? {}), mergeQueueMeta), pending: foldRetired(clone(o.meta?.pending ?? {})), ...normVersions(o.meta?.versions), ...(o.meta?.doneMeansMerged && typeof o.meta.doneMeansMerged === 'object' ? { doneMeansMerged: clone(o.meta.doneMeansMerged) } : {}), ...(normRejected(o.meta?.rejected).length ? { rejected: normRejected(o.meta.rejected) } : {}) }, // doneMeansMerged: the one-off migration's record (build-pipeline.mjs migrateDoneStore)
     drafts: foldRetired(o.drafts && typeof o.drafts === 'object' ? clone(o.drafts) : {}, (a, b) => ({ ...a, ops: [...(a.ops ?? []), ...(b.ops ?? [])] })),
     builds: (Array.isArray(o.builds) ? o.builds : []).map((b) => normBuild(b)),
   };
+}
+
+/** build-id@1: `meta.rejected`, the requests the gate refused that cannot be a row (no usable id, or a repeat of a landed build). Newest 200. */
+export const REJECTED_MAX = 200;
+export function normRejected(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).map(normRejection).filter((r) => r && r.ref && !seen.has(r.ref) && seen.add(r.ref)).slice(-REJECTED_MAX);
 }
 
 /**
@@ -637,6 +655,7 @@ export function validateStore(store) {
     if (!Number.isInteger(b.rev) || b.rev < 1) err(`${at}.rev`, 'must be a whole number from 1');
     for (const k of ['createdAt', 'updatedAt']) if (typeof b[k] !== 'string' || !ISO.test(b[k])) err(`${at}.${k}`, 'is not an ISO timestamp');
     if (b.deleted === true && !ISO.test(b.deletedAt ?? '')) err(`${at}.deletedAt`, 'a deleted build says when');
+    if (b.status === REJECTED_STATUS && !normRejection(b.rejection)) err(`${at}.rejection`, 'a rejected build says why (build-id@1)');
     // demo-build@1: the tag and the id prefix always agree (absent on every other build)
     if (b.demo !== undefined && b.demo !== true) err(`${at}.demo`, 'is true on a demo build and absent otherwise');
     if (b.demo === true && !isDemoId(b.id)) err(`${at}.demo`, `a demo build's id starts with ${DEMO_PREFIX}`);
@@ -704,6 +723,62 @@ function normVersions(v) {
   return Object.keys(out).length ? { versions: out } : {};
 }
 
+// ------------------------------------------------------------------ build-id@1: one id for the plan and its build
+
+/** One build ID (build-id@1): the data version the migration stamps. */
+export const BUILD_ID_VERSION = 1;
+/** When the one-id rule started on this store ('' = not yet): builds created before it are legacy. */
+export const buildIdSince = (store) => str(store?.meta?.versions?.buildId?.at, 40);
+
+/**
+ * The one-id migration (Nov 30 2026). No record is rewritten and no id changes: a build sent from Plan Studio already
+ * carries the id its plan was given, so plan and build share it; what was a second id (`planRef`: the plan tree item or
+ * plan feature) stays on the records that have one as a read-only alias, resolved on read (findBuild). The migration
+ * stamps meta.versions.buildId once, which makes the write a journalled change and marks the moment the rule starts:
+ * every build that exists then gets a `legacy` provenance record (framework/cli/build-id.mjs migrateLegacy), every
+ * build after it needs an id from the maker. → { store, report }
+ */
+export function migrateBuildId(store, { now = nowIso(), by = 'migration' } = {}) {
+  const s = normalizeStore(store);
+  const prev = s.meta.versions?.buildId?.version ?? 0;
+  const stamped = prev < BUILD_ID_VERSION;
+  if (stamped) s.meta.versions = { ...(s.meta.versions ?? {}), buildId: { version: BUILD_ID_VERSION, at: now, by: str(by, 60) } };
+  const withRef = s.builds.filter((b) => b.planRef);
+  return { store: s, report: { builds: s.builds.length, sharedId: s.builds.length - withRef.filter((b) => b.planRef !== b.id).length, aliasKept: withRef.filter((b) => b.planRef !== b.id).length, badIds: s.builds.filter((b) => !isBuildId(b.id) && !isBuildId(b.alias ?? '')).map((b) => b.id), stamped, since: buildIdSince(s), version: BUILD_ID_VERSION } };
+}
+
+/**
+ * The store's part of build-id@1 on every write (withStore), pure. → { store, refused: [{ id, from, to, why }] }
+ *  - `planRef` is read-only: a record keeps the one it had; a record that did not exist before may only name its own id
+ *    (a plan epic) and anything else is dropped: a build has one id.
+ *  - `rejected` is sticky: a rejected build leaves that status only when a person un-rejects it (`unreject: true`, set by
+ *    the personOnly action), and it keeps its `rejection` until then. A soft delete is still allowed.
+ *  - a build that becomes `rejected` carries a `rejection`; without one the move is refused.
+ */
+export function enforceBuildId(before, after, { unreject = false } = {}) {
+  const old = new Map((before?.builds ?? []).map((b) => [b.id, b]));
+  const refused = [];
+  const builds = (after?.builds ?? []).map((b) => {
+    const prev = old.get(b.id);
+    let next = b;
+    if (prev ? str(b.planRef) !== str(prev.planRef) : (str(b.planRef) && b.planRef !== b.id)) {
+      refused.push({ id: b.id, from: str(prev?.planRef), to: str(b.planRef), field: 'planRef', why: prev ? 'planRef is a read-only alias: it never changes' : 'a build has one id: no planRef on a new record' });
+      next = { ...next, planRef: str(prev?.planRef) };
+    }
+    if (prev?.status === REJECTED_STATUS && next.status !== REJECTED_STATUS && !unreject) {
+      refused.push({ id: b.id, from: REJECTED_STATUS, to: str(next.status), field: 'status', why: 'a rejected build runs again only when a person un-rejects it' });
+      next = { ...next, status: REJECTED_STATUS, rejection: prev.rejection };
+      for (const k of ['statusAt', 'statusBy', 'archivedFrom', 'failedFrom', 'statusLog', 'attempt']) { if (k in prev) next[k] = prev[k]; else delete next[k]; }
+    } else if (prev?.status === REJECTED_STATUS && next.status === REJECTED_STATUS && !normRejection(next.rejection)) next = { ...next, rejection: prev.rejection };
+    else if (next.status === REJECTED_STATUS && !normRejection(next.rejection)) {
+      refused.push({ id: b.id, from: str(prev?.status), to: REJECTED_STATUS, field: 'status', why: 'a rejected build says why (rejection)' });
+      next = prev ? { ...next, status: prev.status } : { ...next, status: 'pending' };
+    } else if (next.status !== REJECTED_STATUS && next.rejection) { next = { ...next }; delete next.rejection; }
+    return next;
+  });
+  return { store: refused.length || builds.some((b, i) => b !== after.builds[i]) ? { ...after, builds } : after, refused };
+}
+
 /** Step dependencies (build-pipeline@1): the data version the step-deps migration stamps. */
 export const STEP_DEPS_VERSION = 1;
 
@@ -758,7 +833,9 @@ export function buildsOf(store, profile, { withDeleted = false } = {}) {
     .sort((a, b) => (a.order[profile] ?? 0) - (b.order[profile] ?? 0) || (a.createdAt < b.createdAt ? -1 : 1));
 }
 const nextOrder = (store, profile) => buildsOf(store, profile, { withDeleted: true }).reduce((m, b) => Math.max(m, b.order[profile] ?? 0), -1) + 1;
-export const findBuild = (store, id) => store.builds.find((b) => b.id === id) ?? store.builds.find((b) => b.alias && b.alias === id) ?? store.builds.find((b) => b.pendingId && b.pendingId === id) ?? null;
+// build-id@1: last of all, a stored planRef (records made before one id; a read alias only)
+export const findBuild = (store, id) => store.builds.find((b) => b.id === id) ?? store.builds.find((b) => b.alias && b.alias === id) ?? store.builds.find((b) => b.pendingId && b.pendingId === id) ?? (id ? store.builds.find((b) => b.planRef && b.planRef === id && !b.deleted) ?? store.builds.find((b) => b.planRef && b.planRef === id) : null) ?? null;
+export { resolveBuild };
 
 /** A record's content without bookkeeping, to tell whether a write really changed it. */
 const content = (b) => JSON.stringify({ ...b, rev: 0, updatedAt: '', steps: b.steps.map((s) => ({ ...s, rev: 0, updatedAt: '' })), defaultSteps: b.defaultSteps.map((s) => ({ ...s, rev: 0, updatedAt: '' })) });

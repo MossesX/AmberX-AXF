@@ -518,4 +518,77 @@ t('demo: the IO guard refuses the write whole (nothing saved) and --demo on the 
   assert.equal(JSON.parse(cli(['verify']).stdout).demo.builds.join(','), 'demo-ok');
 });
 
+// ------------------------------------------------------------------ build-id@1: one id for the plan and its build
+t('build-id: findBuild resolves the id, then the alias, then a stored planRef (old builds only)', () => {
+  const s = c.normalizeStore({ builds: [{ id: 'sent-before', title: 'a', planRef: 'plan-item-ab12' }, { id: 'plan-item-ab12', title: 'the id wins' }, { id: 'other', title: 'b', planRef: 'only-a-ref' }] });
+  assert.equal(c.findBuild(s, 'plan-item-ab12').title, 'the id wins'); assert.equal(c.findBuild(s, 'only-a-ref').id, 'other'); assert.equal(c.findBuild(s, ''), null); assert.equal(c.findBuild(s, 'nope'), null);
+});
+t('build-id: migrateBuildId stamps once, rewrites no record, reports the aliases kept', () => {
+  const raw = { builds: [{ id: 'a', title: 'a', planRef: 'a' }, { id: 'b', title: 'b', planRef: 'item-x' }, { id: 'c', title: 'c' }] };
+  const one = c.migrateBuildId(raw, { now: at, by: 't' });
+  assert.equal(one.report.stamped, true); assert.equal(one.report.since, at); assert.equal(one.report.aliasKept, 1); assert.equal(one.report.sharedId, 2); assert.deepEqual(one.report.badIds, []);
+  assert.deepEqual(one.store.builds.map((b) => [b.id, b.planRef]), [['a', 'a'], ['b', 'item-x'], ['c', '']]);
+  assert.equal(c.buildIdSince(one.store), at); assert.equal(c.buildIdSince(c.normalizeStore(raw)), '');
+  const two = c.migrateBuildId(one.store, { now: '2027-01-01T00:00:00.000Z' }); assert.equal(two.report.stamped, false); assert.equal(two.report.since, at);
+  assert.deepEqual(c.validateStore(c.normalizeStore(JSON.parse(JSON.stringify(one.store)))).errors.filter((e) => !/order|profiles/.test(e.path)), []);
+});
+t('build-id: planRef is a read-only alias (kept on old records, never changed, no second id on a new record)', () => {
+  const before = c.normalizeStore({ builds: [{ id: 'old', title: 'o', planRef: 'item-1' }, { id: 'plain', title: 'p' }] });
+  const after = JSON.parse(JSON.stringify(before));
+  after.builds[0].planRef = 'item-2'; after.builds[1].planRef = 'gained'; after.builds.push(c.normBuild({ id: 'new-epic', title: 'e', planRef: 'new-epic' }), c.normBuild({ id: 'new-build', title: 'n', planRef: 'another-id' }));
+  const r = c.enforceBuildId(before, after);
+  assert.deepEqual(r.store.builds.map((b) => [b.id, b.planRef]), [['old', 'item-1'], ['plain', ''], ['new-epic', 'new-epic'], ['new-build', '']]);
+  assert.deepEqual(r.refused.map((x) => [x.id, x.field]), [['old', 'planRef'], ['plain', 'planRef'], ['new-build', 'planRef']]);
+  assert.equal(c.enforceBuildId(before, before).store, before, 'an unchanged store is returned as it is');
+});
+t('build-id: rejected is a status with a reason, sticky until a person un-rejects', () => {
+  assert.ok(c.STATUSES.includes('rejected'));
+  const rejection = { reason: 'not-from-plan-studio', detail: 'No Plan Studio record for "x".', at, by: 'gate', from: 'pending' };
+  const before = c.normalizeStore({ builds: [{ id: 'x', title: 'x', status: 'rejected', rejection }, { id: 'y', title: 'y', status: 'pending' }] });
+  assert.equal(before.builds[0].rejection.reason, 'not-from-plan-studio'); assert.equal(before.builds[1].rejection, undefined);
+  const move = (fn) => { const a = JSON.parse(JSON.stringify(before)); fn(a); return a; };
+  const back = c.enforceBuildId(before, move((a) => { a.builds[0].status = 'queued'; delete a.builds[0].rejection; }));
+  assert.equal(back.store.builds[0].status, 'rejected'); assert.equal(back.store.builds[0].rejection.reason, 'not-from-plan-studio'); assert.match(back.refused[0].why, /person/);
+  const person = c.enforceBuildId(before, move((a) => { a.builds[0].status = 'pending'; }), { unreject: true });
+  assert.equal(person.store.builds[0].status, 'pending'); assert.equal(person.store.builds[0].rejection, undefined); assert.deepEqual(person.refused, []);
+  const bare = c.enforceBuildId(before, move((a) => { a.builds[1].status = 'rejected'; }));
+  assert.equal(bare.store.builds[1].status, 'pending'); assert.match(bare.refused[0].why, /says why/);
+  const ok = c.enforceBuildId(before, move((a) => { a.builds[1].status = 'rejected'; a.builds[1].rejection = { ...rejection, reason: 'bad-format' }; }));
+  assert.equal(ok.store.builds[1].status, 'rejected'); assert.deepEqual(ok.refused, []);
+  assert.ok(c.validateStore({ ...before, builds: [{ ...before.builds[0], rejection: undefined }] }).errors.some((e) => /rejection/.test(e.path)));
+});
+t('build-id: meta.rejected keeps the refused requests that cannot be a row (keyed by ref, newest 200)', () => {
+  const s = c.normalizeStore({ meta: { rejected: [{ ref: 'r-1', reason: 'missing-id', title: 'No id', at }, { ref: 'r-1', reason: 'repeat', at }, { reason: 'repeat', at }, { ref: 'r-2', reason: 'nope' }, { ref: 'r-3', reason: 'repeat', id: 'done-one', at, unrejected: { at, by: 'Brett' } }] } });
+  assert.deepEqual(s.meta.rejected.map((r) => [r.ref, r.reason]), [['r-1', 'missing-id'], ['r-3', 'repeat']]); assert.equal(s.meta.rejected[1].unrejected.by, 'Brett');
+  assert.equal(c.normalizeStore({}).meta.rejected, undefined);
+});
+t('build-id: the real writer keeps planRef and the rejected status through withStore; the migration is journalled once', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'axf-bid-'));
+  const env = { ...process.env, AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILD_IDS_DIR: join(dir, 'ids'), AXF_BUILDS_LIVE: '0', AXF_BUILDS_EXPORT: '0', AXF_BUILD_HOOKS: '0' };
+  const io = fileURLToPath(new URL('../cli/builds-store.mjs', import.meta.url));
+  const code = `import * as io from ${JSON.stringify(io)}; import * as c from ${JSON.stringify(fileURLToPath(new URL('../plan/builds-store-core.mjs', import.meta.url)))};
+    const at = '2026-11-30T10:00:00.000Z';
+    io.withStore((s) => { s.builds.push(c.normBuild({ id: 'old-one', title: 'old', steps: [], createdAt: at }, { now: at })); return s; }, { by: 't' });
+    const m1 = await io.migrateBuildIdNow('t'); const m2 = await io.migrateBuildIdNow('t');
+    const rj = { reason: 'not-from-plan-studio', at, by: 'gate', from: 'pending' };
+    io.withStore((s) => { s.builds.push(c.normBuild({ id: 'made-up', title: 'm', steps: [], planRef: 'second-id' }, { now: at })); return s; }, { by: 't' });
+    io.withStore((s) => { const b = c.findBuild(s, 'made-up'); b.status = 'rejected'; b.rejection = rj; return s; }, { by: 'gate', action: 'reject' });
+    const r1 = io.withStore((s) => { c.findBuild(s, 'made-up').status = 'queued'; return s; }, { by: 'dispatcher' });
+    const mid = io.loadStore().builds.find((b) => b.id === 'made-up');
+    io.withStore((s) => { const b = c.findBuild(s, 'made-up'); b.status = 'pending'; return s; }, { by: 'Brett', action: 'unreject', unreject: true });
+    const end = io.loadStore().builds.find((b) => b.id === 'made-up');
+    const ids = await import(${JSON.stringify(fileURLToPath(new URL('../cli/build-id.mjs', import.meta.url)))});
+    console.log(JSON.stringify({ m1: m1.report, m2: m2.report, planRef: mid.planRef, mid: mid.status, why: mid.rejection?.reason, refused: r1.refused.length, end: end.status, endRj: end.rejection ?? null, legacy: ids.readRecord('old-one')?.origin, madeUp: ids.readRecord('made-up'), journal: io.journalOf('old-one').length >= 0 }));`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const o = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.equal(o.m1.stamped, true); assert.equal(o.m1.legacyWrote, 1); assert.equal(o.m2.legacyWrote, 0); assert.equal(o.m2.legacyKept, 1); assert.equal(o.m2.since, o.m1.since);
+  assert.equal(o.legacy, 'legacy'); assert.equal(o.madeUp, null, 'a build made after the rule gets no legacy record');
+  assert.equal(o.planRef, ''); assert.equal(o.mid, 'rejected'); assert.equal(o.why, 'not-from-plan-studio'); assert.equal(o.refused, 1);
+  assert.equal(o.end, 'pending'); assert.equal(o.endRj, null);
+  const jd = join(dir, 'store.journal');
+  const lines = readdirSync(jd).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(join(jd, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+  assert.equal(lines.filter((l) => l.action === 'migrate-build-id').length, 1, 'the migration is one journal line');
+});
+
 console.log(`builds-store: ${n} checks passed`);

@@ -91,8 +91,11 @@ export function planAliases(builds) {
 
 export const RECORD = 'build-id-record@1';
 export const REJECTION = 'build-rejection@1';
-/** Where an id came from: made by the maker for a Plan Studio plan, or a build that existed before the rule. */
-export const ORIGINS = Object.freeze(['plan-studio', 'legacy']);
+/**
+ * Where an id came from: made by the maker for a Plan Studio plan; a build that existed before the rule (the migration);
+ * or an id the maker did not make that a person let through by hand (un-reject, personOnly).
+ */
+export const ORIGINS = Object.freeze(['plan-studio', 'legacy', 'approved']);
 /** The surface that asked the VPS for the id. `migration` only ever writes `legacy` records. */
 export const VIAS = Object.freeze(['button', 'console', 'cli', 'claude', 'mcp', 'voice', 'migration']);
 /** Why the gate refuses a build, with the plain line shown to Brett. */
@@ -125,6 +128,9 @@ export function makeBuildId({ title = '', taken = new Set(), via = 'console', by
 /** The provenance record of a build that existed before the rule (the migration only; never a request). */
 export const legacyRecord = ({ id, title = '', at = '', by = 'migration', host = '', plan = '' } = {}) => normRecord({ id, title, origin: 'legacy', via: 'migration', by, at: at || new Date().toISOString(), host, plan });
 
+/** The record a person's un-reject writes for an id the maker did not make: it passes the gate from then on. */
+export const approvedRecord = ({ id, title = '', at = '', by = '', host = '', plan = '', via = 'console' } = {}) => normRecord({ id, title, origin: 'approved', via: via === 'migration' ? 'console' : via, by, at: at || new Date().toISOString(), host, plan });
+
 /** A provenance record in canonical form, or null when it names no id. A legacy record may carry a legacy long id. */
 export function normRecord(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
@@ -138,7 +144,7 @@ export function normRecord(r) {
 export const isProvenanceOf = (record, id) => !!record && typeof record === 'object' && record.$axf === RECORD && record.id === id && ORIGINS.includes(record.origin);
 
 /** True when the build's work is already done (built, landing, landed, complete, or shipped): the same id again is a repeat. */
-export const isLanded = (build) => !!build && typeof build === 'object' && !build.deleted && (LANDED_STATUSES.includes(build.status) || !!build.shipped || !!build.landed?.at || (build.status === REJECTED_STATUS && build.rejection?.reason === 'repeat'));
+export const isLanded = (build) => !!build && typeof build === 'object' && !build.deleted && (LANDED_STATUSES.includes(build.status) || !!build.shipped || !!build.landed?.at);
 
 /** Format only: { ok } or { ok: false, reason, detail }. A legacy long id is valid when `legacy` says its record allows it. */
 export function validateBuildId(id, { legacy = false } = {}) {
@@ -150,14 +156,15 @@ export function validateBuildId(id, { legacy = false } = {}) {
 
 /**
  * The intake gate. `record` = the id's provenance record (or null), `build` = the builds store record with that id
- * (or null). → { ok: true, id } or { ok: false, reason, detail }. Never repairs, never invents.
+ * (or null). → { ok: true, id } or { ok: false, reason, detail }. Never repairs, never invents. `allowRepeat`: a person
+ * un-rejected this repeat (builds store meta.rejected), so the id may run once more.
  */
-export function gateBuildId(id, { record = null, build = null } = {}) {
-  const legacy = isProvenanceOf(record, typeof id === 'string' ? id.trim() : '') && record.origin === 'legacy';
+export function gateBuildId(id, { record = null, build = null, allowRepeat = false } = {}) {
+  const legacy = isProvenanceOf(record, typeof id === 'string' ? id.trim() : '') && record.origin !== 'plan-studio';
   const v = validateBuildId(id, { legacy });
   if (!v.ok) return v;
   if (!isProvenanceOf(record, v.id)) return refusal('not-from-plan-studio', `No Plan Studio record for "${v.id}": the ID was not made on the VPS.`);
-  if (isLanded(build)) return refusal('repeat', `"${v.id}" is already ${build.status === REJECTED_STATUS ? 'built' : build.status || 'built'}${build.pr ? ` (PR ${build.pr})` : ''}.`);
+  if (!allowRepeat && isLanded(build)) return refusal('repeat', `"${v.id}" is already ${build.status || 'built'}${build.pr ? ` (PR ${build.pr})` : ''}.`);
   return { ok: true, id: v.id };
 }
 
@@ -169,6 +176,7 @@ export function normRejection(r) {
   const out = { reason: r.reason, detail: text(r.detail, 600) || REJECT_REASONS[r.reason], at: text(r.at, 40), by: text(r.by, 80), from: text(r.from, 40) };
   for (const k of ['ref', 'id', 'title', 'source']) if (text(r[k])) out[k] = text(r[k], k === 'title' ? 300 : 200);
   if (r.alerted) out.alerted = text(r.alerted, 40);
+  if (r.unrejected && typeof r.unrejected === 'object' && text(r.unrejected.at)) out.unrejected = { at: text(r.unrejected.at, 40), by: text(r.unrejected.by, 80), ...(text(r.unrejected.as) ? { as: text(r.unrejected.as, 80) } : {}) };
   return out;
 }
 /** The plain line for a rejection: what it is and why. */
@@ -181,6 +189,14 @@ export function resolveBuild(builds, ref) {
   if (!r) return null;
   return list.find((b) => b?.id === r) ?? list.find((b) => b?.alias === r) ?? list.find((b) => b?.planRef === r && !b.deleted) ?? list.find((b) => b?.planRef === r) ?? null;
 }
+
+/** The source of a build sent from Plan Studio (the plugin folder; apps/console-web/plugins/plan-studio-2). */
+export const PLAN_SOURCE = 'plan-studio-2';
+/**
+ * The Plan Studio item a build was sent from, '' when none: the stored `planRef` on a record made before one id (a read
+ * alias), else the build's own id when Plan Studio sent it (plan and build share the id).
+ */
+export const planRefOf = (b) => (b && typeof b === 'object' ? text(b.planRef, 200) || (b.source === PLAN_SOURCE ? text(b.id, 200) : '') : '');
 
 export const REGISTRY = Object.freeze({ schema: SCHEMA, record: RECORD, rejection: REJECTION, pattern: BUILD_ID_RE.source, max: BUILD_ID_MAX, origins: ORIGINS, vias: VIAS, rejectReasons: REJECT_REASONS, landedStatuses: LANDED_STATUSES, rejectedStatus: REJECTED_STATUS });
 
@@ -199,7 +215,7 @@ export function jsonSchema() {
         type: 'object', additionalProperties: false, required: ['$axf', 'id', 'origin', 'via', 'at'],
         properties: {
           $axf: { const: RECORD },
-          id: { type: 'string', minLength: 1, maxLength: 200, description: `${BUILD_ID_RE.source} for origin plan-studio; a legacy record may name a legacy long id` },
+          id: { type: 'string', minLength: 1, maxLength: 200, description: `${BUILD_ID_RE.source} for origin plan-studio; a legacy or approved record may name a legacy long id` },
           title: { type: 'string', maxLength: 300 },
           origin: { enum: [...ORIGINS] },
           via: { enum: [...VIAS] },
@@ -222,6 +238,7 @@ export function jsonSchema() {
           reason, detail: { type: 'string', maxLength: 600 }, at: { type: 'string' }, by: { type: 'string', maxLength: 80 }, from: { type: 'string', maxLength: 40, description: 'the status before the refusal' },
           ref: { type: 'string', description: 'meta.rejected only: the key of a request that has no usable id (never a build id)' },
           id: { type: 'string', description: 'meta.rejected only: the id as it was given' }, title: { type: 'string' }, source: { type: 'string' }, alerted: { type: 'string', description: 'when the phone alert went out' },
+          unrejected: { type: 'object', description: 'meta.rejected only: the person who put it back, when, and (for a request that had no id) the id the maker gave it', required: ['at'], properties: { at: { type: 'string' }, by: { type: 'string' }, as: { type: 'string' } } },
         },
       },
       state: {

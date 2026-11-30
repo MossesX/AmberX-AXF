@@ -49,8 +49,9 @@ One record per id, written once, never rewritten except to add `plan`.
   "plan": "one-build-id-made-on-the-vps" }
 ```
 
-- `origin`: `plan-studio` (made by the maker for a Plan Studio plan) or `legacy` (a build that existed before this
-  rule; written once by the migration, never by a request).
+- `origin`: `plan-studio` (made by the maker for a Plan Studio plan), `legacy` (a build or plan that existed before
+  this rule; written once by the migration, never by a request) or `approved` (an id the maker did not make that a
+  person let through with un-reject).
 - `via`: the surface that asked: `button`, `console`, `cli`, `claude`, `mcp`, `voice`, `migration`.
 - `plan`: the Plan Studio item the id was made for (the item id in the plan tree; for new plans the same as `id`).
 
@@ -60,14 +61,24 @@ Read and written through `framework/core/data-files.mjs`, so it follows the name
 
 ## Plan and build share the id; `planRef` is a read alias
 
-- A plan created after this rule gets its build id at creation. Sending it to build makes the builds store record with
-  the same id. No `planRef` is written.
+- A plan created after this rule gets its build id at creation: the plan item's id in the Plan Studio tree IS the
+  build id. Sending it to build makes the builds store record with the same id. No `planRef` is written.
+- A plan that existed before the rule keeps its item id; the migration gives it a `legacy` record, so that id is its
+  build id from then on.
 - A record that already has a `planRef` (builds sent before this rule, plan epics from the build queue) keeps it
   verbatim. It is read-only: `findBuild(store, ref)` resolves the id, then the alias (build-id@1 `alias`, legacy long
-  ids), then a stored `planRef`; nothing writes or changes a `planRef` any more, and a new record that names a
-  `planRef` different from its own id is refused by the store (`validateStore`).
-- Links from a plan to its build read `build.id === plan.buildId` first and fall back to `build.planRef === plan.id` for
-  old builds only.
+  ids), then a stored `planRef`. On every store write (`enforceBuildId` in `withStore`) a changed `planRef` is put
+  back and a new record that names a `planRef` other than its own id loses it: a build has one id.
+- Readers that ask "which plan is this build from" use `planRefOf(build)`: the stored alias on an old record, the
+  build's own id on a build sent from Plan Studio after the rule.
+
+### Migration (`meta.versions.buildId`)
+
+`migrateBuildIdNow` (`framework/cli/builds-store.mjs`; run by the dispatcher on its first pass and by the install on
+landing) stamps `meta.versions.buildId = { version: 1, at, by }` in one journalled write (`migrate-build-id`). No record
+is rewritten and no id changes. The stamp's `at` is the moment the rule starts: every build in the store then, and every
+Plan Studio plan, gets a `legacy` provenance record (`migrateLegacy`); a build created later without a record gets
+none, and the gate refuses it.
 
 ## The gate (`gateBuildId`)
 

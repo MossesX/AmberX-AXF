@@ -27,7 +27,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "description": "^[a-z0-9][a-z0-9-]{0,39}$ for origin plan-studio; a legacy record may name a legacy long id"
+          "description": "^[a-z0-9][a-z0-9-]{0,39}$ for origin plan-studio; a legacy or approved record may name a legacy long id"
         },
         "title": {
           "type": "string",
@@ -36,7 +36,8 @@
         "origin": {
           "enum": [
             "plan-studio",
-            "legacy"
+            "legacy",
+            "approved"
           ]
         },
         "via": {
@@ -197,6 +198,24 @@
         "alerted": {
           "type": "string",
           "description": "when the phone alert went out"
+        },
+        "unrejected": {
+          "type": "object",
+          "description": "meta.rejected only: the person who put it back, when, and (for a request that had no id) the id the maker gave it",
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            },
+            "as": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -260,7 +279,8 @@
     "max": 40,
     "origins": [
       "plan-studio",
-      "legacy"
+      "legacy",
+      "approved"
     ],
     "vias": [
       "button",
