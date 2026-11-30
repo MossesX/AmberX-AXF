@@ -95,6 +95,11 @@ if (CONTROL_WORDS.has(cmd) || (cmd === 'list' && CONTROL_LIST_WORDS.has(rest[0])
   const { main } = await import(pathToFileURL(joinPath(plugins, dir, 'control.mjs')).href);
   process.exit(await main([cmd, ...rest]));
 }
+// axf console reach: the reach walker + its CI ratchet (check-console-reach.mjs; MCP console_reach, REST /api/console-control/reach).
+if (cmd === 'console' && rest[0] === 'reach') {
+  const { main } = await import('./check-console-reach.mjs');
+  process.exit(await main(rest.slice(1)));
+}
 // console commands (control@1 console domain) go to the plugin that provides console-commands@1 (never by folder name).
 if (cmd === 'console' && ['do', 'state', 'targets', 'search', 'focus', 'scroll', 'plugin', 'voice', 'plugin-settings', 'toolbar', 'chrome', 'place', 'find', 'click', 'type', 'toggle', 'pick', 'menu', 'elements', 'resolve'].includes(rest[0] ?? '')) {
   const { main } = await import('./console-control.mjs');

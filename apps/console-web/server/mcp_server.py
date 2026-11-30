@@ -1335,7 +1335,9 @@ def shot_result(r: dict[str, Any]) -> CallToolResult:
 CONSOLE_CONTROL_TOOLS = ("console_control_targets", "console_control_state", "console_control_do", "console_control_search", "console_control_focus",
                          "console_control_scroll", "console_control_plugin", "console_control_voice", "console_control_plugin_settings", "console_control_toolbar", "console_control_place",
                          # the UI driver (ui-driver@1): anything on screen by what it says; same argument names as REST /driver/{verb}
-                         "console_find", "console_click", "console_type", "console_toggle", "console_pick", "console_scroll", "console_menu", "console_elements")
+                         "console_find", "console_click", "console_type", "console_toggle", "console_pick", "console_scroll", "console_menu", "console_elements",
+                         # the reach walker + its CI ratchet (framework/cli/check-console-reach.mjs)
+                         "console_reach")
 ADDRESS_RE = re.compile(r"^(view|tab|subtab|setting|button|function|plugin|grid|row|step|panel|scroll|toolbar):")
 
 
@@ -1586,6 +1588,18 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
         """What can be pressed on screen now ("what can I press here"): every visible interactive element with its role,
         names, scope, state and `ref`; narrowed by within (a scope or its label) and role."""
         return await drive("elements", {"in": within, "role": role, "to": to})
+
+    @mcp.tool(annotations=READ)
+    async def console_reach(walk: bool = False, only: str = "", limit: int = 0) -> dict[str, Any]:
+        """Can every part of the console be reached by voice? The reach walker's counts (unreachable, unlabeled,
+        outranked, ambiguous, screens that did not open) against the CI baseline, with the top findings. walk=false
+        reads the last walk; walk=true walks the built console now (minutes; only = an address prefix, limit = screens).
+        Same as `axf console reach` and REST /api/console-control/reach."""
+        import console_control_api as api
+        r = await anyio.to_thread.run_sync(lambda: api.reach(walk, only, limit))
+        if not r.get("ok") and not r.get("counts") and r.get("code") != "unavailable":
+            raise ToolError(f"{r.get('code', 'unexpected')}: {r.get('message', 'failed')}")
+        return r
 
     @mcp.tool(annotations=WRITE)
     async def console_control_voice(text: str, to: str = "recent") -> dict[str, Any]:

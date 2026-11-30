@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from collections import deque
@@ -339,6 +340,16 @@ def voice(text: str, by: str = "voice", audience: str = OWNER, grants: set[str] 
     """A spoken phrase → its command (console_control.voice_intent), words resolved by the same search, then run with the
     same guards. The answer carries `heard`, `intent`, `command` and `say` (the line to speak back)."""
     g = grants if grants is not None else {"*"}
+    # "check console reach" / "is everything reachable by voice": the reach walker's last result (read-only, no screen change)
+    if re.match(r"^(?:check|run|show)?\s*(?:the\s+)?(?:console\s+)?reach(?:\s+check|\s+walk)?$|^(?:is|can)\s+every(?:thing| part)(?: of the console)?\s+(?:be\s+)?reach(?:able|ed)(?: by voice)?$", cc.clean_phrase(text) or ""):
+        r = reach()
+        if r.get("counts"):
+            c = r["counts"]
+            say = (f"{c['unreachable']} unreachable, {c['unlabeled']} unlabeled, {c['ambiguous'] + c['outranked']} ambiguous, "
+                   f"{c['failedScreens']} screens that did not open; " + ("at or under the baseline." if r.get("ok") else "over the baseline."))
+        else:
+            say = "There is no reach walk yet."
+        return {**r, "heard": text, "intent": {"verb": "reach"}, "command": {"verb": "reach"}, "say": say}
     intent = cc.voice_intent(text)
     if intent is None:
         return {"$axf": cc.FRAME, "ok": False, "code": "invalid", "message": "not a console command", "heard": text, "intent": None, "say": "That isn't a console command I know."}
@@ -549,6 +560,33 @@ def _kinds(v: str | None) -> list[str] | None:
     return ks or None
 
 
+def reach(walk: bool = False, only: str = "", limit: int = 0, deep: int | None = None, timeout: float = 2700) -> dict[str, Any]:
+    """The reach check (framework/cli/check-console-reach.mjs): the last walker report against the ratchet baseline, or
+    (walk=True) a fresh walk of the built console first. Same answer as `axf console reach --json` and MCP console_reach."""
+    import subprocess
+    root = Path(os.environ.get("AXF_ROOT") or Path(__file__).resolve().parents[3])
+    cli = root / "framework" / "cli" / "check-console-reach.mjs"
+    if not cli.exists():
+        return {"ok": False, "code": "unavailable", "message": f"no reach check at {cli}"}
+    args = ["node", str(cli), "--json"]
+    if not walk:
+        args += ["--report", str(root / "apps" / "console-web" / ".reach-walk" / "report.json")]
+    if only:
+        args += ["--only", only]
+    if limit:
+        args += ["--limit", str(int(limit))]
+    if deep is not None:
+        args += ["--deep", str(int(deep))]
+    try:
+        p = subprocess.run(args, cwd=root, capture_output=True, text=True, timeout=timeout)
+        r = json.loads(p.stdout or "{}")
+    except (subprocess.TimeoutExpired, ValueError, OSError) as e:
+        return {"ok": False, "code": "unavailable", "message": f"reach check failed: {e}"}
+    if r.get("skipped"):
+        return {"ok": False, "code": "unavailable", "message": r.get("reason") or "no walker report (run with walk=true)", **r}
+    return {**r, "ok": bool(r.get("ok"))}
+
+
 def router_for(auth: Any) -> APIRouter:
     from fastapi import Depends
     r = APIRouter(prefix="/api/console-control", dependencies=[Depends(auth)])
@@ -599,6 +637,19 @@ def router_for(auth: Any) -> APIRouter:
     async def ui_route(request: Request) -> JSONResponse:
         b = await _body(request)
         return await drive(request, str(b.get("verb") or ""), b)
+
+    @r.get("/reach")
+    async def reach_route(request: Request, only: str = "") -> JSONResponse:
+        """The last reach walk against the ratchet baseline (counts, over / under, top findings)."""
+        res = await run_in_threadpool(reach, False, only)
+        return JSONResponse(res, status_code=200 if res.get("ok") or res.get("counts") else 503)
+
+    @r.post("/reach")
+    async def reach_run_route(request: Request) -> JSONResponse:
+        """Walk the built console now ({only, limit, deep}), then compare with the baseline. Read-only: nothing is changed."""
+        b = await _body(request)
+        res = await run_in_threadpool(reach, True, str(b.get("only") or ""), int(b.get("limit") or 0), b.get("deep"))
+        return JSONResponse(res, status_code=200 if res.get("ok") or res.get("counts") else 503)
 
     @r.get("/targets")
     async def targets_route(request: Request, under: str = "", kinds: str = "", source: str = "auto") -> JSONResponse:
