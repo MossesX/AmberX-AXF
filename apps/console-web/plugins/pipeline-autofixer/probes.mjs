@@ -357,8 +357,16 @@ register({
     // the VPS hard build limit is full ("Builds at once reached (6/6 running on the VPS)": every slot runs a session, a
     // fix-ladder relaunch or a lander fix among them): the queue waits for one to end, which is its turn too
     const vpsFull = (w) => { const m = /^Builds at once reached \((\d+)\/(\d+) running on the VPS\)/.exec(String(w.why || '')); return !!m && Number(m[1]) >= Number(m[2]); };
-    const full = waits.find(vpsFull);
-    const held = new Set(waits.filter((w) => vpsFull(w) || (oneActive && (/^one active build at a time/.test(String(w.why || '')) || (!(st.plan.launches || []).length && /^Builds at once reached/.test(String(w.why || '')))))).map((w) => w.id));
+    // every account that may run the build is at its parallel cap ("hulu 5/5: every Fable account is at its parallel
+    // cap"): the build waits for one of that account's sessions to end, its turn as well. A count under its cap
+    // (a leaked or stale running count) is not a turn and stays stuck.
+    const capFull = (w) => {
+      const m = /^(.+): every (?:Fable )?account is at its parallel cap/.exec(String(w.why || '')); if (!m) return false;
+      const counts = [...m[1].matchAll(/(\d+)\/(\d+)/g)];
+      return counts.length > 0 && counts.every((c) => Number(c[1]) >= Number(c[2]));
+    };
+    const full = waits.find(vpsFull) || waits.find(capFull);
+    const held = new Set(waits.filter((w) => vpsFull(w) || capFull(w) || (oneActive && (/^one active build at a time/.test(String(w.why || '')) || (!(st.plan.launches || []).length && /^Builds at once reached/.test(String(w.why || '')))))).map((w) => w.id));
     const turn = waiting.filter((b) => held.has(b.id));
     waiting = waiting.filter((b) => !held.has(b.id));
     if (!waiting.length && turn.length) return pass(`${turn.length} queued build(s) wait their turn: ${clip(String((oneActive || full).why), 160)}`, { queued: (q.json.items || []).map((b) => b.id), free, turn: turn.map((b) => b.id) });
@@ -553,6 +561,25 @@ containerProbe('container-axf-data', 'axf-data containers healthy (the builds st
   '`docker logs --tail 80 axf-data` (and axf-data-db), then `docker start axf-data-db axf-data`; reinstall from /opt/axf with `bash deploy/install-data.sh`. Every builds-store call fails while it is down.');
 containerProbe('container-console', 'Console container healthy', ['axf-console'],
   '`docker logs --tail 80 axf-console`, then `docker start axf-console`; `bash /opt/axf/deploy/console-doctor.sh` checks the rest; the updater (/usr/local/bin/axf-console-update, log /var/log/axf-console-update.log) rebuilds it.');
+
+register({
+  id: 'build-rule-checks', title: 'Every switched-on build rule has its check script on main', severity: 'high',
+  async run() {
+    // A build session may add a rule to the live store before the PR with its check script has landed (docs-readme,
+    // Nov 29 2026): then ci-checks runs a script that is not there and fails every build in the pipeline.
+    const file = join(DATA, 'build-rules', 'store.json');
+    const store = readJson(file);
+    if (!store) return pass(`${file} is not here or not readable: nothing to check`);
+    const on = (store.rules || []).filter((r) => r && r.enabled !== false && String(r.check || '').trim());
+    const scripts = (cmd) => String(cmd).split(/\s+/).filter((t) => /^[\w./-]+\.(?:mjs|cjs|js|sh)$/.test(t) && !t.startsWith('/'));
+    const broken = on.map((r) => ({ id: r.id, check: r.check, missing: scripts(r.check).filter((p) => !existsSync(join(ROOT, p))), by: r.updatedBy || '' }))
+      .filter((r) => r.missing.length);
+    const data = { checked: on.map((r) => r.id), broken };
+    if (!broken.length) return pass(`${on.length} switched-on rule(s) with a check, every script present`, data);
+    return fail(`${broken.length} switched-on build rule(s) run a check script that is not on main, so their check fails every build: ${list(broken.map((r) => `${r.id} (${r.missing.join(', ')}${r.by ? `, last set by ${r.by}` : ''})`))}`,
+      'Switch the rule off until the PR that adds its script has landed: Builds → VPS Configuration → Build rules (or the gate plugin\'s build_rules_toggle op). Switch it back on once the script is on main.', { data });
+  },
+});
 
 register({
   id: 'state-litter', title: 'Pipeline state folder has no leftover temp files', severity: 'low',
