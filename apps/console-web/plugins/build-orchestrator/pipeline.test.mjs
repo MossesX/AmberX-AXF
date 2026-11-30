@@ -451,6 +451,9 @@ t('every brief and the split prompt carry the API rule (deep link, state, every 
   const blocks = BR.briefBlocks(JSON.parse(readFileSync(BR.seedPath(), 'utf8')), { id: b.id, title: 'ui thing: a settings screen' });
   assert.match(OC.brief(b, OC.DEFAULT_RULES, { blocks }), /API: Everything comes with an API/, 'the phase brief (from the build rules store)');
   assert.ok(P.splitPrompt(b).includes(OC.API_RULE), 'the split prompt: every UI step names its API part');
+  const ticked = OC.normalizeState({ builds: [build('ui-thing', 'queued', [{ ...step('s1', 'Opus'), done: true }])] }).builds[0];
+  const done = OC.brief(ticked, OC.DEFAULT_RULES, { blocks });
+  assert.match(done, /is complete\./); assert.match(done, /API: Everything comes with an API/, 'a landing session (every step ticked) still gets the API line');
 });
 // ---------------- one way to start builds (framework/cli/dispatch-gate.mjs)
 t('dispatch gate: a build launch needs the orchestrator token for that build; other sessions pass', () => {
