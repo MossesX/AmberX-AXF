@@ -597,14 +597,20 @@ export async function verify(slug, { probe = '', noRevert = false, ciWaitMin = 0
     else fail('verify', `${slug} is not merged yet${rec.pr ? ` (PR #${rec.pr} ${p?.state || 'unknown'})` : ''}: land it first`, { code: EXIT.waiting, pr: rec.pr ?? null });
   }
   const id = probe || rec.probe || '';
-  let pr = null;
-  if (id) {
-    pr = await probeOne(id);
-    emit('probe', pr.ok, { slug, pr: rec.pr, sha: rec.mergedSha, probe: id, evidence: clip(pr.evidence, 400), error: pr.ok ? null : clip(pr.evidence, 400) });
-  }
+  // main's CI on the merge first, the probe after it: a probe read while that run is still going sees the state from
+  // before the merge (ci-main judged by the previous, red run; an issue the merge's own CI run closes still open), and
+  // a verify that failed on that would revert a good fix (PR 1027, Nov 30 2026)
   const mh = await mainHealth(repo, wf, rec.mergedSha, ciWaitMin || Number(cfg.ciTimeoutMin) || 120);
   emit('main-health', mh.ok === true, { slug, pr: rec.pr, ciRun: mh.ciRun, sha: rec.mergedSha, url: mh.url, why: mh.why, error: mh.ok === true ? null : mh.why });
   if (mh.ok === null) fail('verify', `main's CI on the merge has no result yet (${mh.why}): verify again later`, { code: EXIT.waiting, pr: rec.pr, ciRun: mh.ciRun, sha: rec.mergedSha });
+  let pr = null;
+  if (id) {
+    pr = await probeOne(id);
+    // a fix of main is judged by main's CI on its own merge: a red run on a later commit (someone else's change) is a
+    // new ci-main item, not this fix failing
+    if (id === 'ci-main' && mh.ok && !pr.ok) pr = { ...pr, ok: true, evidence: `main's CI on the merge passed (${mh.why}); the probe now says: ${pr.evidence}` };
+    emit('probe', pr.ok, { slug, pr: rec.pr, sha: rec.mergedSha, probe: id, evidence: clip(pr.evidence, 400), error: pr.ok ? null : clip(pr.evidence, 400) });
+  }
   const ok = mh.ok && (!pr || pr.ok);
   const why = [pr && !pr.ok ? `probe ${id} still fails: ${clip(pr.evidence, 200)}` : '', !mh.ok ? `main is not healthy: ${mh.why}` : ''].filter(Boolean).join('; ');
   rec.verify = { at: nowIso(), ok, probe: id || null, probeOk: pr ? pr.ok : null, main: mh }; event(rec, 'verify', ok, { why }); saveCycle(rec);
