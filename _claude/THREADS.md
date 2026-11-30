@@ -841,7 +841,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:22 UTC · `toolbar-widgets-in-any-banner-style` added (19 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `attach-widgets-to-any-toolbar-banner` added (19 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `icon-packs-with-drag-drop-pack-designer` added (31 steps) (all) · auto-migrate
 - 2026-11-29 22:22 UTC · `banner-widget-shapes-plus-change-icon` added (19 steps) (all) · auto-migrate
@@ -1241,6 +1240,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-29 23:44 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · lander
 - 2026-11-29 23:49 UTC · `land-plugin-removal-part-1-now-steps-2-6` → landed, merged (all) · claude
 - 2026-11-29 23:49 UTC · `plugin-removal-part-1-safe-plugins-no` → landed, PR 1003, merged (all) · claude
+- 2026-11-27 18:16 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
 
 ## Token passes (log)
 
