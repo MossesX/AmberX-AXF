@@ -16,7 +16,8 @@ import {
   CONSOLE_CONTROL_FRAME, CONSOLE_CONTROL_WIRE, consoleControlFailure, normalizeConsoleControl, parseAddress,
   type ConsoleControlResult, type ScrollState,
 } from '../axf/core/engines/console-control';
-import { controlRegistry } from '../axf/react';
+import { controlRegistry, readUiElements, runUiDriver, type UiDriveOutcome } from '../axf/react';
+import { UI_DRIVER_FRAME } from '../axf/core/engines/ui-driver';
 import { inventoryViewLabel, inventoryViewOf } from './inventory';
 import { loadedItemFor } from './search';
 
@@ -74,6 +75,7 @@ const OPENS_SCREEN = new Set(['open', 'focus', 'press', 'set', 'state', 'scroll'
  * the console is).
  */
 export async function executeControl(rt: AxfRuntime, raw: unknown): Promise<ControlAnswer> {
+  if (isUiDriverCommand(raw)) return executeUiDriver(rt, raw);
   const reg = controlRegistry(rt);
   let cmd: ReturnType<typeof normalizeConsoleControl>;
   try { cmd = normalizeConsoleControl(raw); } catch {
@@ -114,6 +116,36 @@ export async function executeControl(rt: AxfRuntime, raw: unknown): Promise<Cont
   return withState(rt, res);
 }
 
+/* ------------------------------------------------------------------ the UI driver (ui-driver@1) on the same relay */
+
+/** The verbs of the UI driver, plus `elements` (the ui-elements@1 snapshot alone). */
+export const UI_DRIVER_RELAY_VERBS = ['find', 'click', 'type', 'toggle', 'pick', 'scroll', 'open-menu', 'elements'] as const;
+
+/** A relay command for the UI driver: it carries the ui-driver@1 frame (console-control commands carry their own). */
+export function isUiDriverCommand(raw: unknown): raw is Record<string, unknown> {
+  return !!raw && typeof raw === 'object' && (raw as { $axf?: unknown }).$axf === UI_DRIVER_FRAME;
+}
+
+/**
+ * Run a ui-driver@1 command in this console: `elements` answers the snapshot (optionally narrowed by `in` / `role`),
+ * every other verb goes to the driver (collect, plan, act like a person). The answer carries the live state like
+ * every console-control answer. Never throws.
+ */
+export async function executeUiDriver(rt: AxfRuntime, raw: Record<string, unknown>): Promise<ControlAnswer> {
+  const { $axf: _frame, ...cmd } = raw;
+  if (cmd.verb === 'elements') {
+    const snap = readUiElements(rt);
+    const scope = typeof cmd.in === 'string' ? cmd.in.toLowerCase() : '';
+    const role = typeof cmd.role === 'string' ? cmd.role.toLowerCase() : '';
+    const elements = snap.elements.filter((e) => (!scope || e.scope === scope || (e.scopeLabel ?? '').toLowerCase().includes(scope)) && (!role || e.role === role));
+    return { $axf: UI_DRIVER_FRAME, ok: true, verb: 'elements', elements: { ...snap, elements }, count: elements.length, state: controlState(rt) } as unknown as ControlAnswer;
+  }
+  let out: UiDriveOutcome;
+  try { out = await runUiDriver(rt, cmd); } catch (e) { out = { ...consoleControlFailure(CONSOLE_CONTROL_WIRE.UNEXPECTED, String((e as Error)?.message ?? e)), $axf: UI_DRIVER_FRAME } as unknown as UiDriveOutcome; }
+  if (out.ok && cmd.verb !== 'find') { await settle(); await settle(); }
+  return { ...out, state: controlState(rt) } as unknown as ControlAnswer;
+}
+
 /**
  * Attach the live snapshot. A `state <address>` answer carries the target's own state (value, disabled, can…): it is
  * kept, merged over the snapshot and also under `target`, so the caller gets both the target and where the console is.
@@ -131,6 +163,22 @@ function withState(rt: AxfRuntime, res: ConsoleControlResult): ControlAnswer {
 export function describeAnswer(a: ControlAnswer): string {
   if (!a.ok) return a.message;
   const r = a as unknown as Record<string, unknown>;
+  if (r.$axf === UI_DRIVER_FRAME) {
+    const name = (r.element as { name?: string } | undefined)?.name ?? '';
+    const ch = r.changes as { screenChanged?: boolean; screen?: string; dialogOpened?: string } | undefined;
+    const after = ch?.dialogOpened ? ` (${ch.dialogOpened} opened)` : ch?.screenChanged ? ` (now on ${ch.screen})` : '';
+    switch (String(r.verb)) {
+      case 'find': return `${String(r.count ?? 0)} found`;
+      case 'elements': return `${String(r.count ?? 0)} elements on screen`;
+      case 'click': return `clicked ${name}${after}`;
+      case 'type': return `typed into ${name}`;
+      case 'toggle': return r.changed === false ? `${name} was already so` : `turned ${name} ${(ch as { state?: { checked?: boolean } } | undefined)?.state?.checked === false ? 'off' : 'on'}`;
+      case 'pick': return r.changed === false ? `${name} was already set` : `picked ${String((r.action as { option?: string } | undefined)?.option ?? '')} in ${name}`;
+      case 'scroll': return `scrolled ${name}`.trim();
+      case 'open-menu': return `opened the menu of ${name}${(r.menu as { items?: string[] } | undefined)?.items?.length ? `: ${(r.menu as { items: string[] }).items.join(', ')}` : ''}`;
+      default: return String(r.verb);
+    }
+  }
   switch (a.verb) {
     case 'open': return `opened ${String(r.opened ?? a.address ?? '')}`;
     case 'focus': return `focused ${String(r.focused ?? a.address ?? '')}`;
@@ -148,9 +196,10 @@ export function installControlExecutor(rt: AxfRuntime): () => void {
   if (typeof window === 'undefined') return () => {};
   const w = window as unknown as { axfConsoleControl?: (cmd: unknown) => Promise<ControlAnswer>; axfConsoleControlState?: () => ControlStateSnapshot };
   w.axfConsoleControl = (cmd) => executeControl(rt, cmd);
+  (w as { axfUiDriver?: (cmd: Record<string, unknown>) => Promise<ControlAnswer> }).axfUiDriver = (cmd) => executeUiDriver(rt, { ...cmd, $axf: UI_DRIVER_FRAME });
   w.axfConsoleControlState = () => controlState(rt);
   const off = rt.subscribe(() => { if (focused && focused.view !== rt.getState().view) focused = null; });
-  return () => { off(); delete w.axfConsoleControl; delete w.axfConsoleControlState; };
+  return () => { off(); delete w.axfConsoleControl; delete w.axfConsoleControlState; delete (w as { axfUiDriver?: unknown }).axfUiDriver; };
 }
 
 /** A failure envelope with state, for a relay message that could not be run at all. */

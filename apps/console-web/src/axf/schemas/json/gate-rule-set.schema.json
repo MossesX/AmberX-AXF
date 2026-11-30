@@ -232,6 +232,97 @@
       },
       "description": "in the order the gate reads them; ids unique"
     },
+    "ciSkip": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "rules",
+        "holdMainUntilGreen",
+        "fixForwardModel",
+        "repullAfterPatch"
+      ],
+      "additionalProperties": true,
+      "description": "when a build may land without CI (build ci-skip-gate, Nov 28 2026); a set saved before it existed gains the defaults on read",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "false = no build ever lands without CI"
+        },
+        "rules": {
+          "type": "object",
+          "required": [
+            "docs-only",
+            "last-step-only-failure"
+          ],
+          "properties": {
+            "docs-only": {
+              "type": "object",
+              "required": [
+                "decide"
+              ],
+              "properties": {
+                "decide": {
+                  "enum": [
+                    "ask",
+                    "auto"
+                  ],
+                  "description": "ask = decided case by case; auto = the gate decides by itself when the rule matches"
+                }
+              },
+              "additionalProperties": true
+            },
+            "last-step-only-failure": {
+              "type": "object",
+              "required": [
+                "decide"
+              ],
+              "properties": {
+                "decide": {
+                  "enum": [
+                    "ask",
+                    "auto"
+                  ],
+                  "description": "ask = decided case by case; auto = the gate decides by itself when the rule matches"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "decide"
+            ],
+            "properties": {
+              "decide": {
+                "enum": [
+                  "ask",
+                  "auto"
+                ],
+                "description": "ask = decided case by case; auto = the gate decides by itself when the rule matches"
+              }
+            },
+            "additionalProperties": true
+          },
+          "description": "docs-only: the change touches documents only; last-step-only-failure: the only CI failure is on the last step of the build"
+        },
+        "holdMainUntilGreen": {
+          "type": "boolean",
+          "description": "after a skip nothing new builds or lands until main passes CI again"
+        },
+        "fixForwardModel": {
+          "enum": [
+            "Fable",
+            "Opus"
+          ],
+          "description": "main red after a skip is fixed forward by a session on this model"
+        },
+        "repullAfterPatch": {
+          "type": "boolean",
+          "description": "once main is patched every open build and branch merges main before it continues or lands"
+        }
+      }
+    },
     "migratedFrom": {
       "type": "object",
       "properties": {

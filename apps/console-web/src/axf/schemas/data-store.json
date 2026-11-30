@@ -23,6 +23,7 @@
   "ops": [
     "get",
     "put",
+    "patch",
     "delete",
     "list",
     "append",
@@ -135,6 +136,13 @@
       ],
       "pluginFolder": "phone-connect",
       "today": ".axf-console/plugins/phone-connect"
+    },
+    "ci-skip": {
+      "label": "CI skip decisions and the hold on main",
+      "kinds": [
+        "record"
+      ],
+      "today": "/projects/amberx-axf/_data/ci-skip"
     },
     "_meta": {
       "label": "Store state",
@@ -819,6 +827,38 @@
               },
               "lastDriftAt": {
                 "type": "string"
+              },
+              "keys": {
+                "description": "Key-level modes: one record ('store.json') or one prefix ('journal/') of the namespace moved ahead of the rest. Paths are relative to the namespace id; the longest match wins.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "mode",
+                    "since"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "local",
+                        "shadow",
+                        "cutover"
+                      ]
+                    },
+                    "since": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "by": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "object",
+                      "description": "What the caller checked under its write lock before the move: { at, how, counts }"
+                    }
+                  },
+                  "additionalProperties": false
+                }
               }
             },
             "additionalProperties": false

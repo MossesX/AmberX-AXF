@@ -25,7 +25,7 @@ export const SCHEMA = 'data-store@1';
 export const VERSION = 1;
 export const FRAMES = ['data-record@1', 'data-entry@1', 'data-entries@1', 'data-append@1', 'data-list@1', 'data-change@1', 'data-manifest@1', 'data-error@1', 'data-health@1', 'data-token@1', 'data-store-mode@1', 'data-drift@1'];
 export const KINDS = ['record', 'blob', 'journal'];
-export const OPS = ['get', 'put', 'delete', 'list', 'append', 'read', 'watch', 'snapshot', 'manifest', 'health'];
+export const OPS = ['get', 'put', 'patch', 'delete', 'list', 'append', 'read', 'watch', 'snapshot', 'manifest', 'health'];
 export const CHANGE_OPS = ['put', 'delete', 'append'];
 export const GRANTS = ['read', 'write', 'append', 'admin'];
 export const SERVICES = ['console', 'orchestrator', 'axhub', 'cli', 'plugin'];
@@ -42,6 +42,7 @@ export const NAMESPACES = Object.freeze({
   sessions: { label: 'Session archives', kinds: ['record', 'blob', 'journal'], today: '/projects/amberx-axf/_data/sessions' },
   console: { label: 'Console hub data', kinds: ['record', 'journal', 'blob'], today: '/projects/amberx-axf/_data/<folder>' },
   phone: { label: 'Phone Connect devices, pairings, commands', kinds: ['record', 'journal'], pluginFolder: 'phone-connect', today: '.axf-console/plugins/phone-connect' }, // phone-connect@1: a core namespace kept in the plugin's folder: axf-not-plugin:phone-connect
+  'ci-skip': { label: 'CI skip decisions and the hold on main', kinds: ['record'], today: '/projects/amberx-axf/_data/ci-skip' }, // ci-skip@1 skips/<id>.json, main-hold@1 main-hold.json
   _meta: { label: 'Store state', kinds: ['record', 'journal'], internal: true, today: '' },
 });
 export const LIMITS = Object.freeze({
@@ -428,7 +429,26 @@ export function httpBackend(opts = {}) {
       return (await send(url(ns, path, { force: kind === 'blob' && o.force ? 1 : '' }), { method: 'PUT', headers, body: bytes })).json();
     },
     async delete(ns, path, o = {}) { const ifMatch = normIfMatch(o.ifMatch); return (await send(url(ns, path, { force: o.force ? 1 : '' }), { method: 'DELETE', headers: ifMatch ? { 'if-match': ifMatch } : {} })).json(); },
+    // data-patch@1: some rows of a table-backed record (the builds store), its head fields and one journal line in one
+    // transaction on axf-data; only the named rows are locked. `conflict` names the items another writer changed.
+    async patch(ns, path, body) { return (await send(`${url(ns, path)}:patch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json(); },
     async list(ns, o = {}) { return (await send(url(ns, '', { prefix: o.prefix, after: o.after, limit: o.limit, deleted: o.deleted ? 1 : '' }))).json(); },
+    // row query (GET /v1/rows/<namespace>): one page of a store's rows, filtered, ordered and cut on axf-data. `id`,
+    // `where` ('field=value') and `fields` take one value or a list. An axf-data from before the route answers 404 / 405.
+    async rows(namespace, o = {}) {
+      const u = new URL(`${base}/v1/rows/${encodeURIComponent(namespace)}`);
+      for (const k of ['id', 'where']) for (const v of [].concat(o[k] ?? [])) if (v !== '' && v !== null && v !== undefined) u.searchParams.append(k, String(v));
+      const fields = [].concat(o.fields ?? []).filter(Boolean).join(',');
+      for (const [k, v] of Object.entries({ fields, order: o.order, limit: o.limit, offset: o.offset })) if (v !== undefined && v !== '' && v !== null) u.searchParams.set(k, String(v));
+      let r;
+      try { r = await send(u.toString()); }
+      catch (e) {
+        // an axf-data from before the route reads /v1/rows/<x> as a key in a namespace called "rows" (or answers 404 / 405)
+        if (e instanceof DataStoreError && ['not_found', 'invalid_key', 'internal'].includes(e.code) && !/rows namespace/.test(e.message)) throw Object.assign(new DataStoreError('not_found', 'this axf-data has no row query (GET /v1/rows)'), { noRows: true });
+        throw e;
+      }
+      return r.json();
+    },
     async append(ns, path, entries, o = {}) { return (await send(`${url(ns, path)}:append`, { method: 'POST', headers: { 'content-type': 'application/json', ...(o.idempotencyKey ? { 'idempotency-key': o.idempotencyKey } : {}) }, body: JSON.stringify({ entries }) })).json(); },
     async read(ns, path, o = {}) { return (await send(url(ns, path, { since: o.tail ? undefined : Math.max(0, Number(o.since) || 0), limit: o.limit, tail: o.tail }))).json(); }, // `since` always rides along: a GET without it is a get, refused on a journal
     async changes(o = {}) { const r = await (await send(url('watch', '', { ns: Array.isArray(o.ns) ? o.ns.join(',') : o.ns, prefix: o.prefix, since: o.since, limit: o.limit, poll: 1 }))).json(); return { changes: r.changes || [], cursor: r.cursor || 0 }; },
@@ -495,7 +515,15 @@ export function createDataStore(o = {}) {
       }
     },
     async delete(key, opts = {}) { const { ns, path } = parseKey(key); return retrying(() => backend.delete(ns, path, withBy(opts))); },
+    /** patch(key, { head?, lists: { <list>: [{ key, ifRev?, item }] }, journal? }) → data-patch@1 (http backend; others answer invalid_body). */
+    async patch(key, body) { const { ns, path } = parseKey(key); if (!backend.patch) throw new DataStoreError('invalid_body', `${backend.name} backend has no patch`, { ns, path }); return retrying(() => backend.patch(ns, path, body)); },
     async list(ns, opts = {}) { const { ns: head, prefix } = parseNamespace(ns); return retrying(() => backend.list(head, { ...opts, prefix: prefix + (opts.prefix || '') })); },
+    /**
+     * rows(namespace, { id?, where?, fields?, order?, limit?, offset? }) → { rows, total, limit, offset }: one page of a
+     * store's rows (the builds of the builds store), filtered and ordered on axf-data, never the whole store (http
+     * backend; others answer invalid_body). An axf-data without the route answers not_found with `noRows: true`.
+     */
+    async rows(namespace, opts = {}) { if (!backend.rows) throw Object.assign(new DataStoreError('invalid_body', `${backend.name} backend has no row query`), { noRows: true }); return retrying(() => backend.rows(String(namespace), opts)); },
     async append(key, entries, opts = {}) { const { ns, path } = parseKey(key); return retrying(() => backend.append(ns, path, entries, withBy(opts))); },
     async read(key, opts = {}) { const { ns, path } = parseKey(key); return retrying(() => backend.read(ns, path, opts)); },
     async changes(opts = {}) { return retrying(() => backend.changes(opts)); },
