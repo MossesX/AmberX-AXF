@@ -114,6 +114,21 @@ export function normSettings(raw = {}) {
 // ------------------------------------------------------------------ accounts
 
 /**
+ * What an account's limit means, in Brett's words (saved-claude-logins-never-end-up-on-a-spent-refr): the refresh-token
+ * failure is not the no-credits failure (Brett, Nov 9 2026). `refresh` = the saved refresh token is spent, sign in again
+ * (no date: it lasts until a new sign-in); `usage` = out of credits / hit its limit until the date; a limit carried
+ * past a credits date (`then`) already names both; `auth` = another login failure, retried shortly.
+ */
+export function limitWhy(limited) {
+  if (!limited || typeof limited !== 'object') return '';
+  const until = limited.until ? ` until ${str(limited.until, 40).slice(0, 16).replace('T', ' ')}` : '';
+  if (limited.then) return str(limited.reason, 160) || `out of credits${until}`;
+  if (limited.kind === 'refresh') return 'sign-in expired (refresh token spent): sign in again';
+  if (limited.kind === 'auth') return `${str(limited.reason, 80) === 'auth' || !limited.reason ? 'login failed' : str(limited.reason, 80)}${until}`;
+  return `${str(limited.reason, 80) || 'limited'}${until}`;
+}
+
+/**
  * One account as the pipeline sees it. `row` = a claude-workers status row ({ name, role, email, plan, limited, running[] }),
  * `own` = the pipeline's own record for it (accounts.json: { fable?, parallel?, use?, probe?: { fable, at, error } }).
  *   fable      may this account run Fable? override (own.fable) > a fresh probe > the plan (fablePlans)
@@ -148,10 +163,10 @@ export function accountView(row, own = {}, { settings = normSettings(), anyWorke
   const usable = pick ? picked && !limited : !off && !apiKey && !limited && (role === 'worker' || (!anyWorker && settings.useConsoleAccount && (role === 'interactive' || role === 'saved')));
   let why = '';
   if (pick && !picked) why = `off for builds: ${pick} takes every build`;
-  else if (picked && limited) why = `${limited.reason === 'auth' ? 'login expired' : limited.reason || 'limited'}${limited.until ? ` until ${str(limited.until, 40).slice(0, 16).replace('T', ' ')}` : ''}`;
+  else if (picked && limited) why = limitWhy(limited);
   else if (picked) why = '';
   else if (off) why = 'switched off for the pipeline';
-  else if (limited) why = `${limited.reason === 'auth' ? 'login expired' : limited.reason || 'limited'}${limited.until ? ` until ${str(limited.until, 40).slice(0, 16).replace('T', ' ')}` : ''}`;
+  else if (limited) why = limitWhy(limited);
   else if (apiKey) why = 'API key (billed per token): takes a build only when routed there';
   else if (!usable) why = anyWorker ? 'not a worker (workers take every headless job)' : 'console account use is off';
   // API accounts: their own slot count (claude-workers building limit), Fable unless overridden (an API key reaches every model)
@@ -891,7 +906,7 @@ export const ALERT_LINK = '#/build-orchestrator';
 export function checkAccount(v, row = {}) {
   const api = v.kind === 'api';
   const limited = v.limited ?? null;
-  const signedIn = api ? null : !(limited && limited.kind === 'auth');
+  const signedIn = api ? null : !(limited && (limited.kind === 'auth' || limited.kind === 'refresh' || limited.then === 'refresh'));
   const keySaved = api ? row?.hasKey !== false : null;
   const keyOk = api ? keySaved && !(limited && limited.kind === 'auth') : null;
   let state; let note;
@@ -904,7 +919,7 @@ export function checkAccount(v, row = {}) {
   } else if (limited) { state = 'blocked'; note = v.why; }
   else if (!v.usable) { state = 'standby'; note = v.why; }
   else { state = v.free > 0 ? 'ready' : 'busy'; note = v.free > 0 ? `${v.free} free` : 'every slot is in use'; }
-  return { name: v.name, kind: v.kind, role: v.role, state, signedIn, keySaved, keyOk, limited: limited ? { kind: str(limited.kind, 20), until: str(limited.until, 40), reason: str(limited.reason, 80) } : null,
+  return { name: v.name, kind: v.kind, role: v.role, state, signedIn, keySaved, keyOk, limited: limited ? { kind: str(limited.kind, 20), until: str(limited.until, 40), reason: str(limited.reason, 160) } : null,
     running: v.running, parallel: v.parallel, free: v.free, note: str(note, 300) };
 }
 

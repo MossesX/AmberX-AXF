@@ -52,7 +52,7 @@
  *
  *   node apps/console-web/plugins/build-orchestrator/pipeline2.mjs advance [--build id] [--json]   one pass (under the dispatcher's lock)
  *   … status [--json]                      every Pipeline 2.0 build: status, steps, the active one
- *   … step-exit <build> <step> --exit n [--hit usage|auth] [--account a] [--session s]   a step's session ended
+ *   … step-exit <build> <step> --exit n [--hit usage|refresh|auth] [--account a] [--session s]   a step's session ended
  *   … retry <build> [--why w] [--by who]   Brett's retry of a failed build: the attempt counts start again
  *   … clashes [--json]                     every build that carries a clash: the answer, who gave it, what waits, what is being fixed
  *   … act <build> <queue|hold|release|retry|rebuild|run-ci|land|cancel|run-all|defer> [--step s] [--why w] [--by who]
@@ -636,7 +636,7 @@ export function stepExit(id, sid, { exit = 0, hit = '', account = '', session = 
   if (!['sending', 'building'].includes(s.status) || (session && s.tmux && s.tmux !== session)) return { ok: true, why: `${id}/${sid} is ${s.status}: nothing to end` };
   try { lock.release(stepName(b, s), { dir: s.worktree }); } catch { /* gone with the worktree */ }
   const clean = Number(exit) === 0 && !hit;
-  const why = clean ? 'session ended cleanly' : hit ? `${account || s.account} hit its ${hit === 'auth' ? 'login' : 'usage'} limit` : `session exit ${exit}`;
+  const why = clean ? 'session ended cleanly' : hit ? `${account || s.account} ${hit === 'refresh' ? 'sign-in expired (refresh token spent)' : `hit its ${hit === 'auth' ? 'login' : 'usage'} limit`}` : `session exit ${exit}`;
   move(id, clean ? 'completed' : P2.FAILED, { step: sid, by, why });
   logLine({ event: clean ? 'step-completed' : 'step-failed', build: id, step: sid, exit, hit, account: account || s.account });
   const after = readBuild(id);
@@ -1139,6 +1139,6 @@ async function main(argv) {
   }
   if (cmd === 'clashes') { const v = clashesView(); return print(v, v.clashes.map((c) => `${c.id} (${c.label}): ${c.reason}\n  answer: ${c.answer || 'none yet'}${c.auto ? ' (the pipeline, by itself)' : c.answeredBy ? ` (${c.answeredBy})` : ''}${c.canAnswer ? ' · run-all or defer may still be chosen: act <build> run-all|defer' : ''}${c.deferred.length ? `\n  deferred: ${c.deferred.map((d) => `${d.step} waits for ${BC.refName(d.waitsFor)}`).join('; ')}` : ''}${c.fixing.length ? `\n  fixing a conflict with main: ${c.fixing.map((f) => `${f.step} (${f.files.slice(0, 3).join(', ')})`).join('; ')}` : ''}`).join('\n') || 'no build carries a clash'); }
   if (cmd === 'status') { const v = statusView(); return print(v, v.builds.map((b) => `${b.id}: ${b.label}${b.id === v.active ? ' (active)' : ''}\n${b.steps.map((s) => `  ${s.id} ${s.label} ${s.model}${s.triage ? ` [${s.triage.rule}]` : ''}${s.account ? ` · ${s.account}` : ''}${s.slot ? ` · ${s.slot}` : ''}`).join('\n')}`).join('\n') || 'no Pipeline 2.0 builds'); }
-  console.error('usage: pipeline2.mjs advance | status | clashes | retry <build> | act <build> <action> | step-exit <build> <step> --exit n [--hit usage|auth] (see the header)'); process.exitCode = 2;
+  console.error('usage: pipeline2.mjs advance | status | clashes | retry <build> | act <build> <action> | step-exit <build> <step> --exit n [--hit usage|refresh|auth] (see the header)'); process.exitCode = 2;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch((e) => { console.error(`pipeline2: ${e.message}`); process.exitCode = 1; });

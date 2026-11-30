@@ -15,6 +15,8 @@ import { pluginFetch } from '@console/plugins';
 import sections from '../assets/settings/claude-accounts-routing-sections.json';
 import statusFirst from '../assets/settings/claude-accounts-routing-status-first.json';
 import ruleCards from '../assets/settings/claude-accounts-routing-rule-cards.json';
+import { LimitChip } from './limit';
+import type { Limited } from './limit';
 
 const FOLDER = 'claude-accounts';
 export const VIEW_KEY = 'axf.claude-accounts.routing.view';
@@ -28,7 +30,7 @@ interface Config { interactiveTakesJobs: boolean; limits: { building: number; qu
 interface Spend { day: number; week: number; dayCap: number; weekCap: number; alertAt: number; state: 'ok' | 'warn' | 'capped'; why: string }
 export interface RoutingAccount {
   name: string; label: string; kind: 'subscription' | 'api'; role: string; active: boolean; hasKey: boolean; email: string;
-  limited: { until: string; kind: string; reason: string } | null; running: string[]; queued: number; building: number; queue: number;
+  limited: Limited | null; running: string[]; queued: number; building: number; queue: number;
   costToday: number; costWeek: number; spend: Spend | null; why: string;
 }
 interface Alert { account: string; level: 'warn' | 'error'; kind: string; text: string }
@@ -36,7 +38,6 @@ interface Routing { ok: boolean; ready: boolean; why: string; config: Config; ac
 interface Decision { account: string; label: string; kind: string; state: 'run' | 'queue' | 'none'; ruleName: string; position: number; why: string; considered: { rule: string; name: string; match: boolean; why: string }[] }
 
 const usd = (n: number) => `$${(n ?? 0).toFixed(2)}`;
-const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
 const num = (v: string) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
 
@@ -104,11 +105,12 @@ export function StatusRow({ a }: { a: RoutingAccount }) {
         <p className="axp-ca-row__sub">{[`${a.running.length}/${a.building} running`, `${a.queued}/${a.queue} waiting`, `${usd(a.costToday)} today`, `${usd(a.costWeek)} this week`].join(' · ')}</p>
         {a.spend && <SpendMeter s={a.spend} />}
         {a.why && !a.limited && <p className="axp-ca-row__sub">{a.why}</p>}
+        {a.limited && <p className="axp-ca-row__sub">{a.limited.reason}</p>}
       </div>
       <div className="axp-ca-row__actions">
         <Chip tone={tone}>{ROLE_LABEL[a.role] ?? a.role}</Chip>
         {a.kind === 'api' && !a.hasKey && <Chip tone="warning">No key</Chip>}
-        {a.limited && <Chip tone="warning">Out until {when(a.limited.until)}</Chip>}
+        {a.limited && <LimitChip l={a.limited} />}
         {a.spend && a.spend.state !== 'ok' && <Chip tone={a.spend.state === 'capped' ? 'danger' : 'warning'}>{a.spend.state === 'capped' ? 'Capped' : 'Near cap'}</Chip>}
       </div>
     </div>

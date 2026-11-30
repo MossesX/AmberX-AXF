@@ -59,6 +59,16 @@ const rows = [
   { name: 'w-max', role: 'worker', email: 'm@x', plan: 'max', limited: null, running: [] },
   { name: 'w-out', role: 'worker', email: 'o@x', plan: 'max', limited: { until: '2026-11-09T00:00:00Z', reason: 'hit its limit' }, running: [] },
 ];
+t('limitWhy: a spent refresh token reads apart from out of credits; a credits date comes first', () => {
+  assert.equal(P.limitWhy({ kind: 'refresh', until: '2026-12-30T00:00:00.000Z', reason: 'x' }), 'sign-in expired (refresh token spent): sign in again');
+  assert.equal(P.limitWhy({ kind: 'usage', until: '2026-12-03T00:00:00.000Z', reason: 'out of credits' }), 'out of credits until 2026-12-03 00:00');
+  assert.match(P.limitWhy({ kind: 'refresh', then: 'refresh', until: '2026-12-03T00:00:00.000Z', reason: 'out of credits until 2026-12-03 00:00 UTC; sign in again after that' }), /^out of credits until 2026-12-03 00:00 UTC; sign in again after that$/);
+  assert.equal(P.limitWhy({ kind: 'auth', until: '2026-12-01T00:10:00.000Z', reason: 'login failed' }), 'login failed until 2026-12-01 00:10');
+  const [dead] = P.accountViews([{ name: 'w-dead', role: 'worker', plan: 'max', running: [], limited: { kind: 'refresh', until: '2026-12-30T00:00:00.000Z', reason: 'x' } }], {}, { settings: P.normSettings() });
+  assert.equal(dead.usable, false); assert.match(dead.why, /sign-in expired/);
+  assert.equal(P.checkAccount(dead).signedIn, false);
+});
+
 t('accountView: Fable from the plan, override and probe win over it; parallel per account', () => {
   const v = P.accountViews(rows, { 'w-pro': { fable: true }, 'w-max': { probe: { fable: false, at: now }, parallel: 3 } }, { settings, now: Date.parse(now) + 1000 });
   const by = Object.fromEntries(v.map((a) => [a.name, a]));

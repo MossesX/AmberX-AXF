@@ -170,7 +170,7 @@ def parse_workers(text: str) -> dict[str, dict[str, Any]]:
             continue
         lim = a.get("limited") if isinstance(a.get("limited"), dict) else None
         sp = a.get("spend") if isinstance(a.get("spend"), dict) else None
-        out[a["name"]] = {"limited": {k: str(lim.get(k) or "")[:40] for k in ("until", "kind", "reason")} if lim else None,
+        out[a["name"]] = {"limited": {k: str(lim.get(k) or "")[:160 if k == "reason" else 40] for k in ("until", "kind", "reason", "then")} if lim else None,
                           "role": str(a.get("role") or "") if a.get("role") in ROLE_NAMES else "", "kind": "api" if a.get("kind") == "api" else "subscription",
                           "label": str(a.get("label") or "")[:40], "queued": int(a.get("queued") or 0), "building": int(a.get("building") or 0), "queue": int(a.get("queue") or 0),
                           "hasKey": a.get("hasKey") is not False, "why": str(a.get("why") or "")[:200], "takesJobs": bool(a.get("takesJobs")),
@@ -667,6 +667,50 @@ def worker_health() -> dict[str, Any]:
     return {"status": "error", "summary": f"No Claude account can take jobs{f' until {ends[0]}' if ends else ''}: new builds wait or run on the console's account."}
 
 
+def _signin_state(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(accounts whose saved refresh token is spent and need signing in now, accounts out of credits until a date)."""
+    dead = [a for a in rows if a.get("limited") and a["limited"].get("kind") == "refresh" and not a["limited"].get("then")]
+    waiting = [a for a in rows if a.get("limited") and (a["limited"].get("then") or (a["limited"].get("kind") == "usage" and "credit" in a["limited"].get("reason", "")))]
+    return dead, waiting
+
+
+def _dead_line(a: dict[str, Any]) -> str:
+    who = f"{a['name']} ({a['email']})" if a.get("email") else a["name"]
+    return f"{who}: {a['limited'].get('reason', '')}"
+
+
+def signin_health() -> dict[str, Any]:
+    """Systems check: a saved Claude login whose refresh token is spent (a build failed on it) needs signing in again.
+    Out of credits until a date is not broken: it is listed, and no sign-in is asked for before that date."""
+    v = view()
+    if not v["ready"]:
+        return {"status": "unknown", "summary": v["why"] or "Can't read the VPS host.", "unreachable": True}
+    rows = [a for a in v["accounts"] if a["kind"] == "subscription"]
+    dead, waiting = _signin_state(rows)
+    later = "; ".join(f"{a['name']} out of credits until {a['limited']['until'][:16].replace('T', ' ')} UTC (sign in after that)" for a in waiting)
+    if dead:
+        names = ", ".join(a["name"] for a in dead)
+        return {"status": "error", "summary": f"Sign-in expired on {names}: the saved refresh token is spent, so builds skip {'it' if len(dead) == 1 else 'them'} until signed in again.{f' Also: {later}.' if later else ''}"[:300],
+                "details": [_dead_line(a) for a in dead]}
+    if waiting:
+        return {"status": "ok", "summary": f"Every Claude sign-in works. {later}."[:300]}
+    return {"status": "ok", "summary": "Every saved Claude sign-in works."}
+
+
+def _start_signin() -> dict[str, Any]:
+    """Auto fix (ask first): start the sign-in for the first account whose refresh token is spent. Brett finishes it in
+    the console's Terminal (the OAuth page needs his browser); its saved token changing ends the limit by itself."""
+    v = view()
+    dead, _ = _signin_state([a for a in v.get("accounts", []) if a.get("kind") == "subscription"])
+    if not dead:
+        return {"state": "done", "message": "No account needs signing in."}
+    try:
+        r = ask("signin", dead[0]["name"], "systems check")
+    except HTTPException as e:
+        return {"state": "failed", "message": str(e.detail)[:200]}
+    return {"state": "done" if r.get("ok") else "failed", "message": str(r.get("message") or "")[:200]}
+
+
 def api_health() -> dict[str, Any]:
     """Systems check: API accounts near or over a spend cap, or set up without a key."""
     try:
@@ -715,6 +759,13 @@ def _register_health(tries: int = 12) -> None:
         svc.register({"id": "claude-workers", "label": "Claude worker accounts", "run": worker_health, "severity": "warn", "service": "claude", "order": 62,
                       "breaks": "New headless builds run on the console's own account until a worker can take them.",
                       "instructions": ["Builds → Claude accounts shows when each worker comes back. Sign a worker in again there if its login failed."]}, owner=FOLDER)
+        svc.register({"id": "claude-signin", "label": "Claude sign-ins", "run": signin_health, "severity": "error", "service": "claude", "order": 61,
+                      "breaks": "Builds skip an account whose saved refresh token is spent until it is signed in again, so fewer builds run at once.",
+                      "fix": {"type": "action", "label": "Start sign-in"},
+                      "autoFix": {"label": "Start sign-in", "run": _start_signin, "mode": "ask"},
+                      "links": [{"label": "Open Claude accounts", "href": "view:claude-accounts"}],
+                      "instructions": ["Settings → Plugins → Claude accounts → Accounts → Sign in on the account, then finish the login in the console's Terminal.",
+                                       "An account out of credits until a date is left alone until then: signing in can't bring it back sooner."]}, owner=FOLDER)
         svc.register({"id": "claude-api-spend", "label": "Claude API accounts", "run": api_health, "severity": "warn", "service": "claude", "order": 63,
                       "breaks": "An API account at its daily or weekly cap takes no more jobs; one without a key takes none at all.",
                       "instructions": ["Settings → Plugins → Claude accounts → Job routing shows each API account's spend and caps. Only your own click raises a cap.",
