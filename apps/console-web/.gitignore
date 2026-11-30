@@ -3,3 +3,4 @@ dist
 dist-single
 *.tsbuildinfo
 public/data/
+.reach-walk/
