@@ -108,10 +108,21 @@ await t('un-reject is a person only; it puts the build back where it was and rec
   for (const act of ['migrate-build-id', 'build-id:reject', 'build-id:reject-request', 'build-id:unreject']) assert.ok(journal.includes(act), `journalled: ${act}`);
 });
 
+await t('a rejected repeat that Brett un-rejects may run once more: the gate lets that id through from then on', async () => {
+  const rep = pipe.rejectedList().find((r) => r.kind === 'build' && r.reason === 'repeat');
+  assert.ok(rep, 'the build that was reopened after its PR merged is still rejected');
+  const r = await pipe.unrejectBuild(rep.key, { by: 'Brett' });
+  assert.equal(r.to, 'pending'); assert.equal(get(rep.key).status, 'pending');
+  assert.deepEqual(pipe.gateIntake({ alert }).rejected, [], 'not rejected again on the next pass');
+  assert.ok(store.loadStore().meta.rejected.some((x) => x.id === rep.key && x.reason === 'repeat' && x.unrejected?.by === 'Brett'), 'who allowed the repeat is on record');
+});
+
 await t('the CLI refuses un-reject without Brett\'s own console session (AXF_APPROVER)', async () => {
   const { spawnSync } = await import('node:child_process');
   const cli = (env, ...a) => spawnSync(process.execPath, [new URL('../pipeline.mjs', import.meta.url).pathname, ...a, '--json'], { env: { ...process.env, ...env }, encoding: 'utf8' });
-  const key = pipe.rejectedList().find((r) => r.kind === 'build').key;
+  add(build('another-made-up'));
+  pipe.gateIntake({ alert });
+  const key = 'another-made-up';
   const no = cli({}, 'unreject', key); assert.notEqual(no.status, 0); assert.match(no.stdout + no.stderr, /own decision|signed-in console session/);
   assert.equal(get(key).status, 'rejected');
   const l = JSON.parse(cli({}, 'rejected').stdout.trim().split('\n').pop()); assert.ok(l.rejected.some((r) => r.key === key));

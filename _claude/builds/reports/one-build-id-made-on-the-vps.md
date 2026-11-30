@@ -75,6 +75,11 @@ without a human, and every one of those surfaces is held by sessions too.
   valid, free id. An item id that cannot be a build ID is refused with "duplicate it as a new plan".
 - **A plan is built once.** Sending the same plan again after it landed is refused (it would be a repeat). Duplicate
   the plan to build it again. Before, a second send got a new id.
+- **A landed build that is reopened is a repeat.** A build whose PR already merged and that shows up at intake again
+  (a restore, an addendum that adds steps) is rejected as a repeat and waits for Brett's un-reject, which lets that id
+  run once more. Before, an addendum reopened a landed build by itself. This follows his words ("an id already
+  landed/built = rejected as a repeat ... never runs again without a human"); it is the one place an existing flow got
+  stricter.
 - **Builds from before the rule** get `legacy` records in the migration and carry on. The gate judges nothing until the
   store is stamped.
 - **Demo builds** (`demo-` prefix) are not judged by the gate; the maker never gives out a `demo-` id.
@@ -102,7 +107,7 @@ Passing on this branch: `check-build-id` (22), `check-build-id-makers` (6 rules,
 `check-done-means-merged`, `check-builds-live`, `check-one-store`, `check-build-origin`, `check-build-steps`,
 `check-data-store`, `check-data-tables`, `check-auto-lander`; the lander tests (185); `deploy/expected-state` tests
 (expected-state 12, watchdog 15, cause 8, guard 8); every build-orchestrator suite including the new
-`test/build-id-gate.test.mjs` (9), `server/test_rejected.py` (16), `server/test_expected_state.py` (32), `test.py`
+`test/build-id-gate.test.mjs` (10), `server/test_rejected.py` (16), `server/test_expected_state.py` (32), `test.py`
 (91); Plan Studio 2 (`test.mjs` 19, live 18, shipped 8, toolbar, orchestrate 25); `server/test_build_id.py`;
 `test_mcp_tools.py`; notify-control (133); systems-check (230); theme, controls, console-control, toolbars, chrome
 assets, help coverage, control inventory; `tsc --noEmit` clean for the two plugins.
