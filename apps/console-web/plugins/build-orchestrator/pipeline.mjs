@@ -117,7 +117,7 @@ import * as BR from '../../../../framework/core/build-rules.mjs';
 import * as RL from '../../../../framework/core/retry-ladder.mjs';
 import * as V from './verify.mjs';
 import { addendumBlock, saidBlock, subtitle } from '../../../../framework/core/build-origin.mjs';
-import { isBuildId, namesOf, planAliases, uniqueBuildId } from '../../../../framework/core/build-id.mjs';
+import { isBuildId, namesOf, planAliases } from '../../../../framework/core/build-id.mjs';
 import { effectivePriority, priorityLabel } from '../../../../framework/core/build-priority.mjs';
 import { MODEL_IDS, modelKey } from '../../../../framework/core/model-policy.mjs';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
@@ -2341,17 +2341,18 @@ afterTick(({ env }) => {
 
 
 /**
- * File a build with the orchestrator: it assigns the id (from the title, at most 40 characters, made unique), the next tick splits it, and with
- * `queue` it goes straight to the Queue. Returns the build. This replaces every direct launch (Build manager Start,
+ * File a build with the orchestrator. build-id@1 (framework/spec/BUILD-ID.md): the build needs a Plan Studio build ID.
+ * `id` is the id of the plan it is for; without one the request makes the plan in Plan Studio and takes the id the one
+ * maker on the VPS gives it (orchestrator.mjs act → framework/cli/build-id.mjs). Nothing here names a build from its
+ * title. The next tick runs the intake gate and splits it, and with `queue` it goes straight to the Queue. Returns the build. This replaces every direct launch (Build manager Start,
  * Fix with Claude, feature assist): they all end here and the dispatcher starts the build.
  */
-export function request({ title, detail = '', said = '', priority = '', route = '', queue: toQueue = false, by = process.env.AXF_ACTOR || 'console', source = '' } = {}) {
+export function request({ id: planId = '', title, detail = '', said = '', priority = '', route = '', queue: toQueue = false, by = process.env.AXF_ACTOR || 'console', source = '', via = '' } = {}) {
   const t = str(title, 300).trim(); if (!t) throw Object.assign(new Error('a build needs a title'), { code: 2 });
   if (route && !BP.ROUTES.includes(route)) throw Object.assign(new Error(`route is api, subscription or auto, not ${route}`), { code: 2 });
-  // build-id@1: the id names the folder, the branch claude/<id> and the tmux session, so it stays within 40 characters;
-  // the title is the display name, kept whole
-  const id = uniqueBuildId(t, new Set(loadStore().builds.flatMap(namesOf)));
-  orchAct({ action: 'add', id, title: t, detail: str(detail, 8000), ...(said ? { said: str(said, 6000) } : {}), source: str(source || by, 60) }, by);
+  if (planId && !isBuildId(planId)) throw Object.assign(new Error(`"${str(planId, 80)}" is not a build ID: give the id of the Plan Studio plan, or none to have the plan made`), { code: 2 });
+  // the id names the folder, the branch claude/<id> and the tmux session; the title is the display name, kept whole
+  const id = orchAct({ action: 'add', ...(planId ? { id: planId } : {}), title: t, detail: str(detail, 8000), ...(said ? { said: str(said, 6000) } : {}), source: str(source || by, 60), via: via || (/claude|session|agent/i.test(`${by} ${source}`) ? 'claude' : 'cli') }, by).build.id;
   const p = normPriority(priority);
   if (p || route) updateBuild(id, (rec) => { if (rec) { if (p) rec.priority = p; if (route) rec.pipeline = BP.normPipeline({ ...(rec.pipeline ?? {}), route }) ?? undefined; rec.updatedAt = nowIso(); } }, { by, action: 'pipeline:request', note: id });
   logLine({ event: 'requested', build: id, by, queue: !!toQueue, route });
@@ -2547,7 +2548,7 @@ async function main(argv) {
   }
   if (cmd === 'request') {
     const df = flag('detail-file'); const detail = df ? readFileSync(df, 'utf8') : flag('detail');
-    const b = request({ title: flag('title'), detail, said: flag('said'), priority: flag('priority'), route: flag('route') === 'auto' ? '' : flag('route'), queue: has('queue'), by, source: flag('source') });
+    const b = request({ id: flag('id'), title: flag('title'), detail, said: flag('said'), priority: flag('priority'), route: flag('route') === 'auto' ? '' : flag('route'), queue: has('queue'), by, source: flag('source') });
     return out({ ok: true, id: b.id, status: b.status, build: { id: b.id, title: b.title, status: b.status } }, `${b.id} filed${b.status === 'queued' ? ' and queued: the dispatcher starts it' : ' in Pending'}`);
   }
   if (cmd === 'aliases') { const r = assignAliases({ apply: has('apply'), all: has('all'), by }); return out({ ok: true, applied: has('apply'), aliases: r }, r.map((x) => `${x.id} → ${x.alias}`).join('\n') || 'every build id is a valid build name'); }

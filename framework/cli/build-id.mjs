@@ -30,10 +30,18 @@ import * as BS from './builds-store.mjs';
 
 const str = (v, max = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max);
 
-/** Where the provenance records are kept. */
+/**
+ * Where the provenance records are kept. A scratch run (a test's own builds store, AXF_BUILDS_STORE, or its own plan
+ * tree, AXF_PLAN_TREE_DIR) keeps its records beside that store, never in the real folder.
+ */
 export function idsDir(env = process.env) {
-  return str(env.AXF_BUILD_IDS_DIR, 4000) || join(DF.roots(env).projects, 'amberx-axf', '_data', 'build-ids');
+  if (env.AXF_BUILD_IDS_DIR) return str(env.AXF_BUILD_IDS_DIR, 4000);
+  if (env.AXF_BUILDS_STORE) return join(dirname(str(env.AXF_BUILDS_STORE, 4000)), 'build-ids');
+  if (env.AXF_PLAN_TREE_DIR) return join(str(env.AXF_PLAN_TREE_DIR, 4000), 'build-ids');
+  return join(DF.roots(env).projects, 'amberx-axf', '_data', 'build-ids');
 }
+/** A scratch run: its own records folder, its own store or its own plan tree. */
+const scratch = (env) => !!(env.AXF_BUILD_IDS_DIR || env.AXF_BUILDS_STORE || env.AXF_PLAN_TREE_DIR);
 const fileOf = (id, env) => join(idsDir(env), `${id}.json`);
 const safeName = (id) => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,199}$/.test(id);
 
@@ -44,7 +52,7 @@ const safeName = (id) => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,199}$/.
  */
 export function onVps(env = process.env) {
   if (env.AXF_BUILD_ID_MAKER === '0') return false;
-  if (env.AXF_BUILD_ID_MAKER === '1' || env.AXF_BUILD_IDS_DIR) return true;
+  if (env.AXF_BUILD_ID_MAKER === '1' || scratch(env)) return true;
   try { if (statSync(join(DF.roots(env).projects, 'amberx-axf', '_data')).isDirectory()) return true; } catch { /* not mounted */ }
   return !!DF.remoteConfig(env);
 }
@@ -64,7 +72,7 @@ function writeRecord(rec, env) { const f = fileOf(rec.id, env); try { mkdirSync(
 
 // one maker at a time on this machine: two plans created in the same instant never get the same id
 function withLock(env, fn) {
-  const dir = join(env.AXF_BUILD_IDS_DIR ? idsDir(env) : DF.roots(env).data, '.build-id.lock');
+  const dir = join(scratch(env) ? idsDir(env) : DF.roots(env).data, '.build-id.lock');
   try { mkdirSync(dirname(dir), { recursive: true }); } catch { /* read-only parent: the mkdir below says so */ }
   const until = Date.now() + 15000;
   for (;;) {
@@ -106,12 +114,12 @@ export async function createBuildId(o = {}) { return createBuildIdSync(o); }
 /**
  * A new plan in Plan Studio and its build ID, in one go (the VPS endpoint's create): Plan Studio adds the plan item
  * and asks createBuildId for its id, so the plan and the id never exist apart. `plan` given = the caller IS Plan
- * Studio making that item (it only needs the id). Where the Plan Studio plugin is not installed, or in a test that
- * names its own records folder but no plan tree, the id is made alone.
+ * Studio making that item (it only needs the id). Where the Plan Studio plugin is not installed, or in a scratch run
+ * that names no plan tree of its own, the id is made alone (the real plan tree is never touched by a test).
  */
 export async function createPlanAndId(o = {}) {
   const env = o.env ?? process.env;
-  if (o.plan || o.adopt || o.builds || (env.AXF_BUILD_IDS_DIR && !env.AXF_PLAN_TREE_DIR)) return createBuildId(o);
+  if (o.plan || o.adopt || o.builds || (scratch(env) && !env.AXF_PLAN_TREE_DIR)) return createBuildId(o);
   let ps = null;
   try { ps = await import(new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url).href); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
   if (typeof ps?.createPlan !== 'function') return createBuildId(o);

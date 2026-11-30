@@ -279,7 +279,7 @@ export function profiles() { try { return readProfiles().profiles?.map((p) => ({
  * section, a duplicated or imported plan, a plan from before the rule) has its item id adopted by the maker when it is
  * sent. A test that names its own tree folder gets its own records folder beside it.
  */
-const idEnv = () => (process.env.AXF_PLAN_TREE_DIR && !process.env.AXF_BUILD_IDS_DIR ? { ...process.env, AXF_BUILD_IDS_DIR: join(process.env.AXF_PLAN_TREE_DIR, 'build-ids') } : process.env);
+const idEnv = () => process.env; // a scratch run keeps its records beside its own store or tree (build-id.mjs idsDir)
 const VIA = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
 const viaOf = (v) => (VIA.includes(v) ? v : 'console');
 const makerError = (e) => new tc.TreeError(e?.code === 'not_vps' ? 'unavailable' : 'validation', `No build ID could be made, so nothing was added: ${e?.message || e}`);
