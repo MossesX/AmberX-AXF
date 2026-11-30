@@ -842,7 +842,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:42 UTC · `land-plugin-removal-part-1-now-steps-2-6` → build-complete (all) · orchestrator
 - 2026-11-29 22:42 UTC · `api-fully-drives-every-field-type-forms` → pending, note (all) · cli
 - 2026-11-29 22:42 UTC · `builds-share-one-claude-login-write` → landed, note (all) · watchdog
 - 2026-11-29 22:42 UTC · `active-tab-add-stop-button-per-running` → queued, note (all) · cli
@@ -1242,6 +1241,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 02:18 UTC · `host-services-restart-new-code-after` note (all) · lander
 - 2026-11-30 02:31 UTC · `axhub-veto-pass-web` → landed, note (all) · watchdog
 - 2026-11-30 02:31 UTC · `maintenance-plugin-acct2` → landed, note (all) · watchdog
+- 2026-11-30 02:31 UTC · `land-batch-1` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
