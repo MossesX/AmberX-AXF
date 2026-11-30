@@ -12,6 +12,10 @@
  *   makeCiSkip        → { decide, landed }: `decide` calls evaluateCiSkip (framework/core/ci-skip.mjs) and writes the
  *                     skip record through framework/core/data-files.mjs to `ci-skip/skips` (one document per build
  *                     and head); `landed` closes the record once the PR is merged
+ *   fixedByVerdict    the verdict hook of fix-pr@1 (red CI is fixed by its own PR off main): for a build that lands on
+ *                     top of its fix, the gate's own answer (gate-rules@1 `fixedByPr`) from the check runs on the
+ *                     merged head. `fixed-by-pr` is the one verdict that lands such a build; it is never a skip, and a
+ *                     fix build or a build with a fix chain never gets a CI skip (`decide` answers 'no' for them)
  *   defaultHold       the main hold, through its driver (framework/cli/main-hold.mjs): tick, blocks landing,
  *                     skip <build> --pr --sha, repull-needed <build>, repulled <build>
  *
@@ -30,6 +34,8 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as DF from '../../framework/core/data-files.mjs';
 import * as L from './lander-core.mjs';
+import { FIXED_BY_PR, fixedByPr } from '../../framework/core/gate-rules.mjs';
+import { lastFixPr } from '../../framework/core/fix-pr.mjs';
 
 export const RECORD_FRAME = 'ci-skip-record@1';
 /** The state a build waits in while a person decides. */
@@ -202,6 +208,10 @@ export function makeCiSkip({ s, env = process.env, evaluate, settings, dir = ski
     dir,
     async decide({ git, b, pr, branch, head, steps = [], runs = [], ci = '', logOf, at, known = null }) {
       const no = (why) => ({ verdict: 'no', rule: '', reasons: [why], decision: '', by: '', go: false, record: '' });
+      // fix-pr@1 (Brett, Nov 30 2026: "never a hand fix, never a skip"): a fix build, and a build whose red CI is being
+      // fixed by its own PR, never land without CI
+      if (L.isFixBuild(b)) return no('A fix build never skips CI: it lands on one green run, or the next fix attempt goes out.');
+      if (lastFixPr(b)) return no('Its red CI is fixed by its own PR: no CI skip for a build with a fix PR.');
       const ev = await evaluator();
       if (!ev) return no('The CI skip engine is not in this checkout.');
       const set = settings || readCiSkipSettings(s, { env });
@@ -236,6 +246,42 @@ export function makeCiSkip({ s, env = process.env, evaluate, settings, dir = ski
       return bad;
     },
   };
+}
+
+// ------------------------------------------------------------------ fixed-by-pr: the verdict hook
+
+/** A check run's result in the gate's words (pass | fail | none), the newest run of a name winning. */
+function checkResults(runs, names) {
+  const want = new Map(names.map((n) => [str(n, 200).replace(/ \([a-z_]+\)$/, ''), n]));
+  const newest = new Map();
+  for (const r of list(runs)) {
+    const n = str(r?.name, 200); if (!want.has(n)) continue;
+    const cur = newest.get(n);
+    if (!cur || str(r?.started_at, 40) > str(cur?.started_at, 40) || (str(r?.started_at, 40) === str(cur?.started_at, 40) && Number(r?.id || 0) >= Number(cur?.id || 0))) newest.set(n, r);
+  }
+  const out = {};
+  for (const [n, given] of want) { const r = newest.get(n); out[given] = !r || r.status !== 'completed' ? 'none' : r.conclusion === 'success' ? 'pass' : r.conclusion === 'skipped' ? 'none' : 'fail'; }
+  return out;
+}
+
+/**
+ * The gate's verdict for a build that lands on top of its fix PR (fix-pr@1). `onFix` = the build's `landing.onFix`
+ * ({ attempt, pr, sha (the fix's merge commit), checks (the checks that were red), head (the head main was merged
+ * into), failedHead }), `runs` = every check run on `head`.
+ * → { ok, verdict: 'fixed-by-pr' | 'hold' | 'fail', reason, checks, red: [names], pending: [names] }
+ * `ok` only when the fix is merged, `head` is the merged head (never the head that was red), and every check that was
+ * red is green on it. Checks outside that list are not read. With no check named, every check on the head is read: the
+ * lander's own CI verdict decides and this hook only says so (`all: true`).
+ */
+export function fixedByVerdict({ b, head, runs = [], onFix = b?.landing?.onFix } = {}) {
+  const f = obj(onFix);
+  const checks = list(f.checks).map((c) => str(c, 160)).filter(Boolean);
+  if (!Number(f.attempt)) return { ok: false, verdict: 'fail', reason: 'this build is not landing on top of a fix PR.', checks, red: [], pending: [] };
+  if (str(head, 64) && str(head, 64) === str(f.failedHead, 64)) return { ok: false, verdict: 'hold', reason: `CI was red on ${str(head, 9)}: it is not read again on that head; main (with fix PR #${f.pr}) is merged in first.`, checks, red: [], pending: checks };
+  if (!checks.length) return { ok: !!str(f.sha) && str(f.head, 64) === str(head, 64), verdict: str(f.sha) && str(f.head, 64) === str(head, 64) ? FIXED_BY_PR : 'hold', reason: 'the fix PR names no check: every check on the merged head is read.', checks, red: [], pending: [], all: true };
+  const results = checkResults(runs, checks);
+  const v = fixedByPr({ number: Number(L.prInFlight(b)) || 0, build: str(b?.id, 120), head: str(head, 64), ci: 'running', fixedBy: { pr: Number(f.pr) || 0, sha: str(f.sha, 64), head: str(f.head, 64), checks, results } });
+  return { ok: v?.ok === true, verdict: v?.verdict || 'hold', reason: v?.reason || '', checks, red: checks.filter((c) => results[c] === 'fail'), pending: checks.filter((c) => results[c] === 'none') };
 }
 
 // ------------------------------------------------------------------ the main hold

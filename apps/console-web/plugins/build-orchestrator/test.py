@@ -290,6 +290,19 @@ try:
         check(False, "attempts: an unknown build is a 404")
     except srv.HTTPException as e:
         check(e.status_code == 404, "attempts: an unknown build is a 404")
+    # fix-pr@1: GET fix-prs/<id> is the orchestrator CLI's `fix-prs <id>` (the same record MCP and voice answer with)
+    srv.build_fix_prs("alpha")
+    check(_calls[-1][2:4] == ["fix-prs", "alpha"] and _calls[-1][-1] == "--json", "fix-prs: orchestrator.mjs fix-prs <id> --json")
+    try:
+        srv.build_fix_prs("../x")
+        check(False, "fix-prs: a bad id is refused")
+    except srv.HTTPException as e:
+        check(e.status_code == 400, "fix-prs: a bad id is a 400")
+    try:
+        srv.build_fix_prs("no-such-build")
+        check(False, "fix-prs: an unknown build is a 404")
+    except srv.HTTPException as e:
+        check(e.status_code == 404, "fix-prs: an unknown build is a 404")
     asyncio.run(srv.build_retry("alpha", _Req({}, True)))
     cmd = _calls[-1]
     check(cmd[2:4] == ["retry", "alpha"] and cmd[4] == "--by" and cmd[5] == "Brett" and "--why" not in cmd, "retry: no strategy, by Brett")

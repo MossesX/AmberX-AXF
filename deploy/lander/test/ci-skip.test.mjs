@@ -178,7 +178,7 @@ test('CI skip: a declined skip, and a gate that says no, go the usual way (CI re
       assert.equal(store.list[0].landing.ciSkip.state, 'declined');
     } else assert.deepEqual(records(r), [], 'no record for a build the gate has no rule for');
     const b = store.list[0];
-    assert.equal(b.status, 'failed', mode); assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.retry, 'fix', 'a real red goes straight to a fix session, never a re-run');
+    assert.equal(b.status, 'failed', mode); assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.retry, 'fix-pr', 'a real red goes out as its own fix PR off main, never a re-run');
     assert.equal(hold.calls.filter((c) => c.startsWith('skip')).length, 0);
   }
 });

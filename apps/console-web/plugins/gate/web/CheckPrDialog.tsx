@@ -7,7 +7,7 @@ import { Chip } from '@console/axf/react';
 import { gateCall, type Verdict } from './api';
 
 export const CHECK_PR_DIALOG = 'gate.check-pr';
-const tone = (v: string) => (v === 'pass' ? 'success' : v === 'fail' ? 'danger' : v === 'hold' ? 'warning' : undefined);
+const tone = (v: string) => (v === 'pass' || v === 'fixed-by-pr' ? 'success' : v === 'fail' ? 'danger' : v === 'hold' ? 'warning' : undefined);
 
 export function CheckPrDialog({ pr }: { pr: string }) {
   const [v, setV] = useState<Verdict | null>(null);

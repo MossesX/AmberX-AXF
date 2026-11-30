@@ -29,7 +29,8 @@
     "mentions": [
       "apps/console-web/plugins/README.md",
       ".github/workflows/android.yml",
-      "apps/console-web/scripts/auto-lander-shots.mjs"
+      "apps/console-web/scripts/auto-lander-shots.mjs",
+      "deploy/lander/test/fix-pr.test.mjs"
     ]
   },
   "commands": {

@@ -11,7 +11,7 @@
 import { Button, Chip, Icon, Note, useRuntime } from '@console/axf/react';
 import type { Item } from './tree-core.mjs';
 import * as live from './live-core.mjs';
-import type { BuildInfo, ClashOption, LiveState, Look, OrchAction, StepInfo } from './live-core.mjs';
+import type { BuildFix, BuildInfo, ClashOption, LiveState, Look, OrchAction, StepInfo } from './live-core.mjs';
 import { orchestrate, select } from './api';
 import { usePlanBuild } from './build-feed';
 import { openInOrchestrator } from './live';
@@ -42,6 +42,28 @@ export function SplitBadge({ by, model = '' }: { by: string; model?: string }) {
   const text = live.splitLabel(by, model);
   if (!text) return null;
   return <span className={`${B}__splitmark`} data-ps2-split={by} title="The VPS splitting stage designed these steps so that none touches another's files"><Chip tone="accent">{text}</Chip></span>;
+}
+
+const FIX_TONE: Record<string, Tone> = { danger: 'danger', warn: 'warning', ok: 'success', accent: 'accent', info: 'accent' };
+/**
+ * The fix PRs of a sent plan's build (fix-pr@1: its CI was red, so the fix goes out as its own PR off main and the
+ * build lands on top): the newest attempt as a chip (PR, attempt, state), and one press that opens that attempt on the
+ * build's row in the orchestrator. Display only: the lander writes these records.
+ */
+function FixPrs({ build, fix }: { build: string; fix: BuildFix }) {
+  const rt = useRuntime();
+  const last = fix.chain[fix.chain.length - 1];
+  if (!last) return null;
+  const red = fix.chain.filter((l) => l.state === 'ci-red').length;
+  const open = (n: number) => { if (!rt.dispatch(`build-orchestrator.fix-prs:${encodeURIComponent(`${build}/${n}`)}`)) rt.toast(`Build ${build}: the build orchestrator is not installed here.`, 'warning', T); };
+  return (
+    <p className={`${B}__buildline is-fix`} data-ps2-line="fix-prs" data-ps2-fix={fix.state}>
+      <Icon name="branch" size={14} />
+      <Chip tone={FIX_TONE[fix.state === 'landing-on-fix' ? 'accent' : last.tone]}>{`Fix PR${last.pr ? ` #${last.pr}` : ''} · attempt ${last.attempt} · ${fix.label || last.label}`}</Chip>
+      {red > 0 && <span className={`${B}__n`}>{red} earlier fix PR{red === 1 ? ' was' : 's were'} red</span>}
+      <Button id={`ps2-fix-pr-${build}`} size="sm" tone="quiet" icon="arrow-right" title={`Open fix attempt ${last.attempt} on build ${build} in the orchestrator (${last.target})`} onClick={() => open(last.attempt)}>Open the fix PR in the orchestrator</Button>
+    </p>
+  );
 }
 
 /** A clash answered by hand (it never blocks; the pipeline answers run-all itself): each option is one tap sent to the orchestrator, which decides. */
@@ -97,6 +119,7 @@ export function BuildPanel({ item, rows, open, depth, selected, looks }: { item:
         </p>
         {sum.line && <p className={`${B}__buildline`} data-ps2-line="status">{sum.line}</p>}
         {sum.waiting && <p className={`${B}__buildline is-waiting`} data-ps2-line="waiting"><Icon name="clock" size={14} /> {sum.waiting}</p>}
+        {build.fix && <FixPrs build={build.id} fix={build.fix} />}
         {sum.merge && <p className={`${B}__buildline is-merge`} data-ps2-line="merge"><Icon name="branch" size={14} /> {sum.merge.charAt(0).toUpperCase()}{sum.merge.slice(1)}</p>}
         {build.clash && (
           <div className={`${B}__clashbox`} data-ps2-clash>

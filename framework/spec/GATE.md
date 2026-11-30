@@ -88,6 +88,29 @@ safe side (`ask`, hold main, `Fable`, re-pull) and `ruleSetErrors` / `ciSkipErro
 This contract is the settings only. The decision (does this build match a rule) and the hold on main are their own
 engines, `framework/core/ci-skip.mjs` and `framework/core/main-hold.mjs`, which read this section.
 
+## fixed-by-pr — red CI is fixed by its own PR
+
+Build `lander-ci-fail-fix-goes-out-own-pr` (Nov 30 2026, Brett: "a fix session makes the fix as its own small PR (its
+own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on
+top without another full rerun of the failing cycle."). The flow, its states (`ci-red`, `fix-pending`, `fix-open`,
+`fix-landed`, `landing-on-fix`) and their transitions are in `LANDING-LINE.md`. What the gate adds:
+
+- A fifth verdict word, `fixed-by-pr`, on the `ci-green` rule (and on any check rule whose check was red: `tests`,
+  `theme`, `controls`, `toolbars`). It counts as a pass.
+- It is given only when the PR snapshot carries `fixedBy: { pr, sha, head, checks }` and all of these hold: the fix PR
+  is merged (`sha` set), `head` is the snapshot's head (the head with main and the fix merged in), every check named
+  in `checks` (the ones that were red) is green on that head, and none of them is red or pending. Checks outside
+  `checks` are not read: the failing cycle is not run again in full.
+- Without `fixedBy`, or with a fix that is not merged, a red `ci-green` stays `fail`. There is no verdict that lets a
+  red build through without a landed fix: `fixed-by-pr` is not a skip, and the `ciSkip` section below is a separate
+  decision that is never taken for a build with a fix PR open.
+- The rule of PR 1042 (no CI re-run on a real failure) reads the same record: a run on a red build's branch is allowed
+  only on the head `fixedBy.head` names. An infra error with no test output is still re-dispatched once per head.
+
+`lander-state@1.waiting[].state` may say `fix-pending`, `fix-open`, `fix-landed` or `landing-on-fix` (next to
+`waiting`, `held`, `checking` …), and `waiting[].fixPrs` carries the chain (`{ build, pr, branch, attempt, state, at
+}`). `gate-verdict@1.fixedBy` names the fix PR when the verdict is `fixed-by-pr`.
+
 ## lander.*  — the auto-lander
 
 | Tool | Policy | Input | Output |

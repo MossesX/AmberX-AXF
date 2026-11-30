@@ -27,6 +27,9 @@ store = alert, never silent. Autofixer stays never-touched." This section replac
   the grace. Sessions that are not `axf-*` are nobody's business here.
 - **The watchdog parks no build.** A build that should not run is refused by the intake gate (`build-gate.mjs`), which
   parks it as Rejected; its sessions then belong to no open build. `restore` still undoes a park from before.
+- **The lander's fix builds need nothing special** (fix-pr@1: a red CI is fixed by its own PR off main). A fix build
+  is an open build with an id from the one maker, and its session is named after it (`axf-<fix build id>--<agent>`),
+  so it belongs to that build. Once the fix build landed or was closed, a session of that name belongs to no open build.
 - **The Pipeline Autofixer is never touched**: `pipeline-autofixer` in a name or command line, its sessions
   `axf-autofix-*` and its builds `autofix-*`. A hard guard in `watchdog-core.mjs` (`isAutofixer`), not an entry in a file.
 - **Every 20 minutes** (`axf-expected-state-watchdog.timer`, setting `intervalMin` default 20, 5 to 20). The path and

@@ -74,6 +74,9 @@
 .axp-plan-studio-2__buildline { margin: 0; display: flex; align-items: center; gap: var(--fx-dens-gap-xs); font-size: var(--fx-type-scale-sm); overflow-wrap: anywhere; min-width: 0; }
 .axp-plan-studio-2__buildline.is-waiting { color: var(--fx-warning); }
 .axp-plan-studio-2__buildline.is-merge { color: var(--fx-info); }
+/* fix-pr@1: the fix PRs of the build (its CI was red; the fix goes out as its own PR) */
+.axp-plan-studio-2__buildline.is-fix { flex-wrap: wrap; gap: var(--fx-dens-gap-xs) var(--fx-dens-gap-sm); }
+.axp-plan-studio-2__buildline.is-fix > svg { color: var(--fx-warning); }
 .axp-plan-studio-2__buildline svg { flex: 0 0 auto; }
 .axp-plan-studio-2__splitmark { display: inline-flex; flex: 0 0 auto; }
 .axp-plan-studio-2__clashbox { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }

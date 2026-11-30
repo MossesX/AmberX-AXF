@@ -178,9 +178,27 @@ function writeOptionAssets({ choices, data }) {
 }
 
 /* -------------------------------------------------------------- console API (--console) */
+/**
+ * Where the console is and its token: the environment, else the console's env file on the VPS
+ * (/opt/axf/.axf-console/env, AXF_CONSOLE_ENV moves it), the same order as ai-keys/switch.mjs. A headless build
+ * session is started without either variable; on the VPS it still reaches the console. The token is never printed.
+ */
+export function consoleEnv(env = process.env) {
+  const fromFile = (name) => {
+    try {
+      const m = readFileSync(env.AXF_CONSOLE_ENV || '/opt/axf/.axf-console/env', 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'));
+      return m ? m[1].trim().replace(/^['"]|['"]$/g, '') : '';
+    } catch { return ''; }
+  };
+  const tok = env.AXF_TOKEN || fromFile('AXF_TOKEN');
+  const fileUrl = fromFile('AXF_CONSOLE_URL');
+  // the default address only stands in when the token came from the VPS env file: elsewhere a missing URL stays an error
+  const url = env.AXF_CONSOLE_URL || fileUrl || (!env.AXF_TOKEN && tok ? 'https://console.amberxai.com' : '');
+  return { url, tok };
+}
 async function consoleCall(path, body) {
-  const url = process.env.AXF_CONSOLE_URL, tok = process.env.AXF_TOKEN;
-  if (!url || !tok) throw new Error('--console needs AXF_CONSOLE_URL and AXF_TOKEN');
+  const { url, tok } = consoleEnv();
+  if (!url || !tok) throw new Error('--console needs AXF_CONSOLE_URL and AXF_TOKEN (the environment, or the console env file on the VPS)');
   const r = await fetch(`${url.replace(/\/$/, '')}/api/plugins/ui-review/${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`console ${r.status}: ${typeof j.detail === 'string' ? j.detail : r.statusText}`);

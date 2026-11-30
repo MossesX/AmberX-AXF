@@ -14,7 +14,7 @@ import { BuildDialog, ItemDialog, LinkDialog, MoveDialog, PlanStudio2Page } from
 import { HistoryDialog, ORCH_MARKS, StateLooksPanel, openInOrchestrator, runOrchAction, sentOf } from './live';
 import * as live from './live-core.mjs';
 import type { OrchAction } from './live-core.mjs';
-import { CTX_TARGET, DIALOGS, FOLDER, setCollapsed, ID, KEYS, POLL_SECONDS, VIEW, deleteItem, download, duplicateItem, editItem, exportText, indentItem, nudgeItem, outdentItem, reload, requestFocus, select, selectedId, treeState, undoDelete } from './api';
+import { CTX_TARGET, DIALOGS, FOLDER, setCollapsed, ID, KEYS, POLL_SECONDS, VIEW, deleteItem, download, duplicateItem, editItem, exportText, indentItem, nudgeItem, outdentItem, reload, fixPrsOf, requestFocus, select, selectedId, treeState, undoDelete } from './api';
 import * as tc from './tree-core.mjs';
 import * as lc from './layout-core.mjs';
 import { readDock, setLayout, showSection, writeDock } from './layout';
@@ -66,6 +66,16 @@ export const plugin: AxfWebLibrary = {
       const id = need(rest, ctx); if (id) runOrchAction(rt, id, action as OrchAction);
     }, { label: 'Orchestrator action on a sent plan or step (queue, hold, release, retry, rebuild, run-ci, land, cancel)', params: true });
     rt.actions.register('plan-studio-2.orch-open', (args, ctx) => { const id = need(args, ctx); const s = treeState(); const it = id && s ? tc.byId(s, id) : null; if (it && s) openInOrchestrator(rt, sentOf(s, it)?.build ?? ''); }, { label: 'Open the sent plan in the build orchestrator', searchable: false });
+    // fix-pr@1: the fix PRs of the build a plan was sent as (GET fix-prs/<item>: the same answer as MCP plan_studio_2_fix_prs,
+    // `tree.mjs fix-prs <item>` and the voice action plan.fixPrs). The plan comes forward and the answer is said
+    const fixPrs = (args: string[], ctx?: { payload?: string }) => {
+      const ref = decodeURIComponent(args.join(':')) || need(args, ctx) || '';
+      if (!ref) return null;
+      rt.navigate(VIEW); requestFocus(ref);
+      return fixPrsOf(ref).then((r) => { rt.toast(r.say, r.needsLook ? 'warning' : 'info', T); return r; }, (e: Error) => { rt.toast(e.message, 'warning', T); return null; });
+    };
+    rt.actions.register('plan-studio-2.fix-prs', (args, ctx) => fixPrs(args, ctx), { label: "Plan Studio 2.0: the fix PRs of a sent plan's build (<item>)", params: true, effect: 'navigate' });
+    rt.actions.register('plan.fixPrs', (args, ctx) => fixPrs(args, ctx), { label: "Fix PRs of a plan: is its build's red CI being fixed, by which PR (say 'fix PRs of the <plan> plan')", params: true, effect: 'navigate' });
     rt.actions.register('plan-studio-2.history', (args, ctx) => { const id = need(args, ctx); if (id) rt.openDialog(DIALOGS.history, { id }); }, { label: 'Planning steps a send replaced (history)', searchable: false });
     rt.actions.register('plan-studio-2.delete', (args, ctx) => { const id = need(args, ctx); if (id) void say(deleteItem(id), 'info'); }, { label: 'Delete the item (undo brings it back)', searchable: false });
     rt.actions.register('plan-studio-2.undo', () => void say(undoDelete()), { label: 'Undo the last delete in Plan Studio 2.0' });

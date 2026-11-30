@@ -85,7 +85,9 @@
       "deploy/expected-state/guard.test.mjs",
       "deploy/expected-state/watchdog.mjs",
       "deploy/expected-state/watchdog.test.mjs",
-      "framework/spec/check-build-id-makers.mjs"
+      "framework/spec/check-build-id-makers.mjs",
+      "apps/console-web/scripts/fix-pr-shots.mjs",
+      "framework/spec/LANDING-LINE.md"
     ]
   },
   "commands": {
@@ -139,6 +141,26 @@
           ]
         },
         "output": "{ build, runs: [{ session, briefOnly, startTokens, startCostUsd, costUsd, at }] }"
+      },
+      {
+        "id": "fix-prs",
+        "route": "GET /fix-prs/{build}",
+        "title": "Fix PRs of a build",
+        "description": "A build's fix PRs: when its one CI run was red the fix goes out as its own PR off main and the build lands on top. Every fix attempt with its fix build, PR, branch and state (fix pending, fix PR open, CI red, fix landed); for a fix build, the build it fixes. Say 'fix PRs of skins' or 'where is the fix for skins'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "Build id or alias (the original build, or one of its fix builds)"
+            }
+          },
+          "required": [
+            "build"
+          ]
+        },
+        "output": "{ build, state, label, count, needsLook, fixFor: { build, attempt, failedHead, failedChecks } | null, fixPrs: [{ build, pr, branch, attempt, state, label, url, target }], chain, original }"
       },
       {
         "id": "priority-set",
