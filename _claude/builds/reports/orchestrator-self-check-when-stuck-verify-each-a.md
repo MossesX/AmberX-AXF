@@ -59,3 +59,10 @@ account-3 (Hulu, the only worker) 1/1, running this session. account-1 is a stop
 console account, which only takes jobs when no worker exists. API keys take routed builds only (overflow is off).
 hulu-api has no key saved. So the Queue waits on one slot. That is a setting (more workers, parallel per account, or
 API overflow), not a fault.
+
+## Retry (Nov 30 2026)
+PR #407 was closed unmerged. PR #406 (host account snapshot, per-account check, stale reaper) and the console-load
+request had already reached main through `claude/orch-self-check-stuck`. What #407 added and main still lacked: the
+"back after downtime" trigger and the routine sweep. This retry adds them as `checkDue()` in `pipeline-core.mjs`
+(settings `selfCheckWakeMin` 5, `selfCheckEveryMin` 30; 0 = off), used by the tick, with a test and a README section.
+Tests: pipeline.test.mjs 71 → 72 checks, all passing.

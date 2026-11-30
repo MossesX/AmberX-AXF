@@ -71,6 +71,10 @@ export const DEFAULTS = Object.freeze({
   apiAccounts: [],
   /** The account health sweep runs this often (minutes; 0 = off). */
   healthEveryMin: 5,
+  /** The self-check (every account one by one, stale jobs) also runs as a routine sweep this often (minutes; 0 = off). */
+  selfCheckEveryMin: 30,
+  /** The dispatcher's first tick after it was down this long runs the self-check (minutes; 0 = off). */
+  selfCheckWakeMin: 5,
   /** A launch brief is trimmed to at most this many bytes: the Claude setting builds.briefMaxBytes is the one stored key; read here, never stored here. */
   briefMaxBytes: 120 * 1024,
 });
@@ -83,7 +87,7 @@ export const ALIAS_KEYS = Object.freeze({
   autoQueue: 'Claude setting builds.launchWithoutAsking (Launch builds without asking)',
   briefMaxBytes: 'Claude setting builds.briefMaxBytes (Max launch brief size)',
 });
-const LIMITS = { parallelPerAccount: [1, 20], stepsInParallel: [1, 12], maxRuns: [1, 10], idleAfterMin: [0, 240], probeDays: [1, 90], healthEveryMin: [0, 120], briefMaxBytes: [16 * 1024, 1024 * 1024] };
+const LIMITS = { parallelPerAccount: [1, 20], stepsInParallel: [1, 12], maxRuns: [1, 10], idleAfterMin: [0, 240], probeDays: [1, 90], healthEveryMin: [0, 120], selfCheckEveryMin: [0, 1440], selfCheckWakeMin: [0, 240], briefMaxBytes: [16 * 1024, 1024 * 1024] };
 /** A health record older than this many sweeps is stale: the account falls back to its probe / plan. */
 const HEALTH_STALE_SWEEPS = 4;
 
@@ -106,6 +110,8 @@ export function normSettings(raw = {}) {
     autoQueue: o.autoQueue === true,
     apiOverflow: o.apiOverflow === undefined ? DEFAULTS.apiOverflow : o.apiOverflow === true,
     healthEveryMin: o.healthEveryMin === undefined ? DEFAULTS.healthEveryMin : clamp('healthEveryMin', o.healthEveryMin),
+    selfCheckEveryMin: o.selfCheckEveryMin === undefined ? DEFAULTS.selfCheckEveryMin : clamp('selfCheckEveryMin', o.selfCheckEveryMin),
+    selfCheckWakeMin: o.selfCheckWakeMin === undefined ? DEFAULTS.selfCheckWakeMin : clamp('selfCheckWakeMin', o.selfCheckWakeMin),
     briefMaxBytes: o.briefMaxBytes === undefined ? DEFAULTS.briefMaxBytes : clamp('briefMaxBytes', o.briefMaxBytes),
     apiAccounts: [...new Set((typeof o.apiAccounts === 'string' ? o.apiAccounts.split(',') : list(o.apiAccounts)).map((n) => str(n, 32).toLowerCase()).filter((n) => /^[a-z0-9][a-z0-9-]{0,31}$/.test(n)))],
   };
@@ -916,6 +922,23 @@ export function checkSummary(findings, fixes = []) {
   const line = !f.length ? 'no Claude account found'
     : `${f.length} accounts: ${count('ready')} ready, ${count('busy')} busy, ${count('standby')} standby, ${blocked.length} blocked${fixes.length ? ` · fixed ${fixes.length}` : ''}`;
   return { line, problems: blocked.map((x) => `${x.name}: ${x.note}`), signature: blocked.map((x) => `${x.name}:${x.limited?.kind || x.note}`).sort().join('|') };
+}
+
+/**
+ * Is the self-check due on this tick (Brett, Nov 9 2026: "check all that every time it loads if things are stuck")?
+ * In order: asked for (console load, API, voice, CLI); the dispatcher's first tick after it was down selfCheckWakeMin+;
+ * queued builds wait and this tick launched nothing (stuck); a routine sweep every selfCheckEveryMin. → reason or null.
+ *   { asked: {reason, by} | null, stuck, prevTickAt, lastCheckAt, now, settings }
+ */
+export function checkDue({ asked = null, stuck = false, prevTickAt = '', lastCheckAt = '', now = Date.now(), settings = DEFAULTS } = {}) {
+  if (asked) return { reason: str(asked.reason, 80) || 'on demand', by: str(asked.by, 80) || 'dispatcher' };
+  const min = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? (now - t) / 60e3 : Infinity; };
+  const wake = Number(settings.selfCheckWakeMin ?? DEFAULTS.selfCheckWakeMin);
+  if (wake > 0 && prevTickAt && min(prevTickAt) >= wake) return { reason: `dispatcher back after ${Math.round(min(prevTickAt))} min down`, by: 'dispatcher' };
+  if (stuck) return { reason: 'queued builds wait, nothing launched', by: 'dispatcher' };
+  const every = Number(settings.selfCheckEveryMin ?? DEFAULTS.selfCheckEveryMin);
+  if (every > 0 && min(lastCheckAt) >= every) return { reason: 'routine sweep', by: 'dispatcher' };
+  return null;
 }
 
 /** Should the self-check tell Brett? When it fixed something, or an account it can't use shows up that wasn't there last time. */

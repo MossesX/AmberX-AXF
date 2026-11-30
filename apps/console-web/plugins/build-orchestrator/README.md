@@ -158,6 +158,20 @@ failed sessions, keep every slot filled, and send an FYI to the phone for each f
    `watchdog.gave-up` (alert), through the console's alerts API and axf.notify@1 to AmberX, with build, cause, action
    and attempt; batched per pass or one per fix. Each sent fix gets `notified` on its record.
 
+**The self-check** (`pipeline.mjs selfCheck`): releases dead worker claims and expired limits, requeues builds marked
+running that hold no session or slot, then checks every Claude account one by one (subscription: signed in, limited,
+free slots; API key: saved, not rejected, free slots), writes `accounts-host.json` for the console and keeps the result
+in `state.selfCheck`. The tick decides when it runs with `pipeline-core.mjs checkDue()`, first match wins:
+
+| Trigger | When |
+| --- | --- |
+| asked for | every Build orchestrator load (`POST /pipeline/selfcheck`, reason `console-load`), the **Check accounts now** button, the watchdog, voice, `pipeline.mjs selfcheck --request` |
+| back after downtime | the dispatcher's first tick after it was down `selfCheckWakeMin` (5) minutes or more |
+| stuck | queued builds wait and the tick launched nothing |
+| routine sweep | every `selfCheckEveryMin` (30) minutes |
+
+Both minute settings are pipeline settings (0 turns that trigger off).
+
 Files (pipeline folder, shared with the console): `build-watchdog.json` (last pass, last scan, recent fixes),
 `build-watchdog-settings.json`, `build-watchdog-request.json` (a pass the console asked for). The console container
 can't see the host's processes (`AXF_WATCHDOG_HOST=request`): it shows the host's last scan and hands passes to the cron.
