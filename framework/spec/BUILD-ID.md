@@ -107,7 +107,11 @@ because a person asked for it.
 
 There is one record per build, keyed by the id. The lander, builds-live, the landed and shipped records and the plan row
 all read and write that record by id. No second key (plan id, pending id, branch name) decides which record a status
-belongs to.
+belongs to: every status writer (`withBuild`, `setFlowStatus`, builds-live `linkBuild` / run-end, `shipped.mjs`) looks
+its build up with `buildById` (the id, or the short alias of a legacy long id: the same build), and the lander's own
+store adapter matches `id` only. `findBuild` (which also answers to a pending id or an old `planRef`) is for reading a
+name a person typed, never for deciding where a status goes. The lander's merge line holds no record without an id
+and no rejected build.
 
 ## The watchdog
 

@@ -1068,11 +1068,11 @@ export function findBuildRow(name) {
  */
 export function withBuild(id, fn, meta = {}) {
   const r = withStore((s) => {
-    const b = core.findBuild(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' });
+    const b = core.buildById(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' }); // build-id@1: the status is written to the record with this id only
     const out = fn(b); if (out && out !== b) s.builds[s.builds.indexOf(b)] = out;
     return s;
   }, meta);
-  return { build: core.findBuild(r.store, id), changes: r.changes, rev: r.rev, refused: r.refused, flowRefused: r.flowRefused };
+  return { build: core.buildById(r.store, id), changes: r.changes, rev: r.rev, refused: r.refused, flowRefused: r.flowRefused };
 }
 /**
  * A profile's builds in the orchestrator@1 shape (what the retired orchestrator.json held), straight from the store:
@@ -1104,7 +1104,7 @@ export class FlowRefused extends Error { constructor(m, d = {}) { super(m); this
 export function setFlowStatus(id, to, { step = '', by = 'pipeline', why = '', extra = null, mutate = null, action = 'flow-status', reset = false, resplit = false } = {}) {
   let out = null;
   const r = withStore((s) => {
-    const b = core.findBuild(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' });
+    const b = core.buildById(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' });
     const at = new Date().toISOString();
     if (step) {
       const i = b.steps.findIndex((x) => x.id === step || x.uid === step);
@@ -1122,7 +1122,7 @@ export function setFlowStatus(id, to, { step = '', by = 'pipeline', why = '', ex
     b.updatedAt = at;
     return s;
   }, { by, action, note: clip(`${id}${step ? `/${step}` : ''} → ${to}${why ? `: ${why}` : ''}`, 500) });
-  const b = core.findBuild(r.store, id);
+  const b = core.buildById(r.store, id);
   const no = (r.flowRefused ?? []).filter((x) => x.id === b?.id);
   if (no.length) throw new FlowRefused(`${id}${step ? `/${step}` : ''}: ${no.map((x) => x.why).join('; ')}`, { id, step, to, refused: no });
   out = { build: b, step: step ? b.steps.find((x) => x.id === step || x.uid === step) : null, rev: r.rev };

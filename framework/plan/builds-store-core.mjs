@@ -841,6 +841,13 @@ const nextOrder = (store, profile) => buildsOf(store, profile, { withDeleted: tr
 // build-id@1: last of all, a stored planRef (records made before one id; a read alias only)
 export const findBuild = (store, id) => store.builds.find((b) => b.id === id) ?? store.builds.find((b) => b.alias && b.alias === id) ?? store.builds.find((b) => b.pendingId && b.pendingId === id) ?? (id ? store.builds.find((b) => b.planRef && b.planRef === id && !b.deleted) ?? store.builds.find((b) => b.planRef && b.planRef === id) : null) ?? null;
 export { resolveBuild };
+/**
+ * build-id@1: the ONE record a status belongs to. The build with this id (or, for a build made before the 40-character
+ * rule, this alias: the same build under its short name), never a build that merely mentions the name as the pending
+ * item it came from or the plan it was sent from. Every status writer (withBuild, setFlowStatus, the lander's link,
+ * run-end, shipped) looks its build up with this; findBuild stays for reading a name a person typed.
+ */
+export const buildById = (store, id) => (typeof id === 'string' && id ? store.builds.find((b) => b.id === id) ?? store.builds.find((b) => b.alias && b.alias === id) ?? null : null);
 
 /** A record's content without bookkeeping, to tell whether a write really changed it. */
 const content = (b) => JSON.stringify({ ...b, rev: 0, updatedAt: '', steps: b.steps.map((s) => ({ ...s, rev: 0, updatedAt: '' })), defaultSteps: b.defaultSteps.map((s) => ({ ...s, rev: 0, updatedAt: '' })) });
