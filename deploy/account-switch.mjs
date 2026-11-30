@@ -29,7 +29,10 @@ const str = (v, n = 300) => (typeof v === 'string' ? v : v == null ? '' : String
 
 /** Where the switch records are kept (data-store-paths.json maps the folder to the `accounts/switches` keys). */
 export function switchesDir(env = process.env) {
-  return env.AXF_ACCOUNT_SWITCH_DIR || join(DF.roots(env).projects, 'amberx-axf', '_data', 'accounts', 'switches');
+  if (env.AXF_ACCOUNT_SWITCH_DIR) return env.AXF_ACCOUNT_SWITCH_DIR;
+  // a run pointed at its own workers folder (a test, a second host) keeps its log beside it, never in the real one
+  if (env.AXF_CLAUDE_WORKERS) return join(env.AXF_CLAUDE_WORKERS, 'switches');
+  return join(DF.roots(env).projects, 'amberx-axf', '_data', 'accounts', 'switches');
 }
 const fileOf = (id, env) => join(switchesDir(env), `${id}.json`);
 

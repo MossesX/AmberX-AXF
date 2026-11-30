@@ -22,6 +22,7 @@
  *   node deploy/claude-workers.mjs usage <name> --raw <run.jsonl>   record the run's last rate_limit_event (usage left)
  *   node deploy/claude-workers.mjs out <name>                   exit 0 + "out until …" when the account is out, 1 when it may run
  *   node deploy/claude-workers.mjs hit --log <file> --exit <n>  prints usage or auth when that log ended on one
+ *   node deploy/claude-workers.mjs classify --exit <n> [--raw <run.jsonl>] [--log <file>] [--json]   credits | usage-limit | none
  *   node deploy/claude-workers.mjs status [--json]              every account: role, kind, limit, running/queued, cost, caps
  *   node deploy/claude-workers.mjs alerts [--json]              API accounts near/over a cap or without a key
  *   node deploy/claude-workers.mjs config [--json]              the routing config (defaults filled in)
@@ -58,7 +59,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, re
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accounts, paths as loginPaths } from './claude-login.mjs';
-import { parseReset, rateLimitOf, tzOffsetMin } from '../framework/core/claude-limit-detect.mjs';
+import { classify, parseReset, rateLimitOf, tzOffsetMin } from '../framework/core/claude-limit-detect.mjs';
 import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, modelList, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
 
 export { SCHEMA, parseReset, rateLimitOf, tzOffsetMin };
@@ -457,6 +458,13 @@ const main = async () => {
       if (rest.includes('--json')) console.log(JSON.stringify(d));
       else { console.log(decisionLine(d)); for (const c of d.considered) console.log(`  ${c.match ? '✓' : '·'} ${c.name}: ${c.why}`); }
     } else if (cmd === 'hit') console.log(hitOf(tail(flag('log')), Number(flag('exit', '0'))));
+    else if (cmd === 'classify') {
+      // account-switch@1: credits | usage-limit | none. The run's stream (--raw) is read when there is one: only the
+      // CLI's own lines count there; the plain log is the fallback.
+      const rawTail = flag('raw') ? tail(flag('raw'), 400) : '';
+      const c = classify(Number(flag('exit', '0')), rawTail.trim() ? rawTail : tail(flag('log')), flag('stderr') ? tail(flag('stderr')) : '');
+      out(c, c.kind);
+    }
     else if (cmd === 'limit') {
       const kind = flag('kind', 'usage'); const raw = flag('raw') ? tail(flag('raw'), 400) : '';
       const until = flag('until') ? (/^\d+$/.test(flag('until')) ? (Number(flag('until')) < 1e12 ? Number(flag('until')) * 1000 : Number(flag('until'))) : Date.parse(flag('until'))) : 0;
