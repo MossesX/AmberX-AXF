@@ -55,7 +55,7 @@ export function guardOf(facts, settings, prev = {}) {
   }
   const reasons = [];
   for (const u of ['timer', 'path']) if (w[u] && w[u] !== 'active') { reasons.push(`its ${u} unit is ${w[u]}`); actions.push({ kind: 'enable-unit', unit: u, why: `the watchdog's ${u} unit is ${w[u]}` }); }
-  const lateMin = (Number(s.intervalMin) || 5) * LATE_INTERVALS + LATE_SLACK_MIN;
+  const lateMin = (Number(s.intervalMin) || 20) * LATE_INTERVALS + LATE_SLACK_MIN;
   const age = w.lastAt ? minutes(w.lastAt, at) : null;
   if (age === null || age > lateMin) { reasons.push(age === null ? 'it has never run a pass' : `no pass for ${age} min (late after ${lateMin})`); actions.push({ kind: 'start-pass', why: reasons.at(-1) }); }
   if (reasons.length && !p.watchdogDown) { state.watchdogDown = at; events.push({ kind: 'watchdog-down', why: reasons.join('; '), since: at }); }

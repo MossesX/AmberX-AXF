@@ -17,13 +17,17 @@
  */
 
 export const BUILD_STATUSES = Object.freeze(['pending', 'splitting', 'split', 'pulling-main', 'assigning-models', 'ready', 'sending', 'building', 'build-complete', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'landed', 'failed']);
+/** Beside the contract: a build the intake gate refused (build-id@1) stays on the table as Rejected, with its reason, until a person un-rejects it. */
+export const PARKED_STATUSES = Object.freeze(['rejected']);
+/** Every status a row of the table can show: the contract's, then the parked ones. */
+export const TABLE_STATUSES = Object.freeze([...BUILD_STATUSES, ...PARKED_STATUSES]);
 export const STEP_STATUSES = Object.freeze(['pending', 'pulling-main', 'ready', 'sending', 'building', 'completed', 'in-pr', 'failed']);
 
 const LABEL = Object.freeze({
   pending: 'Pending', splitting: 'Splitting', split: 'Pending', 'pulling-main': 'Pulling main', 'assigning-models': 'Assigning models',
   ready: 'Ready for build', sending: 'Sending', building: 'Building', 'build-complete': 'Build complete', 'merging-pr': 'Merging to one PR',
   'pr-pulling-main': 'PR pulling main', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed',
-  completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed',
+  completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed', rejected: 'Rejected',
 });
 
 /** The merge queue: a read-only view of the same rows, from merging-pr through merging-main. */
@@ -54,7 +58,7 @@ export function statusLabel(status, attempt = 0) {
 export function buildStatus(b) {
   if (!b || b.deleted) return null;
   const s = str(b.status);
-  if (BUILD_STATUSES.includes(s)) return s;
+  if (BUILD_STATUSES.includes(s) || PARKED_STATUSES.includes(s)) return s;
   if (s in LEGACY_BUILD) return LEGACY_BUILD[s];
   return 'pending';
 }
@@ -183,7 +187,7 @@ export function ensureViews(rows) {
 
 /** The values each toolbar filter offers, from the rows (accounts and models as seen on builds and steps). */
 export function filterOptions(rows) {
-  const accounts = new Set(); const models = new Set(); const counts = Object.fromEntries(BUILD_STATUSES.map((s) => [s, 0]));
+  const accounts = new Set(); const models = new Set(); const counts = Object.fromEntries(TABLE_STATUSES.map((s) => [s, 0]));
   for (const r of rows) {
     counts[r.status] += 1;
     for (const v of [r.account, ...r.steps.map((s) => s.account)]) if (v && v !== 'mixed') accounts.add(v);

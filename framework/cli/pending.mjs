@@ -19,6 +19,7 @@ import * as core from '../plan/pending-core.mjs';
 import { activeProfile } from './persist.mjs';
 import { loadPricing } from './model-pricing.mjs';
 import { loadStore, storeFile, withStore } from './builds-store.mjs';
+import { requestBuildIdSync } from './build-id.mjs';
 import { absorbPending, projectPending } from '../plan/builds-store-core.mjs';
 
 const PRICING = loadPricing();
@@ -41,6 +42,12 @@ export function savePending(s, change = null, by = 'pending') {
 
 /** Apply one action (see pending-core apply) to the profile's Pending view of the store, under the store lock. */
 export function actPending(action, now = new Date().toISOString()) {
+  // build-id@1: a parked build with no id gets a plan in Plan Studio and that plan's build ID from the one maker on the
+  // VPS (never from its title here); the core refuses an add without one
+  if (action?.action === 'add' && !action.id && String(action.title ?? '').trim()) {
+    const made = requestBuildIdSync({ title: String(action.title), body: String(action.detail ?? '').slice(0, 20000), via: ['button', 'console', 'cli', 'claude', 'mcp', 'voice'].includes(action.via) ? action.via : 'cli', by: process.env.AXF_ACTOR || 'pending' });
+    action = { ...action, id: made.id };
+  }
   if (LEGACY) { const r = core.apply(loadPending(), action, now); savePending(r.state); return r; }
   const p = profile();
   let r;

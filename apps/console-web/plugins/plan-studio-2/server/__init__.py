@@ -358,7 +358,7 @@ class PlanTreeService:
         return run({"op": "find", "q": q, "kind": kind, "limit": limit}).get("hits", [])
 
     def add(self, kind: str, title: str, parent: str = "", body: str = "", by: str = "") -> dict[str, Any]:
-        return run({"op": "add", "kind": kind, "title": title, "parent": parent or None, "body": body, "by": by})
+        return run({"op": "add", "kind": kind, "title": title, "parent": parent or None, "body": body, "by": by, "via": "mcp"})
 
     def link(self, item: str, type: str, ref: str, label: str = "") -> dict[str, Any]:
         return run({"op": "link", "id": item, "type": type, "ref": ref, "label": label})
@@ -395,7 +395,7 @@ class PlansService:
 
     def park(self, title: str, summary: str = "", category: str = "", by: str = "") -> dict[str, Any]:
         """"Put it in a plan for later": a parked top-level plan (or inside the item `category` names), never a build."""
-        return run({"op": "add", "kind": "plan", "title": title, "body": summary, "status": "parked", "parent": category or None, "by": by})
+        return run({"op": "add", "kind": "plan", "title": title, "body": summary, "status": "parked", "parent": category or None, "by": by, "via": "mcp"})
 
 
 plugin_services.provide("plans@1", PlansService(), FOLDER)

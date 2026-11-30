@@ -55,6 +55,7 @@ function storeBlocks(b) { try { return BR.briefBlocks(BR.load().store, { id: b.i
 loadUpgradePolicy(); // Fable upgrades need my approval (owner-only Claude setting, default off; Brett, Nov 4 2026)
 import { activeProfile } from '../../../../framework/cli/persist.mjs';
 import { storeFile, withStore, loadStore } from '../../../../framework/cli/builds-store.mjs';
+import { requestBuildIdSync } from '../../../../framework/cli/build-id.mjs';
 import { absorbOrchestrator, projectOrchestrator } from '../../../../framework/plan/builds-store-core.mjs';
 
 /** This plugin's folder (pipeline.mjs and overrun-check.mjs live here). */
@@ -93,8 +94,15 @@ export function resolveId(store, id) {
   return store.builds.find((x) => x.alias === id)?.id ?? id;
 }
 
+const BUILD_ID_VIAS = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
 export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
   change = withApprover(change);
+  // build-id@1: a new build with no id gets a plan in Plan Studio and that plan's build ID from the one maker on the VPS
+  // (never from its title here); the core refuses an add without one
+  if (change?.action === 'add' && !change.id && String(change.title ?? '').trim()) {
+    const made = requestBuildIdSync({ title: String(change.title), body: String(change.detail ?? '').slice(0, 20000), via: BUILD_ID_VIAS.includes(change.via) ? change.via : 'cli', by });
+    change = { ...change, id: made.id };
+  }
   if (!legacy() && change?.id && change.action !== 'add') change = { ...change, id: resolveId(loadStore(), change.id) };
   if (change.approver) by = `${change.approver.by} (${change.approver.via})`;
   if (legacy()) { const r = core.apply(load(), change); save(r.state); return r; }

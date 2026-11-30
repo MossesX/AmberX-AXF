@@ -29,6 +29,7 @@ const META = Object.freeze({
   building: { label: 'Building', tone: 'accent', icon: 'zap', line: 'The steps are building.' },
   'build-complete': { label: 'Build complete', tone: 'success', icon: 'check', line: 'Every step is built. Waiting for the lander.' },
   failed: { label: 'Failed', tone: 'danger', icon: 'alert', line: 'It failed. The VPS tries again by itself.' },
+  rejected: { label: 'Rejected', tone: 'danger', icon: 'alert', line: 'The intake gate refused it. It will not run again until a person un-rejects it.' }, // build-id@1
   'waiting-to-merge': { label: 'Waiting to merge', tone: 'warning', icon: 'clock', line: 'Built and waiting its turn to merge.' },
   merging: { label: 'Merging', tone: 'warning', icon: 'branch', line: 'The lander is merging it.' },
   'running-ci': { label: 'Running CI', tone: 'warning', icon: 'refresh', line: 'CI is running on its PR.' },

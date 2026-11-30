@@ -153,7 +153,7 @@ const PrLink = ({ n, href }: { n: number; href?: string }) => (!n ? <span classN
 const dash = (v: string) => v || '—';
 const toggleIn = (list: readonly string[], v: string, on?: boolean) => { const has = list.includes(v); const want = on ?? !has; return want ? (has ? [...list] : [...list, v]) : list.filter((x) => x !== v); };
 const nextSort = (cur: GridSort, col: string | null): GridSort => (!col ? null : cur?.col === col ? (cur.dir === 1 ? { col, dir: -1 } : null) : { col, dir: 1 });
-const TONE: Record<string, string> = { failed: 'danger', landed: 'success', building: 'accent', 'build-complete': 'success', pending: 'muted', split: 'muted' };
+const TONE: Record<string, string> = { failed: 'danger', rejected: 'danger', landed: 'success', building: 'accent', 'build-complete': 'success', pending: 'muted', split: 'muted' };
 const tone = (s: string) => TONE[s] ?? (T.MERGE_QUEUE.includes(s as never) ? 'warning' : 'info');
 /** On a phone the grid is one Build column: its cell carries status, steps, timer and PR; the rest is in the expanded row. */
 const PHONE_HIDDEN = ['number', 'status', 'now', 'steps', 'model', 'account', 'slot', 'timer', 'pr'];
@@ -276,7 +276,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
 
   // the Builds page toolbar (page-toolbar@1, assets/toolbar/build-orchestrator-pipeline.json) works on the picked row
   const one = shown.find((r) => r.id === picked);
-  const statuses = T.BUILD_STATUSES.filter((s) => (counts.counts[s] ?? 0) > 0 || s === f.status);
+  const statuses = T.TABLE_STATUSES.filter((s) => (counts.counts[s] ?? 0) > 0 || s === f.status);
   const nextStep = one?.steps.find((s) => s.status !== 'completed' && s.status !== 'in-pr' && s.model !== 'Fable');
   usePublishPageState(queue ? null : 'build-orchestrator', {
     tab: 'table',
@@ -301,7 +301,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
     'builds.filter-status': () => { const i = statuses.indexOf(f.status as never); const next = statuses[i + 1] ?? ''; set('status', next); return { statusFilter: next }; },
   });
 
-  const statusOpts = (queue ? T.MERGE_QUEUE : T.BUILD_STATUSES).map((s) => ({ value: s, label: `${T.statusLabel(s)}${s === 'split' ? ' (split)' : ''}${countLabel(s)}` }));
+  const statusOpts = (queue ? T.MERGE_QUEUE : T.TABLE_STATUSES).map((s) => ({ value: s, label: `${T.statusLabel(s)}${s === 'split' ? ' (split)' : ''}${countLabel(s)}` }));
   const filtered = Object.entries(f).some(([k, v]) => k !== 'landed' && v);
   const waiting = useMemo(() => waitingToMerge(all).map((r) => r.id), [rows]);
   const cols: GridColumn<TableRow>[] = [
@@ -315,7 +315,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
             : <span className="fx-small fx-muted fx-mono">{r.id}</span>}
         </span>
       ) },
-    { id: 'status', label: 'Status', width: 'calc(var(--fx-font-size) * 9)', sortable: true, sortValue: (r) => T.BUILD_STATUSES.indexOf(r.status), render: (r) => <StateBadge view={r.view} /> },
+    { id: 'status', label: 'Status', width: 'calc(var(--fx-font-size) * 9)', sortable: true, sortValue: (r) => T.TABLE_STATUSES.indexOf(r.status), render: (r) => <StateBadge view={r.view} /> },
     { id: 'now', label: 'Doing now', width: 'minmax(calc(var(--fx-font-size) * 12), calc(var(--fx-font-size) * 22))', render: (r) => <NowLine view={r.view} /> },
     { id: 'steps', label: 'Steps', width: 'calc(var(--fx-font-size) * 4)', sortable: true, sortValue: (r) => (r.total ? r.done / r.total : -1), render: (r) => <span className="fx-small fx-mono">{r.done}/{r.total}</span> },
     { id: 'model', label: 'Model', width: 'calc(var(--fx-font-size) * 5)', sortable: true, sortValue: (r) => r.model, render: (r) => (r.model && r.model !== 'mixed' ? <span className={`oc-model is-${r.model.toLowerCase()}`}>{r.model}</span> : <span className="fx-small fx-muted">{dash(r.model)}</span>) },

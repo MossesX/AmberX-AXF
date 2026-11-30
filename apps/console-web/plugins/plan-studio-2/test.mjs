@@ -241,8 +241,12 @@ await t('CLI: empty store, add / say / find / build / undo / export / clear; the
   assert.equal(sent.steps.length, 0, 'one build, no build steps: the splitting stage designs them');
   assert.deepEqual(sent.planning, [{ text: 'Deploy', model: 'Opus', minutes: 30 }], 'the plan steps are kept as planning context');
   assert.ok(cliJson('show', 'Launch').item.links.some((l) => l.type === 'build' && l.ref.endsWith(':launch')));
-  assert.throws(() => cli('build', 'Launch', '--id', 'launch'), /already a build/);
-  assert.throws(() => cli('build', 'Launch', '--id', 'launch-again'), /already sent as launch/, 'no second build while the first is pending or active');
+  // build-id@1: the plan's own id is the build ID (made by the one maker when the plan was added); it is never picked
+  assert.equal(cliJson('show', 'Launch').item.id, 'launch', 'the plan item and its build share one id');
+  assert.equal(JSON.parse(readFileSync(join(dir, 'build-ids', 'launch.json'), 'utf8')).origin, 'plan-studio', 'the id has its provenance record');
+  assert.equal(sent.planRef, '', 'no second id is written');
+  assert.throws(() => cli('build', 'Launch'), /already sent/, 'a plan is built once: no second build');
+  assert.throws(() => cli('build', 'Launch', '--id', 'launch-again'), /share one ID/, 'a build ID is never picked by hand');
   assert.equal(cliFails('delete', 'Deploy', '--json').code, 'locked', 'a sent plan is locked: nothing in it is deleted (live.test.mjs has the rest)');
   cli('add', 'note', 'Scratch');
   const del = cliJson('delete', 'Scratch'); assert.equal(del.removed, 1);

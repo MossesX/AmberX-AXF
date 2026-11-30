@@ -1,12 +1,13 @@
-# axf-expected-state-watchdog.timer: a watchdog pass every 5 minutes. The setting intervalMin (5-20, watchdog.mjs
-# settings --interval) is applied by the pass itself: a timer pass skips until that much time has gone by.
+# axf-expected-state-watchdog.timer: a watchdog pass every 20 minutes (Brett, Nov 30 2026). The setting intervalMin
+# (5-20, watchdog.mjs settings --interval; default 20) is applied by the pass itself: a timer pass skips until that
+# much time has gone by, so a shorter setting needs this timer shortened too.
 # Installed by deploy/expected-state/install.sh.
 [Unit]
-Description=AXF expected-state watchdog, every 5 minutes
+Description=AXF expected-state watchdog, every 20 minutes
 
 [Timer]
 OnBootSec=4min
-OnUnitActiveSec=5min
+OnUnitActiveSec=20min
 AccuracySec=15s
 Unit=axf-expected-state-watchdog@timer.service
 Persistent=true

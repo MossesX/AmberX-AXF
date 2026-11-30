@@ -528,6 +528,24 @@ def test_session_and_change_tables():
         assert st.fetchone('SELECT id, kind, progress, extra FROM codebase_changes') == {'id': 'chg-1', 'kind': 'fix', 'progress': 1.0, 'extra': {'steps': [], 'result': {'state': 'ok'}}}
 
 
+def test_build_ids_table():
+    """build-id@1: the provenance of a build ID is one build_ids row keyed by the id; builds/items and the store stay in their own tables."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        rec = {'$axf': 'build-id-record@1', 'id': 'one-build-id', 'title': 'One build ID', 'origin': 'plan-studio', 'via': 'button', 'by': 'Brett',
+               'at': '2026-11-30T14:00:00.000Z', 'host': 'vps', 'plan': 'one-build-id'}
+        url = '/v1/builds/ids/one-build-id.json'
+        assert c.put(url, content=json.dumps(rec), headers=J(**{'if-none-match': '*'})).status_code == 200
+        assert c.get(url, headers=H()).json() == json.loads(canonical(rec))
+        assert st.fetchall('SELECT path, schema, id, title, origin, via, "by", "at", host, plan FROM build_ids') == [
+            {'path': 'ids/one-build-id.json', 'schema': 'build-id-record@1', 'id': 'one-build-id', 'title': 'One build ID', 'origin': 'plan-studio', 'via': 'button', 'by': 'Brett',
+             'at': '2026-11-30T14:00:00.000Z', 'host': 'vps', 'plan': 'one-build-id'}]
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='builds' AND path='ids/one-build-id.json'")['table_name'] == 'build_ids'
+        # written once: a second create of the same id is refused
+        assert c.put(url, content=json.dumps({**rec, 'by': 'someone else'}), headers=J(**{'if-none-match': '*'})).status_code in (409, 412)
+        assert st.fetchone('SELECT COUNT(*) AS n, MAX("by") AS who FROM build_ids') == {'n': 1, 'who': 'Brett'}
+
+
 def test_ci_skip_tables():
     """ci-skip: a skip decision is a ci_skips row keyed by its id; the hold on main is one document, its history in main_hold."""
     with PgEnv() as c:

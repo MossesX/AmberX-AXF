@@ -520,6 +520,31 @@ def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] 
         r = await run("build-sync", by="mcp")
         return {"log": r.get("log", []), "counts": r["view"]["counts"], "next": r["view"]["next"]}
 
+    # ------------------------------------------------------------------ build-id@1: one build ID, made on the VPS
+
+    @mcp.tool(annotations=WRITE)
+    async def build_id_create(title: str, body: str = "", by: str = "") -> dict[str, Any]:
+        """Make a new plan in Plan Studio and its build ID (build-id@1). This is the ONLY way to get a build ID: it is
+        made on the VPS by the one maker, and the plan and its build share it. Never invent an id or derive one from a
+        title yourself: a build whose id was not made here is rejected at intake. `body` = what to build, in plain words."""
+        import build_id as _build_id  # server/build_id.py: runs framework/cli/build-id.mjs
+        try:
+            r = await anyio.to_thread.run_sync(lambda: _build_id.create({"title": title, "body": body, "via": "mcp", "by": by or "claude"}))
+        except (ValueError, RuntimeError) as e:
+            raise ToolError(str(e)) from e
+        return {"id": r["id"], "record": r.get("record"), **({"item": r["item"]} if r.get("item") else {})}
+
+    @mcp.tool(annotations=READ)
+    async def build_id_get(id: str) -> dict[str, Any]:
+        """A build ID's state: whether Plan Studio made it (provenance: who, when, which surface), its build's status,
+        whether it already landed, and what the intake gate says (ok, or rejected: missing-id, bad-format,
+        not-from-plan-studio, repeat)."""
+        import build_id as _build_id
+        try:
+            return await anyio.to_thread.run_sync(lambda: _build_id.state(id))
+        except RuntimeError as e:
+            raise ToolError(str(e)) from e
+
     # ------------------------------------------------------------------ catalog, libraries, templates, projects
 
     @mcp.tool(annotations=READ)

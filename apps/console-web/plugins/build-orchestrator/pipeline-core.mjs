@@ -955,6 +955,12 @@ function alertBody(kind, d, base) {
     case 'attempt': return { ...base, link: `#/build-orchestrator?row=${encodeURIComponent(d.id ?? '')}&tab=attempts`, key: `pipeline:attempt:${d.id}:${d.n ?? ''}`, severity: 'info',
       title: `FYI attempt ${d.n ?? '?'}: ${str(d.title, 120)}`,
       body: str([`${d.kindWord || d.kind || 'A failure'}${d.step ? ` on ${d.step}` : ''}${d.why ? `: ${d.why}` : ''}.`, `Now trying: ${d.strategy}${d.fixStrategy ? ` (${d.fixStrategy})` : ''} on ${d.account || '?'} (${d.model || '?'}).`, list(d.left).length ? `Left after this: ${list(d.left).join(', ')}.` : 'This is the last option before it is marked Failed.', 'Nothing to do: it keeps going by itself.'].join('\n'), 1500) };
+    // build-id@1 (framework/spec/BUILD-ID.md): the intake gate refused a build. One push per rejection (key per build or
+    // request + when), with the reason; it stays parked until a person un-rejects it
+    case 'rejected': return { ...base, link: '#/build-orchestrator?tab=rejected', key: `pipeline:rejected:${d.id || d.ref || ''}:${d.at ?? ''}`, severity: 'error', title: `Build rejected: ${str(d.title || d.id || 'a build with no ID', 120)}`,
+      body: str([d.line || d.detail || 'The intake gate refused it.', d.id ? `Build ID: ${d.id}.` : '', 'It is parked as Rejected and will not run. To let it through: Build orchestrator → Rejected → Un-reject (your own console session only).'].filter(Boolean).join('\n'), 1500) };
+    case 'gate-failed': return { ...base, key: 'pipeline:gate-failed', severity: 'error', title: 'The build ID gate could not run: nothing new is split',
+      body: str(`${d.error || 'The build ID records or the builds store could not be read.'}\nNo build is split or queued until the gate can check it. Builds already running carry on.`, 1500) };
     case 'failed': return { ...base, key: `pipeline:end:${d.id}`, severity: 'error', title: `Build failed: ${str(d.title, 120)}`, body: str(d.note, 1500) };
     case 'selfcheck': return { ...base, key: 'pipeline:selfcheck', severity: list(d.problems).length ? 'warning' : 'info',
       title: `Dispatcher self-check: ${list(d.fixes).length ? `fixed ${list(d.fixes).length}` : 'nothing fixed'}${list(d.problems).length ? `, ${list(d.problems).length} account${list(d.problems).length === 1 ? '' : 's'} can't work` : ''}`,

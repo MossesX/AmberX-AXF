@@ -414,11 +414,10 @@ export function BuildDialog({ props, close }: { props: Record<string, unknown>; 
   const it = state && typeof props.id === 'string' ? tc.byId(state, props.id) : null;
   const [preview, setPreview] = useState<BuildPreview | null>(null);
   const [err, setErr] = useState('');
-  const [buildId, setBuildId] = useState('');
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (it) void sendToBuild(it.id, { preview: true }).then((r) => { if ('preview' in r && r.preview) setPreview(r as BuildPreview); else setErr((r as OpResult).error || 'no preview'); }, (e: Error) => setErr(e.message)); }, [it?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!state || !it) return <Note tone="warning">That item is gone.</Note>;
-  const send = () => void sendToBuild(it.id, { buildId: buildId.trim() || undefined }).then((r) => {
+  const send = () => void sendToBuild(it.id).then((r) => {
     const o = r as OpResult;
     if (!o.ok) { setErr(o.error || 'not sent'); return; }
     rt.toast(o.say ?? 'Sent.', 'success', 'Plan Studio 2.0'); close();
@@ -430,7 +429,7 @@ export function BuildDialog({ props, close }: { props: Record<string, unknown>; 
   // console session only.
   const sendEmergency = () => {
     if (!armed) { setArmed(true); return; }
-    void sendToEmergency(it.id, { buildId: buildId.trim() || undefined }).then((r) => {
+    void sendToEmergency(it.id).then((r) => {
       if (!r.ok) { setErr(r.error || 'not sent'); setArmed(false); return; }
       rt.toast(r.say ?? 'Sent to emergency.', 'success', 'Plan Studio 2.0'); close();
       if (r.build) rt.dispatch(`build-orchestrator.open:${r.build.id}`);
@@ -445,7 +444,8 @@ export function BuildDialog({ props, close }: { props: Record<string, unknown>; 
           <p className={`${B}__n`}>{preview.planning} planning step{preview.planning === 1 ? '' : 's'} · profile {preview.build.profile}</p>
           {preview.errors?.length ? <Note tone="warning">{preview.errors.map((e) => e.why).join('; ')}</Note> : null}
           <ol className={`${B}__steps`}>{preview.change.steps.map((s, i) => <li key={i}>{s.text}{s.model || s.estimate ? <span className="fx-muted"> {[s.model, s.estimate].filter(Boolean).join(', ')}</span> : null}</li>)}</ol>
-          <TextField label="Build id" value={buildId} onChange={setBuildId} placeholder={preview.build.id} mono hint="Lower-case letters, digits and dashes; made from the title when empty." />
+          {/* build-id@1: the plan and its build share one id, made on the VPS when the plan was created; it is never typed */}
+          <p className={`${B}__n`}>Build ID <code>{preview.build.id}</code></p>
         </>
       )}
       <div className={`${B}__editrow`}>

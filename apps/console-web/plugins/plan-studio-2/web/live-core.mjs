@@ -5,7 +5,7 @@
  * One source of truth: a sent plan's steps and their statuses live in the builds store. Nothing is copied into the
  * tree. Each read lays the store over the tree (liveView):
  *
- *   - the item a build was sent from (the build's `planRef`) carries `live` (the build's status as a Plan Studio state)
+ *   - the item a build was sent from (planRefOf: the build's own id, or the `planRef` alias of an older build) carries `live` (the build's status as a Plan Studio state)
  *     and, while the build has not landed, `locked`: it and everything under it may not be edited, moved, added to or
  *     deleted (steps build and land in order and lean on each other);
  *   - once the orchestrator has split the build, its steps are listed under the item exactly as it filed them, as rows
@@ -20,7 +20,7 @@
  * { id, at, by, build, kind: 'sent-steps', title, items: Item[], restoredAt? }), never a field on the tree's items: a
  * writer that only knows plan-tree@1 rewrites the tree and cannot drop it.
  *
- * Builds are read as the builds store has them (pipeline-2@1 statuses). Only Pipeline 2.0 builds carry a `planRef`.
+ * Builds are read as the builds store has them (pipeline-2@1 statuses). Only Pipeline 2.0 builds belong to a plan here.
  *
  * The build of a sent plan (buildDetail, buildSummary): the build's number, its pipeline view (pipeline-status@1
  * `pipelineView`, worked out by the builds store on read), who split it, the merge line, a clash with builds that are
@@ -71,12 +71,18 @@ const failedLabel = (r) => `Failed, attempt ${attemptOf(r)}`;
 
 /* ------------------------------------------------------------------ the builds a plan item was sent as */
 
-const isSent = (b) => !!b && b.flow === FLOW && !!str(b.planRef) && !b.deleted && b.status !== 'archived';
+/**
+ * build-id@1 (framework/spec/BUILD-ID.md, the twin of framework/core/build-id.mjs planRefOf): the plan item a build
+ * belongs to. A plan and its build share one id, so it is the build's own id when Plan Studio sent it; a build sent
+ * before that rule carries the item in `planRef` (a read alias, never written again).
+ */
+export const planRefOf = (b) => str(b?.planRef) || (b?.source === 'plan-studio-2' ? str(b?.id) : '');
+const isSent = (b) => !!b && b.flow === FLOW && !!planRefOf(b) && !b.deleted && b.status !== 'archived';
 /** Has the build finished (landed)? A landed build no longer locks its plan. */
 export const isLanded = (b) => b?.status === 'landed';
 /** Every build sent from this item that is still in the flow or has landed, oldest first. */
 export function sentBuilds(builds, itemId) {
-  return list(builds).filter((b) => isSent(b) && b.planRef === itemId).sort((a, b) => str(a.createdAt).localeCompare(str(b.createdAt)));
+  return list(builds).filter((b) => isSent(b) && planRefOf(b) === itemId).sort((a, b) => str(a.createdAt).localeCompare(str(b.createdAt)));
 }
 /** The build that locks the item: sent from it and not landed yet, or null. */
 export const liveBuild = (builds, itemId) => sentBuilds(builds, itemId).filter((b) => !isLanded(b)).pop() ?? null;
@@ -295,7 +301,7 @@ export function sentStepItems(state, itemId) {
  * are added as rows under the item, after its own children. → a state (tree-core shape, extra view fields on items).
  */
 export function liveView(state, builds) {
-  const refs = new Set(list(builds).filter(isSent).map((b) => b.planRef));
+  const refs = new Set(list(builds).filter(isSent).map(planRefOf));
   if (!refs.size) return state;
   const items = state.items.map((i) => ({ ...i }));
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -374,7 +380,7 @@ export function syncSent(state, builds, history = emptyHistory(), { at = new Dat
       s = r.state; h = r.history; restored.push({ item: itemId, build: e.build, steps: r.restored });
     }
   }
-  for (const ref of new Set(list(builds).filter(isSent).map((b) => b.planRef))) {
+  for (const ref of new Set(list(builds).filter(isSent).map(planRefOf))) {
     for (const b of sentBuilds(builds, ref).filter(hasSteps)) {
       const it = tc.byId(s, ref);
       if (!it || histOf(h, it.id).some((e) => e.build === b.id)) continue;
@@ -424,7 +430,7 @@ export function actionTarget(state, builds, ref) {
   const row = parseStepRowId(ref);
   if (row) {
     const b = list(builds).find((x) => x.id === row.build && isSent(x));
-    return b && list(b.steps).some((s) => s.id === row.step) ? { build: b, step: row.step, item: tc.byId(state, b.planRef) } : null;
+    return b && list(b.steps).some((s) => s.id === row.step) ? { build: b, step: row.step, item: tc.byId(state, planRefOf(b)) } : null;
   }
   const it = tc.resolve(state, ref);
   if (!it) return null;
