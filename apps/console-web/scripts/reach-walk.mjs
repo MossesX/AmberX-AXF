@@ -24,7 +24,8 @@
  * (unreachable, unlabeled, outranked, ambiguous) carry the screen address, the surface, a CSS selector, the address
  * when the element has one, and for an ambiguous name what narrows it (in, role or nth). JSON in `--out`, a readable
  * summary beside it (`.md`).
- *   --no-reach (part 1 only) · --deep <n> menus/dialogs per screen (8) · --no-deep · --strict (exit 1 on unreachable / unlabeled)
+ *   --no-reach (part 1 only) · --deep <n> menus/dialogs per screen (8) · --no-deep · --max-finds <n> names looked up a screen (400)
+ *   · --strict (exit 1 on unreachable / unlabeled)
  * Exit: 0 walked (failures to open and findings are in the report), 1 --strict with findings, 2 no playwright / no dist.
  */
 import { createServer } from 'node:http';
@@ -49,6 +50,7 @@ const PHONE = !!flag('phone', false);
 const REACH = !flag('no-reach', false);
 const DEEP = flag('no-deep', false) ? 0 : Number(flag('deep', 8)) || 0;
 const STRICT = !!flag('strict', false);
+const MAX_FINDS = Number(flag('max-finds', 400)) || 400;
 const MD = OUT.replace(/\.json$/, '') + '.md';
 const PORT = Number(process.env.REACH_PORT) || 7312;
 const say = (s) => { if (!QUIET) console.log(s); };
@@ -115,7 +117,7 @@ const COLLECT = async () => {
  * opened; not a finding). Each element carries a CSS selector, matched to the DOM in document order. `before`: keys
  * already checked, so a menu or dialog only reports what it added.
  */
-const CHECK = async ({ before = null } = {}) => {
+const CHECK = async ({ before = null, maxFinds = 400 } = {}) => {
   const w = /** @type {any} */ (window);
   if (typeof w.axfUiDriver !== 'function') return { via: 'none', checks: [] };
   const got = await w.axfUiDriver({ verb: 'elements' });
@@ -152,15 +154,15 @@ const CHECK = async ({ before = null } = {}) => {
     }
     return parts.join(' > ');
   };
-  const selectors = new Map();
+  const domOf = new Map();
   let cur = 0;
   for (const e of els) {
     const n = nameOf(e);
-    for (let i = cur; i < dom.length; i++) {
+    for (let i = cur; i < Math.min(dom.length, cur + 60); i++) { // a short look-ahead: an element with no DOM twin must not rescan the page
       const d = dom[i];
       const ns = domNames(d);
       const ok = n ? ns.some((x) => same(n, x)) || (!e.text && isField(d)) : !ns.length;
-      if (ok) { selectors.set(e.ref, cssPath(d)); cur = i + 1; break; }
+      if (ok) { domOf.set(e.ref, d); cur = i + 1; break; }
     }
   }
 
@@ -168,17 +170,19 @@ const CHECK = async ({ before = null } = {}) => {
   const L = (ref) => byRef.get(ref)?.layer ?? 0;
   const seen = before ? new Set(before) : null;
   const cache = new Map();
+  const deadline = Date.now() + 90_000;
   const checks = [];
   for (const e of els) {
     const key = keyOf(e);
     if (seen?.has(key)) continue;
     const name = nameOf(e).trim();
     const opens = e.menus?.includes('popup') ? 'popup' : e.expanded === false ? 'expand' : e.role === 'button' && /(…|\.\.\.)$/.test(name) ? 'click' : null;
-    const c = { key, ref: e.ref, role: e.role, scope: e.scope ?? 'page', ...(e.scopeLabel ? { scopeLabel: e.scopeLabel } : {}), ...(name ? { name: name.slice(0, 120) } : {}), ...(e.target ? { target: e.target } : {}), ...(selectors.has(e.ref) ? { selector: selectors.get(e.ref) } : {}), ...(e.guard ? { guard: e.guard } : {}), ...(e.disabled ? { disabled: true } : {}), ...(e.destructive ? { destructive: true } : {}), ...(opens ? { opens } : {}), ...(e.menus?.includes('context') ? { context: true } : {}) };
+    const c = { key, ref: e.ref, role: e.role, scope: e.scope ?? 'page', ...(e.scopeLabel ? { scopeLabel: e.scopeLabel } : {}), ...(name ? { name: name.slice(0, 120) } : {}), ...(e.target ? { target: e.target } : {}), ...(e.guard ? { guard: e.guard } : {}), ...(e.disabled ? { disabled: true } : {}), ...(e.destructive ? { destructive: true } : {}), ...(opens ? { opens } : {}), ...(e.menus?.includes('context') ? { context: true } : {}) };
     checks.push(c);
     if (typeof snap.modalLayer === 'number' && (e.layer ?? 0) < snap.modalLayer) { c.status = 'blocked'; continue; }
     if (!name) { c.status = 'unlabeled'; c.detail = e.target ? `no name; reachable only by its address ${e.target}` : 'no text, label, aria-label, title or placeholder'; continue; }
     let r = cache.get(name);
+    if (!r && (cache.size >= maxFinds || Date.now() > deadline)) { c.status = 'skipped'; continue; }
     if (!r) { r = await w.axfUiDriver({ verb: 'find', query: { name }, options: { limit: 50 } }); cache.set(name, r); }
     if (!r?.ok) { c.status = 'unreachable'; c.detail = `find failed: ${r?.code ?? ''} ${r?.message ?? ''}`.trim(); continue; }
     const m = r.matches ?? [];
@@ -207,6 +211,13 @@ const CHECK = async ({ before = null } = {}) => {
       c.hint = inScope.length === 1 ? { in: where } : byRole.length === 1 ? { role: e.role } : both.length === 1 ? { in: where, role: e.role } : { nth: tied.findIndex((x) => x.ref === e.ref) + 1 };
       c.detail = `"${name}" names ${tied.length} elements: ${tied.slice(0, 4).map((x) => `${x.role} in ${x.scopeLabel ?? x.scope}`).join(', ')}${tied.length > 4 ? ', …' : ''}`;
     }
+  }
+  // a selector for each finding (only those: a uniqueness probe per element is too slow on a page of thousands)
+  let n = 0;
+  for (const c of checks) {
+    if (c.status === 'unique' || c.status === 'blocked' || c.status === 'skipped') continue;
+    const d = domOf.get(c.ref);
+    if (d && n++ < 300) c.selector = cssPath(d);
   }
   return { via: 'ui-driver', checks, keys: els.map(keyOf), screen: snap.view ?? '' };
 };
@@ -242,16 +253,16 @@ const plugins = readdirSync(join(APP, 'plugins')).filter((d) => !d.startsWith('_
 const ME = { wall: false, hub: '', appearanceHub: 'off', user: null, admin: true, role: 'admin', themes: true, plugins: [] };
 
 const browser = await playwright.chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
-const report = { $axf: 'reach-walk@1', at: new Date().toISOString(), dist: DIST, viewport: PHONE ? 'phone' : 'desktop', targets: 0, opened: 0, failed: 0, elements: 0, byRole: {}, reach: { checked: 0, unique: 0, ambiguous: 0, outranked: 0, unreachable: 0, unlabeled: 0, blocked: 0, surfaces: 0 }, issues: [], screens: [], errors: [] };
+const report = { $axf: 'reach-walk@1', at: new Date().toISOString(), dist: DIST, viewport: PHONE ? 'phone' : 'desktop', targets: 0, opened: 0, failed: 0, elements: 0, byRole: {}, reach: { checked: 0, unique: 0, ambiguous: 0, outranked: 0, unreachable: 0, unlabeled: 0, blocked: 0, skipped: 0, surfaces: 0 }, issues: [], screens: [], errors: [] };
 const issues = new Map();
 const opened = new Set(); // opener keys already walked (a banner menu is walked once, not on every screen)
 /** Fold one screen's (or surface's) checks into the counts and the deduplicated issue list. */
 const tally = (checks, address, surface) => {
-  const counts = { checked: 0, unique: 0, ambiguous: 0, outranked: 0, unreachable: 0, unlabeled: 0, blocked: 0 };
+  const counts = { checked: 0, unique: 0, ambiguous: 0, outranked: 0, unreachable: 0, unlabeled: 0, blocked: 0, skipped: 0 };
   for (const c of checks) {
     counts.checked++; counts[c.status] = (counts[c.status] ?? 0) + 1;
     report.reach.checked++; report.reach[c.status] = (report.reach[c.status] ?? 0) + 1;
-    if (c.status === 'unique' || c.status === 'blocked') continue;
+    if (c.status === 'unique' || c.status === 'blocked' || c.status === 'skipped') continue;
     const id = `${c.status}|${c.key}|${c.selector ?? ''}`;
     let it = issues.get(id);
     if (!it) { it = { kind: c.status, address, ...(surface ? { surface } : {}), role: c.role, ...(c.name ? { name: c.name } : {}), scope: c.scope, ...(c.scopeLabel ? { scopeLabel: c.scopeLabel } : {}), ...(c.selector ? { selector: c.selector } : {}), ...(c.target ? { target: c.target } : {}), ...(c.hint ? { hint: c.hint } : {}), ...(c.count ? { count: c.count } : {}), ...(c.guard ? { guard: c.guard } : {}), detail: c.detail ?? '', screens: [] }; issues.set(id, it); }
@@ -259,6 +270,8 @@ const tally = (checks, address, surface) => {
   }
   return counts;
 };
+/** CHECK with a deadline: a screen that does not answer in 120 s is reported, not waited on. */
+const check = (page, arg) => Promise.race([page.evaluate(CHECK, arg), sleep(120_000).then(() => ({ via: 'timeout', timeout: true, checks: [], keys: [] }))]);
 /** Open the menus, expanders and dialogs on this screen and check what each adds; then put the screen back. */
 const walkSurfaces = async (page, address, checks, keys) => {
   const out = [];
@@ -273,16 +286,21 @@ const walkSurfaces = async (page, address, checks, keys) => {
     queue.push({ key: c.key, how: c.opens, label: c.name ?? c.role });
   }
   for (const q of queue.slice(0, DEEP)) {
-    opened.add(q.once ?? q.key);
     const s = { opener: q.label, how: q.how, ok: false };
     try {
       const a = await Promise.race([page.evaluate(ACT, { key: q.key, how: q.how }), sleep(10_000).then(() => ({ ok: false, code: 'timeout', message: 'no answer in 10 s' }))]);
       s.ok = !!a?.ok;
-      if (!a?.ok) { s.code = a?.code; s.message = String(a?.message ?? '').slice(0, 200); out.push(s); continue; }
+      if (!a?.ok) {
+        s.code = a?.code; s.message = String(a?.message ?? '').slice(0, 200); out.push(s);
+        if (a?.code === 'timeout') break; // a screen too busy to answer: leave its openers for a later screen
+        opened.add(q.once ?? q.key);
+        continue;
+      }
+      opened.add(q.once ?? q.key);
       if (a.changes?.dialogOpened) s.dialog = a.changes.dialogOpened;
       if (a.changes?.screenChanged) s.navigated = a.changes.screen ?? true;
       await sleep(400);
-      const got = await page.evaluate(CHECK, { before: keys });
+      const got = await check(page, { before: keys, maxFinds: MAX_FINDS });
       s.added = got.checks.length;
       s.counts = tally(got.checks, address, `${q.how}: ${q.label}`);
       report.reach.surfaces++;
@@ -348,12 +366,13 @@ try {
       report.elements += row.count;
       if (row.ok) report.opened++; else report.failed++;
       if (REACH && row.ok) {
-        const got = await page.evaluate(CHECK, {});
+        const got = await check(page, { maxFinds: MAX_FINDS });
+        if (got.timeout) row.reachTimeout = true;
         row.reach = tally(got.checks, t.address);
         if (DEEP) { const surfaces = await walkSurfaces(page, t.address, got.checks, got.keys); if (surfaces.length) row.surfaces = surfaces; }
       }
       const r = row.reach;
-      say(`${row.ok ? '✓' : '✗'} ${t.address}  ${row.count} elements${r ? `  ${r.unique} unique, ${r.ambiguous + r.outranked} ambiguous, ${r.unreachable} unreachable, ${r.unlabeled} unlabeled${row.surfaces ? `, ${row.surfaces.length} menus/dialogs` : ''}` : ''}${row.ok ? '' : `  (${row.code}: ${row.message})`}`);
+      say(`${row.ok ? '✓' : '✗'} ${t.address}  ${row.count} elements${r ? `  ${r.unique} unique, ${r.ambiguous + r.outranked} ambiguous, ${r.unreachable} unreachable, ${r.unlabeled} unlabeled${r.skipped ? `, ${r.skipped} skipped` : ''}${row.surfaces ? `, ${row.surfaces.length} menus/dialogs` : ''}` : ''}${row.ok ? '' : `  (${row.code}: ${row.message})`}`);
     } catch (e) {
       row.ok = false; row.code = 'unexpected'; row.message = String(e?.message ?? e).slice(0, 200);
       report.failed++;
@@ -386,7 +405,7 @@ function summary(r) {
   const lines = [`# Reach walk (${r.viewport})`, '', `${r.at} · ${r.opened}/${r.targets} screens opened, ${r.failed} failed · ${r.elements} elements`, ''];
   if (!REACH) return `${lines.join('\n')}Name checks were off (--no-reach).\n`;
   const x = r.reach;
-  lines.push(`Checked ${x.checked} elements by their own name through the UI driver: ${x.unique} unique, ${x.ambiguous} ambiguous, ${x.outranked} outranked, ${x.unreachable} unreachable, ${x.unlabeled} unlabeled (${x.blocked} behind a dialog, not counted). ${x.surfaces} menus, dialogs and banner expanders walked.`, '');
+  lines.push(`Checked ${x.checked} elements by their own name through the UI driver: ${x.unique} unique, ${x.ambiguous} ambiguous, ${x.outranked} outranked, ${x.unreachable} unreachable, ${x.unlabeled} unlabeled (${x.blocked} behind a dialog, not counted; ${x.skipped} not looked up past ${MAX_FINDS} names a screen, --max-finds).${r.screens.some((s) => s.reachTimeout) ? ` Checks timed out on ${r.screens.filter((s) => s.reachTimeout).map((s) => s.address).join(', ')}.` : ''} ${x.surfaces} menus, dialogs and banner expanders walked.`, '');
   const failedScreens = r.screens.filter((s) => !s.ok);
   if (failedScreens.length) { lines.push(`## Screens that did not open (${failedScreens.length})`, ''); for (const s of failedScreens) lines.push(`- \`${s.address}\`: ${s.code} ${s.message ?? ''}`); lines.push(''); }
   const heads = { unreachable: 'Unreachable: the driver does not find them by their own name', unlabeled: 'Unlabeled: nothing to say to reach them', outranked: 'Outranked: their name lands on something else', ambiguous: 'Ambiguous: their name lands on several things' };
