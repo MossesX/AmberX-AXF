@@ -46,6 +46,15 @@ export const fixBranchOfId = (id) => (isFixBuildId(id) ? String(id).replace(/^fi
 /** The tmux / headless session a fix build's session runs in (`axf-fix-*`: expected-state allows the pattern). */
 export const fixSessionName = (build, n) => `axf-fix-${slug(build).slice(0, 60)}-${int(n) || 1}`;
 
+/**
+ * A fix attempt's place in the console (console-control@1). The address is `row:<build>/step:fix-pr-<n>`: a row of the
+ * build's own, like a step. The deep link everybody writes, `row:<build>/fix-pr:<n>`, is the same place:
+ * `fixPrAddressOf` turns it into the address (and leaves every other address as it is).
+ */
+export const fixPrAddress = (build, n) => `row:${str(build, 80)}/step:fix-pr-${int(n) || 1}`;
+export const fixPrTarget = (build, n) => `row:${str(build, 80)}/fix-pr:${int(n) || 1}`;
+export const fixPrAddressOf = (address) => (typeof address === 'string' ? address.replace(/(^|\/)fix-pr:(\d+)$/i, '$1step:fix-pr-$2') : address);
+
 /** `fixFor` in shape, or null (absent on every build that is not a fix build). */
 export function normFixFor(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
@@ -104,7 +113,7 @@ export function fixPrsView(b, { builds = [], repoUrl = '' } = {}) {
   const url = (pr) => (pr && repoUrl ? `${String(repoUrl).replace(/\/+$/, '')}/pull/${pr}` : '');
   const chain = normFixPrs(b?.fixPrs).map((l) => {
     const f = by.get(l.build); const pr = l.pr || int(f?.pr);
-    return { ...l, pr, n: l.attempt, label: FIX_STATE_LABEL[l.state], tone: FIX_STATE_TONE[l.state], title: str(f?.title, 300), url: url(pr), target: `row:${str(b?.id, 80)}/fix-pr:${l.attempt}` };
+    return { ...l, pr, n: l.attempt, label: FIX_STATE_LABEL[l.state], tone: FIX_STATE_TONE[l.state], title: str(f?.title, 300), url: url(pr), target: fixPrTarget(b?.id, l.attempt), address: fixPrAddress(b?.id, l.attempt) };
   });
   const last = chain.at(-1) || null;
   return {

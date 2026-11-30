@@ -18,13 +18,13 @@
  * the rest moves into the expanded row.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Button, Chip, Icon, PageToolbar, SelectField, Switch, TextField, flashWhenReady, useIsPhone, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { Button, Chip, Icon, PageToolbar, SelectField, Switch, TextField, flashWhenReady, useControlTargets, useIsPhone, usePublishPageState, useRuntime, useToolbarHandlers, type ControlTargetDef } from '@console/axf/react';
 import * as consoleApi from '@console/api';
 import { DataGrid, type GridColumn, type GridGroup, type GridSort } from '@console/axf/libs/datagrid';
 import type { pluginApi } from '@console/plugins';
 import * as T from './status-table-core.mjs';
 import { StepDeps } from './StepDeps';
-import type { StepRow, TableRow } from './status-table-core.mjs';
+import type { FixLink, RowFix, StepRow, TableRow } from './status-table-core.mjs';
 import { buildRowSelector, focusBuild, settleFocus, useFocusedBuild } from './focus';
 import { liveOpen, onBuildsUpdated } from './live';
 import { mergeTogether, mergeTogetherLine } from './mergeTogether';
@@ -84,6 +84,30 @@ const BuildNo = ({ n }: { n: string }) => (n ? <span className="st-no fx-small f
 /** A link to another build's row (the build holding the active place, the build ahead in the merge line). */
 function BuildLink({ id, children }: { id: string; children: ReactNode }) {
   return <a className="st-buildlink" href={`#/build-orchestrator/${encodeURIComponent(id)}`} title={`Open ${id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); focusBuild(id); }}>{children}</a>;
+}
+
+/** A fix state's tone in the Chip's words. */
+const FIX_TONE: Record<string, 'success' | 'danger' | 'warning' | 'accent' | undefined> = { danger: 'danger', warn: 'warning', ok: 'success', accent: 'accent', info: 'accent' };
+/** The element one fix attempt is drawn in (the card's line): console-control target row:<build>/fix-pr:<n>. */
+export const fixPrAnchor = (build: string, n: number) => `fix-pr-${build.replace(/[^a-z0-9-]/gi, '-')}-${n}`;
+
+/**
+ * The Fix PR chip of a build row (fix-pr@1: red CI is fixed by its own PR off main). On the original: the newest fix
+ * attempt with its PR link, attempt number and state. On a fix build: "Fixes <build>", a link back to its row.
+ */
+export function FixPrChip({ fix, build }: { fix?: RowFix | null; build: string }) {
+  if (!fix) return null;
+  const last = fix.chain[fix.chain.length - 1];
+  return (
+    <span className="st-fix" data-fix-pr={build} data-fix-state={fix.state || (fix.fixFor ? 'fix-build' : '')}>
+      {fix.fixFor && <Chip tone="accent"><BuildLink id={fix.fixFor.build}>{`Fixes ${fix.fixFor.title}`}</BuildLink></Chip>}
+      {last && (
+        <Chip tone={FIX_TONE[fix.state === 'landing-on-fix' ? 'accent' : last.tone]}>
+          <span title={`Fix PR, attempt ${last.attempt} of ${build}: ${fix.label || last.label}${fix.needsLook ? '. The fix PRs before it were red; the chain goes on by itself.' : ''}`}>Fix PR {last.pr > 0 && <PrLink n={last.pr} href={last.url || undefined} />} · attempt {last.attempt} · {fix.label || last.label}</span>
+        </Chip>
+      )}
+    </span>
+  );
 }
 
 /** What a build is doing now, in one line: the waiting reason (linked), else its place in the merge line, else the status line. */
@@ -311,7 +335,8 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
         <span className="oc-cell-title" title={r.title}>
           <strong>{r.title}</strong>
           {r.emergency && !phone && <EmergencyBadge by={r.emergencyBy} />}
-          {phone ? <><span className="st-rowmeta">{r.number && <BuildNo n={r.number} />}{r.emergency && <EmergencyBadge by={r.emergencyBy} />}<StateBadge view={r.view} /><span className="fx-small fx-mono">{r.done}/{r.total}</span><Timer row={r} /><PrLink n={r.prNumber} href={r.pr} /></span><NowLine view={r.view} /></>
+          {r.fix && !phone && <FixPrChip fix={r.fix} build={r.id} />}
+          {phone ? <><span className="st-rowmeta">{r.number && <BuildNo n={r.number} />}{r.emergency && <EmergencyBadge by={r.emergencyBy} />}<StateBadge view={r.view} /><span className="fx-small fx-mono">{r.done}/{r.total}</span><Timer row={r} /><PrLink n={r.prNumber} href={r.pr} /></span>{r.fix && <FixPrChip fix={r.fix} build={r.id} />}<NowLine view={r.view} /></>
             : <span className="fx-small fx-muted fx-mono">{r.id}</span>}
         </span>
       ) },
@@ -419,6 +444,55 @@ function ClashRow({ r, api, onChanged }: { r: TableRow; api: Api; onChanged: () 
 }
 
 /**
+ * The fix PRs on a build's card (fix-pr@1). On the original: every fix attempt, oldest first, each with its PR link,
+ * attempt number, state and a way to its fix build's row; what the flow does next in one line. On a fix build: the
+ * build it fixes, with a link back. Each attempt is the console-control target row:<build>/fix-pr:<n>.
+ */
+function FixPrsRow({ r }: { r: TableRow }) {
+  const fix = r.fix;
+  // control@1: every fix attempt on the card is a target (focus scrolls to it and highlights it; state reads it)
+  const defs = (fix?.chain ?? []).map((l): ControlTargetDef => ({
+    address: l.address, kind: 'step', label: `${r.title}: fix PR, attempt ${l.attempt}`, detail: `Fix PR${l.pr ? ` #${l.pr}` : ''} · ${l.label}`, icon: 'branch',
+    keywords: [r.id, l.build, 'fix pr', 'red ci', l.state], can: ['focus', 'state'],
+    element: () => document.getElementById(fixPrAnchor(r.id, l.attempt)), get: () => l.state,
+    state: () => ({ build: r.id, attempt: l.attempt, fixBuild: l.build, pr: l.pr, branch: l.branch, state: l.state, url: l.url }),
+  }));
+  useControlTargets(defs, `${r.id}|${(fix?.chain ?? []).map((l) => `${l.attempt}:${l.state}:${l.pr}`).join(',')}`);
+  if (!fix) return null;
+  const next: Record<string, string> = {
+    'fix-pending': 'A fix build is being made on its own branch off main. Nothing is pushed onto this build and its CI is not run again.',
+    'fix-open': 'The fix PR is landing by itself (one CI run). This build lands on top of it next.',
+    'fix-landed': 'The fix is on main. This build lands on top of it on its next turn; only the checks that were red are read.',
+    'landing-on-fix': 'Landing on top of the fix: main is merged in and only the checks that were red are read.',
+  };
+  const line = (l: FixLink) => (
+    <li key={l.attempt} id={fixPrAnchor(r.id, l.attempt)} className="st-fixes__item" data-fix-pr={`${r.id}/${l.attempt}`} data-fix-state={l.state}>
+      <Chip tone={FIX_TONE[l.tone]}>{`Attempt ${l.attempt} · ${l.label}`}</Chip>
+      <PrLink n={l.pr} href={l.url || undefined} />
+      <span className="fx-mono fx-muted">{l.branch}</span>
+      <Button id={`open-fix-${r.id}-${l.attempt}`} size="sm" tone="quiet" icon="arrow-right" title={`Open the fix build ${l.build}`} onClick={() => focusBuild(l.build)}>{`Open ${l.build}`}</Button>
+    </li>
+  );
+  return (
+    <div className="st-fixes fx-small" data-fix-prs={r.id} role="group" aria-label={`Fix PRs of ${r.title}`}>
+      {fix.fixFor && (
+        <p className="st-fixes__for">
+          <Icon name="branch" size={14} />
+          <span>Fix attempt {fix.fixFor.attempt} for <BuildLink id={fix.fixFor.build}>{fix.fixFor.title}</BuildLink>{fix.fixFor.failedChecks.length ? `: ${fix.fixFor.failedChecks.slice(0, 4).join(', ')}` : ''}. Its own branch off main, only the fix; it lands by itself, then that build lands on top.</span>
+          <Button id={`open-fixed-${r.id}`} size="sm" tone="quiet" icon="arrow-right" onClick={() => focusBuild(fix.fixFor?.build ?? '')}>{`Fixes ${fix.fixFor.build}`}</Button>
+        </p>
+      )}
+      {fix.chain.length > 0 && (
+        <>
+          <p className="st-fixes__head"><Icon name="alert" size={14} /><span><strong>Fix PRs</strong> · {next[fix.state] ?? (r.status === 'landed' ? 'Landed on top of its fix.' : 'Its CI was red: the fix goes out as its own PR.')}{fix.needsLook ? ' The fix PRs before this one were red: the chain goes on by itself until one is green.' : ''}</span></p>
+          <ul className="st-fixes__list">{fix.chain.map(line)}</ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
  * An expanded row: the state badge with the plain line, why it waits (with the build holding the active place), its
  * place in the merge line, who split it, what the phone hides, then every step with its own unique id, status, split
  * badge, triage model, account, slot and timer.
@@ -465,6 +539,7 @@ function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableR
           </p>
         )}
         <ClashRow r={r} api={api} onChanged={onChanged} />
+        <FixPrsRow r={r} />
         <MergeLineRow r={r} api={api} waiting={waiting} onChanged={onChanged} />
       </div>
       <dl className="st-facts fx-small">

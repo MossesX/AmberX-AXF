@@ -35,6 +35,7 @@ export const TERMINAL = Object.freeze(['landed']);
 export const LEGACY_BUILD = Object.freeze({ running: 'building', waiting: 'building', queued: 'ready', built: 'build-complete', landing: 'merging-pr', fixing: 'failed', blocked: 'failed', escalated: 'failed', complete: 'landed', archived: null });
 
 import { buildNumber, normSplit, splitLabel, stepSplitLabel, viewOf } from './pipeline-view-core.mjs';
+import { FIX_STATE_LABEL, FIX_STATE_TONE, fixFlowState, fixPrsView, normFixFor, normFixPrs } from '../../../../../framework/core/fix-pr.mjs';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
@@ -132,6 +133,28 @@ export function clashOf(b) {
     runAllLabel: 'Run all', deferLabel: 'Defer', runAllLine: str(opt('run-all').line), deferLine: str(opt('defer').line) };
 }
 
+/**
+ * The fix PRs of a build (fix-pr@1: red CI is fixed by its own PR off main), as the row draws them, or null:
+ *   on the original   chain: every fix attempt, oldest first ({ attempt, build, pr, branch, state, label, tone, url,
+ *                     title, target: row:<build>/fix-pr:<n>, address: the same place as a console-control@1 address }); state / label / tone: where the newest stands
+ *                     (`landing-on-fix` once the build lands on top of it); needsLook from the third attempt on
+ *   on a fix build    fixFor: { build, attempt, title, target: row:<build> }, the build it fixes ("Fixes <build>")
+ * `all` is every build read with it (the fix builds' titles and PRs); the repo URL comes from any PR link among them.
+ */
+export function fixOf(b, all = []) {
+  const fixFor = normFixFor(b?.fixFor); const links = normFixPrs(b?.fixPrs);
+  if (!fixFor && !links.length) return null;
+  const list = Array.isArray(all) ? all : [];
+  const repoUrl = [b, ...list].map((x) => /^(https?:\/\/[^\s]+?)\/pull\/\d+/.exec(str(x?.pr))?.[1]).find(Boolean) || '';
+  const v = fixPrsView(b, { builds: list, repoUrl });
+  const state = fixFlowState(b, { onFix: !!(b?.landing && typeof b.landing === 'object' && b.landing.onFix) && b.status !== 'failed' });
+  return {
+    fixFor: v.fixFor ? { build: v.fixFor.build, attempt: v.fixFor.attempt, title: v.fixFor.title || v.fixFor.build, target: v.fixFor.target, failedChecks: v.fixFor.failedChecks } : null,
+    chain: v.fixPrs.map((l) => ({ attempt: l.attempt, build: l.build, pr: l.pr, branch: l.branch, state: l.state, label: l.label, tone: l.tone, url: l.url, title: l.title, at: l.at, target: l.target, address: l.address })),
+    state, label: state ? FIX_STATE_LABEL[state] : '', tone: state ? FIX_STATE_TONE[state] : '', needsLook: v.needsLook,
+  };
+}
+
 export function buildRow(b, all = []) {
   const status = buildStatus(b);
   if (!status) return null;
@@ -153,6 +176,8 @@ export function buildRow(b, all = []) {
     // pipeline-status@1: the build number, what it is doing now (badge, line, waiting reason, merge line) and who split it
     number: buildNumber(b), view: viewOf(b, Array.isArray(all) ? all : []), split: normSplit(b.split), splitLabel: splitLabel(normSplit(b.split)),
     clash: clashOf(b),
+    // fix-pr@1: its fix PRs (an original), or the build it fixes (a fix build); null on every other build
+    fix: fixOf(b, all),
   };
 }
 

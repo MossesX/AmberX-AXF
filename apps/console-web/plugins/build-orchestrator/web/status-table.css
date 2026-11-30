@@ -66,3 +66,12 @@
 .st-clash__text { flex: 1 1 calc(var(--fx-font-size) * 12); min-width: 0; overflow-wrap: anywhere }
 .st-clash__actions { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) }
 .st-merge__text, .st-wait > span { flex: 1 1 calc(var(--fx-font-size) * 12); min-width: 0; overflow-wrap: anywhere }
+
+/* fix-pr@1: the Fix PR chip on a row, and the fix attempts on its card */
+.st-fix { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); white-space: normal }
+.st-fixes { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); white-space: normal }
+.st-fixes__head, .st-fixes__for { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); margin: 0 }
+.st-fixes__head > .fx-icon, .st-fixes__for > .fx-icon { flex: none; color: var(--fx-warning) }
+.st-fixes__head > span, .st-fixes__for > span { flex: 1 1 calc(var(--fx-font-size) * 12); min-width: 0; overflow-wrap: anywhere }
+.st-fixes__list { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); margin: 0; padding: 0; list-style: none }
+.st-fixes__item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg) }
