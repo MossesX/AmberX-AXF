@@ -33,7 +33,7 @@ const bad = (msg) => Object.assign(new Error(msg), { code: 2 });
 
 // ------------------------------------------------------------------ notifications (axf.notify@1)
 
-/** The alert source both types match on (apps/console-web/plugins/claude-accounts/notify.json). */
+/** The alert source both types match on (apps/console-web/plugins/claude-accounts/notify.json). */ // axf-plugin:claude-accounts
 export const NOTIFY_SOURCE = 'claude-accounts';
 const MODEL_WORD = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
 const word = (m) => MODEL_WORD[m] || m || '?';

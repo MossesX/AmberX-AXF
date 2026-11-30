@@ -177,7 +177,7 @@ expected-state guard knows the restart is wanted.
 
 ## 7. Notifications (notify-types@1)
 
-Declared in `apps/console-web/plugins/claude-accounts/notify.json`, sent through the alert hub (`axf.notify@1`):
+Declared in `apps/console-web/plugins/claude-accounts/notify.json`, sent through the alert hub (`axf.notify@1`): <!-- axf-plugin:claude-accounts -->
 
 | Type | When | Carries |
 | --- | --- | --- |
@@ -188,11 +188,11 @@ Declared in `apps/console-web/plugins/claude-accounts/notify.json`, sent through
 
 | | Read | Change |
 | --- | --- | --- |
-| REST | `GET /api/plugins/claude-accounts/switches?build=&account=&since=`, `GET …/waiting`, `GET …/settings` | `POST …/settings { apiOverflow }`, `POST …/switches/retry` |
-| MCP | plugin commands `switches`, `waiting`, `settings` | `set-overflow`, `retry-waiting` |
+| REST | `GET /api/plugins/claude-accounts/switches?build=&account=&since=&outcome=`, `GET …/waiting`, `GET …/settings` | `POST …/settings { apiOverflow }` (on = Brett's own click), `POST …/retry-waiting` | <!-- axf-plugin:claude-accounts -->
+| MCP | plugin commands `switches`, `waiting`, `settings` | `overflow`, `retry-waiting` |
 | CLI | `claude-workers.mjs switches \| waiting \| overflow get` | `claude-workers.mjs overflow on\|off`, `switch …`, `retry-waiting` |
 | Voice | "show account switches", "which jobs are waiting for an account" | "turn API overflow on/off", "retry waiting jobs" |
-| Deep link | `view:claude-accounts/tab:switches`, `row:<switch id>` | |
+| Deep link | `view:claude-accounts/tab:switches` (`tab:claude-accounts.tabs=switches`), `grid:claude-accounts-switches/row:<switch id>`, `grid:claude-accounts-waiting/row:<id>` | `button:claude-accounts.retry-waiting`, actions `claude-accounts.switches`, `claude-accounts.overflow-on\|off` |
 
 ## 9. Growing it
 

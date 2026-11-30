@@ -536,7 +536,11 @@
       "deploy/claude-workers.mjs",
       "deploy/claude-workers.test.mjs",
       "deploy/worker-routing.mjs",
-      "deploy/worker-routing.test.mjs"
+      "deploy/worker-routing.test.mjs",
+      "deploy/account-switch.mjs",
+      "deploy/account-switch.test.mjs",
+      "deploy/account-switch-install.mjs",
+      "framework/spec/ACCOUNT-SWITCH.md"
     ],
     "keeps": [
       "/root/.claude-accounts and /usr/local/bin/claude-account on the VPS host: the saved logins and the script belong to the host, not to this plugin"

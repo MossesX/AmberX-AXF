@@ -109,8 +109,11 @@ clear();
 const SINK = join(tmp, 'alerts.jsonl');
 const nenv = { ...env, AXF_ACCOUNT_NOTIFY: 'on', AXF_ACCOUNT_NOTIFY_CMD: `cat >> '${SINK}'; echo >> '${SINK}'` };
 const sent = () => { try { return readFileSync(SINK, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
-const types = JSON.parse(readFileSync(join(HERE, '..', 'apps', 'console-web', 'plugins', 'claude-accounts', 'notify.json'), 'utf8')).types; // axf-plugin:claude-accounts
-const typeOf = (a) => types.find((t) => t.match.source === a.source && a.key.startsWith(t.match.keyPrefix))?.id;
+let NOTIFY_FILE = '';
+NOTIFY_FILE = join(HERE, '..', 'apps', 'console-web', 'plugins', 'claude-accounts', 'notify.json'); // axf-plugin:claude-accounts
+const types = NOTIFY_FILE ? JSON.parse(readFileSync(NOTIFY_FILE, 'utf8')).types : [];
+// without the claude-accounts plugin the alerts still go out; only their declared type is not checked
+const typeOf = (a) => (NOTIFY_FILE ? types.find((t) => t.match.source === a.source && a.key.startsWith(t.match.keyPrefix))?.id : (a.key.includes(':switch:') ? 'account-switch-fyi' : 'account-wait-alert'));
 r = S.switchJob({ job: 'axf-n', from: 'w1', model: 'fable', why: 'usage-limit', text: WEEKLY, build: 'demo' }, nenv, now);
 eq([sent().length, typeOf(sent()[0]), sent()[0].meta.from, sent()[0].meta.to, sent()[0].meta.model], [1, 'account-switch-fyi', 'w1', r.to, 'fable'], 'one FYI per switch, declared in notify.json, with from, to and model');
 r = S.switchJob({ job: 'axf-n', from: r.to, model: 'fable', why: 'usage-limit', text: WEEKLY, exclude: ['w1', 'w2', 'console'] }, nenv, now);
