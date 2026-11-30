@@ -7,6 +7,7 @@ import { PipelineTab } from './pipeline';
 import { GroupsBoard } from './groups';
 import { WatchdogTab } from './watchdog';
 import { StatusTable, setTableFilter, type Filters } from './StatusTable';
+import { RejectedPanel } from './Rejected';
 import { SlotsStrip } from './SlotsStrip';
 import { readSlotsLayout } from './Settings';
 import { LoadMore, PAGE_SIZE, addPage, pageOf, pageQuery, readWindow, type Paged } from './paging';
@@ -38,7 +39,7 @@ type Act = (c: Record<string, unknown>) => Promise<boolean>;
 export const TABS = [
   { id: 'pending', label: 'Pending', filter: { status: 'pending' } }, { id: 'queue', label: 'Ready', filter: { status: 'ready' } },
   { id: 'active', label: 'Building', filter: { status: 'building' } }, { id: 'incomplete', label: 'Failed', filter: { status: 'failed' } },
-  { id: 'errors', label: 'Failed', filter: { status: 'failed' } }, { id: 'complete', label: 'Landed', filter: { status: 'landed', landed: true } },
+  { id: 'errors', label: 'Failed', filter: { status: 'failed' } }, { id: 'rejected', label: 'Rejected', filter: { status: 'rejected' } }, { id: 'complete', label: 'Landed', filter: { status: 'landed', landed: true } },
   { id: 'merge-queue', label: 'Merge queue', filter: { status: 'merging-pr' } }, { id: 'builds', label: 'All builds', filter: {} },
   { id: 'archive', label: 'All builds', filter: {} }, { id: 'deleted', label: 'All builds', filter: {} },
 ] as const satisfies readonly { id: string; label: string; filter: Partial<Filters> }[];
@@ -65,6 +66,7 @@ export function OrchestratorPage() {
         <div className="fx-row fx-row--wrap"><Slot name="builds.toolbar" props={{ page: 'build-orchestrator' }} /></div>
       </header>
       <SlotsStrip api={api} layout={readSlotsLayout()} />
+      <RejectedPanel api={api} />
       <StatusTable api={api} />
     </div>
   );

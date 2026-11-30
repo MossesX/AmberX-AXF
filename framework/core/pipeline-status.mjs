@@ -743,7 +743,7 @@ export function pipelineView(build, all = []) {
       // outside the contract: the raw status, as it is
       const label = raw ? (BUILD_LABELS[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1).replace(/-/g, ' ')) : 'Unknown';
       // build-id@1: a build the intake gate refused says why, and that only a person puts it back
-      if (raw === REJECTED) { const rj = obj(b.rejection); return { state: raw, label, tone: 'danger', icon: 'alert-triangle', line: `${str(rj?.detail, 600) || 'The intake gate refused it.'} It will not run again until a person un-rejects it.`, attempt, waitingOn: null, mergeLine: null, split, rejection: rj ? { reason: str(rj.reason, 40), detail: str(rj.detail, 600), at: str(rj.at, 40) } : null }; }
+      if (raw === REJECTED) { const rj = obj(b.rejection); return { state: raw, label, tone: 'danger', icon: 'alert', line: `${str(rj?.detail, 600) || 'The intake gate refused it.'} It will not run again until a person un-rejects it.`, attempt, waitingOn: null, mergeLine: null, split, rejection: rj ? { reason: str(rj.reason, 40), detail: str(rj.detail, 600), at: str(rj.at, 40) } : null }; }
       return { state: raw, label, tone: 'muted', icon: 'circle', line: '', attempt, waitingOn: null, mergeLine: null, split };
     }
     const from = str(b.failedFrom, 40);

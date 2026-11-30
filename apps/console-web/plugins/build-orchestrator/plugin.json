@@ -2162,6 +2162,39 @@
         "description": "Every build ID ever made, with where it came from (plan-studio, legacy, approved), who asked, through which surface, and when.",
         "readOnly": true,
         "output": "{ records: [{ id, title, origin, via, by, at, host, plan }] }"
+      },
+      {
+        "id": "rejected-list",
+        "route": "GET /rejected",
+        "title": "Rejected builds",
+        "readOnly": true,
+        "description": "The builds and requests the build ID gate refused (build-id@1): no build ID, a bad one, one Plan Studio did not make, or a repeat of a build that already landed. Each with its reason. Say 'what builds are rejected'.",
+        "output": "{ rejected: [{ kind, key, id, title, reason, detail, line, at, by, from, canUnreject }], canUnreject }"
+      },
+      {
+        "id": "rejected-unreject",
+        "route": "POST /rejected/unreject",
+        "title": "Un-reject a build",
+        "description": "Brett only, from his own signed-in console session: the console token (this command through REST, MCP, the CLI or voice) is refused with 403. Puts a rejected build back where it was (when its ID had no Plan Studio record, his word becomes the record), lets a rejected repeat run once more, or gives a request that had no usable ID a new plan and build ID. A rejected build never runs again without this.",
+        "destructive": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "The rejected build's ID, or the rejected request's ref (from rejected-list)"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true"
+            }
+          },
+          "required": [
+            "key",
+            "confirm"
+          ]
+        },
+        "output": "{ kind, id, to, made: { id, record }, build }"
       }
     ]
   },

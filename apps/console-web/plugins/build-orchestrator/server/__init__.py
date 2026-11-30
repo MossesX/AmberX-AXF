@@ -868,6 +868,48 @@ def build_id_get(build_id_: str) -> dict[str, Any]:
         raise HTTPException(502, str(e)) from e
 
 
+# ---- build-id@1: the builds and requests the intake gate refused, and the one way back (a person's un-reject)
+
+REJECT_ONLY_BRETT = ("Un-reject is Brett's own decision, from his signed-in console session. The console token (this command through REST, MCP, "
+                     "the CLI or voice), a session and an agent are refused: a rejected build never runs again without a human.")
+
+
+@router.get("/rejected")
+def rejected_list(request: Request) -> dict[str, Any]:
+    """The rejected builds and requests, newest first: { rejected: [{ kind, key, id, title, reason, detail, line, at,
+    by, from, canUnreject }], canUnreject }. `canUnreject` = this request is Brett's own signed-in console."""
+    return {**_pipeline_run("rejected"), "canUnreject": bool(brett_click(request))}
+
+
+@router.post("/rejected/unreject")
+async def rejected_unreject(request: Request) -> dict[str, Any]:
+    """{key, confirm}: put a rejected build (key = its build ID) or request (key = its rejected ref) back. Brett only,
+    from his own signed-in console session: everything else gets 403. Needs confirm: true."""
+    who = brett_click(request)
+    if not who:
+        raise HTTPException(403, REJECT_ONLY_BRETT)
+    body = await _json_body(request)
+    key = str(body.get("key") or body.get("id") or "").strip()
+    if not key or len(key) > 200:
+        raise HTTPException(400, "key: the build ID or the rejected ref")
+    if body.get("confirm") is not True:
+        raise HTTPException(400, "un-reject needs confirm: true")
+    env = {k: v for k, v in os.environ.items() if k not in APPROVER_KEYS}
+    env.update(AXF_APPROVER=who, AXF_APPROVER_VIA="console", AXF_ACTOR=who)
+    proc = subprocess.run(["node", str(PIPELINE_CLI), "unreject", key, "--json"], cwd=ROOT, capture_output=True, text=True, timeout=120, env=env)
+    out = proc.stdout.strip().splitlines()
+    try:
+        res = json.loads(out[-1]) if out else {"ok": False, "error": proc.stderr.strip()[-600:] or "no output"}
+    except json.JSONDecodeError:
+        res = {"ok": False, "error": (proc.stderr or proc.stdout).strip()[-600:]}
+    if not res.get("ok"):
+        err = str(res.get("error") or "un-reject failed")
+        raise HTTPException(403 if proc.returncode == 3 else 404 if "no rejected" in err else 400, err[:400])
+    readcache.invalidate("build-orchestrator:table:")
+    _PIPE_CACHE.clear()
+    return res
+
+
 @router.get("/pipeline/emergency")
 def pipeline_emergency_list(request: Request) -> dict[str, Any]:
     """The emergency builds (sent by Brett: they skip the line, build in the 2 emergency slots and land first), each
