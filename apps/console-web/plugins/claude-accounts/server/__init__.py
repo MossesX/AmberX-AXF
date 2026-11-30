@@ -723,6 +723,40 @@ def retry_waiting(by: str = "systems-check") -> dict[str, Any]:
     return {"state": "done", "message": f"Resumed {n} waiting job(s) on an account with their model." if n else "Nothing to resume yet: no account with the waiting jobs' model is back."}
 
 
+def settings_view() -> dict[str, Any]:
+    """The plugin's settings (claudeAccounts.*): apiOverflow = a job whose account hit a limit may move to an API account
+    with its model once no subscription has it left (account-switch@1; default off)."""
+    on = bool(config().get("apiOverflow"))
+    return {"apiOverflow": on, "claudeAccounts.apiOverflow": on,
+            "help": "API overflow: when no subscription account has a job's model left, the job may move to an API account with that model (it is billed per token). Off: the job waits for a subscription."}
+
+
+def set_overflow(on: bool, by: str, owner: bool) -> dict[str, Any]:
+    """Turn API overflow on or off. On sends jobs to paid API accounts, so it is Brett's own click (like a raised cap);
+    off is anyone's."""
+    if on and not owner:
+        raise HTTPException(403, "Turning API overflow on sends jobs to paid API accounts: that is Brett's own click in the console (or `claude-workers.mjs overflow on` on the VPS). Turning it off is fine.")
+    _save_config({**config(), "apiOverflow": bool(on)}, by, owner)
+    return {"ok": True, **settings_view(), "message": f"API overflow {'on: a job with no subscription left for its model may move to an API account' if on else 'off: a job with no subscription left for its model waits for one'}."}
+
+
+@router.get("/settings")
+async def get_settings() -> dict[str, Any]:
+    return await run_in_threadpool(settings_view)
+
+
+@router.post("/settings")
+async def post_settings(request: Request) -> dict[str, Any]:
+    by = _who(request)
+    b = await _body(request)
+    v = b.get("apiOverflow", b.get("claudeAccounts.apiOverflow", b.get("overflow")))
+    if isinstance(v, str):
+        v = {"on": True, "true": True, "off": False, "false": False}.get(v.strip().lower())
+    if not isinstance(v, bool):
+        raise HTTPException(422, "apiOverflow is true or false (on / off).")
+    return await run_in_threadpool(set_overflow, v, by, _owner(request))
+
+
 class AccountsService:
     """axf.claude-accounts@1: the accounts on the VPS (no credentials) and the one held switch."""
 

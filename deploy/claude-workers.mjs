@@ -24,6 +24,7 @@
  *   node deploy/claude-workers.mjs hit --log <file> --exit <n>  prints usage or auth when that log ended on one
  *   node deploy/claude-workers.mjs switches [--build b] [--account a] [--since t] [--outcome o] [--json]   the switch log
  *   node deploy/claude-workers.mjs waiting [--json]             jobs waiting for an account with their model (by model)
+ *   node deploy/claude-workers.mjs overflow on|off|get [--json]   API overflow (account-switch@1; default off)
  *   node deploy/claude-workers.mjs retry-waiting [--dry] [--json]   the retry pass: resume waiting jobs whose account is back
  *   node deploy/claude-workers.mjs classify --exit <n> [--raw <run.jsonl>] [--log <file>] [--json]   credits | usage-limit | none
  *   node deploy/claude-workers.mjs status [--json]              every account: role, kind, limit, running/queued, cost, caps
@@ -552,13 +553,21 @@ const main = async () => {
         out({ switches: r }, r.length ? r.map((x) => `${x.at}  ${x.from} → ${x.to || '(waiting)'}  ${x.model}  ${x.why}  ${x.jobKind} ${x.job}${x.build ? ` (${x.build})` : ''}  ${x.outcome}`).join('\n') : 'no switches');
       }
     }
+    else if (cmd === 'overflow') {
+      // account-switch@1: the API overflow setting (claudeAccounts.apiOverflow, workers.json apiOverflow; default off)
+      const SW = await import('./account-switch.mjs');
+      const want = rest.find((a) => !a.startsWith('--')) || 'get';
+      if (!['on', 'off', 'get'].includes(want)) { console.error('usage: claude-workers.mjs overflow on|off|get [--json]'); process.exit(2); }
+      const on = want === 'get' ? SW.overflowOn() : SW.setOverflow(want === 'on');
+      out({ apiOverflow: on }, `API overflow ${on ? 'on: a job with no subscription left for its model may move to an API account' : 'off: a job with no subscription left for its model waits for one'}`);
+    }
     else if (cmd === 'retry-waiting') {
       const SW = await import('./account-switch.mjs');
       const r = SW.resumeWaiting(process.env, Date.now(), { dry: rest.includes('--dry') });
       out({ resumed: r }, r.length ? r.map((x) => x.note).join('\n') : 'nothing to resume: no waiting job has an account with its model back yet');
     }
     else if (cmd === 'note') console.log(noteFor(rest[0]));
-    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch|switches|waiting|retry-waiting (see the header)'); process.exit(2); }
+    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch|switches|waiting|retry-waiting|overflow (see the header)'); process.exit(2); }
   } catch (e) { console.error(`claude-workers: ${e.message}`); process.exit(2); }
 };
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

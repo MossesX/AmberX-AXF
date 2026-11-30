@@ -21,7 +21,9 @@
     "action:claude-accounts.routing",
     "action:claude-accounts.one-account",
     "settings-panel:claude-accounts.one-account",
-    "service:axf.job-routing@1"
+    "service:axf.job-routing@1",
+    "action:claude-accounts.overflow-on",
+    "action:claude-accounts.overflow-off"
   ],
   "requires": [
     "service:axf.headless@1",
@@ -432,6 +434,31 @@
           "required": [
             "name",
             "label"
+          ]
+        }
+      },
+      {
+        "route": "GET /settings",
+        "id": "settings",
+        "title": "Claude accounts settings",
+        "description": "The plugin's settings: claudeAccounts.apiOverflow (may a job whose account hit a limit move to an API account with its model once no subscription has it left; default off). Voice: 'is API overflow on'.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /settings",
+        "id": "overflow",
+        "title": "Turn API overflow on or off",
+        "description": "Set claudeAccounts.apiOverflow (voice: 'turn API overflow off', 'let jobs overflow to API accounts'). Off: a job with no subscription left for its model waits for one. On sends jobs to paid API accounts, so turning it on is Brett's own click; off is anyone's. The model never changes either way.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "apiOverflow": {
+              "type": "boolean",
+              "description": "true = on, false = off"
+            }
+          },
+          "required": [
+            "apiOverflow"
           ]
         }
       }

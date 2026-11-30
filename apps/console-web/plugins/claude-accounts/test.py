@@ -320,4 +320,17 @@ fx = mod.retry_waiting()
 ok(fx["state"] == "done" and "Nothing to resume" in fx["message"], f"Auto fix re-runs the retry pass (nothing back yet: {fx['message']})")
 del os.environ["AXF_ACCOUNT_SWITCH_DIR"]
 
+print("API overflow (claudeAccounts.apiOverflow)")
+g = c.get("/p/settings").json()
+ok(g["apiOverflow"] is False and g["claudeAccounts.apiOverflow"] is False, "off by default")
+user[0] = None
+ok(c.post("/p/settings", json={"apiOverflow": True}).status_code == 403, "the console token (sessions, MCP, voice) can't turn it on: it sends jobs to paid API accounts")
+ok(c.post("/p/settings", json={"apiOverflow": "maybe"}).status_code == 422, "a value that is not on or off is refused")
+user[0] = types.SimpleNamespace(admin=True, name="Brett")
+r = c.post("/p/settings", json={"apiOverflow": True}).json()
+ok(r["apiOverflow"] is True and json.loads((data / "workers.json").read_text())["apiOverflow"] is True, "Brett's own click turns it on, saved in workers.json")
+user[0] = None
+r = c.post("/p/settings", json={"apiOverflow": "off"}).json()
+ok(r["apiOverflow"] is False and c.get("/p/settings").json()["apiOverflow"] is False, "anyone may turn it off (MCP, voice, CLI)")
+
 print(f"\nclaude-accounts: {checks} checks passed")

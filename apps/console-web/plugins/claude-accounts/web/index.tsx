@@ -339,6 +339,10 @@ export const plugin: AxfWebLibrary = {
     rt.actions.register('claude-accounts.switch', () => rt.openDialog(DIALOG, {}), { label: 'Switch Claude account' });
     rt.actions.register('claude-accounts.routing', () => rt.dispatch(`settings.open:${VIEW}`), { label: 'Claude job routing settings' });
     rt.actions.register('claude-accounts.one-account', () => rt.openDialog(DIALOG, {}), { label: 'Pick the one Claude account' });
+    // account-switch@1: API overflow (claudeAccounts.apiOverflow), the same POST settings the REST API, MCP and voice use
+    const overflow = (on: boolean) => () => { void pluginFetch(FOLDER, 'settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiOverflow: on }) }); };
+    rt.actions.register('claude-accounts.overflow-on', overflow(true), { label: 'Turn Claude API overflow on' });
+    rt.actions.register('claude-accounts.overflow-off', overflow(false), { label: 'Turn Claude API overflow off' });
     // the Job routing layouts are settings assets (the UI Review options): in the registry, so the asset library lists them
     for (const a of ROUTING_ASSETS) rt.registry.register(a as Parameters<typeof rt.registry.register>[0], 'app', ID);
     void loadRouting().catch(() => undefined);
