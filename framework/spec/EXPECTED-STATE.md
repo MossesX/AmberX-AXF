@@ -101,3 +101,45 @@ The watchdog (same build, later steps) reads the file through the contract and n
 accord: `allowed(state, 'session' | 'build', name)`, `isProtected(…)`, `storeCheck(state, liveCount)`,
 `ACTIVE_STATUSES` (the build statuses that count as active). What it stops, parks or blocks is its own log; this file
 stays the one statement of what may run.
+
+## The watchdog (expected-state-watchdog@1)
+
+| | |
+|---|---|
+| Decisions | `deploy/expected-state/watchdog-core.mjs` (pure: `decide()`, `alertOf()`, settings) |
+| Runner | `deploy/expected-state/watchdog.mjs` (`run`, `status`, `log`, `settings`, `restore`; also `expected-state watchdog …`) |
+| Units | `deploy/expected-state/systemd/`: `axf-expected-state-watchdog@.service` (one pass, `%i` = trigger), `.timer` (every 5 min), `.path` (the checkout's git refs); `deploy/expected-state/install.sh` |
+| Files | beside the expected-state file: `watchdog-settings.json`, `watchdog-last.json`, `watchdog.jsonl` (every pass that found something, settings changes, restores), `watchdog-parked.json` |
+
+Triggers: the timer every 5 minutes (setting `intervalMin` 5–20: a timer pass skips itself until that long since the
+last one), every change to `/opt/axf`'s git refs (pull, merge, checkout: the path unit), and every session launch
+(`deploy/claude-headless.sh` starts `axf-expected-state-watchdog@launch.service`). Path and launch passes closer than
+`minGapSec` (30 s) to the last pass are skipped.
+
+One pass compares, against the file:
+
+| Seen | Not allowed → |
+|---|---|
+| tmux sessions named `axf-*` (others are not its business) | `tmux kill-session`; a session younger than `graceSec` (90 s) gets one pass of grace |
+| `claude -p` processes, by the tmux session they run in | SIGTERM; one in no tmux session after the grace too; one inside a container is only reported |
+| builds in an active status (`ACTIVE_STATUSES` + every Pipeline 2.0 status between pending and landed) | parked: archived with `archivedFrom` and a note; its sessions are stopped with it |
+| the store's build count | further than `tolerance` from `expectedBuilds`, or from the last pass: flagged, never acted on |
+
+Never touched: anything a protected entry allows, and anything with `pipeline-autofixer` in its name or command line
+(a guard in the code, so a broken file still never stops the Pipeline Autofixer).
+
+Reversible: `watchdog.mjs restore <build> --why "…"` puts a parked build back to the status it left and on the list
+(`launch`), so the next pass leaves it. A stopped session is relaunched by the dispatcher once its build is back.
+
+Settings (`watchdog.mjs settings --enabled on|off --dry-run on|off --interval 5-20 --grace <s> --notify on|off --why "…"`):
+on, **dry run on** by default. Dry run decides, logs and sends the FYI with "would have", and stops nothing; it stays on
+until every launcher (dispatcher, lander, hand builds) writes the file before it starts something, or the first
+enforcing pass would park every build the dispatcher holds.
+
+FYI: one alert per pass that found something, `POST /api/alerts` source `pipeline`, key `expected-state:watchdog:<at>`,
+notify type `expected-state.watchdog` (build orchestrator `notify.json`), pushed to AmberX at normal priority.
+
+Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/watchdog`, `…/watchdog/log`,
+`PUT …/watchdog/settings`, `POST …/watchdog/restore` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin
+commands `expected-state-watchdog`, `expected-state-watchdog-log`, `expected-state-watchdog-settings`,
+`expected-state-watchdog-restore`. A pass itself runs on the host only (it needs the host's tmux and processes).

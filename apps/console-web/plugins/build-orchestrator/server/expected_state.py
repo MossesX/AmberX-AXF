@@ -14,6 +14,10 @@ same CLI that sessions run, so REST, MCP (the expected-state-* plugin commands),
   POST /expected-state/finish          {build, why}: both off again
   PUT  /expected-state/store           {expectedBuilds | sync: true, tolerance?, key?, where?, mode?, why}
   POST /expected-state/reset           {why, confirm: true}: back to the seed (only the Pipeline Autofixer runs)
+  GET  /expected-state/watchdog        the watchdog (expected-state-watchdog@1): settings, the last pass, what it parked
+  GET  /expected-state/watchdog/log    the passes that found something, newest first (?limit=)
+  PUT  /expected-state/watchdog/settings {enabled?, dryRun?, intervalMin? (5-20), graceSec?, notify?, why}
+  POST /expected-state/watchdog/restore  {build, why}: undo a park (back on the list and to the status it left)
 
 A refusal is the CLI's own answer: 400 invalid, 404 not on the list, 409 protected or confirm first.
 """
@@ -34,10 +38,11 @@ SOURCES = {"api", "mcp", "voice"}
 MAX_BODY_KEYS = 20
 
 
-def run(op: str, data: dict[str, Any] | None = None, timeout: int = 60) -> dict[str, Any]:
-    """One op through expected-state.mjs → its answer; a refusal becomes the matching HTTP status with its words."""
+def run(op: str, data: dict[str, Any] | None = None, timeout: int = 60, watchdog: bool = False) -> dict[str, Any]:
+    """One op through expected-state.mjs (its watchdog with watchdog=True) → its answer; a refusal becomes the matching
+    HTTP status with its words."""
     try:
-        p = subprocess.run(["node", str(CLI), "api", op], cwd=ROOT, capture_output=True, text=True, timeout=timeout, input=json.dumps(data or {}))
+        p = subprocess.run(["node", str(CLI), *(["watchdog"] if watchdog else []), "api", op], cwd=ROOT, capture_output=True, text=True, timeout=timeout, input=json.dumps(data or {}))
     except subprocess.TimeoutExpired:
         raise HTTPException(504, "the expected state took too long to answer") from None
     except OSError as e:
@@ -120,5 +125,28 @@ def router_for(actor: Callable[[Request], str]) -> APIRouter:
         if body.get("confirm") is not True:
             raise HTTPException(409, "reset drops every entry that is not in the seed: send confirm: true")
         return change(request, body, "reset", ("confirm",))
+
+    def wd_meta(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+        who = actor(request)
+        return {"why": str(body.get("why") or ""), "by": f"console:{who}" if who else str(body.get("by") or "api")[:120]}
+
+    @r.get("/expected-state/watchdog")
+    def expected_state_watchdog() -> dict[str, Any]:
+        return run("status", watchdog=True)
+
+    @r.get("/expected-state/watchdog/log")
+    def expected_state_watchdog_log(limit: int = 20) -> dict[str, Any]:
+        return run("log", {"limit": max(1, min(int(limit), 500))}, watchdog=True)
+
+    @r.put("/expected-state/watchdog/settings")
+    async def expected_state_watchdog_settings(request: Request) -> dict[str, Any]:
+        body = await _json(request)
+        data = {k: body[k] for k in ("enabled", "dryRun", "intervalMin", "graceSec", "minGapSec", "notify") if k in body}
+        return run("settings", {**data, **wd_meta(request, body)}, watchdog=True)
+
+    @r.post("/expected-state/watchdog/restore")
+    async def expected_state_watchdog_restore(request: Request) -> dict[str, Any]:
+        body = await _json(request)
+        return run("restore", {"build": str(body.get("build") or "")[:160], **wd_meta(request, body)}, watchdog=True)
 
     return r

@@ -1,0 +1,276 @@
+#!/usr/bin/env node
+/**
+ * expected-state watchdog: holds the VPS to the expected-state file (expected-state-watchdog@1; decisions in
+ * watchdog-core.mjs, spec framework/spec/EXPECTED-STATE.md "The watchdog").
+ *
+ *   node deploy/expected-state/watchdog.mjs run [--trigger timer|path|launch|manual] [--dry-run] [--json]   one pass
+ *   … status [--json]                         settings, the last pass, what is parked
+ *   … log [--limit n] [--json]                the passes that did something, newest first
+ *   … settings [--enabled on|off] [--dry-run on|off] [--interval 5-20] [--grace <s>] [--notify on|off] --why "…"
+ *   … restore <build> --why "…"               undo a park: puts the build on the expected-state list (launch) and
+ *                                             back to the status it was parked from
+ *
+ * Triggers (deploy/expected-state/install.sh): axf-expected-state-watchdog.timer every 5 minutes (a `timer` pass skips
+ * itself until `intervalMin` has passed since the last timer pass, so the setting 5–20 needs no unit rewrite),
+ * axf-expected-state-watchdog.path on every change to /opt/axf's git refs (pulls, merges, checkouts) and
+ * deploy/claude-headless.sh after every session launch (`launch`). Path and launch passes closer than `minGapSec` to
+ * the last pass are skipped.
+ *
+ * What it does with a verdict: an axf-* session not allowed → `tmux kill-session`; a `claude -p` process → SIGTERM;
+ * a build in an active status → archived with `archivedFrom` (parked; `restore` undoes it); a store jump → flagged.
+ * It never touches the Pipeline Autofixer (protected entries + a name guard). Every pass that found something is a line
+ * in watchdog.jsonl beside the file, and one FYI goes to AmberX (POST /api/alerts, notify type expected-state.watchdog).
+ * `enabled` off = no pass runs; `dryRun` on = every pass decides and reports, nothing is stopped or parked.
+ *
+ * Files (the expected-state folder): watchdog-settings.json · watchdog-last.json · watchdog.jsonl · watchdog-parked.json.
+ * Test seams: AXF_EXPECTED_STATE_OBSERVED=<json file> replaces what is seen, AXF_EXPECTED_STATE_ACT_LOG=<file> records
+ * the kills instead of doing them, AXF_EXPECTED_STATE_BUILDS=<json file> is a plain builds store, AXF_EXPECTED_STATE_NOW
+ * pins the clock, AXF_PIPELINE_CONSOLE=off sends no FYI (AXF_WATCHDOG_NOTIFY_LOG=<file> records it).
+ * Exit codes: 0 ok · 1 failed · 2 usage · 3 refused.
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as C from './expected-state-core.mjs';
+import * as W from './watchdog-core.mjs';
+import * as S from './expected-state.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const FILES = Object.freeze({ settings: 'watchdog-settings.json', last: 'watchdog-last.json', log: 'watchdog.jsonl', parked: 'watchdog-parked.json', lock: 'watchdog.lock' });
+export const wfiles = (dir = S.storeDir()) => Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k, join(dir, f)]));
+
+const readJson = (f, d = null) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
+function writeJson(f, v) { mkdirSync(dirname(f), { recursive: true }); const t = `${f}.${process.pid}.tmp`; writeFileSync(t, `${JSON.stringify(v, null, 1)}\n`); renameSync(t, f); } // axf-data: the expected-state folder (its own data, like state.json)
+const nowIso = (env = process.env) => (Date.parse(env.AXF_EXPECTED_STATE_NOW || '') ? new Date(env.AXF_EXPECTED_STATE_NOW).toISOString() : new Date().toISOString());
+const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', timeout: 15000, ...opts });
+
+export const loadSettings = (dir = S.storeDir()) => W.normSettings(readJson(wfiles(dir).settings, {}));
+
+// ---------------------------------------------------------------- what runs (every outside read in one place)
+
+export function listSessions() {
+  const r = sh('tmux', ['ls', '-F', '#{session_name}\t#{session_created}']);
+  if (r.status !== 0) return [];
+  return r.stdout.split('\n').filter(Boolean).map((l) => { const [name, t] = l.split('\t'); return { name, createdAt: Number(t) ? new Date(Number(t) * 1000).toISOString() : '' }; });
+}
+
+const CLAUDE_P = /(^|[\s/])claude(\s|$)(.*\s)?(-p|--print)(\s|=|$)/;
+export function listProcesses(at) {
+  const ps = sh('ps', ['-eo', 'pid=,ppid=,etimes=,args=']);
+  if (ps.status !== 0) return [];
+  const rows = ps.stdout.split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), etimes: Number(m[3]), args: m[4] }));
+  const parent = new Map(rows.map((r) => [r.pid, r.ppid]));
+  const panes = new Map();
+  const lp = sh('tmux', ['list-panes', '-a', '-F', '#{session_name}\t#{pane_pid}']);
+  if (lp.status === 0) for (const l of lp.stdout.split('\n').filter(Boolean)) { const [s, p] = l.split('\t'); panes.set(Number(p), s); }
+  const sessionOf = (pid) => { for (let p = pid, i = 0; p > 1 && i < 64; p = parent.get(p), i += 1) if (panes.has(p)) return panes.get(p); return ''; };
+  const inContainer = (pid) => { try { return /docker|containerd|kubepods/.test(readFileSync(`/proc/${pid}/cgroup`, 'utf8')); } catch { return false; } };
+  return rows.filter((r) => CLAUDE_P.test(r.args) && r.pid !== process.pid)
+    .map((r) => ({ pid: r.pid, args: r.args.slice(0, 300), session: sessionOf(r.pid), container: inContainer(r.pid), startedAt: new Date(Date.parse(at) - r.etimes * 1000).toISOString() }));
+}
+
+async function storeApi(env = process.env) {
+  const f = env.AXF_EXPECTED_STATE_BUILDS;
+  if (f) return { loadStore: () => readJson(f, { builds: [] }), withStore: (fn) => { const s = readJson(f, { builds: [] }); const r = fn(s); writeJson(f, r?.builds ? r : s); return r; }, count: () => (readJson(f, { builds: [] }).builds ?? []).length };
+  const m = await import(pathToFileURL(join(S.ROOT, 'framework/cli/builds-store.mjs')).href);
+  return { loadStore: m.loadStore, withStore: m.withStore, count: () => S.liveBuildCount() };
+}
+
+export async function observe(env = process.env) {
+  const at = nowIso(env);
+  if (env.AXF_EXPECTED_STATE_OBSERVED) return { at, ...readJson(env.AXF_EXPECTED_STATE_OBSERVED, {}) };
+  const o = { at, sessions: listSessions(), processes: listProcesses(at), builds: [], storeCount: null, storeError: '' };
+  try {
+    const api = await storeApi(env);
+    o.builds = (api.loadStore().builds ?? []).map((b) => ({ id: b.id, status: b.status, flow: b.flow || '' }));
+    o.storeCount = env.AXF_EXPECTED_STATE_BUILDS ? o.builds.length : await api.count();
+  } catch (e) { o.storeError = String(e?.message ?? e).slice(0, 300); }
+  return o;
+}
+
+// ---------------------------------------------------------------- doing it
+
+function actLog(env, a) { appendFileSync(env.AXF_EXPECTED_STATE_ACT_LOG, `${JSON.stringify(a)}\n`); return { ok: true }; } // axf-data: not data (test sink)
+
+export function killSession(name, env = process.env) {
+  if (env.AXF_EXPECTED_STATE_ACT_LOG) return actLog(env, { kill: 'session', name });
+  const r = sh('tmux', ['kill-session', '-t', `=${name}`]);
+  return r.status === 0 ? { ok: true } : { ok: false, error: (r.stderr || r.error?.message || '').trim().slice(0, 200) };
+}
+
+export function killProcess(pid, env = process.env) {
+  if (env.AXF_EXPECTED_STATE_ACT_LOG) return actLog(env, { kill: 'process', pid });
+  try { process.kill(pid, 'SIGTERM'); return { ok: true }; } catch (e) { return { ok: false, error: e.code === 'ESRCH' ? 'already gone' : String(e.message) }; }
+}
+
+/** Archive the build, remembering where it was (Pipeline 2.0: the contract's archive move). */
+export async function parkBuild(a, { env = process.env, at } = {}) {
+  const P2 = await import(pathToFileURL(join(S.ROOT, 'framework/core/pipeline-status.mjs')).href);
+  const api = await storeApi(env);
+  let err = '';
+  api.withStore((s) => {
+    const b = (s.builds ?? []).find((x) => x.id === a.build);
+    if (!b) { err = 'not in the store any more'; return s; }
+    if (!W.isActive(b.status)) { err = `no longer active (${b.status})`; return s; }
+    const why = `expected-state watchdog: ${a.why}`;
+    if (b.flow === P2.FLOW) {
+      const t = P2.transition(b, P2.EXIT, { at, by: W.BY, why });
+      if (!t.ok) { err = t.why; return s; }
+      Object.assign(b, t.rec, { status: P2.EXIT });
+    } else { b.archivedFrom = b.status; b.status = 'archived'; }
+    b.notes = [...(Array.isArray(b.notes) ? b.notes : []), { text: `Parked by the expected-state watchdog (was ${a.from}): ${a.why}. Undo: node deploy/expected-state/watchdog.mjs restore ${b.id} --why "…"`, at }];
+    return s;
+  }, { by: W.BY, action: 'park' });
+  return err ? { ok: false, error: err } : { ok: true };
+}
+
+/** One pass. → the run record (also written to watchdog-last.json; to watchdog.jsonl when it found something). */
+export async function pass({ trigger = 'manual', dryRun = null, env = process.env, dir = S.storeDir(env) } = {}) {
+  const f = wfiles(dir);
+  const settings = loadSettings(dir);
+  const at = nowIso(env);
+  const last = readJson(f.last, {}) ?? {};
+  const tr = W.TRIGGERS.includes(trigger) ? trigger : 'manual';
+  if (!settings.enabled) return { $axf: W.RUN_FRAME, at, trigger: tr, skipped: 'the watchdog is off (settings --enabled on)' };
+  const since = (t) => (Date.parse(at) - Date.parse(t || 0)) / 1000;
+  if (tr === 'timer' && last.timerAt && since(last.timerAt) < settings.intervalMin * 60 - 30) return { $axf: W.RUN_FRAME, at, trigger: tr, skipped: `last timer pass ${Math.round(since(last.timerAt))} s ago, interval ${settings.intervalMin} min` };
+  if ((tr === 'path' || tr === 'launch') && last.at && since(last.at) < settings.minGapSec) return { $axf: W.RUN_FRAME, at, trigger: tr, skipped: `last pass ${Math.round(since(last.at))} s ago` };
+
+  mkdirSync(dir, { recursive: true });
+  try { mkdirSync(f.lock); } catch { if (Date.now() - (statSync(f.lock, { throwIfNoEntry: false })?.mtimeMs ?? 0) < 5 * 60e3) return { $axf: W.RUN_FRAME, at, trigger: tr, skipped: 'another pass is running' }; }
+  try {
+    const dry = dryRun ?? settings.dryRun;
+    const { state, seeded } = S.load({ dir });
+    const observed = await observe(env);
+    const d = W.decide(state, observed, { settings, last });
+    const parked = readJson(f.parked, {}) ?? {};
+    for (const a of d.actions) {
+      if (dry || !['kill-session', 'kill-process', 'park-build'].includes(a.kind)) continue;
+      const r = a.kind === 'kill-session' ? killSession(a.session, env) : a.kind === 'kill-process' ? killProcess(a.pid, env) : await parkBuild(a, { env, at });
+      a.ok = r.ok; if (!r.ok) a.error = r.error;
+      if (a.kind === 'park-build' && r.ok) parked[a.build] = { from: a.from, flow: a.flow, at, why: a.why };
+    }
+    if (!dry) writeJson(f.parked, parked);
+    const run = { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, rev: state.rev, seeded, counts: d.counts, store: d.store, actions: d.actions.filter((a) => a.kind !== 'skip' || a.protected !== true) };
+    run.lines = run.actions.map((a) => W.line(a, { dryRun: dry }));
+    const found = run.actions.some((a) => a.kind !== 'skip');
+    if (found) appendFileSync(f.log, `${JSON.stringify(run)}\n`);
+    if (found && settings.notify) run.fyi = sendFyi(W.alertOf(run), env);
+    writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50) });
+    return run;
+  } finally { try { rmdirSync(f.lock); } catch { /* gone */ } }
+}
+
+export function sendFyi(alert, env = process.env) {
+  if (!alert) return { sent: false };
+  if (env.AXF_WATCHDOG_NOTIFY_LOG) { appendFileSync(env.AXF_WATCHDOG_NOTIFY_LOG, `${JSON.stringify(alert)}\n`); return { sent: true, key: alert.key }; } // axf-data: not data (test sink)
+  const name = env.AXF_PIPELINE_CONSOLE || 'axf-console';
+  if (name === 'off') return { sent: false, why: 'AXF_PIPELINE_CONSOLE=off' };
+  const cmd = `curl -s -m 20 -X POST -H "Authorization: Bearer $AXF_TOKEN" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${env.AXF_CONSOLE_PORT || 7090}/api/alerts"`;
+  const r = sh('docker', ['exec', '-i', name, 'sh', '-c', cmd], { input: JSON.stringify(alert), timeout: 30000 });
+  return !r.error && r.status === 0 ? { sent: true, key: alert.key } : { sent: false, why: 'the console did not answer' };
+}
+
+export function changeSettings(patch, { why, by, dir = S.storeDir() } = {}) {
+  if (String(why ?? '').trim().length < C.WHY_MIN) throw new C.ExpectedStateError('invalid', 'say why (--why "…"): every watchdog settings change carries its reason');
+  const f = wfiles(dir);
+  const before = loadSettings(dir);
+  const next = W.changeSettings(before, patch);
+  const at = new Date().toISOString();
+  writeJson(f.settings, { ...next, at, by: by || S.sender(), why: String(why).trim() });
+  appendFileSync(f.log, `${JSON.stringify({ $axf: 'expected-state-watchdog-settings@1', at, by: by || S.sender(), why, before: pick(before), after: pick(next) })}\n`);
+  return next;
+}
+const pick = (s) => Object.fromEntries(W.SETTING_KEYS.map((k) => [k, s[k]]));
+
+/** Undo a park: allow the build (and its sessions), then put it back to the status it left. */
+export async function restore(build, { why, by, env = process.env, dir = S.storeDir(env) } = {}) {
+  const id = String(build ?? '').trim();
+  if (!id) throw new C.ExpectedStateError('usage', 'restore <build> --why "…"');
+  if (String(why ?? '').trim().length < C.WHY_MIN) throw new C.ExpectedStateError('invalid', 'say why (--why "…"): a restore puts the build back on the expected-state list');
+  const f = wfiles(dir);
+  const parked = readJson(f.parked, {}) ?? {};
+  const P2 = await import(pathToFileURL(join(S.ROOT, 'framework/core/pipeline-status.mjs')).href);
+  const api = await storeApi(env);
+  let err = ''; let to = '';
+  api.withStore((s) => {
+    const b = (s.builds ?? []).find((x) => x.id === id);
+    if (!b) { err = 'not in the store'; return s; }
+    if (b.status !== 'archived') { err = `not archived (${b.status})`; return s; }
+    to = b.archivedFrom || parked[id]?.from || '';
+    if (!to) { err = 'no record of the status it was parked from'; return s; }
+    if (b.flow === P2.FLOW) { const t = P2.transition(b, to, { by: W.BY, why: `restored: ${why}` }); if (!t.ok) { err = t.why; return s; } Object.assign(b, t.rec, { status: to }); }
+    else { b.status = to; delete b.archivedFrom; }
+    return s;
+  }, { by: W.BY, action: 'restore' });
+  if (err) throw new C.ExpectedStateError('not_found', `${id}: ${err}`);
+  await S.run('launch', { build: id, why: `restore after a watchdog park: ${why}`, by: by || S.sender(), source: 'watchdog' }, { dir }); // on the list, or the next pass parks it again
+  delete parked[id]; writeJson(f.parked, parked);
+  appendFileSync(f.log, `${JSON.stringify({ $axf: 'expected-state-watchdog-restore@1', at: new Date().toISOString(), build: id, to, by: by || S.sender(), why })}\n`);
+  return { build: id, status: to };
+}
+
+export function status({ dir = S.storeDir() } = {}) {
+  const f = wfiles(dir);
+  return { $axf: W.SCHEMA, settings: loadSettings(dir), last: readJson(f.last, null), parked: readJson(f.parked, {}) ?? {}, files: f };
+}
+
+export function log({ dir = S.storeDir(), limit = 20 } = {}) {
+  if (!existsSync(wfiles(dir).log)) return [];
+  return readFileSync(wfiles(dir).log, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).reverse().slice(0, Math.max(1, Number(limit) || 20));
+}
+
+// ---------------------------------------------------------------- CLI
+
+export async function main(argv, env = process.env) {
+  const [cmd = 'status', ...rest] = argv;
+  const flag = (n) => { const i = rest.indexOf(n); return i >= 0 ? rest[i + 1] : undefined; };
+  const has = (n) => rest.includes(n);
+  const json = has('--json');
+  const say = (o, text) => { console.log(json ? JSON.stringify(o, null, 1) : text); };
+  if (cmd === 'api') { // the console routes: one JSON request on stdin, one JSON answer (as expected-state.mjs api)
+    const op = rest[0];
+    let input = {}; try { input = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { /* empty */ }
+    const ok = (o) => { console.log(JSON.stringify({ ok: true, ...o })); return 0; };
+    try {
+      if (op === 'status') return ok(status());
+      if (op === 'log') return ok({ log: log({ limit: input.limit }) });
+      if (op === 'settings') return ok({ settings: changeSettings(Object.fromEntries(Object.entries(input).filter(([k]) => W.SETTING_KEYS.includes(k))), { why: input.why, by: input.by }) });
+      if (op === 'restore') return ok(await restore(input.build, { why: input.why, by: input.by, env }));
+      throw new C.ExpectedStateError('usage', `unknown watchdog api op "${op}" (status, log, settings, restore)`);
+    } catch (e) {
+      if (!(e instanceof C.ExpectedStateError)) throw e;
+      console.log(JSON.stringify({ ok: false, code: e.code, message: e.message })); return e.code === 'usage' || e.code === 'invalid' ? 2 : 3;
+    }
+  }
+  try {
+    if (cmd === 'run') {
+      const r = await pass({ trigger: flag('--trigger') || 'manual', dryRun: has('--dry-run') ? true : null, env });
+      say(r, r.skipped ? `skipped: ${r.skipped}` : [`${r.dryRun ? 'dry run' : 'pass'} (${r.trigger}, expected-state rev ${r.rev}): ${r.counts.sessions} axf sessions, ${r.counts.processes} claude -p, ${r.counts.active} active builds, store ${r.store?.actual ?? '?'}`, ...(r.lines.length ? r.lines.map((l) => `  ${l}`) : ['  everything running is on the list'])].join('\n'));
+      return 0;
+    }
+    if (cmd === 'status') { const s = status(); say(s, [`watchdog ${s.settings.enabled ? 'on' : 'off'}${s.settings.dryRun ? ' · dry run' : ''} · every ${s.settings.intervalMin} min · grace ${s.settings.graceSec} s · FYI ${s.settings.notify ? 'on' : 'off'}`, s.last ? `last pass ${s.last.at} (${s.last.trigger}${s.last.dryRun ? ', dry run' : ''}): ${s.last.lines?.length ? s.last.lines.join(' | ') : 'all on the list'}` : 'no pass yet', `parked: ${Object.keys(s.parked).join(', ') || 'none'}`].join('\n')); return 0; }
+    if (cmd === 'log') { const l = log({ limit: flag('--limit') }); say(l, l.map((r) => `${r.at} ${r.trigger ?? r.$axf}${r.dryRun ? ' (dry run)' : ''}: ${(r.lines ?? [r.why ?? '']).join(' | ')}`).join('\n') || 'nothing logged yet'); return 0; }
+    if (cmd === 'settings') {
+      const patch = {};
+      if (flag('--enabled') !== undefined) patch.enabled = flag('--enabled');
+      if (flag('--dry-run') !== undefined) patch.dryRun = flag('--dry-run');
+      if (flag('--interval') !== undefined) patch.intervalMin = flag('--interval');
+      if (flag('--grace') !== undefined) patch.graceSec = flag('--grace');
+      if (flag('--notify') !== undefined) patch.notify = flag('--notify');
+      if (!Object.keys(patch).length) { const s = loadSettings(); say(s, JSON.stringify(pick(s))); return 0; }
+      const s = changeSettings(patch, { why: flag('--why'), by: flag('--by') });
+      say(s, `watchdog settings: ${JSON.stringify(pick(s))}`); return 0;
+    }
+    if (cmd === 'restore') { const r = await restore(rest.find((x) => !x.startsWith('--') && x !== flag('--why') && x !== flag('--by')), { why: flag('--why'), by: flag('--by'), env }); say(r, `restored ${r.build} → ${r.status} (and on the expected-state list)`); return 0; }
+    console.error('usage: watchdog.mjs run|status|log|settings|restore (see the header)'); return 2;
+  } catch (e) {
+    if (e instanceof C.ExpectedStateError) { console.error(`watchdog: ${e.message}`); return e.code === 'usage' || e.code === 'invalid' ? 2 : 3; }
+    throw e;
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(e?.stack ?? e); process.exitCode = 1; });
+}

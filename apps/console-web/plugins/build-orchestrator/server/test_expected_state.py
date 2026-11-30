@@ -98,6 +98,17 @@ def main() -> None:
     check([h["op"] for h in hist] == ["disallow", "store", "allow", "allow", "seed"] and all(h["why"] and h["by"] and h["at"] for h in hist), "history: every change, newest first, with who, when and why")
     out = run(route[("POST", "/expected-state/reset")](Req({"why": "only the autofixer", "confirm": True})))
     check(out["summary"]["sessions"] == ["axf-pipeline-autofixer-*", "axf-autofix-*"] and [r["match"] for r in out["entry"]["removed"]] == ["axf-manual"], "reset puts the seed back and says what it dropped")
+
+    # the watchdog (expected-state-watchdog@1): settings, log, restore through the same CLI
+    st = route[("GET", "/expected-state/watchdog")]()
+    check(st["settings"]["enabled"] is True and st["settings"]["dryRun"] is True and st["settings"]["intervalMin"] == 5, "the watchdog starts on, in dry run, every 5 minutes")
+    out = run(route[("PUT", "/expected-state/watchdog/settings")](Req({"intervalMin": 10, "dryRun": False, "why": "enforce now"}, method="PUT")))
+    check(out["settings"]["intervalMin"] == 10 and out["settings"]["dryRun"] is False, "settings change interval and dry run")
+    refused(lambda: run(route[("PUT", "/expected-state/watchdog/settings")](Req({"intervalMin": 30, "why": "too slow"}, method="PUT"))), 400, "an interval outside 5-20 is refused")
+    refused(lambda: run(route[("PUT", "/expected-state/watchdog/settings")](Req({"notify": False}, method="PUT"))), 400, "a settings change without a reason is refused")
+    log = route[("GET", "/expected-state/watchdog/log")](limit=5)["log"]
+    check(log and log[0]["after"]["intervalMin"] == 10 and log[0]["why"] == "enforce now", "the watchdog log keeps every settings change with why")
+    refused(lambda: run(route[("POST", "/expected-state/watchdog/restore")](Req({"build": "never-parked", "why": "bring it back"}))), 404, "restore of a build that is not parked")
     print(f"expected-state api: {n} checks passed")
 
 

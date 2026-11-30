@@ -20,6 +20,7 @@
  *   … seed --why "…"                              write the first document from seed.json (no-op when one exists)
  *   … reset --why "…" --confirm                   back to the seed: only the Pipeline Autofixer runs
  *   … path                                        where the file and its history live
+ *   … watchdog run|status|log|settings|restore    the watchdog (watchdog.mjs)
  *   … api <op>                                    the console routes: one JSON request on stdin, one JSON answer
  *
  *   --by <who> (default: AXF_SESSION, the tmux session, or user@host) · --source cli|api|mcp|voice|dispatcher|watchdog
@@ -100,7 +101,7 @@ export function commit(change, { dir = storeDir(), at = new Date().toISOString()
     const out = C.apply(base, full, { at });
     lines.push(out.entry);
     writeWhole(f.state, `${JSON.stringify(out.state, null, 1)}\n`);
-    appendFileSync(f.history, lines.map((l) => `${JSON.stringify(l)}\n`).join(''), { mode: 0o664 });
+    appendFileSync(f.history, lines.map((l) => `${JSON.stringify(l)}\n`).join(''), { mode: 0o664 }); // axf-data: not data (the expected-state file's append-only change log, expected-state@1)
     try { chmodSync(f.history, 0o664); } catch { /* keep */ }
     return { state: out.state, entry: out.entry, path: f.state };
   });
@@ -168,6 +169,7 @@ export async function run(op, input = {}, { dir = storeDir(), at = new Date().to
 const EXIT = { usage: 2, invalid: 2, confirm: 3, protected: 3, not_found: 3, unchanged: 0 };
 
 export async function main(argv) {
+  if (argv[0] === 'watchdog') return (await import('./watchdog.mjs')).main(argv.slice(1)); // `expected-state watchdog …` = watchdog.mjs
   const json = argv.includes('--json');
   const args = argv.filter((a) => a !== '--json');
   const flag = (name) => { const i = args.indexOf(name); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };

@@ -191,7 +191,6 @@
       "setting": "notify.blocked",
       "push": true,
       "priority": "high"
-
     },
     {
       "id": "watchdog.cleaned",
@@ -249,6 +248,20 @@
       },
       "push": true,
       "priority": "high"
+    },
+    {
+      "id": "expected-state.watchdog",
+      "label": "FYI: expected-state watchdog",
+      "group": "builds",
+      "app": "console",
+      "source": "Expected-state watchdog",
+      "description": "expected-state-watchdog@1: the VPS watchdog found something running that the expected-state file does not allow (an axf-* session, a claude -p process, a build in an active status) and stopped or parked it (archived, undo with watchdog.mjs restore <build>), or in dry run says what it would have done; or the builds store count jumped. One push per pass that found something; the Pipeline Autofixer is never touched.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "expected-state:watchdog:"
+      },
+      "push": true,
+      "priority": "normal"
     }
   ]
 }

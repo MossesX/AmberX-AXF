@@ -1,0 +1,18 @@
+# axf-expected-state-watchdog@.service: one pass of the expected-state watchdog (deploy/expected-state/watchdog.mjs):
+# compares the live axf-* tmux sessions, claude -p processes, active builds and the builds store's count with the
+# expected-state file, stops and parks what is not allowed (dry run until switched off), flags a store jump, never
+# touches the Pipeline Autofixer. %i is the trigger: timer, path or launch.
+# Installed by deploy/expected-state/install.sh; @DIR@ is the checkout (/opt/axf).
+# Log: journalctl -u 'axf-expected-state-watchdog@*', and watchdog.jsonl beside the expected-state file.
+[Unit]
+Description=AXF expected-state watchdog pass (%i)
+
+[Service]
+Type=oneshot
+WorkingDirectory=@DIR@
+Environment=AXF_ROOT=@DIR@
+# Until the checkout has the watchdog (installed before its merge reached /opt/axf) a pass is a no-op; the path unit
+# starts the first real one when that pull lands.
+ExecStart=/bin/sh -c 'f=@DIR@/deploy/expected-state/watchdog.mjs; [ -f "$$f" ] || { echo "no $$f yet"; exit 0; }; exec /usr/bin/env node "$$f" run --trigger %i'
+TimeoutStartSec=5min
+Nice=5

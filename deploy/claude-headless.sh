@@ -755,4 +755,10 @@ if hand_on; then
   hand_line="$(timeout 120 node "$HAND_JS" start --name "$name" --session "$session" --dir "$(pwd)" --brief "$brief" ${model:+--model "$model"} ${login_account:+--account "$login_account"} --by "${agent:-hand}" 2>&1 | tail -1)" || true
   [[ -n "$hand_line" ]] && echo "claude-headless: $hand_line" >&2
 fi
+# expected-state watchdog (expected-state-watchdog@1): a pass after every launch. The pass gives a session started in
+# the last graceSec one pass of grace, so a launcher that writes the expected-state file right after it starts is not
+# stopped. Never waits, never stops the run. AXF_EXPECTED_STATE_LAUNCH_PASS=off skips it.
+if [[ "${AXF_EXPECTED_STATE_LAUNCH_PASS:-on}" != off ]] && command -v systemctl >/dev/null 2>&1 && [[ -f /etc/systemd/system/axf-expected-state-watchdog@.service ]]; then
+  systemctl start --no-block axf-expected-state-watchdog@launch.service >/dev/null 2>&1 || true
+fi
 echo "started $session in $(pwd)"

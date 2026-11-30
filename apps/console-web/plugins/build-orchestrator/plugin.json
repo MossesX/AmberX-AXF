@@ -1899,6 +1899,101 @@
           ]
         },
         "output": "{ state, summary, entry: expected-state-change@1, said }"
+      },
+      {
+        "id": "expected-state-watchdog",
+        "route": "GET /expected-state/watchdog",
+        "title": "Show the expected-state watchdog",
+        "description": "The VPS watchdog that holds everything to the expected-state file: on/off, dry run, interval (5-20 min), grace, FYI, the last pass (what it stopped, parked or flagged) and the builds it parked.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings, last, parked, files }"
+      },
+      {
+        "id": "expected-state-watchdog-log",
+        "route": "GET /expected-state/watchdog/log",
+        "title": "Show what the expected-state watchdog did",
+        "description": "Every pass that found something, newest first: each session or claude -p process stopped, each build parked (archived), each store jump flagged, with why; settings changes and restores too.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "description": "how many (default 20)"
+            }
+          }
+        },
+        "output": "{ log: [expected-state-watchdog-run@1] }"
+      },
+      {
+        "id": "expected-state-watchdog-settings",
+        "route": "PUT /expected-state/watchdog/settings",
+        "title": "Change the expected-state watchdog settings",
+        "description": "Switch the watchdog on or off, dry run on or off (dry run decides and reports, stops nothing), the interval (5-20 minutes), the grace for a new session (seconds) and the AmberX FYI.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "dryRun": {
+              "type": "boolean"
+            },
+            "intervalMin": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 20
+            },
+            "graceSec": {
+              "type": "integer"
+            },
+            "notify": {
+              "type": "boolean"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the watchdog log"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking; Brett's own click is recorded as console:<name>"
+            }
+          },
+          "required": [
+            "why"
+          ]
+        },
+        "output": "{ settings }"
+      },
+      {
+        "id": "expected-state-watchdog-restore",
+        "route": "POST /expected-state/watchdog/restore",
+        "title": "Undo a park by the expected-state watchdog",
+        "description": "Puts a build the watchdog parked back: on the expected-state list (with its sessions) and back to the status it was parked from.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "the build id"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words; kept in the watchdog log"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking; Brett's own click is recorded as console:<name>"
+            }
+          },
+          "required": [
+            "build",
+            "why"
+          ]
+        },
+        "output": "{ build, status }"
       }
     ]
   },
