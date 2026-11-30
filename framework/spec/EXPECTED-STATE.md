@@ -37,6 +37,11 @@ entry = { "match": "axf-my-build--*", "label": "", "why": "…", "by": "…", "a
 - `protected` is set only by the seed. No command takes a protected entry off, replaces it or shortens it. The
   Pipeline Autofixer's entries are protected: its session (`axf-pipeline-autofixer-*`) and the canary and fix builds it
   files itself (`autofix-*`, sessions `axf-autofix-*`). The watchdog never touches what a protected entry allows.
+- The lander's fix builds (fix-pr@1: a red CI is fixed by its own PR off main) are allowed by a standing entry the
+  lander's installer adds once (`axf_lander_expect_fixes`: builds `fix-*`, sessions `axf-fix-*`, with its reason in
+  the history). It is not protected and not part of the seed: after a `reset` the next install adds it again. The
+  lander still names every fix build before it starts its session (`launch <fix build> --why …`) and takes it off
+  when the fix build landed or was closed (`finish`).
 - `store` names the one active builds store and how many builds it should hold. A count further than `tolerance` from
   `expectedBuilds` is a jump (old builds re-imported, a store swapped or wiped): `storeCheck()`.
 - Until a file exists, every read answers with the seed (`seeded: false`), so a fresh host is never "everything

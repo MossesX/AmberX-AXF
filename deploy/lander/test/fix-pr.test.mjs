@@ -500,3 +500,36 @@ test('the fix chain shows under its original: the lander line, the merge queue r
   assert.deepEqual(q.rows.find((r) => r.build === 'fix-skins-2').fixFor, { build: 'skins', attempt: 2, failedHead: 'a'.repeat(40), failedChecks: ['tests'] });
   assert.ok(!('fixPrs' in q.rows.find((r) => r.build === 'other')), 'absent on every other build');
 });
+
+test('install on landing: the lander\'s installer needs the fix-PR parts in the checkout, reloads its unit and allows fix sessions in the expected-state file', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, mkdirSync, readFileSync, cpSync, rmSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { fileURLToPath } = await import('node:url');
+  const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), 'lander-install-'));
+  mkdirSync(join(dir, 'systemd')); writeFileSync(join(dir, 'store.json'), '{"$axf":"builds@1","rev":1,"builds":[]}');
+  const env = { ...process.env, AXF_SYSTEMD_DIR: join(dir, 'systemd'), AXF_LANDER_DIR: join(dir, 'lander'), AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_CREW_SAY: 'off', AXF_LANDER_MAIN_HOLD: 'off', AXF_LANDER_CI_SKIP: 'off', AXF_LANDER_FALLBACK: 'off', AXF_EXPECTED_STATE_DIR: join(dir, 'es') };
+  const sh1 = (script, root = ROOT) => spawnSync('bash', ['-c', `source "${ROOT}framework/deploy/axf-deploy.sh"; ${script}`], { cwd: root, env, encoding: 'utf8' });
+  // the dry run: the unit files are written, the calls are printed, nothing on the host changes
+  const dry = sh1(`axf_lander_install "${ROOT}" --dry-run`);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /systemctl daemon-reload\nsystemctl enable --now axf-lander\.timer\nnode deploy\/expected-state\/expected-state\.mjs allow session 'axf-fix-\*' build 'fix-\*'/);
+  assert.match(readFileSync(join(dir, 'systemd', 'axf-lander.service'), 'utf8'), /deploy\/lander\/run\.mjs tick/);
+  // the allowance itself, on a scratch expected-state file: the lander's fix builds and their sessions, nothing else; once
+  const es = (...a) => spawnSync('node', [join(ROOT, 'deploy/expected-state/expected-state.mjs'), ...a], { cwd: ROOT, env, encoding: 'utf8' });
+  assert.equal(es('check', 'session', 'axf-fix-skins-2--joey').status, 3, 'not allowed before the install');
+  assert.equal(sh1(`axf_lander_expect_fixes "${ROOT}"`).status, 0);
+  assert.equal(es('check', 'session', 'axf-fix-skins-2--joey').status, 0); assert.equal(es('check', 'build', 'fix-skins-2').status, 0);
+  assert.equal(es('check', 'session', 'axf-skins--joey').status, 3, 'any other session is still not on the list'); assert.equal(es('check', 'build', 'skins').status, 3);
+  const before = es('get', '--json').stdout;
+  assert.equal(sh1(`axf_lander_expect_fixes "${ROOT}"`).status, 0);
+  assert.equal(JSON.parse(es('get', '--json').stdout).state?.rev ?? JSON.parse(es('get', '--json').stdout).rev, JSON.parse(before).state?.rev ?? JSON.parse(before).rev, 'a host that already allows them is left as it is');
+  // a checkout without the fix brief is refused: the lander could not start a fix build
+  const bare = join(dir, 'bare'); mkdirSync(join(bare, 'deploy', 'lander'), { recursive: true }); mkdirSync(join(bare, 'framework', 'core'), { recursive: true });
+  for (const f of ['deploy/lander/run.mjs', 'deploy/lander/fix-pr.mjs', 'deploy/lander/fix-session.mjs', 'framework/core/fix-pr.mjs']) cpSync(join(ROOT, f), join(bare, f));
+  const no = sh1(`axf_lander_install "${bare}" --dry-run`);
+  assert.equal(no.status, 1); assert.match(no.stderr, /has no deploy\/lander\/fix-brief\.md \(fix-pr@1/);
+  assert.ok(existsSync(join(ROOT, 'deploy/lander/fix-brief.md')));
+  rmSync(dir, { recursive: true, force: true });
+});

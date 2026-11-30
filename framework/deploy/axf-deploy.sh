@@ -262,7 +262,9 @@ axf_systemd_unit() {
   printf '%s\n' "$_axf_to/$(basename "$_axf_src")"
 }
 
-# axf_lander_install DIR [--dry-run] → the lander (lander@1, deploy/lander/run.mjs) as a systemd service + timer: installs
+# axf_lander_install DIR [--dry-run] → the lander (lander@1, deploy/lander/run.mjs) as a systemd service + timer: checks
+# that the fix-PR parts are in the checkout (fix-pr.mjs, fix-brief.md: fix-pr@1), allows its fix builds and their
+# sessions in the expected-state file (axf_lander_expect_fixes), installs
 # deploy/systemd/axf-lander.{service,timer} from DIR, reloads systemd and enables the timer (every minute). The retired
 # auto-lander@1 timer (axf-auto-lander) is stopped and its units removed, so a deploy never runs two landers.
 # --dry-run (or AXF_DEPLOY_DRY=1): writes the units to $AXF_SYSTEMD_DIR, runs one `run.mjs tick --dry-run` against
@@ -271,12 +273,19 @@ axf_lander_install() {
   local _axf_dir="$1" _axf_dry="${AXF_DEPLOY_DRY:-}" _axf_sd="${AXF_SYSTEMD_DIR:-/etc/systemd/system}"
   [ "${2:-}" = "--dry-run" ] && _axf_dry=1
   [ -f "$_axf_dir/deploy/lander/run.mjs" ] || { echo "axf_lander_install: $_axf_dir has no deploy/lander" >&2; return 1; }
+  # fix-pr@1 (Brett, Nov 30 2026: red CI is fixed by its own PR off main): the lander opens fix builds itself, so what it
+  # needs for that has to be in place before the timer runs: the seam, the fix brief's template and the fix session
+  local _axf_f
+  for _axf_f in deploy/lander/fix-pr.mjs deploy/lander/fix-brief.md deploy/lander/fix-session.mjs framework/core/fix-pr.mjs; do
+    [ -f "$_axf_dir/$_axf_f" ] || { echo "axf_lander_install: $_axf_dir has no $_axf_f (fix-pr@1: a red CI could not get its fix PR)" >&2; return 1; }
+  done
   axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.service" "$_axf_dir" >/dev/null
   axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.timer" "$_axf_dir" >/dev/null
   if [ -n "$_axf_dry" ]; then
     echo "systemctl disable --now axf-auto-lander.timer"
     echo "systemctl daemon-reload"
     echo "systemctl enable --now axf-lander.timer"
+    axf_lander_expect_fixes "$_axf_dir" --dry-run
     (cd "$_axf_dir" && node deploy/lander/run.mjs tick --dry-run --json ${AXF_LANDER_ONLY:+--only "$AXF_LANDER_ONLY"} >/dev/null)
     return
   fi
@@ -285,4 +294,25 @@ axf_lander_install() {
   touch /var/log/axf-lander.log
   systemctl daemon-reload
   systemctl enable --now axf-lander.timer
+  axf_lander_expect_fixes "$_axf_dir" || true
+}
+
+# axf_lander_expect_fixes DIR [--dry-run] → the expected-state file (expected-state@1) allows what the lander starts by
+# itself for a red CI (fix-pr@1): the fix builds (fix-<build>-<n>) and their sessions (tmux axf-fix-<build>-<n>--<agent>).
+# The lander also names each fix build when it starts it (`expected-state.mjs launch <fix build> --why …`); this standing
+# entry covers the moments around that (the record before its session, the landing after it), so the VPS watchdog never
+# parks a fix build or stops its session. Once: a host that already allows them is left as it is. Never fails the install.
+axf_lander_expect_fixes() {
+  local _axf_dir="$1" _axf_dry="${AXF_DEPLOY_DRY:-}" _axf_cli
+  [ "${2:-}" = "--dry-run" ] && _axf_dry=1
+  _axf_cli="$_axf_dir/deploy/expected-state/expected-state.mjs"
+  local _axf_why="lander: fix builds for a red CI are opened, started and landed by the lander itself (fix-pr@1; Brett, Nov 30 2026: the fix goes out as its own PR off main)"
+  if [ -n "$_axf_dry" ]; then
+    echo "node deploy/expected-state/expected-state.mjs allow session 'axf-fix-*' build 'fix-*' --label 'Lander fix builds (red CI)' --why '$_axf_why' --by lander-install"
+    return 0
+  fi
+  [ -f "$_axf_cli" ] || return 0
+  if (cd "$_axf_dir" && node "$_axf_cli" check session axf-fix-probe-1--lander >/dev/null 2>&1 && node "$_axf_cli" check build fix-probe-1 >/dev/null 2>&1); then return 0; fi
+  (cd "$_axf_dir" && node "$_axf_cli" allow session 'axf-fix-*' build 'fix-*' --label 'Lander fix builds (red CI)' --why "$_axf_why" --by lander-install >/dev/null 2>&1) \
+    || echo "lander: expected-state does not allow fix sessions yet (run: node deploy/expected-state/expected-state.mjs allow session 'axf-fix-*' build 'fix-*' --why '…')" >&2
 }
