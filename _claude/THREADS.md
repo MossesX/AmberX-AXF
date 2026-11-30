@@ -33,6 +33,7 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 ## Active
 
 | Thread | State | Branch | PR | Queued / next | Updated |
+| autofix-canary-20261130-115556 (`autofix-canary-20261130-115556`) | in-pr | `claude/autofix-canary-20261130-115556` |  |  | 2026-11-30 |
 | Lander: no CI rerun on real failures, straight to a fix session (`lander-no-ci-rerun-real-failures`) | in-pr | `claude/lander-no-ci-rerun-real-failures` |  |  | 2026-11-30 |
 | autofix-canary-20261130-072537 (`autofix-canary-20261130-072537`) | in-pr | `claude/autofix-canary-20261130-072537` |  |  | 2026-11-30 |
 | Expected-state watchdog on the VPS: only what Brett approved may run (`expected-state-watchdog-vps-only-what`) | in-pr | `claude/expected-state-watchdog-vps-only-what` |  |  | 2026-11-30 |
