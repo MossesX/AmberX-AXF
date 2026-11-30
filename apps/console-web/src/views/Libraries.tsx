@@ -61,9 +61,9 @@ function FrameworkLibraries() {
               <p className="fx-muted" style={{ marginTop: 0 }}>{lib.description}</p>
               <p className="fx-mono fx-small fx-muted">{lib.packageName} · {lib.module} · {sel} checked</p>
               <div className="fx-row fx-row--wrap">
-                <Button tone="primary" icon="zap" onClick={() => rt.openDialog('libpicker', { library: lib.id })}>Build library</Button>
-                {installable && <Button icon="download" requires="dev.tools" onClick={() => rt.openDialog('install', { library: installable.id })}>Install</Button>}
-                <Button icon="layers" onClick={() => rt.navigate('catalog')}>Features</Button>
+                <Button tone="primary" icon="zap" aria-label={`Build ${lib.label}`} onClick={() => rt.openDialog('libpicker', { library: lib.id })}>Build library</Button>
+                {installable && <Button icon="download" requires="dev.tools" aria-label={`Install ${lib.label}`} onClick={() => rt.openDialog('install', { library: installable.id })}>Install</Button>}
+                <Button icon="layers" aria-label={`${lib.label} features`} onClick={() => rt.navigate('catalog')}>Features</Button>
               </div>
             </Container>
           );

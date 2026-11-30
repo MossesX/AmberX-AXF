@@ -59,7 +59,7 @@ function FrameworkPlugins() {
               <div className="fx-row fx-row--wrap"><span>{r.name}</span>{r.version && <span className="fx-muted fx-small">{r.version}</span>}<Chip tone={STATE_TONE[r.state]}>{r.state}</Chip></div>
               <div className="fx-mono fx-small" style={{ overflowWrap: 'anywhere' }}>{r.id} · {r.where}</div>
               {r.text && <div className="fx-muted fx-small">{firstSentence(r.text)}</div>}
-              {r.tab && <div className="fx-row"><Button icon="settings" onClick={() => rt.dispatch(`settings.open:${r.tab}`)}>Settings</Button></div>}
+              {r.tab && <div className="fx-row"><Button icon="settings" aria-label={`${r.name} settings`} onClick={() => rt.dispatch(`settings.open:${r.tab}`)}>Settings</Button></div>}
             </div>
           </li>
         ))}</ul>

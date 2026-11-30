@@ -172,6 +172,32 @@ const CHECK = async ({ before = null, maxFinds = 400 } = {}) => {
   const cache = new Map();
   const deadline = Date.now() + 90_000;
   const checks = [];
+  /** One name of one element through the driver's find: unique, outranked, ambiguous (+ what narrows it), unreachable. */
+  const judge = async (e, name) => {
+    let r = cache.get(name);
+    if (!r && (cache.size >= maxFinds || Date.now() > deadline)) return { status: 'skipped' };
+    if (!r) { r = await w.axfUiDriver({ verb: 'find', query: { name }, options: { limit: 50 } }); cache.set(name, r); }
+    if (!r?.ok) return { status: 'unreachable', detail: `find failed: ${r?.code ?? ''} ${r?.message ?? ''}`.trim() };
+    const m = r.matches ?? [];
+    if (!m.some((x) => x.ref === e.ref)) {
+      if ((r.count ?? 0) > m.length) return { status: 'ambiguous', count: r.count, detail: `"${name}" matches ${r.count} elements` };
+      return { status: 'unreachable', detail: m.length ? `"${name}" finds ${m.length} other element(s), not this one` : `the driver finds nothing named "${name}"` };
+    }
+    let tied = m.filter((x) => x.score === m[0].score);
+    const front = Math.max(...tied.map((x) => L(x.ref)));
+    tied = tied.filter((x) => L(x.ref) === front);
+    const on = tied.filter((x) => !byRef.get(x.ref)?.offscreen);
+    if (on.length) tied = on;
+    const matchedBy = m.find((x) => x.ref === e.ref).matchedBy;
+    if (!tied.some((x) => x.ref === e.ref)) { const t = tied[0]; return { status: 'outranked', matchedBy, detail: `"${name}" goes to ${t.role} "${t.name}" (${t.scopeLabel ?? t.scope}) first` }; }
+    if (tied.length === 1) return { status: 'unique', matchedBy };
+    const where = e.scopeLabel ?? e.scope ?? 'page';
+    const inScope = tied.filter((x) => (x.scopeLabel ?? x.scope) === where);
+    const byRole = tied.filter((x) => x.role === e.role);
+    const both = inScope.filter((x) => x.role === e.role);
+    const hint = inScope.length === 1 ? { in: where } : byRole.length === 1 ? { role: e.role } : both.length === 1 ? { in: where, role: e.role } : { nth: tied.findIndex((x) => x.ref === e.ref) + 1 };
+    return { status: 'ambiguous', count: tied.length, matchedBy, hint, detail: `"${name}" names ${tied.length} elements: ${tied.slice(0, 4).map((x) => `${x.role} in ${x.scopeLabel ?? x.scope}`).join(', ')}${tied.length > 4 ? ', …' : ''}` };
+  };
   for (const e of els) {
     const key = keyOf(e);
     if (seen?.has(key)) continue;
@@ -181,36 +207,16 @@ const CHECK = async ({ before = null, maxFinds = 400 } = {}) => {
     checks.push(c);
     if (typeof snap.modalLayer === 'number' && (e.layer ?? 0) < snap.modalLayer) { c.status = 'blocked'; continue; }
     if (!name) { c.status = 'unlabeled'; c.detail = e.target ? `no name; reachable only by its address ${e.target}` : 'no text, label, aria-label, title or placeholder'; continue; }
-    let r = cache.get(name);
-    if (!r && (cache.size >= maxFinds || Date.now() > deadline)) { c.status = 'skipped'; continue; }
-    if (!r) { r = await w.axfUiDriver({ verb: 'find', query: { name }, options: { limit: 50 } }); cache.set(name, r); }
-    if (!r?.ok) { c.status = 'unreachable'; c.detail = `find failed: ${r?.code ?? ''} ${r?.message ?? ''}`.trim(); continue; }
-    const m = r.matches ?? [];
-    if (!m.some((x) => x.ref === e.ref)) {
-      if ((r.count ?? 0) > m.length) { c.status = 'ambiguous'; c.count = r.count; c.detail = `"${name}" matches ${r.count} elements`; }
-      else { c.status = 'unreachable'; c.detail = m.length ? `"${name}" finds ${m.length} other element(s), not this one` : `the driver finds nothing named "${name}"`; }
-      continue;
+    // every name it can be called by (text, label, aria-label, title): reachable when any one of them finds it alone
+    const alts = [...new Set([name, e.ariaLabel, e.label, e.title].map((x) => (x ?? '').trim()).filter(Boolean))];
+    let first = null;
+    for (const nm of alts) {
+      const j = await judge(e, nm);
+      if (j.status === 'skipped' && first) break;
+      if (!first) first = j;
+      if (j.status === 'unique') { Object.assign(c, j, nm !== name ? { via: nm.slice(0, 120) } : {}); first = null; break; }
     }
-    let tied = m.filter((x) => x.score === m[0].score);
-    const front = Math.max(...tied.map((x) => L(x.ref)));
-    tied = tied.filter((x) => L(x.ref) === front);
-    const on = tied.filter((x) => !byRef.get(x.ref)?.offscreen);
-    if (on.length) tied = on;
-    const mine = m.find((x) => x.ref === e.ref);
-    c.matchedBy = mine.matchedBy;
-    if (!tied.some((x) => x.ref === e.ref)) {
-      const t = tied[0];
-      c.status = 'outranked'; c.detail = `"${name}" goes to ${t.role} "${t.name}" (${t.scopeLabel ?? t.scope}) first`;
-    } else if (tied.length === 1) c.status = 'unique';
-    else {
-      c.status = 'ambiguous'; c.count = tied.length;
-      const where = e.scopeLabel ?? e.scope ?? 'page';
-      const inScope = tied.filter((x) => (x.scopeLabel ?? x.scope) === where);
-      const byRole = tied.filter((x) => x.role === e.role);
-      const both = inScope.filter((x) => x.role === e.role);
-      c.hint = inScope.length === 1 ? { in: where } : byRole.length === 1 ? { role: e.role } : both.length === 1 ? { in: where, role: e.role } : { nth: tied.findIndex((x) => x.ref === e.ref) + 1 };
-      c.detail = `"${name}" names ${tied.length} elements: ${tied.slice(0, 4).map((x) => `${x.role} in ${x.scopeLabel ?? x.scope}`).join(', ')}${tied.length > 4 ? ', …' : ''}`;
-    }
+    if (first) Object.assign(c, first);
   }
   // a selector for each finding (only those: a uniqueness probe per element is too slow on a page of thousands)
   let n = 0;

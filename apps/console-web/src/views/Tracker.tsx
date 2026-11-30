@@ -35,7 +35,7 @@ export function Tracker() {
               <tbody>{rows.map((i) => { const st = s.status(i.id); const tr = s.tracker.items.find((x) => x.id === i.id); return (
                 <tr key={i.id} data-fx-ctx-target="tracker-item" data-fx-ctx-payload={i.id}>
                   <td><div>{i.title}</div><div className="fx-muted fx-small fx-mono">{i.id}{tr?.module ? ` · ${tr.module}` : ''}{tr ? ` · wave ${tr.wave}` : ''}{i.note ? ` · ${i.note}` : ''}</div></td>
-                  <td className="cx-status">{STATUSES.map((x) => <button key={x} className={`fx-chip ${x === st ? 'is-selected' : ''} ${x === st ? `cx-${statusTone(x) ?? 'neutral'}` : ''}`} onClick={() => s.setStatus(i.id, x)}>{x}</button>)}</td>
+                  <td className="cx-status">{STATUSES.map((x) => <button key={x} className={`fx-chip ${x === st ? 'is-selected' : ''} ${x === st ? `cx-${statusTone(x) ?? 'neutral'}` : ''}`} aria-label={`${i.title}: ${x}`} aria-pressed={x === st} onClick={() => s.setStatus(i.id, x)}>{x}</button>)}</td>
                 </tr>); })}</tbody>
             </table>
           </Container>

@@ -84,7 +84,7 @@ export function Checkbox({ label, checked, onChange, disabled, title, className,
   useEffect(() => { if (ref.current) ref.current.indeterminate = !!indeterminate && !checked; }, [indeterminate, checked]);
   return (
     <label className={`fx-checkrow ${disabled ? 'is-disabled' : ''} ${className ?? ''}`} title={title}>
-      <input ref={ref} type="checkbox" className="fx-check" checked={checked} disabled={disabled} aria-checked={indeterminate && !checked ? 'mixed' : checked} onChange={(e) => onChange(indeterminate && !checked ? true : e.target.checked)} />
+      <input ref={ref} type="checkbox" className="fx-check" aria-label={!label && title ? title : undefined} checked={checked} disabled={disabled} aria-checked={indeterminate && !checked ? 'mixed' : checked} onChange={(e) => onChange(indeterminate && !checked ? true : e.target.checked)} />
       <span className="fx-checkrow__label">{label}</span>
     </label>
   );
