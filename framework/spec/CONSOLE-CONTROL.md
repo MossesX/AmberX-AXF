@@ -177,3 +177,177 @@ table; writes carry `audit { by, reason, at }`. Failure: `{ $axf, ok: false, cod
 
 Delivery, mailbox, `recent` / `all`, acks, wake through AmberX and the `status` field are console-commands' (CONTROL.md →
 Console). A console acks a console-control command with its answer envelope, so the caller gets the state it asked for.
+
+## The UI driver — ui-driver@1, anything visible is drivable by what it says
+
+Status: contract since Nov 30 2026 (build `whole-console-drivable-by-voice`, Fable). Reference: `framework/core/engines/ui-driver.ts`
+(pure: fold, match, rank, guard, plan). Fixture: `framework/spec/fixtures/ui-driver.json` (`check-ui-driver.mts`). Kotlin twin
+deferred (Android on hold, PORTING.md). The DOM half (collect the elements, carry out the plan) is a later step of the same build.
+
+### Why
+
+An address needs a registered target. A person, and a voice, name things by what they *see*: "click Save", "type hello in the
+search box", "tick Dark mode", "pick Opus in Model", "open the menu on the Builds tab". The driver closes that gap: it takes the
+elements that are on screen right now, wherever they are drawn (the page, every banner, toolbars, dialogs, menus, popovers,
+toasts, anything in a portal), finds the one the words name and says what to do with it. Nothing has to register for it; an
+element that *does* have an address (`data-axf-target`, a framework control) is matched by that address too and is driven through
+its registered target, so the two ways never disagree. The driver rides on console-control: same delivery, same permissions, same
+wire codes, same confirm flow, same refusals.
+
+### The command
+
+```json
+{ "$axf": "ui-driver@1", "verb": "click", "query": { "name": "Save", "in": "dialog" }, "by": "amberx", "reason": "Brett said: click save" }
+```
+
+| Field | Meaning |
+|---|---|
+| `verb` | one of the seven below |
+| `query` | what to act on: text (`"Save"` = `{ name: "Save" }`; text that parses as an address = `{ target }`) or the object form below; `find` and `scroll` may leave it out |
+| `value` | `type`: the text · `toggle`: `true` / `false` / `"toggle"` (default) · `pick`: the option's value or label |
+| `scroll` | `scroll`: `{ dir, amount? }` as in console-control (`to` scrolls the matched element into view and needs a `query`) |
+| `options` | `type`: `{ clear?: boolean (default true), submit?: boolean (default false) }` · `open-menu`: `{ menu?: "popup" \| "context" }` · `find`: `{ limit?: number (default 12, max 50) }` |
+| `confirm` | the confirm token a destructive `click` (or `pick`) sends on its second call |
+| `by`, `reason` | who and why; audited on every verb that changes anything |
+
+| Verb | Effect | What it does | Fits |
+|---|---|---|---|
+| `find` | read | lists what matches, best first, each with what it can do and whether it is drivable; no query lists everything reachable | everything |
+| `click` | write | presses the element (a button, link, tab, menu item, row; a text field takes focus) | everything |
+| `type` | write | puts `value` in a text field (replacing what is there unless `clear: false`; Enter after it when `submit`) | `textbox`, `searchbox`, `combobox`, `spinbutton` |
+| `toggle` | write | sets a checkbox / switch / radio / pressed button on, off or the other way; already there = `changed: false` | `checkbox`, `switch`, `radio`, `menuitemcheckbox`, `menuitemradio`, anything with `checked` or `pressed` |
+| `pick` | write | chooses one option of a select, list, radio group, tab row or open menu | `combobox`, `listbox`, `radiogroup`, `tablist`, `menu`, anything with `options` |
+| `scroll` | navigate | scrolls the element's scroll container (no query: the one in front) | everything |
+| `open-menu` | navigate | opens the element's own popup menu, or its context menu (what right-click / long-press shows) | an element whose `menus` lists one |
+
+Effects map to control@1 as console-control's do: `read` → `control.console.read`, `navigate` → `control.console.navigate`,
+`write` → `control.console.write`. The verbs are append-only (`UI_DRIVER_VERBS`).
+
+### The elements
+
+The open console collects an **element snapshot** on demand: every element that is rendered, has a box, is not `aria-hidden` and
+either is interactive (a control, a link, a tab, a menu item, a row, anything with a click handler or `data-axf-target`) or
+holds a field. Nothing is left out because of where it is drawn.
+
+```json
+{ "$axf": "ui-elements@1", "view": "builds", "modalLayer": 1, "elements": [
+  { "ref": "e7", "role": "button", "text": "Save", "ariaLabel": "Save changes", "target": "view:builds/button:save",
+    "scope": "dialog", "scopeLabel": "Edit build", "layer": 1 } ] }
+```
+
+| Field | Meaning |
+|---|---|
+| `ref` | the element's handle in this snapshot (valid until the next one); `query.ref` picks it directly |
+| `role` | its ARIA role, explicit or implied by the tag (`button`, `link`, `tab`, `textbox`, `checkbox`, `switch`, `combobox`, `menuitem`, `row`, …); open list |
+| `text` | its visible text, whitespace collapsed, at most 200 characters |
+| `label` | the label tied to it (`<label for>`, a wrapping label, the settings row's label, a fieldset legend) |
+| `ariaLabel` | `aria-label`, or the text `aria-labelledby` points at |
+| `title`, `placeholder` | the tooltip and the placeholder |
+| `target` | its console-control address (`data-axf-target` or the framework control's registered target) |
+| `scope` | where it is drawn: `page`, `banner`, `toolbar`, `nav`, `dialog`, `menu`, `popover`, `toast`, `drawer` (open list; unknown reads as `page`) |
+| `scopeLabel` | the name of that place (the dialog's title, the banner's label, the toolbar's aria-label, the menu's owner) |
+| `layer` | 0 for the page and everything attached to it (banners, toolbars, nav); each open portal (dialog, menu, popover, toast, drawer) takes the next number in the order it opened |
+| `value`, `checked`, `pressed`, `expanded`, `options` | its state; `options` is `[{ value, label, disabled? }]`; a secret field never carries `value` |
+| `menus` | which menus it has: `popup` (it owns one: `aria-haspopup`), `context` (a context menu answers on it) |
+| `disabled`, `offscreen`, `destructive` | cannot act now · rendered but scrolled out of view (still drivable: it is scrolled in first) · pressing it deletes or resets something |
+| `guard` | `person` (approve / deny and every control of an approval) or `owner` (an owner-only setting, a secret or password field): never drivable |
+
+`modalLayer` is the layer of the top-most modal dialog (`modalLabel` its title), absent when none is open. An element on a lower
+layer is behind the dialog and **out of reach**: it is not a candidate. Toasts and menus above the dialog stay in reach.
+
+### How an element is matched
+
+Names are **folded** before they are compared: lower case, accents stripped (NFKD), `&` reads as `and`, every run of anything that
+is not a letter or a digit becomes one space, ends trimmed. So `Settings…`, `settings` and `SETTINGS` are one name, and
+`Save & close` is `save and close`.
+
+The query:
+
+| Field | Matches |
+|---|---|
+| `name` | any of the element's names, in the order of the table below |
+| `text`, `label`, `ariaLabel` | that one name only |
+| `target` | the element's address: the full address, or its trailing segments (`button:save`), as `resolveAddress` does |
+| `role` | only elements of that role (`textbox` takes a `searchbox` too; spoken forms fold: `field` / `box` / `input` → `textbox`, `dropdown` / `select` → `combobox`, `tick box` → `checkbox`, `menu item` → `menuitem`, …; `UI_DRIVER_ROLE_ALIASES`) |
+| `in` | only elements whose `scope` or folded `scopeLabel` is this (`"dialog"`, `"systems check"`) |
+| `nth` | the nth (1-based, snapshot order) of the best matches, the way out of `ambiguous` |
+| `ref` | exactly that element of the snapshot the caller last read |
+
+Every reachable element that passes `role` and `in` and fits the verb gets the **best tier** any of its names reaches:
+
+| Tier | `matchedBy` | Score | When |
+|---|---|---|---|
+| 1 | `ref` | 110 | `query.ref` is its ref |
+| 2 | `target` | 100 | `query.target` is, or ends, its address |
+| 3 | `text` | 90 | the folded text equals the folded name |
+| 4 | `label` | 80 | the folded label equals it |
+| 5 | `ariaLabel` | 70 | the folded aria-label equals it |
+| 6 | `title` / `placeholder` | 60 | the folded title or placeholder equals it |
+| 7 | `prefix` | 40 | one of its names starts with the name, at a word boundary (`save` → `Save as…`) |
+| 8 | `words` | 30 | every word of the name is a whole word of one of its names, in any order (`font scale` → `Scale of the font`) |
+
+Only the elements on the highest tier reached are candidates: an exact `Save` always beats `Save as…`. Among them:
+
+1. the front-most `layer` wins (what is on top is what was meant);
+2. then what is on screen beats what is `offscreen`;
+3. then, for a verb that acts, what is enabled beats what is `disabled`;
+4. then elements with a `guard` are dropped when an unguarded one remains;
+5. `nth` picks one of what is left, in snapshot order (an `nth` past the end picks nothing: the answer stays `ambiguous`).
+
+One left: that is the match. A query with both `target` and a name must satisfy both; the tier is the target's.
+
+### What comes back
+
+The engine never touches the page: it answers a **plan** the DOM half carries out (and, for an element with a `target`, routes
+through its registered target so the same gates apply).
+
+```json
+{ "$axf": "ui-driver@1", "ok": true, "verb": "click", "matchedBy": "text", "score": 90,
+  "element": { "ref": "e7", "name": "Save", "role": "button", "scope": "dialog", "scopeLabel": "Edit build", "target": "view:builds/button:save" },
+  "action": { "do": "click", "ref": "e7" } }
+```
+
+`action.do` is `click`, `type` (`value`, `clear`, `submit`), `toggle` (`to`: the state it must end in), `pick` (`option`: the
+option's value), `scroll` (`scroll`, `ref?`), `open-menu` (`menu`) or `none` (a toggle already there: `changed: false`). `find`
+answers `{ count, matches: [{ …element, matchedBy, score, can: [verbs], drivable, guard?, disabled?, destructive? }] }`, every tier,
+best first, at most `limit`; it never answers `ambiguous`, and with no match it is `ok` with `count: 0` and `nearest`.
+
+Failures use console-control's wire codes, checked in this order:
+
+| Code | When | Extra |
+|---|---|---|
+| `invalid` | a bad verb, a field the verb does not take, a missing or empty query or value, a `toggle` value that is not a boolean or `"toggle"`, a bad `nth` / `scroll` / `options` | every problem named |
+| `not_found` | nothing reachable matches | `nearest: [{ name, role, scope, scopeLabel?, target? }]` (up to 5, by name similarity, guarded ones left out) |
+| `unavailable` (`because: "behind-dialog"`) | the only matches are behind a modal dialog | `dialog`: its `scopeLabel` |
+| `not_implemented` | something matches, but nothing that fits the verb (typing into a button) | `can`: the verbs the best match does fit |
+| `denied` | every best match carries a `guard` | `requires: "person"`, `personOnly: true`, `guard` |
+| `ambiguous` | more than one best match is left | `candidates: [{ ref, name, role, scope, scopeLabel?, target?, nth }]` in snapshot order; say `in`, `role` or `nth` |
+| `unavailable` (`because: "disabled"`) | the match cannot act now | |
+| `validation` | `pick`: no option, or several, match `value` (an option matches by its folded value or label, else by a prefix of its label) | `options`: the labels |
+| `unavailable` (`because: "disabled"`) | `pick`: the option is disabled | `option` |
+| `confirmation_required` | a destructive press without its token | `confirm` |
+
+### What is never drivable, and what needs a confirm
+
+- **Approve / deny** and every control of an approval, and every **owner-only** setting and secret field, are for Brett's own
+  hand. The collector marks them (`guard`), and the engine refuses them itself as well, whatever the collector says: any element
+  inside an approval surface (`UI_DRIVER_GUARD_SCOPES`: a scope or scope label of `approval` / `approvals`), and any element whose
+  target is a button named `approve`, `deny`, `veto` or `reject` (alone or as the first word of its id). `find` still lists them,
+  with `drivable: false`, so a voice can say "that one is yours to press"; every other verb answers `denied`. A guard is never
+  lifted by `confirm`, by `nth` or by `ref`.
+- **Destructive presses** need `confirm`, as in console-control. An element is destructive when the collector says so
+  (`destructive`: the Button's own flag, `data-axf-destructive`) or, as a backstop, when its name starts with one of
+  `UI_DRIVER_DESTRUCTIVE_WORDS` (`delete`, `remove`, `discard`, `reset`, `restore`, `uninstall`, `wipe`, `clear`, `erase`,
+  `revoke`, `kill`, `force`, `drop`, `purge`). A `click` on one, or a `pick` whose option is one, without the token answers
+  `confirmation_required` with `confirm` (`ui-driver:<target, else role:folded name>`, plus `=<option value>` for a pick); the second call carries it. Transports put
+  the control@1 confirm gate in front of this (CONTROL.md → Deletes need confirm); the engine's token is the floor, not the gate.
+- A secret field's value is never read (`value` absent) and never typed by a command.
+
+### Transports (same command on all four)
+
+REST `POST /api/console-control/ui` (the command) and `GET /api/console-control/ui/elements[?in=&role=]`; MCP `console_ui {verb,
+query?, value?, scroll?, options?, confirm?}` with the shortcuts `console_ui_find`, `console_ui_click`, `console_ui_type`,
+`console_ui_toggle`, `console_ui_pick`, `console_ui_menu`; CLI `axf console ui <verb> "<name>" [--in dialog] [--role button]
+[--nth 2] [--value v] [--confirm t]`; voice (AmberX) "click save", "type hello in the search box", "tick dark mode", "pick Opus
+in model", "open the menu on the builds tab", "what can I press here". All ride `console.actions run ui-driver:<json>` to the
+open console, like console-control. These land in the later steps of the build; this section is what they implement.
