@@ -85,7 +85,8 @@ const BUILD_FIELDS = { title: 'string', category: 'string', detail: 'string', st
 const STEP_FIELDS = { text: 'string', title: 'string', model: 'enum:Fable,Opus', estimate: 'string', why: 'string', phase: 'string', group: 'string', files: 'string[]', checks: 'string[]', done: 'boolean', note: 'string' };
 
 const CONSOLE_SELECT = { q: 'string', limit: 'number', client: 'string' };
-const PLUGIN_SELECT = { plugin: 'string', app: 'string', effect: 'enum:read,write,destructive,navigate', q: 'string', limit: 'number' };
+/** `cursor`: the `nextCursor` of the page before (MCP-style cursor pagination; every command is reachable past listMax). */
+const PLUGIN_SELECT = { plugin: 'string', app: 'string', effect: 'enum:read,write,destructive,navigate', q: 'string', limit: 'number', cursor: 'string' };
 const CONSOLE_DELIVERY = 'Every console act takes optional input.to: recent (default: the console used last), all (every open console of the caller) or a client id (console.clients lists them).';
 
 const scalePaths = (type) => [...Object.keys(SCALE_FIELDS[type]), ...Object.keys(SCALE_ENUMS[type] ?? {})];

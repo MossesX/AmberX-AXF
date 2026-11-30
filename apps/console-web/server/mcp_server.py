@@ -994,7 +994,8 @@ def _register_control_tools(mcp: MCPServer, control: Callable[[dict[str, Any]], 
         overridden) or the records of an AmberX / planner target. `select` filters: amberx.items kind, list, deep,
         status (open|doing|done|not-done), tag, q, pinned, starred, due (overdue|today|upcoming|later|none), limit;
         amberx.lists parent, q; planner.plans status, priority, category, tag, project, q, limit; planner.builds profile,
-        status, category, q, includeHidden, limit."""
+        status, category, q, includeHidden, limit; plugins.commands / plugins.reads plugin, app, effect, q, limit, cursor
+        (a page holds at most 500: while the answer has `nextCursor`, call again with select.cursor = it)."""
         return await go({"op": "list", "target": target, "select": select or None})
 
     @mcp.tool(annotations=READ)
