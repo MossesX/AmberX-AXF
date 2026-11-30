@@ -20,7 +20,8 @@
     "settings-panel:claude-accounts.routing",
     "action:claude-accounts.routing",
     "action:claude-accounts.one-account",
-    "settings-panel:claude-accounts.one-account"
+    "settings-panel:claude-accounts.one-account",
+    "service:axf.job-routing@1"
   ],
   "requires": [
     "service:axf.headless@1",
