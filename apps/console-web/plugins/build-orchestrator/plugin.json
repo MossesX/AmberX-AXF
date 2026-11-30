@@ -1310,7 +1310,7 @@
         "route": "GET /watchdogs/settings",
         "title": "Build watchdog settings",
         "readOnly": true,
-        "description": "Every watchdog setting in one flat map with its type, range and title: enabled (the master switch), alerts (batch, each, off), and each watch's own under <watch>.<key>, e.g. sessions.maxRetries, stale.limit.fixing, stale.maxLaunchPerPass, rows.intervalMin.",
+        "description": "Every watchdog setting in one flat map with its type, range and title: enabled (the master switch), alerts (batch, each, off), and each watch's own under <watch>.<key>, e.g. sessions.maxRetries, sessions.staleMin, rows.intervalMin.",
         "input": {
           "type": "object",
           "properties": {}
