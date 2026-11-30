@@ -444,6 +444,7 @@ jobs:
             npx -y tsx framework/spec/check-web-client.mts             # SSE reader, API client library, typed catalog models (fixture + real files)
             npx -y tsx framework/spec/check-watch-live.mts             # watch-live@1: focus params, asset hot swap (no reload), registry, targets, focus file, Vite plugin
             python apps/console-web/server/test_alerts.py
+            python apps/console-web/server/test_build_id.py                # build-id@1: POST/GET /api/build-id run the one maker in Node; Python makes no id
             python apps/console-web/server/test_wall_users.py
             python apps/console-web/server/test_hub_pages.py
             python apps/console-web/server/test_plugin_catalog.py

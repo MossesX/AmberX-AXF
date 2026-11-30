@@ -8,7 +8,8 @@
  * (POST /api/build-id), the MCP tools, this CLI, AmberX voice and Plan Studio all end here. A process that is not on
  * the VPS asks the console instead (`requestBuildId`); it never makes an id.
  *
- *   node framework/cli/build-id.mjs create "<title>" [--via cli] [--by <who>] [--plan <item>] [--json]
+ *   node framework/cli/build-id.mjs create "<title>" [--body "…"] [--via cli] [--by <who>] [--json]   a new plan in Plan
+ *                                                            Studio and its build ID (--plan <item>: the id only, for that item)
  *   node framework/cli/build-id.mjs get <id> [--json]        state: valid, made, landed, status, provenance, the gate's answer
  *   node framework/cli/build-id.mjs check <id> [--json]      the gate: exit 0 when the id may be built, 1 with the reason
  *   node framework/cli/build-id.mjs list [--json]            every provenance record
@@ -96,18 +97,33 @@ export async function createBuildId({ title = '', via = 'console', by = '', plan
   });
 }
 
+/**
+ * A new plan in Plan Studio and its build ID, in one go (the VPS endpoint's create): Plan Studio adds the plan item
+ * and asks createBuildId for its id, so the plan and the id never exist apart. `plan` given = the caller IS Plan
+ * Studio making that item (it only needs the id). Where the Plan Studio plugin is not installed, or in a test that
+ * names its own records folder but no plan tree, the id is made alone.
+ */
+export async function createPlanAndId(o = {}) {
+  const env = o.env ?? process.env;
+  if (o.plan || o.builds || (env.AXF_BUILD_IDS_DIR && !env.AXF_PLAN_TREE_DIR)) return createBuildId(o);
+  let ps = null;
+  try { ps = await import(new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url).href); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+  if (typeof ps?.createPlan !== 'function') return createBuildId(o);
+  return ps.createPlan({ title: o.title, body: o.body || '', via: o.via || 'console', by: o.by || '' });
+}
+
 /** Ask the VPS for an id from anywhere: here when this is the VPS, else the console's POST /api/build-id. */
 export async function requestBuildId(o = {}) {
   const env = o.env ?? process.env;
-  if (onVps(env)) return createBuildId(o);
-  const r = await consoleCall('POST', '/api/build-id', { title: o.title, via: o.via || 'cli', by: o.by || '', plan: o.plan || '' }, env);
+  if (onVps(env)) return createPlanAndId(o);
+  const r = await consoleCall('POST', '/api/build-id', { title: o.title, via: o.via || 'cli', by: o.by || '', plan: o.plan || '', body: o.body || '' }, env);
   if (!r?.id) throw new Error(`the console made no build ID: ${str(r?.detail || r?.error || JSON.stringify(r), 300)}`);
   return { id: r.id, record: r.record ?? null };
 }
 /** The same ask for callers that cannot await (store transactions, the pending list): a child process, one answer. */
-export function requestBuildIdSync({ title = '', via = 'cli', by = '', plan = '', env = process.env } = {}) {
+export function requestBuildIdSync({ title = '', via = 'cli', by = '', plan = '', body = '', env = process.env } = {}) {
   const self = new URL(import.meta.url).pathname;
-  const r = spawnSync(process.execPath, [self, 'create', str(title), '--via', via, ...(by ? ['--by', by] : []), ...(plan ? ['--plan', plan] : []), '--json'], { encoding: 'utf8', env, timeout: 60000 });
+  const r = spawnSync(process.execPath, [self, 'create', str(title), '--via', via, ...(by ? ['--by', by] : []), ...(plan ? ['--plan', plan] : []), ...(body ? ['--body', str(body, 20000)] : []), '--json'], { encoding: 'utf8', env, timeout: 60000 });
   let j = null; try { j = JSON.parse(r.stdout); } catch { /* not JSON: the error below */ }
   if (r.status !== 0 || !j?.id) throw new Error(`no build ID was made: ${str(j?.error || r.stderr || r.error?.message || 'the maker did not answer', 300).trim()}`);
   return { id: j.id, record: j.record ?? null };
@@ -171,14 +187,14 @@ export async function migrateLegacy({ apply = false, env = process.env, builds =
 
 async function main(argv) {
   const json = argv.includes('--json');
-  const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? str(argv[i + 1]) : ''; };
-  const valued = new Set(['via', 'by', 'plan', 'before']);
+  const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? str(argv[i + 1], 20000) : ''; };
+  const valued = new Set(['via', 'by', 'plan', 'before', 'body']);
   const pos = []; for (let i = 0; i < argv.length; i++) { if (argv[i].startsWith('--')) { if (valued.has(argv[i].slice(2))) i += 1; continue; } pos.push(argv[i]); }
   const [cmd, ...rest] = pos;
   const out = (o, line) => console.log(json ? JSON.stringify(o) : line);
   if (cmd === 'create') {
     const title = rest.join(' ').trim(); if (!title) throw new Error('create "<title>"');
-    const r = await requestBuildId({ title, via: flag('via') || 'cli', by: flag('by') || str(process.env.AXF_AGENT_NAME || process.env.USER, 80), plan: flag('plan') });
+    const r = await requestBuildId({ title, via: flag('via') || 'cli', by: flag('by') || str(process.env.AXF_AGENT_NAME || process.env.USER, 80), plan: flag('plan'), body: flag('body') });
     return out({ ok: true, ...r }, r.id);
   }
   if (cmd === 'get' || cmd === 'check') {
