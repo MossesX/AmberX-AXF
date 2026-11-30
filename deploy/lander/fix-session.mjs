@@ -229,3 +229,23 @@ export function defaultFixPrSession(s, { env = process.env, launcher = env.AXF_L
   };
 }
 
+/**
+ * A fix build is over (landed, or closed because its CI run was red): the expected-state file is told (`finish`), and
+ * its worktree and local branch go. Best effort, never throws: → { ok, why }.
+ */
+export function defaultFixEnd(s, { env = process.env } = {}) {
+  return ({ git, id, why = '' }) => {
+    const out = { ok: true, why: '' };
+    try {
+      const cli = join(s.repo, 'deploy', 'expected-state', 'expected-state.mjs');
+      if (env.AXF_LANDER_EXPECTED_STATE !== 'off' && existsSync(cli)) {
+        const r = spawnSync(process.execPath, [cli, 'finish', id, '--why', str(why, 400) || `lander: fix build ${id} is over`, '--by', 'lander', '--json'], { cwd: s.repo, encoding: 'utf8', timeout: 30000, env });
+        if (r.status !== 0) { out.ok = false; out.why = str((r.stderr || r.stdout || '').trim().split('\n').filter(Boolean).pop(), 300); }
+      }
+      const dir = fixPrWorktree(id, env);
+      if (git && existsSync(join(dir, '.git'))) { git(['worktree', 'remove', '--force', dir]); git(['worktree', 'prune']); }
+    } catch (e) { out.ok = false; out.why = str(e.message, 300); }
+    return out;
+  };
+}
+

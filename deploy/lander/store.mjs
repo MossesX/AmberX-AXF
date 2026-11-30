@@ -111,6 +111,13 @@ export function memoryStore(builds = [], { by = 'lander', now = () => new Date()
       list[i] = r.build;
       return { ok: !r.refused.length, build: clone(r.build), refused: r.refused, why: r.refused.join('; ') };
     },
+    /** A closed fix build leaves the board (archived), as the real store does it. */
+    close(id, why = '') {
+      const i = list.findIndex((b) => b.id === id);
+      if (i < 0) return { ok: false, why: `no build ${id}` };
+      list[i] = { ...list[i], archivedFrom: list[i].failedFrom || list[i].status, status: 'archived', statusAt: now(), statusBy: by, notes: [...(list[i].notes || []), { text: str(why, 2000), at: now(), by }] };
+      return { ok: true, build: clone(list[i]) };
+    },
     /** A new build record (the lander's fix builds). An id that is taken is refused: nothing is overwritten. */
     create(rec) {
       if (!rec?.id) return { ok: false, why: 'a build needs an id' };
@@ -167,6 +174,14 @@ export async function makeStore({ by = 'lander', repo } = {}) {
       if (!after) return { ok: false, why: `the builds store did not keep ${rec.id}` };
       if (rec.fixFor && !after.fixFor) return { ok: false, build: after, why: 'the builds store does not keep `fixFor` (its builds@1 contract does not name it)' };
       return { ok: true, build: after };
+    },
+    /**
+     * A fix build that is closed (its one CI run was red: fix-pr.mjs) leaves the board: archived, with its reason, the
+     * way a stopped hand build is. Its record, its PR number and its failure stay to read.
+     */
+    close(id, why = '') {
+      try { const r = S.setFlowStatus(id, 'archived', { by, why: str(why, 300) || 'closed by the lander' }); return { ok: r?.ok !== false, build: find(S.readStoreNow(), id), why: str(r?.why, 300) }; }
+      catch (e) { return { ok: false, why: `store write failed: ${str(e.message, 300)}` }; }
     },
     write(id, ch) {
       let refused = []; let missing = false;

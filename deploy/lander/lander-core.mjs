@@ -58,7 +58,7 @@
  * systems check, and moves to the back of the merge line. `lander retry <build>` (or the reopened PR) starts it again.
  */
 
-import { lastFixPr, normFixFor, normFixPrs } from '../../framework/core/fix-pr.mjs';
+import { fixNeedsLook, lastFixPr, normFixFor, normFixPrs } from '../../framework/core/fix-pr.mjs';
 
 export const SCHEMA = 'lander@1';
 
@@ -176,6 +176,8 @@ export const failedIn = (b) => (b?.status === 'failed' ? str(b.failure?.status, 
 /** Is the build the lander's (at build-complete, in a landing phase, or failed in one)? */
 export function isLanding(b) {
   if (!b || b.deleted || b.hidden || b.archived) return false;
+  // a fix build whose one CI run was red is closed (fix-pr@1): it is out of the line for good, the next attempt is another build
+  if (b.status === 'failed' && b.failure?.retry === 'closed') return false;
   const s = failedIn(b);
   return LANDING.includes(s) && s !== 'landed';
 }
@@ -569,6 +571,29 @@ export function releaseHold(b, { at = new Date().toISOString(), by = '' } = {}) 
  */
 export const RESET = Object.freeze({ reset: true, attempt: 1 });
 const FAILURE_RETRIES = Object.freeze(['rerun', 'split', 'fix', 'fix-pr', 'pull-main', 'same']);
+/**
+ * The retries that end a fix build (fix-pr@1): whatever would put a fix on its branch, split it or stop it for Brett.
+ * A fix build gets none of them: its PR is closed and the next attempt goes out off main, again as its own build.
+ */
+export const FIX_BUILD_ENDS = Object.freeze(['fix-pr', 'fix', 'split', 'hold']);
+/** Does this failure end a fix build (its PR is closed, the next attempt is opened)? Never a PR someone merged by hand. */
+export const endsFixBuild = (b, failure) => isFixBuild(b) && FIX_BUILD_ENDS.includes(failure?.retry) && failure?.kind !== 'hand-merge';
+
+/**
+ * The fix chains that are said out loud on the systems check (fix-pr@1): a build that is not landed and whose newest
+ * fix attempt is the third or later. The chain goes on by itself; this only makes sure it is seen.
+ * → [{ build, pr, attempts, state, since, why, fixPrs }]
+ */
+export function fixChains(builds) {
+  return (Array.isArray(builds) ? builds : []).filter((b) => b && !b.deleted && b.status !== 'landed' && fixNeedsLook(b)).map((b) => {
+    const links = normFixPrs(b.fixPrs); const last = links.at(-1); const red = links.filter((l) => l.state === 'ci-red');
+    return {
+      build: b.id, pr: num(b.failure?.pr) || prInFlight(b) || null, attempts: last.attempt, state: last.state, since: str(links[0].at, 40),
+      why: `${red.length} fix PR${red.length === 1 ? ' was' : 's were'} red for ${b.id}${b.failure?.failing?.length ? ` (${b.failure.failing.slice(0, 3).join(', ')})` : ''}. Fix attempt ${last.attempt} is ${last.state === 'ci-red' ? 'closed; the next one goes out' : last.state === 'fix-open' ? 'landing' : 'being built'}.`,
+      fixPrs: links,
+    };
+  });
+}
 
 /**
  * A person vouches for a PR merged by hand whose CI the lander cannot find green (`lander accept <build> --by … --why …`):

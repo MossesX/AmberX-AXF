@@ -4,6 +4,9 @@
                      the last attempt's log) or when its service stopped ticking (no tick for SERVICE_DOWN_MIN minutes);
                      amber while it is paused for more than PAUSED_H hours. Fix = "Reset and fix now": every escalated
                      build's attempts are reset and a fix session starts on the next tick (auto-lander.mjs fix <build>).
+                     Red as well when a build's fix PRs keep going red (fix-pr@1: red CI is fixed by its own PR off
+                     main; `fixChains` in the status, from the third attempt on). That chain goes on by itself; Fix
+                     starts the next attempt now instead of after its backoff.
 
 The phone push is the runner's own (deploy/auto-lander/escalate.mjs: one alert per escalated build, type
 gate.auto-lander-escalated in notify.json), so this item is registered with push off: one push, never two.
@@ -21,6 +24,7 @@ CHECK_ID = "gate-auto-lander"
 SERVICE_DOWN_MIN = 5
 PAUSED_H = 12
 KIND_WORD = {"clash": "merging main in", "red-ci": "fixing red CI", "land": "landing"}
+FIX_WORD = {"fix-pending": "being built", "fix-open": "PR open, in CI", "ci-red": "red, closed", "fix-landed": "landed"}
 
 
 def _ms(iso: str) -> float:
@@ -51,6 +55,18 @@ def check(st: dict[str, Any], now_ms: float) -> dict[str, Any]:
         return {"status": "error", "summary": f"The auto-lander gave up on {first.get('build')}{more}: {KIND_WORD.get(first.get('kind'), first.get('kind'))} "
                                               f"failed {first.get('attempts')} times since {_when(first.get('since', ''))}. Press Fix to reset and start a fix session.",
                 "details": details, "link": f"view:gate/tab:gate.tabs=auto-lander/row:{first.get('build')}"}
+    chains = st.get("fixChains") or []
+    if chains:
+        first = chains[0]
+        more = f" and {len(chains) - 1} more" if len(chains) > 1 else ""
+        details = []
+        for c in chains[:8]:
+            links = " · ".join(f"attempt {l.get('attempt')}{' #' + str(l['pr']) if l.get('pr') else ''}: {FIX_WORD.get(l.get('state'), l.get('state'))}" for l in (c.get("fixPrs") or [])[-6:])
+            details.append(f"{c.get('build')}{' (#' + str(c['pr']) + ')' if c.get('pr') else ''}: {c.get('why') or ''} {links}".strip())
+        details.append("Red CI is fixed by its own PR off main; a red fix PR is closed and the next attempt goes out the same way. Nothing is fixed by hand and nothing is skipped.")
+        return {"status": "error", "summary": f"{first.get('build')}{more} can't land yet: its CI is red and fix attempt {first.get('attempts')} is on its way since "
+                                              f"{_when(first.get('since', ''))} (the fix PRs before it were red). The lander keeps going by itself; press Fix to start the next attempt now.",
+                "details": details, "link": f"view:build-orchestrator/row:{first.get('build')}/fix-pr:{first.get('attempts')}"}
     last = _ms(svc.get("lastTick", ""))
     if not last or now_ms - last > SERVICE_DOWN_MIN * 60000:
         since = _when(svc.get("lastTick", "")) if last else "it was installed"
@@ -73,6 +89,8 @@ def check(st: dict[str, Any], now_ms: float) -> dict[str, Any]:
 def fix_all(st: dict[str, Any], fix: Callable[[str], dict[str, Any]]) -> dict[str, Any]:
     """Reset and fix now: every escalated build. Answers the auto-fix shape {state, message}."""
     builds = [e.get("build") for e in (st.get("escalations") or []) if e.get("build")]
+    # a fix chain that is said out loud: its next attempt is due now (run.mjs retry: the backoff is dropped)
+    builds += [c.get("build") for c in (st.get("fixChains") or []) if c.get("build") and c.get("build") not in builds]
     if not builds:
         return {"state": "done", "message": "Nothing escalated: nothing to reset."}
     bad = [b for b in builds if not (fix(b) or {}).get("ok")]

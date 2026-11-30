@@ -4,7 +4,7 @@
 // ladder (its own attempt count, the stop, the fix count, the green head, a hand merge's CI) must survive that.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sh, repo, github, clock, onMain, statuses, base, pushMain, holds } from './helpers.mjs';
+import { sh, repo, github, check, clock, onMain, statuses, base, pushMain, holds, fixSessionFake } from './helpers.mjs';
 
 const { tick } = await import('../run.mjs');
 const { applyChange, lost, keepsMergeLine, memoryStore } = await import('../store.mjs');
@@ -32,6 +32,28 @@ function contractStore(builds, { now }) {
       const b = s.builds.find((x) => x.id === id);
       const refused = [...r.refused, ...g.refused.map(why), ...f.refused.map(why), ...lost(b, ch)];
       return { ok: !refused.length, build: clone(b), refused, why: refused.join('; ') };
+    },
+    /** A new record (the lander's fix builds), through the store's normaliser, as builds-store withStore keeps it. */
+    create(rec) {
+      if (s.builds.some((b) => b.id === rec.id)) return { ok: false, why: `${rec.id} is there already` };
+      s = core.normalizeStore({ ...s, builds: [...s.builds, core.normBuild(clone(rec))] });
+      return { ok: true, build: clone(s.builds.find((b) => b.id === rec.id)) };
+    },
+    /** A closed fix build is archived through the flow's own transition (builds-store setFlowStatus). */
+    close(id, note = '') {
+      const b = s.builds.find((x) => x.id === id); if (!b) return { ok: false, why: `no build ${id}` };
+      const t = P2.transition(b, 'archived', { at: now(), by: 'lander', why: String(note).slice(0, 300) || 'closed' });
+      if (!t.ok) return { ok: false, why: t.why };
+      s = core.normalizeStore({ ...s, builds: s.builds.map((x) => (x.id === id ? t.rec : x)) });
+      return { ok: true, build: clone(s.builds.find((x) => x.id === id)) };
+    },
+    /** What the launcher's hand-build hook does when a fix session ends cleanly (hand-build.mjs exit). */
+    finish(id) {
+      const b = s.builds.find((x) => x.id === id);
+      const step = P2.transition(b.steps[0], 'completed', { at: now(), by: 'headless', kind: 'step', why: 'session ended cleanly' });
+      const t = P2.transition({ ...b, steps: [step.rec] }, 'build-complete', { at: now(), by: 'headless', why: 'the hand session ended cleanly' });
+      assert.ok(step.ok && t.ok, step.why || t.why);
+      s = core.normalizeStore({ ...s, builds: s.builds.map((x) => (x.id === id ? t.rec : x)) });
     },
   };
 }
@@ -182,3 +204,43 @@ test('the merge line and the store\'s contract: a store that does not name `merg
   assert.equal(waiting.status, 'build-complete', 'a build waiting in the line is not moved by its place being written');
   assert.ok(memoryStore([]).keeps === undefined, 'the memory store keeps everything: nothing to ask');
 });
+
+test('fix-pr@1 through the store\'s own rules: the fix build, the link, the on-fix record and the verdict are kept; red fix, green fix, the original on top', async () => {
+  const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
+  const show = (head) => { try { return sh(r.work, 'show', `${head}:fix.txt`); } catch { return ''; } };
+  const first = sh(r.work, 'rev-parse', 'origin/claude/b-s1');
+  // the build's head is red; fix attempt 1 is red on its own run; attempt 2 is green
+  const gh = github(r, (head) => [check('tests', head === first || /attempt 1/.test(show(head)) ? 'failure' : 'success', { id: 7 })]); gh.logs[7] = 'FAIL a.test: expected 1';
+  const now = clock(); const store = contractStore([p2(now, [['s1', 'claude/b-s1']])], { now });
+  const fake = fixSessionFake(r, { list: [] }, { files: (job) => ({ 'fix.txt': `attempt ${job.n}\n` }), finish: false });
+  const fixPr = (job) => { const out = fake(job); store.finish(job.fix.id); return out; };
+  const opts = base(r, gh, store, now, { fixPr });
+  const by = (id) => store.list.find((b) => b.id === id);
+  await run(opts);
+  let b = by('b'); let f1 = by('fix-b-1');
+  assert.equal(b.status, 'failed'); assert.equal(b.failure.retry, 'fix-pr'); assert.equal(b.failedFrom, 'running-ci');
+  assert.deepEqual(b.fixPrs.map((l) => [l.build, l.branch, l.attempt, l.state]), [['fix-b-1', 'fix/b-1', 1, 'fix-pending']], 'the store keeps the link');
+  assert.equal(b.failure.fix.build, 'fix-b-1'); assert.equal(b.failure.fix.branch, 'fix/b-1'); assert.equal(b.failure.fix.launches, 1); assert.equal(b.failure.fix.session, 'axf-fix-b-1--joey');
+  assert.deepEqual(f1.fixFor, { build: 'b', attempt: 1, failedHead: first, failedChecks: ['tests'] }, 'the store keeps fixFor');
+  assert.equal(f1.flow, P2.FLOW); assert.ok(P2.isHand(f1), 'a hand build: the dispatcher never starts it'); assert.equal(f1.priority, 'P0'); assert.equal(f1.status, 'build-complete');
+  assert.deepEqual(core.validateStore(core.normalizeStore({ builds: store.read() })).errors, []);
+  // the red fix: closed and archived, attempt 2 after the backoff, green, landed; then the original on top
+  for (let i = 0; i < 30 && by('b').status !== 'landed'; i++) {
+    now.add(3); await run(opts);
+    const cur = by('b');
+    if (cur.status === 'running-ci' && cur.landing?.onFix) {
+      assert.equal(cur.landing.onFix.attempt, 2); assert.equal(cur.landing.onFix.failedHead, first); assert.deepEqual(cur.landing.onFix.checks, ['tests']); assert.match(cur.landing.onFix.sha, /^[0-9a-f]{40}$/);
+    }
+  }
+  b = by('b'); f1 = by('fix-b-1'); const f2 = by('fix-b-2');
+  assert.equal(b.status, 'landed'); assert.equal(f2.status, 'landed');
+  assert.equal(f1.status, 'archived'); assert.equal(f1.failure.retry, 'closed'); assert.equal(f1.failure.kind, 'ci-red');
+  assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.state]), [[1, 'ci-red'], [2, 'fix-landed']]);
+  assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr'); assert.equal(b.landing.lastMerge.fixPr, b.fixPrs[1].pr); assert.deepEqual(b.landing.lastMerge.checks, ['tests']);
+  assert.equal(b.landing.onFix, undefined, 'cleared with the merge');
+  assert.equal(b.landed.ci, 'success'); assert.equal(b.landed.pr, 1);
+  assert.ok(b.statusLog.some((l) => l.reset === true && /fix PR #\d+ \(fix-b-2, attempt 2\) is on main/.test(l.why)), 'leaving failed for the landing on top is a marked reset with its reason');
+  assert.ok(onMain(r, 'a.txt') && /attempt 2/.test(sh(r.work, 'show', 'origin/main:fix.txt')));
+  assert.deepEqual(core.validateStore(core.normalizeStore({ builds: store.read() })).errors, []);
+});
+

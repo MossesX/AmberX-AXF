@@ -131,7 +131,8 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
 export function linkStateOf(fix) {
   if (!fix) return 'fix-pending';
   if (fix.status === 'landed') return 'fix-landed';
-  if (fix.status === 'failed' && fix.failure?.kind === 'ci-red' && fix.failure?.infra !== true) return 'ci-red';
+  // closed by the lander (its one CI run was red, or it could not land): the next attempt is another build
+  if (fix.failure?.retry === 'closed') return 'ci-red';
   if (L.isLanding(fix)) return 'fix-open';
   return 'fix-pending';
 }

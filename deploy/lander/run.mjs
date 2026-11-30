@@ -95,11 +95,11 @@ import { fileURLToPath } from 'node:url';
 import * as L from './lander-core.mjs';
 import * as G from './git.mjs';
 import { makeStore, memoryStore } from './store.mjs';
-import { FIX_MODEL, defaultFixPrSession, defaultFixSession, fixWorktree } from './fix-session.mjs';
+import { FIX_MODEL, defaultFixEnd, defaultFixPrSession, defaultFixSession, fixPrWorktree, fixWorktree } from './fix-session.mjs';
 import * as FP from './fix-pr.mjs';
 import * as F from '../../framework/core/fix-pr.mjs';
 import { crewSay } from '../../framework/cli/crew-say.mjs';
-import { ASK_STATE, SKIP_STATE, defaultHold, makeCiSkip } from './ci-skip.mjs';
+import { ASK_STATE, SKIP_STATE, defaultHold, fixedByVerdict, makeCiSkip } from './ci-skip.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_REPO = resolve(HERE, '../..');
@@ -257,6 +257,7 @@ const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKi
 /**
  * One tick. Everything injectable for tests: s (settings), git, gh, store ({ read, write, create }), cfg, now, fixSession
  * (a fix session on a PR branch: conflicts, rules), fixPr (the session of a fix build, on its own branch off main: red CI),
+ * fixEnd (a fix build is over: expected-state finish, its worktree goes),
  * buildRules, say (crew chat), notify (the update command to the console), hold (the main hold: ci-skip.mjs defaultHold),
  * ciSkip (the CI skip gate: ci-skip.mjs makeCiSkip; null = no gate), fallback (the landing fallback: { shouldFallback,
  * runLanderFallback }, lander-fallback.mjs when left out; null = none). `syncOnly`: nothing is worked on; every build with a PR in flight only hears what
@@ -279,7 +280,7 @@ export function defaultCodeRefresh(s) {
   };
 }
 
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixPr = defaultFixPrSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixPr = defaultFixPrSession(s), fixEnd = defaultFixEnd(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -422,7 +423,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     read: () => store.read(), write: (id, ch) => put(id, ch),
     create: (rec) => { if (typeof store.create !== 'function') return { ok: false, why: 'the builds store cannot create a build (store.create is missing)' }; const r = store.create(rec); if (r?.build) known.set(r.build.id, r.build); return r; },
   };
-  const minutesSince = (iso) => (iso ? (Date.parse(at) - Date.parse(iso)) / 60000 : Infinity);
+  const plusMin = (m) => new Date(Date.parse(at) + Math.max(0, Number(m) || 0) * 60000).toISOString();
   /** What openFix said about each build in this tick (one go per build per tick). */
   const fixSaid = new Map();
   /**
@@ -446,11 +447,10 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const fixB = known.get(fixId) || null;
     const started = fr.fix?.build === fixId ? fr.fix : null;
     if (live && fixB && started?.session && ['sending', 'building'].includes(fixB.status)) return said(`fix attempt ${n} (${fixId}, ${started.session}) works on ${live.branch}`);
-    // the next attempt after a red one, or the same attempt started again: after the backoff
+    // the next attempt after a red one, or the same attempt started again (its session never started, crashed, or ended
+    // with nothing to land): after the backoff on the record (`lander retry <build>` makes it due now)
     const launches = Math.max(0, Number(started?.launches) || 0);
-    const waitMin = live || started ? (launches ? L.backoffMinutes(launches, cfg) : 0) : L.fixBackoffMinutes(n, cfg);
-    const since = live || started ? started?.at : link?.at;
-    if (waitMin && since && minutesSince(since) < waitMin) return said(`fix attempt ${n} ${launches ? 'is started again' : 'goes out'} ${Math.ceil(waitMin - minutesSince(since))} min from now (backoff)`);
+    if (fr.notBefore && Date.parse(at) < Date.parse(fr.notBefore)) return said(`fix attempt ${n} ${launches ? 'is started again' : 'goes out'} at ${fr.notBefore} (backoff)`);
     const text = fr.log || (fr.jobIds?.length ? await logOf(fr.jobIds) : '');
     const o = FP.open({ store: fixStore, git, s, build: b.id, head: fr.head, failing: fr.failing || [], why: fr.why, pr: fr.pr, at, log });
     if (!o.ok) { tell(`fix attempt ${n} was not opened: ${o.why} (again on the next tick)`); return said(`fix attempt ${n} was not opened: ${o.why}`); }
@@ -462,7 +462,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const why = ok ? '' : str(job.why, 200) || `the launcher exited ${job.exit ?? 'with nothing'}`;
     const cur = known.get(b.id) || b;
     put(b.id, {
-      failure: { ...cur.failure, fix: { at, head: str(fr.head, 64), session: ok ? str(job.session, 120) : '', n, model: job.model || FIX_MODEL, build: o.build, branch: o.branch, launches: launches + 1, ...(job.queued ? { queued: true } : {}), ...(ok ? {} : { why }) } },
+      // notBefore: when this attempt is started again, should its session be gone by then without a fix
+      failure: { ...cur.failure, notBefore: plusMin(L.backoffMinutes(launches + 1, cfg)), fix: { at, head: str(fr.head, 64), session: ok ? str(job.session, 120) : '', n, model: job.model || FIX_MODEL, build: o.build, branch: o.branch, launches: launches + 1, ...(job.queued ? { queued: true } : {}), ...(ok ? {} : { why }) } },
       ...(ok && !launches ? { note: `Lander: fix attempt ${n} started (${o.build}${job.session ? `, ${job.session}` : ''}, ${job.model || FIX_MODEL}) on ${o.branch}.` } : {}),
     });
     if (ok) tell(`fix attempt ${n} ${job.queued ? 'waits for a slot' : launches ? 'started again' : 'started'} (${o.build}${job.session ? `, ${job.session}` : ''}, ${job.model || FIX_MODEL})`);
@@ -537,11 +538,46 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       return true;
     };
     const rerunsOn = (head) => (head && b.landing?.reruns?.head === head ? Number(b.landing.reruns.n) || 0 : 0);
+    /**
+     * A fix build that did not land (fix-pr@1: its one CI run was red, its rules failed, it clashed with main, it ran
+     * out of tries): its PR is closed, the record leaves the line and the board, the original's link says `ci-red`,
+     * and the next attempt goes out off main after the backoff. Never a fix on the fix's branch, never a skip.
+     */
+    const closeFix = async (fr) => {
+      const ff = F.normFixFor(b.fixFor); const g = L.groupState(b);
+      const pr = Number(fr.failure.pr) || g.inFlight?.pr || 0;
+      const why = `Fix attempt ${ff.attempt} for ${ff.build} did not land (${fr.failure.kind} in ${fr.failure.status}): ${str(fr.failure.why, 400)}`;
+      act(`fix attempt ${ff.attempt} for ${ff.build} did not land (${fr.failure.kind}: ${str(fr.failure.why, 200)}): ${pr ? `PR #${pr} is closed, ` : ''}the next attempt goes out off ${s.base}`);
+      if (pr) { try { await gh('PATCH', `/repos/${s.slug}/pulls/${pr}`, { state: 'closed' }); } catch (e) { log(`close #${pr}: ${e.message}`); } }
+      const { needsBrett, stopped, resume, ...rest } = fr.failure;
+      write({ status: 'failed', attempt: fr.attempt, failure: { ...rest, retry: 'closed', notBefore: '' }, mergeLine: null, landing: { attempt: fr.attempt, ...(pr ? { closed: [...new Set([...L.landingOf(b).closed, pr])] } : {}) }, note: `Lander: ${why} ${pr ? `PR #${pr} is closed. ` : ''}Nothing is fixed on this branch: fix attempt ${ff.attempt + 1} for ${ff.build} goes out off ${s.base} as its own build.` });
+      try { const c = store.close?.(b.id, why); if (c?.build) { known.set(b.id, c.build); b = c.build; } } catch (e) { log(L.say(b, `archive: ${str(e.message, 200)}`)); }
+      // the branches of a closed fix go (its commits stay readable on the closed PR)
+      for (const br of new Set([b.branch, pr ? await prBranchOf(pr) : ''].filter((x) => x && x !== s.base))) git(['push', '-q', s.remote, '--delete', br]);
+      try { fixEnd({ git, id: b.id, why: `lander: ${why}` }); } catch (e) { log(L.say(b, `fix end: ${str(e.message, 200)}`)); }
+      const orig = known.get(ff.build);
+      const link = orig ? F.normFixPrs(orig.fixPrs).find((l) => l.attempt === ff.attempt) : null;
+      if (orig && link && link.state !== 'fix-landed') {
+        put(orig.id, {
+          fixPrs: F.withFixPr(orig.fixPrs, { ...link, state: 'ci-red', pr: pr || link.pr, at }),
+          ...(orig.status === 'failed' && orig.failure?.retry === 'fix-pr' ? { failure: { ...orig.failure, notBefore: plusMin(L.fixBackoffMinutes(ff.attempt + 1, cfg)) } } : {}),
+          note: `Lander: fix attempt ${ff.attempt} (${b.id}${pr ? `, PR #${pr}` : ''}) did not land: ${str(fr.failure.why, 300)} Attempt ${ff.attempt + 1} goes out off ${s.base}, the same way. No fix by hand, no skip.`,
+        });
+        fixSaid.delete(orig.id);
+        await openFix(orig.id);
+      }
+      return 'stop';
+    };
+    /** The head ref of a PR, as this tick knows it or GitHub says it ('' when it can't be read). */
+    const prBranchOf = async (n) => branchByPr.get(n) || str((await prOf(n))?.head?.ref, 250);
+
     /** A failure: status failed, the landing run's attempt N, the failure record; posted once attempts pile up or it stops. */
     const fail = async (kind, ctx = {}) => {
       const g = L.groupState(b);
       const pr = ctx.pr ?? g.inFlight?.pr ?? 0;
       const fr = L.failure(b, kind, { at, status: L.failedIn(b), groupSize: g.inFlight?.steps.length || 1, reruns: rerunsOn(ctx.head), fixes: L.fixesOf(b, pr), ...ctx, pr }, cfg);
+      // a fix build gets no fix on its own branch, no split and no stop: red, it is closed and the next attempt goes out
+      if (L.endsFixBuild(b, fr.failure) && !dry) return closeFix(fr);
       const held = fr.failure.retry === 'hold';
       const next = held ? `stopped (${fr.failure.stopped}): needs Brett` : `next: ${fr.failure.retry} at ${fr.failure.notBefore}`;
       act(`failed in ${fr.failure.status}, attempt ${fr.attempt}: ${fr.failure.why} (${fr.failure.retry === 'fix-pr' ? 'next: the fix goes out as its own PR off main' : next})`);
@@ -574,11 +610,16 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       act('landed');
       if (!dry) {
         if (cfg.cleanup) {
-          const c = G.cleanupLanded({ s, git, branches: L.landSteps(b).map((st) => L.stepBranch(b, st)), extra: [fixWorktree(b.id)], log });
+          const c = G.cleanupLanded({ s, git, branches: L.landSteps(b).map((st) => L.stepBranch(b, st)), extra: [fixWorktree(b.id), ...(L.isFixBuild(b) ? [fixPrWorktree(b.id)] : [])], log });
           if (c.branches.length || c.worktrees.length) act(`cleaned up: ${c.branches.length} step branch(es), ${c.worktrees.length} worktree(s)`);
           for (const k of c.kept) log(L.say(b, `kept ${k.branch}: ${k.why}`));
         }
         say('done', `${b.id} landed: ${merged.map((n) => `#${n}`).join(', ')} on main.`, b.id);
+        if (L.isFixBuild(b)) {
+          // the fix is on main: its original hears it now (its link is fix-landed; it lands on top on its next turn)
+          try { fixEnd({ git, id: b.id, why: `lander: fix build ${b.id} landed (${merged.map((n) => `#${n}`).join(', ')})` }); } catch (e) { log(L.say(b, `fix end: ${str(e.message, 200)}`)); }
+          for (const m of FP.sync([...known.values()], { at })) { const c = m.changed[0]; put(m.id, { fixPrs: m.fixPrs, note: `Lander: fix attempt ${c.attempt}${c.pr ? ` (PR #${c.pr})` : ''} is ${F.FIX_STATE_LABEL[c.to].toLowerCase()}${c.to === 'fix-landed' ? ': this build lands on top of it next' : ''}.` }); act(`${m.id}: fix attempt ${c.attempt} is ${c.to}`); }
+        }
         // main moved: the VPS checkout pulls it now and host daemons on old code restart (never blocks the landing)
         try { codeRefresh('lander'); } catch (e) { log(L.say(b, `code refresh: ${str(e.message, 200)}`)); }
       }
@@ -835,7 +876,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         }
         // nothing red, nothing running, but a required check has not reported on this head: not green yet
         if (ci.ci === 'missing') {
-          if (L.ciKickDue(since, at, cfg)) await startFull(`required checks have not reported (${ci.missing.slice(0, 3).join(', ')})`);
+          // on top of a fix the head has its one run already: a red check that has not reported yet is waited for, never a second run
+          if (!scoped && L.ciKickDue(since, at, cfg)) await startFull(`required checks have not reported (${ci.missing.slice(0, 3).join(', ')})`);
           if (L.ciTimedOut(since, at, cfg)) return fail('ci-timeout', { why: `required checks never reported in ${cfg.ciTimeoutMin} min: ${ci.missing.join(', ')}`, head, pr: g.inFlight.pr, failing: ci.missing });
           out.waiting = `waiting for required checks: ${ci.missing.join(', ')}`; return 'stop';
         }
@@ -857,6 +899,12 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         }
         if (rules?.error) return fail('infra', { why: `the build rules could not run on ${head.slice(0, 9)} (${rules.error}), so the gate is not passed.${rules.tail ? ` Last lines: ${rules.tail}` : ''}`, head, pr: g.inFlight.pr });
         if (rules && !rules.ok) return fail('rules', { why: `build rules fail at the gate (${rules.failing.slice(0, 4).join(', ')})`, head, pr: g.inFlight.pr, failing: rules.failing, log: rules.detail });
+        // on top of its fix the gate has the last word (gate-rules@1 fixed-by-pr): the fix merged, this the merged head,
+        // every check that was red green on it. Anything else waits; it is never waved through
+        if (onFix) {
+          const v = fixedByVerdict({ b, head, runs, onFix });
+          if (!v.ok) { out.waiting = `not ${F.FIXED_BY_PR} yet: ${v.reason}`; log(L.say(b, out.waiting)); return 'stop'; }
+        }
         if (!dry && b.landing?.green?.head !== head && !write({ landing: { green: { head, at } } })) return 'stop';
         if (scoped) {
           // the rest of the run on the merged head is not waited for; what still runs is cancelled after the merge
@@ -961,6 +1009,14 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const retry = async () => {
       const fr = b.failure || {};
       const n = fr.attempt || L.landingAttempt(b) || 1;
+      // red CI: the fix is its own PR. On main → this build lands on top of it; else it waits (openFix keeps the fix
+      // on its way, with its own backoff). Nothing here pushes to this branch or starts CI on it
+      if (fr.retry === 'fix-pr') {
+        if (L.fixReady(b)) return landOnFix();
+        const w = await openFix(b.id); b = known.get(b.id) || b;
+        out.waiting = w || 'waiting for its fix PR';
+        return 'stop';
+      }
       if (!L.retryDue(b, at)) { out.waiting = `failed, attempt ${n}: ${fr.retry || 'retry'} at ${fr.notBefore}`; return 'stop'; }
       const g = L.groupState(b);
       const branch = await prBranch();
@@ -978,14 +1034,6 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const tied = fr.tiedStep ? ` (the red check names step ${fr.tiedStep}'s files)` : '';
         if (!write({ status: 'merging-pr', landing: { split: true, closed, ...NEW_HEAD, mainPull: null, fixes: null }, note: `Lander: attempt ${n}: split${g.inFlight ? ` PR #${g.inFlight.pr}` : ''}${tied}; its steps land one PR each` })) return 'stop';
         act(`attempt ${n}: split${g.inFlight ? ` PR #${g.inFlight.pr}` : ''} into one PR per step${tied}`); return 'merging-pr';
-      }
-      if (fr.retry === 'fix-pr') {
-        // red CI: the fix is its own PR. On main → this build lands on top of it; else it waits (openFix keeps the
-        // fix on its way). Nothing here pushes to this branch or starts CI on it
-        if (L.fixReady(b)) return landOnFix();
-        const w = await openFix(b.id); b = known.get(b.id) || b;
-        out.waiting = w || 'waiting for its fix PR';
-        return 'stop';
       }
       if (fr.retry === 'fix') {
         const head = git(['rev-parse', `${s.remote}/${branch}`]).out;
@@ -1243,6 +1291,8 @@ export async function status(s = settings(), { store } = {}) {
     current: current?.build || '', queue: rows.map((r) => r.build), builds: rows,
     failing: rows.filter((r) => r.status === 'failed' && !r.needsBrett && r.attempt >= cfg.notifyAfterAttempts).map((r) => ({ build: r.build, attempt: r.attempt, kind: r.failure?.kind || '', why: r.failure?.why || '', since: r.statusAt, pr: r.prs.at(-1)?.pr || null })),
     escalations: L.escalations(builds), settings: cfg,
+    // fix-pr@1: fix chains at their third attempt or later (the systems check shows them; the chain goes on by itself)
+    fixChains: L.fixChains(builds),
     // the merge line (each build's place and the build it waits for) and a pending merge-together request
     line: lineRows(builds), mergeTogether: ctl.mergeTogether || null,
   };

@@ -69,7 +69,7 @@ export function github(r, ci = () => 'success') {
       return { check_runs: [{ id: 7, status: 'completed', conclusion: c, name: 'tests', details_url: 'https://github.com/o/r/actions/runs/42/job/7' }] };
     }
     if (method === 'PUT' && (m = path.match(/\/pulls\/(\d+)\/merge$/))) { const p = mergeInGit(prs.get(Number(m[1])), body.sha); return { merged: true, sha: p.merge_commit_sha }; }
-    if (method === 'POST' && /rerun-failed-jobs|dispatches/.test(path)) return null;
+    if (method === 'POST' && /rerun-failed-jobs|dispatches|\/actions\/runs\/\d+\/cancel$/.test(path)) return null;
     throw new Error(`fake GitHub: ${method} ${path}`);
   };
   gh.logs = {};
@@ -84,7 +84,7 @@ export const clock = (start = Date.parse('2026-11-19T12:00:00Z')) => { let t = s
 export const onMain = (r, f) => { sh(r.work, 'fetch', '-q', 'origin'); return spawnSync('git', ['cat-file', '-e', `origin/main:${f}`], { cwd: r.work }).status === 0; };
 export const statuses = (b) => (b.statusLog || []).map((x) => x.status);
 /** The tick's options: real git in the clone, the fakes, build rules that pass, a fix session that "starts". */
-export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), say: () => {}, ...more });
+export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixEnd: () => ({ ok: true }), say: () => {}, ...more });
 
 /**
  * A fix build's session, faked (fix-pr@1): it commits `files` on the fix branch (cut from main by the lander), pushes,
