@@ -22,6 +22,7 @@ import { BUILD_ACTIONS, type BuildAction } from '@console/axf/core/build-pipelin
 import { registerWatchdogActions } from './watchdogActions';
 import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
 import { LimitsPanel } from './limits';
+import { ES_VIEW, ExpectedStatePage, registerExpectedState } from './ExpectedState';
 import { WatchdogsPanel, loadWatchdogs, passLine, registerWatchdogs, runWatchdogs, statusLine } from './Watchdogs';
 
 const ACTION_LABEL: Record<BuildAction, string> = { unqueue: 'Back to Pending', hold: 'Hold (stays in the Queue)', release: 'Release from hold', archive: 'Move to the Archive', unarchive: 'Bring back from the Archive', delete: 'Delete (kept in Deleted)', restore: 'Restore' };
@@ -136,6 +137,7 @@ export const plugin: AxfWebLibrary = {
     registerWatchdogActions(rt);
     registerWatchdogTargets(rt);
     registerWatchdogs(rt);
+    registerExpectedState(rt);
     rt.actions.register('build-orchestrator.open', ([arg]) => void open(arg ?? ''), { label: 'Open the Build orchestrator (a build or a tab)', effect: 'navigate' });
     rt.actions.register('build-orchestrator.focus', ([arg]) => void open(arg ?? ''), { label: 'Build orchestrator: bring a tab or a build forward', params: true, effect: 'navigate' });
     // the build watchdog (build-watchdogs@1) by its older action names: the same calls as watchdogs.status / watchdogs.run,
@@ -288,8 +290,9 @@ export const plugin: AxfWebLibrary = {
   },
   views: {
     'build-orchestrator': { title: 'Build orchestrator', icon: 'layers', keywords: ['orchestrator', 'builds', 'build manager', 'status', 'pending', 'splitting', 'pulling main', 'assigning models', 'ready', 'sending', 'building', 'build complete', 'merging', 'running ci', 'landed', 'failed', 'attempt', 'timer', 'account', 'slot', 'fable', 'opus', 'steps'], render: () => <OrchestratorPage /> },
+    [ES_VIEW]: { title: 'VPS watchdog', icon: 'shield', keywords: ['watchdog', 'expected state', 'vps', 'allowed', 'running', 'stopped', 'parked', 'killed', 'launcher', 'blocked', 'fix build', 'undo', 'unarchive', 'dry run'], render: () => <ExpectedStatePage /> },
   },
-  nav: { label: 'Builds', items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', view: 'build-orchestrator' }] },
+  nav: { label: 'Builds', items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', view: 'build-orchestrator' }, { id: ES_VIEW, label: 'VPS watchdog', icon: 'shield', view: ES_VIEW }] },
   // the read-only merge queue: the same table, filtered. The Merge queue view itself (view:merge-queue) belongs to the
   // merge-queue@2 plugin, which renders this slot when it is filled.
   slots: { 'builds.merge-queue': [{ id: 'build-orchestrator.merge-queue', order: 10, render: () => <StatusTable api={pipeApi} mode="queue" /> }],

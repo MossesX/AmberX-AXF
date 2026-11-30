@@ -1,0 +1,14 @@
+# axf-expected-state-guard.timer: the guard every 2 minutes, so the watchdog is never down for long and a full disk,
+# a load spike or a dead console is caught within minutes. Installed by deploy/expected-state/install.sh.
+[Unit]
+Description=AXF expected-state guard, every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=axf-expected-state-guard.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target

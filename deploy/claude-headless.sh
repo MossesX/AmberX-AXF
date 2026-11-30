@@ -721,6 +721,16 @@ if [[ -n "${AXF_BUILD_ID:-}" ]] && command -v node >/dev/null && [[ -f "$LOCK_CL
   # place for reserveSec after every refusal: Nov 20 2026, two refused retries a minute kept a step out of a free place)
   if (( l_st == 3 )); then echo "claude-headless: $lverdict" >&2; echo "$lverdict"; [[ -n "$slot" ]] && slots_on && node "$SLOTS" release "$slot" --exit 3 >/dev/null 2>&1; [[ -n "$limit_res" ]] && node "$LIMIT_JS" release "$limit_res" >/dev/null 2>&1; exit 3; fi
 fi
+# Root cause gate (expected-state-cause@1): a launcher the expected-state watchdog stopped for starting this same build or
+# session is refused until its block is cleared (deploy/expected-state/watchdog.mjs clear) or the thing is put on the
+# expected-state list. Prints the launcher, stamped on the session below so the watchdog knows who started it.
+# AXF_EXPECTED_STATE_GATE=off skips it; a gate that cannot answer never stops the launch.
+WD_JS="$HERE/expected-state/watchdog.mjs"; launcher_key=""
+if [[ "${AXF_EXPECTED_STATE_GATE:-on}" != off ]] && command -v node >/dev/null && [[ -f "$WD_JS" ]]; then
+  gverdict="$(timeout 30 node "$WD_JS" gate --pid "$$" --session "$session" ${AXF_BUILD_ID:+--build "$AXF_BUILD_ID"} 2>/dev/null)"; g_st=$?
+  if (( g_st == 3 )); then echo "claude-headless: $gverdict" >&2; echo "$gverdict"; [[ -n "$slot" ]] && slots_on && node "$SLOTS" release "$slot" --exit 3 >/dev/null 2>&1; [[ -n "$limit_res" ]] && node "$LIMIT_JS" release "$limit_res" >/dev/null 2>&1; exit 3; fi
+  (( g_st == 0 )) && launcher_key="$(printf '%s' "$gverdict" | tail -1)"
+fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
 for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL; do
@@ -744,7 +754,7 @@ tmux new-session -d -s "$session" -x 200 -y 50 -c "$(pwd)" "${envs[@]}" \
   ${no_slot:+";" set-option -t "$session" @axf_slots off}   # the same tmux command: no sweep or enforcer pass ever sees it unmarked
 tmux set-option -t "$session" history-limit 50000 >/dev/null 2>&1 || true
 # Headless tabs: what the console's Terminal shows on the tab (one `tmux ls` reads them all)
-for kv in "@axf_kind=headless" "@axf_agent=$agent" "@axf_model=$model" "@axf_cwd=$(pwd)" "@axf_meter=$HDIR/$session.meter.json" "@axf_chain=$HDIR/$session.chain.json"; do
+for kv in "@axf_kind=headless" "@axf_launcher=$launcher_key" "@axf_agent=$agent" "@axf_model=$model" "@axf_cwd=$(pwd)" "@axf_meter=$HDIR/$session.meter.json" "@axf_chain=$HDIR/$session.chain.json"; do
   tmux set-option -t "$session" "${kv%%=*}" "${kv#*=}" >/dev/null 2>&1 || true
 done
 event session-start "$session"
@@ -754,5 +764,11 @@ event session-start "$session"
 if hand_on; then
   hand_line="$(timeout 120 node "$HAND_JS" start --name "$name" --session "$session" --dir "$(pwd)" --brief "$brief" ${model:+--model "$model"} ${login_account:+--account "$login_account"} --by "${agent:-hand}" 2>&1 | tail -1)" || true
   [[ -n "$hand_line" ]] && echo "claude-headless: $hand_line" >&2
+fi
+# expected-state watchdog (expected-state-watchdog@1): a pass after every launch. The pass gives a session started in
+# the last graceSec one pass of grace, so a launcher that writes the expected-state file right after it starts is not
+# stopped. Never waits, never stops the run. AXF_EXPECTED_STATE_LAUNCH_PASS=off skips it.
+if [[ "${AXF_EXPECTED_STATE_LAUNCH_PASS:-on}" != off ]] && command -v systemctl >/dev/null 2>&1 && [[ -f /etc/systemd/system/axf-expected-state-watchdog@.service ]]; then
+  systemctl start --no-block axf-expected-state-watchdog@launch.service >/dev/null 2>&1 || true
 fi
 echo "started $session in $(pwd)"

@@ -59,20 +59,20 @@ def main() -> None:
     run = asyncio.run
 
     st = route[("GET", "/watchdogs")]()
-    check([w["id"] for w in st["watches"]] == ["sessions", "stale", "rows"] and all(w["available"] for w in st["watches"]), "status lists the three watches, all loadable")
+    check([w["id"] for w in st["watches"]] == ["sessions", "rows"] and all(w["available"] for w in st["watches"]), "status lists the three watches, all loadable")
     check(st["host"] is False and st["stale"] is True and st["lastPass"] == "", "no pass yet: stale, and the console knows it is not the host")
 
     s = route[("GET", "/watchdogs/settings")]()
-    check(s["values"]["enabled"] is True and s["values"]["alerts"] == "batch" and s["values"]["stale.limit.fixing"] == 60 and s["schema"]["sessions.maxRetries"]["watch"] == "sessions", "settings: one flat map with every watch's keys and their schema")
-    out = run(route[("PUT", "/watchdogs/settings")](Req({"stale.limit.fixing": 45, "alerts": "each", "sessions.maxRetries": 5, "rows.intervalMin": 10})))
-    check(out["ok"] and out["values"]["stale.limit.fixing"] == 45 and out["values"]["alerts"] == "each" and out["values"]["sessions.maxRetries"] == 5 and out["values"]["rows.intervalMin"] == 10, "PUT saves host and per-watch settings in one call")
-    for body, why in (({"nope": 1}, "an unknown key"), ({"stale.limit.fixing": 1}, "a value out of range"), ({"alerts": "loud"}, "a bad choice"), ({}, "an empty patch")):
+    check(s["values"]["enabled"] is True and s["values"]["alerts"] == "batch" and "stale.limit.fixing" not in s["values"] and s["schema"]["sessions.maxRetries"]["watch"] == "sessions", "settings: one flat map with every watch's keys and their schema")
+    out = run(route[("PUT", "/watchdogs/settings")](Req({"sessions.staleMin": 45, "alerts": "each", "sessions.maxRetries": 5, "rows.intervalMin": 10})))
+    check(out["ok"] and out["values"]["sessions.staleMin"] == 45 and out["values"]["alerts"] == "each" and out["values"]["sessions.maxRetries"] == 5 and out["values"]["rows.intervalMin"] == 10, "PUT saves host and per-watch settings in one call")
+    for body, why in (({"nope": 1}, "an unknown key"), ({"sessions.staleMin": 0}, "a value out of range"), ({"alerts": "loud"}, "a bad choice"), ({}, "an empty patch")):
         try:
             run(route[("PUT", "/watchdogs/settings")](Req(body)))
             check(False, f"{why} is refused")
         except HTTPException as e:
             check(e.status_code == 400, f"{why} is a 400")
-    check(route[("GET", "/watchdogs/settings")]()["values"]["stale.limit.fixing"] == 45, "a refused patch changes nothing")
+    check(route[("GET", "/watchdogs/settings")]()["values"]["sessions.staleMin"] == 45, "a refused patch changes nothing")
 
     check(route[("GET", "/watchdogs/caught")]()["caught"] == [], "nothing caught yet")
     for q, why in (({"watch": "Bad Watch"}, "a bad watch id"), ({"build": "../etc"}, "a bad build id")):
@@ -82,8 +82,8 @@ def main() -> None:
         except HTTPException as e:
             check(e.status_code == 400, f"{why} is a 400")
 
-    r = run(route[("POST", "/watchdogs/run")](Req({"watch": "stale", "build": "some-build"})))
-    check(r["requested"] is True and r["watch"] == "stale" and r["build"] == "some-build" and r["by"] == "console:brett", "from the console container Run asks the host for the pass")
+    r = run(route[("POST", "/watchdogs/run")](Req({"watch": "rows", "build": "some-build"})))
+    check(r["requested"] is True and r["watch"] == "rows" and r["build"] == "some-build" and r["by"] == "console:brett", "from the console container Run asks the host for the pass")
     check(route[("GET", "/watchdogs")]()["request"]["build"] == "some-build", "the request waits for the host's next cron minute")
     sc = route[("GET", "/watchdogs/scan")]()
     check(sc["source"] == "host-last-pass" and "last pass" in sc["note"], "Scan from the container answers with the host's last pass")
