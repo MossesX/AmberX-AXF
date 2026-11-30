@@ -18,6 +18,8 @@ same CLI that sessions run, so REST, MCP (the expected-state-* plugin commands),
   GET  /expected-state/watchdog/log    the passes that found something, newest first (?limit=)
   PUT  /expected-state/watchdog/settings {enabled?, dryRun?, intervalMin? (5-20), graceSec?, notify?, why}
   POST /expected-state/watchdog/restore  {build, why}: undo a park (back on the list and to the status it left)
+  GET  /expected-state/watchdog/blocks   launchers blocked from starting again what the watchdog stopped (?all=1: cleared too)
+  POST /expected-state/watchdog/clear    {what, why}: lift a block (block id, launcher key or thing) once its fix landed
 
 A refusal is the CLI's own answer: 400 invalid, 404 not on the list, 409 protected or confirm first.
 """
@@ -148,5 +150,14 @@ def router_for(actor: Callable[[Request], str]) -> APIRouter:
     async def expected_state_watchdog_restore(request: Request) -> dict[str, Any]:
         body = await _json(request)
         return run("restore", {"build": str(body.get("build") or "")[:160], **wd_meta(request, body)}, watchdog=True)
+
+    @r.get("/expected-state/watchdog/blocks")
+    def expected_state_watchdog_blocks(all: int = 0) -> dict[str, Any]:
+        return run("blocks", {"all": bool(all)}, watchdog=True)
+
+    @r.post("/expected-state/watchdog/clear")
+    async def expected_state_watchdog_clear(request: Request) -> dict[str, Any]:
+        body = await _json(request)
+        return run("clear", {"what": str(body.get("what") or "")[:200], **wd_meta(request, body)}, watchdog=True)
 
     return r

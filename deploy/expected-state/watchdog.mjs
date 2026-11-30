@@ -9,6 +9,17 @@
  *   … settings [--enabled on|off] [--dry-run on|off] [--interval 5-20] [--grace <s>] [--notify on|off] --why "…"
  *   … restore <build> --why "…"               undo a park: puts the build on the expected-state list (launch) and
  *                                             back to the status it was parked from
+ *   … blocks [--all] [--json]                 launchers blocked from starting again what the watchdog stopped
+ *   … clear <block id | launcher key | thing> --why "…"   lift a block (the fix landed)
+ *   … gate [--pid <launcher pid>] [--session s] [--build b]   the launch gate: prints the launcher key; exit 3 = blocked
+ *
+ * Root cause (expected-state-cause@1, cause-core.mjs): every stop carries what launched it (a launch stamp, the parent
+ * chain, the systemd unit, who made the build active). Out of dry run the launcher is blocked from starting the same
+ * thing again (watchdog-blocks.json; claude-headless.sh asks `gate` before every session and stamps @axf_launcher on the
+ * tmux session), a new block files a fix build pinned to Fable (on the expected-state list first, then queued in the
+ * orchestrator), a block hit again is a note on that build, and a repeat offender is pushed to AmberX
+ * (notify type expected-state.repeat). Test seams: AXF_WATCHDOG_HANDOFF_LOG=<file> records hand-offs instead of filing
+ * them, AXF_EXPECTED_STATE_GATE_EVIDENCE=<json file> replaces the gate's parent chain.
  *
  * Triggers (deploy/expected-state/install.sh): axf-expected-state-watchdog.timer every 5 minutes (a `timer` pass skips
  * itself until `intervalMin` has passed since the last timer pass, so the setting 5–20 needs no unit rewrite),
@@ -34,14 +45,16 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as C from './expected-state-core.mjs';
 import * as W from './watchdog-core.mjs';
+import * as RC from './cause-core.mjs';
 import * as S from './expected-state.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const FILES = Object.freeze({ settings: 'watchdog-settings.json', last: 'watchdog-last.json', log: 'watchdog.jsonl', parked: 'watchdog-parked.json', lock: 'watchdog.lock' });
+export const FILES = Object.freeze({ settings: 'watchdog-settings.json', last: 'watchdog-last.json', log: 'watchdog.jsonl', parked: 'watchdog-parked.json', blocks: 'watchdog-blocks.json', lock: 'watchdog.lock' });
 export const wfiles = (dir = S.storeDir()) => Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k, join(dir, f)]));
 
 const readJson = (f, d = null) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
-function writeJson(f, v) { mkdirSync(dirname(f), { recursive: true }); const t = `${f}.${process.pid}.tmp`; writeFileSync(t, `${JSON.stringify(v, null, 1)}\n`); renameSync(t, f); } // axf-data: the expected-state folder (its own data, like state.json)
+// axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
+function writeJson(f, v) { mkdirSync(dirname(f), { recursive: true }); const t = `${f}.${process.pid}.tmp`; writeFileSync(t, `${JSON.stringify(v, null, 1)}\n`); renameSync(t, f); }
 const nowIso = (env = process.env) => (Date.parse(env.AXF_EXPECTED_STATE_NOW || '') ? new Date(env.AXF_EXPECTED_STATE_NOW).toISOString() : new Date().toISOString());
 const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', timeout: 15000, ...opts });
 
@@ -50,16 +63,29 @@ export const loadSettings = (dir = S.storeDir()) => W.normSettings(readJson(wfil
 // ---------------------------------------------------------------- what runs (every outside read in one place)
 
 export function listSessions() {
-  const r = sh('tmux', ['ls', '-F', '#{session_name}\t#{session_created}']);
+  const r = sh('tmux', ['ls', '-F', '#{session_name}\t#{session_created}\t#{@axf_launcher}']);
   if (r.status !== 0) return [];
-  return r.stdout.split('\n').filter(Boolean).map((l) => { const [name, t] = l.split('\t'); return { name, createdAt: Number(t) ? new Date(Number(t) * 1000).toISOString() : '' }; });
+  return r.stdout.split('\n').filter(Boolean).map((l) => { const [name, t, launcher = ''] = l.split('\t'); return { name, createdAt: Number(t) ? new Date(Number(t) * 1000).toISOString() : '', launcher }; });
 }
 
 const CLAUDE_P = /(^|[\s/])claude(\s|$)(.*\s)?(-p|--print)(\s|=|$)/;
-export function listProcesses(at) {
+export function psRows() {
   const ps = sh('ps', ['-eo', 'pid=,ppid=,etimes=,args=']);
   if (ps.status !== 0) return [];
-  const rows = ps.stdout.split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), etimes: Number(m[3]), args: m[4] }));
+  return ps.stdout.split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), etimes: Number(m[3]), args: m[4] }));
+}
+/** The evidence of who started a process (expected-state-cause@1): its parents' command lines (nearest first), its unit, its stamp. */
+export function launchEvidence(pid, rows = psRows()) {
+  const by = new Map(rows.map((r) => [r.pid, r]));
+  const chain = [];
+  for (let p = by.get(pid)?.ppid, i = 0; p > 1 && i < 12; p = by.get(p)?.ppid, i += 1) { const r = by.get(p); if (!r) break; chain.push(r.args.slice(0, 300)); }
+  let unit = ''; try { unit = (/0::\/(?:[^\n]*\/)?([^/\n]+\.(?:service|scope|timer))/.exec(readFileSync(`/proc/${pid}/cgroup`, 'utf8')) ?? [])[1] ?? ''; } catch { /* gone */ }
+  let hint = ''; try { hint = (/(?:^|\0)AXF_LAUNCHER=([^\0]*)/.exec(readFileSync(`/proc/${pid}/environ`, 'utf8')) ?? [])[1] ?? ''; } catch { /* not ours to read */ }
+  return { chain, unit, hint };
+}
+export function listProcesses(at) {
+  const rows = psRows();
+  if (!rows.length) return [];
   const parent = new Map(rows.map((r) => [r.pid, r.ppid]));
   const panes = new Map();
   const lp = sh('tmux', ['list-panes', '-a', '-F', '#{session_name}\t#{pane_pid}']);
@@ -67,7 +93,7 @@ export function listProcesses(at) {
   const sessionOf = (pid) => { for (let p = pid, i = 0; p > 1 && i < 64; p = parent.get(p), i += 1) if (panes.has(p)) return panes.get(p); return ''; };
   const inContainer = (pid) => { try { return /docker|containerd|kubepods/.test(readFileSync(`/proc/${pid}/cgroup`, 'utf8')); } catch { return false; } };
   return rows.filter((r) => CLAUDE_P.test(r.args) && r.pid !== process.pid)
-    .map((r) => ({ pid: r.pid, args: r.args.slice(0, 300), session: sessionOf(r.pid), container: inContainer(r.pid), startedAt: new Date(Date.parse(at) - r.etimes * 1000).toISOString() }));
+    .map((r) => ({ pid: r.pid, args: r.args.slice(0, 300), session: sessionOf(r.pid), container: inContainer(r.pid), startedAt: new Date(Date.parse(at) - r.etimes * 1000).toISOString(), ...launchEvidence(r.pid, rows) }));
 }
 
 async function storeApi(env = process.env) {
@@ -83,7 +109,7 @@ export async function observe(env = process.env) {
   const o = { at, sessions: listSessions(), processes: listProcesses(at), builds: [], storeCount: null, storeError: '' };
   try {
     const api = await storeApi(env);
-    o.builds = (api.loadStore().builds ?? []).map((b) => ({ id: b.id, status: b.status, flow: b.flow || '' }));
+    o.builds = (api.loadStore().builds ?? []).map((b) => ({ id: b.id, status: b.status, flow: b.flow || '', statusBy: b.statusBy || '' }));
     o.storeCount = env.AXF_EXPECTED_STATE_BUILDS ? o.builds.length : await api.count();
   } catch (e) { o.storeError = String(e?.message ?? e).slice(0, 300); }
   return o;
@@ -125,6 +151,108 @@ export async function parkBuild(a, { env = process.env, at } = {}) {
   return err ? { ok: false, error: err } : { ok: true };
 }
 
+// ---------------------------------------------------------------- root cause (expected-state-cause@1, cause-core.mjs)
+
+export const loadBlocks = (dir = S.storeDir()) => RC.normBlocks(readJson(wfiles(dir).blocks, RC.emptyBlocks()));
+const ORCH = () => join(S.ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs');
+
+/** The evidence for one action → what launched it. A session is judged by its launch stamp, else by who made its build active. */
+export function causeOf(a, observed) {
+  const o = observed ?? {};
+  if (a.kind === 'kill-process') { const p = (o.processes ?? []).find((x) => x.pid === a.pid) ?? {}; return RC.attribute({ hint: p.hint, chain: p.chain, unit: p.unit, session: p.session }); }
+  const s = a.session ? (o.sessions ?? []).find((x) => x.name === a.session) : null;
+  const b = a.build ? (o.builds ?? []).find((x) => x.id === a.build) : null;
+  return RC.attribute({ hint: s?.launcher || '', by: a.by || b?.statusBy || '' });
+}
+
+function orch(change, env) {
+  const r = sh('node', [ORCH(), 'act', JSON.stringify(change), '--json'], { env, timeout: 60000 });
+  let out = null; try { out = JSON.parse(r.stdout.trim().split('\n').pop() || 'null'); } catch { /* not json */ }
+  return out?.ok ? { ok: true, out } : { ok: false, error: String(out?.error || r.stderr || r.error?.message || 'no answer').trim().slice(0, 300) };
+}
+
+/**
+ * Hand a new block to a Fable fix session: put the fix build on the expected-state list first (or this watchdog parks
+ * it), then file it in the orchestrator, queued, one step pinned to Fable. Test seam AXF_WATCHDOG_HANDOFF_LOG=<file>.
+ */
+export async function handOff(block, { env = process.env, dir, offense } = {}) {
+  const change = RC.fixBuild(block, { offense });
+  if (env.AXF_WATCHDOG_HANDOFF_LOG) { appendFileSync(env.AXF_WATCHDOG_HANDOFF_LOG, `${JSON.stringify({ handoff: change })}\n`); return { ok: true, build: change.id }; } // axf-data: not data (test sink)
+  try { await S.run('launch', { build: change.id, why: `fix build for watchdog block ${block.id}: ${block.launcher.key} started ${block.thing}`, by: W.BY, source: 'watchdog', until: '3d' }, { dir }); } catch (e) { if (!(e instanceof C.ExpectedStateError)) throw e; }
+  const add = orch(change, env);
+  if (!add.ok && !/already on the list/.test(add.error)) return { ok: false, build: change.id, error: add.error };
+  if (add.ok) orch({ action: 'status', id: change.id, status: 'queued' }, env);
+  return { ok: true, build: change.id, existed: !add.ok };
+}
+
+/** A block hit again: one note on its fix build (the fix session sees every offense). */
+export function noteFix(block, a, env = process.env) {
+  if (!block.fix?.build) return { ok: false, error: 'no fix build' };
+  const text = `Watchdog: ${block.launcher.key} started ${block.thing} again (${block.count}×) at ${block.lastAt}: ${a.why}`;
+  if (env.AXF_WATCHDOG_HANDOFF_LOG) { appendFileSync(env.AXF_WATCHDOG_HANDOFF_LOG, `${JSON.stringify({ note: block.fix.build, text })}\n`); return { ok: true }; } // axf-data: not data (test sink)
+  return orch({ action: 'note', id: block.fix.build, text }, env);
+}
+
+/** Root cause for the acting actions of a pass: blocks, fix hand-offs, notes, escalations. Mutates the actions (cause, handoff). */
+async function rootCause(actions, observed, { dry, env, dir, at }) {
+  const f = wfiles(dir);
+  const stops = actions.filter((a) => ['kill-session', 'kill-process', 'park-build'].includes(a.kind));
+  for (const a of stops) a.cause = causeOf(a, observed);
+  if (dry || !stops.length) { for (const a of stops) a.handoff = 'would block it and hand it to a Fable fix build'; return { escalations: [] }; }
+  // one cause per thing: a parked build and its killed session are one thing from one launcher
+  const seen = new Set(); const causes = [];
+  for (const a of stops) {
+    const thing = RC.thingOf(a); const key = `${a.cause.key}|${thing}`;
+    a.thing = thing;
+    if (seen.has(key)) continue; seen.add(key);
+    causes.push({ launcher: a.cause, thing, target: a.target, action: a.kind, why: a.why });
+  }
+  let { doc, fresh, again, repeats } = RC.record(loadBlocks(dir), causes, at);
+  for (const b of fresh) {
+    const a = stops.find((x) => x.thing === b.thing && x.cause.key === b.launcher.key);
+    const h = await handOff(b, { env, dir, offense: a });
+    if (h.ok) doc = RC.withFix(doc, b.id, h.build, at);
+    for (const x of stops.filter((y) => y.thing === b.thing && y.cause.key === b.launcher.key)) { x.block = b.id; x.handoff = h.ok ? `blocked (${b.id}), handed to Fable fix build ${h.build}` : `blocked (${b.id}); the fix hand-off failed: ${h.error}`; }
+  }
+  for (const b of again) {
+    const a = stops.find((x) => x.thing === b.thing && x.cause.key === b.launcher.key);
+    const n = noteFix(doc.blocks[b.id], a, env);
+    for (const x of stops.filter((y) => y.thing === b.thing && y.cause.key === b.launcher.key)) { x.block = b.id; x.handoff = `blocked launcher started it again (${b.count}×)${n.ok ? `, noted on ${b.fix?.build}` : ''}`; }
+  }
+  writeJson(f.blocks, doc);
+  const escalations = repeats.map((b) => ({ block: b.id, sent: sendFyi(RC.escalationOf({ ...b, fix: doc.blocks[b.id]?.fix ?? b.fix }, { at }), env) }));
+  return { escalations };
+}
+
+/**
+ * The launch gate (claude-headless.sh, before every session): who is launching (the caller's parent chain, AXF_LAUNCHER),
+ * and may it start this build / session. → { launcher, thing, blocked: block | null }. A refusal is counted on the block.
+ */
+export async function gate({ pid = process.ppid, session = '', build = '', env = process.env, dir = S.storeDir(env) } = {}) {
+  const ev = env.AXF_EXPECTED_STATE_GATE_EVIDENCE ? readJson(env.AXF_EXPECTED_STATE_GATE_EVIDENCE, {}) : launchEvidence(Number(pid));
+  const launcher = RC.attribute({ ...ev, hint: env.AXF_LAUNCHER || ev.hint || '' });
+  const thing = RC.thingOf({ build, session });
+  const { state } = S.load({ dir });
+  const at = nowIso(env);
+  const allowedNow = (build && C.allowed(state, 'build', build, at).allowed) || (session && C.allowed(state, 'session', session, at).allowed);
+  const blocked = RC.blockOf(loadBlocks(dir), launcher.key, thing, { allowedNow });
+  if (blocked) {
+    writeJson(wfiles(dir).blocks, RC.refused(loadBlocks(dir), blocked.id, at));
+    // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
+    appendFileSync(wfiles(dir).log, `${JSON.stringify({ $axf: 'expected-state-gate@1', at, launcher, thing, session, build, refused: blocked.id })}\n`);
+  }
+  return { launcher, thing, blocked };
+}
+
+export function clearBlocks(what, { why, by, dir = S.storeDir() } = {}) {
+  const at = new Date().toISOString();
+  const r = RC.clear(loadBlocks(dir), what, { by: by || S.sender(), why, at });
+  writeJson(wfiles(dir).blocks, r.doc);
+  // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
+  appendFileSync(wfiles(dir).log, `${JSON.stringify({ $axf: 'expected-state-unblock@1', at, what, cleared: r.cleared, by: by || S.sender(), why })}\n`);
+  return { cleared: r.cleared, blocks: RC.openBlocks(r.doc) };
+}
+
 /** One pass. → the run record (also written to watchdog-last.json; to watchdog.jsonl when it found something). */
 export async function pass({ trigger = 'manual', dryRun = null, env = process.env, dir = S.storeDir(env) } = {}) {
   const f = wfiles(dir);
@@ -143,7 +271,7 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
     const dry = dryRun ?? settings.dryRun;
     const { state, seeded } = S.load({ dir });
     const observed = await observe(env);
-    const d = W.decide(state, observed, { settings, last });
+    const d = W.decide(state, observed, { settings, last, blocks: loadBlocks(dir) });
     const parked = readJson(f.parked, {}) ?? {};
     for (const a of d.actions) {
       if (dry || !['kill-session', 'kill-process', 'park-build'].includes(a.kind)) continue;
@@ -152,10 +280,13 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
       if (a.kind === 'park-build' && r.ok) parked[a.build] = { from: a.from, flow: a.flow, at, why: a.why };
     }
     if (!dry) writeJson(f.parked, parked);
+    const rc = await rootCause(d.actions, observed, { dry, env, dir, at });
     const run = { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, rev: state.rev, seeded, counts: d.counts, store: d.store, actions: d.actions.filter((a) => a.kind !== 'skip' || a.protected !== true) };
     run.lines = run.actions.map((a) => W.line(a, { dryRun: dry }));
     const found = run.actions.some((a) => a.kind !== 'skip');
+    // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
     if (found) appendFileSync(f.log, `${JSON.stringify(run)}\n`);
+    if (rc.escalations.length) run.escalations = rc.escalations;
     if (found && settings.notify) run.fyi = sendFyi(W.alertOf(run), env);
     writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50) });
     return run;
@@ -179,6 +310,7 @@ export function changeSettings(patch, { why, by, dir = S.storeDir() } = {}) {
   const next = W.changeSettings(before, patch);
   const at = new Date().toISOString();
   writeJson(f.settings, { ...next, at, by: by || S.sender(), why: String(why).trim() });
+  // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
   appendFileSync(f.log, `${JSON.stringify({ $axf: 'expected-state-watchdog-settings@1', at, by: by || S.sender(), why, before: pick(before), after: pick(next) })}\n`);
   return next;
 }
@@ -207,13 +339,14 @@ export async function restore(build, { why, by, env = process.env, dir = S.store
   if (err) throw new C.ExpectedStateError('not_found', `${id}: ${err}`);
   await S.run('launch', { build: id, why: `restore after a watchdog park: ${why}`, by: by || S.sender(), source: 'watchdog' }, { dir }); // on the list, or the next pass parks it again
   delete parked[id]; writeJson(f.parked, parked);
+  // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
   appendFileSync(f.log, `${JSON.stringify({ $axf: 'expected-state-watchdog-restore@1', at: new Date().toISOString(), build: id, to, by: by || S.sender(), why })}\n`);
   return { build: id, status: to };
 }
 
 export function status({ dir = S.storeDir() } = {}) {
   const f = wfiles(dir);
-  return { $axf: W.SCHEMA, settings: loadSettings(dir), last: readJson(f.last, null), parked: readJson(f.parked, {}) ?? {}, files: f };
+  return { $axf: W.SCHEMA, settings: loadSettings(dir), last: readJson(f.last, null), parked: readJson(f.parked, {}) ?? {}, blocks: RC.openBlocks(loadBlocks(dir)), files: f };
 }
 
 export function log({ dir = S.storeDir(), limit = 20 } = {}) {
@@ -238,7 +371,9 @@ export async function main(argv, env = process.env) {
       if (op === 'log') return ok({ log: log({ limit: input.limit }) });
       if (op === 'settings') return ok({ settings: changeSettings(Object.fromEntries(Object.entries(input).filter(([k]) => W.SETTING_KEYS.includes(k))), { why: input.why, by: input.by }) });
       if (op === 'restore') return ok(await restore(input.build, { why: input.why, by: input.by, env }));
-      throw new C.ExpectedStateError('usage', `unknown watchdog api op "${op}" (status, log, settings, restore)`);
+      if (op === 'blocks') { const doc = loadBlocks(); return ok({ blocks: input.all ? Object.values(doc.blocks) : RC.openBlocks(doc) }); }
+      if (op === 'clear') { try { return ok(clearBlocks(input.what, { why: input.why, by: input.by })); } catch (e) { throw new C.ExpectedStateError(e.code || 'invalid', e.message); } }
+      throw new C.ExpectedStateError('usage', `unknown watchdog api op "${op}" (status, log, settings, restore, blocks, clear)`);
     } catch (e) {
       if (!(e instanceof C.ExpectedStateError)) throw e;
       console.log(JSON.stringify({ ok: false, code: e.code, message: e.message })); return e.code === 'usage' || e.code === 'invalid' ? 2 : 3;
@@ -264,7 +399,18 @@ export async function main(argv, env = process.env) {
       say(s, `watchdog settings: ${JSON.stringify(pick(s))}`); return 0;
     }
     if (cmd === 'restore') { const r = await restore(rest.find((x) => !x.startsWith('--') && x !== flag('--why') && x !== flag('--by')), { why: flag('--why'), by: flag('--by'), env }); say(r, `restored ${r.build} → ${r.status} (and on the expected-state list)`); return 0; }
-    console.error('usage: watchdog.mjs run|status|log|settings|restore (see the header)'); return 2;
+    if (cmd === 'blocks') { const doc = loadBlocks(); const l = has('--all') ? Object.values(doc.blocks) : RC.openBlocks(doc); say({ blocks: l }, l.map(RC.blockLine).join('\n') || 'no launcher is blocked'); return 0; }
+    if (cmd === 'clear') {
+      const what = rest.find((x) => !x.startsWith('--') && x !== flag('--why') && x !== flag('--by'));
+      let r; try { r = clearBlocks(what, { why: flag('--why'), by: flag('--by') }); } catch (e) { throw new C.ExpectedStateError(e.code || 'invalid', e.message); }
+      say(r, `cleared ${r.cleared.join(', ')}: that launcher may start it again`); return 0;
+    }
+    if (cmd === 'gate') {
+      const g = await gate({ pid: Number(flag('--pid')) || process.ppid, session: flag('--session') || '', build: flag('--build') || '', env });
+      if (g.blocked) { say(g, `refused: ${g.launcher.key} may not start ${g.thing} again: the watchdog stopped it ${g.blocked.count}× (block ${g.blocked.id}${g.blocked.fix?.build ? `, fix build ${g.blocked.fix.build}` : ''}); clear: node deploy/expected-state/watchdog.mjs clear ${g.blocked.id} --why "…"`); return 3; }
+      say(g, g.launcher.key); return 0;
+    }
+    console.error('usage: watchdog.mjs run|status|log|settings|restore|blocks|clear|gate (see the header)'); return 2;
   } catch (e) {
     if (e instanceof C.ExpectedStateError) { console.error(`watchdog: ${e.message}`); return e.code === 'usage' || e.code === 'invalid' ? 2 : 3; }
     throw e;

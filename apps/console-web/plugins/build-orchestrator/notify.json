@@ -262,6 +262,20 @@
       },
       "push": true,
       "priority": "normal"
+    },
+    {
+      "id": "expected-state.repeat",
+      "label": "Repeat offender: something keeps starting what is not allowed",
+      "group": "builds",
+      "app": "console",
+      "source": "Expected-state watchdog",
+      "description": "expected-state-cause@1: a launcher (cron, the lander, a dispatcher tick, a session, a systemd unit) the watchdog already stopped and blocked started the same thing again, or keeps starting things off the expected-state list. Says what launched it, how many times, and the Fable fix build that has the root cause; the launcher stays blocked until that fix lands and the block is cleared (watchdog.mjs clear <block>). Pushed once per block every 6 hours at most.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "expected-state:repeat:"
+      },
+      "push": true,
+      "priority": "high"
     }
   ]
 }

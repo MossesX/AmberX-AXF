@@ -143,3 +143,52 @@ Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/
 `PUT …/watchdog/settings`, `POST …/watchdog/restore` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin
 commands `expected-state-watchdog`, `expected-state-watchdog-log`, `expected-state-watchdog-settings`,
 `expected-state-watchdog-restore`. A pass itself runs on the host only (it needs the host's tmux and processes).
+
+## Root cause (expected-state-cause@1)
+
+Stopping a thing is not enough: whatever started it would start it again. For every session, `claude -p` process and
+build the watchdog stops, it records what launched it, blocks that launcher from starting the same thing again, and
+hands the cause to a Fable fix build. Nothing is fixed by hand.
+
+| | |
+|---|---|
+| Decisions | `deploy/expected-state/cause-core.mjs` (pure: `attribute()`, `thingOf()`, `record()`, `blockOf()`, `clear()`, `fixBuild()`, `escalationOf()`) |
+| Runner | `deploy/expected-state/watchdog.mjs` (`blocks`, `clear`, `gate`; the pass does the rest) |
+| File | `watchdog-blocks.json` beside the expected-state file (`expected-state-blocks@1`) |
+
+**What launched it** (`attribute()`, nearest evidence first): a launch stamp (`@axf_launcher` on the tmux session,
+written by `claude-headless.sh` from the gate's answer; `AXF_LAUNCHER` in a process's environment), else the parent
+chain's command lines (the dispatcher `orchestrator.mjs tick` / `pipeline.mjs tick` before `cron`, since cron runs it;
+the lander; the console; an interactive `claude` = a session), else the systemd unit (`axf-lander.service`,
+`cron.service`, any other `*.service` = `systemd:<unit>`), else the tmux session the process runs in, else for a build
+who put it in its active status (`statusBy`), else a login shell, else `unknown` (orphaned, no stamp). Launcher kinds
+are an open list: `dispatcher · lander · cron · systemd · session · console · shell · unknown`; the key is `kind:name`.
+
+**The same thing** (`thingOf()`): `build:<id>` (a session of a build is its build), `session:<name>` without the
+`-HHMMSS` a relaunch beside a live one gets, `process:<command line>` with its numbers masked.
+
+**The block** (out of dry run): one per (launcher key, thing), id `<launcher>-<hash>`. It holds until it is cleared
+(`watchdog.mjs clear <block id | launcher key | thing> --why "…"`) or the thing is put on the expected-state list
+(approved since: nothing to block). Enforced twice: `claude-headless.sh` asks `watchdog.mjs gate --pid $$ --session …
+--build …` before every tmux session (exit 3 refuses the launch and gives back its slot and limit place; the refusal is
+counted on the block), and the next pass gives a blocked launcher's session no grace. A gate that cannot answer never
+stops a launch.
+
+**The fix** (`fixBuild()`): every new block files one build `watchdog-fix-<launcher>-<hash>` in the orchestrator,
+queued, one step pinned to **Fable**, carrying the evidence and the order: fix the launcher in code so it writes the
+expected-state file first (`expected-state.mjs launch`) or does not start the thing; never by hand, never by widening
+the file; a test; clear the block when merged. The fix build is put on the expected-state list first (3 days), or the
+watchdog would park it. A block hit again adds a note to its fix build instead of filing a second one.
+
+**Repeat offenders**: a block hit `REPEAT_AT` (2) times, or a launcher with `LAUNCHER_REPEAT_AT` (3) stops over its open
+blocks, is escalated on AmberX: `POST /api/alerts` source `pipeline`, key `expected-state:repeat:<block>:<n>`, severity
+critical, notify type `expected-state.repeat` (pushed, high), at most once per block every 6 hours. A cleared block hit
+again starts with its old count, so it is a repeat offender at once.
+
+Dry run reports the launcher of every would-be stop ("would block it and hand it to a Fable fix build") and writes no
+block and files nothing.
+
+Reach it: CLI `watchdog.mjs blocks [--all]`, `clear …`, `gate …` · REST `GET …/expected-state/watchdog/blocks`,
+`POST …/watchdog/clear` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands
+`expected-state-watchdog-blocks`, `expected-state-watchdog-clear`; `expected-state-watchdog` (status) lists the open
+blocks too.

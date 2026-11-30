@@ -1909,7 +1909,7 @@
           "type": "object",
           "properties": {}
         },
-        "output": "{ settings, last, parked, files }"
+        "output": "{ settings, last, parked, blocks, files }"
       },
       {
         "id": "expected-state-watchdog-log",
@@ -1994,6 +1994,50 @@
           ]
         },
         "output": "{ build, status }"
+      },
+      {
+        "id": "expected-state-watchdog-blocks",
+        "route": "GET /expected-state/watchdog/blocks",
+        "title": "Show the launchers the expected-state watchdog blocked",
+        "description": "Root cause of every stop: what launched it (cron, the lander, a dispatcher tick, a session, a systemd unit), the block that keeps that launcher from starting the same thing again, how often it tried, launches the gate refused, and the Fable fix build that has it.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "integer",
+              "description": "1 = cleared blocks too"
+            }
+          }
+        },
+        "output": "{ blocks: [block of expected-state-blocks@1] }"
+      },
+      {
+        "id": "expected-state-watchdog-clear",
+        "route": "POST /expected-state/watchdog/clear",
+        "title": "Clear a block the expected-state watchdog put on a launcher",
+        "description": "Lets a blocked launcher start that thing again, once its fix build has landed. Takes a block id, a launcher key (every open block of it) or a thing (build:<id>).",
+        "input": {
+          "type": "object",
+          "properties": {
+            "what": {
+              "type": "string",
+              "description": "a block id, a launcher key or a thing"
+            },
+            "why": {
+              "type": "string",
+              "description": "why, in plain words (the fix PR); kept in the watchdog log"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking; Brett's own click is recorded as console:<name>"
+            }
+          },
+          "required": [
+            "what",
+            "why"
+          ]
+        },
+        "output": "{ cleared: [block id], blocks }"
       }
     ]
   },

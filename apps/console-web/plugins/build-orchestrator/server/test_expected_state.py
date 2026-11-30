@@ -109,6 +109,10 @@ def main() -> None:
     log = route[("GET", "/expected-state/watchdog/log")](limit=5)["log"]
     check(log and log[0]["after"]["intervalMin"] == 10 and log[0]["why"] == "enforce now", "the watchdog log keeps every settings change with why")
     refused(lambda: run(route[("POST", "/expected-state/watchdog/restore")](Req({"build": "never-parked", "why": "bring it back"}))), 404, "restore of a build that is not parked")
+    # root cause (expected-state-cause@1): the blocks and clearing one
+    check(route[("GET", "/expected-state/watchdog/blocks")]()["blocks"] == [], "no launcher is blocked before the watchdog stopped anything")
+    refused(lambda: run(route[("POST", "/expected-state/watchdog/clear")](Req({"what": "cron"}))), 400, "a clear without a reason is refused")
+    refused(lambda: run(route[("POST", "/expected-state/watchdog/clear")](Req({"what": "cron", "why": "fix landed"}))), 404, "a clear with no open block to match")
     print(f"expected-state api: {n} checks passed")
 
 

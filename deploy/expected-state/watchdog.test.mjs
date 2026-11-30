@@ -115,7 +115,7 @@ test('the FYI: one alert per pass, its words, dry run said so', () => {
 
 function scratch({ dryRun }) {
   const dir = mkdtempSync(join(tmpdir(), 'axf-es-wd-'));
-  const env = { ...process.env, AXF_EXPECTED_STATE_DIR: dir, AXF_EXPECTED_STATE_NOW: AT, AXF_EXPECTED_STATE_OBSERVED: join(dir, 'observed.json'), AXF_EXPECTED_STATE_ACT_LOG: join(dir, 'acts.jsonl'), AXF_EXPECTED_STATE_BUILDS: join(dir, 'store.json'), AXF_WATCHDOG_NOTIFY_LOG: join(dir, 'fyi.jsonl'), AXF_SESSION: 'test' };
+  const env = { ...process.env, AXF_EXPECTED_STATE_DIR: dir, AXF_EXPECTED_STATE_NOW: AT, AXF_EXPECTED_STATE_OBSERVED: join(dir, 'observed.json'), AXF_EXPECTED_STATE_ACT_LOG: join(dir, 'acts.jsonl'), AXF_EXPECTED_STATE_BUILDS: join(dir, 'store.json'), AXF_WATCHDOG_NOTIFY_LOG: join(dir, 'fyi.jsonl'), AXF_WATCHDOG_HANDOFF_LOG: join(dir, 'handoff.jsonl'), AXF_SESSION: 'test' };
   writeFileSync(join(dir, 'state.json'), JSON.stringify(withBuild('mine')));
   writeFileSync(join(dir, 'watchdog-settings.json'), JSON.stringify({ dryRun }));
   const builds = [{ id: 'mine', status: 'running' }, { id: 'stale', status: 'landing', notes: [] }, { id: 'p2', status: 'running-ci', flow: 'pipeline-2', attempt: 1, statusLog: [] }];

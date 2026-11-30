@@ -31,6 +31,7 @@
  * Kinds of thing to judge are open: a new one is one more block in `decide()` and one more `kind` of action.
  */
 import * as C from './expected-state-core.mjs';
+import * as RC from './cause-core.mjs';
 
 export const SCHEMA = 'expected-state-watchdog@1';
 export const RUN_FRAME = 'expected-state-watchdog-run@1';
@@ -82,7 +83,7 @@ const ageSec = (since, at) => { const t = Date.parse(since || ''); return Number
 const guarded = (state, kind, name, at) => NEVER_TOUCH.test(name) || C.isProtected(state, kind, name, at);
 
 /** One pass → { actions, counts, store }. */
-export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {} } = {}) {
+export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}, blocks = null } = {}) {
   const s = normSettings(settings);
   const o = obj(observed); const at = o.at || new Date().toISOString();
   const actions = [];
@@ -95,7 +96,7 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
     const v = C.allowed(state, 'build', b.id, at);
     if (v.allowed) continue;
     parked.add(b.id);
-    actions.push({ kind: 'park-build', target: `build ${b.id}`, build: b.id, from: b.status, flow: b.flow || '', why: `active (${b.status}) but ${v.reason}` });
+    actions.push({ kind: 'park-build', target: `build ${b.id}`, build: b.id, from: b.status, flow: b.flow || '', by: b.statusBy || '', why: `active (${b.status}) but ${v.reason}` });
   }
 
   const sessions = (Array.isArray(o.sessions) ? o.sessions : []).filter((x) => String(x?.name ?? '').startsWith(SESSION_PREFIX));
@@ -106,9 +107,11 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
     const build = buildOfSession(x.name);
     if (v.allowed && !parked.has(build)) continue;
     const why = parked.has(build) && v.allowed ? `its build ${build} is parked` : v.reason;
-    if (!parked.has(build) && ageSec(x.createdAt, at) < s.graceSec) { actions.push({ kind: 'grace', target: `session ${x.name}`, why: `${why}; started ${Math.round(ageSec(x.createdAt, at))} s ago, stopped on the next pass if still not allowed` }); continue; }
+    // a launcher blocked from starting this same thing (expected-state-cause@1) gets no grace: it was told once already
+    const blocked = blocks && x.launcher ? RC.blockOf(blocks, RC.attribute({ hint: x.launcher }).key, RC.thingOf({ build, session: x.name })) : null;
+    if (!parked.has(build) && !blocked && ageSec(x.createdAt, at) < s.graceSec) { actions.push({ kind: 'grace', target: `session ${x.name}`, why: `${why}; started ${Math.round(ageSec(x.createdAt, at))} s ago, stopped on the next pass if still not allowed` }); continue; }
     killed.add(x.name);
-    actions.push({ kind: 'kill-session', target: `session ${x.name}`, session: x.name, build, why });
+    actions.push({ kind: 'kill-session', target: `session ${x.name}`, session: x.name, build, launcher: x.launcher || '', why: blocked ? `${why}; started again by ${blocked.launcher.key}, blocked since ${blocked.firstAt} (block ${blocked.id})` : why });
   }
 
   for (const p of Array.isArray(o.processes) ? o.processes : []) {
@@ -124,7 +127,7 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
     }
     if (p.container) { actions.push({ kind: 'skip', target: `claude -p ${p.pid}`, pid: p.pid, why: 'inside a container (the console\'s own run): reported, not stopped' }); continue; }
     if (ageSec(p.startedAt, at) < s.graceSec) { actions.push({ kind: 'grace', target: `claude -p ${p.pid}`, pid: p.pid, why: 'outside every tmux session; just started' }); continue; }
-    actions.push({ kind: 'kill-process', target: `claude -p ${p.pid}`, pid: p.pid, session: '', why: 'a claude -p process outside every tmux session: nothing on the expected-state list runs it' });
+    actions.push({ kind: 'kill-process', target: `claude -p ${p.pid}`, pid: p.pid, session: '', args: p.args || '', why: 'a claude -p process outside every tmux session: nothing on the expected-state list runs it' });
   }
 
   let store = null;
@@ -153,7 +156,7 @@ export const acting = (actions) => actions.filter((a) => ['kill-session', 'kill-
 export function line(a, { dryRun = false } = {}) {
   const verb = { 'kill-session': 'stopped', 'kill-process': 'stopped', 'park-build': 'parked (archived)', 'store-jump': 'flagged a jump in', grace: 'gave grace to', skip: 'left alone' }[a.kind] ?? a.kind;
   const would = dryRun && ['kill-session', 'kill-process', 'park-build'].includes(a.kind) ? `would have ${verb}` : verb;
-  return `${would} ${a.target}${a.from ? ` (was ${a.from})` : ''}: ${a.why}${a.ok === false ? ` · FAILED: ${a.error || 'no answer'}` : ''}`;
+  return `${would} ${a.target}${a.from ? ` (was ${a.from})` : ''}: ${a.why}${a.cause ? ` · launched by ${a.cause.key}` : ''}${a.handoff ? ` · ${a.handoff}` : ''}${a.ok === false ? ` · FAILED: ${a.error || 'no answer'}` : ''}`;
 }
 
 /** The FYI for a pass (null = nothing to say). Source pipeline, key expected-state:watchdog:<at> (notify.json). */
