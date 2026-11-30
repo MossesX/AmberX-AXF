@@ -58,17 +58,18 @@ test('record → block, fix build pinned to Fable, again = no second fix, repeat
   assert.equal(RC.blockOf(r.doc, 'lander', 'build:stale'), null);
 
   const fix = RC.fixBuild(b);
-  assert.equal(fix.action, 'add'); assert.ok(fix.id.startsWith(RC.FIX_PREFIX));
+  // build-id@1: the fix build carries no id (the orchestrator asks the one maker); its title makes the id read watchdog-fix-…
+  assert.equal(fix.action, 'add'); assert.equal(fix.id, undefined); assert.ok(fix.ref.startsWith(RC.FIX_PREFIX)); assert.match(fix.title, /^Watchdog fix: /);
   assert.deepEqual(fix.steps.map((s) => s.model), ['Fable']);
   assert.match(fix.steps[0].text, /Never fix it by hand/); assert.match(fix.steps[0].text, new RegExp(`watchdog.mjs clear ${b.id}`));
-  assert.equal(RC.fixBuild(b).id, fix.id); // stable
-  let doc = RC.withFix(r.doc, b.id, fix.id, AT);
+  assert.equal(RC.fixBuild(b).ref, fix.ref); // stable
+  let doc = RC.withFix(r.doc, b.id, fix.ref, AT);
 
   r = RC.record(doc, [c], '2026-11-30T12:05:00.000Z');
   assert.equal(r.fresh.length, 0); assert.equal(r.again.length, 1); assert.equal(r.again[0].count, 2);
   assert.equal(r.repeats.length, 1);
   const esc = RC.escalationOf(r.repeats[0]);
-  assert.equal(esc.severity, 'critical'); assert.match(esc.key, /^expected-state:repeat:/); assert.match(esc.body, new RegExp(fix.id));
+  assert.equal(esc.severity, 'critical'); assert.match(esc.key, /^expected-state:repeat:/); assert.match(esc.body, new RegExp(fix.ref));
   r = RC.record(r.doc, [c], '2026-11-30T12:10:00.000Z');
   assert.equal(r.repeats.length, 0, 'not escalated twice inside the gap');
   r = RC.record(r.doc, [c], '2026-11-30T19:00:00.000Z');

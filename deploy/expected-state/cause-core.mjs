@@ -189,19 +189,24 @@ export function blockLine(b) {
   return `${x.id}: ${x.launcher?.key ?? '?'} may not start ${x.thing} again (${x.count}× since ${x.firstAt}${x.refused ? `, ${x.refused} launch${x.refused === 1 ? '' : 'es'} refused` : ''})${x.fix?.build ? ` · fix build ${x.fix.build}` : ''}${x.cleared ? ` · cleared ${x.cleared.at} by ${x.cleared.by}` : ''}`;
 }
 
-/** The fix build for a block: an orchestrator `add` change with one step pinned to Fable. */
+/**
+ * The fix build for a block: an orchestrator `add` change with one step pinned to Fable. It carries NO id (build-id@1,
+ * framework/spec/BUILD-ID.md): the orchestrator asks the one maker on the VPS for the plan and its build ID, and the
+ * title starts with "Watchdog fix" so the id the maker gives reads `watchdog-fix-…`. `ref` only names the hand-off in
+ * the test sink and the log; it is never a build ID.
+ */
 export function fixBuild(b, { offense = {} } = {}) {
   const x = obj(b); const l = obj(x.launcher);
-  const id = `${FIX_PREFIX}${slug(l.key, 30) || 'unknown'}-${hash(x.id)}`;
+  const ref = `${FIX_PREFIX}${slug(l.key, 30) || 'unknown'}-${hash(x.id)}`;
   const evidence = [`launcher: ${l.key} (${l.via || 'no detail'})`, `stopped: ${x.target || x.thing}`, `why it was stopped: ${offense.why || x.offenses?.at(-1)?.why || ''}`, `block: ${x.id} (thing ${x.thing})`].join('\n');
   const text = [
-    `Root cause from the expected-state watchdog: ${l.key} started ${x.thing} while the expected-state file did not allow it, and the watchdog stopped it.`,
-    'Find why this launcher starts something the file does not allow and fix the launcher in code (it must run `node deploy/expected-state/expected-state.mjs launch <build> --why "…"` before it starts anything, or not start it). Never fix it by hand on the VPS and never widen the expected-state file to make the stop go away.',
+    `Root cause from the expected-state watchdog: ${l.key} started ${x.thing}, which belongs to no open build (a build with a build ID that is not complete), and the watchdog stopped it.`,
+    'Find why this launcher starts a session for something that is not an open build and fix the launcher in code (a session runs only for a build with a build ID from Plan Studio that is not complete; `node deploy/expected-state/expected-state.mjs check session <name>` says whether one may). Never fix it by hand on the VPS and never widen the watchdog\'s rulele to make the stop go away.',
     `Add a test that fails on the old behaviour. When the fix is merged, clear the block: node deploy/expected-state/watchdog.mjs clear ${x.id} --why "<the PR>".`,
     `Evidence:\n${evidence}`,
   ].join('\n\n');
   return {
-    action: 'add', id, title: `Watchdog root cause: ${l.key} started ${x.thing.replace(/^\w+:/, '')} off the expected-state list`.slice(0, 280),
+    action: 'add', ref, title: `Watchdog fix: ${l.key} started ${x.thing.replace(/^\w+:/, '')}, which belongs to no open build`.slice(0, 280),
     category: 'Pipeline', detail: text.slice(0, 8000), model: FIX_MODEL,
     steps: [{ text: text.slice(0, 2000), model: FIX_MODEL, minutes: 15 }],
     origin: { by: 'expected-state-watchdog', block: x.id, launcher: l.key, thing: x.thing },

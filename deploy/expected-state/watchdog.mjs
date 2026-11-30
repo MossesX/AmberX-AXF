@@ -179,17 +179,18 @@ function orch(change, env) {
 }
 
 /**
- * Hand a new block to a Fable fix session: put the fix build on the expected-state list first (or this watchdog parks
- * it), then file it in the orchestrator, queued, one step pinned to Fable. Test seam AXF_WATCHDOG_HANDOFF_LOG=<file>.
+ * Hand a new block to a Fable fix session: file it in the orchestrator, queued, one step pinned to Fable. The fix build
+ * gets its build ID from the one maker on the VPS (build-id@1: the change carries none and the orchestrator asks for
+ * it), and it may run because it is an open build: nothing is put on a list. Test seam AXF_WATCHDOG_HANDOFF_LOG=<file>.
  */
 export async function handOff(block, { env = process.env, dir, offense } = {}) {
-  const change = RC.fixBuild(block, { offense });
-  if (env.AXF_WATCHDOG_HANDOFF_LOG) { appendFileSync(env.AXF_WATCHDOG_HANDOFF_LOG, `${JSON.stringify({ handoff: change })}\n`); return { ok: true, build: change.id }; } // axf-data: not data (test sink)
-  try { await S.run('launch', { build: change.id, why: `fix build for watchdog block ${block.id}: ${block.launcher.key} started ${block.thing}`, by: W.BY, source: 'watchdog', until: '3d' }, { dir }); } catch (e) { if (!(e instanceof C.ExpectedStateError)) throw e; }
-  const add = orch(change, env);
-  if (!add.ok && !/already on the list/.test(add.error)) return { ok: false, build: change.id, error: add.error };
-  if (add.ok) orch({ action: 'status', id: change.id, status: 'queued' }, env);
-  return { ok: true, build: change.id, existed: !add.ok };
+  const { ref, ...change } = RC.fixBuild(block, { offense });
+  if (env.AXF_WATCHDOG_HANDOFF_LOG) { appendFileSync(env.AXF_WATCHDOG_HANDOFF_LOG, `${JSON.stringify({ handoff: { ...change, ref } })}\n`); return { ok: true, build: ref }; } // axf-data: not data (test sink)
+  const add = orch({ ...change, via: 'cli' }, env);
+  const id = String(add.out?.build?.id ?? '');
+  if (!add.ok || !id) return { ok: false, build: '', error: add.error || 'the orchestrator filed no build' };
+  orch({ action: 'status', id, status: 'queued' }, env);
+  return { ok: true, build: id };
 }
 
 /** A block hit again: one note on its fix build (the fix session sees every offense). */
