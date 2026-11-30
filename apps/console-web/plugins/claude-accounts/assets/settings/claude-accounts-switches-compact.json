@@ -1,0 +1,17 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "claude-accounts-switches-compact",
+  "name": "Switches: compact",
+  "version": "1.0.0",
+  "description": "Dense rows: more switches on one screen; the same columns and controls.",
+  "author": "Claude accounts plugin",
+  "tags": [
+    "claude-accounts",
+    "account-switch",
+    "ui-choices:claude-accounts-switches"
+  ],
+  "data": {
+    "view": "compact"
+  }
+}

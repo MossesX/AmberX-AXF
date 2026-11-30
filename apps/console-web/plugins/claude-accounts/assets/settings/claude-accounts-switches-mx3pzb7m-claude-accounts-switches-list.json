@@ -1,0 +1,17 @@
+{
+ "$axf": "asset@1",
+ "type": "settings",
+ "id": "claude-accounts-switches-mx3pzb7m-claude-accounts-switches-list",
+ "name": "claude-accounts-switches-mx3pzb7m: Switches: stacked",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Waiting jobs on top, the switch log under them, full width. The default.",
+ "tags": [
+  "ui-choice",
+  "choice-set:claude-accounts-switches-mx3pzb7m",
+  "choice-option:claude-accounts-switches-list"
+ ],
+ "data": {
+  "view": "list"
+ }
+}

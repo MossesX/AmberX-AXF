@@ -1,0 +1,17 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "claude-accounts-switches-split",
+  "name": "Switches: side by side",
+  "version": "1.0.0",
+  "description": "Waiting jobs beside the switch log on a wide screen (stacked on a phone), so both stay in view.",
+  "author": "Claude accounts plugin",
+  "tags": [
+    "claude-accounts",
+    "account-switch",
+    "ui-choices:claude-accounts-switches"
+  ],
+  "data": {
+    "view": "split"
+  }
+}

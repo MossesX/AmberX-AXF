@@ -12,13 +12,20 @@
  * switch `grid:claude-accounts-switches/row:<switch id>`, each waiting job `grid:claude-accounts-waiting/row:<id>`,
  * `button:claude-accounts.retry-waiting`, the switch `API overflow`.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { Button, Chip, Note, Switch } from '@console/axf/react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Button, Chip, Note, SelectField, Switch, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn, type GridSort } from '@console/axf/libs/datagrid';
 import { pluginFetch } from '@console/plugins';
+import list from '../assets/settings/claude-accounts-switches-list.json';
+import split from '../assets/settings/claude-accounts-switches-split.json';
+import compact from '../assets/settings/claude-accounts-switches-compact.json';
 
 const FOLDER = 'claude-accounts';
 const POLL_MS = 30000;
+/** The tab's layout: a settings asset (UI Review choice set claude-accounts-switches), picked by this setting. */
+export const SWITCHES_LAYOUT_KEY = 'axf.claude-accounts.switches.layout';
+export const SWITCHES_ASSETS = [list, split, compact] as const;
+type Layout = 'list' | 'split' | 'compact';
 
 export interface SwitchRow {
   id: string; jobKind: string; job: string; build?: string; step?: string; from: string; to: string; toKind?: string;
@@ -88,7 +95,7 @@ const SWITCH_COLUMNS: GridColumn<SwitchRow>[] = [
   { id: 'move', label: 'From → to', width: `minmax(${W(10)}, 2fr)`, fixed: true, render: (r) => <span>{r.from} → {r.to || r.resumedOn || '…'}{r.toKind === 'api' ? ' (API)' : ''}</span>, sortValue: (r) => r.from },
   { id: 'model', label: 'Model', width: W(6), sortable: true, render: (r) => <Chip>{model(r.model)}</Chip>, sortValue: (r) => r.model },
   { id: 'why', label: 'Why', width: W(8), sortable: true, render: (r) => why(r), sortValue: (r) => r.why },
-  { id: 'job', label: 'Job', width: `minmax(${W(12)}, 3fr)`, render: (r) => job(r), sortValue: (r) => job(r) },
+  { id: 'job', label: 'Job', width: `minmax(${W(16)}, 5fr)`, render: (r) => <span className="axp-claude-accounts__job">{job(r)}</span>, sortValue: (r) => job(r) },
   { id: 'outcome', label: 'Now', width: W(7), sortable: true, render: (r) => r.outcome, sortValue: (r) => r.outcome },
   { id: 'at', label: 'When', width: W(9), sortable: true, align: 'end', render: (r) => when(r.at), sortValue: (r) => r.at },
 ];
@@ -101,9 +108,14 @@ const WAIT_COLUMNS: GridColumn<SwitchRow>[] = [
   { id: 'retryAt', label: 'Account back', width: W(9), sortable: true, align: 'end', render: (r) => when(r.retryAt ?? ''), sortValue: (r) => r.retryAt ?? '' },
 ];
 
-/** The Switches tab. `layout`: list (the grids stacked), split (waiting beside the log), compact (dense rows). */
-export function Switches({ layout = 'list' }: { layout?: 'list' | 'split' | 'compact' }) {
+/** The Switches tab. Layout (setting axf.claude-accounts.switches.layout, or `layout` fixed by the host): list (the grids
+ *  stacked), split (waiting beside the log), compact (dense rows). */
+export function Switches({ layout: fixed }: { layout?: Layout }) {
   const { s, act } = useSwitches();
+  const rt = useRuntime();
+  const picked = useSyncExternalStore((fn) => rt.settings.subscribe(fn), () => String(rt.settings.get(SWITCHES_LAYOUT_KEY) ?? ''), () => '');
+  const asset = SWITCHES_ASSETS.find((a) => a.id === picked) ?? list;
+  const layout = (fixed ?? asset.data.view) as Layout;
   const a = useSort({ col: 'at', dir: -1 });
   const w = useSort({ col: 'at', dir: 1 });
   const dense = layout === 'compact';
@@ -122,12 +134,13 @@ export function Switches({ layout = 'list' }: { layout?: 'list' | 'split' | 'com
   return (
     <div className="fx-stack axp-claude-accounts__switches" data-layout={layout}>
       <p className="fx-muted">When a job's account runs out of credit or hits a usage limit, it moves to the next account that has the same model: subscriptions first, an API account only with overflow on. The model never changes; with no account left for it, the job waits and resumes by itself.</p>
-      {s.byModel.length > 0 && <Note tone="danger">{s.byModel.map((m) => `${m.jobs} job${m.jobs === 1 ? '' : 's'} wait for ${model(m.model)} since ${when(m.since)}${m.retryAt ? ` (an account is back ${when(m.retryAt)})` : ''}`).join(' · ')}</Note>}
+      {s.byModel.length > 0 && <Note tone="danger">{s.byModel.map((m) => `${m.jobs} job${m.jobs === 1 ? ' waits' : 's wait'} for ${model(m.model)} since ${when(m.since)}${m.retryAt ? ` (an account is back ${when(m.retryAt)})` : ''}`).join(' · ')}</Note>}
       {s.error && <Note tone="danger">{s.error}</Note>}
       {s.note && <Note>{s.note}</Note>}
       <div className="axp-claude-accounts__switch-bar">
         <Switch label="API overflow" hint="With no subscription left for a job's model, it may move to an API account with that model (billed per token). Turning it on is your own click." checked={s.overflow} disabled={s.busy}
           onChange={(v) => void act('settings', { apiOverflow: v })} />
+        {!fixed && <SelectField label="Layout" value={asset.id} options={SWITCHES_ASSETS.map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => rt.settings.set(SWITCHES_LAYOUT_KEY, v)} />}
         <Button size="sm" tone="ghost" icon="refresh" data-control="button:claude-accounts.retry-waiting" disabled={s.busy || !s.waiting.length} onClick={() => void act('retry-waiting')}>Retry waiting jobs</Button>
       </div>
       {layout === 'split'

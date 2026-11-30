@@ -12,7 +12,7 @@ import { pluginFetch } from '@console/plugins';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
 import { JobRouting, ROUTING_ASSETS, loadRouting, useApiAccounts } from './routing';
-import { Switches } from './switches';
+import { SWITCHES_ASSETS, Switches } from './switches';
 import './claude-accounts.css';
 
 const ID = 'ai.amberx.axf.console.claude-accounts';
@@ -367,7 +367,7 @@ export const plugin: AxfWebLibrary = {
     rt.actions.register('claude-accounts.overflow-off', overflow(false), { label: 'Turn Claude API overflow off' });
     rt.actions.register('claude-accounts.switches', () => showTab(rt, 'switches'), { label: 'Claude account switches' });
     // the Job routing layouts are settings assets (the UI Review options): in the registry, so the asset library lists them
-    for (const a of ROUTING_ASSETS) rt.registry.register(a as Parameters<typeof rt.registry.register>[0], 'app', ID);
+    for (const a of [...ROUTING_ASSETS, ...SWITCHES_ASSETS]) rt.registry.register(a as Parameters<typeof rt.registry.register>[0], 'app', ID);
     void loadRouting().catch(() => undefined);
     listeners.add((v) => paint(rt, v));
     const tick = () => { if (document.visibilityState === 'visible') void load().catch(() => undefined); };
