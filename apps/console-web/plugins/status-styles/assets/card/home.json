@@ -1,0 +1,28 @@
+{
+  "$axf": "asset@1",
+  "type": "card",
+  "id": "status-styles-home",
+  "name": "Status styles",
+  "version": "1.0.0",
+  "description": "Status styles on Home: Status styles: saved styles and own presets.",
+  "author": "AmberX AXF (gate fixer home-card)",
+  "tags": [
+    "home",
+    "plugin-home"
+  ],
+  "data": {
+    "title": "Status styles",
+    "icon": "box",
+    "source": {
+      "kind": "command",
+      "plugin": "status-styles",
+      "command": "config"
+    },
+    "view": "auto",
+    "refresh": {
+      "kind": "every",
+      "every": 60
+    },
+    "size": "m"
+  }
+}
