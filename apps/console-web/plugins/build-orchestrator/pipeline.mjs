@@ -1674,8 +1674,11 @@ export function requeueAfterParallel({ now = Date.now() } = {}) {
   return out;
 }
 
-/** A builds@1 build whose every step is done and whose work is on a branch or a PR: it is the lander's, not the Queue's. */
-export const finishedWork = (b) => !!b && b.flow !== P2.FLOW && (b.steps?.length ?? 0) > 0 && !BP.openSteps(b).length && !!(b.pr || b.branch);
+/**
+ * A builds@1 build whose every step is done and whose work is on a branch or a PR: it is the lander's, not the Queue's.
+ * A deleted, archived or hidden row is nobody's (the store's rows by status still carry deleted ones).
+ */
+export const finishedWork = (b) => !!b && !b.deleted && !b.archived && !b.hidden && b.flow !== P2.FLOW && (b.steps?.length ?? 0) > 0 && !BP.openSteps(b).length && !!(b.pr || b.branch);
 
 /**
  * A builds@1 build in the Queue with every step done (a hand retry of a finished build, Nov 30 2026: B-3438 sat there
