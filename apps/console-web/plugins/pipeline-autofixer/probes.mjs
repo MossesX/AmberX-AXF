@@ -403,10 +403,12 @@ register({
     const q = await ctx.builds(['failed', 'fixing', 'escalated', 'blocked']);
     if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
     // a retry touches the build (attempt, status log); a failed row nobody has written to since is waiting for no one
-    const rows = (q.json.items || []).filter((b) => (ageMin(b.updatedAt || b.statusAt, ctx.now) ?? 1e9) > T.failedMin);
+    // a fixing build whose retry-ladder session is up (its tmux session runs) has its retry: it is being worked on
+    const tm = await ctx.tmux(); const live = new Set((tm || []).filter((t) => !t.dead).map((t) => t.name));
+    const rows = (q.json.items || []).filter((b) => (ageMin(b.updatedAt || b.statusAt, ctx.now) ?? 1e9) > T.failedMin && !(b.status === 'fixing' && b.session && live.has(b.session)));
     return standing(rows, ctx.now, { what: `failed / fixing build(s) untouched for over ${T.failedMin} min`, severity: 'high',
       fix: 'See what failed: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs attempts <id>` and `… escalated`. Retry: `… retry <id>` (or `… retry-all`); a landing failure: `node deploy/lander/run.mjs fix <id> --by autofixer`. Old rows that will never be built belong in the archive: `… archive <id…>`.' }) // axf-plugin:build-orchestrator
-      || pass(`${(q.json.items || []).length} failed / fixing build(s), all touched in the last ${T.failedMin} min`);
+      || pass(`${(q.json.items || []).length} failed / fixing build(s), each touched in the last ${T.failedMin} min or with its retry session running`);
   },
 });
 
