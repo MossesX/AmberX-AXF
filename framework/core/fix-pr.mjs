@@ -39,7 +39,10 @@ const slug = (id) => String(id || '').replace(/[^a-z0-9-]+/gi, '-').replace(/^-+
 export const isFixBuildId = (id) => /^fix-.+-\d+$/.test(String(id || ''));
 /** The fix build of attempt `n` for `build`: its id and its branch (off main). Ids stay within builds@1's 80 characters. */
 export const fixBuildId = (build, n) => `fix-${slug(build).slice(0, 80 - 5 - String(int(n) || 1).length)}-${int(n) || 1}`;
-export const fixBranch = (build, n) => `fix/${slug(build)}-${int(n) || 1}`;
+/** fix/<build>-<n>: the fix build's id with `/` after `fix`, so the branch and the build always name each other. */
+export const fixBranch = (build, n) => fixBuildId(build, n).replace(/^fix-/, 'fix/');
+/** The branch of a fix build, from its id ('' when the id is not a fix build's). */
+export const fixBranchOfId = (id) => (isFixBuildId(id) ? String(id).replace(/^fix-/, 'fix/') : '');
 /** The tmux / headless session a fix build's session runs in (`axf-fix-*`: expected-state allows the pattern). */
 export const fixSessionName = (build, n) => `axf-fix-${slug(build).slice(0, 60)}-${int(n) || 1}`;
 
