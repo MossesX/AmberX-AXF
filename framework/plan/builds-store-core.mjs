@@ -35,6 +35,11 @@
  *
  *     origin                       build-origin@1 (framework/core/build-origin.mjs): Brett's verbatim words that started it,
  *                                  when / where / who launched it, the brief, later addenda; merged, never overwritten
+ *     fixFor                       fix-pr@1 (framework/core/fix-pr.mjs), on a fix build: { build, attempt, failedHead,
+ *                                  failedChecks }: the build whose one CI run was red, and which attempt this fix is.
+ *     fixPrs                       fix-pr@1, on the original: [{ build, pr, branch, attempt, state, at }], oldest attempt
+ *                                  first; state fix-pending | fix-open | ci-red | fix-landed. Both optional: absent on
+ *                                  every build without a red CI run, so older records load unchanged (no migration).
  *     recoveries                   build-watchdog@1 (framework/core/build-watchdog.mjs): every time the watchdog found the
  *                                  build marked Building with no live session and fixed it ({ at, buildId, phase, step,
  *                                  cause, exit, action, attempt, account, notified, … }), oldest first, the newest 50 kept.
@@ -57,6 +62,7 @@ import * as P2 from '../core/pipeline-status.mjs';
 import { normDecision } from '../core/model-triage.mjs';
 import { guardStatus, normAttempts, normEscalation, normFailure, normLanded, normPipeline } from '../core/build-pipeline.mjs';
 import { normRecoveries, normRecovery } from '../core/build-watchdog.mjs';
+import { FIX_LINK_STATES, normFixFor, normFixPr, normFixPrs } from '../core/fix-pr.mjs';
 import { isBuildId, namesOf, shortBuildId, uniqueBuildId } from '../core/build-id.mjs';
 import { DEMO_PREFIX, demoTag, demoViolations, isDemo, isDemoId } from '../core/demo-build.mjs';
 
@@ -249,6 +255,7 @@ export function normBuild(b, ctx = {}) {
   const priority = normPriority(o.priority) || (retired.includes('urgent') ? 'P0' : '');
   const origin = normOrigin(o.origin); // build-origin@1: what Brett said that started it (framework/core/build-origin.mjs)
   const recoveries = normRecoveries(o.recoveries); // build-watchdog@1: the watchdog's fixes (framework/core/build-watchdog.mjs)
+  const fixFor = normFixFor(o.fixFor); const fixPrs = normFixPrs(o.fixPrs); // fix-pr@1: red CI is fixed by its own PR off main (framework/core/fix-pr.mjs)
   return {
     id,
     title: str(o.title, 300) || 'Untitled build',
@@ -286,6 +293,8 @@ export function normBuild(b, ctx = {}) {
     ...(normEscalation(o.escalation) ? { escalation: normEscalation(o.escalation) } : {}),
     ...(normShippedRef(o.shipped) ? { shipped: normShippedRef(o.shipped) } : {}), // shipped-manifest@1 ref: the manifest the orchestrator sent when it landed (sidecar _claude/builds/shipped/<id>.json)
     ...(recoveries.length ? { recoveries } : {}), // build-watchdog@1: optional, only once the watchdog has fixed the build
+    ...(fixFor ? { fixFor } : {}), // fix-pr@1: on a fix build, the build whose red CI it fixes
+    ...(fixPrs.length ? { fixPrs } : {}), // fix-pr@1: on the original, its fix PRs, oldest attempt first
     steps,
     profiles,
     order,
@@ -646,6 +655,13 @@ export function validateStore(store) {
     if (b.recoveries !== undefined) {
       if (!Array.isArray(b.recoveries) || !b.recoveries.length) err(`${at}.recoveries`, 'is absent until the watchdog fixed the build, then a non-empty list');
       else b.recoveries.forEach((r, j) => { const x = normRecovery(r); if (!x) err(`${at}.recoveries[${j}]`, 'is not a watchdog-recovery@1 (needs at, a known action, a cause)'); else if (x.cause === 'unknown' && r.cause !== 'unknown') err(`${at}.recoveries[${j}].cause`, `"${r.cause}" is not a watchdog cause`); });
+    }
+    // fix-pr@1: both optional; a fix build names its original and the attempt, a link names its fix build, attempt and a known state
+    if (b.fixFor !== undefined && !normFixFor(b.fixFor)) err(`${at}.fixFor`, 'is { build, attempt, failedHead, failedChecks } on a fix build and absent otherwise');
+    if (b.fixFor !== undefined && normFixFor(b.fixFor)?.build === b.id) err(`${at}.fixFor.build`, 'a fix build never fixes itself');
+    if (b.fixPrs !== undefined) {
+      if (!Array.isArray(b.fixPrs) || !b.fixPrs.length) err(`${at}.fixPrs`, 'is absent until a fix PR is opened, then a non-empty list');
+      else b.fixPrs.forEach((l, j) => { if (!normFixPr(l)) err(`${at}.fixPrs[${j}]`, 'is not a fix link (needs build and attempt)'); else if (!FIX_LINK_STATES.includes(l.state)) err(`${at}.fixPrs[${j}].state`, `"${l.state}" is not one of ${FIX_LINK_STATES.join(', ')}`); });
     }
     if (!Array.isArray(b.steps)) return err(`${at}.steps`, 'must be a list');
     const sids = new Set();
