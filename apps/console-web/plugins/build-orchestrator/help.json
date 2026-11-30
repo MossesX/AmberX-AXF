@@ -512,6 +512,12 @@
         "title": "Save allowed accounts",
         "text": "Saves which API accounts the dispatcher may send builds to. None ticked means any of them.",
         "kind": "button"
+      },
+      {
+        "target": "api-accounts-comma-separated-empty-any",
+        "title": "API accounts",
+        "text": "Shown when the Claude accounts plugin is off: type the API account names the dispatcher may use, separated by commas. Leave it empty to allow any of them, then press Save allowed accounts.",
+        "kind": "field"
       }
     ],
     "intros": []
