@@ -12,7 +12,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { pluginApi } from '@console/plugins';
 import * as tc from './tree-core.mjs';
 import type { Item, Link, State } from './tree-core.mjs';
-import type { HistoryRow, OrchAction } from './live-core.mjs';
+import type { FixLink, HistoryRow, OrchAction } from './live-core.mjs';
 
 export const FOLDER = 'plan-studio-2';
 export const VIEW = 'plan-studio-2';
@@ -95,7 +95,7 @@ async function post(op: Op, body: Record<string, unknown>, { quiet = false } = {
     return r;
   } finally { set({ busy: false }); }
 }
-export const addItem = (o: { parent?: string | null; kind?: string; title: string; body?: string; index?: number; priority?: string; model?: string; minutes?: number; tags?: string[]; status?: string }) => post('add', o);
+export const addItem = (o: { parent?: string | null; kind?: string; title: string; body?: string; index?: number; priority?: string; model?: string; minutes?: number; tags?: string[]; status?: string }) => post('add', { ...o, via: 'button' }); // via: which surface asked for the plan's build ID (build-id@1)
 export const renameItem = (id: string, title: string) => post('rename', { id, title });
 export const editItem = (id: string, patch: Partial<Item>) => post('edit', { id, patch });
 export const moveItem = (id: string, parent: string | null, index?: number) => post('move', { id, parent, index });
@@ -113,6 +113,9 @@ export const sendToEmergency = (id: string, o: { buildId?: string; said?: string
 export const sayCommand = (text: string) => post('say', { text });
 /** One orchestrator action on a sent plan or step: the tap goes to the server, which asks the orchestrator. */
 export const orchestrate = (id: string, action: OrchAction) => post('orchestrate', { id, action });
+/** The fix PRs of the build a plan was sent as (fix-prs@1; GET fix-prs/<item>). */
+export interface PlanFixPrs { ok: boolean; build: string; state: string; label: string; count: number; needsLook: boolean; fixPrs: FixLink[]; say: string }
+export const fixPrsOf = (id: string) => api.call<PlanFixPrs>(`fix-prs/${encodeURIComponent(id)}`);
 export async function historyOf(id: string): Promise<HistoryRow[]> {
   const r = await api.call<{ ok: boolean; history?: HistoryRow[]; error?: string }>(`history/${encodeURIComponent(id)}`);
   if (!r.ok) throw new Error(r.error || 'no history');

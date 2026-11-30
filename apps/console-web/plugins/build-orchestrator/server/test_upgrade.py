@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as d:
         p = subprocess.run(["node", str(CLI), *args, "--json"], cwd=ROOT, capture_output=True, text=True, env=env or clean, timeout=60)
         return json.loads(p.stdout.strip().splitlines()[-1])
 
-    cli("act", json.dumps({"action": "add", "title": "Up", "steps": [{"text": "a", "model": "Opus", "estimate": "5 min"}, {"text": "b", "model": "Fable", "estimate": "5 min"}]}))
+    cli("act", json.dumps({"action": "add", "id": "up", "title": "Up", "steps": [{"text": "a", "model": "Opus", "estimate": "5 min"}, {"text": "b", "model": "Fable", "estimate": "5 min"}]}))
     cli("act", json.dumps({"action": "step", "id": "up", "step": "s1"}))
     r = cli("act", json.dumps({"action": "approve", "id": "up", "phase": 1, "approver": {"by": "brett", "via": "console"}}))
     check(not r["ok"] and "needs Brett" in r["error"], "an approver inside the change is ignored: refused")

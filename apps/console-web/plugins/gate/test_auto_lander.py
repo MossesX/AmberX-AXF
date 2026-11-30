@@ -126,6 +126,15 @@ ok(v["status"] == "warn" and "failed 4 times" in v["summary"] and "nobody needs 
 ok(h.check({**up, "service": {**up["service"], "paused": True, "pausedAt": iso(now - 13 * 3600000)}}, now)["status"] == "warn", "paused for 13 h is amber")
 ok(h.check({"ok": False, "message": "x"}, now)["status"] == "unknown", "unreadable status is unknown, not red at once")
 ok(h.fix_all({"escalations": []}, lambda b: {"ok": True})["state"] == "done", "nothing escalated: nothing to do")
+# fix-pr@1: a fix chain at its third attempt is on the systems check; Fix starts the next attempt now
+chain = {"build": "b-one", "pr": 7, "attempts": 3, "state": "fix-pending", "since": iso(now - 3600000), "why": "2 fix PRs were red for b-one (tests). Fix attempt 3 is being built.",
+         "fixPrs": [{"build": "fix-b-one-1", "pr": 8, "attempt": 1, "state": "ci-red"}, {"build": "fix-b-one-2", "pr": 9, "attempt": 2, "state": "ci-red"}, {"build": "fix-b-one-3", "pr": 0, "attempt": 3, "state": "fix-pending"}]}
+v = h.check({**up, "fixChains": [chain]}, now)
+ok(v["status"] == "error" and "fix attempt 3" in v["summary"] and "b-one" in v["summary"], f"fix chain summary: {v['summary']}")
+ok(v["link"] == "view:build-orchestrator/row:b-one/fix-pr:3", f"fix chain link: {v['link']}")
+ok("attempt 1 #8: red, closed" in v["details"][0] and "attempt 3: being built" in v["details"][0] and "nothing is skipped" in v["details"][-1], f"fix chain details: {v['details']}")
+fixed = []
+ok(h.fix_all({"escalations": [], "fixChains": [chain]}, lambda b: fixed.append(b) or {"ok": True})["state"] == "started" and fixed == ["b-one"], "Fix makes the chain's next attempt due now")
 
 
 class Reg:

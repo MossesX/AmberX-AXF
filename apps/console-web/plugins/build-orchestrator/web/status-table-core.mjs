@@ -17,13 +17,17 @@
  */
 
 export const BUILD_STATUSES = Object.freeze(['pending', 'splitting', 'split', 'pulling-main', 'assigning-models', 'ready', 'sending', 'building', 'build-complete', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'landed', 'failed']);
+/** Beside the contract: a build the intake gate refused (build-id@1) stays on the table as Rejected, with its reason, until a person un-rejects it. */
+export const PARKED_STATUSES = Object.freeze(['rejected']);
+/** Every status a row of the table can show: the contract's, then the parked ones. */
+export const TABLE_STATUSES = Object.freeze([...BUILD_STATUSES, ...PARKED_STATUSES]);
 export const STEP_STATUSES = Object.freeze(['pending', 'pulling-main', 'ready', 'sending', 'building', 'completed', 'in-pr', 'failed']);
 
 const LABEL = Object.freeze({
   pending: 'Pending', splitting: 'Splitting', split: 'Pending', 'pulling-main': 'Pulling main', 'assigning-models': 'Assigning models',
   ready: 'Ready for build', sending: 'Sending', building: 'Building', 'build-complete': 'Build complete', 'merging-pr': 'Merging to one PR',
   'pr-pulling-main': 'PR pulling main', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed',
-  completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed',
+  completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed', rejected: 'Rejected',
 });
 
 /** The merge queue: a read-only view of the same rows, from merging-pr through merging-main. */
@@ -35,6 +39,7 @@ export const TERMINAL = Object.freeze(['landed']);
 export const LEGACY_BUILD = Object.freeze({ running: 'building', waiting: 'building', queued: 'ready', built: 'build-complete', landing: 'merging-pr', fixing: 'failed', blocked: 'failed', escalated: 'failed', complete: 'landed', archived: null });
 
 import { buildNumber, normSplit, splitLabel, stepSplitLabel, viewOf } from './pipeline-view-core.mjs';
+import { FIX_STATE_LABEL, FIX_STATE_TONE, fixFlowState, fixPrsView, normFixFor, normFixPrs } from '../../../../../framework/core/fix-pr.mjs';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
@@ -54,7 +59,7 @@ export function statusLabel(status, attempt = 0) {
 export function buildStatus(b) {
   if (!b || b.deleted) return null;
   const s = str(b.status);
-  if (BUILD_STATUSES.includes(s)) return s;
+  if (BUILD_STATUSES.includes(s) || PARKED_STATUSES.includes(s)) return s;
   if (s in LEGACY_BUILD) return LEGACY_BUILD[s];
   return 'pending';
 }
@@ -132,6 +137,28 @@ export function clashOf(b) {
     runAllLabel: 'Run all', deferLabel: 'Defer', runAllLine: str(opt('run-all').line), deferLine: str(opt('defer').line) };
 }
 
+/**
+ * The fix PRs of a build (fix-pr@1: red CI is fixed by its own PR off main), as the row draws them, or null:
+ *   on the original   chain: every fix attempt, oldest first ({ attempt, build, pr, branch, state, label, tone, url,
+ *                     title, target: row:<build>/fix-pr:<n>, address: the same place as a console-control@1 address }); state / label / tone: where the newest stands
+ *                     (`landing-on-fix` once the build lands on top of it); needsLook from the third attempt on
+ *   on a fix build    fixFor: { build, attempt, title, target: row:<build> }, the build it fixes ("Fixes <build>")
+ * `all` is every build read with it (the fix builds' titles and PRs); the repo URL comes from any PR link among them.
+ */
+export function fixOf(b, all = []) {
+  const fixFor = normFixFor(b?.fixFor); const links = normFixPrs(b?.fixPrs);
+  if (!fixFor && !links.length) return null;
+  const list = Array.isArray(all) ? all : [];
+  const repoUrl = [b, ...list].map((x) => /^(https?:\/\/[^\s]+?)\/pull\/\d+/.exec(str(x?.pr))?.[1]).find(Boolean) || '';
+  const v = fixPrsView(b, { builds: list, repoUrl });
+  const state = fixFlowState(b, { onFix: !!(b?.landing && typeof b.landing === 'object' && b.landing.onFix) && b.status !== 'failed' });
+  return {
+    fixFor: v.fixFor ? { build: v.fixFor.build, attempt: v.fixFor.attempt, title: v.fixFor.title || v.fixFor.build, target: v.fixFor.target, failedChecks: v.fixFor.failedChecks } : null,
+    chain: v.fixPrs.map((l) => ({ attempt: l.attempt, build: l.build, pr: l.pr, branch: l.branch, state: l.state, label: l.label, tone: l.tone, url: l.url, title: l.title, at: l.at, target: l.target, address: l.address })),
+    state, label: state ? FIX_STATE_LABEL[state] : '', tone: state ? FIX_STATE_TONE[state] : '', needsLook: v.needsLook,
+  };
+}
+
 export function buildRow(b, all = []) {
   const status = buildStatus(b);
   if (!status) return null;
@@ -153,6 +180,8 @@ export function buildRow(b, all = []) {
     // pipeline-status@1: the build number, what it is doing now (badge, line, waiting reason, merge line) and who split it
     number: buildNumber(b), view: viewOf(b, Array.isArray(all) ? all : []), split: normSplit(b.split), splitLabel: splitLabel(normSplit(b.split)),
     clash: clashOf(b),
+    // fix-pr@1: its fix PRs (an original), or the build it fixes (a fix build); null on every other build
+    fix: fixOf(b, all),
   };
 }
 
@@ -183,7 +212,7 @@ export function ensureViews(rows) {
 
 /** The values each toolbar filter offers, from the rows (accounts and models as seen on builds and steps). */
 export function filterOptions(rows) {
-  const accounts = new Set(); const models = new Set(); const counts = Object.fromEntries(BUILD_STATUSES.map((s) => [s, 0]));
+  const accounts = new Set(); const models = new Set(); const counts = Object.fromEntries(TABLE_STATUSES.map((s) => [s, 0]));
   for (const r of rows) {
     counts[r.status] += 1;
     for (const v of [r.account, ...r.steps.map((s) => s.account)]) if (v && v !== 'mixed') accounts.add(v);

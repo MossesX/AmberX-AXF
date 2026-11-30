@@ -21,6 +21,14 @@ test('statuses only move forward; failed retries forward into a landing phase', 
   assert.ok(!L.canMoveStep('in-pr', 'completed'));
 });
 
+test('build-id@1: a build with no id or a rejected build is never in the merge line', () => {
+  const ok = { id: 'ok', status: 'build-complete', completedAt: at };
+  const line = L.lineOf([{ status: 'build-complete', completedAt: at }, { id: '', status: 'build-complete' }, { id: 'rej', status: 'rejected', rejection: { reason: 'not-from-plan-studio' }, archivedFrom: 'build-complete' },
+    { id: 'still', status: 'build-complete', rejection: { reason: 'repeat' } }, ok]);
+  assert.deepEqual(line.map((b) => b.id), ['ok']);
+  assert.equal(L.pickBuild([{ id: 'rej', status: 'rejected', rejection: { reason: 'bad-format' } }]).build, null);
+});
+
 test('one build at a time: the one in flight first, else the oldest build-complete', () => {
   const builds = [
     { id: 'a', status: 'build-complete', completedAt: '2026-11-19T10:00:00Z' },
@@ -113,28 +121,30 @@ test('CI: every required check must have reported on the head before it is green
   assert.equal(L.ciOf([...rerun].reverse()).ci, 'success', 'whatever order GitHub lists them in');
 });
 
-test('failure ladder: red CI goes straight to a fix session on the PR as it is (no re-run); a group splits only when the red check names one step (L2-08)', () => {
+test('failure ladder: red CI goes out as its own fix PR off main (no re-run, no fix on the branch, no split, no stop)', () => {
   const b = { id: 'b', status: 'running-ci' };
   const f1 = L.failure(b, 'ci-red', { status: 'running-ci', groupSize: 3, reruns: 0, at });
-  assert.equal(f1.attempt, 1); assert.equal(f1.failure.retry, 'fix', 'a real red is never re-run'); assert.equal(f1.failure.notBefore, at, 'straight to the fix session: no backoff');
+  assert.equal(f1.attempt, 1); assert.equal(f1.failure.retry, 'fix-pr', 'a real red is never re-run and never fixed on the branch'); assert.equal(f1.failure.notBefore, at, 'the fix goes out at once: no backoff');
   assert.equal(f1.failure.infra, false);
-  const f2 = L.failure({ ...b, landing: { attempt: 1 } }, 'ci-red', { status: 'running-ci', groupSize: 3, reruns: 0, fixes: 1, at });
-  assert.equal(f2.attempt, 2); assert.equal(f2.failure.retry, 'fix', 'red CI on a combined PR goes to a fix session first, never straight to a split');
-  assert.ok(f2.failure.notBefore > at, 'the second fix waits its backoff');
+  // red again on top of a landed fix: the next fix PR, at once, whatever the count; the chain never stops
+  for (const n of [1, 4, 9]) {
+    const f = L.failure({ ...b, landing: { attempt: n } }, 'ci-red', { status: 'running-ci', groupSize: 3, reruns: 1, fixes: 5, tiedStep: 's2', at }).failure;
+    assert.equal(f.retry, 'fix-pr', `attempt ${n + 1}`); assert.equal(f.notBefore, at); assert.ok(!f.needsBrett, 'a red CI never stops for Brett: no hand fix');
+  }
   // only an infra error with no test output is re-dispatched, once per head
   const inf = L.failure(b, 'ci-red', { groupSize: 1, reruns: 0, infra: true, at }).failure;
   assert.equal(inf.retry, 'rerun'); assert.equal(inf.notBefore, at); assert.equal(inf.infra, true);
-  assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 1, infra: true, at }).failure.retry, 'fix', 'the infra re-dispatch is once per head');
-  assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 0, infra: true, at }, L.normConfig({ flakyReruns: 0 })).failure.retry, 'fix', 'off: no re-dispatch at all');
-  assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 1, at }).failure.retry, 'fix');
-  assert.equal(L.failure(b, 'ci-red', { groupSize: 3, reruns: 1, fixes: 2, tiedStep: 's2', at }).failure.retry, 'split', 'fixes used up and the log names one step: split');
-  const stop = L.failure(b, 'ci-red', { groupSize: 3, reruns: 1, fixes: 2, at }).failure;
-  assert.equal(stop.retry, 'hold', 'fixes used up and no one step named: stop, the PR stays whole'); assert.equal(stop.needsBrett, true); assert.equal(stop.resume, 'fix');
+  assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 1, infra: true, at }).failure.retry, 'fix-pr', 'the infra re-dispatch is once per head');
+  assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 0, infra: true, at }, L.normConfig({ flakyReruns: 0 })).failure.retry, 'fix-pr', 'off: no re-dispatch at all');
+  assert.equal(L.retryStatus({ retry: 'fix-pr', status: 'running-ci' }), 'pr-pulling-main', 'once the fix is on main, main goes into the build first');
+  // the rules gate keeps its fix session on the branch, and its top
+  const stop = L.failure(b, 'rules', { groupSize: 3, fixes: 2, at }).failure;
+  assert.equal(stop.retry, 'hold', 'fixes used up: stop, the PR stays whole'); assert.equal(stop.needsBrett, true); assert.equal(stop.resume, 'fix');
   assert.equal(L.failure(b, 'clash-steps', { at }).failure.retry, 'split');
   assert.equal(L.failure(b, 'clash-main', { at }).failure.retry, 'fix');
   assert.equal(L.failure(b, 'merge', { at }).failure.retry, 'pull-main');
   assert.equal(L.failure(b, 'nonsense', { status: 'merging-pr', at }).failure.kind, 'infra');
-  assert.equal(L.retryStatus(f2.failure), 'running-ci');
+  assert.equal(L.retryStatus({ retry: 'fix', status: 'running-ci' }), 'running-ci');
   assert.equal(L.retryStatus({ retry: 'split' }), 'merging-pr');
   assert.equal(L.retryStatus({ retry: 'pull-main' }), 'pr-pulling-main');
   assert.equal(L.retryStatus({ retry: 'same', status: 'merging-main' }), 'merging-main');
@@ -182,7 +192,7 @@ test('queue rows show the right counter: the landing run\'s own, the dispatcher\
 });
 
 test('a stopped build goes to the back of the line, shows on the systems check, and is released by a re-send', () => {
-  const stopped = { id: 'old', status: 'failed', statusAt: '2026-11-21T02:00:00Z', completedAt: '2026-11-20T01:00:00Z', landing: { attempt: 6 }, failure: L.failure({ landing: { attempt: 5 } }, 'ci-red', { status: 'running-ci', reruns: 1, fixes: 2, pr: 867, why: 'CI is red on abc (tests)', failing: ['tests'], at }).failure };
+  const stopped = { id: 'old', status: 'failed', statusAt: '2026-11-21T02:00:00Z', completedAt: '2026-11-20T01:00:00Z', landing: { attempt: 6 }, failure: L.failure({ landing: { attempt: 5 } }, 'rules', { status: 'running-ci', fixes: 2, pr: 867, why: 'build rules fail at the gate (tests)', failing: ['tests'], at }).failure };
   const waiting = { id: 'next', status: 'build-complete', completedAt: '2026-11-21T03:00:00Z' };
   const p = L.pickBuild([stopped, waiting]);
   assert.equal(p.build.id, 'next', 'a build that needs Brett never holds the merge line'); assert.deepEqual(p.others, ['old']);

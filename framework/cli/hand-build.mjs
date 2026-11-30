@@ -4,7 +4,9 @@
  * so they had no steps to tick, nothing to link, and the lander never saw their green PRs).
  *
  * A hand build is a headless session somebody started outside the orchestrator (axHub vps.build_start, a console
- * launch) in a build worktree: a git worktree on the branch `claude/<session name>`. The launcher
+ * launch) in a build worktree: a git worktree on the branch `claude/<session name>` (or, for the lander's fix builds,
+ * fix-pr@1, on `fix/<build>-<n>` under the session name `fix-<build>-<n>`; that record is filed by the lander before
+ * the session starts and carried on here). The launcher
  * (deploy/claude-headless.sh) calls `start` once the session really runs and `exit` when it ends:
  *
  *   start   one Pipeline 2.0 build, tagged `hand: { at, by }`, with one step (`s1`) that is already `building` in the
@@ -36,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import * as P2 from '../core/pipeline-status.mjs';
 import * as core from '../plan/builds-store-core.mjs';
 import { modelKey } from '../core/model-policy.mjs';
+import { fixBranchOfId, isFixBuildId } from '../core/fix-pr.mjs';
 import { activeProfile } from './persist.mjs';
 import { loadStore, setFlowStatus, withStore } from './builds-store.mjs';
 import { crewSay } from './crew-say.mjs';
@@ -97,7 +100,8 @@ export function eligible({ name = '', dir = '', env = process.env } = {}) {
   if (!ID_RE.test(id)) return { ok: false, why: `"${id}" is not a build id` };
   if (!dir || !existsSync(dir)) return { ok: false, why: 'no worktree folder' };
   const branch = branchOf(dir, env);
-  if (branch !== `claude/${id}`) return { ok: false, why: `branch ${branch || '(none)'} is not this session's build branch (claude/${id})` };
+  // a fix build (fix-pr@1: the lander's fix for a red CI) works on fix/<build>-<n>, the branch its id names
+  if (branch !== `claude/${id}` && !(isFixBuildId(id) && branch === fixBranchOfId(id))) return { ok: false, why: `branch ${branch || '(none)'} is not this session's build branch (claude/${id})` };
   return { ok: true, why: '', id, branch };
 }
 

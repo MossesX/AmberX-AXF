@@ -6,7 +6,8 @@ import { pluginApi } from '@console/plugins';
 import * as consoleApi from '@console/api';
 import { addLoadedSource } from '@console/control/search';
 import { AccountsPanel, ApprovalsPanel, FOLDER, GroupsPanel, OrchestratorPage, RulesPanel, SETTINGS_TABS, TABS, WatchdogStatusPanel, openTab } from './ui';
-import { StatusTable } from './StatusTable';
+import { FIX_PR_LAYOUTS, StatusTable, fixPrAnchor, fixPrLayout, setFixPrLayout } from './StatusTable';
+import type { FixLink } from './status-table-core.mjs';
 import { MERGE_QUEUE, ensureViews, statusLabel, type TableRow } from './status-table-core.mjs';
 import { focusBuild } from './focus';
 import { mergeTogether, mergeTogetherLine } from './mergeTogether';
@@ -121,6 +122,9 @@ export const plugin: AxfWebLibrary = {
       if (!id) return;
       // fill every slot deep links: build-orchestrator/pipeline/slots and build-orchestrator/<build>/steps
       if (/^(pipeline\/)?slots$/i.test(id)) { openTab('active'); flashWhenReady(() => document.getElementById(SLOTS_ANCHOR), 5000); return; }
+      // a build's fix PRs (fix-pr@1): build-orchestrator/<build>/fix-pr[:<n>], the address row:<build>/fix-pr:<n>
+      const fx = /^(?:row:)?(.+?)\/(?:fix-prs?(?::(\d+))?|step:fix-pr-(\d+))$/i.exec(id);
+      if (fx?.[1]) { void showFixPr(fx[1], Number(fx[2] ?? fx[3]) || 0); return; }
       const steps = /^(.+?)\/steps$/i.exec(id);
       if (steps?.[1]) { await open(encodeURIComponent(steps[1])); flashWhenReady(() => document.getElementById(stepsAnchor(steps[1] ?? '')), 8000); return; }
       // the Watchdog tab (deep link build-orchestrator/watchdog, optionally ?build=<id>: that build's row and its fixes)
@@ -134,6 +138,37 @@ export const plugin: AxfWebLibrary = {
       try { if ((await hasBuild(id)) === false) rt.toast(`No build "${id}" in the builds store.`, 'warning'); }
       catch { /* the table shows its own error */ }
     };
+    /**
+     * A build's fix PRs (fix-pr@1: red CI is fixed by its own PR off main): its row comes forward and expands, the
+     * attempt asked for (else the newest) is highlighted, and the answer of GET fix-prs/<build> is said in one line.
+     * The same record as MCP build-orchestrator_fix-prs, `orchestrator.mjs fix-prs <id>` and the voice action build.fixPrs.
+     */
+    type FixPrs = { ok: boolean; error?: string; build: string; title: string; state: string; label: string; count: number; needsLook: boolean; original: string; fixFor: { build: string; attempt: number } | null; fixPrs: FixLink[]; chain: FixLink[] };
+    const fixPrsLine = (r: FixPrs) => (r.fixFor ? `${r.build} is fix attempt ${r.fixFor.attempt} for ${r.fixFor.build}.`
+      : r.count ? `${r.title}: ${r.label}${r.needsLook ? '. The fix PRs before it were red; the chain goes on by itself' : ''}.`
+        : `${r.title} has no fix PR: its CI has not been red.`);
+    const showFixPr = (build: string, n = 0) => {
+      const id = decodeURIComponent(build).trim();
+      if (!id) { rt.toast('Name a build: build-orchestrator.fix-prs:<build>[/<attempt>]', 'warning'); return Promise.resolve(null); }
+      rt.navigate('build-orchestrator'); focusBuild(id);
+      return pipeApi.call<FixPrs>(`fix-prs/${encodeURIComponent(id)}`).then((r) => {
+        if (!r.ok) throw new Error(r.error ?? `no build "${id}"`);
+        const at = n || r.fixPrs[r.fixPrs.length - 1]?.attempt || 0;
+        if (at) flashWhenReady(() => document.getElementById(fixPrAnchor(r.build, at)), 8000);
+        rt.toast(fixPrsLine(r), r.needsLook ? 'warning' : 'info', 'Build orchestrator');
+        return r;
+      }).catch((e: Error) => { rt.toast(e.message, 'danger', 'Build orchestrator'); return null; });
+    };
+    const fixArg = (arg = '') => { const m = /^(?:row:)?(.+?)(?:[/|](?:fix-pr:|step:fix-pr-)?(\d+))?$/.exec(decodeURIComponent(arg).trim()); return { build: m?.[1] ?? '', n: Number(m?.[2]) || 0 }; };
+    rt.actions.register('build-orchestrator.fix-prs', ([arg]) => { const a = fixArg(arg ?? ''); return showFixPr(a.build, a.n); }, { label: "Build orchestrator: a build's fix PRs (<build>[/<attempt>]): the PR, the attempt and where it stands", params: true, effect: 'navigate' });
+    rt.actions.register('build-orchestrator.fix-pr-layout', ([arg]) => {
+      const want = decodeURIComponent(arg ?? '').trim().toLowerCase();
+      if (!want) { rt.toast(`Fix PRs show as: ${fixPrLayout()} (${FIX_PR_LAYOUTS.join(', ')})`, 'info', 'Build orchestrator'); return fixPrLayout(); }
+      if (!(FIX_PR_LAYOUTS as readonly string[]).includes(want)) { rt.toast(`Pick one of: ${FIX_PR_LAYOUTS.join(', ')}`, 'warning', 'Build orchestrator'); return fixPrLayout(); }
+      const v = setFixPrLayout(want); rt.toast(`Fix PRs on a build row now show as: ${v}`, 'success', 'Build orchestrator'); return v;
+    }, { label: 'Build orchestrator: how a build row shows its fix PRs (chip = the newest attempt, chain = every attempt, dot = a quiet dot and count)', params: true });
+    // voice (AmberX): "fix PRs of <build>", "where is the fix for <build>"
+    rt.actions.register('build.fixPrs', ([arg]) => { const a = fixArg(arg ?? ''); return showFixPr(a.build, a.n); }, { label: "Fix PRs of a build: is its red CI being fixed, by which PR, which attempt (say 'fix PRs of <build>')", params: true, effect: 'navigate' });
     registerWatchdogActions(rt);
     registerWatchdogTargets(rt);
     registerWatchdogs(rt);
@@ -262,8 +297,11 @@ export const plugin: AxfWebLibrary = {
     // console-control@1: every loaded build is a search hit with its address (row:<id>, the orchestrator grid's row);
     // focusing one that is not drawn opens its tab and expands it first, so row:<id>/step:s3 reaches its step too
     addLoadedSource('build-orchestrator.builds', () => { if (Date.now() - loadedAt > 30_000) void loadRows().catch(() => undefined);
-      // the attempts address first: loadedItemFor takes the first item an address starts with
-      return [...rows.map((r) => ({
+      // the attempts and fix-pr addresses first: loadedItemFor takes the first item an address starts with
+      return [...rows.flatMap((r) => (r.fix?.chain ?? []).map((l) => ({
+      address: l.address, kind: 'step' as const, label: `${r.title}: fix PR, attempt ${l.attempt}`, icon: 'branch', detail: `Fix PR${l.pr ? ` #${l.pr}` : ''} · ${l.label} · ${l.branch}`, keywords: [r.id, l.build, 'fix', 'fix pr', 'red ci', l.state, l.pr ? String(l.pr) : ''].filter(Boolean),
+      open: () => rt.dispatch(`build-orchestrator.fix-prs:${encodeURIComponent(`${r.id}/${l.attempt}`)}`),
+    }))), ...rows.map((r) => ({
       address: `row:${r.id}/tab:attempts`, kind: 'tab' as const, label: `${r.title}: attempts`, icon: 'refresh', detail: `Build attempts · ${label(r)}`, keywords: [r.id, 'attempts', 'retry', 'failed', r.status].filter(Boolean),
       open: () => rt.dispatch(`build-orchestrator.attempts:${encodeURIComponent(r.id)}`),
     })), ...rows.map((r) => ({

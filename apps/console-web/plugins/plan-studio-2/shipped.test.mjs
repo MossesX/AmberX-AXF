@@ -95,9 +95,9 @@ const land = (id) => {
   writeFileSync(storeFile, JSON.stringify(st));
 };
 await t('end to end: send → land → shipped.mjs ship → build-hook@1 `shipped` → the sent plan carries the same valid manifest', () => {
-  cli(['add', 'plan', 'Ship it end to end']); cli(['add', 'step', 'Do A', '--in', 'Ship it end to end']);
-  const sent = cli(['build', 'Ship it end to end', '--id', 'ship-it-e2e', '--said', MANIFEST.said.text]); assert.ok(sent.ok, JSON.stringify(sent));
-  const item = cli(['show', 'Ship it end to end']).item;
+  cli(['add', 'plan', 'Ship it e2e']); cli(['add', 'step', 'Do A', '--in', 'Ship it e2e']);
+  const sent = cli(['build', 'Ship it e2e', '--said', MANIFEST.said.text]); assert.ok(sent.ok, JSON.stringify(sent));
+  const item = cli(['show', 'Ship it e2e']).item;
   land('ship-it-e2e');
   const envE = { ...env, AXF_BUILD_HOOKS: 'on', AXF_BUILD_HOOKS_DIR: join(dir, 'hooks'), AXF_BUILD_HOOKS_SYNC: '1' };
   cli(['refresh-builds'], envE); // what the plugin last read (the hook's filter knows the build)

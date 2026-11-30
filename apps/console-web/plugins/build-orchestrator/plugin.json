@@ -84,7 +84,10 @@
       "deploy/expected-state/cause.test.mjs",
       "deploy/expected-state/guard.test.mjs",
       "deploy/expected-state/watchdog.mjs",
-      "deploy/expected-state/watchdog.test.mjs"
+      "deploy/expected-state/watchdog.test.mjs",
+      "framework/spec/check-build-id-makers.mjs",
+      "apps/console-web/scripts/fix-pr-shots.mjs",
+      "framework/spec/LANDING-LINE.md"
     ]
   },
   "commands": {
@@ -138,6 +141,26 @@
           ]
         },
         "output": "{ build, runs: [{ session, briefOnly, startTokens, startCostUsd, costUsd, at }] }"
+      },
+      {
+        "id": "fix-prs",
+        "route": "GET /fix-prs/{build}",
+        "title": "Fix PRs of a build",
+        "description": "A build's fix PRs: when its one CI run was red the fix goes out as its own PR off main and the build lands on top. Every fix attempt with its fix build, PR, branch and state (fix pending, fix PR open, CI red, fix landed); for a fix build, the build it fixes. Say 'fix PRs of skins' or 'where is the fix for skins'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "Build id or alias (the original build, or one of its fix builds)"
+            }
+          },
+          "required": [
+            "build"
+          ]
+        },
+        "output": "{ build, state, label, count, needsLook, fixFor: { build, attempt, failedHead, failedChecks } | null, fixPrs: [{ build, pr, branch, attempt, state, label, url, target }], chain, original }"
       },
       {
         "id": "priority-set",
@@ -1583,7 +1606,7 @@
         "route": "GET /expected-state",
         "title": "What may run on the VPS now",
         "readOnly": true,
-        "description": "The expected state: the tmux sessions that may exist, the builds that may be active, the entries the watchdog never touches (the Pipeline Autofixer) and the one active builds store with its expected build count. Claude and every session keep it up to date by themselves; Brett only reads it. Say 'what is allowed to run' or 'show the expected state'.",
+        "description": "The expected-state document: the one builds store and its expected build count. There is no allowed list any more (one build ID, Nov 30 2026): the watchdog reads what may run from the builds store.",
         "input": {
           "type": "object",
           "properties": {}
@@ -1618,7 +1641,7 @@
         "route": "GET /expected-state/check",
         "title": "May this session or build run now",
         "readOnly": true,
-        "description": "Whether one tmux session or one build is on the expected-state list right now, with the entry that allows it or the reason it is not allowed.",
+        "description": "May this run on the VPS now? Answered from the builds store (one build ID, Nov 30 2026: there is no allowed list): a build that has an ID and is not complete may run, and so may its sessions (axf-<build>--<agent>, its step sessions, the lander's fix session for its PR). The Pipeline Autofixer always may. Say 'may axf-my-build--gina run'.",
         "input": {
           "type": "object",
           "properties": {
@@ -1637,197 +1660,6 @@
           ]
         },
         "output": "{ allowed, kind, name, entry, reason, rev }"
-      },
-      {
-        "id": "expected-state-allow",
-        "route": "POST /expected-state/allow",
-        "title": "Allow a session or build to run",
-        "description": "Put a tmux session or a build on the expected-state list before it starts, with the reason. An entry with the same name is replaced. Protected entries cannot be changed.",
-        "input": {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "type": "string",
-              "description": "session (a tmux session) or build"
-            },
-            "match": {
-              "type": "string",
-              "description": "the exact name, or a pattern with * (axf-my-build--*)"
-            },
-            "items": {
-              "type": "array",
-              "description": "several in one change: [{kind, match, label?, until?}]",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string"
-                  },
-                  "match": {
-                    "type": "string"
-                  },
-                  "label": {
-                    "type": "string"
-                  },
-                  "until": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "label": {
-              "type": "string",
-              "description": "a short name for the entry"
-            },
-            "until": {
-              "type": "string",
-              "description": "allowed until then: 30m, 2h, 7d or an ISO time; empty = until taken off"
-            },
-            "why": {
-              "type": "string",
-              "description": "why, in plain words; kept in the history word for word"
-            },
-            "by": {
-              "type": "string",
-              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
-            },
-            "source": {
-              "type": "string",
-              "description": "api (default), mcp or voice"
-            }
-          },
-          "required": [
-            "why"
-          ]
-        },
-        "output": "{ state, summary, entry: expected-state-change@1, said }"
-      },
-      {
-        "id": "expected-state-disallow",
-        "route": "POST /expected-state/disallow",
-        "title": "Take a session or build off the allowed list",
-        "description": "Take a tmux session or a build off the expected-state list once it has finished or must not run any more. Protected entries (the Pipeline Autofixer) are refused.",
-        "input": {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "type": "string",
-              "description": "session (a tmux session) or build"
-            },
-            "match": {
-              "type": "string",
-              "description": "the exact name, or a pattern with * (axf-my-build--*)"
-            },
-            "items": {
-              "type": "array",
-              "description": "several in one change: [{kind, match, label?, until?}]",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string"
-                  },
-                  "match": {
-                    "type": "string"
-                  },
-                  "label": {
-                    "type": "string"
-                  },
-                  "until": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "why": {
-              "type": "string",
-              "description": "why, in plain words; kept in the history word for word"
-            },
-            "by": {
-              "type": "string",
-              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
-            },
-            "source": {
-              "type": "string",
-              "description": "api (default), mcp or voice"
-            }
-          },
-          "required": [
-            "why"
-          ]
-        },
-        "output": "{ state, summary, entry: expected-state-change@1, said }"
-      },
-      {
-        "id": "expected-state-launch",
-        "route": "POST /expected-state/launch",
-        "title": "Allow a build and its sessions",
-        "description": "One change that allows a build and its sessions (axf-<build>--*) before the build is queued or launched.",
-        "input": {
-          "type": "object",
-          "properties": {
-            "build": {
-              "type": "string",
-              "description": "the build id"
-            },
-            "label": {
-              "type": "string"
-            },
-            "until": {
-              "type": "string",
-              "description": "allowed until then: 30m, 2h, 7d or an ISO time; empty = until taken off"
-            },
-            "why": {
-              "type": "string",
-              "description": "why, in plain words; kept in the history word for word"
-            },
-            "by": {
-              "type": "string",
-              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
-            },
-            "source": {
-              "type": "string",
-              "description": "api (default), mcp or voice"
-            }
-          },
-          "required": [
-            "build",
-            "why"
-          ]
-        },
-        "output": "{ state, summary, entry: expected-state-change@1, said }"
-      },
-      {
-        "id": "expected-state-finish",
-        "route": "POST /expected-state/finish",
-        "title": "Take a build and its sessions off the allowed list",
-        "description": "One change that takes a build and its sessions (axf-<build>--*) off the expected-state list once the build has landed or been stopped.",
-        "input": {
-          "type": "object",
-          "properties": {
-            "build": {
-              "type": "string",
-              "description": "the build id"
-            },
-            "why": {
-              "type": "string",
-              "description": "why, in plain words; kept in the history word for word"
-            },
-            "by": {
-              "type": "string",
-              "description": "who is asking (a session or launcher name); Brett's own click is recorded as console:<name>"
-            },
-            "source": {
-              "type": "string",
-              "description": "api (default), mcp or voice"
-            }
-          },
-          "required": [
-            "build",
-            "why"
-          ]
-        },
-        "output": "{ state, summary, entry: expected-state-change@1, said }"
       },
       {
         "id": "expected-state-store",
@@ -2095,6 +1927,106 @@
           }
         },
         "output": "{ log: [expected-state-guard-run@1] }"
+      },
+      {
+        "id": "build-id-create",
+        "route": "POST /build-id",
+        "title": "New build ID",
+        "description": "Makes a new plan in Plan Studio and its build ID on the VPS (build-id@1). The plan and its build share the id; nothing else may make one. Say 'new build id for dark mode on the settings page'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The plan's title: the id is made from it"
+            },
+            "body": {
+              "type": "string",
+              "description": "What to build, in plain words (the plan's text)"
+            },
+            "via": {
+              "type": "string",
+              "enum": [
+                "button",
+                "console",
+                "cli",
+                "claude",
+                "mcp",
+                "voice"
+              ],
+              "description": "The surface asking (console by default)"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        },
+        "output": "{ id, record: { id, title, origin, via, by, at, host, plan } }"
+      },
+      {
+        "id": "build-id-get",
+        "route": "GET /build-id/{build_id_}",
+        "title": "Build ID status",
+        "description": "One build ID: whether Plan Studio made it, who asked and when, its build's status, whether it already landed, and what the intake gate says (ok, or rejected with the reason). Say 'build id status one-build-id'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "build_id_": {
+              "type": "string",
+              "description": "The build ID"
+            }
+          },
+          "required": [
+            "build_id_"
+          ]
+        },
+        "output": "{ id, valid, made, landed, status, title, record, gate: { ok, reason, detail }, rejection }"
+      },
+      {
+        "id": "build-id-list",
+        "route": "GET /build-id",
+        "title": "Every build ID",
+        "description": "Every build ID ever made, with where it came from (plan-studio, legacy, approved), who asked, through which surface, and when.",
+        "readOnly": true,
+        "output": "{ records: [{ id, title, origin, via, by, at, host, plan }] }"
+      },
+      {
+        "id": "rejected-list",
+        "route": "GET /rejected",
+        "title": "Rejected builds",
+        "readOnly": true,
+        "description": "The builds and requests the build ID gate refused (build-id@1): no build ID, a bad one, one Plan Studio did not make, or a repeat of a build that already landed. Each with its reason. Say 'what builds are rejected'.",
+        "output": "{ rejected: [{ kind, key, id, title, reason, detail, line, at, by, from, canUnreject }], canUnreject }"
+      },
+      {
+        "id": "rejected-unreject",
+        "route": "POST /rejected/unreject",
+        "title": "Un-reject a build",
+        "description": "Brett only, from his own signed-in console session: the console token (this command through REST, MCP, the CLI or voice) is refused with 403. Puts a rejected build back where it was (when its ID had no Plan Studio record, his word becomes the record), lets a rejected repeat run once more, or gives a request that had no usable ID a new plan and build ID. A rejected build never runs again without this.",
+        "destructive": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "The rejected build's ID, or the rejected request's ref (from rejected-list)"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true"
+            }
+          },
+          "required": [
+            "key",
+            "confirm"
+          ]
+        },
+        "output": "{ kind, id, to, made: { id, record }, build }"
       }
     ]
   },

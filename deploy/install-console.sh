@@ -297,6 +297,12 @@ fi
 # once with the gate's build rules, merged; failures retry forward by themselves. It replaces the auto-lander@1 timer.
 # Status: node deploy/lander/run.mjs status
 axf_lander_install "$DIR" || echo "lander: not installed (see above)"  # axf-plugin:gate
+# One build ID (build-id@1, Nov 30 2026): a build ID is made in one place, on this host, when a plan is created in Plan
+# Studio. On every deploy: the expected-state watchdog's units (its timer every 20 minutes, restarted so a running one
+# takes the period; it judges by build ID, with no allowed list) and the one-id migration (the store stamped once, a
+# legacy record for every build that exists). Idempotent; never stops the deploy. The console itself was just started
+# above on this code.
+[ -f "$DIR/deploy/build-id/install.sh" ] && { bash "$DIR/deploy/build-id/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "one build ID not installed: bash $DIR/deploy/build-id/install.sh --dir $DIR"; }
 # Rotated Claude tokens (refresh-token-save, Nov 6 2026): the live login's renewals reach its saved copy within a minute,
 # and pairs AI keys renews reach the host's logins. Builds' own copies save back by themselves (claude-headless.sh).
 axf_cron_file axf-claude-token-save "* * * * * root T=$DIR/deploy/claude-token-save.mjs; [ -f \$T ] && flock -n /run/axf-claude-token-save.lock node \$T sweep >> /var/log/axf-claude-token-save.log 2>&1"

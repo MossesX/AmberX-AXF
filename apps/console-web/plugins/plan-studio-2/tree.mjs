@@ -24,12 +24,14 @@
  *   … link <item> <todo|build|note|shipped|plan|url> <ref> [--label …] · unlink <item> <type> <ref>
  *   … collapse [<item>|--all] · expand [<item>|--all]
  *   … export [<item>] [--json] [--out file] · import <file.json> [--in <item>]
- *   … validate <item> [--id build-id]                             plan-build@1: the build id it gets and every reason it may not be sent
- *   … build <item> [--profile p] [--id build-id] [--preview]      send to the build orchestrator: must pass plan-build@1; ONE Pipeline 2.0
+ *   … validate <item>                                             plan-build@1: its build ID (the plan's own id) and every reason it may not be sent
+ *   … build <item> [--profile p] [--preview]                      send to the build orchestrator: must pass plan-build@1; ONE Pipeline 2.0
  *                                                                 build (flow pipeline-2, pending, its steps kept as planning) in the
  *                                                                 builds store; the orchestrator's splitting stage designs the build steps
  *   … build-status <item>                                         the build a plan was sent as, read from the builds store now: its number,
  *                                                                 state, status line, waiting reason, merge line and steps (unique id, model, status)
+ *   … fix-prs <item>                                              fix-pr@1: the fix PRs of the build a plan was sent as (its CI was red, the
+ *                                                                 fix goes out as its own PR off main): each attempt's fix build, PR and state
  *   … history <item>                                              the planning steps a send replaced (kept beside the tree)
  *   … restore-steps <item> [<entry id>]                           bring those planning steps back (not while it is locked)
  *   … sync                                                        bring the tree in line with the builds store now
@@ -71,6 +73,8 @@ import { ownerFrom, sendToEmergency } from '../../../../framework/cli/emergency-
 import { readManifest as readShippedSidecar } from '../../../../framework/cli/shipped-files.mjs';
 import * as SM from '../../../../framework/core/shipped-manifest.mjs';
 import * as shippedCore from './shipped.mjs';
+import * as BID from '../../../../framework/cli/build-id.mjs';
+import { isBuildId, planRefOf } from '../../../../framework/core/build-id.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(HERE, '../../../..');
@@ -150,7 +154,13 @@ function pipelineViewOf(b, all) {
 }
 const keep = (b, keys) => Object.fromEntries(keys.filter((k) => b[k] != null && b[k] !== '').map((k) => [k, b[k]]));
 /** One build as Plan Studio needs it (what live-core reads, nothing else). */
-const slimBuild = (b, all = []) => ({ ...keep(b, ['number', 'title', 'split', 'clash', 'pr', 'prUrl', 'branch', 'shipped']), pipelineView: pipelineViewOf(b, all), id: b.id, flow: b.flow, planRef: b.planRef, status: b.status, deleted: !!b.deleted, failedFrom: b.failedFrom ?? '', attempt: b.attempt ?? 1, statusAt: b.statusAt ?? '', createdAt: b.createdAt ?? '', updatedAt: b.updatedAt ?? '', profiles: b.profiles ?? [], ...(b.emergency ? { emergency: true } : {}), ...(b.pipeline?.heldAt ? { pipeline: { heldAt: b.pipeline.heldAt } } : {}), steps: (b.steps ?? []).map(slimStep) });
+/*
+ * build-id@1 (framework/spec/BUILD-ID.md): a plan and its build share one id. The plan a build belongs to is its stored
+ * `planRef` on a record sent before the rule (a read alias), else the plan item that has the build's own id.
+ */
+const planRefFor = (b, planIds = null) => planRefOf(b) || (planIds?.has(b.id) ? b.id : '');
+const planIdsNow = () => { try { return new Set(load().items.map((i) => i.id)); } catch { return null; } };
+const slimBuild = (b, all = [], planIds = null) => ({ ...keep(b, ['number', 'title', 'split', 'clash', 'pr', 'prUrl', 'branch', 'shipped', 'source', 'fixPrs', 'fixFor']), ...(b.landing?.onFix ? { landing: { onFix: { attempt: b.landing.onFix.attempt } } } : {}), /* fixPrs, fixFor, landing.onFix: fix-pr@1 (red CI is fixed by its own PR) */ pipelineView: pipelineViewOf(b, all), id: b.id, flow: b.flow, planRef: planRefFor(b, planIds), status: b.status, deleted: !!b.deleted, failedFrom: b.failedFrom ?? '', attempt: b.attempt ?? 1, statusAt: b.statusAt ?? '', createdAt: b.createdAt ?? '', updatedAt: b.updatedAt ?? '', profiles: b.profiles ?? [], ...(b.emergency ? { emergency: true } : {}), ...(b.pipeline?.heldAt ? { pipeline: { heldAt: b.pipeline.heldAt } } : {}), steps: (b.steps ?? []).map(slimStep) });
 function readCache() { try { const c = JSON.parse(readFileSync(cacheFile(), 'utf8')); return Array.isArray(c?.builds) && Number.isFinite(Date.parse(c.at)) ? c : null; } catch { return null; } }
 function writeCache(builds) {
   try { const f = cacheFile(); mkdirSync(dirname(f), { recursive: true }); const tmp = `${f}.tmp-${process.pid}`; writeFileSync(tmp, `${JSON.stringify({ $axf: 'plan-sent-builds-cache@1', at: new Date().toISOString(), builds })}\n`); renameSync(tmp, f); handBack(f); } catch { /* a cache: the next read pays instead */ } // axf-data: not data (a cache derived from the builds store; deleting it loses nothing)
@@ -159,7 +169,8 @@ function writeCache(builds) {
 export function refreshBuilds() {
   let all;
   try { all = BS.loadStore().builds; } catch { return null; }
-  const builds = all.filter((b) => b.flow === P2.FLOW && b.planRef).map((b) => slimBuild(b, all));
+  const planIds = planIdsNow();
+  const builds = all.filter((b) => b.flow === P2.FLOW && planRefFor(b, planIds)).map((b) => slimBuild(b, all, planIds));
   writeCache(builds);
   return builds;
 }
@@ -228,8 +239,8 @@ export function receivePending(state, builds, { by = 'plan-studio-2', sidecar = 
   let s = state; const received = [];
   for (const b of builds ?? []) {
     const ref = SM.normRef(b.shipped);
-    if (!ref || !b.planRef || b.deleted) continue;
-    const it = tc.byId(s, b.planRef);
+    if (!ref || !planRefOf(b) || b.deleted) continue;
+    const it = tc.byId(s, planRefOf(b));
     if (!it) continue;
     if (it.shipped && it.shipped.id === ref.id && Number(it.shipped.rev) >= ref.rev && !it.shippedProblem) continue;
     if (it.shippedProblem && it.shippedProblem.id === ref.id && it.shippedProblem.rev >= ref.rev) continue;
@@ -262,15 +273,50 @@ function handBack(f) {
 /* ------------------------------------------------------------------ the build orchestrator (explicit hand-off) */
 
 export function profiles() { try { return readProfiles().profiles?.map((p) => ({ id: p.id, label: p.label ?? p.name ?? p.id })) ?? []; } catch { return []; } }
-const buildId = (title, taken) => { const base = tc.slug(title).slice(0, 34) || 'plan'; let id = base; for (let n = 2; taken.has(id); n++) id = `${base}-${n}`.slice(0, 40); return id; };
+
+/*
+ * build-id@1: Plan Studio never makes a build ID. A plan gets its id from the one maker on the VPS at the moment it is
+ * created (framework/cli/build-id.mjs createBuildIdSync), and that id IS the plan item's id, so the plan and the build
+ * it is sent as are one record under one name. An item that becomes a build without having been created as a plan (a
+ * section, a duplicated or imported plan, a plan from before the rule) has its item id adopted by the maker when it is
+ * sent. A test that names its own tree folder gets its own records folder beside it.
+ */
+const idEnv = () => process.env; // a scratch run keeps its records beside its own store or tree (build-id.mjs idsDir)
+const VIA = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
+const viaOf = (v) => (VIA.includes(v) ? v : 'console');
+const makerError = (e) => new tc.TreeError(e?.code === 'not_vps' ? 'unavailable' : 'validation', `No build ID could be made, so nothing was added: ${e?.message || e}`);
+/** tc.add, with the build ID a new plan needs. → tc.add's { state, item } (+ record for a plan). */
+export function addItem(state, args = {}, { via = 'console', by = '' } = {}) {
+  if (tc.kindFor(state, args) !== 'plan') return tc.add(state, { ...args, id: undefined });
+  if (!String(args.title ?? '').trim()) throw new tc.TreeError('validation', 'a plan needs a title: its build ID is made from it');
+  let made;
+  try { made = BID.createBuildIdSync({ title: args.title, via: viaOf(via), by, plan: 'self', env: idEnv() }); } catch (e) { throw makerError(e); }
+  return { ...tc.add(state, { ...args, kind: 'plan', id: made.id }), record: made.record };
+}
+/**
+ * A new plan and its build ID in one go: what POST /api/build-id, the MCP tool, the CLI and voice run
+ * (framework/cli/build-id.mjs createPlanAndId). → { id, record, item }
+ */
+export function createPlan({ title = '', body = '', via = 'console', by = '' } = {}) {
+  const res = addItem(load(), { kind: 'plan', title, body, by }, { via, by });
+  const st = save(res.state);
+  return { id: res.item.id, record: res.record, item: { id: res.item.id, title: res.item.title, kind: 'plan', path: tc.pathOf(st, res.item.id) } };
+}
+/** The provenance of the item's id as a build ID: its record, or the maker adopting the item id now (a send only). */
+function buildIdOf(it, { via = 'console', by = '', adopt = false } = {}) {
+  const env = idEnv();
+  const rec = BID.readRecord(it.id, { env });
+  if (rec || !adopt) return rec;
+  try { return BID.createBuildIdSync({ title: it.title, via: viaOf(via), by, plan: 'self', adopt: it.id, env }).record; } catch (e) { throw new tc.TreeError('validation', `"${it.title}" cannot be sent: ${e?.message || e}`); }
+}
 
 /** A build sent from this item that has not landed or left the flow yet (pending, split, active or failed), or null. */
-const liveSent = (builds, itemId) => builds.find((b) => b.planRef === itemId && b.flow === P2.FLOW && !b.deleted && ![P2.EXIT, 'landed'].includes(b.status)) ?? null;
+const liveSent = (builds, itemId) => builds.find((b) => planRefOf(b) === itemId && b.flow === P2.FLOW && !b.deleted && ![P2.EXIT, 'landed'].includes(b.status)) ?? null;
 
 /**
  * The item as a plan-build@1 manifest (framework/schemas/json/plan-build.schema.json): one build, the plan as a whole
- * (title, body, its open steps as planning steps). `id` is the build id Plan Studio gives it (from the title, unique in
- * the builds store). Steps need no minutes or model: the orchestrator's splitting stage designs the build steps.
+ * (title, body, its open steps as planning steps). Its build ID is the plan item's own id (build-id@1: made on the VPS
+ * when the plan was created; `id`, when given, must be that id). Steps need no minutes or model: the orchestrator's splitting stage designs the build steps.
  * → { plan, errors: [{ path, why }] } (errors empty = it may be sent).
  */
 export function planOf(state, ref, { id = '', said = '' } = {}) {
@@ -278,11 +324,14 @@ export function planOf(state, ref, { id = '', said = '' } = {}) {
   if (!it) throw new tc.TreeError('not_found', `no item "${ref}"`);
   const change = tc.toBuild(state, it.id, { said });
   const builds = BS.loadStore().builds;
-  const taken = new Set(builds.flatMap((b) => [b.id, b.alias].filter(Boolean)));
-  const plan = P2.normPlan({ ...change, id: id || buildId(it.title, taken), planItem: it.id, said,
+  const plan = P2.normPlan({ ...change, id: it.id, planItem: it.id, said,
     steps: change.steps.map((x) => ({ text: x.text, model: x.model, estimate: x.estimate })) });
   const errors = P2.validatePlan(plan);
-  if (id && taken.has(id)) errors.push({ path: 'id', why: `"${id}" is already a build: pick another build id` });
+  // build-id@1: one id. The build is the plan's own id; it is never picked, and a plan is built once
+  if (id && id !== it.id) errors.push({ path: 'id', why: `a plan and its build share one ID: this plan is "${it.id}", a build ID is never picked by hand` });
+  if (!isBuildId(it.id)) errors.push({ path: 'id', why: `"${it.id}" cannot be a build ID (1 to 40 lowercase letters, digits and dashes): duplicate it as a new plan` });
+  const same = builds.find((b) => b.id === it.id && !b.deleted) ?? builds.find((b) => b.alias === it.id && !b.deleted);
+  if (same && same.status !== P2.EXIT && !liveSent(builds, it.id)) errors.push({ path: 'id', why: `"${it.id}" was already sent (${P2.labelOf(same.status, same.attempt)}): a plan is built once. Duplicate it to build it again` });
   const sent = liveSent(builds, it.id);
   if (sent) errors.push({ path: 'planItem', why: `already sent as ${sent.id} (${P2.labelOf(sent.status, sent.attempt)}): wait for it to land, or cancel it first` });
   const lock = sent ? null : live.lockOf(state, builds, it.id);
@@ -301,7 +350,7 @@ export function planOf(state, ref, { id = '', said = '' } = {}) {
  * builds in the emergency slots and lands first. Brett's signed-in console only: who is asking is read from `env`
  * (framework/cli/emergency-builds.mjs ownerFrom) and checked before anything is written, so a refused ask sends nothing.
  */
-export function sendToBuild(state, ref, { profile = '', id = '', preview = false, by = '', said = '', emergency = false, env = process.env } = {}) {
+export function sendToBuild(state, ref, { profile = '', id = '', preview = false, by = '', said = '', emergency = false, via = 'console', env = process.env } = {}) {
   if (emergency && !preview) { const o = ownerFrom(env); if (!o.ok) throw new tc.TreeError('forbidden', o.why); }
   const prof = profile || activeProfile().id;
   const { item: it, plan, errors } = planOf(state, ref, { id, said });
@@ -309,12 +358,13 @@ export function sendToBuild(state, ref, { profile = '', id = '', preview = false
   if (preview) return { ok: !errors.length, preview: true, build: { profile: prof, id: plan.id }, change, plan, errors, planning: plan.steps.length };
   if (errors.length) throw new tc.TreeError('validation', `"${it.title}" does not pass plan-build@1, so it was not sent: ${errors.map((e) => `${e.path}: ${e.why}`).join('; ')}`);
   const now = new Date().toISOString(); const who = by || 'plan-studio-2';
+  buildIdOf(it, { via, by: who, adopt: true }); // the id's provenance: there since the plan was created, or adopted now
   BS.withStore((s) => {
     if (core.findBuild(s, plan.id)) throw new tc.TreeError('validation', `"${plan.id}" is already a build: pick another build id`);
     const sent = liveSent(s.builds, it.id);
     if (sent) throw new tc.TreeError('validation', `"${it.title}" is already sent as ${sent.id}: wait for it to land, or cancel it first`);
     const b = P2.transition({
-      id: plan.id, title: plan.title, detail: plan.detail, source: FOLDER, planRef: it.id, profiles: [prof], createdAt: now, updatedAt: now, flow: P2.FLOW,
+      id: plan.id, title: plan.title, detail: plan.detail, source: FOLDER, profiles: [prof], createdAt: now, updatedAt: now, flow: P2.FLOW,
       notes: [{ text: `Plan Studio 2.0 item: ${it.id} (${tc.pathOf(state, it.id)}). Passed plan-build@1; sent as one Pipeline 2.0 build with ${plan.steps.length} planning step${plan.steps.length === 1 ? '' : 's'}. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.`, at: now }],
       ...(said ? { origin: { said, at: now, source: 'console', by: by || 'Brett' } } : {}),
       planning: plan.steps,
@@ -345,7 +395,7 @@ export function planRows({ status = 'plan', builds = null } = {}) {
     const s = load(); const all = builds ?? storeBuilds() ?? [];
     const owned = items.splitTree(s).plans;
     rows = [...owned.values()].map(({ item: it, nodes }) => {
-      const sent = all.filter((b) => b.planRef === it.id && !b.deleted).at(-1) ?? null;
+      const sent = all.filter((b) => planRefFor(b, new Set([it.id])) === it.id && !b.deleted).at(-1) ?? null;
       return { id: it.id, title: it.title, status: storeStatusOf(sent), state: it.status ?? '', priority: sent?.priority || it.priority || '', parent: it.parent ?? null, items: nodes.length, build: sent?.id ?? '', updatedAt: sent?.updatedAt ?? it.updatedAt ?? '' };
     });
   }
@@ -403,8 +453,21 @@ export function api(r, { by = '' } = {}) {
       const sent = live.sentBuilds(builds, it.id);
       const plan = { id: it.id, title: it.title, status: tc.byId(v, it.id)?.status ?? it.status };
       if (!sent.length) return { ok: true, plan, build: null, steps: [], say: `"${it.title}" has not been sent to build.` };
-      const d = live.buildDetail(sent[sent.length - 1]); const sum = live.buildSummary(d.build);
+      const d = live.buildDetail(sent[sent.length - 1], builds); const sum = live.buildSummary(d.build);
       return { ok: true, plan, ...d, earlier: sent.slice(0, -1).map((b) => ({ id: b.id, number: live.numberOf(b), status: b.status })), say: `"${it.title}" is build ${sum.name}: ${sum.label}, ${d.steps.filter((x) => x.done).length}/${d.steps.length} steps done.` };
+    }
+    case 'fix-prs': {
+      // fix-pr@1: the fix PRs of the build a plan was sent as (its CI was red: the fix goes out as its own PR off main
+      // and the build lands on top). Read from the builds store now; nothing of it is kept in the tree
+      const it = tc.resolve(s, r.id); if (!it) throw new tc.TreeError('not_found', `no item "${r.id}"`);
+      if (!builds) throw new tc.TreeError('validation', 'The builds store cannot be read right now.');
+      const sent = live.sentBuilds(builds, it.id);
+      const plan = { id: it.id, title: it.title };
+      if (!sent.length) return { ok: true, $axf: 'fix-prs@1', plan, build: '', state: '', label: '', count: 0, needsLook: false, fixPrs: [], say: `"${it.title}" has not been sent to build.` };
+      const b = sent[sent.length - 1]; const fix = live.fixOf(b, builds);
+      const chain = fix?.chain ?? [];
+      return { ok: true, $axf: 'fix-prs@1', plan, build: b.id, number: live.numberOf(b), status: b.status, state: fix?.state ?? '', label: fix?.label ?? '', count: chain.length, needsLook: fix?.needsLook === true, fixFor: fix?.fixFor ?? null, fixPrs: chain,
+        say: live.fixLine(it.title, fix) || `"${it.title}" (build ${live.numberOf(b) || b.id}) has no fix PR: its CI has not been red.` };
     }
     case 'target': {
       // the build (and step) an orchestrator action on this row is about: the server asks the orchestrator, never the page
@@ -415,7 +478,7 @@ export function api(r, { by = '' } = {}) {
     case 'shipped': {
       // receive a shipped-manifest@1 for a sent plan: the manifest given, else the build's sidecar; refused when invalid
       const it = shippedItem(s, builds, r);
-      const bid = String(r.build ?? r.manifest?.build?.id ?? (builds ?? []).find((b) => b.planRef === it.id && b.shipped)?.id ?? live.sentBuilds(builds ?? [], it.id).pop()?.id ?? '');
+      const bid = String(r.build ?? r.manifest?.build?.id ?? (builds ?? []).find((b) => planRefOf(b) === it.id && b.shipped)?.id ?? live.sentBuilds(builds ?? [], it.id).pop()?.id ?? '');
       const m = r.manifest && typeof r.manifest === 'object' ? r.manifest : bid ? shippedSidecar(bid) : null;
       if (!m) throw new tc.TreeError('not_found', bid ? `no shipped manifest for build "${bid}" yet (the orchestrator writes one when it lands)` : `"${it.title}" was not sent as a build: give a manifest`);
       const source = typeof r.source === 'string' && r.source ? r.source : r.manifest ? 'api' : m.source || 'orchestrator';
@@ -430,7 +493,7 @@ export function api(r, { by = '' } = {}) {
     case 'shipped-log': return { ok: true, entries: shippedReceipts(Number(r.n) || 50) };
     case 'check-shipped': { if (!builds) throw new tc.TreeError('validation', 'The builds store cannot be read right now.'); const c = shippedCore.checkShipped(s, builds, shippedSidecar); return { ...c, say: c.ok ? `Every shipped build (${c.checked}) has its manifest on its plan.` : `${c.problems.length} problem${c.problems.length === 1 ? '' : 's'}: ${c.problems.map((p) => `${p.build}: ${p.problem}`).join('; ')}.` }; }
     case 'trash': return { ok: true, trash: s.trash.map((t) => ({ id: t.id, title: t.title, at: t.at, by: t.by, items: t.items.length })) };
-    case 'add': { guard(r.parent ?? r.in); const res = tc.add(s, { parent: r.parent ?? r.in ?? null, kind: r.kind, title: r.title, body: r.body, index: r.index, by: who, status: r.status, priority: r.priority, model: r.model, minutes: r.minutes, tags: r.tags }); return done(res, `Added the ${tc.KIND_LABEL[res.item.kind].toLowerCase()} "${res.item.title}"${res.item.parent ? ` inside "${tc.byId(res.state, res.item.parent).title}"` : ''}.`); }
+    case 'add': { guard(r.parent ?? r.in); const res = addItem(s, { parent: r.parent ?? r.in ?? null, kind: r.kind, title: r.title, body: r.body, index: r.index, by: who, status: r.status, priority: r.priority, model: r.model, minutes: r.minutes, tags: r.tags }, { via: r.via, by: who }); return done(res, `Added the ${tc.KIND_LABEL[res.item.kind].toLowerCase()} "${res.item.title}"${res.item.parent ? ` inside "${tc.byId(res.state, res.item.parent).title}"` : ''}.`); }
     case 'rename': { guard(r.id); const res = tc.rename(s, r.id, r.title, who); return done(res, `Renamed to "${res.item.title}".`); }
     case 'edit': { if (Object.keys(r.patch ?? {}).some((k) => k !== 'collapsed') || !r.patch) guard(r.id); const res = tc.edit(s, r.id, r.patch ?? r, who); return done(res, res.changed ? `Changed "${res.item.title}".` : 'Nothing changed.'); }
     case 'move': { guard(r.id); guard(r.parent ?? r.in); const res = tc.move(s, r.id, { parent: r.parent ?? r.in ?? null, index: r.index }); return done(res, `Moved "${res.item.title}" ${res.item.parent ? `into "${tc.byId(res.state, res.item.parent).title}"` : 'to the top level'}.`); }
@@ -445,7 +508,7 @@ export function api(r, { by = '' } = {}) {
     case 'collapse': { const ids = r.all ? null : [tc.resolve(s, r.id)?.id].filter(Boolean); if (!r.all && !ids.length) throw new tc.TreeError('not_found', `no item "${r.id}"`); const res = tc.setCollapsed(s, ids, r.collapsed !== false); return done(res, `${r.collapsed === false ? 'Expanded' : 'Collapsed'} ${r.all ? 'everything' : 'it'}.`); }
     case 'import': { guard(r.parent ?? r.in); const res = tc.importItems(s, r.data, { parent: r.parent ?? r.in ?? null, by: who }); return done(res, `Imported ${res.imported} items.`); }
     case 'validate': { const { plan, errors } = planOf(s, r.id, { id: r.buildId, said: r.said }); return { ok: !errors.length, plan, errors, say: errors.length ? `Not ready to send: ${errors.map((e) => `${e.path} ${e.why}`).join('; ')}.` : `Ready to send as ${plan.id}.` }; }
-    case 'build': { const res = sendToBuild(s, r.id, { profile: r.profile, id: r.buildId, preview: !!r.preview, by: who, said: r.said, emergency: r.emergency === true }); if (res.preview) return res; const st = save(res.state); return { ok: true, rev: st.rev, build: res.build, planning: res.planning, emergency: res.emergency, say: res.emergency ? `Sent it as the emergency build ${res.build.id}. It skips the line, builds in the emergency slots and lands first.` : `Sent it to the build orchestrator as ${res.build.id}. Fable splits it into build steps.` }; }
+    case 'build': { const res = sendToBuild(s, r.id, { profile: r.profile, id: r.buildId, preview: !!r.preview, by: who, said: r.said, emergency: r.emergency === true, via: r.via }); if (res.preview) return res; const st = save(res.state); return { ok: true, rev: st.rev, build: res.build, planning: res.planning, emergency: res.emergency, say: res.emergency ? `Sent it as the emergency build ${res.build.id}. It skips the line, builds in the emergency slots and lands first.` : `Sent it to the build orchestrator as ${res.build.id}. Fable splits it into build steps.` }; }
     case 'say': {
       const cmd = tc.parseVoice(r.text ?? '');
       if (!cmd) return { ok: false, understood: false, say: "I didn't catch a plan command. Try: new plan Launch, add a step Deploy to Launch, rename it, delete it, undo." };
@@ -453,7 +516,7 @@ export function api(r, { by = '' } = {}) {
       if (cmd.op === 'find') { const hits = tc.find(v, cmd.q, { limit: 5 }); return { ok: true, understood: true, command: cmd, hits, say: hits.length ? `Found ${hits.length}: ${hits.map((h) => h.title).join(', ')}.` : 'Nothing matches.' }; }
       if (cmd.op === 'export') { const it = tc.resolve(s, cmd.id); if (!it) throw new tc.TreeError('not_found', `no item "${cmd.id}"`); return { ok: true, understood: true, command: cmd, markdown: tc.toMarkdown(s, it.id), say: `Exported "${it.title}" as Markdown.` }; }
       const map = { 'send-to-build': { op: 'build', id: cmd.id, said: r.text }, add: { op: 'add', kind: cmd.kind, title: cmd.title, parent: cmd.parent }, collapse: { op: 'collapse', id: cmd.id, all: !!cmd.all, collapsed: cmd.collapsed } };
-      const out = api({ ...(map[cmd.op] ?? cmd), by: who });
+      const out = api({ ...(map[cmd.op] ?? cmd), by: who, via: r.via ?? 'voice' });
       return { ...out, understood: true, command: cmd };
     }
     case 'clear': { if (r.confirm !== true && r.yes !== true) throw new tc.TreeError('confirm', 'clearing everything needs confirm: true'); const res = tc.clearAll(s); const st = save(res.state); return { ok: true, rev: st.rev, removed: res.removed, say: `Cleared ${res.removed} items.` }; }
@@ -489,7 +552,7 @@ export async function main(argv = process.argv.slice(2)) {
       case 'show': { const r = api({ op: 'get', id: a[0] }); return out(r, `${r.item.path}\n${r.item.kind} · ${r.item.status || '-'} · ${r.item.priority || '-'} · ${r.item.model || '-'}${r.item.minutes ? ` · ${r.item.minutes} min` : ''} · ${r.item.progress.done}/${r.item.progress.total} done\n${r.item.body}\n${r.item.links.map((l) => `↳ ${l.type}: ${l.label || l.ref}`).join('\n')}`); }
       case 'rows': { const r = api({ op: 'rows', status: flags.all ? '' : flags.status ?? a[0] ?? 'plan' }); return out(r, [`${r.rows.length} of ${r.total} plan rows${r.status ? ` with status ${r.status}` : ''} (${Object.entries(r.counts).map(([k, n]) => `${n} ${k}`).join(', ')})`, ...r.rows.map((x) => `${x.status.padEnd(9)} ${x.title}${x.build ? `  → ${x.build}` : ''}  ${x.id}`)].join('\n')); }
       case 'find': { const r = api({ op: 'find', q: a.join(' '), kind: flags.kind, under: flags.under }); return out(r, r.hits.map((h) => `${h.kind.padEnd(7)} ${h.path}  →  ${h.focus}`).join('\n') || 'nothing matches'); }
-      case 'add': { const r = api({ op: 'add', kind: a[0], title: a.slice(1).join(' '), parent: flags.in, index: flags.at === undefined ? undefined : Number(flags.at), body: flags.body, model: flags.model, minutes: flags.minutes, priority: flags.priority, status: flags.status, tags: flags.tags ? String(flags.tags).split(',') : undefined }); return out(r, `${r.say} id ${r.item.id}`); }
+      case 'add': { const r = api({ op: 'add', via: 'cli', kind: a[0], title: a.slice(1).join(' '), parent: flags.in, index: flags.at === undefined ? undefined : Number(flags.at), body: flags.body, model: flags.model, minutes: flags.minutes, priority: flags.priority, status: flags.status, tags: flags.tags ? String(flags.tags).split(',') : undefined }); return out(r, `${r.say} id ${r.item.id}`); }
       case 'rename': return out(api({ op: 'rename', id: a[0], title: a.slice(1).join(' ') }), 'renamed');
       case 'edit': { const patch = { title: flags.title, body: flags.body, status: flags.status, done: bool(flags.done), priority: flags.priority, model: flags.model, minutes: flags.minutes, kind: flags.kind, tags: flags.tags ? String(flags.tags).split(',') : undefined }; for (const k of Object.keys(patch)) if (patch[k] === undefined) delete patch[k]; const r = api({ op: 'edit', id: a[0], patch }); return out(r, r.say); }
       case 'move': { const r = api({ op: 'move', id: a[0], parent: flags.top ? null : flags.in ?? null, index: flags.at === undefined ? undefined : Number(flags.at) }); return out(r, r.say); }
@@ -516,6 +579,7 @@ export async function main(argv = process.argv.slice(2)) {
         return out(r, [`build ${sum.name} (${r.build.id}) · ${sum.label}${sum.split ? ` · ${sum.split}` : ''}`, sum.line, sum.waiting, sum.merge, ...(r.build.clash ? [`Clash: ${r.build.clash.reason}${r.build.clash.auto ? " (carrying on by itself)" : ""}`, ...r.build.clash.options.map((o) => `  option: ${o.label}${o.steps.map((x) => `\n    ${x.step || x.uid}: ${live.deferLine(x.waitsFor)}`).join('')}`)] : []),
           ...r.steps.map((x) => `  ${(x.uid || '-').padEnd(20)} ${x.id.padEnd(5)} ${(x.model || 'no model yet').padEnd(13)} ${x.label.padEnd(18)} ${x.title.slice(0, 80)}`)].filter(Boolean).join('\n'));
       }
+      case 'fix-prs': { const r = api({ op: 'fix-prs', id: a[0] }); return out(r, [r.say, ...r.fixPrs.map((l) => `  ${l.attempt}. ${l.build}${l.pr ? ` #${l.pr}` : ''} · ${l.branch} · ${l.label}`)].join('\n')); }
       case 'say': { const r = api({ op: 'say', text: a.join(' ') }); return out(r, r.say); }
       case 'shipped': { // <build> | <file.json> | -  [--item <item>]: a shipped-manifest@1 to the plan it was sent from
         const what = a[0] ?? '';
@@ -538,7 +602,7 @@ export async function main(argv = process.argv.slice(2)) {
       case 'restore-steps': { const r = api({ op: 'restore-steps', id: a[0], entry: a[1] }); return out(r, r.say); }
       case 'clear': { if (!flags.yes) throw new tc.TreeError('confirm', 'add --yes to clear everything'); return out(api({ op: 'clear', yes: true }), 'cleared'); }
       case 'api': { const raw = a[0] ?? readFileSync(0, 'utf8'); const r = api(JSON.parse(raw)); return console.log(JSON.stringify(r)); }
-      default: console.error('usage: tree.mjs tree|list|show|find|add|rename|edit|move|up|down|indent|outdent|duplicate|delete|undo|trash|link|unlink|collapse|expand|export|import|build|build-status|history|restore-steps|sync|say|shipped|shipped-show|shipped-log|check-shipped|clear|api|where'); process.exitCode = 2;
+      default: console.error('usage: tree.mjs tree|list|show|find|add|rename|edit|move|up|down|indent|outdent|duplicate|delete|undo|trash|link|unlink|collapse|expand|export|import|build|build-status|fix-prs|history|restore-steps|sync|say|shipped|shipped-show|shipped-log|check-shipped|clear|api|where'); process.exitCode = 2;
     }
   } catch (e) {
     const err = { ok: false, error: e.message, code: e.code ?? 'error' };

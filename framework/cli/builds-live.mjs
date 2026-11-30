@@ -570,7 +570,7 @@ export function pullMain() {
 export function linkBuild(id, { branch: br, pr, mergedAt, landed } = {}, by = 'builds-live') {
   let found = null;
   const r = withStore((s) => {
-    const b = core.findBuild(s, id); if (!b) throw new Error(`no build "${id}"`);
+    const b = core.buildById(s, id); if (!b) throw new Error(`no build "${id}"`); // build-id@1: this record only
     found = b;
     if (typeof br === 'string' && br) b.branch = br;
     if (pr !== undefined && pr !== null && String(pr)) b.pr = normPr(pr);
@@ -599,7 +599,7 @@ export function recordRunEnd(id, end = {}, by = 'claude-headless') {
   if (!rec) throw new Error('run-end needs a time');
   let found = null;
   const r = withStore((s) => {
-    const b = core.findBuild(s, id); if (!b) throw new Error(`no build "${id}"`);
+    const b = core.buildById(s, id); if (!b) throw new Error(`no build "${id}"`); // build-id@1: this record only
     found = b;
     b.pipeline = { ...(b.pipeline ?? {}), runEnd: rec };
     b.updatedAt = rec.at;

@@ -141,7 +141,20 @@ export async function run(op, input = {}, { dir = storeDir(), at = new Date().to
   switch (op) {
     case 'get': { const l = load({ dir }); return { state: l.state, summary: C.summary(l.state, at), seeded: l.seeded, path: l.path }; }
     case 'history': return { history: history({ dir, limit: input.limit, since: input.since }), path: files(dir).history };
-    case 'check': { const l = load({ dir }); return { ...C.allowed(l.state, input.kind, input.name, at), seeded: l.seeded, rev: l.state.rev }; }
+    case 'check': {
+      // build-id@1 (Nov 30 2026): no allowed list. A session may run when it belongs to a build that has an ID and is not
+      // complete; a build may run when it is such a build. The Pipeline Autofixer always may. Read from the builds store
+      if (!C.KINDS[input.kind] || !String(input.name ?? '').trim()) throw new C.ExpectedStateError('invalid', 'check session|build <name>');
+      const l = load({ dir });
+      const W = await import('./watchdog-core.mjs');
+      const name = String(input.name).trim();
+      if (W.isAutofixer(input.kind, name)) return { allowed: true, kind: input.kind, name, entry: null, build: '', reason: 'the Pipeline Autofixer is never touched', seeded: l.seeded, rev: l.state.rev };
+      let builds;
+      try { builds = (await (await import('./watchdog.mjs')).observe()).builds; if (!Array.isArray(builds)) builds = []; } catch (e) { throw new C.ExpectedStateError('unavailable', `the builds store cannot be read: ${String(e?.message ?? e).slice(0, 200)}`); }
+      if (input.kind === 'build') { const b = builds.find((x) => x.id === name || (x.alias && x.alias === name)); const ok = W.isOpen(b); return { allowed: ok, kind: 'build', name, entry: null, build: b?.id ?? '', reason: b ? (ok ? `an open build (${b.status})` : `it is ${b.deleted ? 'deleted' : b.status}`) : 'no build has this ID', seeded: l.seeded, rev: l.state.rev }; }
+      const own = W.ownerOf(name, builds);
+      return { allowed: own.open || W.isAutofixer('build', own.build), kind: 'session', name, entry: null, build: own.build, reason: own.why, seeded: l.seeded, rev: l.state.rev };
+    }
     case 'path': return { ...files(dir), exists: existsSync(files(dir).state), seed: SEED_FILE };
     case 'allow': case 'disallow': return answer(commit({ ...meta, op, items: input.items, kind: input.kind, match: input.match, label: input.label, until: input.until }, { dir, at }));
     case 'launch': case 'finish': {
@@ -166,7 +179,7 @@ export async function run(op, input = {}, { dir = storeDir(), at = new Date().to
   }
 }
 
-const EXIT = { usage: 2, invalid: 2, confirm: 3, protected: 3, not_found: 3, unchanged: 0 };
+const EXIT = { usage: 2, invalid: 2, confirm: 3, protected: 3, not_found: 3, retired: 3, unavailable: 4, unchanged: 0 };
 
 export async function main(argv) {
   if (argv[0] === 'watchdog') return (await import('./watchdog.mjs')).main(argv.slice(1)); // `expected-state watchdog …` = watchdog.mjs
@@ -195,7 +208,7 @@ export async function main(argv) {
       const [kind, name] = args;
       if (!C.KINDS[kind] || !name) throw new C.ExpectedStateError('usage', 'check session|build <name>');
       const r = await run('check', { kind, name });
-      process.stdout.write(json ? `${JSON.stringify({ ok: true, ...r })}\n` : `${kind} ${name}: ${r.allowed ? `allowed (${r.entry.match}: ${r.reason})` : `NOT allowed (${r.reason})`}\n`);
+      process.stdout.write(json ? `${JSON.stringify({ ok: true, ...r })}\n` : `${kind} ${name}: ${r.allowed ? `may run (${r.reason})` : `may NOT run (${r.reason})`}\n`);
       return r.allowed ? 0 : 3;
     }
     if (cmd === 'allow' || cmd === 'disallow') {
@@ -226,9 +239,9 @@ export async function main(argv) {
 }
 
 function show(s) {
-  const list = (l) => (l.length ? l.join(', ') : 'none');
   return [`May run now (rev ${s.rev}${s.updatedAt ? `, ${s.updatedAt} by ${s.updatedBy}` : ''}):`,
-    `  sessions: ${list(s.sessions)}`, `  builds:   ${list(s.builds)}`, `  never touched: ${list(s.protected)}`,
+    '  builds and sessions: read from the builds store. A build with an ID that is not complete may run, and so may its sessions; nothing is kept on a list.',
+    '  never touched: the Pipeline Autofixer and its own canary and fix runs',
     `  store:    ${s.store.where}:${s.store.key} (${s.store.mode}), ${s.store.expectedBuilds} builds ±${s.store.tolerance}`].join('\n');
 }
 

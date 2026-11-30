@@ -9,6 +9,7 @@ process.env.AXF_CREW_SAY = 'off';
 process.env.AXF_LANDER_NOTIFY = 'off'; // no update command to a real console from a test (tests that check it inject `notify`)
 const { makeGit } = await import('../git.mjs');
 const L = await import('../lander-core.mjs');
+const { makeBuildId } = await import('../../../framework/core/build-id.mjs');
 
 export const sh = (cwd, ...args) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8' }); if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
 
@@ -69,7 +70,7 @@ export function github(r, ci = () => 'success') {
       return { check_runs: [{ id: 7, status: 'completed', conclusion: c, name: 'tests', details_url: 'https://github.com/o/r/actions/runs/42/job/7' }] };
     }
     if (method === 'PUT' && (m = path.match(/\/pulls\/(\d+)\/merge$/))) { const p = mergeInGit(prs.get(Number(m[1])), body.sha); return { merged: true, sha: p.merge_commit_sha }; }
-    if (method === 'POST' && /rerun-failed-jobs|dispatches/.test(path)) return null;
+    if (method === 'POST' && /rerun-failed-jobs|dispatches|\/actions\/runs\/\d+\/cancel$/.test(path)) return null;
     throw new Error(`fake GitHub: ${method} ${path}`);
   };
   gh.logs = {};
@@ -84,7 +85,42 @@ export const clock = (start = Date.parse('2026-11-19T12:00:00Z')) => { let t = s
 export const onMain = (r, f) => { sh(r.work, 'fetch', '-q', 'origin'); return spawnSync('git', ['cat-file', '-e', `origin/main:${f}`], { cwd: r.work }).status === 0; };
 export const statuses = (b) => (b.statusLog || []).map((x) => x.status);
 /** The tick's options: real git in the clone, the fakes, build rules that pass, a fix session that "starts". */
-export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), say: () => {}, ...more });
+export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixEnd: () => ({ ok: true }), fixId: fixIdFake(store), say: () => {}, ...more });
+
+/**
+ * The one maker, asked the way the lander asks it (build-id@1): the pure maker over the ids the store holds. A test
+ * may call it; nothing else in the lander makes an id.
+ */
+export function fixIdFake(store) {
+  const made = [];
+  const fn = async ({ title }) => { const id = makeBuildId({ title, taken: new Set([...(store.list || store.read()).map((b) => b.id), ...made]), via: 'cli', by: 'lander' }).id; made.push(id); return id; };
+  fn.made = made;
+  return fn;
+}
+
+/**
+ * A fix build's session, faked (fix-pr@1): it commits `files` on the fix branch (cut from main by the lander), pushes,
+ * and ends the way deploy/claude-headless.sh's hand-build hook ends a clean session: the step `completed`, the build
+ * `build-complete`. `files` may be a function of the job; `finish: false` leaves the session "working". → the launcher
+ * (job) => { exit, session }, with `.jobs` = every job it was given.
+ */
+export function fixSessionFake(r, store, { files = { 'fix.txt': 'fixed\n' }, finish = true, session = (job) => `axf-${job.fix.id}--joey` } = {}) {
+  const jobs = [];
+  const fn = (job) => {
+    jobs.push(job);
+    const add = typeof files === 'function' ? files(job) : files;
+    sh(r.work, 'fetch', '-q', 'origin'); sh(r.work, 'checkout', '-q', '--detach', `origin/${job.branch}`);
+    for (const [f, t] of Object.entries(add || {})) { mkdirSync(dirname(join(r.work, f)), { recursive: true }); writeFileSync(join(r.work, f), t); }
+    if (Object.keys(add || {}).length) { sh(r.work, 'add', '-A'); sh(r.work, 'commit', '-q', '-m', `fix attempt ${job.n}`); sh(r.work, 'push', '-q', 'origin', `HEAD:${job.branch}`); }
+    sh(r.work, 'checkout', '-q', '--detach', 'origin/main');
+    if (finish) fn.finish(job.fix.id);
+    return { exit: 0, session: session(job), model: 'fable' };
+  };
+  /** What the hand-build hook does when the session ends cleanly with commits on its branch. */
+  fn.finish = (id) => { const b = store.list.find((x) => x.id === id); b.steps[0].status = 'completed'; b.status = 'build-complete'; b.completedAt = b.statusAt = new Date(Date.parse(b.statusAt || '2026-11-19T12:00:00Z') + 1).toISOString(); };
+  fn.jobs = jobs;
+  return fn;
+}
 
 export const one = (id, branch, extra = {}) => ({ id, title: `Build ${id}`, status: 'build-complete', steps: [{ id: 's1', status: 'completed', branch, title: 's1' }], ...extra });
 export const byId = (store, id) => store.list.find((b) => b.id === id);

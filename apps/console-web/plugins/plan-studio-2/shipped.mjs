@@ -2,7 +2,8 @@
  * Plan Studio 2.0 receives the shipped-manifest@1 of a build it sent (framework/core/shipped-manifest.mjs, the same
  * manifest the orchestrator writes for Shipped features at _claude/builds/shipped/<build>.json when a build lands).
  *
- * Only a plan that was sent from Plan Studio receives one: the build's `planRef` names the item. Builds that no plan
+ * Only a plan that was sent from Plan Studio receives one: the build's plan (build-id@1 planRefOf: the build's own id,
+ * or the stored `planRef` alias of a build sent before one id) names the item. Builds that no plan
  * sent are never synced into the tree (Plan Studio 2.0 starts empty and stays that way).
  *
  * The manifest is validated as given with the shared validator (no copy of the format here):
@@ -16,6 +17,7 @@
  */
 import * as SM from '../../../../framework/core/shipped-manifest.mjs';
 import * as tc from './web/tree-core.mjs';
+import { planRefOf } from '../../../../framework/core/build-id.mjs';
 
 export const PROBLEM = 'plan-shipped-problem@1';
 const nowIso = () => new Date().toISOString();
@@ -27,7 +29,7 @@ export const complete = (m) => !!m && (!!m.landedCommit || m.pr?.number > 0 || !
 /** The plan item a build was sent from (its builds store record's `planRef`), when that item is in the tree. */
 export function itemForBuild(state, builds, buildId) {
   const b = (builds ?? []).find((x) => x.id === buildId);
-  return b?.planRef ? tc.byId(state, b.planRef) : null;
+  return planRefOf(b) ? tc.byId(state, planRefOf(b)) : null;
 }
 
 /**
@@ -80,14 +82,14 @@ export function shippedView(it) {
 export function checkShipped(state, builds, sidecar) {
   const problems = []; let checked = 0;
   for (const b of builds ?? []) {
-    if (!b.planRef || b.deleted) continue;
+    if (!planRefOf(b) || b.deleted) continue;
     const ref = SM.normRef(b.shipped);
     const m = ref || b.status === 'complete' || b.status === 'landed' ? sidecar(b.id) : null;
     if (!ref && !m) continue;
     checked += 1;
-    const it = tc.byId(state, b.planRef);
-    const p = (problem) => problems.push({ build: b.id, item: b.planRef, problem });
-    if (!it) { p(`build ${b.id} shipped but its plan item ${b.planRef} is not in the tree`); continue; }
+    const it = tc.byId(state, planRefOf(b));
+    const p = (problem) => problems.push({ build: b.id, item: planRefOf(b), problem });
+    if (!it) { p(`build ${b.id} shipped but its plan item ${planRefOf(b)} is not in the tree`); continue; }
     if (it.shippedProblem) p(`the shipped manifest was refused ${it.shippedProblem.at}: ${it.shippedProblem.reason}`);
     if (!it.shipped) { if (!it.shippedProblem) p(m ? 'the plan has not received the shipped manifest yet (tree.mjs shipped ' + b.id + ')' : 'shipped, but no manifest file was found'); continue; }
     const v = SM.validateManifest(it.shipped);

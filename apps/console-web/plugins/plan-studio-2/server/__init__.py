@@ -285,6 +285,15 @@ def plan_build(plan_id: str) -> dict[str, Any]:
     return _answer(run({"op": "plan-build", "id": plan_id}))
 
 
+@router.get("/fix-prs/{plan_id}")
+def plan_fix_prs(plan_id: str) -> dict[str, Any]:
+    """The fix PRs of the build a plan was sent as (fix-prs@1; fix-pr@1: its CI was red, so the fix goes out as its own
+    PR off main and the build lands on top): {plan, build, state, label, count, needsLook, fixPrs: [{attempt, build, pr,
+    branch, state, label, url, target}], say}. `target` is the orchestrator's deep link row:<build>/fix-pr:<n>. Read
+    live from the builds store; a plan that was not sent, or whose CI was never red, answers an empty list."""
+    return _answer(run({"op": "fix-prs", "id": plan_id}))
+
+
 @router.get("/history/{id}")
 def history(id: str) -> dict[str, Any]:
     """The planning steps a send replaced, kept on the item: one entry per build, with the steps as they were."""
@@ -358,7 +367,7 @@ class PlanTreeService:
         return run({"op": "find", "q": q, "kind": kind, "limit": limit}).get("hits", [])
 
     def add(self, kind: str, title: str, parent: str = "", body: str = "", by: str = "") -> dict[str, Any]:
-        return run({"op": "add", "kind": kind, "title": title, "parent": parent or None, "body": body, "by": by})
+        return run({"op": "add", "kind": kind, "title": title, "parent": parent or None, "body": body, "by": by, "via": "mcp"})
 
     def link(self, item: str, type: str, ref: str, label: str = "") -> dict[str, Any]:
         return run({"op": "link", "id": item, "type": type, "ref": ref, "label": label})
@@ -395,7 +404,7 @@ class PlansService:
 
     def park(self, title: str, summary: str = "", category: str = "", by: str = "") -> dict[str, Any]:
         """"Put it in a plan for later": a parked top-level plan (or inside the item `category` names), never a build."""
-        return run({"op": "add", "kind": "plan", "title": title, "body": summary, "status": "parked", "parent": category or None, "by": by})
+        return run({"op": "add", "kind": "plan", "title": title, "body": summary, "status": "parked", "parent": category or None, "by": by, "via": "mcp"})
 
 
 plugin_services.provide("plans@1", PlansService(), FOLDER)

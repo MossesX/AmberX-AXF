@@ -147,22 +147,23 @@ try {
 
   await t('send to build is a status move on the plan\'s own row, not a copy', async () => {
     const before = (await keysUnder('items/default/')).length;
-    const r = tree.api({ op: 'build', id: p1.id, buildId: 'sent-one', said: 'build plan one' });
+    const r = tree.api({ op: 'build', id: p1.id, said: 'build plan one' }); // build-id@1: the build is the plan's own id
+    assert.equal(r.build.id, p1.id); assert.equal(p1.id, 'plan-one', 'the plan got its id from the one maker');
     assert.equal(r.ok, true);
     const row = await remote(`builds/items/default/p-${p1.id}.json`);
-    assert.equal(row.kind, 'build'); assert.equal(row.status, 'pending'); assert.equal(row.buildId, 'sent-one'); assert.equal(row.planRef, p1.id);
+    assert.equal(row.kind, 'build'); assert.equal(row.status, 'pending'); assert.equal(row.buildId, p1.id); assert.equal(row.planRef, p1.id);
     assert.equal(row.plan.item.id, p1.id, 'the plan is still on the row'); assert.equal(row.build.origin.said, 'build plan one');
-    assert.equal(await remote('builds/items/default/b-sent-one.json'), null, 'no second row');
+    assert.equal(await remote(`builds/items/default/b-${p1.id}.json`), null, 'no second row');
     assert.equal((await keysUnder('items/default/')).length, before, 'the row count did not change');
-    assert.equal(io.readBuild('sent-one').planRef, p1.id);
+    assert.equal(io.readBuild(p1.id).planRef, '', 'no second id is stored');
     assert.ok(tree.load().items.some((i) => i.id === p1.id), 'Plan Studio still lists it (locked, read from the same row)');
     // the build moves on: the same row, a later status
-    io.setFlowStatus('sent-one', 'splitting', { by: 'test', why: 'the orchestrator took it' });
+    io.setFlowStatus(p1.id, 'splitting', { by: 'test', why: 'the orchestrator took it' });
     assert.equal((await remote(`builds/items/default/p-${p1.id}.json`)).status, 'building');
     // Plan Studio reads plans as rows: the sent one is the same row with a later status
     const pr = tree.api({ op: 'rows', status: '' });
     assert.equal(pr.table, true); assert.deepEqual(pr.counts, { plan: 3, building: 1 });
-    assert.deepEqual(tree.planRows({ status: 'building' }).rows.map((x) => [x.id, x.build]), [[p1.id, 'sent-one']]);
+    assert.deepEqual(tree.planRows({ status: 'building' }).rows.map((x) => [x.id, x.build]), [[p1.id, p1.id]]);
     assert.equal(tree.planRows().rows.length, 3, 'status plan = the plans not sent yet');
     const c = items.countsOf(items.snapshot().items.map((i) => i.data));
     assert.equal(c.sent, 1); assert.equal(c.plans, 4); assert.equal(c.builds, 6); assert.equal(c.rows, 9);

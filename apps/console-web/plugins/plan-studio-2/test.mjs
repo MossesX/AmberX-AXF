@@ -4,7 +4,7 @@
 // (the repo and the hub are never read or written), plans@1 over the tree (plans.mjs), the manifest and the plugin's web part.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as tc from './web/tree-core.mjs';
@@ -241,8 +241,27 @@ await t('CLI: empty store, add / say / find / build / undo / export / clear; the
   assert.equal(sent.steps.length, 0, 'one build, no build steps: the splitting stage designs them');
   assert.deepEqual(sent.planning, [{ text: 'Deploy', model: 'Opus', minutes: 30 }], 'the plan steps are kept as planning context');
   assert.ok(cliJson('show', 'Launch').item.links.some((l) => l.type === 'build' && l.ref.endsWith(':launch')));
-  assert.throws(() => cli('build', 'Launch', '--id', 'launch'), /already a build/);
-  assert.throws(() => cli('build', 'Launch', '--id', 'launch-again'), /already sent as launch/, 'no second build while the first is pending or active');
+  // build-id@1: the plan's own id is the build ID (made by the one maker when the plan was added); it is never picked
+  assert.equal(cliJson('show', 'Launch').item.id, 'launch', 'the plan item and its build share one id');
+  assert.equal(JSON.parse(readFileSync(join(dir, 'build-ids', 'launch.json'), 'utf8')).origin, 'plan-studio', 'the id has its provenance record');
+  assert.equal(sent.planRef, '', 'no second id is written');
+  assert.throws(() => cli('build', 'Launch'), /already sent/, 'a plan is built once: no second build');
+  assert.throws(() => cli('build', 'Launch', '--id', 'launch-again'), /share one ID/, 'a build ID is never picked by hand');
+  // fix-pr@1: the fix PRs of the build a plan was sent as, read from the builds store (the lander writes them)
+  assert.deepEqual([cliJson('fix-prs', 'Launch').count, cliJson('fix-prs', 'Launch').build], [0, 'launch']);
+  assert.match(cli('fix-prs', 'Launch'), /has no fix PR: its CI has not been red/);
+  const storeText = readFileSync(join(dir, 'store.json'), 'utf8');
+  const withFix = JSON.parse(storeText);
+  withFix.builds.find((x) => x.id === 'launch').fixPrs = [{ build: 'fix-launch-1', pr: 71, branch: 'fix/launch-1', attempt: 1, state: 'ci-red', at: '2026-11-30T17:00:00.000Z' }, { build: 'fix-launch-2', pr: 72, branch: 'fix/launch-2', attempt: 2, state: 'fix-open', at: '2026-11-30T17:30:00.000Z' }];
+  writeFileSync(join(dir, 'store.json'), JSON.stringify(withFix));
+  const fx = cliJson('fix-prs', 'Launch');
+  assert.equal(fx.$axf, 'fix-prs@1'); assert.equal(fx.build, 'launch'); assert.equal(fx.state, 'fix-open'); assert.equal(fx.count, 2); assert.equal(fx.needsLook, false);
+  assert.deepEqual(fx.fixPrs.map((l) => [l.attempt, l.build, l.pr, l.state, l.target]), [[1, 'fix-launch-1', 71, 'ci-red', 'row:launch/fix-pr:1'], [2, 'fix-launch-2', 72, 'fix-open', 'row:launch/fix-pr:2']]);
+  assert.match(fx.say, /"Launch": its CI was red, so the fix goes out as its own PR\. Fix PR #72, attempt 2: fix pr open \(1 earlier fix PR was red\)\./);
+  assert.match(cli('fix-prs', 'Launch'), /2\. fix-launch-2 #72 · fix\/launch-2 · Fix PR open/);
+  assert.equal(cliJson('build-status', 'Launch').build.fix.chain.length, 2, 'the build under the plan carries the same chain');
+  assert.equal(cliFails('fix-prs', 'No such plan', '--json').ok, false);
+  writeFileSync(join(dir, 'store.json'), storeText);
   assert.equal(cliFails('delete', 'Deploy', '--json').code, 'locked', 'a sent plan is locked: nothing in it is deleted (live.test.mjs has the rest)');
   cli('add', 'note', 'Scratch');
   const del = cliJson('delete', 'Scratch'); assert.equal(del.removed, 1);

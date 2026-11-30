@@ -12,7 +12,7 @@
 
 import { normOrigin, originText } from '../../../../../framework/core/build-origin.mjs';
 import { STEP_MAX_MINUTES } from '../../../../../framework/core/pipeline-status.mjs';
-import { isBuildId, namesOf, shortBuildId, slugWords, uniqueBuildId } from '../../../../../framework/core/build-id.mjs';
+import { isBuildId, namesOf } from '../../../../../framework/core/build-id.mjs';
 import { AUTO_UPGRADE_NOTE, normApproval, normRequest, phaseApproved, setUpgradePolicy, switchKind, switchRule, upgradeLine, upgradeNeedsApproval, upgradePolicy, modelRank } from '../../../../../framework/core/model-switch.mjs';
 
 export const SCHEMA = 'orchestrator@1';
@@ -74,7 +74,13 @@ const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
 /** A step still to do: not done and not skipped by the build's feature matrix. */
 const open = (s) => !s.done && !s.skip;
 /** A new build's id (build-id@1: at most 40 characters); the title is kept whole as the display name. */
-const slug = (t) => shortBuildId(str(t, 300));
+/*
+ * build-id@1 (framework/spec/BUILD-ID.md, Nov 30 2026): the orchestrator never makes a build ID. A build comes with the id
+ * its plan was given by the one maker on the VPS; `add` and `import` take it and fail without one. The IO layer
+ * (orchestrator.mjs act) asks the maker for a new plan and its id when a caller has none.
+ */
+const NO_ID = 'has no build ID. Build IDs are made on the VPS when the plan is created in Plan Studio (POST /api/build-id, MCP build_id_create, `node framework/cli/build-id.mjs create "<title>"`): the orchestrator never makes one';
+const needBuildId = (id, what) => { if (!isBuildId(str(id))) throw Object.assign(new Error(`${what} ${NO_ID}`), { code: 'no_build_id' }); return id; };
 
 /** "45 min", "2 h", "1.5 d", "90" → minutes (a day = 8 working hours), null when unreadable. */
 export function estimateMinutes(e) {
@@ -123,7 +129,7 @@ function normBuild(b) {
   const seen = new Set();
   steps.forEach((s, i) => { if (seen.has(s.id)) s.id = `s${i + 1}-${i}`; seen.add(s.id); });
   return {
-    id: str(o.id, 80) || slug(o.title),
+    id: str(o.id, 80), // never made here (build-id@1): the builds store refuses a record without one
     title: str(o.title, 300) || 'Untitled build',
     category: str(o.category, 60),
     detail: str(o.detail, 8000),
@@ -344,10 +350,9 @@ export function apply(state, change) {
     case 'add': {
       if (!str(c.title).trim()) throw new Error('a title is needed');
       const taken = new Set(s.builds.flatMap(namesOf));
-      // the same id or title again is refused; two titles that only meet once shortened get a suffix
-      const asked = slugWords(c.id || str(c.title, 300));
-      if (taken.has(asked)) throw new Error(`"${asked}" is already on the list`);
-      const id = c.id && isBuildId(asked) ? asked : uniqueBuildId(asked, taken);
+      // build-id@1: the id is the plan's, made by the one maker; never from the title, and the same id again is refused
+      const id = needBuildId(c.id, `"${str(c.title, 80).trim()}"`);
+      if (taken.has(id)) throw new Error(`"${id}" is already on the list`);
       // origin = what Brett said that started it (build-origin@1); `said` is the shortcut for his verbatim words
       const origin = c.said !== undefined ? { ...(c.origin ?? {}), said: c.said, at: c.origin?.at || now() } : c.origin;
       b = normBuild({ ...c, id, origin, status: 'pending', createdAt: now() }); s.builds.push(b); log.push(`added ${id} (${b.steps.length} steps)${b.origin?.said ? ', with what Brett said' : ''}`); break;
@@ -355,10 +360,10 @@ export function apply(state, change) {
     case 'import': { // from a pending@1 item: its sub prompts become steps on the item's model
       const it = c.item ?? {};
       // already imported: the same pending item, or a build made before ids were capped (its full-length slug)
-      const was = s.builds.find((x) => (it.id && x.pendingId === it.id) || x.id === slugWords(c.id || it.id || it.title));
+      const was = s.builds.find((x) => (it.id && x.pendingId === it.id) || (c.id && x.id === c.id) || (it.id && x.id === it.id));
       if (was) throw new Error(`"${was.id}" is already on the list`);
-      const taken = new Set(s.builds.flatMap(namesOf));
-      const id = c.id && isBuildId(c.id) && !taken.has(c.id) ? c.id : uniqueBuildId(c.id || it.id || it.title, taken);
+      // build-id@1: the pending item carries the id its plan was given; the build keeps it
+      const id = needBuildId(c.id || it.id, `the pending item "${str(it.title, 80).trim() || str(it.id, 80)}"`);
       const model = MODELS.includes(it.model) ? it.model : 'Opus';
       b = normBuild({ id, title: it.title, detail: it.detail, source: 'pending', pendingId: it.id, steps: (it.subPrompts ?? []).map((p) => ({ text: p.text, estimate: p.estimate, model, done: p.done, doneAt: p.doneAt })) });
       s.builds.push(b); log.push(`imported pending ${it.id} as ${id}`); break;

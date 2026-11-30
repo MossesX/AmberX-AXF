@@ -18,8 +18,8 @@ cover that bet on main.
 build complete ─▶ lander: one PR, main pulled in, CI
                      │
                      ├─ CI green ───────────────────────────────▶ merge (as always)
-                     └─ no CI result / red ─▶ CI skip gate
-                           ├─ no rule matches ──────────────────▶ CI decides (retry, split, fix session)
+                     └─ no CI result / red ─▶ CI skip gate (never for a fix build or a build with a fix PR)
+                           ├─ no rule matches ──────────────────▶ CI decides: red = a fix PR off main (below)
                            └─ a rule matches (ask) ─▶ Brett decides in the console, for this head
                                  ├─ deny ───────────────────────▶ CI decides
                                  └─ approve ─▶ merge without CI ─▶ HOLD on main (watching)
@@ -78,6 +78,49 @@ build complete ─▶ lander: one PR, main pulled in, CI
   "Resolve the merge of main first." The session resolves and commits it before anything else; the next `apply`
   records it.
 - When no open build owes the merge, the hold settles from `patched` to `clear`.
+
+## Red CI: the fix goes out as its own PR (fix-pr@1, Nov 30 2026)
+
+Brett, Nov 30 2026 (voice): "a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own
+branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the
+fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun
+of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never
+a skip."
+
+```
+build's one CI run red ─▶ fix build (id from the one maker, usually fix-<build>-<n>; branch fix/<build>-<n> off main)
+        │                       ├─ its session ends with commits ─▶ lands by itself: one CI run, merged, head pinned
+        │                       │        ├─ green ─▶ fix on main ─▶ main merged into the original
+        │                       │        │                              └─ only the checks that were red are read
+        │                       │        │                                   ├─ green ─▶ merged (fixed-by-pr)
+        │                       │        │                                   └─ red   ─▶ fix attempt n + 1
+        │                       │        └─ red ───▶ its PR closed, attempt n + 1 off main (no cap)
+        │                       └─ no session / nothing to land ─▶ the same attempt is started again (backoff)
+        └─ nothing is pushed onto the build's branch; CI is not run on it again
+```
+
+- No CI re-run on a real failure (PR 1042) stays: `L.mayRunCi` allows a run on a red build only on the head main was
+  merged into after its fix landed. An infra error with no test output is still re-dispatched once per head.
+- No skip: the CI skip gate answers `no` for a fix build and for a build with a fix PR, and the lander does not ask it.
+- No hand fix: a commit pushed onto the red build's branch starts no CI and lands nothing.
+- The chain has no cap. Attempts and restarts wait the lander's backoff. From the third attempt the chain is on the
+  lander status (`fixChains`) and the systems check item of the lander; Fix there starts the next attempt now.
+- A file both the fix PR and the build changed takes the fix's version when main is merged into the build.
+- The fix build is a hand build (`hand`): the dispatcher never starts it. Its build ID comes from the one maker on the
+  VPS (build-id@1; the lander asks with `Fix <build> <n>`, the answer is usually `fix-<build>-<n>`), and its session is
+  named after it (`axf-<fix build id>--<agent>`), so the VPS watchdog sees it belongs to an open build.
+- States a build shows: Fix pending, Fix PR open, Fix landed, Landing on the fix (`ci-red` is a fix attempt that was red).
+
+| Read it | How |
+| --- | --- |
+| A build's fix PRs | `node deploy/lander/fix-pr.mjs status <build>` · `orchestrator.mjs fix-prs <id>` · `GET /api/plugins/build-orchestrator/fix-prs/<build>` · MCP `build_orchestrator_fix_prs` · voice `build.fixPrs` · deep link `row:<build>/fix-pr:<n>` | <!-- axf-plugin:build-orchestrator -->
+| A plan's fix PRs | `tree.mjs fix-prs <item>` · `GET /api/plugins/plan-studio-2/fix-prs/<item>` · MCP `plan_studio_2_fix_prs` · voice `plan.fixPrs` | <!-- axf-plugin:plan-studio-2 -->
+| The line with every chain | `node framework/cli/landing-line.mjs status` · `node deploy/lander/run.mjs line` · the Merge queue view |
+| Every chain | `node deploy/lander/fix-pr.mjs list [--open]` |
+
+Parts: `deploy/lander/fix-pr.mjs` (open, sync, status, list), `deploy/lander/fix-brief.md` (the session's brief),
+`deploy/lander/fix-session.mjs` (its launch), `deploy/lander/ci-skip.mjs` (`fixedByVerdict`), `framework/core/fix-pr.mjs`
+(the records). Spec: `framework/spec/LANDING-LINE.md`, `GATE.md` (fixed-by-pr). Tests: `deploy/lander/test/fix-pr.test.mjs`.
 
 ## Commands
 

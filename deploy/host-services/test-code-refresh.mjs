@@ -342,7 +342,8 @@ process.exit(1);
     const { defaultCodeRefresh } = await import('../lander/run.mjs');
     assert.deepEqual(defaultCodeRefresh({ repo: join(T, 'nowhere') })(), { ok: true, skipped: true }, 'no hook in the checkout: skipped');
     const lander = readFileSync(join(REPO, 'deploy/lander/run.mjs'), 'utf8');
-    assert.match(lander, /say\('done', `\$\{b\.id\} landed: [^\n]+\n[^\n]*\n\s+try \{ codeRefresh\('lander'\); \}/);
+    // after the landed message and before the landing returns (a fix build's own hand-off may sit in between)
+    assert.match(lander, /say\('done', `\$\{b\.id\} landed: [^\n]+\n(?:(?![^\n]*\breturn\b)[^\n]*\n)*?\s+try \{ codeRefresh\('lander'\); \}/);
     // the Autofixer's own call is held by its plugin's test (fix-cycle.test.mjs): this folder names no plugin
   });
 

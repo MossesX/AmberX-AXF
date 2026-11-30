@@ -218,13 +218,24 @@ function place(s, it, parent, index) {
   sibs.forEach((x, n) => { x.order = n; });
 }
 
+/** The kind an add would make: the one asked for, else the parent's child kind, else a plan (top level). */
+export function kindFor(state, { parent = null, kind } = {}) {
+  if (KINDS.includes(kind)) return kind;
+  const par = parent ? resolve(state, parent) : null;
+  return par ? CHILD_KIND[par.kind] : 'plan';
+}
+
 /** Add an item inside `parent` (null = top level) at `index` (end when absent). */
 export function add(state, { parent = null, kind, title, body = '', index, by = '', ...rest } = {}) {
   const s = clone(state);
   const par = parent ? need(s, parent, 'parent') : null;
   const k = KINDS.includes(kind) ? kind : par ? CHILD_KIND[par.kind] : 'plan';
   const at = nowIso();
-  const it = normItem({ ...rest, kind: k, title, body, by, createdAt: at, updatedAt: at, id: newId(title || k, new Set(s.items.map((i) => i.id))) }, at);
+  // build-id@1: a plan's id is its build ID, made on the VPS and given here (tree.mjs addItem); any other item is named here
+  const taken = new Set(s.items.map((i) => i.id));
+  const given = typeof rest.id === 'string' && ID_RE.test(rest.id) ? rest.id : '';
+  if (given && taken.has(given)) throw new TreeError('validation', `"${given}" is already an item`);
+  const it = normItem({ ...rest, kind: k, title, body, by, createdAt: at, updatedAt: at, id: given || newId(title || k, taken) }, at);
   s.items.push(it);
   place(s, it, par?.id ?? null, index);
   return { state: bump(s), item: it };

@@ -54,7 +54,8 @@
    "running-ci": "Running CI",
    "merging-main": "Merging into main",
    "landed": "Landed",
-   "failed": "Failed"
+   "failed": "Failed",
+   "rejected": "Rejected"
   },
   "step": {
    "pending": "Pending",

@@ -25,9 +25,13 @@ export interface ClashStep { step: string; uid: string; title: string; waitsFor:
 export interface ClashOption { id: string; label: string; line: string; action: string; steps: ClashStep[] }
 export interface Clash { rejected: boolean; answer: string; auto: boolean; canAnswer: boolean; answeredBy: string; reason: string; with: BuildRef[]; options: ClashOption[] }
 /** The build a plan was sent as (GET plans/<id>/build → build). */
+/** One fix attempt of a sent plan's build (fix-pr@1). `target` is the orchestrator's deep link row:<build>/fix-pr:<n>. */
+export interface FixLink { attempt: number; build: string; pr: number; branch: string; state: 'fix-pending' | 'fix-open' | 'ci-red' | 'fix-landed'; label: string; tone: string; url: string; target: string }
+/** The fix PRs of a sent plan's build, or (a fix build) the build it fixes. */
+export interface BuildFix { state: string; label: string; tone: string; needsLook: boolean; chain: FixLink[]; fixFor: { build: string; attempt: number; title: string } | null }
 export interface BuildInfo {
   id: string; number: string; title: string; status: string; label: string; state: LiveState; stateLabel: string; attempt: number; at: string;
-  pipelineView: PipelineView | null; split: SplitInfo | null; clash: Clash | null; pr: number; prUrl: string; branch: string; held: boolean; landed: boolean; emergency?: boolean;
+  pipelineView: PipelineView | null; split: SplitInfo | null; clash: Clash | null; pr: number; prUrl: string; branch: string; held: boolean; landed: boolean; emergency?: boolean; fix?: BuildFix | null;
 }
 /** One step of that build: `uid` is the step's unique id, `row` the tree row that opens it. */
 export interface StepInfo {
@@ -56,7 +60,9 @@ export function waitingText(w: unknown): string;
 export function clashOf(b: unknown): Clash | null;
 export function deferLine(waitsFor: BuildRef | null | undefined): string;
 export function stepDetail(b: Build, s: BuildStep): StepInfo;
-export function buildDetail(b: Build): BuildDetail;
+export function buildDetail(b: Build, all?: Build[]): BuildDetail;
+export function fixOf(b: Build, all?: Build[]): BuildFix | null;
+export function fixLine(title: string, fix: BuildFix | null | undefined): string;
 export function buildSummary(build: Partial<BuildInfo> | null | undefined): BuildSummary;
 export function modelText(step: { model?: string } | null | undefined): string;
 export function byTriage(step: { model?: string; modelBy?: string } | null | undefined): boolean;
@@ -98,3 +104,4 @@ export function actionTarget(state: State, builds: Build[], ref: string): { buil
 export function normLook(v: unknown, state?: string): Look;
 export function normLooks(saved: unknown): Record<LiveState, Look>;
 export function lookClasses(l: Look): string;
+export function planRefOf(b: { id?: string; planRef?: string; source?: string } | null | undefined): string;

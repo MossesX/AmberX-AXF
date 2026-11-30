@@ -21,7 +21,12 @@
  *     branch, pr, createdAt, updatedAt, builtAt, notes, approvals, steps) plus
  *     profiles: [profileId…]      the profiles it belongs to (a field, never a copy; one record shown in each)
  *     order: { <profile>: n }     its place in that profile's list (the build queue = this order for plan epics)
- *     kind: 'build' | 'epic'      epic = a plan epic from the build queue (planRef = its plan feature id)
+ *     kind: 'build' | 'epic'      epic = a plan epic from the build queue
+ *     planRef                      build-id@1: a READ ALIAS on records made before Nov 30 2026 (the Plan Studio item or
+ *                                  plan feature the build was sent from). A plan and its build share one id now, so
+ *                                  no new record gets one and an existing one never changes (enforceBuildId);
+ *                                  findBuild resolves it after the id and the alias.
+ *     rejection                    build-rejection@1: why the intake gate refused it (status `rejected`)
  *     rev                          bumped on every change to the record (the journal keeps every revision)
  *     deleted, deletedAt           soft delete: nothing is ever dropped from the store
  *     pending                      what only the Pending list knew (model, its own status, estimate, source, planId,
@@ -35,6 +40,11 @@
  *
  *     origin                       build-origin@1 (framework/core/build-origin.mjs): Brett's verbatim words that started it,
  *                                  when / where / who launched it, the brief, later addenda; merged, never overwritten
+ *     fixFor                       fix-pr@1 (framework/core/fix-pr.mjs), on a fix build: { build, attempt, failedHead,
+ *                                  failedChecks }: the build whose one CI run was red, and which attempt this fix is.
+ *     fixPrs                       fix-pr@1, on the original: [{ build, pr, branch, attempt, state, at }], oldest attempt
+ *                                  first; state fix-pending | fix-open | ci-red | fix-landed. Both optional: absent on
+ *                                  every build without a red CI run, so older records load unchanged (no migration).
  *     recoveries                   build-watchdog@1 (framework/core/build-watchdog.mjs): every time the watchdog found the
  *                                  build marked Building with no live session and fixed it ({ at, buildId, phase, step,
  *                                  cause, exit, action, attempt, account, notified, … }), oldest first, the newest 50 kept.
@@ -57,7 +67,8 @@ import * as P2 from '../core/pipeline-status.mjs';
 import { normDecision } from '../core/model-triage.mjs';
 import { guardStatus, normAttempts, normEscalation, normFailure, normLanded, normPipeline } from '../core/build-pipeline.mjs';
 import { normRecoveries, normRecovery } from '../core/build-watchdog.mjs';
-import { isBuildId, namesOf, shortBuildId, uniqueBuildId } from '../core/build-id.mjs';
+import { FIX_LINK_STATES, normFixFor, normFixPr, normFixPrs } from '../core/fix-pr.mjs';
+import { REJECTED_STATUS, isBuildId, namesOf, normRejection, resolveBuild } from '../core/build-id.mjs';
 import { DEMO_PREFIX, demoTag, demoViolations, isDemo, isDemoId } from '../core/demo-build.mjs';
 
 /*
@@ -82,7 +93,12 @@ export const MODELS = ['Fable', 'Opus'];
  * the merge commit), `complete` (landed + the feature verify passed), `escalated` (the retry ladder ran out: banner +
  * push). `built` stays as a legacy word read as landed; the pipeline never writes it again.
  */
-export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', 'archived'];
+/*
+ * build-id@1 (Nov 30 2026, framework/spec/BUILD-ID.md): `rejected` = the intake gate refused the build (no Plan Studio
+ * record for its id, a bad id). It carries `rejection` ({ reason, detail, at, by, from }) and never runs again until a
+ * person un-rejects it (enforceBuildId).
+ */
+export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', 'archived', REJECTED_STATUS];
 /** pipeline-2@1 (framework/spec/PIPELINE-2.md, Nov 19 2026): a `flow: 'pipeline-2'` build uses P2.BUILD_STATUSES, forward-only (enforceFlow). */
 export const STATUSES = [...LEGACY_STATUSES, ...P2.P2_ONLY];
 /** Statuses that count as finished work (progress, Pending list): every step done, whatever the PR is doing. */
@@ -109,8 +125,12 @@ const stepModel = (m) => (m === 'Fable' ? 'Fable' : 'Opus');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const nowIso = () => new Date().toISOString();
 export const slug = (t) => str(t, 80).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'build';
-/** A new build's id from a title (build-id@1: at most 40 characters). `slug` stays for profile names and old lookups. */
-export const newBuildId = (t) => shortBuildId(str(t, 300));
+/**
+ * build-id@1 (Nov 30 2026): the store never makes a build ID. A record comes with the id the one maker gave its plan
+ * (framework/cli/build-id.mjs createBuildId, on the VPS); a record without one is refused here, not named from its
+ * title. `slug` stays for profile names and old lookups, never for a build id.
+ */
+export class NoBuildId extends Error { constructor(what = 'a build') { super(`${what} has no build ID: the builds store never makes one (build-id@1: ids are made on the VPS when the plan is created in Plan Studio)`); this.code = 'no_build_id'; } }
 // flow: read-only in the projection (pipeline-2@1 builds keep their own statuses; orchestrator-core derivedStatus reads it)
 const ORCH_BUILD_KEYS = ['id', 'title', 'category', 'detail', 'status', 'hidden', 'demo', 'flow', 'source', 'pendingId', 'branch', 'pr', 'mergedAt', 'priority', 'createdAt', 'updatedAt', 'builtAt', 'notes', 'approvals', 'upgradeRequests', 'origin', 'steps'];
 const ORCH_STEP_KEYS = ['id', 'text', 'model', 'why', 'phase', 'group', 'estimate', 'files', 'checks', 'session', 'agent', 'skip', 'done', 'doneAt', 'note'];
@@ -232,7 +252,8 @@ export function tidyStepIds(b) {
 export function normBuild(b, ctx = {}) {
   const o = b && typeof b === 'object' ? b : {};
   const at = ctx.now || nowIso();
-  const id = str(o.id, 80) || newBuildId(o.title);
+  const id = str(o.id, 80);
+  if (!id) throw new NoBuildId(str(o.title, 80).trim() ? `"${str(o.title, 80).trim()}"` : 'a build');
   // every write and every merge goes through here, so no writer can store a step twice (step-dedupe)
   const steps = dedupeSteps(Array.isArray(o.steps) ? o.steps : []).steps.map((s, i) => normStep(s, i, { ...ctx, seed: ctx.seed ? `${ctx.seed}/${id}` : '' }));
   const seen = new Set();
@@ -249,6 +270,7 @@ export function normBuild(b, ctx = {}) {
   const priority = normPriority(o.priority) || (retired.includes('urgent') ? 'P0' : '');
   const origin = normOrigin(o.origin); // build-origin@1: what Brett said that started it (framework/core/build-origin.mjs)
   const recoveries = normRecoveries(o.recoveries); // build-watchdog@1: the watchdog's fixes (framework/core/build-watchdog.mjs)
+  const fixFor = normFixFor(o.fixFor); const fixPrs = normFixPrs(o.fixPrs); // fix-pr@1: red CI is fixed by its own PR off main (framework/core/fix-pr.mjs)
   return {
     id,
     title: str(o.title, 300) || 'Untitled build',
@@ -286,12 +308,15 @@ export function normBuild(b, ctx = {}) {
     ...(normEscalation(o.escalation) ? { escalation: normEscalation(o.escalation) } : {}),
     ...(normShippedRef(o.shipped) ? { shipped: normShippedRef(o.shipped) } : {}), // shipped-manifest@1 ref: the manifest the orchestrator sent when it landed (sidecar _claude/builds/shipped/<id>.json)
     ...(recoveries.length ? { recoveries } : {}), // build-watchdog@1: optional, only once the watchdog has fixed the build
+    ...(fixFor ? { fixFor } : {}), // fix-pr@1: on a fix build, the build whose red CI it fixes
+    ...(fixPrs.length ? { fixPrs } : {}), // fix-pr@1: on the original, its fix PRs, oldest attempt first
     steps,
     profiles,
     order,
     ...(fromProfile ? { fromProfile } : {}), // the profile it lived in before the Nov 7 2026 merge into `all`
     kind: o.kind === 'epic' ? 'epic' : 'build',
-    planRef: str(o.planRef, 80),
+    planRef: str(o.planRef, 80), // build-id@1: read alias of records made before the rule; never written again
+    ...(normRejection(o.rejection) ? { rejection: normRejection(o.rejection) } : {}), // build-id@1: why the intake gate refused it
     rev: Number.isInteger(o.rev) && o.rev > 0 ? o.rev : 1,
     deleted: o.deleted === true,
     deletedAt: o.deleted === true ? str(o.deletedAt, 40) : '',
@@ -318,10 +343,17 @@ export function normalizeStore(s) {
     rev: Number.isInteger(o.rev) ? o.rev : 0,
     migratedAt: str(o.migratedAt, 40),
     rules: foldRetired(o.rules && typeof o.rules === 'object' ? clone(o.rules) : {}),
-    meta: { queue: foldRetired(clone(o.meta?.queue ?? {}), mergeQueueMeta), pending: foldRetired(clone(o.meta?.pending ?? {})), ...normVersions(o.meta?.versions), ...(o.meta?.doneMeansMerged && typeof o.meta.doneMeansMerged === 'object' ? { doneMeansMerged: clone(o.meta.doneMeansMerged) } : {}) }, // doneMeansMerged: the one-off migration's record (build-pipeline.mjs migrateDoneStore)
+    meta: { queue: foldRetired(clone(o.meta?.queue ?? {}), mergeQueueMeta), pending: foldRetired(clone(o.meta?.pending ?? {})), ...normVersions(o.meta?.versions), ...(o.meta?.doneMeansMerged && typeof o.meta.doneMeansMerged === 'object' ? { doneMeansMerged: clone(o.meta.doneMeansMerged) } : {}), ...(normRejected(o.meta?.rejected).length ? { rejected: normRejected(o.meta.rejected) } : {}) }, // doneMeansMerged: the one-off migration's record (build-pipeline.mjs migrateDoneStore)
     drafts: foldRetired(o.drafts && typeof o.drafts === 'object' ? clone(o.drafts) : {}, (a, b) => ({ ...a, ops: [...(a.ops ?? []), ...(b.ops ?? [])] })),
     builds: (Array.isArray(o.builds) ? o.builds : []).map((b) => normBuild(b)),
   };
+}
+
+/** build-id@1: `meta.rejected`, the requests the gate refused that cannot be a row (no usable id, or a repeat of a landed build). Newest 200. */
+export const REJECTED_MAX = 200;
+export function normRejected(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).map(normRejection).filter((r) => r && r.ref && !seen.has(r.ref) && seen.add(r.ref)).slice(-REJECTED_MAX);
 }
 
 /**
@@ -637,6 +669,7 @@ export function validateStore(store) {
     if (!Number.isInteger(b.rev) || b.rev < 1) err(`${at}.rev`, 'must be a whole number from 1');
     for (const k of ['createdAt', 'updatedAt']) if (typeof b[k] !== 'string' || !ISO.test(b[k])) err(`${at}.${k}`, 'is not an ISO timestamp');
     if (b.deleted === true && !ISO.test(b.deletedAt ?? '')) err(`${at}.deletedAt`, 'a deleted build says when');
+    if (b.status === REJECTED_STATUS && !normRejection(b.rejection)) err(`${at}.rejection`, 'a rejected build says why (build-id@1)');
     // demo-build@1: the tag and the id prefix always agree (absent on every other build)
     if (b.demo !== undefined && b.demo !== true) err(`${at}.demo`, 'is true on a demo build and absent otherwise');
     if (b.demo === true && !isDemoId(b.id)) err(`${at}.demo`, `a demo build's id starts with ${DEMO_PREFIX}`);
@@ -646,6 +679,13 @@ export function validateStore(store) {
     if (b.recoveries !== undefined) {
       if (!Array.isArray(b.recoveries) || !b.recoveries.length) err(`${at}.recoveries`, 'is absent until the watchdog fixed the build, then a non-empty list');
       else b.recoveries.forEach((r, j) => { const x = normRecovery(r); if (!x) err(`${at}.recoveries[${j}]`, 'is not a watchdog-recovery@1 (needs at, a known action, a cause)'); else if (x.cause === 'unknown' && r.cause !== 'unknown') err(`${at}.recoveries[${j}].cause`, `"${r.cause}" is not a watchdog cause`); });
+    }
+    // fix-pr@1: both optional; a fix build names its original and the attempt, a link names its fix build, attempt and a known state
+    if (b.fixFor !== undefined && !normFixFor(b.fixFor)) err(`${at}.fixFor`, 'is { build, attempt, failedHead, failedChecks } on a fix build and absent otherwise');
+    if (b.fixFor !== undefined && normFixFor(b.fixFor)?.build === b.id) err(`${at}.fixFor.build`, 'a fix build never fixes itself');
+    if (b.fixPrs !== undefined) {
+      if (!Array.isArray(b.fixPrs) || !b.fixPrs.length) err(`${at}.fixPrs`, 'is absent until a fix PR is opened, then a non-empty list');
+      else b.fixPrs.forEach((l, j) => { if (!normFixPr(l)) err(`${at}.fixPrs[${j}]`, 'is not a fix link (needs build and attempt)'); else if (!FIX_LINK_STATES.includes(l.state)) err(`${at}.fixPrs[${j}].state`, `"${l.state}" is not one of ${FIX_LINK_STATES.join(', ')}`); });
     }
     if (!Array.isArray(b.steps)) return err(`${at}.steps`, 'must be a list');
     const sids = new Set();
@@ -704,6 +744,62 @@ function normVersions(v) {
   return Object.keys(out).length ? { versions: out } : {};
 }
 
+// ------------------------------------------------------------------ build-id@1: one id for the plan and its build
+
+/** One build ID (build-id@1): the data version the migration stamps. */
+export const BUILD_ID_VERSION = 1;
+/** When the one-id rule started on this store ('' = not yet): builds created before it are legacy. */
+export const buildIdSince = (store) => str(store?.meta?.versions?.buildId?.at, 40);
+
+/**
+ * The one-id migration (Nov 30 2026). No record is rewritten and no id changes: a build sent from Plan Studio already
+ * carries the id its plan was given, so plan and build share it; what was a second id (`planRef`: the plan tree item or
+ * plan feature) stays on the records that have one as a read-only alias, resolved on read (findBuild). The migration
+ * stamps meta.versions.buildId once, which makes the write a journalled change and marks the moment the rule starts:
+ * every build that exists then gets a `legacy` provenance record (framework/cli/build-id.mjs migrateLegacy), every
+ * build after it needs an id from the maker. → { store, report }
+ */
+export function migrateBuildId(store, { now = nowIso(), by = 'migration' } = {}) {
+  const s = normalizeStore(store);
+  const prev = s.meta.versions?.buildId?.version ?? 0;
+  const stamped = prev < BUILD_ID_VERSION;
+  if (stamped) s.meta.versions = { ...(s.meta.versions ?? {}), buildId: { version: BUILD_ID_VERSION, at: now, by: str(by, 60) } };
+  const withRef = s.builds.filter((b) => b.planRef);
+  return { store: s, report: { builds: s.builds.length, sharedId: s.builds.length - withRef.filter((b) => b.planRef !== b.id).length, aliasKept: withRef.filter((b) => b.planRef !== b.id).length, badIds: s.builds.filter((b) => !isBuildId(b.id) && !isBuildId(b.alias ?? '')).map((b) => b.id), stamped, since: buildIdSince(s), version: BUILD_ID_VERSION } };
+}
+
+/**
+ * The store's part of build-id@1 on every write (withStore), pure. → { store, refused: [{ id, from, to, why }] }
+ *  - `planRef` is read-only: a record keeps the one it had; a record that did not exist before may only name its own id
+ *    (a plan epic) and anything else is dropped: a build has one id.
+ *  - `rejected` is sticky: a rejected build leaves that status only when a person un-rejects it (`unreject: true`, set by
+ *    the personOnly action), and it keeps its `rejection` until then. A soft delete is still allowed.
+ *  - a build that becomes `rejected` carries a `rejection`; without one the move is refused.
+ */
+export function enforceBuildId(before, after, { unreject = false } = {}) {
+  const old = new Map((before?.builds ?? []).map((b) => [b.id, b]));
+  const refused = [];
+  const builds = (after?.builds ?? []).map((b) => {
+    const prev = old.get(b.id);
+    let next = b;
+    if (prev ? str(b.planRef) !== str(prev.planRef) : (str(b.planRef) && b.planRef !== b.id)) {
+      refused.push({ id: b.id, from: str(prev?.planRef), to: str(b.planRef), field: 'planRef', why: prev ? 'planRef is a read-only alias: it never changes' : 'a build has one id: no planRef on a new record' });
+      next = { ...next, planRef: str(prev?.planRef) };
+    }
+    if (prev?.status === REJECTED_STATUS && next.status !== REJECTED_STATUS && !unreject) {
+      refused.push({ id: b.id, from: REJECTED_STATUS, to: str(next.status), field: 'status', why: 'a rejected build runs again only when a person un-rejects it' });
+      next = { ...next, status: REJECTED_STATUS, rejection: prev.rejection };
+      for (const k of ['statusAt', 'statusBy', 'archivedFrom', 'failedFrom', 'statusLog', 'attempt']) { if (k in prev) next[k] = prev[k]; else delete next[k]; }
+    } else if (prev?.status === REJECTED_STATUS && next.status === REJECTED_STATUS && !normRejection(next.rejection)) next = { ...next, rejection: prev.rejection };
+    else if (next.status === REJECTED_STATUS && !normRejection(next.rejection)) {
+      refused.push({ id: b.id, from: str(prev?.status), to: REJECTED_STATUS, field: 'status', why: 'a rejected build says why (rejection)' });
+      next = prev ? { ...next, status: prev.status } : { ...next, status: 'pending' };
+    } else if (next.status !== REJECTED_STATUS && next.rejection) { next = { ...next }; delete next.rejection; }
+    return next;
+  });
+  return { store: refused.length || builds.some((b, i) => b !== after.builds[i]) ? { ...after, builds } : after, refused };
+}
+
 /** Step dependencies (build-pipeline@1): the data version the step-deps migration stamps. */
 export const STEP_DEPS_VERSION = 1;
 
@@ -758,7 +854,16 @@ export function buildsOf(store, profile, { withDeleted = false } = {}) {
     .sort((a, b) => (a.order[profile] ?? 0) - (b.order[profile] ?? 0) || (a.createdAt < b.createdAt ? -1 : 1));
 }
 const nextOrder = (store, profile) => buildsOf(store, profile, { withDeleted: true }).reduce((m, b) => Math.max(m, b.order[profile] ?? 0), -1) + 1;
-export const findBuild = (store, id) => store.builds.find((b) => b.id === id) ?? store.builds.find((b) => b.alias && b.alias === id) ?? store.builds.find((b) => b.pendingId && b.pendingId === id) ?? null;
+// build-id@1: last of all, a stored planRef (records made before one id; a read alias only)
+export const findBuild = (store, id) => store.builds.find((b) => b.id === id) ?? store.builds.find((b) => b.alias && b.alias === id) ?? store.builds.find((b) => b.pendingId && b.pendingId === id) ?? (id ? store.builds.find((b) => b.planRef && b.planRef === id && !b.deleted) ?? store.builds.find((b) => b.planRef && b.planRef === id) : null) ?? null;
+export { resolveBuild };
+/**
+ * build-id@1: the ONE record a status belongs to. The build with this id (or, for a build made before the 40-character
+ * rule, this alias: the same build under its short name), never a build that merely mentions the name as the pending
+ * item it came from or the plan it was sent from. Every status writer (withBuild, setFlowStatus, the lander's link,
+ * run-end, shipped) looks its build up with this; findBuild stays for reading a name a person typed.
+ */
+export const buildById = (store, id) => (typeof id === 'string' && id ? store.builds.find((b) => b.id === id) ?? store.builds.find((b) => b.alias && b.alias === id) ?? null : null);
 
 /** A record's content without bookkeeping, to tell whether a write really changed it. */
 const content = (b) => JSON.stringify({ ...b, rev: 0, updatedAt: '', steps: b.steps.map((s) => ({ ...s, rev: 0, updatedAt: '' })), defaultSteps: b.defaultSteps.map((s) => ({ ...s, rev: 0, updatedAt: '' })) });
@@ -1292,6 +1397,7 @@ export function verifyNothingLost(sources, store) {
  *   { op: 'rename-profile', id, name }                  applied to the profile registry by the IO layer
  *   { op: 'divide-step', build, uid, parts: [{ text, estimate?, model? }…] }   one step → several
  *   { op: 'harvest', from: [{ build, uid }…], into: [{ title, id?, uids: [uid…] }…] }   selected steps → 1..N new builds
+ *       (`id`: the build ID the maker gave it; filled in by the IO layer before Apply, a placeholder in the preview)
  *   { op: 'restore-default', id }                       the build back to its default breakdown
  * A rename with an empty title is refused. Ids never change.
  */
@@ -1406,7 +1512,12 @@ function applyOps(s, profile, ops, { now = nowIso(), by = 'console', dry = false
         const picked = op.from.map((f) => { const b = get(f.build); const st = b.steps.find((x) => x.uid === f.uid); if (!st) throw new Error(`no step ${f.uid} in ${f.build}`); stepsEditable(b); return { b, st }; });
         const made = [];
         for (const t of op.into) {
-          const id = uniqueBuildId(t.id || t.title, new Set(s.builds.flatMap(namesOf)));
+          // build-id@1: the new build's id comes from the one maker (framework/cli/builds-store.mjs applyDraftNow asks
+          // for it before the draft is applied); the store never names it. A preview shows a placeholder that is never saved
+          const names = new Set(s.builds.flatMap(namesOf));
+          if (!dry && !isBuildId(str(t.id))) throw new NoBuildId(`the harvested build "${str(t.title, 80).trim()}"`);
+          if (!dry && names.has(t.id)) throw new Error(`"${t.id}" is already a build: a harvested build needs its own build ID`);
+          let id = str(t.id, 80); for (let k = 1; !id || names.has(id); k++) id = `new-build-${k}`;
           const steps = t.uids.map((u) => picked.find((p) => p.st.uid === u)).map((p, i) => ({ ...p.st, id: `s${i + 1}`, origin: { build: p.b.id, step: p.st.uid, how: 'harvested' } }));
           const nb = normBuild({ id, title: str(t.title, 300).trim(), category: picked[0].b.category, status: 'pending', source: 'harvest', profiles: [profile], order: { [profile]: nextOrder(s, profile) }, steps, createdAt: now, updatedAt: now, notes: [{ text: `Harvested from ${[...new Set(picked.map((p) => p.b.id))].join(', ')} in the Steps view.`, at: now }] }, { now });
           nb.steps = steps.map((x, i) => normStep(x, i, { now }));

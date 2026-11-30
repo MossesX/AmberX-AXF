@@ -780,6 +780,13 @@ BUILD_ITEMS = RecordTable('build_items', 'builds', BUILD_ITEM_COLS,
                           'the one table (build-item@1): one row per plan or build, moved along by status (plan → pending → queued → building → built → landed), '
                           'each in one build store profile; the plan part and the build record in extra; the active profile is the row items/_store/active.json',
                           r'^items/[^/]+/[^/]+\.json$')
+# build-id@1 (framework/spec/BUILD-ID.md, Nov 30 2026): the provenance of every build ID. One row per id, written once by
+# the one maker on the VPS (framework/cli/build-id.mjs createBuildId) when a plan is created in Plan Studio; `legacy`
+# rows are the builds that existed before the rule. The intake gate refuses a build whose id has no row here.
+BUILD_ID_COLS = [Col('schema', '$axf'), Col('id'), Col('title'), Col('origin'), Col('via'), Col('by'), Col('at'), Col('host'), Col('plan')]
+BUILD_IDS = RecordTable('build_ids', 'builds', BUILD_ID_COLS,
+                        'build IDs (build-id-record@1, builds/ids/<id>.json): one row per build ID with where it came from (plan-studio or legacy), who asked and when',
+                        r'^ids/[^/]+\.json$')
 # agent-slots@1 (s4.1): the VPS-wide session and heavy-step slots; one row per entry, the list it is in is its section
 SLOT_COLS = [Col('id'), Col('name'), Col('kind'), Col('priority'), Col('build'), Col('state'), Col('host'), Col('pid', type='int'),
              Col('session'), Col('cwd'), Col('by'), Col('seq', type='int'), Col('enqueued_at', 'enqueuedAt'), Col('started_at', 'startedAt')]
@@ -867,14 +874,14 @@ MAIN_HOLD = DocTable('main_hold', 'ci-skip', 'main-hold.json', {'history': ListS
                      'the hold on main after a CI skip (main-hold@1, ci-skip/main-hold.json): the one state document (state, since, skip, fix, patchedSha, repull) '
                      'in store_heads; one row per entry of its history list')
 
-TABLES: list = [BUILD_ITEMS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
+TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  CI_SKIPS, MAIN_HOLD,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
                  *AUTOFIX_TABLES, FIXER_RUN_EVENTS]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'build_items', 'ci_skips', 'main_hold', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
+BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
             *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events'}
 
 HOLDS = {

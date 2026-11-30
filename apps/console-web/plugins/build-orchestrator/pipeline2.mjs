@@ -89,6 +89,7 @@ import { MODEL_IDS, modelKey } from '../../../../framework/core/model-policy.mjs
 import { crewSay } from '../../../../framework/cli/crew-say.mjs';
 import { syncGrants } from '../../../../framework/cli/emergency-builds.mjs';
 import * as triage from '../../../../framework/cli/model-triage.mjs';
+import * as GATE from '../../../../framework/cli/build-gate.mjs';
 import * as hand from '../../../../framework/cli/hand-build.mjs';
 import * as budget from '../../../../framework/cli/build-budget.mjs';
 
@@ -238,6 +239,12 @@ const SPLIT_MODEL = MODEL_IDS[modelKey('fable')] || 'fable';
 
 function splitAll(store, env, out, only = '') {
   for (const b of p2Builds(store).filter((x) => at(x, 'pending', 'splitting') && (!only || x.id === only))) {
+    // build-id@1: nothing is split that the intake gate refuses (a build that reached here without passing the
+    // dispatcher's gate pass is checked now, parked as Rejected and reported; it never runs without a person)
+    try {
+      const g = GATE.gateOfBuild(b, { store, env });
+      if (!g.ok) { const r = GATE.rejectBuild(b.id, g); (out.rejected ??= []).push({ id: b.id, reason: g.reason, detail: g.detail, title: b.title, at: r?.at ?? nowIso() }); logLine({ event: 'rejected', build: b.id, reason: g.reason }); continue; }
+    } catch (e) { out.waits.push({ id: b.id, why: `the build ID gate could not check it (${String(e?.message || e).slice(0, 200)})` }); continue; }
     const planningOnly = !b.steps.length;
     if (planningOnly && !canAskFable(env)) { out.waits.push({ id: b.id, why: 'Fable designs its steps on the VPS host (the next host tick)' }); continue; }
     if (!claimSplit(b.id, planningOnly ? 'Fable is designing its steps' : 'the orchestrator is splitting it')) { out.waits.push({ id: b.id, why: 'another pass is splitting it (one splitter per build)' }); continue; }

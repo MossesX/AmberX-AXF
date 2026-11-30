@@ -2,37 +2,9 @@
   "$axf": "expected-state@1",
   "version": 1,
   "rev": 0,
-  "sessions": [
-    {
-      "match": "axf-pipeline-autofixer-*",
-      "label": "Pipeline Autofixer session",
-      "why": "Brett, Nov 29 2026: only the Pipeline Autofixer runs. The watchdog never touches it.",
-      "by": "seed",
-      "at": "2026-11-30T00:00:00.000Z",
-      "until": "",
-      "protected": true
-    },
-    {
-      "match": "axf-autofix-*",
-      "label": "Sessions of the Pipeline Autofixer's own canary and fix builds",
-      "why": "The Pipeline Autofixer files and runs these itself (autofix-canary-*, autofix-*); they are part of it.",
-      "by": "seed",
-      "at": "2026-11-30T00:00:00.000Z",
-      "until": "",
-      "protected": true
-    }
-  ],
-  "builds": [
-    {
-      "match": "autofix-*",
-      "label": "The Pipeline Autofixer's own canary and fix builds",
-      "why": "The Pipeline Autofixer files and runs these itself; they are part of it.",
-      "by": "seed",
-      "at": "2026-11-30T00:00:00.000Z",
-      "until": "",
-      "protected": true
-    }
-  ],
+  "note": "No allowed lists (one build ID, Nov 30 2026): the watchdog reads what may run from the builds store (a build with an ID that is not complete). The Pipeline Autofixer and its own canary and fix runs are never touched: a hard guard in deploy/expected-state/watchdog-core.mjs, not an entry here. Only the store reference below is kept by hand.",
+  "sessions": [],
+  "builds": [],
   "store": {
     "key": "builds/store.json",
     "where": "axf-data",

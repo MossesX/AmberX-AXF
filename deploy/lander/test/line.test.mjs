@@ -308,10 +308,10 @@ test('merge together waits for a build that is already landing, and with fewer t
 
 test('merge together that stops for Brett is undone: the PR is closed and the other builds land one at a time', async () => {
   const r = repo({ 'claude/a': { 'a.txt': 'a\n' }, 'claude/b': { 'b.txt': 'b\n' } });
-  let ci = 'failure'; const gh = github(r, () => ci); const now = clock();
+  let rulesOk = false; const gh = github(r); const now = clock();
   const store = memoryStore([one('a', 'claude/a', { updatedAt: '2026-11-19T11:00:00.000Z' }), one('b', 'claude/b', { updatedAt: '2026-11-19T11:01:00.000Z' })], { now });
-  const cfg = L.normConfig({ flakyReruns: 0, maxFixes: 0 }); // the ladder's top at once: red CI stops the PR
-  const opts = base(r, gh, store, now, { cfg });
+  const cfg = L.normConfig({ flakyReruns: 0, maxFixes: 0 }); // the ladder's top at once: failing build rules stop the PR
+  const opts = base(r, gh, store, now, { cfg, buildRules: () => ({ ok: rulesOk, failing: rulesOk ? [] : ['theme'], fixed: [] }) });
   askTogether(r);
   const out = await tick(opts);
   const a = byId(store, 'a'); let b = byId(store, 'b');
@@ -319,7 +319,7 @@ test('merge together that stops for Brett is undone: the PR is closed and the ot
   assert.equal(b.status, 'merging-pr'); assert.deepEqual(b.landing.closed, [1]);
   assert.ok(b.notes.some((n) => /merge together \(PR #1\) was undone/.test(n.text)));
   assert.ok(out.actions.some((x) => /undone/.test(x)));
-  ci = 'success'; now.add(1);
+  rulesOk = true; now.add(1);
   await tick(opts);
   b = byId(store, 'b');
   assert.equal(b.status, 'landed', 'the other build landed by itself'); assert.equal(gh.prs.get(b.steps[0].prNumber).head.ref, 'lander/b-2');

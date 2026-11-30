@@ -50,7 +50,12 @@
       ".github/workflows/android.yml",
       "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md",
       "framework/spec/check-build-items.mjs",
-      "framework/cli/store-profile-reset.mjs"
+      "framework/cli/store-profile-reset.mjs",
+      "framework/cli/build-id.mjs",
+      "framework/spec/check-build-id-makers.mjs",
+      "apps/console-web/scripts/fix-pr-shots.mjs",
+      "framework/spec/LANDING-LINE.md",
+      "_claude/memory/docs/ci-skip-gate.md"
     ]
   },
   "commands": {
@@ -208,6 +213,13 @@
         "id": "plan-build",
         "title": "The build a plan was sent as",
         "description": "Read live from the builds store on every call, never from the plan tree: the build's number, its state with the plain status line, the waiting reason, the merge line (2nd to merge, waiting for build #41), who split it, a clash with its options, and every step with its unique id, split mark, triage model and status. `build` is null for a plan that was not sent.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /fix-prs/{plan_id}",
+        "id": "fix-prs",
+        "title": "Fix PRs of a sent plan",
+        "description": "The fix PRs of the build a plan was sent as: when the build's one CI run was red the fix goes out as its own PR off main and the build lands on top. Every fix attempt with its fix build, PR, branch and state (fix pending, fix PR open, CI red, fix landed), and the orchestrator deep link row:<build>/fix-pr:<n>. Say 'fix PRs of the skins plan'.",
         "readOnly": true
       },
       {

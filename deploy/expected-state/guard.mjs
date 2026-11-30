@@ -79,7 +79,8 @@ export async function facts(env = process.env, dir = S.storeDir(env)) {
   if (existsSync(root)) for (const n of readdirSync(root)) {
     const p = join(root, n);
     try { if (!statSync(p).isDirectory()) continue; } catch { continue; }
-    f.buildDirs.push({ path: p, build: n, status: builds.size ? (builds.get(n) ?? 'missing') : 'unknown', allowed: C.allowed(state, 'build', n, at).allowed, ageDays: Math.floor((Date.now() - newest(p)) / 864e5), inUse: cwds.some((c) => c === p || c.startsWith(`${p}/`)) });
+    // allowed = the folder of an open build (build-id@1: it has an id and is not complete; there is no allowed list)
+    f.buildDirs.push({ path: p, build: n, status: builds.size ? (builds.get(n) ?? 'missing') : 'unknown', allowed: builds.size ? !['landed', 'complete', 'built', 'archived', 'rejected', undefined].includes(builds.get(n)) : false, ageDays: Math.floor((Date.now() - newest(p)) / 864e5), inUse: cwds.some((c) => c === p || c.startsWith(`${p}/`)) });
   }
   f.backups = [];
   for (const d of (env.AXF_BACKUP_DIRS || '/root/backups').split(':').filter(Boolean)) {

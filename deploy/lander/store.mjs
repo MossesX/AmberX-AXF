@@ -13,11 +13,14 @@
  *                    ciKick { head, at }, fullKick { head, at }, mainPull { head, at } (main pulled again before the
  *                    merge), green { head, at } (the head CI and the rules passed on), fixes { pr, n } (fix sessions
  *                    this PR has had), lastMerge { pr, sha, head, at, byHand?, ci? } }
+ *          fixPrs[{ build, pr, branch, attempt, state, at }] on a build whose CI run was red (fix-pr@1: the fix goes
+ *          out as its own PR off main); the fix build itself is made with create() and carries fixFor
  *   step   status, prNumber, statusAt, statusBy, statusLog[…]
  *          mergedAt, landed { pr, sha, mergedAt, ci, ciAt } with `landed` (done-means-merged@1 evidence); failedFrom with `failed`
  * applyChange() is pure; makeStore() binds it to the real store, memoryStore() to a list (tests, dry runs).
  */
 import * as L from './lander-core.mjs';
+import { normFixPrs } from '../../framework/core/fix-pr.mjs';
 
 const LOG_MAX = 200;
 const STEP_LOG_MAX = 50;
@@ -26,7 +29,7 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 
 /**
  * One change to a build → { build, refused: [why] }. `ch` = { status, group, reset, attempt, failure (null clears), landing
- * (merged into), mergeLine (null clears), pr, note, steps: [{ id, status, prNumber }] }. A backward move is refused (forward-only), the rest of
+ * (merged into), mergeLine (null clears), fixPrs (the whole list; null clears), pr, note, steps: [{ id, status, prNumber }] }. A backward move is refused (forward-only), the rest of
  * the change still applies.
  */
 export function applyChange(build, ch = {}, { at = new Date().toISOString(), by = 'lander' } = {}) {
@@ -58,6 +61,8 @@ export function applyChange(build, ch = {}, { at = new Date().toISOString(), by 
     if (ch.mergeLine) { b.mergeLine = clone(ch.mergeLine); b.landing = { ...(b.landing || {}), mergeLine: clone(ch.mergeLine) }; }
     else { delete b.mergeLine; if (b.landing) delete b.landing.mergeLine; }
   }
+  // fix-pr@1: the build's fix PRs, oldest attempt first (the whole list is written)
+  if (ch.fixPrs !== undefined) { const links = normFixPrs(ch.fixPrs); if (links.length) b.fixPrs = links; else delete b.fixPrs; }
   if (ch.mergedAt) b.mergedAt = str(ch.mergedAt, 40);
   if (ch.landed) b.landed = { ...(b.landed || {}), ...clone(ch.landed) };
   if (ch.note) b.notes = log(b.notes, { text: str(ch.note, 2000), at, by }, 500);
@@ -106,6 +111,20 @@ export function memoryStore(builds = [], { by = 'lander', now = () => new Date()
       list[i] = r.build;
       return { ok: !r.refused.length, build: clone(r.build), refused: r.refused, why: r.refused.join('; ') };
     },
+    /** A closed fix build leaves the board (archived), as the real store does it. */
+    close(id, why = '') {
+      const i = list.findIndex((b) => b.id === id);
+      if (i < 0) return { ok: false, why: `no build ${id}` };
+      list[i] = { ...list[i], archivedFrom: list[i].failedFrom || list[i].status, status: 'archived', statusAt: now(), statusBy: by, notes: [...(list[i].notes || []), { text: str(why, 2000), at: now(), by }] };
+      return { ok: true, build: clone(list[i]) };
+    },
+    /** A new build record (the lander's fix builds). An id that is taken is refused: nothing is overwritten. */
+    create(rec) {
+      if (!rec?.id) return { ok: false, why: 'a build needs an id' };
+      if (list.some((b) => b.id === rec.id)) return { ok: false, why: `${rec.id} is there already` };
+      list.push(clone(rec));
+      return { ok: true, build: clone(rec) };
+    },
   };
 }
 
@@ -131,11 +150,39 @@ export async function makeStore({ by = 'lander', repo } = {}) {
   const base = repo ? new URL(`file://${repo.replace(/\/?$/, '/')}`) : new URL('../../', import.meta.url);
   const S = await import(new URL('framework/cli/builds-store.mjs', base).href);
   const find = (store, id) => (store?.builds || []).find((b) => b.id === id) || null;
-  let keeps; try { keeps = keepsMergeLine(await import(new URL('framework/plan/builds-store-core.mjs', base).href)); } catch { keeps = undefined; }
+  let keeps; let core = null; try { core = await import(new URL('framework/plan/builds-store-core.mjs', base).href); keeps = keepsMergeLine(core); } catch { keeps = undefined; }
   return {
     /** What the store's contract keeps of the lander's optional fields (undefined: not known, try). */
     keeps: { mergeLine: keeps },
     read: () => (S.readStoreNow().builds || []).filter((b) => !b.deleted),
+    /**
+     * A new build record (the lander's fix builds: fix-pr.mjs), through the store's own normaliser, journaled like
+     * every write. An id that is taken is refused; a record the store does not keep whole (no `fixFor`) is said.
+     */
+    create(rec) {
+      if (!rec?.id) return { ok: false, why: 'a build needs an id' };
+      let taken = false;
+      try {
+        S.withStore((x) => {
+          if ((x?.builds || []).some((b) => b.id === rec.id)) { taken = true; return x; }
+          x.builds.push(core ? core.normBuild(clone(rec), { profile: S.currentProfile?.() }) : clone(rec));
+          return x;
+        }, { by, action: 'lander:fix-build', note: rec.id });
+      } catch (e) { return { ok: false, why: `store write failed: ${str(e.message, 300)}` }; }
+      if (taken) return { ok: false, why: `${rec.id} is there already` };
+      const after = find(S.readStoreNow(), rec.id);
+      if (!after) return { ok: false, why: `the builds store did not keep ${rec.id}` };
+      if (rec.fixFor && !after.fixFor) return { ok: false, build: after, why: 'the builds store does not keep `fixFor` (its builds@1 contract does not name it)' };
+      return { ok: true, build: after };
+    },
+    /**
+     * A fix build that is closed (its one CI run was red: fix-pr.mjs) leaves the board: archived, with its reason, the
+     * way a stopped hand build is. Its record, its PR number and its failure stay to read.
+     */
+    close(id, why = '') {
+      try { const r = S.setFlowStatus(id, 'archived', { by, why: str(why, 300) || 'closed by the lander' }); return { ok: r?.ok !== false, build: find(S.readStoreNow(), id), why: str(r?.why, 300) }; }
+      catch (e) { return { ok: false, why: `store write failed: ${str(e.message, 300)}` }; }
+    },
     write(id, ch) {
       let refused = []; let missing = false;
       try {

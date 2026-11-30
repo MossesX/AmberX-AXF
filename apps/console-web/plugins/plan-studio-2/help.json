@@ -546,6 +546,12 @@
         "title": "Shipped manifest refused",
         "kind": "field",
         "text": "A shipped manifest for this plan's build was not valid, so it was refused: every field that was wrong is listed. Nothing of it was kept; a valid manifest the plan had before stays. The next valid manifest for the build clears this. Check all of them with check-shipped (tree.mjs check-shipped, or GET /api/plugins/plan-studio-2/check-shipped)."
+      },
+      {
+        "target": "open-the-fix-pr-in-the-orchestrator",
+        "title": "Open the fix PR in the orchestrator",
+        "text": "Shown when this plan's build waits on a fix PR (its CI went red, so the lander opened a fix build off main). Opens the orchestrator on the latest fix attempt's row, where its PR, CI and status are. The chip beside it names the fix PR, the attempt and where it stands.",
+        "kind": "button"
       }
     ],
     "intros": [

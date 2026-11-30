@@ -45,6 +45,8 @@
     "origin",
     "pipeline",
     "shipped",
+    "fixFor",
+    "fixPrs",
     "steps",
     "profiles",
     "order",
@@ -90,6 +92,40 @@
     "parallel",
     "claim"
   ],
+  "fixPrs": {
+    "since": "2026-11-30",
+    "note": "fix-pr@1 (framework/core/fix-pr.mjs, framework/spec/LANDING-LINE.md): a build's one CI run was red, so the fix goes out as its own PR off main and the original lands on top. Both fields are optional and absent on every other build: older records load unchanged, no migration.",
+    "fixFor": {
+      "on": "the fix build",
+      "type": "object | absent",
+      "fields": {
+        "build": "string (the original build's id, never its own)",
+        "attempt": "integer >= 1",
+        "failedHead": "sha | '' (the head whose CI run was red)",
+        "failedChecks": "string[] (the red checks, at most 20)"
+      }
+    },
+    "fixPrs": {
+      "on": "the original build",
+      "type": "object[] | absent (never empty)",
+      "order": "oldest attempt first, one link per attempt",
+      "maxItems": 200,
+      "fields": {
+        "build": "string (the fix build's id)",
+        "pr": "integer (0 until the fix PR is open)",
+        "branch": "string (fix/<build>-<n>)",
+        "attempt": "integer >= 1",
+        "state": "fix-pending | fix-open | ci-red | fix-landed",
+        "at": "ISO timestamp of the last state change"
+      }
+    },
+    "states": [
+      "fix-pending",
+      "fix-open",
+      "ci-red",
+      "fix-landed"
+    ]
+  },
   "stepDependencies": {
     "since": "2026-11-13",
     "dependsOn": {

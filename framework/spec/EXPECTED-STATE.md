@@ -9,6 +9,42 @@ What happened: the database cutover of Nov 29 2026 brought about 1,000 old build
 and the lander kept opening repair sessions on them while only the Pipeline Autofixer was supposed to run. Nothing on
 the VPS knew what was *supposed* to run, so nothing could tell.
 
+## One build ID: no allowed list (Nov 30 2026)
+
+Brett, Nov 30 2026: "Watchdog: remove the hand-kept allowed list. It judges only builds that have an id and are not
+complete, plus axf sessions or claude processes that belong to no such build. Interval 20 minutes. Unreadable builds
+store = alert, never silent. Autofixer stays never-touched." This section replaces everything below that speaks of the
+`sessions` and `builds` lists, `allow`, `disallow`, `launch`, `finish` and of parking a build that is not on the list
+(kept below as history). Contract of the id: `framework/spec/BUILD-ID.md`.
+
+- **What may run is read, not kept.** Every pass reads the builds store. An *open* build has an id, is not deleted, and
+  is not complete (`landed`, `complete`, `built`), `archived` or `rejected` (`watchdog-core.mjs` `isOpen`).
+- **A session belongs to a build** (`ownerOf`) when its name is `axf-<build id>--<agent>` (or the build's alias), a step
+  session `axf-<build id>-<step>--<agent>`, a session the build's record names (`steps[].tmux`, the last run), or the
+  lander's fix session for the build's PR (`axf-lander-fix-pr<N>-…`). An exact id wins over a prefix.
+- **An axf session that belongs to no open build is stopped** (one pass of grace while it is younger than `graceSec`).
+  A `claude -p` process is judged by its session; one outside every tmux session and outside docker is stopped after
+  the grace. Sessions that are not `axf-*` are nobody's business here.
+- **The watchdog parks no build.** A build that should not run is refused by the intake gate (`build-gate.mjs`), which
+  parks it as Rejected; its sessions then belong to no open build. `restore` still undoes a park from before.
+- **The lander's fix builds need nothing special** (fix-pr@1: a red CI is fixed by its own PR off main). A fix build
+  is an open build with an id from the one maker, and its session is named after it (`axf-<fix build id>--<agent>`),
+  so it belongs to that build. Once the fix build landed or was closed, a session of that name belongs to no open build.
+- **The Pipeline Autofixer is never touched**: `pipeline-autofixer` in a name or command line, its sessions
+  `axf-autofix-*` and its builds `autofix-*`. A hard guard in `watchdog-core.mjs` (`isAutofixer`), not an entry in a file.
+- **Every 20 minutes** (`axf-expected-state-watchdog.timer`, setting `intervalMin` default 20, 5 to 20). The path and
+  launch triggers stay; the guard counts a pass late after 2 × interval + 5 minutes.
+- **An unreadable builds store is never silent, and never a reason to stop anything.** With no builds every session
+  would look orphaned, so that pass judges nothing: it returns `store-unreadable`, logs it, sends the FYI as an error,
+  and records `storeUnreadableSince` on the last pass. The console's health@1 item `expected-state-store` ("VPS
+  watchdog reads the builds store") is red from then until a pass reads the store again.
+- **The document** keeps only the store reference (`store`: where the one builds store is and how many builds it
+  should hold) and its history. `allow`, `disallow` and `replace` (and the commands `launch` / `finish`) are refused
+  with code `retired` (HTTP 410). `check session|build <name>` answers from the builds store by the rules above.
+- **Reach**: REST `GET /api/plugins/build-orchestrator/expected-state/check`, `…/watchdog`, `…/watchdog/settings`; <!-- axf-plugin:build-orchestrator -->
+  the plugin commands `expected-state-check`, `expected-state-watchdog*` (MCP, CLI, voice);
+  `node deploy/expected-state/expected-state.mjs check …`, `node deploy/expected-state/watchdog.mjs run|status|settings`.
+
 ## The file
 
 One file on the VPS says what may run right now. Everything else that runs is wrong by definition.

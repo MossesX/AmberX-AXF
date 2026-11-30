@@ -53,6 +53,12 @@ const SNAPSHOTS = {
   heldByHand: { number: 701, head: 'a701a701a701a701a701a701a701a701a701a701', ci: 'success', landHeld: 'waiting for the skins build' },
   kicked: { number: 537, head: 'e537e537e537e537e537e537e537e537e537e537', ci: 'success', kicked: '#537 broke CI when tested on top of main (failed: android / conformance).' },
   directMerge: { number: 708, head: 'a708a708a708a708a708a708a708a708a708a708', ci: 'success', mergeVia: 'direct' },
+  // red CI fixed by its own PR (fix-pr@1): 702's one run was red on check-theme and the conformance tests; fix PR #712 landed
+  fixedByPr: { number: 702, title: 'Help: coverage gate', build: 'help-coverage-gate', head: 'c702c702c702c702c702c702c702c702c702c702', ci: 'running', fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme', 'android / conformance tests'], results: { 'android / check-theme': 'pass', 'android / conformance tests': 'pass' } } },
+  fixNotMerged: { number: 702, head: 'b702b702b702b702b702b702b702b702b702b702', ci: 'failure', failing: ['android / check-theme'], fixedBy: { pr: 712, sha: '', head: '', checks: ['android / check-theme'], results: {} } },
+  fixNotMergedIn: { number: 702, head: 'b702b702b702b702b702b702b702b702b702b702', ci: 'failure', failing: ['android / check-theme'], fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme'], results: { 'android / check-theme': 'pass' } } },
+  fixStillRed: { number: 702, head: 'c702c702c702c702c702c702c702c702c702c702', ci: 'failure', failing: ['android / conformance tests'], fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme', 'android / conformance tests'], results: { 'android / check-theme': 'pass', 'android / conformance tests': 'fail' } } },
+  fixChecksPending: { number: 702, head: 'c702c702c702c702c702c702c702c702c702c702', ci: 'running', fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme', 'android / conformance tests'], results: { 'android / check-theme': 'pass' } } },
   namedChecks: { number: 709, head: 'b709b709b709b709b709b709b709b709b709b709', ci: 'failure', failing: ['lint'], checks: { theme: 'pass', controls: 'pass', toolbars: 'fail', tests: 'pass' } },
 };
 
@@ -228,6 +234,30 @@ t('holds by hand are not rules: every rule passes, the PR still does not land', 
   assert.equal(ev.kicked.blockedBy, 'hand:kicked'); assert.match(ev.kicked.reasons[0], /rejoins by itself/);
 });
 t("named check results win over the run's colour", () => { const v = ev.namedChecks; assert.equal(by(v, 'theme').verdict, 'pass'); assert.equal(by(v, 'toolbars').verdict, 'fail'); assert.equal(by(v, 'tests').verdict, 'pass'); assert.equal(v.blockedBy, 'ci-green'); // one at a time: the red run itself is the headline
+});
+t('fixed-by-pr: the fix is on main and the checks that were red are green on the merged head: it lands, with nothing else read', () => {
+  const v = ev.fixedByPr;
+  assert.equal(v.pass, true); assert.equal(v.blockedBy, ''); assert.equal(v.agent, false);
+  assert.equal(by(v, 'ci-green').verdict, 'fixed-by-pr'); assert.match(by(v, 'ci-green').reason, /fix PR #712 is on main and the checks that were red are green on top of it/);
+  for (const id of ['tests', 'theme', 'controls', 'toolbars']) assert.equal(by(v, id).verdict, 'fixed-by-pr', id);
+  assert.deepEqual(v.fixedBy, { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', checks: ['android / check-theme', 'android / conformance tests'] });
+  assert.ok(!('fixedBy' in ev.green) && !('fixedBy' in ev.redCi), 'absent on every other verdict');
+  assert.ok(G.VERDICTS.includes('fixed-by-pr') && G.PASSING.includes('fixed-by-pr'));
+});
+t('fixed-by-pr is never given without a merged fix on the merged head: not merged holds, not merged in holds, red again fails', () => {
+  assert.equal(ev.fixNotMerged.pass, false); assert.equal(by(ev.fixNotMerged, 'ci-green').verdict, 'hold'); assert.match(by(ev.fixNotMerged, 'ci-green').reason, /fix PR #712 is not on main yet/);
+  assert.equal(by(ev.fixNotMergedIn, 'ci-green').verdict, 'hold'); assert.match(by(ev.fixNotMergedIn, 'ci-green').reason, /is not merged into its head yet/);
+  assert.equal(ev.fixStillRed.pass, false); assert.equal(by(ev.fixStillRed, 'ci-green').verdict, 'fail'); assert.equal(ev.fixStillRed.agent, true); assert.match(by(ev.fixStillRed, 'ci-green').reason, /still red on top of fix PR #712 \(android \/ conformance tests\)\. The next fix PR is opened/);
+  assert.equal(by(ev.fixChecksPending, 'ci-green').verdict, 'hold'); assert.equal(ev.fixChecksPending.held, true);
+  for (const k of ['fixNotMerged', 'fixNotMergedIn', 'fixStillRed', 'fixChecksPending']) assert.ok(ev[k].results.every((r) => r.verdict !== 'fixed-by-pr'), k);
+  assert.equal(G.fixedByPr(SNAPSHOTS.redCi), null, 'a red build with no fix on the record has no way through');
+  assert.equal(by(G.evaluate(G.defaultRuleSet({ at: AT }), SNAPSHOTS.redCi, { at: AT }), 'ci-green').verdict, 'fail');
+});
+t('lander-state: a waiting PR may say where its fix stands and carry the chain', () => {
+  const w = G.normWaiting({ pr: 702, state: 'fix-open', reason: 'its fix PR #712 is in CI', fixPrs: [{ build: 'fix-help-2', pr: 712, branch: 'fix/help-2', attempt: 2, state: 'fix-open', at: AT }, { build: 'fix-help-1', pr: 711, attempt: 1, state: 'ci-red' }, { pr: 9 }] });
+  assert.equal(w.state, 'fix-open'); assert.deepEqual(w.fixPrs.map((l) => [l.attempt, l.pr, l.state]), [[1, 711, 'ci-red'], [2, 712, 'fix-open']]);
+  assert.ok(!('fixPrs' in G.normWaiting({ pr: 1, state: 'waiting', reason: 'x' })));
+  for (const st of ['fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']) assert.ok(G.WAITING_STATES.includes(st), st);
 });
 t('a warn rule never blocks and an off rule is skipped', () => {
   const s = actual.evaluateSoft;

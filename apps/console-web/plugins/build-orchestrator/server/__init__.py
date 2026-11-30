@@ -555,6 +555,7 @@ _watchdogs.ensure_health(FOLDER)
 from . import expected_state as _expected_state  # noqa: E402
 
 router.include_router(_expected_state.router_for(brett_click))
+_expected_state.ensure_health(FOLDER)  # health@1 `expected-state-store`: red while the watchdog can't read the builds store (never silent)
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402
@@ -831,6 +832,85 @@ def _emergency(*args: str, approver: str = "") -> dict[str, Any]:
     return res
 
 
+# ---- build-id@1 (framework/spec/BUILD-ID.md): the same two calls as the console's /api/build-id, as plugin commands, so
+# REST, MCP (plugin commands), the CLI and AmberX voice reach them the same way. The id is made by the one maker in Node
+# (server/build_id.py → framework/cli/build-id.mjs); nothing here makes one.
+
+@router.post("/build-id")
+async def build_id_create(request: Request) -> dict[str, Any]:
+    """{title, body?, via?}: a new plan in Plan Studio and its build ID (the plan and its build share it)."""
+    import build_id  # server/build_id.py
+    body = await _json_body(request)
+    try:
+        return build_id.create(body, who=str(body.get("by") or brett_click(request) or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        raise HTTPException(502, f"no build ID was made: {e}") from e
+
+
+@router.get("/build-id")
+def build_id_list() -> dict[str, Any]:
+    """Every build ID ever made, with where it came from."""
+    import build_id
+    try:
+        return build_id.records()
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@router.get("/build-id/{build_id_}")
+def build_id_get(build_id_: str) -> dict[str, Any]:
+    """One build ID: was it made by Plan Studio, by whom and when, its build's status, and what the intake gate says."""
+    import build_id
+    try:
+        return build_id.state(build_id_[:200])
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        raise HTTPException(502, str(e)) from e
+
+
+# ---- build-id@1: the builds and requests the intake gate refused, and the one way back (a person's un-reject)
+
+REJECT_ONLY_BRETT = ("Un-reject is Brett's own decision, from his signed-in console session. The console token (this command through REST, MCP, "
+                     "the CLI or voice), a session and an agent are refused: a rejected build never runs again without a human.")
+
+
+@router.get("/rejected")
+def rejected_list(request: Request) -> dict[str, Any]:
+    """The rejected builds and requests, newest first: { rejected: [{ kind, key, id, title, reason, detail, line, at,
+    by, from, canUnreject }], canUnreject }. `canUnreject` = this request is Brett's own signed-in console."""
+    return {**_pipeline_run("rejected"), "canUnreject": bool(brett_click(request))}
+
+
+@router.post("/rejected/unreject")
+async def rejected_unreject(request: Request) -> dict[str, Any]:
+    """{key, confirm}: put a rejected build (key = its build ID) or request (key = its rejected ref) back. Brett only,
+    from his own signed-in console session: everything else gets 403. Needs confirm: true."""
+    who = brett_click(request)
+    if not who:
+        raise HTTPException(403, REJECT_ONLY_BRETT)
+    body = await _json_body(request)
+    key = str(body.get("key") or body.get("id") or "").strip()
+    if not key or len(key) > 200:
+        raise HTTPException(400, "key: the build ID or the rejected ref")
+    if body.get("confirm") is not True:
+        raise HTTPException(400, "un-reject needs confirm: true")
+    env = {k: v for k, v in os.environ.items() if k not in APPROVER_KEYS}
+    env.update(AXF_APPROVER=who, AXF_APPROVER_VIA="console", AXF_ACTOR=who)
+    proc = subprocess.run(["node", str(PIPELINE_CLI), "unreject", key, "--json"], cwd=ROOT, capture_output=True, text=True, timeout=120, env=env)
+    out = proc.stdout.strip().splitlines()
+    try:
+        res = json.loads(out[-1]) if out else {"ok": False, "error": proc.stderr.strip()[-600:] or "no output"}
+    except json.JSONDecodeError:
+        res = {"ok": False, "error": (proc.stderr or proc.stdout).strip()[-600:]}
+    if not res.get("ok"):
+        err = str(res.get("error") or "un-reject failed")
+        raise HTTPException(403 if proc.returncode == 3 else 404 if "no rejected" in err else 400, err[:400])
+    readcache.invalidate("build-orchestrator:table:")
+    _PIPE_CACHE.clear()
+    return res
+
+
 @router.get("/pipeline/emergency")
 def pipeline_emergency_list(request: Request) -> dict[str, Any]:
     """The emergency builds (sent by Brett: they skip the line, build in the 2 emergency slots and land first), each
@@ -882,6 +962,20 @@ async def pipeline_action(request: Request) -> dict[str, Any]:
     if why.strip():
         args += ["--why", why]
     return _pipeline(*args)
+
+
+@router.get("/fix-prs/{build}")
+def build_fix_prs(build: str) -> dict[str, Any]:
+    """A build's fix PRs (fix-prs@1; fix-pr@1: red CI is fixed by its own PR off main, the build lands on top). An
+    original: `fixPrs`, every fix attempt oldest first ({build, pr, branch, attempt, state, label, url, target}), `state`
+    (fix-pending, fix-open, fix-landed, landing-on-fix) and `needsLook` from the third attempt on. A fix build:
+    `fixFor` {build, attempt, failedHead, failedChecks} and `chain`, the chain it is part of. Read-only: the lander
+    writes these records. The same answer as `orchestrator.mjs fix-prs <id>`, MCP build-orchestrator_fix-prs and the
+    voice action build.fixPrs; the deep link is row:<build>/fix-pr:<n>."""
+    res = _run("fix-prs", _build_id(build))
+    if not res.get("ok"):
+        raise HTTPException(404, res.get("error") or f'no build "{build}"')
+    return res
 
 
 @router.get("/attempts/{build}")
