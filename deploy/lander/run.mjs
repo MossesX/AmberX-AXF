@@ -248,7 +248,22 @@ const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKi
  * main is not held), ciSkip: '' | 'ci-skip-ask' | 'ci-skip', fallback: null | { build, reason, ok, landed, waiting,
  * capped, busy, prNumber, error } (the landing fallback ran for a build in this tick) }
  */
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+/**
+ * After a merge: main has code the VPS checkout does not have yet. The host's own update runs now instead of on the
+ * next cron tick (pull, rebuild the console when its code changed) and the host daemons whose own code changed are
+ * restarted, one at a time (deploy/host-services/code-refresh.mjs pull, in a unit of its own). Never throws; a
+ * checkout the host services do not run from (a test clone) is left alone by the hook itself.
+ */
+export function defaultCodeRefresh(s) {
+  return (from = 'lander') => {
+    const hook = join(s.repo, 'deploy', 'host-services', 'code-refresh.mjs');
+    if (!existsSync(hook) || process.env.AXF_CODE_REFRESH === 'off') return { ok: true, skipped: true };
+    const r = spawnSync(process.execPath, [hook, 'pull', '--detach', '--from', from, '--json'], { cwd: s.repo, encoding: 'utf8', timeout: 30000 });
+    return { ok: r.status === 0, out: str(r.stdout, 300) };
+  };
+}
+
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -479,6 +494,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           for (const k of c.kept) log(L.say(b, `kept ${k.branch}: ${k.why}`));
         }
         say('done', `${b.id} landed: ${merged.map((n) => `#${n}`).join(', ')} on main.`, b.id);
+        // main moved: the VPS checkout pulls it now and host daemons on old code restart (never blocks the landing)
+        try { codeRefresh('lander'); } catch (e) { log(L.say(b, `code refresh: ${str(e.message, 200)}`)); }
       }
       return 'stop';
     };

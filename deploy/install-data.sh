@@ -214,6 +214,9 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 axf_deploy_log "${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl}" axf-data "$SHA" "" "$STATE" "$FROM_SHA"
+# This install runs from a checkout someone just updated: host daemons whose own code changed since they started are
+# restarted, one at a time (deploy/host-services/code-refresh.mjs; nothing happens in a checkout they do not run from).
+[ -f "$DIR/deploy/host-services/code-refresh.mjs" ] && command -v node >/dev/null 2>&1 && { node "$DIR/deploy/host-services/code-refresh.mjs" run --detach --from install-data || true; }
 if [ "$STATE" = done ]; then
   say "up: http://$NAME:$PORT on the internal $NET network (Postgres $DB on volume $DB_VOL, engine ${ENGINE:-postgres}; tokens in $CONF/env)"
   [ "$ENGINE" != shadow ] || say "engine is shadow (SQLite reads, Postgres mirrored): watch 'axf data engine', then 'axf data engine postgres' to cut over"

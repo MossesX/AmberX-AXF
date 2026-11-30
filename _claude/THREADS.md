@@ -842,116 +842,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:42 UTC · `active-tab-add-stop-button-per-running` → queued, note (all) · cli
-- 2026-11-29 22:43 UTC · `active-tab-add-stop-button-per-running` → pending, note (all) · cli
-- 2026-11-29 22:43 UTC · `active-tab-stop-button-grid-alignment` → queued, note (all) · cli
-- 2026-11-29 22:43 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
-- 2026-11-29 22:43 UTC · `active-tab-stop-button-grid-alignment` → pending, note (all) · cli
-- 2026-11-29 22:43 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
-- 2026-11-29 22:43 UTC · `fix-ci-red-main-watchdog-test-vs-done` → queued, note (all) · cli
-- 2026-11-29 22:44 UTC · `fix-ci-red-main-watchdog-test-vs-done` → pending, note (all) · cli
-- 2026-11-29 22:44 UTC · `axhub-routes-for-console-hub` → queued, note (all) · cli
-- 2026-11-29 22:44 UTC · `axhub-routes-for-console-hub` → pending, note (all) · cli
-- 2026-11-29 22:44 UTC · `vps-frees-stale-build-slots-every-minute` → queued, note (all) · cli
-- 2026-11-29 22:44 UTC · `vps-frees-stale-build-slots-every-minute` → pending, note (all) · cli
-- 2026-11-29 22:44 UTC · `vps-frees-stale-build-slots-every-2` → queued, note (all) · cli
-- 2026-11-29 22:45 UTC · `vps-frees-stale-build-slots-every-2` → pending, note (all) · cli
-- 2026-11-29 22:45 UTC · `gizmo-rebuild-fable` → complete, note (all) · verify
-- 2026-11-29 22:45 UTC · `autofixer-runs-outside-the-build-slots` s1 done (all) · headless
-- 2026-11-29 22:45 UTC · `builds-share-one-claude-login-write` → complete, note (all) · verify
-- 2026-11-29 22:45 UTC · `watchdog-plugin-owns-every-vps` → queued, note (all) · cli
-- 2026-11-29 22:45 UTC · `autofixer-runs-outside-the-build-slots` → build-complete (all) · headless
-- 2026-11-29 22:45 UTC · `watchdog-plugin-owns-every-vps` → pending, note (all) · cli
-- 2026-11-29 22:45 UTC · `autofixer-runs-outside-the-build-slots` note (all) · orchestrator
-- 2026-11-29 22:46 UTC · `one-landing-line-pull-main-merge-one` → pending, note (all) · cli
-- 2026-11-29 22:46 UTC · `console-app-text-way-too-big-system-font` → queued, note (all) · cli
-- 2026-11-29 22:46 UTC · `console-app-text-way-too-big-system-font` → pending, note (all) · cli
-- 2026-11-29 22:46 UTC · `console-tabs-plugins-open-in-tabs-` → split, note (all) · cli
-- 2026-11-29 22:46 UTC · `deep-links-to-plugin-s-settings-don-t` → queued, note (all) · cli
-- 2026-11-29 22:46 UTC · `deep-links-to-plugin-s-settings-don-t` → pending, note (all) · cli
-- 2026-11-29 22:47 UTC · `host-phone-connect-apk-axhub-browser` → queued, note (all) · cli
-- 2026-11-29 22:47 UTC · `host-phone-connect-apk-axhub-browser` → pending, note (all) · cli
-- 2026-11-29 22:47 UTC · `land-watchdogs-pr-832-fix-two-red-ci` → queued, note (all) · cli
-- 2026-11-29 22:47 UTC · `land-watchdogs-pr-832-fix-two-red-ci` → pending, note (all) · cli
-- 2026-11-29 22:47 UTC · `load-spike-alarm-vps-detects-cpu-load` → queued, note (all) · cli
-- 2026-11-29 22:47 UTC · `load-spike-alarm-vps-detects-cpu-load` → pending, note (all) · cli
-- 2026-11-29 22:48 UTC · `orchestrator-master-pause-switch-stop` → queued, note (all) · cli
-- 2026-11-29 22:48 UTC · `orchestrator-master-pause-switch-stop` → pending, note (all) · cli
-- 2026-11-29 22:48 UTC · `out-credits-account-failover-flag-dead` → queued, note (all) · cli
-- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` → merging-pr, note (all) · lander
-- 2026-11-29 22:48 UTC · `out-credits-account-failover-flag-dead` → pending, note (all) · cli
-- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` PR 1003 (all) · lander
-- 2026-11-29 22:48 UTC · `queue-stall-detector-vps-spots-queued` → queued, note (all) · cli
-- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` → pr-pulling-main (all) · lander
-- 2026-11-29 22:48 UTC · `land-plugin-removal-part-1-now-steps-2-6` → merging-pr, note (all) · orchestrator
-- 2026-11-29 22:48 UTC · `queue-stall-detector-vps-spots-queued` → pending, note (all) · cli
-- 2026-11-29 22:49 UTC · `land-plugin-removal-part-1-now-steps-2-6` → failed, note (all) · lander
-- 2026-11-29 22:49 UTC · `server-gate-reject-any-build-without` → queued, note (all) · cli
-- 2026-11-29 22:49 UTC · `server-gate-reject-any-build-without` → pending, note (all) · cli
-- 2026-11-29 22:49 UTC · `server-safe-mode-one-emergency-button` → queued, note (all) · cli
-- 2026-11-29 22:49 UTC · `server-safe-mode-one-emergency-button` → pending, note (all) · cli
-- 2026-11-29 22:49 UTC · `ci-speed-ci-failure-reports-lean` → split, note (all) · cli
-- 2026-11-29 22:50 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
-- 2026-11-29 22:50 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
-- 2026-11-29 22:51 UTC · `badges-notify-followup` → landed, note (all) · watchdog
-- 2026-11-29 22:51 UTC · `account-failover-notify` → fixing, note (all) · watchdog
-- 2026-11-29 22:51 UTC · `every-skin-ships-light-dark-colour-theme` → landed, note (all) · watchdog
-- 2026-11-29 22:51 UTC · `skins-plugin-merge-main-and-land` → landed, note (all) · watchdog
-- 2026-11-29 22:51 UTC · `hotfix-desktop-console-draws-app-menu` → landed, note (all) · watchdog
-- 2026-11-29 22:52 UTC · `badges-notify-followup` → complete, note (all) · verify
-- 2026-11-29 22:52 UTC · `every-skin-ships-light-dark-colour-theme` → complete, note (all) · verify
-- 2026-11-29 22:52 UTC · `skins-plugin-merge-main-and-land` → complete, note (all) · verify
-- 2026-11-29 22:52 UTC · `hotfix-desktop-console-draws-app-menu` → complete, note (all) · verify
-- 2026-11-29 22:53 UTC · `host-services-restart-new-code-after` s1 undone (all) · orchestrator
-- 2026-11-29 22:53 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · lander
-- 2026-11-29 22:53 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
-- 2026-11-29 22:54 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
-- 2026-11-29 22:55 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
-- 2026-11-29 22:55 UTC · `host-services-restart-new-code-after` → build-complete (all) · headless
-- 2026-11-29 22:56 UTC · `land-plugin-removal-part-1-now-steps-2-6` → running-ci, note (all) · lander
-- 2026-11-29 23:01 UTC · `ui-api-parity-rule` → fixing, note (all) · watchdog
-- 2026-11-29 23:01 UTC · `console-skin-axhub-only` → landed, note (all) · watchdog
-- 2026-11-29 23:03 UTC · `console-skin-axhub-only` → complete, note (all) · verify
-- 2026-11-29 23:11 UTC · `notifications-control-panel` → landed, note (all) · watchdog
-- 2026-11-29 23:11 UTC · `multi-account-headless-workers` → landed, note (all) · watchdog
-- 2026-11-29 23:11 UTC · `shipped-features-r2` → landed, note (all) · watchdog
-- 2026-11-29 23:12 UTC · `fable-review-shipped-features-build-hook-contrac` → landed, note (all) · watchdog
-- 2026-11-29 23:12 UTC · `account-health-failover` → fixing, note (all) · watchdog
-- 2026-11-29 23:14 UTC · `shipped-features-r2` → complete, note (all) · verify
-- 2026-11-29 23:15 UTC · `fable-review-shipped-features-build-hook-contrac` → complete, note (all) · verify
-- 2026-11-29 23:15 UTC · `notifications-control-panel` → complete, note (all) · verify
-- 2026-11-29 23:15 UTC · `multi-account-headless-workers` → complete, note (all) · verify
-- 2026-11-29 23:21 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` → fixing, note (all) · watchdog
-- 2026-11-29 23:21 UTC · `skins-own-everything-colour-theme-swaps-independ` note (all) · watchdog
-- 2026-11-29 23:21 UTC · `molly-native-expenses` → landed, note (all) · watchdog
-- 2026-11-29 23:22 UTC · `console-tabs-plugins-open-in-tabs-` note (all) · cli
-- 2026-11-29 23:22 UTC · `ci-speed-ci-failure-reports-lean` note (all) · cli
-- 2026-11-29 23:22 UTC · `molly-native-expenses` → complete, note (all) · verify
-- 2026-11-29 23:25 UTC · `readme-rule-every-build` note (all) · pipeline
-- 2026-11-29 23:25 UTC · `readme-rule-every-build` note (all) · orchestrator
-- 2026-11-29 23:26 UTC · `full-api-control` note (all) · pipeline
-- 2026-11-29 23:26 UTC · `full-api-control` note (all) · orchestrator
-- 2026-11-29 23:26 UTC · `glossary-walkthrough-generator-investor-demos` note (all) · pipeline
-- 2026-11-29 23:26 UTC · `glossary-walkthrough-generator-investor-demos` note (all) · orchestrator
-- 2026-11-29 23:27 UTC · `terminal-header-responsive` note (all) · pipeline
-- 2026-11-29 23:27 UTC · `terminal-header-responsive` note (all) · orchestrator
-- 2026-11-29 23:30 UTC · `readme-rule-every-build` note (all) · orchestrator
-- 2026-11-29 23:31 UTC · `readme-rule-every-build` note (all) · orchestrator
-- 2026-11-29 23:31 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` → landed, note (all) · watchdog
-- 2026-11-29 23:31 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → landed, note (all) · watchdog
-- 2026-11-29 23:31 UTC · `workers-api-routing` → landed, note (all) · watchdog
-- 2026-11-29 23:32 UTC · `brief-only-headless` → landed, note (all) · watchdog
-- 2026-11-29 23:32 UTC · `tabs-api-control` → fixing, note (all) · watchdog
-- 2026-11-29 23:33 UTC · `readme-rule-every-build` → landing, note (all) · pipeline
-- 2026-11-29 23:33 UTC · `readme-rule-every-build` note (all) · pipeline
-- 2026-11-29 23:34 UTC · `terminal-header-responsive` note (all) · orchestrator
-- 2026-11-29 23:34 UTC · `terminal-header-responsive` note (all) · orchestrator
-- 2026-11-29 23:34 UTC · `account-failover-notify` note (all) · pipeline
-- 2026-11-29 23:34 UTC · `land-plugin-removal-part-1-now-steps-2-6` → failed, note (all) · lander
-- 2026-11-29 23:34 UTC · `account-failover-notify` note (all) · orchestrator
-- 2026-11-29 23:36 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits-` note (all) · verify
-- 2026-11-29 23:36 UTC · `workers-api-routing` → complete, note (all) · verify
-- 2026-11-29 23:36 UTC · `terminal-header-responsive` → landing, note (all) · pipeline
 - 2026-11-29 23:36 UTC · `brief-only-headless` → complete, note (all) · verify
 - 2026-11-29 23:36 UTC · `terminal-header-responsive` note (all) · pipeline
 - 2026-11-29 23:36 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → complete, note (all) · verify
@@ -1242,6 +1132,116 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 02:31 UTC · `land-batch-1` → landed, note (all) · watchdog
 - 2026-11-30 02:31 UTC · `shipped-manifest-api` → landed, note (all) · watchdog
 - 2026-11-30 02:31 UTC · `orch-self-check-stuck` → landed, note (all) · watchdog
+- 2026-11-30 02:34 UTC · `orch-self-check-stuck` → complete, note (all) · verify
+- 2026-11-30 02:34 UTC · `shipped-manifest-api` → complete, note (all) · verify
+- 2026-11-30 02:34 UTC · `land-batch-1` → complete, note (all) · verify
+- 2026-11-30 02:34 UTC · `maintenance-plugin-acct2` → complete, note (all) · verify
+- 2026-11-30 02:34 UTC · `axhub-veto-pass-web` → complete, note (all) · verify
+- 2026-11-30 02:46 UTC · `console-commands-reliable` → archived, note (all) · console
+- 2026-11-30 02:46 UTC · [demo] `demo-designer-finish-phase-2-s2-s3-resuming-from` → archived, note (all) · console
+- 2026-11-30 02:49 UTC · `expected-state-watchdog-vps-only-what-2` note (all) · claude
+- 2026-11-30 02:50 UTC · `plan-studio-collapse-all-expand-all` note (all) · console
+- 2026-11-30 02:50 UTC · `fast-stale-check-page-load-build-store` note (all) · console
+- 2026-11-30 02:50 UTC · `grids-get-their-own-full-token-set` note (all) · console
+- 2026-11-30 02:50 UTC · `toolbar-widgets-in-any-banner-style` note (all) · console
+- 2026-11-30 02:50 UTC · `one-store-plans-builds-one-table-build-2` note (all) · console
+- 2026-11-30 02:50 UTC · `project-manager-plugin-lean-fable-create` note (all) · console
+- 2026-11-30 02:50 UTC · `project-manager-plugin-lean-create` note (all) · console
+- 2026-11-30 02:50 UTC · `toolbars-moved-to-side-become-vertical` note (all) · console
+- 2026-11-30 02:50 UTC · `pending-banner-list-every-pending-build` note (all) · console
+- 2026-11-30 02:50 UTC · `axhub-raise-per-project-memory-file-cap-from-500-to-750` note (all) · console
+- 2026-11-30 02:50 UTC · `every-skin-ships-a-light-and-a-dark-colour-theme-studio-pro-executive-field` note (all) · console
+- 2026-11-30 02:50 UTC · `fable-check-can-plugins-marked-removal` note (all) · console
+- 2026-11-30 02:51 UTC · `expected-state-watchdog-vps-only-what-2` note (all) · console
+- 2026-11-30 03:21 UTC · `host-services-restart-new-code-after` note (all) · lander
+- 2026-11-30 03:30 UTC · `expected-state-watchdog-vps-only-what-2` note (all) · console
+- 2026-11-30 03:30 UTC · `step-rule-run-plugin-lifecycle-check` → archived, note (all) · console
+- 2026-11-30 03:32 UTC · `expected-state-watchdog-vps-only-what-2` → archived, note (all) · console
+- 2026-11-30 03:33 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · console
+- 2026-11-30 03:36 UTC · `fix-passing-account-health-check-clears` added (0 steps) (all) · console
+- 2026-11-30 03:37 UTC · `fix-passing-account-health-check-clears` note (all) · orchestrator
+- 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` → running, note (all) · pipeline
+- 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` branch claude/autofix-canary-20261130-005503 (all) · pipeline
+- 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
+- 2026-11-30 03:44 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
+- 2026-11-30 03:44 UTC · `expected-state-watchdog-vps-only-what` → running, note (all) · pipeline
+- 2026-11-30 03:44 UTC · `expected-state-watchdog-vps-only-what` branch claude/expected-state-watchdog-vps-only-what (all) · pipeline
+- 2026-11-30 03:44 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 03:45 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
+- 2026-11-30 03:45 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
+- 2026-11-30 03:45 UTC · `autofix-canary-20261130-005503` note (all) · pipeline
+- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
+- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
+- 2026-11-30 03:58 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
+- 2026-11-30 03:58 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · pipeline
+- 2026-11-30 04:21 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
+- 2026-11-30 04:24 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
+- 2026-11-30 04:28 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
+- 2026-11-30 04:30 UTC · `expected-state-watchdog-vps-only-what` note (all) · claude
+- 2026-11-30 04:30 UTC · `expected-state-watchdog-vps-only-what` note (all) · claude
+- 2026-11-30 04:31 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
+- 2026-11-30 04:31 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 04:35 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
+- 2026-11-30 04:41 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 04:41 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 04:42 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
+- 2026-11-30 04:42 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
+- 2026-11-30 04:42 UTC · `host-services-restart-new-code-after` note (all) · lander
+- 2026-11-30 04:42 UTC · `expected-state-watchdog-vps-only-what` → running, note (all) · pipeline
+- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
+- 2026-11-30 04:44 UTC · `autofix-canary-20261130-005503` note, removed (all) · autofixer
+- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · pipeline
+- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
+- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 04:45 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
+- 2026-11-30 04:54 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
+- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
+- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` → running, note (all) · pipeline
+- 2026-11-30 04:57 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
+- 2026-11-30 04:57 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · pipeline
+- 2026-11-30 04:57 UTC · `expected-state-watchdog-vps-only-what` → escalated, note (all) · pipeline
+- 2026-11-30 05:02 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · claude
+- 2026-11-30 05:02 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
+- 2026-11-30 05:02 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 05:17 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
+- 2026-11-30 05:20 UTC · `autofix-canary-20261130-052038` added (0 steps) (all) · autofixer
+- 2026-11-30 05:21 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
+- 2026-11-30 05:21 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
+- 2026-11-30 05:22 UTC · `autofix-canary-20261130-052038` → queued, note (all) · autofixer
+- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` → running, note (all) · pipeline
+- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` branch claude/autofix-canary-20261130-052038 (all) · pipeline
+- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
+- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
+- 2026-11-30 05:25 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
+- 2026-11-30 05:25 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
+- 2026-11-30 05:25 UTC · `autofix-canary-20261130-052038` note (all) · pipeline
+- 2026-11-30 05:28 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
+- 2026-11-30 05:36 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 05:37 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 05:37 UTC · `expected-state-watchdog-vps-only-what` → landing, note (all) · pipeline
+- 2026-11-30 05:37 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
+- 2026-11-30 05:41 UTC · `autofix-canary-20261130-052038` note, removed (all) · autofixer
+- 2026-11-30 05:41 UTC · `autofix-canary-20261130-054144` added (0 steps) (all) · autofixer
+- 2026-11-30 05:42 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
+- 2026-11-30 05:42 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
+- 2026-11-30 05:43 UTC · `autofix-canary-20261130-054144` → queued, note (all) · autofixer
+- 2026-11-30 05:44 UTC · `autofix-canary-20261130-054144` → running, note (all) · pipeline
+- 2026-11-30 05:44 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · claude
+- 2026-11-30 05:45 UTC · `autofix-canary-20261130-054144` branch claude/autofix-canary-20261130-054144 (all) · pipeline
+- 2026-11-30 05:45 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
+- 2026-11-30 05:45 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
+- 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
+- 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
+- 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
+- 2026-11-30 05:46 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
+- 2026-11-30 06:03 UTC · `host-services-restart-new-code-after` note (all) · lander
+- 2026-11-30 06:07 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
+- 2026-11-30 06:41 UTC · `host-services-restart-new-code-after` → merging-main (all) · lander
+- 2026-11-30 06:41 UTC · `host-services-restart-new-code-after` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

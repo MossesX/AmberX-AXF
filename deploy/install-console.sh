@@ -177,6 +177,9 @@ if [ -f "$HS_INSTALL" ] && [ "${AXF_HOST_SERVICES_INSTALL:-on}" != off ] && comm
     else echo "host services: install failed (see /var/log/axf-host-install.log); the console keeps running every part itself"; fi
   fi
 fi
+# This run just moved the checkout (step 1): daemons the installer above did not restart, and whose own code changed
+# since they started, are restarted now, one at a time (deploy/host-services/code-refresh.mjs).
+[ -f "$DIR/deploy/host-services/code-refresh.mjs" ] && { node "$DIR/deploy/host-services/code-refresh.mjs" run --detach --from install-console || true; }
 # host services (deploy/install-host-services.sh, HOST-SERVICES.md): the socket folder, the axf-host group (the socket's
 # file mode is the auth) and AXF_HOST_API / the loopback fallback + token; nothing changes until that installer ran.
 AXF_HOST_ENV="${AXF_HOST_CONSOLE_ENV:-/etc/axf-host/console.env}"
@@ -252,6 +255,9 @@ docker network inspect axf-data >/dev/null 2>&1 && { docker network connect axf-
 # Progress goes to update-status.json for the console's Activity banner. The script is root-only (0700): it carries
 # GITHUB_TOKEN for the re-run.
 AXF_UPDATE_DEPLOY="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl} console" \
+# After every pull, changed or not: host daemons whose own code the pull changed are restarted, one at a time
+# (deploy/host-services/code-refresh.mjs). A builds status commit or a web change restarts nothing.
+AXF_UPDATE_AFTER_PULL="[ -f \"$DIR/deploy/host-services/code-refresh.mjs\" ] && node \"$DIR/deploy/host-services/code-refresh.mjs\" run --detach --from update-cron >/dev/null 2>&1 || true  # host daemons restart on new code" \
 axf_update_script /usr/local/bin/axf-console-update "$DIR" "$BRANCH" /var/log/axf-console-update.log \
   "GITHUB_TOKEN=\"$GITHUB_TOKEN\" DOMAIN=\"$DOMAIN\" NAME=\"$NAME\" DIR=\"$DIR\" PORT=\"$PORT\" bash \"$DIR/deploy/install-console.sh\"" \
   "$DIR/.axf-console/update-status.json" "$DIR/.axf-console/wall-waiting"
