@@ -41,9 +41,10 @@
  * AXF_UPDATE_SCRIPT / AXF_UPDATE_LOCK (`pull`: default /usr/local/bin/axf-console-update, /run/axf-console-update.lock).
  */
 import { execFile, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appendJsonlSync, writeJsonSync } from '../../framework/core/data-files.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
@@ -243,6 +244,7 @@ function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { 
 export function takeLock(file) {
   mkdirSync(dirname(file), { recursive: true });
   for (let i = 0; i < 2; i += 1) {
+    // axf-data: not data (a host-local lock file: held for one refresh, then deleted)
     try { writeFileSync(file, JSON.stringify({ pid: process.pid, at: nowIso() }), { flag: 'wx' }); return () => { try { unlinkSync(file); } catch { /* gone */ } }; } catch (e) {
       if (e.code !== 'EEXIST') throw e;
       let held = null; try { held = JSON.parse(readFileSync(file, 'utf8')); } catch { /* being written */ }
@@ -257,9 +259,9 @@ export function takeLock(file) {
 function save(io, st, last) {
   mkdirSync(io.stateDir, { recursive: true });
   const file = join(io.stateDir, 'code.json');
-  writeFileSync(`${file}.tmp`, `${JSON.stringify(codeRecord(st, last), null, 1)}\n`);
-  try { chmodSync(`${file}.tmp`, 0o664); } catch { /* not ours */ }
-  renameSync(`${file}.tmp`, file);
+  // Through the data layer, as axf-hostd.mjs writes its state: an unmapped path is a plain local file (atomic write).
+  writeJsonSync(file, codeRecord(st, last), 1);
+  try { chmodSync(file, 0o664); } catch { /* not ours */ }
 }
 
 /** `run`: the lock, up to LIMITS.passes passes (one more whenever another caller left a mark), the record. */
@@ -278,7 +280,7 @@ export async function runLocked(io, opts = {}) {
       const last = { at: io.now(), from: opts.from || '', restarted: out.restarted, skipped: out.skipped, failed: out.failed };
       try { save(io, out, last); } catch (e) { io.log(`code.json not written: ${e.message}`); }
       for (const s of out.services.filter((x) => x.action === 'restarted' || x.action === 'failed')) {
-        try { appendFileSync(join(io.stateDir, 'history.jsonl'), `${JSON.stringify({ at: last.at, service: s.id, kind: 'code-refresh', verb: 'restart', ok: s.action === 'restarted', from: s.was || s.commit, to: out.head, by: `code-refresh:${opts.from || 'cli'}`, note: s.note })}\n`); } catch { /* the journal has it */ }
+        try { appendJsonlSync(join(io.stateDir, 'history.jsonl'), { at: last.at, service: s.id, kind: 'code-refresh', verb: 'restart', ok: s.action === 'restarted', from: s.was || s.commit, to: out.head, by: `code-refresh:${opts.from || 'cli'}`, note: s.note }); } catch { /* the journal has it */ }
       }
     }
     return { ok: !out.failed.length, ...out };
