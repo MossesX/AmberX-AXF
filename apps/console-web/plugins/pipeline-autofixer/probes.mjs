@@ -365,8 +365,16 @@ register({
       const counts = [...m[1].matchAll(/(\d+)\/(\d+)/g)];
       return counts.length > 0 && counts.every((c) => Number(c[1]) >= Number(c[2]));
     };
-    const full = waits.find(vpsFull) || waits.find(capFull);
-    const held = new Set(waits.filter((w) => vpsFull(w) || capFull(w) || (oneActive && (/^one active build at a time/.test(String(w.why || '')) || (!(st.plan.launches || []).length && /^Builds at once reached/.test(String(w.why || '')))))).map((w) => w.id));
+    // the build account hit its usage limit and is out until its reset ("the one build account hulu is hit its limit
+    // until 2026-11-30 05:35"): nothing can start on it before then, so the queue waits its turn. A reset time already
+    // past (the account should be back) is not a turn and stays stuck. The time is the host's UTC, minutes only.
+    const limitOut = (w) => {
+      const m = /hit its (?:weekly )?limit until (\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)/.exec(String(w.why || '')); if (!m) return false;
+      const until = Date.parse(`${m[1]}T${m[2]}:00Z`);
+      return Number.isFinite(until) && until > ctx.now;
+    };
+    const full = waits.find(vpsFull) || waits.find(capFull) || waits.find(limitOut);
+    const held = new Set(waits.filter((w) => vpsFull(w) || capFull(w) || limitOut(w) || (oneActive && (/^one active build at a time/.test(String(w.why || '')) || (!(st.plan.launches || []).length && /^Builds at once reached/.test(String(w.why || '')))))).map((w) => w.id));
     const turn = waiting.filter((b) => held.has(b.id));
     waiting = waiting.filter((b) => !held.has(b.id));
     if (!waiting.length && turn.length) return pass(`${turn.length} queued build(s) wait their turn: ${clip(String((oneActive || full).why), 160)}`, { queued: (q.json.items || []).map((b) => b.id), free, turn: turn.map((b) => b.id) });
