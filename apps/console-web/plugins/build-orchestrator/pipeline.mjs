@@ -1571,8 +1571,10 @@ export function retryBuild(id, { strategy = '', by = process.env.AXF_ACTOR || 'c
     const list = BP.normAttempts(b.attempts);
     if (f) for (const a of list) if (a.kind === f.kind && a.result !== 'started') a.result = 'skipped';
     b.attempts = list; b.escalation = null;
-    b.status = f ? 'fixing' : 'queued'; b.failure = f; b.builtAt = ''; b.updatedAt = at;
-    if (!f && b.pipeline) b.pipeline = BP.normPipeline({ ...b.pipeline, queuedAt: b.pipeline.queuedAt || at, queuedBy: by }) ?? b.pipeline;
+    // no open failure and every step done: there is nothing to build again, the retry hands it to the lander
+    const done = !f && finishedWork(b);
+    b.status = f ? 'fixing' : done ? 'landing' : 'queued'; b.failure = f; b.builtAt = ''; b.updatedAt = at;
+    if (!f && !done && b.pipeline) b.pipeline = BP.normPipeline({ ...b.pipeline, queuedAt: b.pipeline.queuedAt || at, queuedBy: by }) ?? b.pipeline;
     b.notes.push({ text: `Retry by ${by}${strategy ? ` (${strategy})` : ''}${why ? `: ${why}` : ''}. The ladder starts over${f ? ` for ${f.kind}` : ''}.`, at });
     out = { id: b.id, status: b.status, strategy };
   }, { by, action: 'pipeline:retry-hand', note: id });
@@ -1668,6 +1670,25 @@ export function requeueAfterParallel({ now = Date.now() } = {}) {
     const left = BP.openSteps(b).length;
     if (left) { setPipeline(b.id, { note: '', queuedAt: nowIso(), queuedBy: 'dispatcher' }, { status: 'queued', note: `Parallel steps finished; ${left} step${left === 1 ? '' : 's'} left: back in the Queue for its own session.`, action: 'pipeline:requeue' }); out.push({ id: b.id, status: 'queued' }); }
     else { setPipeline(b.id, { note: '' }, { status: 'landing', note: 'Parallel steps finished: every step is done; the auto-lander lands it (done-means-merged@1).', action: 'pipeline:end' }); out.push({ id: b.id, status: 'landing' }); }
+  }
+  return out;
+}
+
+/** A builds@1 build whose every step is done and whose work is on a branch or a PR: it is the lander's, not the Queue's. */
+export const finishedWork = (b) => !!b && b.flow !== P2.FLOW && (b.steps?.length ?? 0) > 0 && !BP.openSteps(b).length && !!(b.pr || b.branch);
+
+/**
+ * A builds@1 build in the Queue with every step done (a hand retry of a finished build, Nov 30 2026: B-3438 sat there
+ * with PR #1035 open while the dispatcher said "every step is done: nothing to run") goes to `landing`, the auto-lander
+ * lands it (done-means-merged@1). A build on hold stays where it is. → [{ id, status }]
+ */
+export function landFinishedQueued() {
+  const out = [];
+  for (const b of rowsByStatus(['queued']).builds) {
+    if (b.status !== 'queued' || b.pipeline?.heldAt || b.heldAt || !finishedWork(b)) continue;
+    setPipeline(b.id, { note: '' }, { status: 'landing', note: `Every step is done (${b.pr || b.branch}): nothing to run in the Queue, the auto-lander lands it (done-means-merged@1).`, action: 'pipeline:end' });
+    logLine({ event: 'queued-finished-to-landing', build: b.id, pr: b.pr || '', branch: b.branch || '' });
+    out.push({ id: b.id, status: 'landing' });
   }
   return out;
 }
@@ -2104,6 +2125,8 @@ export function tick({ env = process.env } = {}) {
   // done-means-merged@1: every fixing build gets the ladder's next strategy (a relaunch, a wait, or escalation)
   let retries = [];
   try { retries = retryFixing({ env, accounts, settings, rules, alert }); } catch (e) { logLine({ event: 'retry-failed', error: str(e.message, 300) }); }
+  // a Queue build with every step done has nothing to run and would wait there for ever: it goes to the lander
+  try { if (landFinishedQueued().length) store = rowsByStatus(OPEN_STATUSES); } catch (e) { logLine({ event: 'land-finished-failed', error: str(e.message, 300) }); }
   // pipeline-2@1: the Pipeline 2.0 flow (split, one active build, main into each step, models, steps to free slots)
   let p2 = null;
   try { p2 = P2F.advance({ env }); } catch (e) { logLine({ event: 'p2-advance-failed', error: str(e.message, 300) }); p2 = { error: str(e.message, 300) }; }
