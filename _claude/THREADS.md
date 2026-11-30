@@ -845,25 +845,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 00:22 UTC · `orchestrator-self-check-when-stuck-verify-each-a` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `ui-api-parity-rule` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `glossary-walkthrough-generator-investor-demos` → landing, note (all) · pipeline
-- 2026-11-30 00:22 UTC · `account-failover-notify` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `glossary-walkthrough-generator-investor-demos` note (all) · pipeline
-- 2026-11-30 00:22 UTC · `full-api-control` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `terminal-header-responsive` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `readme-rule-every-build` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `glossary-walkthrough-generator-investor-demos` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `skins-own-everything-colour-theme-swaps-independ` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `urgent-amberx-veto-notice-alarm-too-loud-approve` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `tabs-api-control` → landing, note (all) · pipeline
-- 2026-11-30 00:22 UTC · `skins-asset-types` → archived, note (all) · console
-- 2026-11-30 00:22 UTC · `tabs-api-control` note (all) · pipeline
-- 2026-11-30 00:23 UTC · `demonstration-designer-plugin-new-standalone` → archived, note (all) · console
-- 2026-11-30 00:23 UTC · `skins` → archived, note (all) · console
-- 2026-11-30 00:23 UTC · `expected-state-watchdog-vps-only-what` added (4 steps) (all) · claude
-- 2026-11-30 00:23 UTC · `saved-claude-logins-never-end-up-on-a-spent-refr` note (all) · pipeline
-- 2026-11-30 00:23 UTC · `saved-claude-logins-never-end-up-on-a-spent-refr` note (all) · orchestrator
 - 2026-11-30 00:24 UTC · `autofixer-runs-outside-the-build-slots` → merging-main (all) · lander
 - 2026-11-30 00:24 UTC · `autofixer-runs-outside-the-build-slots` → landed, merged, note (all) · lander
 - 2026-11-30 00:24 UTC · `tabs-api-control` → archived, note (all) · console
@@ -1245,6 +1226,25 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 11:22 UTC · `autofix-canary-20261130-072537` note (all) · lander
 - 2026-11-30 11:50 UTC · `autofix-canary-20261130-072537` → merging-main (all) · lander
 - 2026-11-30 11:50 UTC · `autofix-canary-20261130-072537` → landed, merged, note (all) · lander
+- 2026-11-30 11:52 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
+- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` → merging-pr, note (all) · lander
+- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` PR 1042 (all) · lander
+- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` → pr-pulling-main (all) · lander
+- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` → running-ci (all) · lander
+- 2026-11-30 11:55 UTC · `autofix-canary-20261130-072537` → archived, note (all) · autofixer
+- 2026-11-30 11:56 UTC · `autofix-canary-20261130-115556` added (0 steps) (all) · autofixer
+- 2026-11-30 11:56 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
+- 2026-11-30 11:57 UTC · `autofix-canary-20261130-115556` → queued, note (all) · autofixer
+- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` → running, note (all) · pipeline
+- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` branch claude/autofix-canary-20261130-115556 (all) · pipeline
+- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
+- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
+- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
+- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` note (all) · pipeline
+- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
+- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` → build-complete, note (all) · dispatcher
+- 2026-11-30 12:27 UTC · `lander-no-ci-rerun-real-failures` → merging-main (all) · lander
+- 2026-11-30 12:28 UTC · `lander-no-ci-rerun-real-failures` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
