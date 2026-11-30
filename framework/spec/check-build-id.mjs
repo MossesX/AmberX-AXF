@@ -68,11 +68,13 @@ t('builds store: findBuild answers to the alias', () => {
   assert.equal(store.findBuild(s, 'one-to-do-notes-tasks-plugin-console')?.title, LONG);
   assert.equal(store.findBuild(s, 'one-to-do-notes-and-tasks-plugin-in-the-console-take-it-out-of-amberx')?.title, LONG);
 });
-t('pending list: add from a long title → valid id; the same title twice gets a suffix', () => {
-  const one = pending.apply(pending.normalizeState({ items: [] }), { action: 'add', title: LONG });
-  assert.match(one.item.id, RE); assert.equal(one.item.title, LONG);
-  const two = pending.apply(one.state, { action: 'add', title: LONG });
-  assert.equal(two.item.id, `${one.item.id}-2`); assert.match(two.item.id, RE); assert.equal(two.item.title, LONG);
+t('pending list: add takes the build ID as given and fails without one; the same id twice is refused; an item without an id is dropped on read', () => {
+  assert.throws(() => pending.apply(pending.normalizeState({ items: [] }), { action: 'add', title: LONG }), (e) => e.code === 'no_build_id');
+  assert.throws(() => pending.apply(pending.normalizeState({ items: [] }), { action: 'add', id: 'Not_An_Id', title: LONG }), (e) => e.code === 'no_build_id');
+  const one = pending.apply(pending.normalizeState({ items: [] }), { action: 'add', id: 'from-plan-studio', title: LONG });
+  assert.equal(one.item.id, 'from-plan-studio'); assert.equal(one.item.title, LONG);
+  assert.throws(() => pending.apply(one.state, { action: 'add', id: 'from-plan-studio', title: LONG }), /already on the pending list/);
+  assert.deepEqual(pending.normalizeState({ items: [{ title: 'no id' }, { id: 'kept', title: 'k' }] }).items.map((i) => i.id), ['kept']);
 });
 
 // ---- one build ID made on the VPS (framework/spec/BUILD-ID.md): the maker, provenance, the gate

@@ -415,9 +415,10 @@ export async function run(argv = process.argv.slice(2), { log = (m) => console.l
 
     // 4. the port request on the AXF pending list
     if (d.relation === 'none' && port !== 'no') {
-      const id = `port-${name}`;
-      if (!loadPending().items.some((i) => i.id === id)) {
-        actPending({ action: 'add', id, title: `Port ${display} to AmberX AXF (${port === 'bake' ? 'bake AXF into it' : 'rebuild from a boilerplate'})`, detail: `Requested with claude-project for ${dir}.\nStack: ${d.stack.join(', ') || 'unknown'}.\nPlan: ${dir}/_claude/memory/docs/port-to-axf.md. Needs the app-port engine (pending item app-port-engine).`, model: 'Fable', source: 'chat' });
+      // build-id@1: the parked build's id comes from the one maker on the VPS (actPending asks for it); found again by its title
+      const portTitle = `Port ${display} to AmberX AXF`;
+      if (!loadPending().items.some((i) => i.title.startsWith(portTitle))) {
+        const { item: { id } } = actPending({ action: 'add', title: `Port ${display} to AmberX AXF (${port === 'bake' ? 'bake AXF into it' : 'rebuild from a boilerplate'})`, detail: `Requested with claude-project for ${dir}.\nStack: ${d.stack.join(', ') || 'unknown'}.\nPlan: ${dir}/_claude/memory/docs/port-to-axf.md. Needs the app-port engine (pending item app-port-engine).`, model: 'Fable', source: 'chat' });
         notes.push(`Port parked for Fable on the AXF pending list as ${id} (commit AmberX-AXF or run claude-sync sync to share it).`);
       }
     }

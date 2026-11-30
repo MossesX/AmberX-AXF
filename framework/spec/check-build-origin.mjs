@@ -93,7 +93,7 @@ t('an orchestrator write without origin (older code, a projection) never drops i
 t('pending items carry it both ways; a pending add with `said` records his words', () => {
   const s = { ...c.emptyStore(), builds: [rec({ origin: real })] };
   const pp = c.projectPending(s, 'all'); assert.equal(pp.items[0].origin.said, WORDS);
-  const r = pending.apply(pp, { action: 'add', title: 'New one', said: WORDS, source: 'console' });
+  const r = pending.apply(pp, { action: 'add', id: 'new-one', title: 'New one', said: WORDS, source: 'console' });
   const next = c.absorbPending(s, 'all', r.state);
   const added = next.builds.find((b) => b.title === 'New one'); assert.equal(added.origin.said, WORDS); assert.equal(added.origin.verbatim, true);
   assert.equal(next.builds.find((b) => b.id === 'b1').origin.said, WORDS);

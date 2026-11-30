@@ -31,17 +31,18 @@ import * as BS from './builds-store.mjs';
 const str = (v, max = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max);
 
 /**
- * Where the provenance records are kept. A scratch run (a test's own builds store, AXF_BUILDS_STORE, or its own plan
- * tree, AXF_PLAN_TREE_DIR) keeps its records beside that store, never in the real folder.
+ * Where the provenance records are kept. A scratch run (a test's own builds store, AXF_BUILDS_STORE, its own plan
+ * tree, AXF_PLAN_TREE_DIR, or its own pending file, AXF_PENDING_FILE) keeps its records beside it, never in the real folder.
  */
 export function idsDir(env = process.env) {
   if (env.AXF_BUILD_IDS_DIR) return str(env.AXF_BUILD_IDS_DIR, 4000);
   if (env.AXF_BUILDS_STORE) return join(dirname(str(env.AXF_BUILDS_STORE, 4000)), 'build-ids');
   if (env.AXF_PLAN_TREE_DIR) return join(str(env.AXF_PLAN_TREE_DIR, 4000), 'build-ids');
+  if (env.AXF_PENDING_FILE) return join(dirname(str(env.AXF_PENDING_FILE, 4000)), 'build-ids');
   return join(DF.roots(env).projects, 'amberx-axf', '_data', 'build-ids');
 }
 /** A scratch run: its own records folder, its own store or its own plan tree. */
-const scratch = (env) => !!(env.AXF_BUILD_IDS_DIR || env.AXF_BUILDS_STORE || env.AXF_PLAN_TREE_DIR);
+const scratch = (env) => !!(env.AXF_BUILD_IDS_DIR || env.AXF_BUILDS_STORE || env.AXF_PLAN_TREE_DIR || env.AXF_PENDING_FILE);
 const fileOf = (id, env) => join(idsDir(env), `${id}.json`);
 const safeName = (id) => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,199}$/.test(id);
 
