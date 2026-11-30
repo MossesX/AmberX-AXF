@@ -831,6 +831,43 @@ def _emergency(*args: str, approver: str = "") -> dict[str, Any]:
     return res
 
 
+# ---- build-id@1 (framework/spec/BUILD-ID.md): the same two calls as the console's /api/build-id, as plugin commands, so
+# REST, MCP (plugin commands), the CLI and AmberX voice reach them the same way. The id is made by the one maker in Node
+# (server/build_id.py → framework/cli/build-id.mjs); nothing here makes one.
+
+@router.post("/build-id")
+async def build_id_create(request: Request) -> dict[str, Any]:
+    """{title, body?, via?}: a new plan in Plan Studio and its build ID (the plan and its build share it)."""
+    import build_id  # server/build_id.py
+    body = await _json_body(request)
+    try:
+        return build_id.create(body, who=str(body.get("by") or brett_click(request) or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        raise HTTPException(502, f"no build ID was made: {e}") from e
+
+
+@router.get("/build-id")
+def build_id_list() -> dict[str, Any]:
+    """Every build ID ever made, with where it came from."""
+    import build_id
+    try:
+        return build_id.records()
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@router.get("/build-id/{build_id_}")
+def build_id_get(build_id_: str) -> dict[str, Any]:
+    """One build ID: was it made by Plan Studio, by whom and when, its build's status, and what the intake gate says."""
+    import build_id
+    try:
+        return build_id.state(build_id_[:200])
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        raise HTTPException(502, str(e)) from e
+
+
 @router.get("/pipeline/emergency")
 def pipeline_emergency_list(request: Request) -> dict[str, Any]:
     """The emergency builds (sent by Brett: they skip the line, build in the 2 emergency slots and land first), each

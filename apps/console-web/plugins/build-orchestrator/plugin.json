@@ -2095,6 +2095,73 @@
           }
         },
         "output": "{ log: [expected-state-guard-run@1] }"
+      },
+      {
+        "id": "build-id-create",
+        "route": "POST /build-id",
+        "title": "New build ID",
+        "description": "Makes a new plan in Plan Studio and its build ID on the VPS (build-id@1). The plan and its build share the id; nothing else may make one. Say 'new build id for dark mode on the settings page'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The plan's title: the id is made from it"
+            },
+            "body": {
+              "type": "string",
+              "description": "What to build, in plain words (the plan's text)"
+            },
+            "via": {
+              "type": "string",
+              "enum": [
+                "button",
+                "console",
+                "cli",
+                "claude",
+                "mcp",
+                "voice"
+              ],
+              "description": "The surface asking (console by default)"
+            },
+            "by": {
+              "type": "string",
+              "description": "who is asking"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        },
+        "output": "{ id, record: { id, title, origin, via, by, at, host, plan } }"
+      },
+      {
+        "id": "build-id-get",
+        "route": "GET /build-id/{build_id_}",
+        "title": "Build ID status",
+        "description": "One build ID: whether Plan Studio made it, who asked and when, its build's status, whether it already landed, and what the intake gate says (ok, or rejected with the reason). Say 'build id status one-build-id'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "build_id_": {
+              "type": "string",
+              "description": "The build ID"
+            }
+          },
+          "required": [
+            "build_id_"
+          ]
+        },
+        "output": "{ id, valid, made, landed, status, title, record, gate: { ok, reason, detail }, rejection }"
+      },
+      {
+        "id": "build-id-list",
+        "route": "GET /build-id",
+        "title": "Every build ID",
+        "description": "Every build ID ever made, with where it came from (plan-studio, legacy, approved), who asked, through which surface, and when.",
+        "readOnly": true,
+        "output": "{ records: [{ id, title, origin, via, by, at, host, plan }] }"
       }
     ]
   },
