@@ -848,50 +848,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 00:31 UTC · `orchestrator-hold-status-archive-tab` → archived, note (all) · console
-- 2026-11-30 00:31 UTC · `enforce-the-merge-queue-every-finished-build-goe` note (all) · watchdog
-- 2026-11-30 00:31 UTC · `overlay-opens-pages-the-floating-toolbar-expands` → archived, note (all) · console
-- 2026-11-30 00:32 UTC · `android-approval-overlay-a-small-always-on-float` → archived, note (all) · console
-- 2026-11-30 00:32 UTC · `full-api-and-voice-control-of-the-entire-console-every-tab-screen-setting-bu` → archived, note (all) · console
-- 2026-11-30 00:32 UTC · `stop-the-molly-guide-from-popping-up-and-talking-every-time-the-console-loads-n` → archived, note (all) · console
-- 2026-11-30 00:32 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
-- 2026-11-30 00:33 UTC · `autofix-canary-20261129-172556` → pending, note, removed (all) · autofixer
-- 2026-11-30 00:33 UTC · `autofix-canary-20261130-003333` added (0 steps) (all) · autofixer
-- 2026-11-30 00:34 UTC · `autofix-canary-20261130-003333` note (all) · orchestrator
-- 2026-11-30 00:34 UTC · `autofix-canary-20261130-003333` note (all) · orchestrator
-- 2026-11-30 00:35 UTC · `autofix-canary-20261130-003333` → queued, note (all) · autofixer
-- 2026-11-30 00:36 UTC · `ci-speed-ci-failure-reports-lean` note (all) · watchdog
-- 2026-11-30 00:41 UTC · `fix-log-fyi-phone-notifications-from-claude-sess` → fixing, note (all) · watchdog
-- 2026-11-30 00:49 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
-- 2026-11-30 00:51 UTC · `assign-an-employee-to-every-role-action-type-and` → fixing, note (all) · watchdog
-- 2026-11-30 00:51 UTC · `host-services-restart-new-code-after` note (all) · cron
-- 2026-11-30 00:52 UTC · `ci-speed-ci-failure-reports-lean` s2 done (all) · headless
-- 2026-11-30 00:53 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
-- 2026-11-30 00:54 UTC · `autofix-canary-20261130-003333` → pending, note, removed (all) · autofixer
-- 2026-11-30 00:55 UTC · `autofix-canary-20261130-005503` added (0 steps) (all) · autofixer
-- 2026-11-30 00:55 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
-- 2026-11-30 00:56 UTC · `saved-claude-logins-never-end-up-on-a-spent-refr` → landing, note (all) · pipeline
-- 2026-11-30 00:56 UTC · `saved-claude-logins-never-end-up-on-a-spent-refr` note (all) · pipeline
-- 2026-11-30 00:56 UTC · `autofix-canary-20261130-005503` → queued, note (all) · autofixer
-- 2026-11-30 00:58 UTC · `expected-state-watchdog-vps-only-what-2` added (0 steps) (all) · console
-- 2026-11-30 00:58 UTC · `expected-state-watchdog-vps-only-what-2` → queued, note (all) · console
-- 2026-11-30 00:58 UTC · `saved-claude-logins-never-end-up-on-a-spent-refr` → archived, note (all) · console
-- 2026-11-30 00:58 UTC · `ci-speed-ci-failure-reports-lean` → archived, note (all) · console
-- 2026-11-30 00:58 UTC · `orchestrator-settings-api-account-limits-and-rou` → archived, note (all) · console
-- 2026-11-30 00:58 UTC · `console-tabs-plugins-open-in-tabs-` → pulling-main (all) · orchestrator
-- 2026-11-30 00:58 UTC · `right-click-a-queued-build-to-assign-it-to-a-spe` → archived, note (all) · console
-- 2026-11-30 00:58 UTC · `console-tabs-plugins-open-in-tabs-` branch lander/console-tabs-plugins-open-in-tabs-, PR 1025, note (all) · orchestrator
-- 2026-11-30 01:00 UTC · `console-tabs-plugins-open-in-tabs-` → archived, note (all) · console
-- 2026-11-30 01:00 UTC · `host-services-restart-new-code-after` → archived, note (all) · console
-- 2026-11-30 01:00 UTC · `enforce-the-merge-queue-every-finished-build-goe` → archived, note (all) · console
-- 2026-11-30 01:00 UTC · `retire-build-manager-the-orchestrator-is-the-onl` → archived, note (all) · console
-- 2026-11-30 01:00 UTC · `skin-checker-flags-anything-that-breaks-a-profes` → archived, note (all) · console
-- 2026-11-30 01:00 UTC · `fix-build-whose-session-finishes-phase-e` → archived, note (all) · console
-- 2026-11-30 01:00 UTC · `per-agent-api-control-switch-in-each-employee-s` → archived, note (all) · console
-- 2026-11-30 01:00 UTC · `merge-main-land-change-to-move-amberx` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `test-project-seed` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `land-batch-merge-main-each-finished` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `per-toolbar-settings-fix-failing-chrome` → archived, note (all) · console
 - 2026-11-30 01:01 UTC · `project-thread-v9io2i` → archived, note (all) · console
 - 2026-11-30 01:01 UTC · `laughing-thompson-eqfjw1` → archived, note (all) · console
 - 2026-11-30 01:01 UTC · `yo-a7qg14` → archived, note (all) · console
@@ -1248,6 +1204,50 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 17:17 UTC · `autofix-canary-drill-20261130-171330` → build-complete, note (all) · dispatcher
 - 2026-11-30 17:21 UTC · `one-build-id-made-on-the-vps` → merging-main (all) · lander
 - 2026-11-30 17:21 UTC · `one-build-id-made-on-the-vps` → landed, merged, note (all) · lander
+- 2026-11-30 17:22 UTC · `one-build-id-made-on-the-vps` note (all) · orchestrator
+- 2026-11-30 17:27 UTC · `autofix-canary-drill-20261130-171330` → merging-pr, note (all) · lander
+- 2026-11-30 17:28 UTC · `autofix-canary-drill-20261130-171330` PR 1050 (all) · lander
+- 2026-11-30 17:28 UTC · `autofix-canary-drill-20261130-171330` → pr-pulling-main (all) · lander
+- 2026-11-30 17:28 UTC · `autofix-canary-drill-20261130-171330` → running-ci (all) · lander
+- 2026-11-30 18:00 UTC · `autofix-canary-drill-20261130-171330` → failed, note (all) · lander
+- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
+- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` → pending, note (all) · pipeline
+- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running, note (all) · orchestrator
+- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` → fixing, note (all) · pipeline
+- 2026-11-30 18:06 UTC · `autofix-canary-drill-20261130-171330` note (all) · lander
+- 2026-11-30 18:06 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · pipeline
+- 2026-11-30 18:07 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
+- 2026-11-30 18:09 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
+- 2026-11-30 18:09 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
+- 2026-11-30 18:10 UTC · `lander-ci-fail-fix-goes-out-own-pr` → landing, note (all) · pipeline
+- 2026-11-30 18:10 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · pipeline
+- 2026-11-30 18:10 UTC · `lander-ci-fail-fix-goes-out-own-pr` → build-complete, note (all) · dispatcher
+- 2026-11-30 18:11 UTC · `autofix-canary-drill-20261130-171330` → running-ci, note (all) · lander
+- 2026-11-30 18:11 UTC · `autofix-canary-drill-20261130-171330` note (all) · lander
+- 2026-11-30 18:16 UTC · `autofix-canary-drill-20261130-171330` note (all) · lander
+- 2026-11-30 18:25 UTC · `whole-console-drivable-by-voice` → queued (all) · claude
+- 2026-11-30 18:26 UTC · `whole-console-drivable-by-voice` → running, note (all) · pipeline
+- 2026-11-30 18:27 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 18:27 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 18:32 UTC · `watchdog-switches-accounts-when-credits` added (0 steps) (all) · claude
+- 2026-11-30 18:32 UTC · `watchdog-switches-accounts-when-credits` → queued, note (all) · claude
+- 2026-11-30 18:33 UTC · `watchdog-switches-accounts-when-credits` note (all) · voice-claude
+- 2026-11-30 18:33 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 18:33 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 18:34 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 18:34 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
+- 2026-11-30 18:35 UTC · `whole-console-drivable-by-voice` → running, note (all) · pipeline
+- 2026-11-30 18:35 UTC · `watchdog-switches-accounts-when-credits` → running, note (all) · pipeline
+- 2026-11-30 18:35 UTC · `watchdog-switches-accounts-when-credits` branch claude/watchdog-switches-accounts-when-credits (all) · pipeline
+- 2026-11-30 18:35 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 18:37 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
+- 2026-11-30 18:37 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · pipeline
+- 2026-11-30 18:37 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 18:38 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 18:38 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 18:39 UTC · `whole-console-drivable-by-voice` note (all) · voice-claude
+- 2026-11-30 18:46 UTC · `autofix-canary-drill-20261130-171330` → merging-main (all) · lander
+- 2026-11-30 18:46 UTC · `autofix-canary-drill-20261130-171330` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
