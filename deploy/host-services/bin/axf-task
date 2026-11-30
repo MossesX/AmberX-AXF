@@ -13,10 +13,13 @@ P="$(sed -n 's/^AXHUB_PROJECTS_DIR=//p' /etc/axf-host/env 2>/dev/null | head -1 
 [ -n "$P" ] && export AXHUB_PROJECTS_DIR="$P"
 DATA="${AXHUB_PROJECTS_DIR:+$AXHUB_PROJECTS_DIR/amberx-axf/_data}"; DATA="${DATA:-$DIR/_data}"
 JOBS="apps/console-web/plugins/agent-swarm/jobs.mjs"
+# The post-pull hook (deploy/host-services/code-refresh.mjs): daemons whose own code changed since they started are
+# restarted, one at a time, in a unit of its own (the caller may be one of them). Never fails the task.
+code_refresh() { node deploy/host-services/code-refresh.mjs run --detach --from "$1" >/dev/null 2>&1 || true; }
 case "${1:-}" in
   builds-live-flush) exec node framework/cli/builds-live.mjs flush --quiet ;;
-  builds-live-pull) exec node framework/cli/builds-live.mjs pull ;;
-  builds-live-sync) exec node framework/cli/builds-live.mjs sync ;;
+  builds-live-pull) rc=0; node framework/cli/builds-live.mjs pull || rc=$?; code_refresh builds-live-pull; exit "$rc" ;;
+  builds-live-sync) rc=0; node framework/cli/builds-live.mjs sync || rc=$?; code_refresh builds-live-sync; exit "$rc" ;;
   shipped-sync) export AXF_SHIPPED_FEATURES_DIR="$DIR/.axf-console/plugins/shipped-features"; exec node apps/console-web/plugins/shipped-features/ledger/ledger.mjs sync ;;
   shipped-landed) exec node framework/cli/shipped.mjs landed ;;
   hub-sync) export HOME=/root; CS="$(command -v claude-sync || echo /root/.local/bin/claude-sync)"; exec "$CS" sync ;;
@@ -31,6 +34,9 @@ case "${1:-}" in
   console-install) exec bash deploy/install-console.sh ;;
   claude-pick-install) export HOME=/root; exec bash deploy/claude-pick.sh --install ;;
   keyfile-perms) [ -f /root/.anthropic-key ] && exec chmod 600 /root/.anthropic-key; exit 0 ;;
+  # Which commit each daemon started on against HEAD (read only; writes host-services/code.json), and the refresh itself.
+  code-status) exec node deploy/host-services/code-refresh.mjs status --json --write ;;
+  code-refresh) exec node deploy/host-services/code-refresh.mjs run --detach --from systems-check --json ;;
   git-status) exec git -C "$DIR" status --porcelain=v1 --branch ;;
   # Maintenance: Docker clean-up and restart live once, in tasks/maint-docker.mjs; maint.py (the plugin's engine) measures.
   maint-docker-cache) exec node deploy/host-services/tasks/maint-docker.mjs cache ;;

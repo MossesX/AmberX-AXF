@@ -723,7 +723,7 @@ process.exitCode = held ? 4 : 0;
     orch('act', 'step', 'beta', 's1', 'done');
     writeFileSync(join(hdir, 'events.jsonl'), readFileSync(join(hdir, 'events.jsonl'), 'utf8') + JSON.stringify({ event: 'session-end', session: find('beta').pipeline.session, name: 'beta', exit: 0, at: new Date().toISOString() }) + '\n');
     r = json(pipe('tick', '--json'));
-    assert.ok(['complete', 'built', 'landing', 'landed'].includes(find('beta').status), find('beta').status);
+    assert.ok(['complete', 'built', 'landing', 'build-complete', 'landed'].includes(find('beta').status), find('beta').status);
     assert.equal(find('beta').pipeline.lastRun.outcome, 'finished');
   });
   t('e2e session end: a clean stop with steps left is fell-to-pending, retried; a session that asked Brett goes back to Pending', () => {

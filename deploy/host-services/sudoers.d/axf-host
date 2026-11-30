@@ -83,6 +83,8 @@ axf-host ALL=(root) NOPASSWD: /opt/axf/deploy/host-services/bin/axf-task shipped
 # systems-check
 axf-host ALL=(root) NOPASSWD: /opt/axf/deploy/host-services/bin/axf-task doctor-report
 axf-host ALL=(root) NOPASSWD: /opt/axf/deploy/host-services/bin/axf-task git-status
+axf-host ALL=(root) NOPASSWD: /opt/axf/deploy/host-services/bin/axf-task code-status
+axf-host ALL=(root) NOPASSWD: /opt/axf/deploy/host-services/bin/axf-task code-refresh
 axf-host ALL=(root) NOPASSWD: /usr/bin/docker system df
 axf-host ALL=(root) NOPASSWD: /opt/axf/deploy/host-services/bin/axf-task console-install
 axf-host ALL=(root) NOPASSWD: /opt/axf/deploy/host-services/bin/axf-task claude-pick-install
