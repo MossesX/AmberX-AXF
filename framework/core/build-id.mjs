@@ -114,14 +114,19 @@ const text = (v, max = 300) => (typeof v === 'string' ? v : v == null ? '' : Str
 const takenFn = (taken) => (typeof taken === 'function' ? taken : taken instanceof Set ? (x) => taken.has(x) : (x) => [...(taken ?? [])].includes(x));
 
 /**
- * THE maker. → { id, record }: a new build id for `title` that is not in `taken` (a Set, an array or a predicate over
+ * THE maker. → { id, record }: a new build id for `title` (or `adopt`, see below) that is not in `taken` (a Set, an array or a predicate over
  * every name in use: builds store ids and aliases, every provenance record), and its provenance record. Pure: the
  * caller (framework/cli/build-id.mjs createBuildId, on the VPS) reads `taken` and stores the record.
  */
-export function makeBuildId({ title = '', taken = new Set(), via = 'console', by = '', at = '', host = '', plan = '' } = {}) {
+export function makeBuildId({ title = '', taken = new Set(), via = 'console', by = '', at = '', host = '', plan = '', adopt = '' } = {}) {
   const t = text(title).trim();
   if (!slugWords(t)) throw new Error('a build ID needs a title');
-  const id = uniqueBuildId(t, takenFn(taken));
+  const has = takenFn(taken);
+  // adopt: a Plan Studio item that is sent as a plan without having been created as one (a section, an imported or
+  // duplicated plan) keeps its item id as its build ID, when that id is a valid, free build ID. Still made here only.
+  if (adopt && !isBuildId(adopt)) throw new Error(`"${text(adopt, 80)}" cannot be a build ID (1 to ${BUILD_ID_MAX} lowercase letters, digits and dashes)`);
+  if (adopt && has(adopt)) throw new Error(`"${adopt}" is already a build ID`);
+  const id = adopt || uniqueBuildId(t, has);
   return { id, record: normRecord({ id, title: t, origin: 'plan-studio', via, by, at: at || new Date().toISOString(), host, plan: plan || id }) };
 }
 

@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as DF from '../core/data-files.mjs';
 import * as B from '../core/build-id.mjs';
+import * as BS from './builds-store.mjs';
 
 const str = (v, max = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max);
 
@@ -77,25 +78,30 @@ function withLock(env, fn) {
   try { return fn(); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-async function storeApi() { return import('./builds-store.mjs'); }
-async function storeBuilds() { try { return (await storeApi()).loadStore().builds; } catch (e) { throw new Error(`the builds store cannot be read (${str(e?.message || e, 200)}): no build ID was made`); } }
+function storeBuilds() { try { return BS.loadStore().builds; } catch (e) { throw new Error(`the builds store cannot be read (${str(e?.message || e, 200)}): no build ID was made`); } }
+function storeHas(name) { try { return !!BS.findBuildRow(name); } catch (e) { throw new Error(`the builds store cannot be read (${str(e?.message || e, 200)}): no build ID was made`); } }
 
 /**
- * THE one place a build ID is made. → { id, record }. Refuses off the VPS (use requestBuildId). `builds` is injectable
- * for tests; by default the builds store is read, and a store that cannot be read makes no id.
+ * THE one place a build ID is made. → { id, record }. Refuses off the VPS (use requestBuildId).
+ *   plan    the Plan Studio item the id is for ('' or 'self' = the plan carries the id itself)
+ *   adopt   an existing Plan Studio item id to keep as the build ID (an item sent as a plan that was not created as one)
+ *   builds  the builds to check names against (tests); by default the builds store is asked name by name, and a store
+ *           that cannot be read makes no id
  */
-export async function createBuildId({ title = '', via = 'console', by = '', plan = '', env = process.env, builds = null, now = () => new Date().toISOString() } = {}) {
+export function createBuildIdSync({ title = '', via = 'console', by = '', plan = '', adopt = '', env = process.env, builds = null, now = () => new Date().toISOString() } = {}) {
   if (!onVps(env)) throw Object.assign(new Error('build IDs are made on the VPS only: ask the console (POST /api/build-id)'), { code: 'not_vps' });
   if (via === 'migration') throw new Error('a request cannot make a migration record');
-  const list = builds ?? await storeBuilds();
   return withLock(env, () => {
-    const taken = new Set([...list.flatMap(B.namesOf), ...list.map((b) => str(b?.pendingId)).filter(Boolean), ...listRecords({ env }).map((r) => r.id)]);
-    const made = B.makeBuildId({ title, taken, via, by, at: now(), host: hostname(), plan });
+    const records = new Set(listRecords({ env }).map((r) => r.id));
+    const names = builds ? new Set([...builds.flatMap(B.namesOf), ...builds.map((b) => str(b?.pendingId)).filter(Boolean)]) : null;
+    const taken = (x) => records.has(x) || (names ? names.has(x) : storeHas(x));
+    const made = B.makeBuildId({ title, taken, via, by, at: now(), host: hostname(), plan: plan === 'self' ? '' : plan, adopt });
     if (existsSync(fileOf(made.id, env)) || readRecord(made.id, { env })) throw new Error(`"${made.id}" was just taken: try again`);
     writeRecord(made.record, env);
     return made;
   });
 }
+export async function createBuildId(o = {}) { return createBuildIdSync(o); }
 
 /**
  * A new plan in Plan Studio and its build ID, in one go (the VPS endpoint's create): Plan Studio adds the plan item
@@ -105,7 +111,7 @@ export async function createBuildId({ title = '', via = 'console', by = '', plan
  */
 export async function createPlanAndId(o = {}) {
   const env = o.env ?? process.env;
-  if (o.plan || o.builds || (env.AXF_BUILD_IDS_DIR && !env.AXF_PLAN_TREE_DIR)) return createBuildId(o);
+  if (o.plan || o.adopt || o.builds || (env.AXF_BUILD_IDS_DIR && !env.AXF_PLAN_TREE_DIR)) return createBuildId(o);
   let ps = null;
   try { ps = await import(new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url).href); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
   if (typeof ps?.createPlan !== 'function') return createBuildId(o);
@@ -116,14 +122,15 @@ export async function createPlanAndId(o = {}) {
 export async function requestBuildId(o = {}) {
   const env = o.env ?? process.env;
   if (onVps(env)) return createPlanAndId(o);
+  if (o.adopt) throw new Error('an item id is adopted as a build ID by Plan Studio on the VPS only');
   const r = await consoleCall('POST', '/api/build-id', { title: o.title, via: o.via || 'cli', by: o.by || '', plan: o.plan || '', body: o.body || '' }, env);
   if (!r?.id) throw new Error(`the console made no build ID: ${str(r?.detail || r?.error || JSON.stringify(r), 300)}`);
   return { id: r.id, record: r.record ?? null };
 }
 /** The same ask for callers that cannot await (store transactions, the pending list): a child process, one answer. */
-export function requestBuildIdSync({ title = '', via = 'cli', by = '', plan = '', body = '', env = process.env } = {}) {
+export function requestBuildIdSync({ title = '', via = 'cli', by = '', plan = '', body = '', adopt = '', env = process.env } = {}) {
   const self = new URL(import.meta.url).pathname;
-  const r = spawnSync(process.execPath, [self, 'create', str(title), '--via', via, ...(by ? ['--by', by] : []), ...(plan ? ['--plan', plan] : []), ...(body ? ['--body', str(body, 20000)] : []), '--json'], { encoding: 'utf8', env, timeout: 60000 });
+  const r = spawnSync(process.execPath, [self, 'create', str(title), '--via', via, ...(by ? ['--by', by] : []), ...(plan ? ['--plan', plan] : []), ...(body ? ['--body', str(body, 20000)] : []), ...(adopt ? ['--adopt', adopt] : []), '--json'], { encoding: 'utf8', env, timeout: 60000 });
   let j = null; try { j = JSON.parse(r.stdout); } catch { /* not JSON: the error below */ }
   if (r.status !== 0 || !j?.id) throw new Error(`no build ID was made: ${str(j?.error || r.stderr || r.error?.message || 'the maker did not answer', 300).trim()}`);
   return { id: j.id, record: j.record ?? null };
@@ -147,7 +154,7 @@ export function setPlan(id, plan, { env = process.env } = {}) {
 /** The state of an id (build-id@1 `state`): format, provenance, the build's status, the gate's answer. */
 export async function stateOf(id, { env = process.env, builds = null } = {}) {
   const v = str(id, 200).trim();
-  const list = builds ?? await storeBuilds();
+  const list = builds ?? storeBuilds();
   const build = B.resolveBuild(list, v);
   const record = readRecord(build?.id ?? v, { env });
   const gate = B.gateBuildId(build?.id ?? v, { record, build });
@@ -169,7 +176,7 @@ export function gateOf(id, { env = process.env, build = null } = {}) {
  * refuses it. → { wrote: [id…], kept: n, skipped: [id…] }
  */
 export async function migrateLegacy({ apply = false, env = process.env, builds = null, before = '', now = () => new Date().toISOString() } = {}) {
-  const list = builds ?? await storeBuilds();
+  const list = builds ?? storeBuilds();
   const have = new Set(listRecords({ env }).map((r) => r.id));
   const out = { apply, wrote: [], kept: 0, skipped: [] };
   const at = now();
@@ -188,13 +195,13 @@ export async function migrateLegacy({ apply = false, env = process.env, builds =
 async function main(argv) {
   const json = argv.includes('--json');
   const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? str(argv[i + 1], 20000) : ''; };
-  const valued = new Set(['via', 'by', 'plan', 'before', 'body']);
+  const valued = new Set(['via', 'by', 'plan', 'before', 'body', 'adopt']);
   const pos = []; for (let i = 0; i < argv.length; i++) { if (argv[i].startsWith('--')) { if (valued.has(argv[i].slice(2))) i += 1; continue; } pos.push(argv[i]); }
   const [cmd, ...rest] = pos;
   const out = (o, line) => console.log(json ? JSON.stringify(o) : line);
   if (cmd === 'create') {
     const title = rest.join(' ').trim(); if (!title) throw new Error('create "<title>"');
-    const r = await requestBuildId({ title, via: flag('via') || 'cli', by: flag('by') || str(process.env.AXF_AGENT_NAME || process.env.USER, 80), plan: flag('plan'), body: flag('body') });
+    const r = await requestBuildId({ title, via: flag('via') || 'cli', by: flag('by') || str(process.env.AXF_AGENT_NAME || process.env.USER, 80), plan: flag('plan'), body: flag('body'), adopt: flag('adopt') });
     return out({ ok: true, ...r }, r.id);
   }
   if (cmd === 'get' || cmd === 'check') {
