@@ -343,6 +343,12 @@ try {
     assert.equal(mainFile('half.txt'), null);
   });
 
+  await t('a merged fix calls the host code refresh hook', async () => {
+    const fix = readFileSync(join(here, 'fix-cycle.mjs'), 'utf8');
+    assert.match(fix, /emit\('merge', true, [^\n]+\n\s+codeRefresh\(\);\n\s+return EXIT\.ok;/);
+    assert.match(fix, /\[hook, 'pull', '--detach', '--from', 'autofixer', '--json'\]/);
+  });
+
   await t('the runaway guard still stops a cycle that keeps failing', async () => {
     const { guard } = await import(new URL('./fix-cycle.mjs', import.meta.url).href);
     const now = Date.parse('2026-11-29T12:00:00Z'); const ago = (min) => ({ at: new Date(now - min * 60e3).toISOString() });

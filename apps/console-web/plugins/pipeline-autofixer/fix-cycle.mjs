@@ -538,7 +538,7 @@ export async function land(slug, { title = '', body = '', message = '', probe = 
  * not run from (a test clone, a worktree) is left alone by the hook itself.
  */
 function codeRefresh() {
-  const hook = join(GIT_ROOT, 'deploy', 'host-services', 'code-refresh.mjs');
+  const hook = join(GIT_ROOT, 'deploy', 'host-services', 'code-refresh.mjs'); // the deploy folder of the host daemons, not the console plugin: axf-not-plugin:host-services
   if (!existsSync(hook) || process.env.AXF_CODE_REFRESH === 'off') return;
   try { spawnSync(process.execPath, [hook, 'pull', '--detach', '--from', 'autofixer', '--json'], { cwd: GIT_ROOT, encoding: 'utf8', timeout: 30_000 }); } catch (e) { note(`code refresh: ${e.message}`); }
 }

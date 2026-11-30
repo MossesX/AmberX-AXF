@@ -338,14 +338,12 @@ process.exit(1);
     assert.match(sudoers, /axf-task code-status\n/); assert.match(sudoers, /axf-task code-refresh\n/);
   });
 
-  await t('the lander and the Autofixer call the hook after a merge', async () => {
+  await t('the lander calls the hook after a merge', async () => {
     const { defaultCodeRefresh } = await import('../lander/run.mjs');
     assert.deepEqual(defaultCodeRefresh({ repo: join(T, 'nowhere') })(), { ok: true, skipped: true }, 'no hook in the checkout: skipped');
     const lander = readFileSync(join(REPO, 'deploy/lander/run.mjs'), 'utf8');
     assert.match(lander, /say\('done', `\$\{b\.id\} landed: [^\n]+\n[^\n]*\n\s+try \{ codeRefresh\('lander'\); \}/);
-    const fix = readFileSync(join(REPO, 'apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs'), 'utf8');
-    assert.match(fix, /emit\('merge', true, [^\n]+\n\s+codeRefresh\(\);\n\s+return EXIT\.ok;/);
-    assert.match(fix, /\[hook, 'pull', '--detach', '--from', 'autofixer', '--json'\]/);
+    // the Autofixer's own call is held by its plugin's test (fix-cycle.test.mjs): this folder names no plugin
   });
 
   console.log(`✓ code-refresh: ${n} checks`);
