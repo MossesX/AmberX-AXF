@@ -5,7 +5,9 @@
  *
  *   stuck status (past its time budget)   → re-run the transition (the orchestrator tick for that build), then failed
  *   `building` step with no tmux session   → failed, then relaunched as attempt N+1 (through `ready`)
- *   `building` step whose log hit a limit  → account marked out (deploy/claude-workers.mjs markLimit), session killed,
+ *   `building` step whose log hit a limit  → (the launcher did not switch it) account-switch@1: switchJob, same model,
+ *                                          the step fails as a limit pinned to the new account, or waits; else the
+ *                                          old path: account marked out (deploy/claude-workers.mjs markLimit), session killed,
  *                                            failed, relaunched on another account with usage left as attempt N+1
  *   hung `building` step (over budget, silent log) → session killed, failed, relaunched
  *   failed build / step                    → retried forward at the status it failed in, attempt N+1
@@ -160,6 +162,52 @@ async function outAccount(name, text, env) {
   try { const { markLimit } = await import('../claude-workers.mjs'); markLimit(name, { kind: 'usage', text }, env); } catch { /* the relaunch still excludes it (tried) */ }
 }
 
+/** The account-switch@1 records (accounts/switches). AXF_WATCHDOG2_SWITCHES = a JSON list (tests). */
+export async function switchRecords(env = process.env) {
+  if (env.AXF_WATCHDOG2_SWITCHES) return JSON.parse(env.AXF_WATCHDOG2_SWITCHES);
+  try { return (await import('../account-switch.mjs')).readSwitches(env); } catch { return []; }
+}
+
+/**
+ * The account-limit rule (account-switch@1): a step the launcher did not switch (its session killed mid-run, or gone)
+ * gets the same switch the launcher makes: the next account with the job's SAME model, the limit recorded, the switch
+ * record written (by: watchdog). → { to } | { wait } | null (no switch could run: the old mark-out path).
+ */
+export async function switchLimit(issue, env = process.env, now = Date.now()) {
+  if (dry(env) && !env.AXF_WATCHDOG2_SWITCH_LIVE) return null;
+  try {
+    const SW = await import('../account-switch.mjs');
+    const model = (await import('../../framework/core/account-switch.mjs')).normModel(issue.model || 'opus') || 'opus';
+    const r = SW.switchJob({ job: issue.session || `${issue.build}--${issue.step}`, jobKind: 'build-step', build: issue.build, step: issue.step, from: issue.account, model, text: issue.logTail || issue.evidence || '', by: 'watchdog', session: issue.session || '' }, env, now);
+    return r.to ? { to: r.to, model, record: r.record } : { wait: r.wait, model, record: r.record };
+  } catch { return null; }
+}
+
+/**
+ * The retry pass (account-switch@1): every job waiting for an account whose account is back (its retry time passed and
+ * an account with its model is free) is resumed: its waiting record says resumed on <account>; a build step then goes
+ * back out pinned to it (step-failed, limit only: no attempt charged); a split asks again on the next intake round; a
+ * lander fix and the Autofixer carry on through their own loops. Nothing of the Autofixer's is killed or changed here.
+ * → [{ action: 'resume', job, jobKind, build, step, to, model, note }]
+ */
+export async function retryWaiting(env = process.env, now = Date.now()) {
+  let SW, core;
+  try { SW = await import('../account-switch.mjs'); core = await import('../../framework/core/account-switch.mjs'); } catch { return []; }
+  const out = [];
+  let roster = null;
+  for (const r of SW.waitingOf(SW.readSwitches(env))) {
+    if (r.retryAt && Date.parse(r.retryAt) > now) continue;
+    roster ??= SW.rosterFor(env, now);
+    const pick = core.pickNextAccount(roster, { model: r.model, exclude: [], overflow: SW.overflowOn(env), now });
+    if (!pick.to) continue;
+    const at = new Date(now).toISOString();
+    if (!dry(env)) SW.updateSwitch(r.id, (x) => ({ ...x, outcome: 'resumed', resumedAt: at, resumedOn: pick.to }), env);
+    out.push({ action: 'resume', job: r.job, jobKind: r.jobKind, build: r.build || '', step: r.step || '', to: pick.to, model: r.model,
+      note: `Watchdog: ${r.jobKind} ${r.job} waited for an account with ${r.model} since ${r.at}: resumed on ${pick.to}, same model.` });
+  }
+  return out;
+}
+
 /** One alert to the console (axf.notify@1 pushes it to Brett's phone). Only give-ups use it. */
 export function sendAlert(alert, env = process.env) {
   if (env.AXF_WATCHDOG_NOTIFY_LOG) { appendFileSync(env.AXF_WATCHDOG_NOTIFY_LOG, `${JSON.stringify(alert)}\n`); return true; } // axf-data: not data (test sink for alerts)
@@ -187,7 +235,8 @@ export async function scan({ env = process.env, store = null, now = Date.now() }
   const probes = probe(st, env);
   const accts = await accounts(env);
   const memory = readJson(files(env).memory, {}) ?? {};
-  const issues = C.findIssues(st, { probes, now, settings: S });
+  const switches = await switchRecords(env);
+  const issues = C.findIssues(st, { probes, now, settings: S, switches });
   const decisions = issues.map((i) => ({ issue: i, d: C.plan(i, { memory, settings: S, now, accounts: accts, store: st }) }));
   return { settings: S, issues, decisions, probes, memory };
 }
@@ -205,7 +254,15 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
   const actions = [];
   // side effects that must happen before the status change: the account out, the dead or hung session gone
   for (const { issue, d } of acting) {
-    if (d.action === 'fail-limit') { await outAccount(issue.account, issue.evidence, env); kill(probes[`${issue.build}/${issue.step}`]?.session, env); }
+    if (d.action === 'fail-limit') {
+      // account-switch@1: the launcher's switch, made here; the step fails as a limit (no attempt charged) pinned to
+      // the new account, or parked waiting for one. No switch could run: the account is marked out the old way
+      const sw = issue.session && C.NEVER_TOUCH_SESSION.test(issue.session) ? null : await switchLimit(issue, env, now);
+      if (sw?.to) { d.switchTo = sw.to; d.why = `${issue.account || 'its account'} hit its usage limit`; actions.push({ build: issue.build, step: issue.step, action: 'account-switch', note: `Watchdog: step ${issue.step} of ${issue.build}: ${issue.account || 'its account'} hit its limit and the launcher did not switch: moved to ${sw.to}, same model (${sw.model}).` }); }
+      else if (sw?.wait) { d.why = `${issue.account || 'its account'} hit its usage limit`; actions.push({ build: issue.build, step: issue.step, action: 'account-wait', note: `Watchdog: step ${issue.step} of ${issue.build} waits for an account with ${sw.model} (${sw.wait.reason}).` }); }
+      else await outAccount(issue.account, issue.evidence, env);
+      kill(probes[`${issue.build}/${issue.step}`]?.session, env);
+    }
     if (d.action === 'fail-dead' && d.kill) kill(probes[`${issue.build}/${issue.step}`]?.session, env);
     // the session is gone for good: its build lock goes with it, or the relaunch is refused as "already has a live
     // session" for as long as the lock's last heartbeat stays fresh
@@ -225,6 +282,8 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
       for (const a of planned) actions.push(refused.has(a.build) ? { ...a, action: 'store-refused', note: `Watchdog: the store refused its fix for ${a.build}${a.step ? ` / ${a.step}` : ''} (${a.action}); nothing was changed.` } : a);
     } catch (e) { actions.push({ action: 'store-write-failed', note: String(e.message || e).slice(0, 300) }); }
   }
+  // account-switch@1: the retry pass for jobs waiting for an account (resumed jobs go out on the next pass / tick)
+  try { actions.push(...await retryWaiting(env, now)); } catch (e) { actions.push({ action: 'retry-waiting-failed', note: String(e?.message || e).slice(0, 300) }); }
   // re-run stuck transitions (layer 1 for that build), each one note on the build
   const nudged = [];
   for (const { issue, d } of acting.filter(({ d }) => d.action === 'nudge')) {

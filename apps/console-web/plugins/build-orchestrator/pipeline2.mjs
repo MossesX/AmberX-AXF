@@ -92,6 +92,7 @@ import * as triage from '../../../../framework/cli/model-triage.mjs';
 import * as GATE from '../../../../framework/cli/build-gate.mjs';
 import * as hand from '../../../../framework/cli/hand-build.mjs';
 import * as budget from '../../../../framework/cli/build-budget.mjs';
+import { readSwitches, waitingOf } from '../../../../deploy/account-switch.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');
@@ -539,6 +540,9 @@ const failedOn = (s) => (s.statusLog ?? []).filter((l) => l.status === P2.FAILED
 /** Did the step's last failure say only that its account hit a usage limit (pipeline.mjs exitDecision's words)? */
 const limitOnly = (s) => / hit its usage limit$/.test((s.statusLog ?? []).filter((l) => l.status === P2.FAILED).pop()?.why || '');
 
+/** Is this step parked waiting for an account with its model (account-switch@1)? The watchdog's retry pass resumes it. */
+const accountWait = (b, s, env) => { try { return waitingOf(readSwitches(env)).find((r) => r.build === b.id && r.step === s.id && (r.jobKind || 'build-step') === 'build-step') ?? null; } catch { return null; } };
+
 /**
  * Send every sendable step of the active build to a free slot, one at a time, up to stepsInParallel of them at once; a
  * failed launch retries on another account at once. A step that used up its attempts is left failed (the give-up is final).
@@ -557,9 +561,11 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
     const cur = readBuild(b.id);
     const s = stepOf(cur, s0.id);
     if (!P2.sendable(s, maxAttempts)) continue;
+    if (s.status === P2.FAILED && limitOnly(s)) { const w = accountWait(b, s, env); if (w) { out.waits.push({ id: b.id, step: s.id, why: `waiting for an account with ${w.model} (${w.waitReason || 'limit'}) since ${w.at}` }); continue; } }
     const tried = [];
-    // a retry goes to another account: never the one it just failed on, nor one that refused this step before
-    const avoid = new Set([...(s.status === P2.FAILED && s.account ? [s.account] : []), ...failedOn(s), ...(s.tried ?? [])]);
+    // a retry goes to another account: never the one it just failed on, nor one that refused this step before (after
+    // an account limit the step's `account` is the one it was switched to: that one stays allowed)
+    const avoid = new Set([...(s.status === P2.FAILED && s.account && !limitOnly(s) ? [s.account] : []), ...failedOn(s), ...(s.tried ?? []).filter((n) => !(limitOnly(s) && n === s.account))]);
     for (;;) {
       const fresh = stepOf(readBuild(b.id), s.id);
       if (!P2.sendable(fresh, maxAttempts)) { if (P2.gaveUp(fresh, maxAttempts)) logLine({ event: 'gave-up', build: b.id, step: s.id, attempt: fresh.attempt, max: maxAttempts }); break; }
