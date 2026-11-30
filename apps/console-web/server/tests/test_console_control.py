@@ -421,6 +421,45 @@ def test_driver_routes() -> None:
         fake.control = slow  # type: ignore[method-assign]
 
 
+def test_mcp_driver_tools() -> None:
+    """console_find / click / type / toggle / pick / scroll / menu / elements: same names and frame as REST."""
+    reset()
+
+    def run(body: dict[str, Any]) -> dict[str, Any]:
+        if body.get("verb") == "driver":
+            return api.driver(str(body["driverVerb"]), {k: v for k, v in body.items() if k not in ("verb", "driverVerb")}, "mcp")
+        return api.command(body, "mcp")
+
+    srv = mcp_server.build_server(lambda op, **a: {}, console=lambda c: {"ok": True}, console_control=run)
+    tools = {t.name: t for t in asyncio.run(srv.list_tools())}
+    for name in ("console_find", "console_click", "console_type", "console_toggle", "console_pick", "console_scroll", "console_menu", "console_elements"):
+        assert name in tools and name in mcp_server.CONSOLE_CONTROL_TOOLS, name
+    assert tools["console_find"].annotations.read_only_hint is True and tools["console_click"].annotations.read_only_hint is not True
+
+    def call(name: str, args: dict[str, Any]) -> Any:
+        return asyncio.run(srv.call_tool(name, args))
+
+    for name, args, want in [
+        ("console_find", {"query": "save", "within": "dialog"}, {"verb": "find", "query": {"name": "save", "in": "dialog"}}),
+        ("console_click", {"query": "Save", "nth": 2}, {"verb": "click", "query": {"name": "Save", "nth": 2}}),
+        ("console_type", {"query": "Build name", "value": "x", "submit": True}, {"verb": "type", "value": "x", "options": {"clear": True, "submit": True}}),
+        ("console_toggle", {"query": "Dark mode", "value": "off"}, {"verb": "toggle", "value": False}),
+        ("console_pick", {"query": "Model", "value": "Opus"}, {"verb": "pick", "value": "Opus"}),
+        ("console_scroll", {"dir": "bottom"}, {"verb": "scroll", "scroll": {"dir": "bottom"}}),
+        ("console_menu", {"query": "Builds", "menu": "context"}, {"verb": "open-menu", "options": {"menu": "context"}}),
+        ("console_elements", {"within": "toolbar"}, {"verb": "elements", "in": "toolbar"}),
+    ]:
+        call(name, args)
+        got = fake.sent[-1]
+        assert got["$axf"] == "ui-driver@1", name
+        for k, v in want.items():
+            assert got.get(k) == v, (name, k, got)
+    n = len(fake.sent)
+    res = call("console_click", {"query": "Approve"})
+    assert len(fake.sent) == n, "approve never reaches the console over MCP either"
+    del res
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in list(globals().items()):

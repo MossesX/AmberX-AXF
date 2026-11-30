@@ -8,7 +8,7 @@
     POST /scroll    {dir, amount?, to?, address?}   scroll the active pane (or the pane of `address`)
     POST /plugins/{id}/enable|disable  {force?, by?}  turn a plugin on / off (server-side, no browser needed)
     POST /voice     {text, to?}             a spoken phrase → its command, run; `say` = the line to speak back
-    POST /driver/{find|click|type|toggle|pick|scroll|menu}  {query | name, in?, role?, nth?, value?, scroll?, options?,
+    POST /driver/{find|click|type|toggle|pick|scroll|menu}  {query | name, in? (or within), role?, nth?, value?, scroll?, options?,
                     confirm?, reason?, by?, to?, timeoutS?}   the UI driver (ui-driver@1): anything on screen by what it says
     GET  /driver/elements?in=&role=        what is on screen now (ui-elements@1); refs work in the next command
     POST /ui        {verb, query, …}        the same driver, verb in the body (CONSOLE-CONTROL.md → Transports)
@@ -387,6 +387,10 @@ def driver_normalize(verb: str, b: dict[str, Any]) -> dict[str, Any]:
     for k in DRIVER_QUERY_KEYS:
         if k not in q and b.get(k) not in (None, ""):
             q[k] = b[k]
+    # `within` is `in` where a language can't use the word (MCP / Python arguments); both are taken everywhere
+    for src in (raw if isinstance(raw, dict) else {}, b):
+        if "in" not in q and src.get("within") not in (None, ""):
+            q["in"] = src["within"]
     if "nth" in q:
         try:
             q["nth"] = int(q["nth"])
@@ -525,7 +529,7 @@ def router_for(auth: Any) -> APIRouter:
 
     @r.get("/driver/elements")
     async def driver_elements(request: Request, within: str = Query("", alias="in"), role: str = "", to: str = "recent") -> JSONResponse:
-        return await drive(request, "elements", {"in": within, "role": role, "to": to})
+        return await drive(request, "elements", {"in": within or request.query_params.get("within", ""), "role": role, "to": to})
 
     @r.get("/ui/elements")
     async def ui_elements(request: Request, within: str = Query("", alias="in"), role: str = "", to: str = "recent") -> JSONResponse:

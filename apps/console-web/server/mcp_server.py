@@ -1301,7 +1301,9 @@ def shot_result(r: dict[str, Any]) -> CallToolResult:
 # ---------------------------------------------------------------------- console control (console-control@1, CONSOLE-CONTROL.md)
 
 CONSOLE_CONTROL_TOOLS = ("console_control_targets", "console_control_state", "console_control_do", "console_control_search", "console_control_focus",
-                         "console_control_scroll", "console_control_plugin", "console_control_voice", "console_control_plugin_settings", "console_control_toolbar", "console_control_place")
+                         "console_control_scroll", "console_control_plugin", "console_control_voice", "console_control_plugin_settings", "console_control_toolbar", "console_control_place",
+                         # the UI driver (ui-driver@1): anything on screen by what it says; same argument names as REST /driver/{verb}
+                         "console_find", "console_click", "console_type", "console_toggle", "console_pick", "console_scroll", "console_menu", "console_elements")
 ADDRESS_RE = re.compile(r"^(view|tab|subtab|setting|button|function|plugin|grid|row|step|panel|scroll|toolbar):")
 
 
@@ -1316,7 +1318,15 @@ def console_control_runner() -> Callable[[dict[str, Any]], dict[str, Any]]:
         import urllib.request
         base = os.environ.get("AXF_CONSOLE_URL", "https://console.amberxai.com").rstrip("/") + "/api/console-control"
         auth = {"authorization": f"Bearer {os.environ['AXF_TOKEN']}"} if os.environ.get("AXF_TOKEN") else {}
-        if body.get("verb") == "voice":
+        if body.get("verb") == "driver":
+            dv = str(body.get("driverVerb") or "")
+            rest = {k: v for k, v in body.items() if k not in ("verb", "driverVerb")}
+            if dv == "elements":
+                q = urllib.parse.urlencode({k: rest[k] for k in ("in", "role", "to") if rest.get(k)})
+                req = urllib.request.Request(f"{base}/driver/elements?{q}", headers=auth)
+            else:
+                req = urllib.request.Request(f"{base}/driver/{urllib.parse.quote(dv)}", data=json.dumps(rest).encode(), method="POST", headers={"content-type": "application/json", **auth})
+        elif body.get("verb") == "voice":
             req = urllib.request.Request(f"{base}/voice", data=json.dumps({"text": body.get("text"), "by": body.get("by"), "to": body.get("to")}).encode(), method="POST",
                                          headers={"content-type": "application/json", **auth})
         elif body.get("verb") == "targets":
@@ -1344,6 +1354,9 @@ def console_control_runner() -> Callable[[dict[str, Any]], dict[str, Any]]:
         if body.get("verb") == "targets":
             ks = [k for k in str(body.get("kinds") or "").split(",") if k]
             return api.targets(str(body.get("under") or ""), ks or None, str(body.get("source") or "auto"), str(body.get("by") or "mcp"))
+        if body.get("verb") == "driver":
+            rest = {k: v for k, v in body.items() if k not in ("verb", "driverVerb")}
+            return api.driver(str(body.get("driverVerb") or ""), rest, str(body.get("by") or "mcp"))
         if body.get("verb") == "voice":
             return api.voice(str(body.get("text") or ""), str(body.get("by") or "voice"), to=str(body.get("to") or "recent"))
         return api.command(body, str(body.get("by") or "mcp"))
@@ -1480,6 +1493,67 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
                 raise ToolError(f"not_found: {st.get('label')} has no settings sub-tab")
             done.append(await go({"verb": "open", "address": st["tab"]["address"], "to": to}))
         return {**st, **({"done": done} if done else {})}
+
+    # ---- the UI driver (ui-driver@1, CONSOLE-CONTROL.md → The UI driver): same argument names as REST /driver/{verb}
+
+    async def drive(verb: str, body: dict[str, Any]) -> dict[str, Any]:
+        body = {k: v for k, v in body.items() if v not in (None, "", {}, []) or (k == "value" and v == "")}
+        if body.get("nth") == 0:
+            body.pop("nth")
+        body.setdefault("by", "mcp")
+        r = await anyio.to_thread.run_sync(lambda: run({"verb": "driver", "driverVerb": verb, **body}))
+        if not r.get("ok") and r.get("code") not in ("confirmation_required", "unavailable", "not_found", "ambiguous", "denied", "validation", "not_implemented"):
+            raise ToolError(f"{r.get('code', 'unexpected')}: {r.get('message', 'failed')}")
+        return r
+
+    @mcp.tool(annotations=READ)
+    async def console_find(query: str = "", role: str = "", within: str = "", nth: int = 0, target: str = "", limit: int = 0, to: str = "recent") -> dict[str, Any]:
+        """Find what is on screen in the open console by what it says: buttons, fields, switches, tabs, menu items, rows,
+        banner chips, anywhere (page, banners, toolbars, dialogs, menus). query = its text, label or aria-label; role =
+        button / field / switch / tab / …; within = a scope or its label ("dialog", "toolbar", "systems check"). Answers
+        every match best first, each with `ref` (use it in the next call), `can` (verbs it takes) and `drivable`."""
+        return await drive("find", {"query": query, "role": role, "in": within, "nth": nth or None, "target": target, "options": {"limit": limit} if limit else None, "to": to})
+
+    @mcp.tool(annotations=WRITE)
+    async def console_click(query: str = "", role: str = "", within: str = "", nth: int = 0, target: str = "", ref: str = "", confirm: str = "", reason: str = "", to: str = "recent") -> dict[str, Any]:
+        """Click anything on screen by what it says ("Save", within "dialog"). Acts like a person (pointer, mouse, click).
+        Answers `changes` (screen now, dialog opened, value now). A delete / reset answers confirmation_required with a
+        `confirm` token: tell Brett, then send again with that token. Approve / deny are never clicked by a command."""
+        return await drive("click", {"query": query, "role": role, "in": within, "nth": nth or None, "target": target, "ref": ref, "confirm": confirm, "reason": reason, "to": to})
+
+    @mcp.tool(annotations=WRITE)
+    async def console_type(query: str, value: str, within: str = "", role: str = "", nth: int = 0, ref: str = "", clear: bool = True, submit: bool = False, reason: str = "", to: str = "recent") -> dict[str, Any]:
+        """Type `value` into a field named by its label, placeholder or aria-label ("Build name", "Search builds").
+        clear=false appends; submit=true presses Enter after. Secret fields are never typed into."""
+        return await drive("type", {"query": query, "value": value, "in": within, "role": role, "nth": nth or None, "ref": ref, "options": {"clear": clear, "submit": submit}, "reason": reason, "to": to})
+
+    @mcp.tool(annotations=WRITE)
+    async def console_toggle(query: str, value: Literal["on", "off", "toggle"] = "toggle", within: str = "", nth: int = 0, ref: str = "", reason: str = "", to: str = "recent") -> dict[str, Any]:
+        """Turn a switch or checkbox on or off by its label ("Dark mode"). Already there answers changed=false."""
+        return await drive("toggle", {"query": query, "value": value, "in": within, "nth": nth or None, "ref": ref, "reason": reason, "to": to})
+
+    @mcp.tool(annotations=WRITE)
+    async def console_pick(query: str, value: str, within: str = "", nth: int = 0, ref: str = "", confirm: str = "", reason: str = "", to: str = "recent") -> dict[str, Any]:
+        """Pick an option in a select, dropdown, tab row, radio group or menu by its label ("Model" → "Opus"). A closed
+        dropdown is opened first. No single option matching answers validation with the option labels."""
+        return await drive("pick", {"query": query, "value": value, "in": within, "nth": nth or None, "ref": ref, "confirm": confirm, "reason": reason, "to": to})
+
+    @mcp.tool(annotations=NAVIGATE)
+    async def console_scroll(dir: Literal["up", "down", "page-up", "page-down", "top", "bottom", "to"] = "down", amount: float = 0, query: str = "", within: str = "", ref: str = "", to: str = "recent") -> dict[str, Any]:
+        """Scroll the pane an element is in (query names it), or the page; dir=to brings the element into view."""
+        return await drive("scroll", {"scroll": {"dir": dir, **({"amount": amount} if amount else {})}, "query": query, "in": within, "ref": ref, "to": to})
+
+    @mcp.tool(annotations=NAVIGATE)
+    async def console_menu(query: str, menu: Literal["", "popup", "context"] = "", within: str = "", nth: int = 0, ref: str = "", to: str = "recent") -> dict[str, Any]:
+        """Open an element's menu: its own popup (a More / ⋯ button) or its context menu (menu="context", what a
+        right-click opens). Answers `menu.items`: then console_click an item with within="menu"."""
+        return await drive("menu", {"query": query, "menu": menu, "in": within, "nth": nth or None, "ref": ref, "to": to})
+
+    @mcp.tool(annotations=READ)
+    async def console_elements(within: str = "", role: str = "", to: str = "recent") -> dict[str, Any]:
+        """What can be pressed on screen now ("what can I press here"): every visible interactive element with its role,
+        names, scope, state and `ref`; narrowed by within (a scope or its label) and role."""
+        return await drive("elements", {"in": within, "role": role, "to": to})
 
     @mcp.tool(annotations=WRITE)
     async def console_control_voice(text: str, to: str = "recent") -> dict[str, Any]:
