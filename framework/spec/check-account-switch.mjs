@@ -186,6 +186,28 @@ for (let mask = 0; mask < 2 ** POOL.length; mask++) {
 }
 ok(sweeps > 1000, 'the sweep ran');
 
+// the two rules as one judge, proven to fail: a picker that answered wrongly must be caught (the check checks itself)
+const broken = (accounts, opts, result) => {
+  const out = [];
+  if (!result?.to) return out;
+  const a = A.normAccount((accounts ?? []).find((x) => x?.name === result.to));
+  const want = A.normModel(opts?.model);
+  if (!a || !want || !A.hasModel(a, want)) out.push('model');
+  if (a?.kind === 'api' && opts?.overflow !== true) out.push('overflow');
+  return out;
+};
+for (const c of fx.picks ?? []) eq(broken(c.accounts, c.opts, c.result), [], `${c.name}: the rules hold`);
+const TRAP = [sub('hulu'), sub('moses', { models: ['opus'] }), api('api-main')];
+eq(broken(TRAP, { model: 'fable' }, { to: 'moses', kind: 'subscription' }), ['model'], 'self-test: a pick of an account without the job\'s model is caught');
+eq(broken(TRAP, { model: 'fable' }, { to: 'api-main', kind: 'api' }), ['overflow'], 'self-test: an API pick with overflow off is caught');
+eq(broken(TRAP, { model: 'fable', overflow: 'on' }, { to: 'api-main', kind: 'api' }), ['overflow'], 'self-test: overflow that is not exactly true is caught');
+eq(broken(TRAP, { model: '' }, { to: 'hulu', kind: 'subscription' }), ['model'], 'self-test: a pick for a job without a model is caught');
+eq(broken(TRAP, { model: 'fable', overflow: true }, { to: 'api-main', kind: 'api' }), [], 'self-test: a right pick passes');
+// the engine itself, asked the trap questions
+eq(A.pickNextAccount(TRAP, { model: 'fable', exclude: ['hulu'], now: NOW }).reason, 'api-only', 'the trap roster with overflow off: wait');
+eq(A.pickNextAccount(TRAP, { model: 'fable', exclude: ['hulu'], overflow: true, now: NOW }).to, 'api-main', 'the trap roster with overflow on: the API account');
+eq(A.pickNextAccount(TRAP.slice(0, 2), { model: 'fable', exclude: ['hulu'], overflow: true, now: NOW }).reason, 'model-unavailable', 'the trap roster without the API account: wait, never the opus-only account');
+
 // records: the model is the job's model, a wait names no account, the id is stable
 for (const c of fx.records ?? []) {
   const r = c.result ?? {};
