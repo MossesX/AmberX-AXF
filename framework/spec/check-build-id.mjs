@@ -4,7 +4,9 @@
 // makers and CLIs are checked by the plugin (its build-id.test.mjs).
 //   node framework/spec/check-build-id.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import * as id from '../core/build-id.mjs';
 import * as store from '../plan/builds-store-core.mjs';
 import * as pending from '../plan/pending-core.mjs';
@@ -110,5 +112,39 @@ t('rejection + resolveBuild: canonical record and line; id, then alias, then a s
   const builds = [{ id: 'a', planRef: 'n1' }, { id: 'b', alias: 'bb' }, { id: 'n1' }];
   assert.equal(id.resolveBuild(builds, 'n1').id, 'n1'); assert.equal(id.resolveBuild(builds, 'bb').id, 'b'); assert.equal(id.resolveBuild([builds[0]], 'n1').id, 'a'); assert.equal(id.resolveBuild(builds, 'zz'), null);
 });
+
+// ---- the IO side (framework/cli/build-id.mjs): the one place an id is made, its provenance records
+{
+  const dir = mkdtempSync(join(tmpdir(), 'axf-build-id-'));
+  const env = { AXF_BUILD_IDS_DIR: dir, AXF_DATA_URL: 'off' };
+  const io = await import('../cli/build-id.mjs');
+  const builds = [{ id: 'taken-by-a-build', title: 'x' }, { id: 'long-legacy', alias: 'an-alias', title: 'y' }];
+  const a = await io.createBuildId({ title: 'Taken by a build', via: 'cli', by: 'check', env, builds });
+  const b = await io.createBuildId({ title: 'An alias', env, builds });
+  const c = await io.createBuildId({ title: 'Taken by a build', env, builds });
+  t('createBuildId: never a name in use (store id, alias, an earlier record); the record is stored', () => {
+    assert.equal(a.id, 'taken-by-a-build-2'); assert.equal(b.id, 'an-alias-2'); assert.equal(c.id, 'taken-by-a-build-3');
+    assert.deepEqual(io.readRecord(a.id, { env }), a.record); assert.equal(a.record.via, 'cli'); assert.equal(a.record.by, 'check');
+    assert.equal(io.listRecords({ env }).length, 3); assert.equal(io.readRecord('nope', { env }), null); assert.equal(io.readRecord('../x', { env }), null);
+  });
+  await assert.rejects(io.createBuildId({ title: 'x', env: { AXF_BUILD_ID_MAKER: '0' }, builds }), /made on the VPS only/); n += 1;
+  await assert.rejects(io.createBuildId({ title: 'x', via: 'migration', env, builds }), /migration/); n += 1;
+  const st = await io.stateOf(a.id, { env, builds: [...builds, { id: a.id, status: 'landed', title: 'T' }] });
+  const none = await io.stateOf('never-made', { env, builds });
+  t('stateOf + gateOf: made / landed / the gate, from the records and the store', () => {
+    assert.equal(st.made, true); assert.equal(st.landed, true); assert.equal(st.gate.reason, 'repeat'); assert.equal(st.status, 'landed');
+    assert.equal(none.made, false); assert.equal(none.gate.reason, 'not-from-plan-studio'); assert.equal(none.status, '');
+    assert.ok(io.gateOf(a.id, { env }).ok); assert.equal(io.gateOf('', { env }).reason, 'missing-id'); assert.equal(io.gateOf('taken-by-a-build', { env }).reason, 'not-from-plan-studio');
+  });
+  const dry = await io.migrateLegacy({ env, builds }); const done = await io.migrateLegacy({ apply: true, env, builds, now: () => '2026-11-30T00:00:00.000Z' }); const again = await io.migrateLegacy({ apply: true, env, builds });
+  t('migrateLegacy: builds from before the rule get a legacy record once; they pass the gate', () => {
+    assert.deepEqual(dry.wrote, ['taken-by-a-build', 'long-legacy']); assert.deepEqual(done.wrote, dry.wrote); assert.deepEqual(again.wrote, []); assert.equal(again.kept, 2);
+    assert.equal(io.readRecord('long-legacy', { env }).origin, 'legacy'); assert.ok(io.gateOf('taken-by-a-build', { env }).ok);
+  });
+  t('setPlan: the only change a record gets', () => { assert.equal(io.setPlan(a.id, 'n42', { env }).plan, 'n42'); assert.equal(io.readRecord(a.id, { env }).plan, 'n42'); assert.equal(io.setPlan('nope', 'x', { env }), null); });
+  const sync = io.requestBuildIdSync({ title: 'Made through the child process', env: { ...process.env, ...env, AXF_BUILDS_STORE: join(dir, 'store.json') } });
+  t('requestBuildIdSync: the same maker for callers that cannot await', () => { assert.equal(sync.id, 'made-through-the-child-process'); assert.equal(io.readRecord(sync.id, { env }).origin, 'plan-studio'); });
+  rmSync(dir, { recursive: true, force: true });
+}
 
 console.log(`build-id: ${n} checks passed`);
