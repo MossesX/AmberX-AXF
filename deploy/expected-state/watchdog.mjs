@@ -291,8 +291,12 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
     // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
     if (found) appendFileSync(f.log, `${JSON.stringify(run)}\n`);
     if (rc.escalations.length) run.escalations = rc.escalations;
-    if (found && settings.notify) run.fyi = sendFyi(W.alertOf(run), env, { dir });
-    writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), counts: d.counts, store: d.store, seen: W.seenOf(state, observed, d.actions) });
+    // one FYI per thing: a session still running (dry run) or still unlisted on the next pass is not told again
+    const before = new Set(Array.isArray(last.targets) ? last.targets : []);
+    const fresh = run.actions.filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump'].includes(a.kind) && !before.has(a.target));
+    if (found && settings.notify && fresh.length) run.fyi = sendFyi(W.alertOf({ ...run, actions: fresh }), env, { dir });
+    else if (found && settings.notify) run.fyi = { sent: false, why: 'nothing new since the last pass' };
+    writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), targets: run.actions.filter((a) => a.kind !== 'skip' && a.kind !== 'grace').map((a) => a.target).slice(0, 500), counts: d.counts, store: d.store, seen: W.seenOf(state, observed, d.actions) });
     return run;
   } finally { try { rmdirSync(f.lock); } catch { /* gone */ } }
 }

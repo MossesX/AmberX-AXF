@@ -158,6 +158,10 @@ test('a real pass in dry run: decides, logs, sends the FYI, stops and parks noth
   assert.ok(last.seen.sessions.some((x) => x.name === 'axf-stale--b' && x.verdict === 'kill-session'), 'the last pass keeps what it saw');
   // the interval: a second timer pass right away is skipped
   assert.match(t.run('run', '--trigger', 'timer').stdout, /skipped: last timer pass/);
+  // the same things still running on the next pass: logged, not told again
+  assert.equal(t.run('run', '--trigger', 'manual').status, 0);
+  assert.equal(t.lines(join(t.dir, 'fyi.jsonl')).length, 1, 'one FYI per thing, not one per pass');
+  assert.equal(t.lines(join(t.dir, 'watchdog.jsonl')).length, 2);
 });
 
 test('a real pass enforcing: kills, parks with archivedFrom, restore puts it back and on the list; off = no pass', () => {
