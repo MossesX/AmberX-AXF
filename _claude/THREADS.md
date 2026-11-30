@@ -846,15 +846,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 00:24 UTC · `autofixer-runs-outside-the-build-slots` → merging-main (all) · lander
-- 2026-11-30 00:24 UTC · `autofixer-runs-outside-the-build-slots` → landed, merged, note (all) · lander
-- 2026-11-30 00:24 UTC · `tabs-api-control` → archived, note (all) · console
-- 2026-11-30 00:24 UTC · `ci-speed-ci-failure-reports-lean` → sending (all) · orchestrator
-- 2026-11-30 00:25 UTC · `gate-rules-plugin-in-the-console` → archived, note (all) · console
-- 2026-11-30 00:25 UTC · `voice-listener-use-claude-when-connected` → archived, note (all) · console
-- 2026-11-30 00:25 UTC · `ci-speed-ci-failure-reports-lean` note (all) · orchestrator
-- 2026-11-30 00:25 UTC · `appearance-skins-colour-themes-only-remove-design-packs` → archived, note (all) · console
-- 2026-11-30 00:25 UTC · `skins-restyle-everything-badges-banner-and-every-visual-element` → archived, note (all) · console
 - 2026-11-30 00:25 UTC · `ci-speed-ci-failure-reports-lean` → building (all) · orchestrator
 - 2026-11-30 00:25 UTC · `server-auto-lander-fixes-lands` → archived, note (all) · console
 - 2026-11-30 00:25 UTC · `rename-every-crew-agent-agent-swarm-agent-manager-agent-cards-sessions-grou` → archived, note (all) · console
@@ -1246,6 +1237,15 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` → build-complete, note (all) · dispatcher
 - 2026-11-30 12:27 UTC · `lander-no-ci-rerun-real-failures` → merging-main (all) · lander
 - 2026-11-30 12:28 UTC · `lander-no-ci-rerun-real-failures` → landed, merged, note (all) · lander
+- 2026-11-30 12:28 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
+- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` → merging-pr, note (all) · lander
+- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` PR 1044 (all) · lander
+- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` → pr-pulling-main (all) · lander
+- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` → running-ci (all) · lander
+- 2026-11-30 12:33 UTC · `autofix-canary-20261130-115556` note (all) · lander
+- 2026-11-30 12:37 UTC · `autofix-canary-20261130-115556` note (all) · lander
+- 2026-11-30 13:07 UTC · `autofix-canary-20261130-115556` → merging-main (all) · lander
+- 2026-11-30 13:07 UTC · `autofix-canary-20261130-115556` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
