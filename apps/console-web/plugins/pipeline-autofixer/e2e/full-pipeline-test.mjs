@@ -366,8 +366,11 @@ export const STAGES = [
         const steps = (s.b.steps ?? []).filter((x) => !x.skip);
         const open = steps.filter((x) => !stepDone(x)).map((x) => x.id);
         const lv = json(node(LIVE, ['status', '--json'], { timeoutSec: 60 })) ?? {};
-        const liveOk = lv.ok !== false && lv.on !== false && !lv.stuck && !lv.lastError;
-        return { ok: steps.length > 0 && !open.length && liveOk, evidence: { status: s.status, steps: steps.map((x) => ({ id: x.id, done: stepDone(x), status: x.status || '' })), ...(open.length ? { open } : {}), buildsLive: { on: lv.on, queued: lv.queued, due: lv.due, stuck: lv.stuck, lastError: lv.lastError || '' } } };
+        // lastError is only when the last failure happened and stays after a good publish; the failure is live when
+        // error is set or it came after the last good publish (the same reading as probe builds-live-outbox)
+        const failedLast = !!lv.error || (!!lv.lastError && (!lv.lastOk || lv.lastOk < lv.lastError));
+        const liveOk = lv.ok !== false && lv.on !== false && !lv.stuck && !failedLast;
+        return { ok: steps.length > 0 && !open.length && liveOk, evidence: { status: s.status, steps: steps.map((x) => ({ id: x.id, done: stepDone(x), status: x.status || '' })), ...(open.length ? { open } : {}), buildsLive: { on: lv.on, queued: lv.queued, due: lv.due, stuck: lv.stuck, lastOk: lv.lastOk || '', lastError: lv.lastError || '', error: lv.error || '', failedLast } } };
       }, this.timeoutMin * 60e3);
     },
   },
