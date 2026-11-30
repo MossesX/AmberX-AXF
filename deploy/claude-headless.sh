@@ -594,6 +594,9 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
         printf '\n\033[1m── %s hit its limit (%s) and no account has %s left: waiting for an account ──\033[0m\n%s\n' "$gone" "$lim_kind" "$sw_model" "$waiting_for_account"
         build_note "Waiting for an account: $gone hit its limit ($lim_kind) and no account has $sw_model left (${waiting_for_account}). It resumes by itself when one frees up; the model stays $sw_model."
         node "$HERE/../framework/cli/crew-say.mjs" accounts blocked "Account $gone hit its limit ($lim_kind) and no account has $sw_model left: ${name:-the run} waits for an account." --ref "${name:-run}" >/dev/null 2>&1 || true
+        if [[ "${AXF_SURFACE:-}" == autofixer && -n "${AXF_AUTOFIX_RUN:-}" ]]; then   # the Autofixer's own record says why it stopped
+          node "$HERE/../apps/console-web/plugins/pipeline-autofixer/autofixer.mjs" task note "Waiting for an account: $gone hit its limit ($lim_kind) and no account has $sw_model left (${waiting_for_account}). The run resumes on $sw_model when one frees up." --append >/dev/null 2>&1 || true  # axf-plugin:pipeline-autofixer
+        fi
         (( st == 0 )) && st=75   # a limit is never a clean finish
         break
       fi
@@ -785,7 +788,7 @@ if [[ "${AXF_EXPECTED_STATE_GATE:-on}" != off ]] && command -v node >/dev/null &
 fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
-for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL; do
+for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL; do
   [[ -n "${!v:-}" ]] && envs+=(-e "$v=${!v}")
 done
 envs+=(-e "AXF_BUILD_ID=${AXF_BUILD_ID:-}")   # always set: never the tmux server's stale value from an older launch

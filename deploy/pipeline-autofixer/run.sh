@@ -44,6 +44,8 @@
 #   AXF_AUTOFIX_PLUGIN      the plugin folder (default <repo>/apps/console-web/plugins/pipeline-autofixer)
 #   AXF_AUTOFIX_ACCOUNT     a saved Claude account (or active) for the launcher's --account; default: its worker routing
 #   AXF_AUTOFIX_CLAUDE_ARGS extra claude arguments, space separated
+#   (an account limit: the launcher moves the run to another account with the same model, job kind autofixer;
+#    account-switch@1, framework/spec/ACCOUNT-SWITCH.md. No account with the model: it waits, its task memory says so)
 # Exit codes: 0 started, 1 failed, 2 usage, 3 refused (already running, or the run passed).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -172,7 +174,7 @@ claude_args=(--model "$model_id" --permission-mode acceptEdits --allowedTools Ba
 # environment, which may carry another launch's AXF_SURFACE=pipeline; the launcher passes non-empty values with -e), not a dispatcher launch, not a hand build; the model is decided here (Opus/Fable)
 launch_out="$(cd "$REPO" && env -u AXF_BUILD_ID -u AXF_BUILD_STEP -u AXF_STEP_ID -u AXF_DISPATCH_TOKEN -u AXF_AGENT_BOOKED -u TMUX \
   AXF_SURFACE=autofixer AXF_MODEL="$MODEL" AXF_MODEL_TRIAGED=1 AXF_HAND_BUILDS=off AXF_WATCH_LIVE=off \
-  AXF_AUTOFIX_RUN="$run_id" AXF_AUTOFIX_MODEL="$MODEL" \
+  AXF_AUTOFIX_RUN="$run_id" AXF_AUTOFIX_MODEL="$MODEL" AXF_JOB_KIND=autofixer AXF_SWITCH_BY=autofixer \
   bash "$LAUNCHER" --no-slot --name "$NAME" ${AXF_AUTOFIX_ACCOUNT:+--account "$AXF_AUTOFIX_ACCOUNT"} --brief "$brief" --log "$LOG" -- "${claude_args[@]}" 2>&1 9>&-)"; st=$?   # 9>&-: what it leaves running must not hold the launch lock
 printf '%s %s\n' "$(date -u +%FT%TZ)" "$(tr '\n' ' ' <<<"$launch_out" | cut -c1-600)" >> "$RT/launch.log"
 session="$(sed -nE 's/.*started (axf-[^ ]+) in.*/\1/p' <<<"$launch_out" | tail -1)"
