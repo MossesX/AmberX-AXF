@@ -842,7 +842,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 22:42 UTC · `builds-share-one-claude-login-write` → landed, note (all) · watchdog
 - 2026-11-29 22:42 UTC · `active-tab-add-stop-button-per-running` → queued, note (all) · cli
 - 2026-11-29 22:43 UTC · `active-tab-add-stop-button-per-running` → pending, note (all) · cli
 - 2026-11-29 22:43 UTC · `active-tab-stop-button-grid-alignment` → queued, note (all) · cli
@@ -1242,6 +1241,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 02:31 UTC · `maintenance-plugin-acct2` → landed, note (all) · watchdog
 - 2026-11-30 02:31 UTC · `land-batch-1` → landed, note (all) · watchdog
 - 2026-11-30 02:31 UTC · `shipped-manifest-api` → landed, note (all) · watchdog
+- 2026-11-30 02:31 UTC · `orch-self-check-stuck` → landed, note (all) · watchdog
 
 ## Token passes (log)
 
