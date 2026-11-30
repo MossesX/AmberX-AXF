@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amberx.ai/axf/schemas/build-id.json",
+  "title": "build-id@1: one build ID, made on the VPS (record build-id-record@1, rejection build-rejection@1)",
+  "description": "A plan and its build share one id, made by the one maker on the VPS when the plan is created in Plan Studio. The provenance record proves where an id came from; the intake gate refuses a build with no id, a bad id, an id the maker never made, or an id that was already built. Spec: framework/spec/BUILD-ID.md.",
+  "$ref": "#/$defs/record",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$axf",
+        "id",
+        "origin",
+        "via",
+        "at"
+      ],
+      "properties": {
+        "$axf": {
+          "const": "build-id-record@1"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "^[a-z0-9][a-z0-9-]{0,39}$ for origin plan-studio; a legacy record may name a legacy long id"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "origin": {
+          "enum": [
+            "plan-studio",
+            "legacy"
+          ]
+        },
+        "via": {
+          "enum": [
+            "button",
+            "console",
+            "cli",
+            "claude",
+            "mcp",
+            "voice",
+            "migration"
+          ]
+        },
+        "by": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "host": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "plan": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "the Plan Studio item the id was made for"
+        }
+      }
+    },
+    "create": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "via": {
+          "enum": [
+            "button",
+            "console",
+            "cli",
+            "claude",
+            "mcp",
+            "voice"
+          ]
+        },
+        "by": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "plan": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "gate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "id"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "reason",
+            "detail"
+          ],
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "reason": {
+              "enum": [
+                "missing-id",
+                "bad-format",
+                "not-from-plan-studio",
+                "repeat"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "rejection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "detail",
+        "at"
+      ],
+      "properties": {
+        "reason": {
+          "enum": [
+            "missing-id",
+            "bad-format",
+            "not-from-plan-studio",
+            "repeat"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "at": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "the status before the refusal"
+        },
+        "ref": {
+          "type": "string",
+          "description": "meta.rejected only: the key of a request that has no usable id (never a build id)"
+        },
+        "id": {
+          "type": "string",
+          "description": "meta.rejected only: the id as it was given"
+        },
+        "title": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "alerted": {
+          "type": "string",
+          "description": "when the phone alert went out"
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "required": [
+        "id",
+        "valid",
+        "made",
+        "landed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "made": {
+          "type": "boolean",
+          "description": "a provenance record exists"
+        },
+        "landed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "description": "the builds store status, \"\" when there is no build yet"
+        },
+        "record": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/record"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gate": {
+          "$ref": "#/$defs/gate"
+        },
+        "rejection": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/rejection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "registry": {
+    "schema": "build-id@1",
+    "record": "build-id-record@1",
+    "rejection": "build-rejection@1",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+    "max": 40,
+    "origins": [
+      "plan-studio",
+      "legacy"
+    ],
+    "vias": [
+      "button",
+      "console",
+      "cli",
+      "claude",
+      "mcp",
+      "voice",
+      "migration"
+    ],
+    "rejectReasons": {
+      "missing-id": "It has no build ID.",
+      "bad-format": "Its build ID is not a valid build ID.",
+      "not-from-plan-studio": "Its build ID was not made by Plan Studio.",
+      "repeat": "A build with this ID was already built."
+    },
+    "landedStatuses": [
+      "built",
+      "landing",
+      "landed",
+      "complete"
+    ],
+    "rejectedStatus": "rejected"
+  }
+}

@@ -4,6 +4,7 @@
 // makers and CLIs are checked by the plugin (its build-id.test.mjs).
 //   node framework/spec/check-build-id.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as id from '../core/build-id.mjs';
 import * as store from '../plan/builds-store-core.mjs';
 import * as pending from '../plan/pending-core.mjs';
@@ -69,6 +70,45 @@ t('pending list: add from a long title → valid id; the same title twice gets a
   assert.match(one.item.id, RE); assert.equal(one.item.title, LONG);
   const two = pending.apply(one.state, { action: 'add', title: LONG });
   assert.equal(two.item.id, `${one.item.id}-2`); assert.match(two.item.id, RE); assert.equal(two.item.title, LONG);
+});
+
+// ---- one build ID made on the VPS (framework/spec/BUILD-ID.md): the maker, provenance, the gate
+t('schema file: framework/schemas/build-id.json is current (node framework/cli/axf.mjs schemas)', () => {
+  const file = JSON.parse(readFileSync(new URL('../schemas/build-id.json', import.meta.url), 'utf8'));
+  assert.deepEqual(file, JSON.parse(JSON.stringify(id.jsonSchema())));
+});
+t('makeBuildId: a valid id, never a taken one, with a plan-studio provenance record', () => {
+  const a = id.makeBuildId({ title: LONG, via: 'button', by: 'Brett', at: '2026-11-30T00:00:00.000Z', host: 'vps' });
+  assert.match(a.id, RE); assert.equal(a.record.$axf, 'build-id-record@1'); assert.equal(a.record.origin, 'plan-studio'); assert.equal(a.record.plan, a.id); assert.equal(a.record.via, 'button');
+  const b = id.makeBuildId({ title: LONG, taken: new Set([a.id]) });
+  assert.equal(b.id, `${a.id}-2`); assert.ok(id.isProvenanceOf(b.record, b.id)); assert.ok(!id.isProvenanceOf(b.record, a.id));
+  assert.throws(() => id.makeBuildId({ title: '  ' }), /needs a title/); assert.throws(() => id.makeBuildId({ title: '!!!' }), /needs a title/);
+});
+t('gateBuildId: missing, bad format, not from Plan Studio, repeat; a made id passes; nothing is invented', () => {
+  const { id: bid, record } = id.makeBuildId({ title: 'Gate me' });
+  assert.deepEqual(id.gateBuildId(bid, { record }), { ok: true, id: bid });
+  assert.equal(id.gateBuildId('', { record }).reason, 'missing-id'); assert.equal(id.gateBuildId(undefined).reason, 'missing-id');
+  assert.equal(id.gateBuildId('Bad_ID', { record }).reason, 'bad-format'); assert.equal(id.gateBuildId('x'.repeat(41)).reason, 'bad-format');
+  assert.equal(id.gateBuildId(bid).reason, 'not-from-plan-studio'); assert.equal(id.gateBuildId('other', { record }).reason, 'not-from-plan-studio');
+  for (const status of id.LANDED_STATUSES) assert.equal(id.gateBuildId(bid, { record, build: { id: bid, status } }).reason, 'repeat', status);
+  assert.equal(id.gateBuildId(bid, { record, build: { id: bid, status: 'pending', shipped: { at: 'x' } } }).reason, 'repeat');
+  for (const status of ['pending', 'queued', 'running', 'failed', 'splitting']) assert.ok(id.gateBuildId(bid, { record, build: { id: bid, status } }).ok, status);
+  assert.ok(id.gateBuildId(bid, { record, build: { id: bid, status: 'landed', deleted: true } }).ok);
+});
+t('legacy: a build from before the rule passes with its legacy record, long id included; a request can never get one', () => {
+  const long = 'one-to-do-notes-and-tasks-plugin-in-the-console-take-it-out-of-amberx';
+  const rec = id.legacyRecord({ id: long, title: LONG });
+  assert.equal(rec.origin, 'legacy'); assert.equal(rec.via, 'migration'); assert.ok(id.gateBuildId(long, { record: rec }).ok);
+  assert.equal(id.gateBuildId(long).reason, 'bad-format');
+  assert.equal(id.normRecord({ id: long, origin: 'plan-studio' }), null);
+  assert.equal(id.jsonSchema().$defs.create.properties.via.enum.includes('migration'), false);
+});
+t('rejection + resolveBuild: canonical record and line; id, then alias, then a stored planRef', () => {
+  assert.equal(id.normRejection({ reason: 'nope' }), null);
+  const r = id.normRejection({ reason: 'repeat', at: 'now', by: 'gate', from: 'pending' });
+  assert.equal(r.detail, id.REJECT_REASONS.repeat); assert.match(id.rejectionLine(r), /^Rejected: A build with this ID was already built\.$/);
+  const builds = [{ id: 'a', planRef: 'n1' }, { id: 'b', alias: 'bb' }, { id: 'n1' }];
+  assert.equal(id.resolveBuild(builds, 'n1').id, 'n1'); assert.equal(id.resolveBuild(builds, 'bb').id, 'b'); assert.equal(id.resolveBuild([builds[0]], 'n1').id, 'a'); assert.equal(id.resolveBuild(builds, 'zz'), null);
 });
 
 console.log(`build-id: ${n} checks passed`);

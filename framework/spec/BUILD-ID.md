@@ -1,0 +1,111 @@
+# build-id@1: one build ID, made on the VPS
+
+Brett, Nov 30 2026: "ONE id, called the build ID." A plan and its build are the same thing at two moments, so they
+carry the same id. The id is made in exactly one place, the moment a plan is created in Plan Studio, and it follows the
+build through the store, the split, every step, the lander and the landed record. Nothing else may make one.
+
+Reference: `framework/core/build-id.mjs` (pure: format, the maker, the gate). IO: `framework/cli/build-id.mjs` (the
+provenance records, the CLI, the ask-the-VPS client). Schema: `framework/schemas/build-id.json` (generated from the
+core's `jsonSchema()`). Checks: `framework/spec/check-build-id.mjs`, `framework/spec/check-build-id-makers.mjs`.
+
+## The id
+
+`^[a-z0-9][a-z0-9-]{0,39}$`: at most 40 characters of lowercase letters, digits and dashes, starting with a letter or a
+digit. It names the worktree folder (`<worktrees>/<id>`), the branch (`claude/<id>`), the tmux session, the log, the
+builds store row and the landed / shipped record, and it is what axHub's `vps.build_*` tools take. The title is the
+display name and is kept separately. An id never changes and is never reused.
+
+## The one maker
+
+`makeBuildId({ title, taken, via, by, at, host, plan })` in `framework/core/build-id.mjs` is the only function that
+turns words into a new build id. It returns `{ id, record }`; the record is the id's provenance.
+
+It runs in one place: the VPS, inside `createBuildId()` of `framework/cli/build-id.mjs`, which reads every taken name
+(builds store ids and aliases, every provenance record), makes the id, and writes the provenance record before it
+answers. Every surface reaches that one function the same way:
+
+| Surface | How |
+| --- | --- |
+| REST | `POST /api/build-id` `{ title, via?, plan? }` → `{ id, record }`; `GET /api/build-id/<id>` → state + provenance |
+| MCP | `build_id_create`, `build_id_get` |
+| CLI | `node framework/cli/build-id.mjs create "<title>"`, `get <id>`, `check <id>` |
+| Voice | AmberX: "new build id for …", "build id status …" (the same console actions) |
+| Plan Studio | creating a plan (button, console, CLI, Claude) asks for the id; `plan.id` is the build id |
+
+The console web app never makes an id: it asks the server. A process that is not on the VPS asks the console
+(`POST /api/build-id`); it never makes one itself (`createBuildId` refuses off the VPS unless it can reach the console).
+
+`shortBuildId` / `uniqueBuildId` stay exported for the maker's own use and for read-side helpers (`planAliases`, which
+names legacy long ids). No other file may call them to name a new build: `check-build-id-makers.mjs` fails CI when
+one does.
+
+## Provenance (`build-id-record@1`)
+
+One record per id, written once, never rewritten except to add `plan`.
+
+```json
+{ "$axf": "build-id-record@1", "id": "one-build-id-made-on-the-vps", "title": "One build ID made on the VPS",
+  "origin": "plan-studio", "via": "button", "by": "Brett", "at": "2026-11-30T14:00:00.000Z", "host": "srv-axf",
+  "plan": "one-build-id-made-on-the-vps" }
+```
+
+- `origin`: `plan-studio` (made by the maker for a Plan Studio plan) or `legacy` (a build that existed before this
+  rule; written once by the migration, never by a request).
+- `via`: the surface that asked: `button`, `console`, `cli`, `claude`, `mcp`, `voice`, `migration`.
+- `plan`: the Plan Studio item the id was made for (the item id in the plan tree; for new plans the same as `id`).
+
+Where: `<projects>/amberx-axf/_data/build-ids/<id>.json`, mapped by `framework/schemas/data-store-paths.json` to the
+data-store@1 key `builds/ids/<id>.json`, held by axf-data in the `build_ids` table (`services/axf-data/tables.py`).
+Read and written through `framework/core/data-files.mjs`, so it follows the namespace's data-store mode.
+
+## Plan and build share the id; `planRef` is a read alias
+
+- A plan created after this rule gets its build id at creation. Sending it to build makes the builds store record with
+  the same id. No `planRef` is written.
+- A record that already has a `planRef` (builds sent before this rule, plan epics from the build queue) keeps it
+  verbatim. It is read-only: `findBuild(store, ref)` resolves the id, then the alias (build-id@1 `alias`, legacy long
+  ids), then a stored `planRef`; nothing writes or changes a `planRef` any more, and a new record that names a
+  `planRef` different from its own id is refused by the store (`validateStore`).
+- Links from a plan to its build read `build.id === plan.buildId` first and fall back to `build.planRef === plan.id` for
+  old builds only.
+
+## The gate (`gateBuildId`)
+
+Run on the VPS at intake (splitting), before anything is split, queued or launched. Pure:
+`gateBuildId(id, { record, build })` → `{ ok: true }` or `{ ok: false, reason, detail }`.
+
+| Reason | When |
+| --- | --- |
+| `missing-id` | no id was given |
+| `bad-format` | the id does not match the pattern |
+| `not-from-plan-studio` | no provenance record for the id (it was not made by the maker) |
+| `repeat` | the id's build is already built, landed or complete (`isLanded`), or was shipped |
+
+A legacy record (`origin: legacy`) passes the provenance test: builds that existed before the rule keep running.
+Nothing ever invents an id to get past the gate.
+
+A refused build is parked as `rejected` (builds@1 status) with `rejection: { reason, detail, at, by, from }`
+(`build-rejection@1`) on its own record. A request that has no usable id cannot be a row, so it is kept in the store's
+`meta.rejected` list (the same `build-rejection@1` plus `title` and a `ref` that is not a build id). Either way one phone
+alert goes out through `axf.notify@1` (`build-orchestrator` → `build-rejected`), and the dispatcher, the retry ladder,
+the watchdog and the lander never touch a rejected build. Only a person can put it back (`unreject`, personOnly): a
+`repeat` goes back to its earlier status with the override recorded; a request with no id gets one from the maker,
+because a person asked for it.
+
+## Status follows the id
+
+There is one record per build, keyed by the id. The lander, builds-live, the landed and shipped records and the plan row
+all read and write that record by id. No second key (plan id, pending id, branch name) decides which record a status
+belongs to.
+
+## The watchdog
+
+The expected-state watchdog keeps no hand-written list of allowed builds or sessions. It judges the builds that have an
+id and are not complete, and the axf tmux sessions and claude processes that belong to no such build. The Autofixer is
+never touched. It runs every 20 minutes. A builds store it cannot read is a health@1 alert, never a silent pass.
+(`framework/spec/EXPECTED-STATE.md`.)
+
+## Porting
+
+The core is pure and baked into every app (`src/axf/core/build-id.mjs`). No Kotlin twin: recorded as a deferred gap in
+`framework/spec/PORTING.md`.
