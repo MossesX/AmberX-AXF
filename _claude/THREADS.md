@@ -844,15 +844,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 00:17 UTC · `account-health-failover` note (all) · pipeline
-- 2026-11-30 00:18 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
-- 2026-11-30 00:18 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
-- 2026-11-30 00:19 UTC · `plan-studio-receives-a-valid-shipped-feature-man` → landing, note (all) · pipeline
-- 2026-11-30 00:19 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · pipeline
-- 2026-11-30 00:21 UTC · `plan-studio-receives-a-valid-shipped-feature-man` → archived, note (all) · console
-- 2026-11-30 00:21 UTC · `account-health-failover` → archived, note (all) · console
-- 2026-11-30 00:21 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` → archived, note (all) · console
-- 2026-11-30 00:21 UTC · `saved-claude-logins-never-end-up-on-a-spent-refr` → fixing, note (all) · watchdog
 - 2026-11-30 00:22 UTC · `orchestrator-self-check-when-stuck-verify-each-a` → archived, note (all) · console
 - 2026-11-30 00:22 UTC · `ui-api-parity-rule` → archived, note (all) · console
 - 2026-11-30 00:22 UTC · `glossary-walkthrough-generator-investor-demos` → landing, note (all) · pipeline
@@ -1244,6 +1235,15 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 10:38 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
 - 2026-11-30 11:07 UTC · `expected-state-watchdog-vps-only-what` → merging-main (all) · lander
 - 2026-11-30 11:07 UTC · `expected-state-watchdog-vps-only-what` → landed, merged, note (all) · lander
+- 2026-11-30 11:09 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
+- 2026-11-30 11:13 UTC · `autofix-canary-20261130-072537` → merging-main (all) · lander
+- 2026-11-30 11:13 UTC · `autofix-canary-20261130-072537` → failed, note (all) · lander
+- 2026-11-30 11:17 UTC · `autofix-canary-20261130-072537` → pr-pulling-main, note (all) · lander
+- 2026-11-30 11:17 UTC · `autofix-canary-20261130-072537` → running-ci (all) · lander
+- 2026-11-30 11:18 UTC · `autofix-canary-20261130-072537` note (all) · lander
+- 2026-11-30 11:22 UTC · `autofix-canary-20261130-072537` note (all) · lander
+- 2026-11-30 11:50 UTC · `autofix-canary-20261130-072537` → merging-main (all) · lander
+- 2026-11-30 11:50 UTC · `autofix-canary-20261130-072537` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
