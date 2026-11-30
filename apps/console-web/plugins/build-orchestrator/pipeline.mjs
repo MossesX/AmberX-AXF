@@ -1762,7 +1762,7 @@ export function exitDecision(s, { exit = 0, hit = '', account = '', session = ''
   const other = !!(session && s.tmux && s.tmux !== session);
   if (['sending', 'building'].includes(s.status)) {
     if (other) return { to: '', why: `${s.status} on another session (${s.tmux}): nothing to end` };
-    return { to: clean ? 'completed' : P2.FAILED, why: clean ? 'session ended cleanly' : hit ? `${account || s.account} hit its ${hit === 'auth' ? 'login' : 'usage'} limit` : `session exit ${exit}` };
+    return { to: clean ? 'completed' : P2.FAILED, why: clean ? 'session ended cleanly' : hit ? `${account || s.account} ${hit === 'refresh' ? 'sign-in expired (refresh token spent)' : `hit its ${hit === 'auth' ? 'login' : 'usage'} limit`}` : `session exit ${exit}` };
   }
   if (s.status === P2.FAILED && clean && session && s.tmux === session && ['sending', 'building'].includes(s.failedFrom) && pushed() === true) {
     return { to: 'completed', why: 'session ended cleanly with its commit pushed (the exit arrived after the step was failed)', corrected: true };

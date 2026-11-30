@@ -389,7 +389,7 @@ record_run_end() {   # $1 = exit code, $2 = signal name ('' = from the code)
   local code="$1" sig="${2:-}" kind lim="" bid="${AXF_BUILD_ID:-${run_build:-}}" ses
   case "$code" in 0) kind=phase-done ;; 130|143) kind=stopped ;; *) kind=crash ;; esac
   [[ -z "$sig" ]] && (( code > 128 && code < 160 )) && sig="$(kill -l $((code - 128)) 2>/dev/null)"
-  [[ -f "$WORKERS_JS" && -f "$log" ]] && lim="$(node "$WORKERS_JS" hit --log "$log" --exit "$code" 2>/dev/null | grep -xE 'usage|auth' | head -1)"
+  [[ -f "$WORKERS_JS" && -f "$log" ]] && lim="$(node "$WORKERS_JS" hit --log "$log" --exit "$code" 2>/dev/null | sed 's/^refresh$/auth/' | grep -xE 'usage|auth' | head -1)"   # run-end limits (build-pipeline RUN_END_LIMITS): a spent refresh token is a login failure there
   ses="$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")"
   if [[ -z "$bid" ]]; then read -r _ bid < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true; fi
   [[ -n "$bid" ]] || return 0

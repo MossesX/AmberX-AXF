@@ -72,12 +72,41 @@ const l = X.markLimit('w1', { kind: 'usage', text: 'hit your limit · resets 3pm
 ok(l.until === '2026-11-07T15:00:00.000Z' && X.route({}, env, now) === 'w2', 'a limited worker is skipped until its reset');
 ok(X.route({}, env, Date.parse('2026-11-07T15:00:01Z')) === 'w1', 'and comes back by itself');
 ok(Date.parse(X.markLimit('w1', { kind: 'usage' }, env, now).until) === now + 5 * 3600e3, 'no time in the text = 5 hours');
-ok(Date.parse(X.markLimit('w1', { kind: 'auth' }, env, now).until) === now + 600e3, 'a dead login gets another try in 10 minutes');
+ok(Date.parse(X.markLimit('w3', { kind: 'auth' }, env, now).until) === now + 600e3, 'a dead login gets another try in 10 minutes');
 X.markLimit('w2', { kind: 'usage' }, env, now); X.markLimit('w3', { kind: 'usage' }, env, now);
 ok(X.route({}, env, now) === 'console', 'every worker out = the console\'s own account');
 X.markLimit('console', { kind: 'usage' }, env, now);
 ok(X.route({}, env, now) === '', 'every account out = nothing free');
 rmSync(join(W, 'worker-state.json'));
+
+console.log('saved-claude-logins-never-end-up-on-a-spent-refr: a spent refresh token, out of credits until a date');
+ok(X.hitOf('OAuth session expired and could not be refreshed', 1) === 'refresh', 'a spent refresh token is its own kind');
+ok(X.hitOf('{"error":"invalid_grant","error_description":"Refresh token not found or invalid"}', 1) === 'refresh', 'invalid_grant too');
+ok(X.hitOf('OAuth session expired and could not be refreshed', 0) === '', 'not on a run that finished');
+ok(X.hitOf('You are out of credits until Dec 3, 2026', 1) === 'usage', 'out of credits is a limit, not a dead login');
+ok(new Date(X.parseReset('You are out of credits until Dec 3, 2026', now)).toISOString() === '2026-12-03T00:00:00.000Z', 'out of credits until a date (with a year)');
+ok(new Date(X.parseReset('out of extra usage credits until Dec 3, 9am (UTC)', now)).toISOString() === '2026-12-03T09:00:00.000Z', 'until a date and a time');
+ok(X.parseReset('wait until Dec 3 to ship it', now) === 0, 'a build\'s own "until" is not a reset');
+{ const before = X.status(env, now).accounts.find((a) => a.name === 'w2').limited;
+  ok(!before, 'w2 free before');
+  const r = X.markLimit('w2', { kind: 'refresh', text: 'OAuth session expired and could not be refreshed' }, env, now);
+  ok(r.kind === 'refresh' && /sign in again/.test(r.reason) && Date.parse(r.until) === now + 30 * 24 * 3600e3 && r.spent.length === 1, 'a spent refresh token: out until signed in (no 10-minute retries)');
+  ok(X.route({ exclude: ['w1', 'w3', 'console'] }, env, now + 3600e3) === '', 'still out an hour later');
+  writeFileSync(join(A, 'w2', '.credentials.json'), creds('w2-new'));
+  ok(!X.status(env, now + 3600e3).accounts.find((a) => a.name === 'w2').limited, 'a new sign-in (a different saved token) ends it at once');
+  writeFileSync(join(A, 'w2', '.credentials.json'), creds('w2'));
+  const c = X.markLimit('w2', { kind: 'usage', text: 'You are out of credits until Dec 3, 2026' }, env, now);
+  ok(c.reason === 'out of credits' && c.until === '2026-12-03T00:00:00.000Z' && c.resetFrom === 'message', 'out of credits until Dec 3: benched until then');
+  const both = X.markLimit('w2', { kind: 'refresh', text: 'could not be refreshed' }, env, now);
+  ok(both.outUntil === '2026-12-03T00:00:00.000Z' && Date.parse(both.until) >= Date.parse(both.outUntil), 'a sign-in failure keeps the credits date');
+  const row = X.status(env, now).accounts.find((a) => a.name === 'w2').limited;
+  ok(row.until === '2026-12-03T00:00:00.000Z' && row.then === 'refresh' && /^out of credits until 2026-12-03 00:00 UTC; sign in again after that/.test(row.reason), 'shown as out of credits until then, sign in after');
+  let refused = ''; try { X.signin('w2', env, { now }); } catch (e) { refused = e.message; }
+  ok(/out of credits until 2026-12-03.*can't help before then/.test(refused), 'no sign-in before the credits date');
+  ok(X.signinDone('w1', 'Logged in as w1@example.com', env, now) === null, 'a plain sign-in sets nothing');
+  const sd = X.signinDone('w1', 'Login successful. You are out of credits until Dec 3, 2026', env, now);
+  ok(sd.until === '2026-12-03T00:00:00.000Z' && sd.reason === 'out of credits', 'a sign-in that answers out of credits until … benches the account until then');
+  rmSync(join(W, 'worker-state.json')); }
 
 console.log('pipeline-2@1: the real reset, usage left, never an account marked out');
 ok(new Date(X.parseReset("You've hit your weekly limit · resets Nov 21, 3am (UTC)", now)).toISOString() === '2026-11-21T03:00:00.000Z', 'the weekly message of Nov 19 2026');
@@ -216,7 +245,7 @@ echo finished
 `);
   chmodSync(join(bin, 'claude'), 0o755);
   const runEnv = { ...env, HOME: home, PATH: `${bin}:${process.env.PATH}`, TMUX_TMPDIR: sock, AXF_SLOTS: 'off', AXF_AGENT_BOOK: 'off', AXF_WATCH_LIVE: 'off', AXF_LOOK_GATE: 'off', AXF_ORIGIN: 'off', AXF_LOGIN_NOTE: 'off', AXF_TOKEN: '' };
-  for (const k of ['TMUX', 'CLAUDE_CONFIG_DIR', 'AXF_AGENT', 'AXF_AGENT_NAME', 'AXF_AGENT_BOOKED', 'AXF_SESSION', 'AXHUB_TOKEN', 'AXF_CLAUDE_ACCOUNT', 'AXF_MODEL', 'AXF_DISPATCH_TOKEN', 'AXF_BUILD_ID', 'AXF_BRIEF_ONLY_RUN', 'AXF_PRIORITY', 'AXF_SURFACE']) delete runEnv[k];
+  for (const k of ['TMUX', 'CLAUDE_CONFIG_DIR', 'AXF_ACCOUNT_SWITCHES', 'AXF_AGENT', 'AXF_AGENT_NAME', 'AXF_AGENT_BOOKED', 'AXF_SESSION', 'AXHUB_TOKEN', 'AXF_CLAUDE_ACCOUNT', 'AXF_MODEL', 'AXF_DISPATCH_TOKEN', 'AXF_BUILD_ID', 'AXF_BRIEF_ONLY_RUN', 'AXF_PRIORITY', 'AXF_SURFACE']) delete runEnv[k];
   const w = join(tmp, 'build'); mkdirSync(w); writeFileSync(join(w, 'brief.md'), 'Do the thing.\n');
   setWorkers(['w1', 'w2']);
   const r = spawnSync('bash', [join(HERE, 'claude-headless.sh'), '--name', 'job', '--brief', 'brief.md', '--log', 'run.log', '--'], { cwd: w, env: runEnv, encoding: 'utf8', timeout: 30_000 });

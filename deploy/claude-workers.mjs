@@ -16,12 +16,13 @@
  *   node deploy/claude-workers.mjs release --session s           the job ended (or moved): its claim goes
  *   node deploy/claude-workers.mjs route [--exclude a,b]         the account a new job would run on now ('' = none)
  *   node deploy/claude-workers.mjs test [--job '{json}' | --name n --model m --priority p --steps n --type t --profile p]
- *   node deploy/claude-workers.mjs limit <name> --kind usage|auth [--log <file>]   take an account out until it can work again
+ *   node deploy/claude-workers.mjs limit <name> --kind usage|refresh|auth [--log <file>]   take an account out until it can work again
+ *                                       (refresh: until it is signed in again; auth: 10 minutes)
  *   node deploy/claude-workers.mjs limit <name> --kind usage [--raw <run.jsonl>] [--until <iso|epoch>]   the real reset: the
  *                                       message, the stream's rate_limit_event, or --until; none: 5 h (a weekly limit: a day)
  *   node deploy/claude-workers.mjs usage <name> --raw <run.jsonl>   record the run's last rate_limit_event (usage left)
  *   node deploy/claude-workers.mjs out <name>                   exit 0 + "out until …" when the account is out, 1 when it may run
- *   node deploy/claude-workers.mjs hit --log <file> --exit <n>  prints usage or auth when that log ended on one
+ *   node deploy/claude-workers.mjs hit --log <file> --exit <n>  prints usage, refresh or auth when that log ended on one
  *   node deploy/claude-workers.mjs status [--json]              every account: role, kind, limit, running/queued, cost, caps
  *   node deploy/claude-workers.mjs alerts [--json]              API accounts near/over a cap or without a key
  *   node deploy/claude-workers.mjs config [--json]              the routing config (defaults filled in)
@@ -33,7 +34,7 @@
  *   node deploy/claude-workers.mjs api on|off|remove <name>     · api caps <name> --daily N --weekly N (lower only)
  *   node deploy/claude-workers.mjs rule add --json '{rule}' [--at i] · rule update <id> --json '{…}' · rule remove <id>
  *   node deploy/claude-workers.mjs rule move <id> up|down|<index> · rule on|off <id> · rules
- *   node deploy/claude-workers.mjs signin <name> · remove <name> · note <session>
+ *   node deploy/claude-workers.mjs signin <name> [--force] · signin-done <name> --log <file> · remove <name> · note <session>
  *
  * A session may lower a spend cap but never raise or remove one: that is Brett's own click in the console (Settings →
  * Plugins → Claude accounts → Job routing), which writes workers.json itself.
@@ -51,16 +52,25 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, re
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accounts, paths as loginPaths } from './claude-login.mjs';
+import { tokenHash } from './claude-token-save.mjs';
 import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
 
 export { SCHEMA };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOUR = 3600e3;
 const DAY = 24 * HOUR;
-/** No reset time in the message: 5 hours (the shortest subscription window). A dead login gets another try sooner. */
-const COOLDOWN = { usage: 5 * HOUR, auth: 10 * 60e3 };
-const LIMIT_RE = /hit your (?:weekly |daily |session |5-hour )?limit|usage limit reached|out of credits|credit balance is too low/i;
+/**
+ * No reset time in the message: 5 hours (the shortest subscription window). A dead login gets another try sooner.
+ * A spent refresh token (kind `refresh`) never works again: the account stays out until it is signed in again (its
+ * saved refresh token changes), with 30 days as the outer bound so a stale entry can't hold it forever.
+ */
+const COOLDOWN = { usage: 5 * HOUR, auth: 10 * 60e3, refresh: 30 * DAY };
+const LIMIT_RE = /hit your (?:weekly |daily |session |5-hour )?limit|usage limit reached|out of (?:extra usage )?credits|credit balance is too low/i;
 const AUTH_RE = /invalid api key|please run \/login|oauth token (?:has )?expired|authentication_error|not logged in/i;
+/** The refresh token itself is spent or revoked: no retry can fix it, only a new sign-in (Nov 9 2026, Brett). */
+const REFRESH_RE = /could not be refreshed|invalid_grant|refresh token (?:is |was |has been )?(?:invalid|expired|revoked|already used|not found)|oauth session (?:has )?expired/i;
+/** Out of credits (API balance or a subscription's extra usage) as opposed to a usage window: the reason Brett sees. */
+const CREDIT_RE = /credit balance is too low|out of (?:extra usage )?credits/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
@@ -134,9 +144,12 @@ const wallToUtc = (y, mo, d, h, mi, tz) => { const guess = Date.UTC(y, mo, d, h,
  *   "resets Nov 21, 3am (UTC)" · "resets 3pm (America/New_York)" · "resets Mon 9:30am" · "resets Thursday at 9am"
  *   "resets in 3 days" · "resets in 4h 30m" · "resets 2026-11-21T03:00:00Z" · "limit reached|1795503600" (epoch s)
  *   "resetsAt":1795503600 (a stream-json rate_limit_event). A time without a zone is UTC.
+ *   "out of credits until Dec 3, 2026" · "out of extra usage credits until Dec 3" (until = resets after a credits/limit message)
  */
 export function parseReset(text, now = Date.now()) {
-  const t = String(text ?? '');
+  // "out of credits until Dec 3" / "limit reached until 3pm" read as a reset (Brett, Nov 9 2026: "it'll say out of
+  // credits until"); only right after a credits or limit message, so a build's own "until" is never taken for one
+  const t = String(text ?? '').replace(/((?:credits?|limit|usage)\b[^\n]{0,40}?)\buntil\b/i, '$1 resets');
   let m = /"resetsAt"\s*:\s*(\d{9,13})/.exec(t) || /limit reached\|(\d{9,13})/i.exec(t);
   if (m) { const n = Number(m[1]); const at = n < 1e12 ? n * 1000 : n; return at > now ? at : 0; }
   m = /resets?\s+(?:at\s+)?(\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)/i.exec(t);
@@ -147,15 +160,16 @@ export function parseReset(text, now = Date.now()) {
     return ms ? now + ms : 0;
   }
   const tz = /\(([A-Za-z_]+(?:\/[A-Za-z_+-]+)*)\)/.exec(t.slice(t.search(/resets?/i)))?.[1] || 'UTC';
-  m = /resets?\s+(?:at\s+|on\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(?:at\s+)?)?(?:(\d{1,2})(?::(\d{2}))?\s*(am|pm))?/i.exec(t);
+  const year = /resets?\s+(?:at\s+|on\s+)?[a-z]{3}[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+(20\d\d)\b/i.exec(t)?.[1];
+  m = /resets?\s+(?:at\s+|on\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(?:20\d\d\b,?\s*)?(?:at\s+)?)?(?:(\d{1,2})(?::(\d{2}))?\s*(am|pm))?/i.exec(t);
   if (m && (m[1] || m[3])) {
     const month = m[1] ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
     if (m[1] && month >= 0 && m[2]) {
       const hour = m[3] ? (Number(m[3]) % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0) : 0;
-      const y = new Date(now).getUTCFullYear();
+      const y = year ? Number(year) : new Date(now).getUTCFullYear();
       let at = wallToUtc(y, month, Number(m[2]), hour, Number(m[4] ?? 0), tz);
-      if (at <= now) at = wallToUtc(y + 1, month, Number(m[2]), hour, Number(m[4] ?? 0), tz);
-      return at;
+      if (at <= now && !year) at = wallToUtc(y + 1, month, Number(m[2]), hour, Number(m[4] ?? 0), tz);
+      return at > now ? at : 0;
     }
     if (!m[1] && m[3]) {
       const hour = (Number(m[3]) % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0);
@@ -194,10 +208,30 @@ export function rateLimitOf(text) {
   return last;
 }
 
-/** What stopped a run: 'usage', 'auth' or ''. A dead login only counts on a failed exit: a build may print those words. */
+/**
+ * What stopped a run: 'usage' (a limit or no credits), 'refresh' (the saved refresh token is spent: sign in again),
+ * 'auth' (any other login failure) or ''. A login failure only counts on a failed exit: a build may print those words.
+ * The build failing is the check (Brett, Nov 9 2026: "The orchestrator doesn't test before he runs the build").
+ */
 export function hitOf(text, exit = 0) {
   if (LIMIT_RE.test(text)) return 'usage';
-  return exit !== 0 && AUTH_RE.test(text) ? 'auth' : '';
+  if (exit === 0) return '';
+  return REFRESH_RE.test(text) ? 'refresh' : AUTH_RE.test(text) ? 'auth' : '';
+}
+
+/** Hashes (claude-token-save tokenHash) of the refresh tokens an account's login stores hold now: its saved login and its shared build config dir. */
+export function refreshHashes(name, env = process.env) {
+  const p = loginPaths(env);
+  const files = [join(p.accounts, name, '.credentials.json'), join(p.accounts, '.shared', name, '.credentials.json')];
+  return files.map((f) => tokenHash(readJson(f)?.claudeAiOauth?.refreshToken)).filter(Boolean);
+}
+
+/** What Brett reads for a limit: out of credits / hit its limit / sign-in expired. */
+function reasonOf(kind, text) {
+  if (kind === 'refresh') return 'sign-in expired: the saved refresh token is spent, sign in again';
+  if (kind !== 'usage') return 'login failed';
+  if (CREDIT_RE.test(text)) return /credit balance is too low/i.test(text) ? 'out of API credit' : 'out of credits';
+  return /weekly|seven_day/i.test(text) ? 'hit its weekly limit' : 'hit its limit';
 }
 
 export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0 } = {}, env = process.env, now = Date.now()) {
@@ -209,9 +243,20 @@ export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0 
   const until = parsed || now + (kind === 'usage' && /weekly|seven_day|7-day/i.test(text) ? DAY : (COOLDOWN[kind] ?? COOLDOWN.usage));
   return withLock(env, () => {
     const state = loadState(env);
-    state.limits[name] = { at: new Date(now).toISOString(), until: new Date(until).toISOString(), kind, reason: kind === 'usage' ? (/credit balance|out of credits/i.test(text) ? 'out of API credit' : /weekly|seven_day/i.test(text) ? 'hit its weekly limit' : 'hit its limit') : 'login failed', resetFrom: parsed ? 'message' : 'default' };
+    const prev = limitOf(state, name, now, env);
+    const rec = { at: new Date(now).toISOString(), until: new Date(until).toISOString(), kind, reason: reasonOf(kind, text), resetFrom: parsed ? 'message' : 'default' };
+    // a spent refresh token is tied to the token it saw: a new sign-in (a different saved token) ends it at once
+    if (kind === 'refresh') rec.spent = refreshHashes(name, env);
+    // out of credits until a date outranks a sign-in failure: signing in again can't help before then (Brett, Nov 9
+    // 2026: "Don't try signing back in again until then"), so the credits date is kept and shown first
+    const credits = kind === 'usage' ? null : prev?.kind === 'usage' ? prev : prev?.outUntil && Date.parse(prev.outUntil) > now ? { until: prev.outUntil, reason: prev.outReason } : null;
+    if (credits) {
+      Object.assign(rec, { outUntil: credits.until, outReason: credits.reason || 'out of credits' });
+      if (Date.parse(credits.until) > Date.parse(rec.until)) rec.until = credits.until;
+    }
+    state.limits[name] = rec;
     saveState(state, env);
-    return state.limits[name];
+    return rec;
   });
 }
 
@@ -236,7 +281,21 @@ export function usageLeftOf(rec, now = Date.now()) {
   return Math.max(0, Math.min(1, 1 - (Number(rec.utilization) || 0)));
 }
 
-const limitOf = (state, name, now) => { const l = state.limits[name]; return l && Date.parse(l.until) > now ? l : null; };
+/**
+ * An account's limit now, or null. A `refresh` limit also ends when the account holds a refresh token it didn't hold
+ * when it failed (signed in again, or a renewal saved from elsewhere). While a credits date is still ahead the limit
+ * reads as out of credits until then; the sign-in prompt shows only after it.
+ */
+function limitOf(state, name, now, env = process.env) {
+  const l = state.limits[name];
+  if (!l || !(Date.parse(l.until) > now)) return null;
+  if (l.kind === 'refresh' && Array.isArray(l.spent) && l.spent.length) {
+    const held = refreshHashes(name, env);
+    if (held.some((h) => !l.spent.includes(h))) return null;
+  }
+  if (l.outUntil && Date.parse(l.outUntil) > now) return { ...l, reason: `${l.outReason || 'out of credits'} until ${l.outUntil.slice(0, 16).replace('T', ' ')} UTC; sign in again after that`, until: l.outUntil, then: l.kind };
+  return l;
+}
 
 /** Every line of events.jsonl, oldest first. */
 function readEvents(env) {
@@ -303,7 +362,7 @@ export function reap(env = process.env, now = Date.now()) {
   return withLock(env, () => {
     const state = loadState(env);
     const claims = alive ? Object.entries(state.claims).filter(([s, c]) => !c || !alive.has(s)).map(([session, c]) => ({ session, account: String(c?.account || '') })) : [];
-    const limits = Object.keys(state.limits).filter((n) => !limitOf(state, n, now));
+    const limits = Object.keys(state.limits).filter((n) => !limitOf(state, n, now, env));
     if (!claims.length && !limits.length) return { claims, limits };
     for (const c of claims) delete state.claims[c.session];
     for (const n of limits) delete state.limits[n];
@@ -332,7 +391,7 @@ export function status(env = process.env, now = Date.now(), { forSession = '' } 
     return {
       name: a.name, kind: a.kind === 'api' ? 'api' : 'subscription', active: a.active, hasKey: a.kind === 'api' ? true : undefined,
       email: a.email || emailIn(p, a.name), plan: String(seen?.[a.name]?.plan || ''),
-      limited: limitOf(state, a.name, now), usage: state.usage?.[a.name] ?? null, usageLeft: usageLeftOf(state.usage?.[a.name], now), running, ahead, queued: queue.length, runsToday: l.runs.filter((r) => now - Date.parse(r.at) < DAY).length,
+      limited: limitOf(state, a.name, now, env), usage: state.usage?.[a.name] ?? null, usageLeft: usageLeftOf(state.usage?.[a.name], now), running, ahead, queued: queue.length, runsToday: l.runs.filter((r) => now - Date.parse(r.at) < DAY).length,
       costToday: sum(l.runs, DAY), costWeek: sum(l.runs, 7 * DAY), recent: l.runs.slice(-5).reverse(),
     };
   });
@@ -432,18 +491,41 @@ export async function jobFor({ name = '', brief = '', model = '', priority = '',
   return normJob(job);
 }
 
-/** Sign an account in, in its own folder, so the live login and the console's account are never touched. */
-export function signin(name, env = process.env) {
+/**
+ * Sign an account in, in its own folder, so the live login and the console's account are never touched. Refused while
+ * the account is out of credits until a date its message gave (signing in can't bring it back before then;
+ * `force` overrides). The sign-in's own output is kept (signin.log, no credential: Claude Code prints only the URL and
+ * the result) and read by `signin-done`, so an "out of credits until …" answer benches the account until that date.
+ */
+export function signin(name, env = process.env, { force = false, now = Date.now() } = {}) {
   if (!NAME_RE.test(name)) throw Object.assign(new Error(`not an account name: ${name}`), { code: 2 });
   const p = paths(env);
+  const out = limitOf(loadState(env), name, now, env);
+  const outUntil = out && ((out.kind === 'usage' && out.resetFrom === 'message' && CREDIT_RE.test(out.reason)) || out.then) ? out.until : '';
+  if (outUntil && !force) throw Object.assign(new Error(`${name} is ${out.kind === 'usage' ? out.reason : (out.outReason || 'out of credits')} until ${outUntil}: signing in again can't help before then`), { code: 2 });
   const dir = join(p.accounts, name);
   mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700);
   const session = `axf-signin-${name}`;
-  const script = `export PATH="$HOME/.local/bin:$PATH" CLAUDE_CONFIG_DIR='${dir}'; unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY; claude auth login; read -r -t 300 -p 'Enter closes this. ' _`;
+  const log = join(dir, 'signin.log');
+  const self = fileURLToPath(import.meta.url);
+  // script(1) keeps a terminal for the interactive login while its output is logged; without it, a plain run
+  const login = `if command -v script >/dev/null; then script -qfec 'claude auth login' '${log}'; else claude auth login; fi; node '${self}' signin-done '${name}' --log '${log}' 2>/dev/null`;
+  const script = `export PATH="$HOME/.local/bin:$PATH" CLAUDE_CONFIG_DIR='${dir}'; unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY; ${login}; read -r -t 300 -p 'Enter closes this. ' _`;
   const r = spawnSync('tmux', ['new-session', '-d', '-s', session, '-x', '160', '-y', '40', 'bash', '-c', script], { encoding: 'utf8' });
   if (r.status !== 0) throw Object.assign(new Error(`could not start ${session}: ${(r.stderr || 'tmux is missing').trim().slice(0, 200)}`), { code: 2 });
   spawnSync('tmux', ['set-option', '-t', session, '@axf_kind', 'signin'], { encoding: 'utf8' });
   return session;
+}
+
+/**
+ * After a sign-in: when Claude answered "out of credits until …" (or any limit with a time), the account is out until
+ * then and no sign-in is tried before it. Otherwise nothing: a new saved token ends a `refresh` limit by itself.
+ * Returns the limit set, or null.
+ */
+export function signinDone(name, text, env = process.env, now = Date.now()) {
+  const t = String(text ?? '');
+  if (!LIMIT_RE.test(t)) return null;
+  return markLimit(name, { kind: 'usage', text: t }, env, now);
 }
 
 /** Move a saved account to .removed/ (restorable by hand). The active account and one with a running job stay. */
@@ -576,7 +658,8 @@ const main = async () => {
       });
       if (rest.includes('--json') && op !== 'add' && op !== 'update') console.log(JSON.stringify(c.rules));
       else console.log(c.rules.map((r, i) => `${i + 1}. ${r.enabled ? 'on ' : 'off'} ${r.id} → ${r.to}`).join('\n') || 'no rules');
-    } else if (cmd === 'signin') console.log(`started ${signin(rest[0])}: finish the sign-in in the console's Terminal`);
+    } else if (cmd === 'signin') console.log(`started ${signin(rest[0], process.env, { force: rest.includes('--force') })}: finish the sign-in in the console's Terminal`);
+    else if (cmd === 'signin-done') { const l = signinDone(rest[0], tail(flag('log'))); if (l) console.log(`${rest[0]}: ${l.reason} until ${l.until}: no sign-in before then`); }
     else if (cmd === 'remove') console.log(`set aside in ${remove(rest[0])}`);
     else if (cmd === 'note') console.log(noteFor(rest[0]));
     else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note (see the header)'); process.exit(2); }

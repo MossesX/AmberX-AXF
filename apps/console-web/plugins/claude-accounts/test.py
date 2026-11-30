@@ -245,6 +245,28 @@ mod._pending = None
 ok(post("/p/signin", {"name": "account-9"}).json()["state"] == "waiting" and hub.calls[-1][1]["command"].endswith("claude-workers.mjs signin account-9"), "sign-in is one held call, a new name is fine")
 mod._pending = None
 ok(mod.worker_health()["status"] == "ok" and "2 of 3" in mod.worker_health()["summary"], "health: two of three accounts free")
+ok(mod.signin_health()["status"] == "ok", "sign-in health: an account at its usage limit is not a dead sign-in")
+
+print("sign-ins: a spent refresh token vs out of credits until a date")
+host_out_before = host.out
+host.out = (f"* account-1 (active)\n  account-2\n  account-3\n{mod.SEP}\n{status()}\n{mod.SEP2}\n"
+            + json.dumps({"accounts": [
+                host_row("account-1", "interactive"),
+                host_row("account-2", "worker", email="two@example.com", limited={"until": "2030-01-01T00:00:00.000Z", "kind": "refresh", "reason": "sign-in expired: the saved refresh token is spent, sign in again"}),
+                host_row("account-3", "worker", limited={"until": "2030-01-01T00:00:00.000Z", "kind": "refresh", "then": "refresh",
+                                                         "reason": "out of credits until 2030-01-01 00:00 UTC; sign in again after that"}),
+            ]}) + "\n")
+mod._forget_read()
+h = mod.signin_health()
+ok(h["status"] == "error" and "account-2" in h["summary"] and "spent" in h["summary"], "a spent refresh token is a red banner item")
+ok("account-3 out of credits until 2030-01-01 00:00 UTC" in h["summary"] and not any("account-3" in d for d in h["details"]), "out of credits until a date is listed, not asked to sign in")
+ok(mod.view()["accounts"][2]["limited"]["then"] == "refresh" and len(mod.view()["accounts"][2]["limited"]["reason"]) > 40, "the host's limit passes its kind, then and the whole reason")
+hub.calls.clear()
+fx = mod._start_signin()
+ok(fx["state"] == "done" and hub.calls and hub.calls[-1][1]["command"].endswith("claude-workers.mjs signin account-2"), "Start sign-in asks for the dead account's sign-in (one held call), never the one out of credits")
+mod._pending = None
+host.out = host_out_before
+mod._forget_read()
 
 print("job routing")
 user[0] = types.SimpleNamespace(admin=True, name="Brett")

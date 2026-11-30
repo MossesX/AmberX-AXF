@@ -12,6 +12,8 @@ import { pluginFetch } from '@console/plugins';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
 import { JobRouting, ROUTING_ASSETS, loadRouting, useApiAccounts } from './routing';
+import { LimitChip, signinWaits } from './limit';
+import type { Limited } from './limit';
 import './claude-accounts.css';
 
 const ID = 'ai.amberx.axf.console.claude-accounts';
@@ -30,7 +32,7 @@ type Role = 'interactive' | 'worker' | 'saved' | 'api-worker' | 'api-off';
 interface Run { session: string; name: string; agent?: string; model?: string; at: string; end: string; exit: number | null; costUsd: number }
 interface Account {
   name: string; active: boolean; email: string; plan: string; type: string; kind: 'subscription' | 'api'; role: Role; label: string; hasKey: boolean;
-  limited: { until: string; kind: string; reason: string } | null; running: string[]; queued: number; building: number; queue: number;
+  limited: Limited | null; running: string[]; queued: number; building: number; queue: number;
   runsToday: number; costToday: number; costWeek: number; recent: Run[];
   spend: { day: number; week: number; dayCap: number; weekCap: number; state: 'ok' | 'warn' | 'capped'; why: string } | null;
 }
@@ -94,7 +96,7 @@ function useAccounts() {
 
 /* ---------------- one account: the dropdown (banner dialog, Settings, page) ---------------- */
 
-const optionLabel = (o: OneOption) => [o.label || o.name, o.label ? o.name : '', o.email, o.plan, o.active ? 'console now' : '', o.limited ? 'out now' : ''].filter(Boolean).join(' · ');
+const optionLabel = (o: OneOption) => [o.label || o.name, o.label ? o.name : '', o.email, o.plan, o.active ? 'console now' : '', o.limited ? (o.limited.kind === 'refresh' && !o.limited.then ? 'sign-in expired' : 'out now') : ''].filter(Boolean).join(' · ');
 
 function OneAccount() {
   const { view, error } = useAccounts();
@@ -140,6 +142,7 @@ function Row({ a, view, onDone, manage }: { a: Account; view: View; onDone: (m: 
   const isWorker = a.role === 'worker';
   const isApi = a.kind === 'api' || a.type === 'api-key';
   const held = busy || !!view.pending;
+  const waits = signinWaits(a.limited);
   return (
     <div className="axp-ca-row" data-account={a.name}>
       <div className="axp-ca-row__who">
@@ -150,12 +153,12 @@ function Row({ a, view, onDone, manage }: { a: Account; view: View; onDone: (m: 
       <div className="axp-ca-row__actions">
       {a.active ? <Chip tone="success"><Icon name="check" size={12} /> Console</Chip> : <Chip tone={isWorker || a.role === 'api-worker' ? 'accent' : undefined}>{ROLE_CHIP[a.role] ?? a.role}</Chip>}
       {isApi && a.hasKey === false && <Chip tone="warning">No key</Chip>}
-      {a.limited && <Chip tone="warning">Out until {when(a.limited.until)}</Chip>}
+      {a.limited && <LimitChip l={a.limited} />}
       {a.spend && a.spend.state !== 'ok' && <Chip tone={a.spend.state === 'capped' ? 'danger' : 'warning'}>{a.spend.state === 'capped' ? 'Capped' : 'Near cap'}</Chip>}
       {waiting && <Chip tone="warning">Waiting for approval</Chip>}
       {!a.active && !isApi && <Button tone="primary" icon="refresh" busy={busy} disabled={held} onClick={() => run(ask('use', a.name))}>Switch</Button>}
       {manage && !a.active && !isApi && <Button icon="user" busy={busy} disabled={busy} onClick={() => run(ask('role', a.name, isWorker ? 'saved' : 'worker'))}>{isWorker ? 'Stop worker' : 'Make worker'}</Button>}
-      {manage && !isApi && <Button icon="key" busy={busy} disabled={held} onClick={() => run(ask('signin', a.name))}>Sign in</Button>}
+      {manage && !isApi && <Button icon="key" tone={a.limited?.kind === 'refresh' && !a.limited.then ? 'primary' : undefined} busy={busy} disabled={held || !!waits} title={waits || undefined} onClick={() => run(ask('signin', a.name))}>Sign in</Button>}
       {manage && !a.active && a.hasKey !== false && <Button tone="danger" icon="trash" busy={busy} disabled={held || a.running.length > 0} confirm={`Set ${a.name} aside? Its saved login moves out of the list. Nothing is deleted.`} onClick={() => run(ask('remove', a.name))}>Remove</Button>}
       </div>
     </div>
