@@ -211,6 +211,13 @@
         "readOnly": true
       },
       {
+        "route": "GET /fix-prs/{plan_id}",
+        "id": "fix-prs",
+        "title": "Fix PRs of a sent plan",
+        "description": "The fix PRs of the build a plan was sent as: when the build's one CI run was red the fix goes out as its own PR off main and the build lands on top. Every fix attempt with its fix build, PR, branch and state (fix pending, fix PR open, CI red, fix landed), and the orchestrator deep link row:<build>/fix-pr:<n>. Say 'fix PRs of the skins plan'.",
+        "readOnly": true
+      },
+      {
         "route": "GET /history/{id}",
         "id": "history",
         "title": "Planning steps a send replaced",

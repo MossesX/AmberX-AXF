@@ -135,7 +135,7 @@ Builds store (builds@1), written by the lander:
 | --- | --- | --- | --- | --- | --- |
 | The line (fix chain under each original) | `GET /api/plugins/merge-queue/landing` | `merge_queue_landing` (plugin-commands@1) | `node framework/cli/landing-line.mjs status`, `node deploy/lander/run.mjs line` | `merge-queue.landing` ("what is landing") | `view:merge-queue` | <!-- axf-plugin:merge-queue -->
 | A build's fix PRs | `GET /api/plugins/build-orchestrator/fix-prs/<build>` | `build_orchestrator_fix_prs` (read), `build_orchestrator_action_fix_prs` (opens it) | `orchestrator.mjs fix-prs <id>`, `axf build-orchestrator fix-prs --build <id>`, `node deploy/lander/fix-pr.mjs status <id>` | `build.fixPrs` ("fix PRs of …") | `row:<build>/fix-pr:<n>` | <!-- axf-plugin:build-orchestrator -->
-| A plan item's fix PRs | `GET /api/plugins/plan-studio-2/fix-prs/<item>` | `plan_studio_2_fix_prs` | `tree.mjs fix-prs <item>` | `plan.fixPrs` | `item:<item>/fix-pr:<n>` | <!-- axf-plugin:plan-studio-2 -->
+| A plan item's fix PRs | `GET /api/plugins/plan-studio-2/fix-prs/<item>` | `plan_studio_2_fix_prs` (read), `plan_studio_2_action_fix_prs` (opens it) | `tree.mjs fix-prs <item>`, `axf plan-studio-2 fix-prs --plan_id <item>` | `plan.fixPrs` ("fix PRs of the … plan") | `action:plan-studio-2.fix-prs:<item>` (the plan comes forward); each link carries the orchestrator's `row:<build>/fix-pr:<n>` | <!-- axf-plugin:plan-studio-2 -->
 
 Every transport answers with the same record (`fix-prs@1`: `{ build, fixFor, fixPrs, chain, state, label, needsLook }`).
 
