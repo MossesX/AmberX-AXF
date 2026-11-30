@@ -94,10 +94,10 @@ try {
       const u = new URL(r.request().url());
       const json = (body) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       if (u.pathname === '/api/me') return json(ME);
-      if (u.pathname === '/api/plugins/build-orchestrator/table') return json(u.searchParams.get('since') === String(TABLE.rev) ? { ok: true, unchanged: true, rev: TABLE.rev } : TABLE);
-      if (u.pathname.startsWith('/api/plugins/build-orchestrator/fix-prs/')) return json(FIX_PRS);
-      if (u.pathname === '/api/plugins/plan-studio-2/state') return json(TREE);
-      if (u.pathname === `/api/plugins/plan-studio-2/plans/${PLAN}/build`) return json(PLAN_BUILD);
+      if (u.pathname === '/api/plugins/build-orchestrator/table') return json(u.searchParams.get('since') === String(TABLE.rev) ? { ok: true, unchanged: true, rev: TABLE.rev } : TABLE); // axf-plugin:build-orchestrator
+      if (u.pathname.startsWith('/api/plugins/build-orchestrator/fix-prs/')) return json(FIX_PRS); // axf-plugin:build-orchestrator
+      if (u.pathname === '/api/plugins/plan-studio-2/state') return json(TREE); // axf-plugin:plan-studio-2
+      if (u.pathname === `/api/plugins/plan-studio-2/plans/${PLAN}/build`) return json(PLAN_BUILD); // axf-plugin:plan-studio-2
       if (r.request().method() === 'GET' && /\/events$/.test(u.pathname)) return r.abort();
       return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'offline (shots)' }) });
     });

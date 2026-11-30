@@ -85,7 +85,9 @@
       "deploy/expected-state/guard.test.mjs",
       "deploy/expected-state/watchdog.mjs",
       "deploy/expected-state/watchdog.test.mjs",
-      "framework/spec/check-build-id-makers.mjs"
+      "framework/spec/check-build-id-makers.mjs",
+      "apps/console-web/scripts/fix-pr-shots.mjs",
+      "framework/spec/LANDING-LINE.md"
     ]
   },
   "commands": {

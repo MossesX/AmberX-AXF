@@ -52,7 +52,10 @@
       "framework/spec/check-build-items.mjs",
       "framework/cli/store-profile-reset.mjs",
       "framework/cli/build-id.mjs",
-      "framework/spec/check-build-id-makers.mjs"
+      "framework/spec/check-build-id-makers.mjs",
+      "apps/console-web/scripts/fix-pr-shots.mjs",
+      "framework/spec/LANDING-LINE.md",
+      "_claude/memory/docs/ci-skip-gate.md"
     ]
   },
   "commands": {
