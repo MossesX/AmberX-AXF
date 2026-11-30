@@ -150,4 +150,20 @@ t('rejection + resolveBuild: canonical record and line; id, then alias, then a s
   rmSync(dir, { recursive: true, force: true });
 }
 
+// ---- install on landing (deploy/build-id/install.sh): the watchdog's units, the migration, the console
+{
+  const { spawnSync } = await import('node:child_process');
+  const sd = mkdtempSync(join(tmpdir(), 'axf-build-id-units-'));
+  const root = new URL('../..', import.meta.url).pathname;
+  const r = spawnSync('bash', [join(root, 'deploy/build-id/install.sh'), '--dry-run', '--dir', root, '--restart-console', 'my-console'], { encoding: 'utf8', env: { ...process.env, AXF_SYSTEMD_DIR: sd } });
+  t('install.sh --dry-run: installs the watchdog units (20-minute timer, restarted), runs the migration, restarts the console when asked; changes nothing', () => {
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /build-id: watchdog units installed \(every 20 minutes\)/); assert.match(r.stdout, /systemctl restart axf-expected-state-watchdog\.timer/);
+    assert.match(r.stdout, /node framework\/cli\/builds-store\.mjs migrate-build-id/); assert.match(r.stdout, /docker restart my-console/);
+    assert.match(readFileSync(join(sd, 'axf-expected-state-watchdog.timer'), 'utf8'), /OnUnitActiveSec=20min/);
+    assert.match(readFileSync(join(root, 'deploy/install-console.sh'), 'utf8'), /deploy\/build-id\/install\.sh" --dir "\$DIR"/, 'the console installer runs it on every deploy');
+  });
+  rmSync(sd, { recursive: true, force: true });
+}
+
 console.log(`build-id: ${n} checks passed`);

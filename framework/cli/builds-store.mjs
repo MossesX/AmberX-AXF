@@ -1569,6 +1569,12 @@ async function main(argv) {
     const rows = r.builds.flatMap((b) => b.fields.map((f) => `${b.id} ${f.text}: ${f.fixed} put back${f.left ? `, ${f.left} with no clean copy in the journal` : ''}\n    was  …${f.before}\n    now  …${f.after}`));
     return out({ ok: !r.left, ...r }, `${r.apply ? 'repaired' : 'dry run (--apply writes)'}: ${r.builds.length} build(s) with damaged text, ${r.fixed} character(s) put back, ${r.left} left\n${rows.join('\n')}`);
   }
+  if (cmd === 'migrate-build-id') {
+    // build-id@1 (framework/spec/BUILD-ID.md): stamp the store once (journalled) and give every build that exists its legacy record
+    const r = migrateBuildIdNow(process.env.AXF_ACTOR || 'cli', { dry: rest.includes('--dry') });
+    const x = r.report;
+    return out({ ok: true, ...r }, `${r.dry ? 'dry run: ' : ''}one build ID v${x.version}: ${x.stamped ? (r.dry ? 'would stamp the store' : 'stamped the store') : `already stamped (${x.since})`}; ${x.builds} builds, ${x.aliasKept} keep a planRef alias${r.dry ? '' : `; ${x.legacyWrote} legacy record(s) written, ${x.legacyKept} already there`}${x.badIds?.length ? `; ${x.badIds.length} id(s) that are not valid build IDs and have no alias` : ''}`);
+  }
   if (cmd === 'export') { exportNow(); return out({ ok: true }, 'exports written'); }
   if (cmd === 'migrate-deps') {
     const dry = rest.includes('--dry');
