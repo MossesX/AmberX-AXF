@@ -754,7 +754,9 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         }
         if (rules?.error) return fail('infra', { why: `the build rules could not run on ${head.slice(0, 9)} (${rules.error}), so the gate is not passed.${rules.tail ? ` Last lines: ${rules.tail}` : ''}`, head, pr: g.inFlight.pr });
         if (rules && !rules.ok) return fail('rules', { why: `build rules fail at the gate (${rules.failing.slice(0, 4).join(', ')})`, head, pr: g.inFlight.pr, failing: rules.failing, log: rules.detail });
-        if (!dry && b.landing?.green?.head !== head && !write({ landing: { green: { head, at } } })) return 'stop';
+        // a green head with the rules passed means the fix sessions so far got the PR through CI: a later problem (main
+        // clashing on the merge) starts its own fix budget. The landing run's attempt ceiling still ends the ladder
+        if (!dry && b.landing?.green?.head !== head && !write({ landing: { green: { head, at }, fixes: null } })) return 'stop';
         act(`CI green on ${head.slice(0, 9)}${rules?.skipped ? ` (build rules skipped: ${rules.skipped})` : ', build rules pass'}`);
         return 'merging-main';
       },
