@@ -16,8 +16,16 @@
  * `elements`: the ui-elements@1 snapshot), or, on a bundle built before the driver, a DOM collector of the same shape.
  *
  * The backend is mocked: /api/me as admin, /api/plugins with every plugin on, everything else offline, so nothing
- * leaves the machine and nothing is changed. Part 2 (s16+) drives what this collects.
- * Exit: 0 walked (failures to open are in the report), 2 no playwright / no dist.
+ * leaves the machine and nothing is changed.
+ *
+ * Part 2 (s16): on each screen every element is looked up through the driver by its own text / label (`find`, the call
+ * voice and MCP make) and must resolve to itself alone; the menus (popup and context), banner expanders and dialogs
+ * (buttons ending in "…") on each screen are opened and their contents checked the same way, each once per walk. Findings
+ * (unreachable, unlabeled, outranked, ambiguous) carry the screen address, the surface, a CSS selector, the address
+ * when the element has one, and for an ambiguous name what narrows it (in, role or nth). JSON in `--out`, a readable
+ * summary beside it (`.md`).
+ *   --no-reach (part 1 only) · --deep <n> menus/dialogs per screen (8) · --no-deep · --strict (exit 1 on unreachable / unlabeled)
+ * Exit: 0 walked (failures to open and findings are in the report), 1 --strict with findings, 2 no playwright / no dist.
  */
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -38,6 +46,10 @@ const ONLY = typeof flag('only') === 'string' ? flag('only') : '';
 const LIMIT = Number(flag('limit', 0)) || 0;
 const QUIET = !!flag('quiet', false);
 const PHONE = !!flag('phone', false);
+const REACH = !flag('no-reach', false);
+const DEEP = flag('no-deep', false) ? 0 : Number(flag('deep', 8)) || 0;
+const STRICT = !!flag('strict', false);
+const MD = OUT.replace(/\.json$/, '') + '.md';
 const PORT = Number(process.env.REACH_PORT) || 7312;
 const say = (s) => { if (!QUIET) console.log(s); };
 
@@ -95,6 +107,123 @@ const COLLECT = async () => {
   return { via: 'dom', elements: out };
 };
 
+/**
+ * Runs in the page (part 2): every element on screen is looked up through the driver by its own name (`find`, the same
+ * call voice and MCP make) and classified: `unique` (its name lands on it alone), `ambiguous` (it ties with others; a
+ * `hint` says what narrows it: in, role or nth), `outranked` (its name lands on something else), `unreachable` (the
+ * driver does not find it by its name), `unlabeled` (it has no name to say), `blocked` (behind a modal dialog the walk
+ * opened; not a finding). Each element carries a CSS selector, matched to the DOM in document order. `before`: keys
+ * already checked, so a menu or dialog only reports what it added.
+ */
+const CHECK = async ({ before = null } = {}) => {
+  const w = /** @type {any} */ (window);
+  if (typeof w.axfUiDriver !== 'function') return { via: 'none', checks: [] };
+  const got = await w.axfUiDriver({ verb: 'elements' });
+  const snap = got?.elements;
+  if (!snap?.elements) return { via: 'none', checks: [] };
+  const els = snap.elements;
+  const nameOf = (e) => e.text ?? e.label ?? e.ariaLabel ?? e.title ?? e.placeholder ?? '';
+  const keyOf = (e) => [e.scope ?? 'page', e.scopeLabel ?? '', e.role, nameOf(e)].join('|');
+
+  // selectors: the snapshot is in document order, so walk the DOM candidates alongside it
+  const INTERACTIVE = new Set(['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'switch', 'radio', 'textbox', 'searchbox', 'combobox', 'spinbutton', 'slider', 'row', 'treeitem', 'gridcell', 'listbox', 'radiogroup', 'tablist', 'menu']);
+  const CAND = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role],[tabindex]:not([tabindex="-1"]),[contenteditable=""],[contenteditable="true"],[data-axf-target]';
+  const collapse = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+  const dom = [...document.querySelectorAll(CAND)].filter((d) => (!d.getAttribute('role') || INTERACTIVE.has(d.getAttribute('role'))) && d.getClientRects().length > 0);
+  const isField = (d) => d.matches('input,select,textarea');
+  const domNames = (d) => [isField(d) ? '' : collapse(d.textContent), collapse(d.getAttribute('aria-label')), collapse(d.getAttribute('title')), collapse(d.getAttribute('placeholder'))].filter(Boolean);
+  const same = (a, b) => { const x = a.endsWith('…') ? a.slice(0, -1) : a; return b === a || b.startsWith(x); };
+  const unique = (s) => { try { return document.querySelectorAll(s).length === 1; } catch { return false; } };
+  const cssPath = (d) => {
+    const parts = [];
+    for (let n = d; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+      if (n.id && /^[A-Za-z][\w-]*$/.test(n.id)) { parts.unshift(`#${n.id}`); if (unique(parts.join(' > '))) break; continue; }
+      let s = n.tagName.toLowerCase();
+      const tgt = n.getAttribute('data-axf-target');
+      if (tgt) s += `[data-axf-target="${tgt.replace(/"/g, '\\"')}"]`;
+      else {
+        const cls = [...n.classList].filter((c) => /^(fx|axf|axp)-[\w-]+$/.test(c)).slice(0, 2);
+        if (cls.length) s += `.${cls.join('.')}`;
+        const sib = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [];
+        if (sib.length > 1) s += `:nth-of-type(${sib.indexOf(n) + 1})`;
+      }
+      parts.unshift(s);
+      if (unique(parts.join(' > '))) break;
+    }
+    return parts.join(' > ');
+  };
+  const selectors = new Map();
+  let cur = 0;
+  for (const e of els) {
+    const n = nameOf(e);
+    for (let i = cur; i < dom.length; i++) {
+      const d = dom[i];
+      const ns = domNames(d);
+      const ok = n ? ns.some((x) => same(n, x)) || (!e.text && isField(d)) : !ns.length;
+      if (ok) { selectors.set(e.ref, cssPath(d)); cur = i + 1; break; }
+    }
+  }
+
+  const byRef = new Map(els.map((e) => [e.ref, e]));
+  const L = (ref) => byRef.get(ref)?.layer ?? 0;
+  const seen = before ? new Set(before) : null;
+  const cache = new Map();
+  const checks = [];
+  for (const e of els) {
+    const key = keyOf(e);
+    if (seen?.has(key)) continue;
+    const name = nameOf(e).trim();
+    const opens = e.menus?.includes('popup') ? 'popup' : e.expanded === false ? 'expand' : e.role === 'button' && /(…|\.\.\.)$/.test(name) ? 'click' : null;
+    const c = { key, ref: e.ref, role: e.role, scope: e.scope ?? 'page', ...(e.scopeLabel ? { scopeLabel: e.scopeLabel } : {}), ...(name ? { name: name.slice(0, 120) } : {}), ...(e.target ? { target: e.target } : {}), ...(selectors.has(e.ref) ? { selector: selectors.get(e.ref) } : {}), ...(e.guard ? { guard: e.guard } : {}), ...(e.disabled ? { disabled: true } : {}), ...(e.destructive ? { destructive: true } : {}), ...(opens ? { opens } : {}), ...(e.menus?.includes('context') ? { context: true } : {}) };
+    checks.push(c);
+    if (typeof snap.modalLayer === 'number' && (e.layer ?? 0) < snap.modalLayer) { c.status = 'blocked'; continue; }
+    if (!name) { c.status = 'unlabeled'; c.detail = e.target ? `no name; reachable only by its address ${e.target}` : 'no text, label, aria-label, title or placeholder'; continue; }
+    let r = cache.get(name);
+    if (!r) { r = await w.axfUiDriver({ verb: 'find', query: { name }, options: { limit: 50 } }); cache.set(name, r); }
+    if (!r?.ok) { c.status = 'unreachable'; c.detail = `find failed: ${r?.code ?? ''} ${r?.message ?? ''}`.trim(); continue; }
+    const m = r.matches ?? [];
+    if (!m.some((x) => x.ref === e.ref)) {
+      if ((r.count ?? 0) > m.length) { c.status = 'ambiguous'; c.count = r.count; c.detail = `"${name}" matches ${r.count} elements`; }
+      else { c.status = 'unreachable'; c.detail = m.length ? `"${name}" finds ${m.length} other element(s), not this one` : `the driver finds nothing named "${name}"`; }
+      continue;
+    }
+    let tied = m.filter((x) => x.score === m[0].score);
+    const front = Math.max(...tied.map((x) => L(x.ref)));
+    tied = tied.filter((x) => L(x.ref) === front);
+    const on = tied.filter((x) => !byRef.get(x.ref)?.offscreen);
+    if (on.length) tied = on;
+    const mine = m.find((x) => x.ref === e.ref);
+    c.matchedBy = mine.matchedBy;
+    if (!tied.some((x) => x.ref === e.ref)) {
+      const t = tied[0];
+      c.status = 'outranked'; c.detail = `"${name}" goes to ${t.role} "${t.name}" (${t.scopeLabel ?? t.scope}) first`;
+    } else if (tied.length === 1) c.status = 'unique';
+    else {
+      c.status = 'ambiguous'; c.count = tied.length;
+      const where = e.scopeLabel ?? e.scope ?? 'page';
+      const inScope = tied.filter((x) => (x.scopeLabel ?? x.scope) === where);
+      const byRole = tied.filter((x) => x.role === e.role);
+      const both = inScope.filter((x) => x.role === e.role);
+      c.hint = inScope.length === 1 ? { in: where } : byRole.length === 1 ? { role: e.role } : both.length === 1 ? { in: where, role: e.role } : { nth: tied.findIndex((x) => x.ref === e.ref) + 1 };
+      c.detail = `"${name}" names ${tied.length} elements: ${tied.slice(0, 4).map((x) => `${x.role} in ${x.scopeLabel ?? x.scope}`).join(', ')}${tied.length > 4 ? ', …' : ''}`;
+    }
+  }
+  return { via: 'ui-driver', checks, keys: els.map(keyOf), screen: snap.view ?? '' };
+};
+
+/** Runs in the page: open the menu, expander or dialog of the element with this key (refs from a fresh snapshot). */
+const ACT = async ({ key, how }) => {
+  const w = /** @type {any} */ (window);
+  const nameOf = (e) => e.text ?? e.label ?? e.ariaLabel ?? e.title ?? e.placeholder ?? '';
+  const keyOf = (e) => [e.scope ?? 'page', e.scopeLabel ?? '', e.role, nameOf(e)].join('|');
+  const snap = (await w.axfUiDriver({ verb: 'elements' }))?.elements;
+  const e = snap?.elements?.find((x) => keyOf(x) === key);
+  if (!e) return { ok: false, code: 'not_found', message: 'no longer on screen' };
+  if (how === 'collapse') return e.expanded === true ? w.axfUiDriver({ verb: 'click', query: { ref: e.ref } }) : { ok: true };
+  if (how === 'popup' || how === 'context') return w.axfUiDriver({ verb: 'open-menu', query: { ref: e.ref }, options: { menu: how } });
+  return w.axfUiDriver({ verb: 'click', query: { ref: e.ref } });
+};
+
 /* ------------------------------------------------------------------ walk */
 
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
@@ -113,7 +242,61 @@ const plugins = readdirSync(join(APP, 'plugins')).filter((d) => !d.startsWith('_
 const ME = { wall: false, hub: '', appearanceHub: 'off', user: null, admin: true, role: 'admin', themes: true, plugins: [] };
 
 const browser = await playwright.chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
-const report = { $axf: 'reach-walk@1', at: new Date().toISOString(), dist: DIST, viewport: PHONE ? 'phone' : 'desktop', targets: 0, opened: 0, failed: 0, elements: 0, byRole: {}, screens: [], errors: [] };
+const report = { $axf: 'reach-walk@1', at: new Date().toISOString(), dist: DIST, viewport: PHONE ? 'phone' : 'desktop', targets: 0, opened: 0, failed: 0, elements: 0, byRole: {}, reach: { checked: 0, unique: 0, ambiguous: 0, outranked: 0, unreachable: 0, unlabeled: 0, blocked: 0, surfaces: 0 }, issues: [], screens: [], errors: [] };
+const issues = new Map();
+const opened = new Set(); // opener keys already walked (a banner menu is walked once, not on every screen)
+/** Fold one screen's (or surface's) checks into the counts and the deduplicated issue list. */
+const tally = (checks, address, surface) => {
+  const counts = { checked: 0, unique: 0, ambiguous: 0, outranked: 0, unreachable: 0, unlabeled: 0, blocked: 0 };
+  for (const c of checks) {
+    counts.checked++; counts[c.status] = (counts[c.status] ?? 0) + 1;
+    report.reach.checked++; report.reach[c.status] = (report.reach[c.status] ?? 0) + 1;
+    if (c.status === 'unique' || c.status === 'blocked') continue;
+    const id = `${c.status}|${c.key}|${c.selector ?? ''}`;
+    let it = issues.get(id);
+    if (!it) { it = { kind: c.status, address, ...(surface ? { surface } : {}), role: c.role, ...(c.name ? { name: c.name } : {}), scope: c.scope, ...(c.scopeLabel ? { scopeLabel: c.scopeLabel } : {}), ...(c.selector ? { selector: c.selector } : {}), ...(c.target ? { target: c.target } : {}), ...(c.hint ? { hint: c.hint } : {}), ...(c.count ? { count: c.count } : {}), ...(c.guard ? { guard: c.guard } : {}), detail: c.detail ?? '', screens: [] }; issues.set(id, it); }
+    if (!it.screens.includes(address)) it.screens.push(address);
+  }
+  return counts;
+};
+/** Open the menus, expanders and dialogs on this screen and check what each adds; then put the screen back. */
+const walkSurfaces = async (page, address, checks, keys) => {
+  const out = [];
+  const queue = [];
+  // the context menu first, once per kind of surface (it is the same menu everywhere in that surface)
+  for (const scope of ['banner', 'toolbar', 'nav', 'page']) {
+    const c = checks.find((x) => x.context && x.scope === scope && !x.guard && x.status !== 'blocked');
+    if (c && !opened.has(`context:${scope}`)) queue.push({ key: c.key, how: 'context', label: `${scope} context menu`, once: `context:${scope}` });
+  }
+  for (const c of checks) {
+    if (!c.opens || c.disabled || c.guard || c.destructive || c.status === 'blocked' || opened.has(c.key)) continue;
+    queue.push({ key: c.key, how: c.opens, label: c.name ?? c.role });
+  }
+  for (const q of queue.slice(0, DEEP)) {
+    opened.add(q.once ?? q.key);
+    const s = { opener: q.label, how: q.how, ok: false };
+    try {
+      const a = await Promise.race([page.evaluate(ACT, { key: q.key, how: q.how }), sleep(10_000).then(() => ({ ok: false, code: 'timeout', message: 'no answer in 10 s' }))]);
+      s.ok = !!a?.ok;
+      if (!a?.ok) { s.code = a?.code; s.message = String(a?.message ?? '').slice(0, 200); out.push(s); continue; }
+      if (a.changes?.dialogOpened) s.dialog = a.changes.dialogOpened;
+      if (a.changes?.screenChanged) s.navigated = a.changes.screen ?? true;
+      await sleep(400);
+      const got = await page.evaluate(CHECK, { before: keys });
+      s.added = got.checks.length;
+      s.counts = tally(got.checks, address, `${q.how}: ${q.label}`);
+      report.reach.surfaces++;
+    } catch (e) { s.code = 'unexpected'; s.message = String(e?.message ?? e).slice(0, 200); }
+    out.push(s);
+    // put the screen back: close what opened, fold an expander, re-open the screen when the press moved away
+    await page.keyboard.press('Escape').catch(() => undefined);
+    await page.keyboard.press('Escape').catch(() => undefined);
+    if (q.how === 'expand') await page.evaluate(ACT, { key: q.key, how: 'collapse' }).catch(() => undefined);
+    if (s.navigated || q.how === 'click') await page.evaluate((address) => window.axfConsoleControl({ verb: 'open', address }), address).catch(() => undefined);
+    await sleep(150);
+  }
+  return out;
+};
 try {
   const page = await browser.newPage(PHONE ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true } : { viewport: { width: 1400, height: 900 } });
   page.on('pageerror', (e) => report.errors.push(String(e).slice(0, 300)));
@@ -164,7 +347,13 @@ try {
       for (const e of row.elements) report.byRole[e.role] = (report.byRole[e.role] ?? 0) + 1;
       report.elements += row.count;
       if (row.ok) report.opened++; else report.failed++;
-      say(`${row.ok ? '✓' : '✗'} ${t.address}  ${row.count} elements${row.ok ? '' : `  (${row.code}: ${row.message})`}`);
+      if (REACH && row.ok) {
+        const got = await page.evaluate(CHECK, {});
+        row.reach = tally(got.checks, t.address);
+        if (DEEP) { const surfaces = await walkSurfaces(page, t.address, got.checks, got.keys); if (surfaces.length) row.surfaces = surfaces; }
+      }
+      const r = row.reach;
+      say(`${row.ok ? '✓' : '✗'} ${t.address}  ${row.count} elements${r ? `  ${r.unique} unique, ${r.ambiguous + r.outranked} ambiguous, ${r.unreachable} unreachable, ${r.unlabeled} unlabeled${row.surfaces ? `, ${row.surfaces.length} menus/dialogs` : ''}` : ''}${row.ok ? '' : `  (${row.code}: ${row.message})`}`);
     } catch (e) {
       row.ok = false; row.code = 'unexpected'; row.message = String(e?.message ?? e).slice(0, 200);
       report.failed++;
@@ -180,6 +369,40 @@ try {
   server.close();
 }
 
+const KIND_ORDER = ['unreachable', 'unlabeled', 'outranked', 'ambiguous'];
+report.issues = [...issues.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || b.screens.length - a.screens.length || a.address.localeCompare(b.address));
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 1));
+writeFileSync(MD, summary(report));
 console.log(`reach-walk: ${report.opened}/${report.targets} opened, ${report.failed} failed, ${report.elements} elements (${Object.entries(report.byRole).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${v} ${k}`).join(', ')}) → ${OUT}`);
+if (REACH) {
+  const by = (k) => report.issues.filter((i) => i.kind === k).length;
+  console.log(`reach: ${report.reach.checked} checked, ${report.reach.unique} unique · findings ${by('unreachable')} unreachable, ${by('unlabeled')} unlabeled, ${by('ambiguous') + by('outranked')} ambiguous · ${report.reach.surfaces} menus/dialogs/banners walked → ${MD}`);
+  if (STRICT && report.issues.some((i) => i.kind === 'unreachable' || i.kind === 'unlabeled')) process.exit(1);
+}
+
+/** The readable summary: counts, then each finding with where it is, its selector and what narrows it. */
+function summary(r) {
+  const lines = [`# Reach walk (${r.viewport})`, '', `${r.at} · ${r.opened}/${r.targets} screens opened, ${r.failed} failed · ${r.elements} elements`, ''];
+  if (!REACH) return `${lines.join('\n')}Name checks were off (--no-reach).\n`;
+  const x = r.reach;
+  lines.push(`Checked ${x.checked} elements by their own name through the UI driver: ${x.unique} unique, ${x.ambiguous} ambiguous, ${x.outranked} outranked, ${x.unreachable} unreachable, ${x.unlabeled} unlabeled (${x.blocked} behind a dialog, not counted). ${x.surfaces} menus, dialogs and banner expanders walked.`, '');
+  const failedScreens = r.screens.filter((s) => !s.ok);
+  if (failedScreens.length) { lines.push(`## Screens that did not open (${failedScreens.length})`, ''); for (const s of failedScreens) lines.push(`- \`${s.address}\`: ${s.code} ${s.message ?? ''}`); lines.push(''); }
+  const heads = { unreachable: 'Unreachable: the driver does not find them by their own name', unlabeled: 'Unlabeled: nothing to say to reach them', outranked: 'Outranked: their name lands on something else', ambiguous: 'Ambiguous: their name lands on several things' };
+  const where = (i) => `${i.scope}${i.scopeLabel ? ` › ${i.scopeLabel}` : ''}`;
+  for (const k of KIND_ORDER) {
+    const list = r.issues.filter((i) => i.kind === k);
+    if (!list.length) continue;
+    lines.push(`## ${heads[k]} (${list.length})`, '');
+    for (const i of list.slice(0, 150)) {
+      const hint = i.hint ? ` · say it with ${Object.entries(i.hint).map(([a, b]) => `${a}: ${b}`).join(', ')}` : '';
+      const n = i.screens.length > 1 ? ` (+${i.screens.length - 1} more screens)` : '';
+      lines.push(`- \`${i.address}\`${i.surface ? ` [${i.surface}]` : ''}${n} · ${i.role}${i.name ? ` "${i.name}"` : ''} in ${where(i)}${i.selector ? ` · \`${i.selector}\`` : ''}${i.target ? ` · ${i.target}` : ''} · ${i.detail}${hint}`);
+    }
+    if (list.length > 150) lines.push(`- … ${list.length - 150} more in the JSON report`);
+    lines.push('');
+  }
+  if (!r.issues.length) lines.push('No findings: every element is reached by its own name.', '');
+  return lines.join('\n');
+}
