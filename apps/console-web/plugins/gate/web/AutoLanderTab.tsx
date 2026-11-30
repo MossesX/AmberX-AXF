@@ -26,7 +26,7 @@ const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { 
 const STATUS_LABEL: Record<string, string> = { 'build-complete': 'build complete', 'merging-pr': 'merging to one PR', 'pr-pulling-main': 'pulling in main', 'running-ci': 'running CI', 'merging-main': 'merging into main', landed: 'landed', failed: 'failed', building: 'building' };
 const label = (b: AutoLanderBuild) => (b.status === 'failed' ? `failed, attempt ${b.attempt || 1}` : STATUS_LABEL[b.status] ?? b.status);
 const statusTone = (s: string) => (s === 'failed' ? 'danger' : s === 'landed' ? 'success' : s === 'merging-main' || s === 'running-ci' || s === 'pr-pulling-main' || s === 'merging-pr' ? 'accent' : undefined);
-const RETRY: Record<string, string> = { rerun: 'flaky check: re-run the failed jobs', split: 'split: one PR per step', fix: 'fix session on the PR branch', 'pull-main': 'pull main again', same: 'the same phase again' };
+const RETRY: Record<string, string> = { rerun: 'infra error, no test output: re-dispatch CI once', split: 'split: one PR per step', fix: 'fix session on the PR branch', 'pull-main': 'pull main again', same: 'the same phase again' };
 const minutesSince = (iso: string) => (iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity);
 
 export function AutoLanderTab({ refreshSec }: { refreshSec: number }) {

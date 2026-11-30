@@ -40,7 +40,7 @@ test('over the size cap: steps grouped in order into 2 PRs that land one at a ti
   assert.deepEqual(statuses(b), ['merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'landed']);
 });
 
-test('CI red: attempt 1 → flaky re-run; red again: attempt 2 → a fix session on the PR as it is; its push lands the ONE PR', async () => {
+test('CI red: no re-run, straight to a fix session on the PR as it is, with the failing log; its push lands the ONE PR', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' }, 'claude/b-s2': { 'b.txt': 'b\n' } });
   let red = true; const gh = github(r, () => (red ? 'failure' : 'success'));
   gh.logs[7] = 'FAIL tests: expected 1, got 2';
@@ -57,19 +57,10 @@ test('CI red: attempt 1 → flaky re-run; red again: attempt 2 → a fix session
   await tick(opts);
   let b = store.list[0];
   assert.equal(b.status, 'failed'); assert.equal(b.landing.attempt, 1, 'the landing run counts from 1, whatever the dispatcher counted'); assert.equal(b.attempt, 1, 'and the build shows the landing run\'s count while it lands');
-  assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.retry, 'rerun');
-  assert.deepEqual(b.failure.runIds, [42]); assert.deepEqual(b.failure.jobIds, [7]);
-  await tick(opts); // the re-run goes at once
-  b = store.list[0];
-  assert.equal(b.status, 'running-ci');
-  assert.ok(gh.calls.includes('POST /actions/runs/42/rerun-failed-jobs'));
-  await tick(opts); // still red on the same head
-  b = store.list[0];
-  assert.equal(b.landing.attempt, 2); assert.equal(b.failure.retry, 'fix', 'a combined PR is fixed first, not split');
-  const wait = await tick(opts);
-  assert.match(wait.waiting, /fix at/, 'the fix waits its backoff');
-  now.add(L.backoffMinutes(2) + 1);
-  await tick(opts); // the fix session starts (and pushes, in the fake)
+  assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.retry, 'fix', 'a real red is never re-run'); assert.equal(b.failure.infra, false);
+  assert.deepEqual(b.failure.runIds, [42]); assert.deepEqual(b.failure.jobIds, [7]); assert.equal(b.failure.log, 'FAIL tests: expected 1, got 2');
+  await tick(opts); // the fix session starts at once (and pushes, in the fake)
+  assert.ok(!gh.calls.some((c) => /rerun-failed-jobs|dispatches/.test(c)), 'CI was not re-run on a real failure');
   assert.equal(fixes.length, 1); assert.equal(fixes[0].branch, 'lander/b'); assert.equal(fixes[0].pr, 1); assert.equal(fixes[0].n, 1);
   assert.equal(fixes[0].log, 'FAIL tests: expected 1, got 2', 'the failing job\'s log tail goes to the fix session');
   b = store.list[0];
@@ -79,6 +70,29 @@ test('CI red: attempt 1 → flaky re-run; red again: attempt 2 → a fix session
   assert.equal(b.status, 'landed');
   assert.equal(gh.prs.size, 1, 'still one PR'); assert.deepEqual(b.landing.merged, [1]); assert.deepEqual(b.landing.closed ?? [], []);
   assert.ok(onMain(r, 'a.txt') && onMain(r, 'b.txt') && onMain(r, 'fix.txt'));
+});
+
+test('CI red on an infra error with no test output: re-dispatched once on the head; red again: a fix session', async () => {
+  const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
+  const gh = github(r, () => 'failure');
+  gh.logs[7] = '##[error]The runner has received a shutdown signal.';
+  const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  const fixes = [];
+  const opts = base(r, gh, store, now, { fixSession: (job) => { fixes.push(job); return { exit: 0, session: 'fixer' }; } });
+  await tick(opts);
+  let b = store.list[0];
+  assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.infra, true); assert.equal(b.failure.retry, 'rerun');
+  await tick(opts); // the re-dispatch goes at once
+  assert.ok(gh.calls.includes('POST /actions/runs/42/rerun-failed-jobs'));
+  b = store.list[0];
+  assert.equal(b.status, 'running-ci'); assert.equal(b.landing.reruns.n, 1); assert.match(b.statusLog?.at(-1)?.why || b.note || '', /infra error|re-dispatch/);
+  await tick(opts); // still red on the same head, still no test output: no second re-dispatch
+  b = store.list[0];
+  assert.equal(b.landing.attempt, 2); assert.equal(b.failure.retry, 'fix', 'once per head');
+  now.add(L.backoffMinutes(2) + 1);
+  await tick(opts);
+  assert.equal(fixes.length, 1);
+  assert.equal(gh.calls.filter((c) => /rerun-failed-jobs|dispatches/.test(c)).length, 1, 'one re-dispatch in all');
 });
 
 test('two steps clash in code: split; then main clashes with the second: a fix session, CI on its push, landed', async () => {

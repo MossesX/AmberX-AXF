@@ -87,7 +87,7 @@ test('CI from check runs: github actions only; only success is green; run and jo
   assert.equal(L.ciOf([]).ci, 'none');
   assert.equal(L.ciOf([{ status: 'in_progress' }]).ci, 'running');
   const red = L.ciOf([{ status: 'completed', conclusion: 'success', name: 'a' }, { id: 9, status: 'completed', conclusion: 'failure', name: 'tests', details_url: 'https://github.com/o/r/actions/runs/77/job/9' }, { app: { slug: 'coderabbit' }, status: 'completed', conclusion: 'failure' }]);
-  assert.deepEqual(red, { ci: 'failure', failing: ['tests'], runIds: [77], jobIds: [9], missing: [] });
+  assert.deepEqual(red, { ci: 'failure', failing: ['tests'], conclusions: ['failure'], runIds: [77], jobIds: [9], missing: [] });
   // L2-06: neutral, an unknown conclusion and a check that completed with none are not green
   for (const conclusion of ['neutral', 'cancelled', 'timed_out', 'stale', 'action_required', 'something-new', null]) {
     const c = L.ciOf([{ status: 'completed', conclusion: 'success', name: 'a' }, { status: 'completed', conclusion, name: 'odd' }]);
@@ -113,12 +113,19 @@ test('CI: every required check must have reported on the head before it is green
   assert.equal(L.ciOf([...rerun].reverse()).ci, 'success', 'whatever order GitHub lists them in');
 });
 
-test('failure ladder: flaky re-run, then a fix session on the PR as it is; a group splits only when the red check names one step (L2-08)', () => {
+test('failure ladder: red CI goes straight to a fix session on the PR as it is (no re-run); a group splits only when the red check names one step (L2-08)', () => {
   const b = { id: 'b', status: 'running-ci' };
   const f1 = L.failure(b, 'ci-red', { status: 'running-ci', groupSize: 3, reruns: 0, at });
-  assert.equal(f1.attempt, 1); assert.equal(f1.failure.retry, 'rerun'); assert.equal(f1.failure.notBefore, at, 'a flaky re-run goes at once');
-  const f2 = L.failure({ ...b, landing: { attempt: 1 } }, 'ci-red', { status: 'running-ci', groupSize: 3, reruns: 1, at });
+  assert.equal(f1.attempt, 1); assert.equal(f1.failure.retry, 'fix', 'a real red is never re-run'); assert.equal(f1.failure.notBefore, at, 'straight to the fix session: no backoff');
+  assert.equal(f1.failure.infra, false);
+  const f2 = L.failure({ ...b, landing: { attempt: 1 } }, 'ci-red', { status: 'running-ci', groupSize: 3, reruns: 0, fixes: 1, at });
   assert.equal(f2.attempt, 2); assert.equal(f2.failure.retry, 'fix', 'red CI on a combined PR goes to a fix session first, never straight to a split');
+  assert.ok(f2.failure.notBefore > at, 'the second fix waits its backoff');
+  // only an infra error with no test output is re-dispatched, once per head
+  const inf = L.failure(b, 'ci-red', { groupSize: 1, reruns: 0, infra: true, at }).failure;
+  assert.equal(inf.retry, 'rerun'); assert.equal(inf.notBefore, at); assert.equal(inf.infra, true);
+  assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 1, infra: true, at }).failure.retry, 'fix', 'the infra re-dispatch is once per head');
+  assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 0, infra: true, at }, L.normConfig({ flakyReruns: 0 })).failure.retry, 'fix', 'off: no re-dispatch at all');
   assert.equal(L.failure(b, 'ci-red', { groupSize: 1, reruns: 1, at }).failure.retry, 'fix');
   assert.equal(L.failure(b, 'ci-red', { groupSize: 3, reruns: 1, fixes: 2, tiedStep: 's2', at }).failure.retry, 'split', 'fixes used up and the log names one step: split');
   const stop = L.failure(b, 'ci-red', { groupSize: 3, reruns: 1, fixes: 2, at }).failure;
@@ -197,9 +204,22 @@ test('a stopped build goes to the back of the line, shows on the systems check, 
   assert.equal(re.status, 'merging-pr'); assert.equal(re.failure, null); assert.deepEqual(re.landing.closed, [3, 9]); assert.equal(re.reset, true);
 });
 
+test('ciInfra: an infra error with no test output is the only red the lander may re-dispatch', () => {
+  const red = (conclusion) => ({ ci: 'failure', conclusions: [conclusion] });
+  assert.equal(L.ciInfra(red('failure'), 'FAIL tests: expected 1, got 2'), false, 'test output: real');
+  assert.equal(L.ciInfra(red('failure'), ''), false, 'a plain failure with no log is real: a fix session reads it');
+  assert.equal(L.ciInfra(red('failure'), 'npm run lint\nexit code 1'), false, 'a red step with no runner error is real');
+  assert.equal(L.ciInfra(red('failure'), '##[error]The runner has received a shutdown signal.'), true);
+  assert.equal(L.ciInfra(red('failure'), 'fatal: unable to access: Could not resolve host: github.com'), true);
+  assert.equal(L.ciInfra(red('failure'), 'not ok 3 - ladder\nECONNRESET'), false, 'a failing test beside a network error: real');
+  for (const c of ['cancelled', 'timed_out', 'startup_failure', 'stale']) assert.equal(L.ciInfra(red(c), ''), true, c);
+  assert.equal(L.ciInfra({ conclusions: ['cancelled', 'failure'] }, ''), false, 'one real failure among them: real');
+  assert.equal(L.ciInfra(red('timed_out'), '✖ 2 tests failed'), false, 'timed out after tests failed: real');
+});
+
 test('config: unknown keys dropped, numbers clamped, the cap is a setting', () => {
   const c = L.normConfig({ sizeCapLines: '1200', flakyReruns: 99, bogus: 1, enabled: 'off' });
-  assert.equal(c.sizeCapLines, 1200); assert.equal(c.flakyReruns, 5); assert.equal(c.enabled, false); assert.ok(!('bogus' in c));
+  assert.equal(c.sizeCapLines, 1200); assert.equal(c.flakyReruns, 1, 'one infra re-dispatch at most'); assert.equal(c.enabled, false); assert.ok(!('bogus' in c));
 });
 
 test('merge queue rows: read-only projection of the same builds, live status', () => {

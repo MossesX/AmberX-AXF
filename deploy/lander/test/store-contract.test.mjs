@@ -51,10 +51,8 @@ test('the store keeps what ends the ladder: the lander\'s own attempt, the fix c
   assert.equal(b.landing.attempt, 1, 'the landing run\'s own count is kept by the store');
   assert.equal(b.attempt, 1, 'and it is the count the store\'s attempt ceiling reads: seven dispatcher retries do not lock the build in failed');
   assert.equal(b.failure.attempt, 1); assert.deepEqual(b.failure.jobIds, [7]);
-  await run(opts); await run(opts); // the flaky re-run, red again
-  b = store.list[0];
-  assert.equal(b.landing.attempt, 2); assert.equal(b.failure.retry, 'fix');
-  now.add(5); await run(opts);
+  assert.equal(b.failure.retry, 'fix', 'a real red goes straight to a fix session');
+  await run(opts);
   b = store.list[0];
   assert.deepEqual(b.landing.fixes, { pr: 1, n: 1 }); assert.equal(b.failure.fix.n, 1); assert.equal(b.failure.fix.model, 'fable'); assert.equal(b.failure.fix.session, 'fixer-1');
   now.add(61); await run(opts);
@@ -65,17 +63,16 @@ test('the store keeps what ends the ladder: the lander\'s own attempt, the fix c
   now.add(61); await run(opts);
   b = store.list[0];
   assert.equal(b.status, 'failed'); assert.equal(b.failure.retry, 'hold'); assert.equal(b.failure.needsBrett, true);
-  assert.match(b.failure.stopped, /2 fix sessions/); assert.equal(b.failure.resume, 'fix'); assert.equal(b.landing.attempt, 4);
+  assert.match(b.failure.stopped, /2 fix sessions/); assert.equal(b.failure.resume, 'fix'); assert.equal(b.landing.attempt, 3);
   assert.ok(L.isHeld(b), 'read back from the store, the build is still stopped');
   for (let i = 0; i < 4; i++) { now.add(90); await run(opts); }
-  assert.equal(fixes.length, 2, 'stopped stays stopped across ticks'); assert.equal(store.list[0].landing.attempt, 4);
+  assert.equal(fixes.length, 2, 'stopped stays stopped across ticks'); assert.equal(store.list[0].landing.attempt, 3);
   const re = store.write('b', L.releaseHold(store.list[0], { at: now(), by: 'Brett' }));
   assert.ok(re.ok, re.why);
   b = store.list[0];
   assert.equal(b.status, 'running-ci'); assert.equal(b.failure, undefined); assert.equal(b.landing?.attempt ?? 0, 0); assert.equal(b.landing?.fixes, undefined);
   assert.equal(b.statusLog.at(-1).reset, true, 'the re-send is a marked reset, with its reason'); assert.match(b.statusLog.at(-1).why, /re-sent by Brett/);
-  now.add(1); await run(opts); await run(opts); await run(opts); // red again: attempt 1, the flaky re-run, attempt 2
-  now.add(5); await run(opts);
+  now.add(1); await run(opts); await run(opts); // red again: attempt 1, straight to fix session 1
   assert.equal(fixes.length, 3); assert.equal(fixes[2].n, 1);
 });
 
