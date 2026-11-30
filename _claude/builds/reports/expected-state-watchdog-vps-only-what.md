@@ -39,3 +39,27 @@ UI Review → Screenshots, group "Expected-state watchdog on the VPS: only what 
 - Reach it: CLI `guard.mjs status|log|run --dry-run`; REST `…/expected-state/guard`, `…/guard/log`; MCP / voice plugin
   commands `expected-state-guard`, `expected-state-guard-log`; the page's summary chips, Checks → Server and guard, Settings.
 - Tests: `guard.test.mjs` (8), watchdog suites (40 total pass), server API test (27 checks).
+
+## s6: old stale watch removed, installed, first real check
+
+- **Removed for good**: the build watchdog's `stale` watch (`watchdog/stale.mjs`, `stale-core.mjs`, its store test and
+  CI line, its `stale.*` settings). Its `fail` / `ladder` actions put old landing builds back to work. The next pass of
+  the build watchdog deletes its settings and memory files (`RETIRED_WATCHES`). Builds standing active are the
+  expected-state watchdog's now: parked when not on the list, never revived.
+- **Installed on the VPS** (`install.sh --dir /opt/axf`): `axf-expected-state-watchdog.timer`, `.path` and
+  `axf-expected-state-guard.timer` all active and enabled. The path unit had failed on systemd's start limit; reset and
+  fixed in the unit. Until this PR is on `/opt/axf` the units find no watchdog and exit cleanly; the path unit starts the
+  first real pass when the merge is pulled.
+- **Expected state**: the file on the VPS is the seed (Pipeline Autofixer only) plus this build while it runs.
+- **One real check** (dry run, live host): 2 `axf-*` sessions, 2 `claude -p`, 1086 builds (matches the file), and
+  **37 builds in an active status that are not on the list** (queued, split, landing, building, running-ci). Enforcing
+  now would park all 37, so dry run stays on until the dispatcher and the lander write the list before they start
+  something. Brett: that is the list of what has been running without approval.
+- **Phone alert, what broke**: the first real FYI showed the watchdog's alerts had never reached the console. It refused
+  them (nested `meta` → 422, then a `expected-state.open:…` link → 400) and `curl -s` reported success. Fixed: flat meta,
+  `view:expected-state` links, the sender checks the HTTP status, a refused alert is never held in the outbox, and tests
+  pin both console rules. The corrected FYI was accepted (HTTP 2xx, in the bell). AmberX pushes info-level alerts only
+  for notify types marked `push: true`, and those types ship in this PR (the console reads them from `/opt/axf`), so the
+  first phone push is the first FYI after the merge reaches `/opt/axf`. The last Phone Connect delivery on the console
+  was `offline` (the paired phone itself).
+- **FYI noise**: one FYI per thing, not per pass (a session still unlisted on the next pass is logged, not re-sent).
