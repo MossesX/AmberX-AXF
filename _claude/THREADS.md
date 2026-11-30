@@ -848,95 +848,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 01:01 UTC · `project-thread-v9io2i` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `laughing-thompson-eqfjw1` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `yo-a7qg14` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `fix-it-yourself-rule-in-every-brief-and-session` → fixing, note (all) · watchdog
-- 2026-11-30 01:01 UTC · `molly-gap-axhub-cors` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
-- 2026-11-30 01:01 UTC · `fix-axhub-36-pull-main-in-failed` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `merge-main-land-voice-listener-use` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `skin-axhub-override-switch-greyed-out` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `file-watchdog-plugin-watch-files-run-scripts-or` → archived, note (all) · console
-- 2026-11-30 01:01 UTC · `activity-monitor-plugin-live-plain-english-log-o` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `vps-orchestrator-only-rule-vps-settings-console` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `split-builds-pages-build-manager-pending-complet` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `split-builds-pages-build-manager-pending-complet-3` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `claude-md-standing-rule-be-proactive-bring-up-th` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `merge-batching-add-on-when-a-batch-fails-ci-spli` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `conversation-rag-index-every-voice-chat-session` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `conversation-rag-amendment-store-only-short-key` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `fix-the-orchestrator-s-splitter-claude-print-get` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `orchestrator-checks-each-build-against-main-righ` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `resolve-conflicts-and-land-460-456-457-459-342` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `finish-and-land-the-git-status-board-every-ready` → archived, note (all) · console
-- 2026-11-30 01:02 UTC · `no-veto-timer-on-navigation-follow-amber-open-x` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `make-hulu-actually-take-builds-dispatcher-counts` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `orchestrator-merge-first-switch-separate-merger` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `api-accounts-need-no-approval-builds-route-there` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `stall-watchdog-detect-when-nothing-is-building-a` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `gizmo-opens-by-voice-link-amberx-web-app-android` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `ai-assistant-gizmo-moved-to-the-console-remove-t` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `auto-requeue-builds-whose-session-stops-early-go` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `framework-walkthrough-video-builder-qocfr1` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `project-thread-eew3jm` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `add-a-tap-to-confirm-option-to-every-settings-in` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `new-project-start-fresh-with-its-own-builds-notes-to-dos-and-plans` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `project-manager-every-project-its-own-console-in` → archived, note (all) · console
-- 2026-11-30 01:03 UTC · `search-bar-plugin-add-on-search-builds-session-h` → archived, note (all) · console
-- 2026-11-30 01:04 UTC · `search-bar-plugin-snappable-search-asset-globe-e` → archived, note (all) · console
-- 2026-11-30 01:05 UTC · `expected-state-watchdog-vps-only-what-2` note (all) · orchestrator
-- 2026-11-30 01:05 UTC · `step-rule-run-plugin-lifecycle-check` → pulling-main (all) · orchestrator
-- 2026-11-30 01:05 UTC · `step-rule-run-plugin-lifecycle-check` branch lander/step-rule-run-plugin-lifecycle-check, PR 1028, note (all) · orchestrator
-- 2026-11-30 01:05 UTC · `host-services-restart-new-code-after` note (all) · lander
-- 2026-11-30 01:06 UTC · `host-services-restart-new-code-after` note (all) · watchdog
-- 2026-11-30 01:06 UTC · `step-rule-run-plugin-lifecycle-check` → assigning-models (all) · orchestrator
-- 2026-11-30 01:06 UTC · `step-rule-run-plugin-lifecycle-check` → ready, note (all) · orchestrator
-- 2026-11-30 01:06 UTC · `step-rule-run-plugin-lifecycle-check` note (all) · orchestrator
-- 2026-11-30 01:11 UTC · `axhub-veto-pass-web` note (all) · watchdog
-- 2026-11-30 01:11 UTC · `window-resize-fix-threads` note (all) · watchdog
-- 2026-11-30 01:11 UTC · `maintenance-plugin-acct2` note (all) · watchdog
-- 2026-11-30 01:11 UTC · `land-batch-1` note (all) · watchdog
-- 2026-11-30 01:11 UTC · `shipped-manifest-api` note (all) · watchdog
-- 2026-11-30 01:13 UTC · `fix-log-fyi-phone-notifications-from-claude-sess` → archived (all) · claude
-- 2026-11-30 01:21 UTC · `orch-self-check-stuck` note (all) · watchdog
-- 2026-11-30 01:21 UTC · `console-commands-reliable` note (all) · watchdog
-- 2026-11-30 01:51 UTC · `window-resize-fix-threads` → landed, note (all) · watchdog
-- 2026-11-30 01:53 UTC · `window-resize-fix-threads` → complete, note (all) · verify
-- 2026-11-30 02:07 UTC · `host-services-restart-new-code-after` note (all) · lander
-- 2026-11-30 02:18 UTC · `host-services-restart-new-code-after` note (all) · lander
-- 2026-11-30 02:31 UTC · `axhub-veto-pass-web` → landed, note (all) · watchdog
-- 2026-11-30 02:31 UTC · `maintenance-plugin-acct2` → landed, note (all) · watchdog
-- 2026-11-30 02:31 UTC · `land-batch-1` → landed, note (all) · watchdog
-- 2026-11-30 02:31 UTC · `shipped-manifest-api` → landed, note (all) · watchdog
-- 2026-11-30 02:31 UTC · `orch-self-check-stuck` → landed, note (all) · watchdog
-- 2026-11-30 02:34 UTC · `orch-self-check-stuck` → complete, note (all) · verify
-- 2026-11-30 02:34 UTC · `shipped-manifest-api` → complete, note (all) · verify
-- 2026-11-30 02:34 UTC · `land-batch-1` → complete, note (all) · verify
-- 2026-11-30 02:34 UTC · `maintenance-plugin-acct2` → complete, note (all) · verify
-- 2026-11-30 02:34 UTC · `axhub-veto-pass-web` → complete, note (all) · verify
-- 2026-11-30 02:46 UTC · `console-commands-reliable` → archived, note (all) · console
-- 2026-11-30 02:46 UTC · [demo] `demo-designer-finish-phase-2-s2-s3-resuming-from` → archived, note (all) · console
-- 2026-11-30 02:49 UTC · `expected-state-watchdog-vps-only-what-2` note (all) · claude
-- 2026-11-30 02:50 UTC · `plan-studio-collapse-all-expand-all` note (all) · console
-- 2026-11-30 02:50 UTC · `fast-stale-check-page-load-build-store` note (all) · console
-- 2026-11-30 02:50 UTC · `grids-get-their-own-full-token-set` note (all) · console
-- 2026-11-30 02:50 UTC · `toolbar-widgets-in-any-banner-style` note (all) · console
-- 2026-11-30 02:50 UTC · `one-store-plans-builds-one-table-build-2` note (all) · console
-- 2026-11-30 02:50 UTC · `project-manager-plugin-lean-fable-create` note (all) · console
-- 2026-11-30 02:50 UTC · `project-manager-plugin-lean-create` note (all) · console
-- 2026-11-30 02:50 UTC · `toolbars-moved-to-side-become-vertical` note (all) · console
-- 2026-11-30 02:50 UTC · `pending-banner-list-every-pending-build` note (all) · console
-- 2026-11-30 02:50 UTC · `axhub-raise-per-project-memory-file-cap-from-500-to-750` note (all) · console
-- 2026-11-30 02:50 UTC · `every-skin-ships-a-light-and-a-dark-colour-theme-studio-pro-executive-field` note (all) · console
-- 2026-11-30 02:50 UTC · `fable-check-can-plugins-marked-removal` note (all) · console
-- 2026-11-30 02:51 UTC · `expected-state-watchdog-vps-only-what-2` note (all) · console
-- 2026-11-30 03:21 UTC · `host-services-restart-new-code-after` note (all) · lander
-- 2026-11-30 03:30 UTC · `expected-state-watchdog-vps-only-what-2` note (all) · console
-- 2026-11-30 03:30 UTC · `step-rule-run-plugin-lifecycle-check` → archived, note (all) · console
-- 2026-11-30 03:32 UTC · `expected-state-watchdog-vps-only-what-2` → archived, note (all) · console
-- 2026-11-30 03:33 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · console
-- 2026-11-30 03:36 UTC · `fix-passing-account-health-check-clears` added (0 steps) (all) · console
 - 2026-11-30 03:37 UTC · `fix-passing-account-health-check-clears` note (all) · orchestrator
 - 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` → running, note (all) · pipeline
 - 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` branch claude/autofix-canary-20261130-005503 (all) · pipeline
@@ -1248,6 +1159,95 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 18:39 UTC · `whole-console-drivable-by-voice` note (all) · voice-claude
 - 2026-11-30 18:46 UTC · `autofix-canary-drill-20261130-171330` → merging-main (all) · lander
 - 2026-11-30 18:46 UTC · `autofix-canary-drill-20261130-171330` → landed, merged, note (all) · lander
+- 2026-11-30 18:49 UTC · `autofix-canary-drill-20261130-171330` note (all) · orchestrator
+- 2026-11-30 18:52 UTC · `lander-ci-fail-fix-goes-out-own-pr` → merging-pr, note (all) · lander
+- 2026-11-30 18:52 UTC · `lander-ci-fail-fix-goes-out-own-pr` PR 1051 (all) · lander
+- 2026-11-30 18:52 UTC · `lander-ci-fail-fix-goes-out-own-pr` → pr-pulling-main (all) · lander
+- 2026-11-30 18:52 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci (all) · lander
+- 2026-11-30 19:01 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:01 UTC · `watchdog-switches-accounts-when-credits` → queued, note (all) · pipeline
+- 2026-11-30 19:01 UTC · `watchdog-switches-accounts-when-credits` → running, note (all) · orchestrator
+- 2026-11-30 19:01 UTC · `watchdog-switches-accounts-when-credits` → fixing, note (all) · pipeline
+- 2026-11-30 19:10 UTC · `watchdog-switches-accounts-when-credits` note (all) · pipeline
+- 2026-11-30 19:10 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:10 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:10 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:10 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:11 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 19:11 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
+- 2026-11-30 19:11 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 19:11 UTC · `watchdog-switches-accounts-when-credits` → queued, note (all) · pipeline
+- 2026-11-30 19:11 UTC · `whole-console-drivable-by-voice` → running, note (all) · orchestrator
+- 2026-11-30 19:12 UTC · `watchdog-switches-accounts-when-credits` → fixing, note (all) · pipeline
+- 2026-11-30 19:12 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 19:14 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
+- 2026-11-30 19:14 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · pipeline
+- 2026-11-30 19:15 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 19:15 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 19:15 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 19:15 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 19:15 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 19:15 UTC · `watchdog-switches-accounts-when-credits` note (all) · pipeline
+- 2026-11-30 19:16 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:16 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:17 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
+- 2026-11-30 19:17 UTC · `watchdog-switches-accounts-when-credits` → queued, note (all) · pipeline
+- 2026-11-30 19:17 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · pipeline
+- 2026-11-30 19:17 UTC · `watchdog-switches-accounts-when-credits` → fixing, note (all) · pipeline
+- 2026-11-30 19:17 UTC · `whole-console-drivable-by-voice` → escalated, note (all) · pipeline
+- 2026-11-30 19:19 UTC · `lander-ci-fail-fix-goes-out-own-pr` → failed, note (all) · lander
+- 2026-11-30 19:20 UTC · `autofix-canary-drill-20261130-171330` → archived, note (all) · autofixer
+- 2026-11-30 19:22 UTC · `watchdog-switches-accounts-when-credits` note (all) · pipeline
+- 2026-11-30 19:23 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:24 UTC · `watchdog-switches-accounts-when-credits` → queued, note (all) · pipeline
+- 2026-11-30 19:24 UTC · `watchdog-switches-accounts-when-credits` → fixing, note (all) · pipeline
+- 2026-11-30 19:24 UTC · `watchdog-switches-accounts-when-credits` → escalated, note (all) · pipeline
+- 2026-11-30 19:25 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
+- 2026-11-30 19:31 UTC · `whole-console-drivable-by-voice` → queued (all) · claude
+- 2026-11-30 19:31 UTC · `watchdog-switches-accounts-when-credits` → queued (all) · claude
+- 2026-11-30 19:34 UTC · `watchdog-switches-accounts-when-credits` → fixing, note (all) · cli
+- 2026-11-30 19:34 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · cli
+- 2026-11-30 19:35 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 19:35 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 19:36 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 19:36 UTC · `watchdog-switches-accounts-when-credits` note (all) · pipeline
+- 2026-11-30 19:36 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 19:39 UTC · `watchdog-switches-accounts-when-credits` note (all) · claude
+- 2026-11-30 20:27 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
+- 2026-11-30 20:30 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 20:30 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-11-30 20:32 UTC · `watchdog-switches-accounts-when-credits` → landing, note (all) · pipeline
+- 2026-11-30 20:32 UTC · `watchdog-switches-accounts-when-credits` note (all) · pipeline
+- 2026-11-30 20:32 UTC · `watchdog-switches-accounts-when-credits` → build-complete, note (all) · dispatcher
+- 2026-11-30 20:33 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
+- 2026-11-30 20:38 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci, note (all) · lander
+- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
+- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` → running, note (all) · orchestrator
+- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 20:41 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` → pending, note (all) · pipeline
+- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · pipeline
+- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 21:06 UTC · `lander-ci-fail-fix-goes-out-own-pr` → failed, note (all) · lander
+- 2026-11-30 21:12 UTC · `watchdog-switches-accounts-when-credits` → merging-pr, note (all) · lander
+- 2026-11-30 21:12 UTC · `watchdog-switches-accounts-when-credits` PR 1052 (all) · lander
+- 2026-11-30 21:12 UTC · `watchdog-switches-accounts-when-credits` → pr-pulling-main (all) · lander
+- 2026-11-30 21:13 UTC · `watchdog-switches-accounts-when-credits` → running-ci (all) · lander
+- 2026-11-30 21:30 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
+- 2026-11-30 21:36 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci, note (all) · lander
+- 2026-11-30 21:36 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-11-30 21:42 UTC · `lander-ci-fail-fix-goes-out-own-pr` → failed, note (all) · lander
+- 2026-11-30 21:47 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
+- 2026-11-30 21:48 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 21:48 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-11-30 21:49 UTC · `whole-console-drivable-by-voice` → landing, note (all) · pipeline
+- 2026-11-30 21:49 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
+- 2026-11-30 21:49 UTC · `whole-console-drivable-by-voice` → build-complete, note (all) · dispatcher
+- 2026-11-30 21:53 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci, note (all) · lander
+- 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` → merging-main (all) · lander
+- 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
