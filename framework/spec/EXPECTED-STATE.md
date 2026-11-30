@@ -101,6 +101,28 @@ exits 0 when allowed and 3 when not, so a launcher can gate on it.
 The rule is build rule `expected-state-first` (in every build brief and every interactive session, build-rules@1) and
 a line in `CLAUDE.md`.
 
+### Account switch relaunches (account-switch@1)
+
+A run whose Claude account ran out of credit or hit a usage limit carries on in the same tmux session on another
+account with the same model (framework/spec/ACCOUNT-SWITCH.md). That is a relaunch, so the launcher says so first:
+
+```
+node deploy/expected-state/expected-state.mjs launch <build> --source dispatcher \
+  --why "account switch: <from> hit its limit (credits|usage-limit); <session> resumes on <to> with the same model (<model>)"
+```
+
+`deploy/claude-headless.sh` runs it right after `claude-workers.mjs switch` picks the new account and before the run
+starts again (`AXF_EXPECTED_STATE_GATE=off` skips it, as for every launch). The session name does not change, so the
+watchdog sees the same allowed session and leaves it. The other switch paths:
+
+- the VPS watchdog's account-limit rule (a run the launcher did not switch, e.g. killed mid-run) fails the step as
+  `<from> hit its usage limit` pinned to the new account; the dispatcher relaunches it through its normal launch, which
+  writes its own `launch` line;
+- a job parked as **waiting-for-account** runs nothing, so nothing is written; the retry pass marks it resumed and the
+  relaunch that follows is an ordinary launch with its own line;
+- lander fix sessions, the Pipeline Autofixer and the split call are not build launches (no build id), so they write
+  no line; their switch records are in the accounts/switches log.
+
 ## History: word for word
 
 Every change appends one line:
