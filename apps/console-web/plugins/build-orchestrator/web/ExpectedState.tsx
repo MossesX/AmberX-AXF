@@ -147,7 +147,7 @@ function Summary({ d }: { d: Data }) {
       <Chip tone={s.enabled && late ? 'danger' : undefined}>last check {ago(last?.at)}{s.enabled && late ? ' (late)' : ''}</Chip>
       <Chip tone={last?.lines?.length ? 'danger' : 'success'}>{last ? (last.lines?.length ? `${last.lines.length} not on the list` : 'all allowed') : 'no check yet'}</Chip>
       <Chip>{Object.keys(d.status.parked).length} parked</Chip>
-      <Chip tone={d.status.blocks.length ? 'accent' : undefined}>{d.status.blocks.length} launchers blocked</Chip>
+      <Chip tone={d.status.blocks.length ? 'accent' : undefined}>{d.status.blocks.length} launcher{d.status.blocks.length === 1 ? "" : "s"} blocked</Chip>
       <Chip>list rev {d.state.state.rev}{d.state.seeded ? '' : ' (seed)'}</Chip>
     </div>
   );
