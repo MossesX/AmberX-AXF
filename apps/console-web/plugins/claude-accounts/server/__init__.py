@@ -723,6 +723,57 @@ def retry_waiting(by: str = "systems-check") -> dict[str, Any]:
     return {"state": "done", "message": f"Resumed {n} waiting job(s) on an account with their model." if n else "Nothing to resume yet: no account with the waiting jobs' model is back."}
 
 
+SINCE = re.compile(r"[0-9TZ:.+-]{1,40}")
+OUTCOMES = ("switched", "waiting", "resumed", "dropped")
+
+
+def switches_view(build: str = "", account: str = "", since: str = "", outcome: str = "", limit: int = 200) -> dict[str, Any]:
+    """GET switches: the switch log, newest first (account-switch@1 records from the accounts/switches table)."""
+    args = ["switches"]
+    if build:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", build):
+            raise HTTPException(422, "build: a build id (lower-case letters, digits, dashes).")
+        args += ["--build", build]
+    if account:
+        args += ["--account", clean_name(account)]
+    if since:
+        if not SINCE.fullmatch(since):
+            raise HTTPException(422, "since: an ISO time or epoch milliseconds.")
+        args += ["--since", since]
+    if outcome:
+        if outcome not in OUTCOMES:
+            raise HTTPException(422, f"outcome: one of {', '.join(OUTCOMES)}.")
+        args += ["--outcome", outcome]
+    args += ["--limit", str(max(1, min(int(limit or 200), 1000)))]
+    r = switch_cli(*args)
+    if "error" in r:
+        raise HTTPException(503, f"Can't read the switch log: {r['error']}"[:300])
+    return {"switches": r.get("switches") or []}
+
+
+def waiting_view() -> dict[str, Any]:
+    """GET waiting: the jobs waiting for an account with their model, and the totals per model."""
+    r = switch_cli("waiting")
+    if "error" in r:
+        raise HTTPException(503, f"Can't read the switch log: {r['error']}"[:300])
+    return {"waiting": r.get("waiting") or [], "byModel": r.get("byModel") or []}
+
+
+@router.get("/switches")
+async def get_switches(build: str = "", account: str = "", since: str = "", outcome: str = "", limit: int = 200) -> dict[str, Any]:
+    return await run_in_threadpool(switches_view, build, account, since, outcome, limit)
+
+
+@router.get("/waiting")
+async def get_waiting() -> dict[str, Any]:
+    return await run_in_threadpool(waiting_view)
+
+
+@router.post("/retry-waiting")
+async def post_retry_waiting() -> dict[str, Any]:
+    return await run_in_threadpool(retry_waiting)
+
+
 def settings_view() -> dict[str, Any]:
     """The plugin's settings (claudeAccounts.*): apiOverflow = a job whose account hit a limit may move to an API account
     with its model once no subscription has it left (account-switch@1; default off)."""

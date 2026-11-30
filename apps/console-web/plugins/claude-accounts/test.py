@@ -320,6 +320,23 @@ fx = mod.retry_waiting()
 ok(fx["state"] == "done" and "Nothing to resume" in fx["message"], f"Auto fix re-runs the retry pass (nothing back yet: {fx['message']})")
 del os.environ["AXF_ACCOUNT_SWITCH_DIR"]
 
+print("the switch log (GET switches, GET waiting)")
+_sw2 = tempfile.mkdtemp(prefix="axf-switch-api-")
+os.environ["AXF_ACCOUNT_SWITCH_DIR"] = _sw2
+rec = {"$axf": "account-switch@1", "jobKind": "build-step", "model": "fable", "why": "usage-limit"}
+(Path(_sw2) / "a.json").write_text(json.dumps({**rec, "id": "a", "job": "axf-one--s1", "build": "one", "from": "w1", "to": "w2", "at": "2026-11-30T08:00:00.000Z", "outcome": "switched"}))
+(Path(_sw2) / "b.json").write_text(json.dumps({**rec, "id": "b", "job": "axf-two--s3", "build": "two", "from": "w2", "to": "", "at": "2026-11-30T09:00:00.000Z", "outcome": "waiting", "waitReason": "no-account-with-model", "retryAt": "2099-01-01T00:00:00.000Z"}))
+r = c.get("/p/switches").json()["switches"]
+ok([x["id"] for x in r] == ["b", "a"], "every switch, newest first")
+ok([x["id"] for x in c.get("/p/switches", params={"build": "one"}).json()["switches"]] == ["a"], "filter by build")
+ok([x["id"] for x in c.get("/p/switches", params={"account": "w1"}).json()["switches"]] == ["a"], "filter by account")
+ok([x["id"] for x in c.get("/p/switches", params={"since": "2026-11-30T08:30:00Z"}).json()["switches"]] == ["b"], "filter by since")
+ok(c.get("/p/switches", params={"build": "Bad Id;"}).status_code == 422 and c.get("/p/switches", params={"since": "$(x)"}).status_code == 422, "bad filters are refused")
+w = c.get("/p/waiting").json()
+ok([x["id"] for x in w["waiting"]] == ["b"] and w["byModel"][0]["model"] == "fable" and w["byModel"][0]["jobs"] == 1, "the waiting list, by model")
+ok(c.post("/p/retry-waiting").json()["state"] == "done", "the retry pass can be run from the API")
+del os.environ["AXF_ACCOUNT_SWITCH_DIR"]
+
 print("API overflow (claudeAccounts.apiOverflow)")
 g = c.get("/p/settings").json()
 ok(g["apiOverflow"] is False and g["claudeAccounts.apiOverflow"] is False, "off by default")
