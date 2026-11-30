@@ -20,6 +20,7 @@
  * A build follows this contract when `flow === 'pipeline-2'` (set by Plan Studio's Send to orchestrator, or by the
  * first write that gives a build a Pipeline 2.0-only status). Builds made before it keep their builds@1 statuses.
  */
+import { FIX_STATE_LABEL, fixFlowState, lastFixPr, normFixFor, normFixPrs } from './fix-pr.mjs';
 
 export const SCHEMA = 'pipeline-2@1';
 export const FLOW = 'pipeline-2';
@@ -693,7 +694,7 @@ export function pipelineContext(allBuilds = []) {
   const landing = (b) => LANDING_GROUP.includes(b.status) || (b.status === FAILED && LANDING_GROUP.includes(b.failedFrom));
   const inRun = all.filter(landing).sort((a, b) => isoOf(a, 'merging-pr').localeCompare(isoOf(b, 'merging-pr')) || str(a.id).localeCompare(str(b.id)));
   const built = all.filter((b) => b.status === 'build-complete').sort((a, b) => Number(isEmergency(b)) - Number(isEmergency(a)) || isoOf(a, 'build-complete').localeCompare(isoOf(b, 'build-complete')) || str(a.id).localeCompare(str(b.id)));
-  return { $ctx: STATUS_SCHEMA, holder, line: [...inRun, ...built] };
+  return { $ctx: STATUS_SCHEMA, holder, line: [...inRun, ...built], byId: new Map(all.map((b) => [b.id, b])) };
 }
 
 /** The merge line of one build: its place and the build right ahead of it; the lander's own record on the build wins. */
@@ -761,6 +762,28 @@ export function pipelineView(build, all = []) {
       const r = refOf(ctx.holder);
       waitingOn = { ...r, reason: `Waiting: ${r.title || r.buildId} holds the active place` };
       line = `${waitingOn.reason} (${labelOf(ctx.holder.status, ctx.holder.attempt)}).${clashLine ? ` ${clashLine}` : ''}`;
+    }
+    // fix-pr@1: its one CI run was red, so the fix goes out as its own PR off main and the build lands on top. The
+    // state stays the contract's (`failed`, or the landing state once it lands on top); the badge and the line say
+    // where the fix stands, and the waiting reason names the fix build
+    const fixLink = lastFixPr(b);
+    const landing = obj(b.landing);
+    if (fixLink && state === FAILED && str(obj(b.failure)?.retry, 20) === 'fix-pr') {
+      const fixState = fixFlowState(b);
+      const fixB = (ctx.byId?.get?.(fixLink.build)) ?? (Array.isArray(all) ? all.find((x) => x && x.id === fixLink.build) : null);
+      const pr = fixLink.pr ? ` (PR #${fixLink.pr})` : '';
+      const red = normFixPrs(b.fixPrs).filter((l) => l.state === 'ci-red').length;
+      label = FIX_STATE_LABEL[fixState] ?? label; icon = 'branch';
+      tone = fixState === 'fix-landed' ? 'success' : fixState === 'fix-open' ? 'info' : 'warning';
+      line = fixState === 'fix-landed' ? `Fix attempt ${fixLink.attempt}${pr} is on main: this build lands on top of it next, and only the checks that were red are read.`
+        : fixState === 'fix-open' ? `Its CI was red: fix attempt ${fixLink.attempt}${pr} is landing as its own PR. This build lands on top of it.`
+          : `Its CI was red: fix attempt ${fixLink.attempt} is being built on its own branch off main${red ? ` (${red} fix PR${red === 1 ? ' was' : 's were'} red before it)` : ''}. Nothing is pushed onto this build and its CI is not run again.`;
+      if (fixState !== 'fix-landed') { const r = fixB ? refOf(fixB) : { buildId: fixLink.build, number: '', title: fixLink.build }; waitingOn = { ...r, reason: `Waiting for its fix PR: ${r.title || r.buildId}` }; }
+    } else if (fixLink && fixLink.state === 'fix-landed' && obj(landing?.onFix) && ['merging', 'running-ci'].includes(state)) {
+      line = `Landing on top of fix PR${fixLink.pr ? ` #${fixLink.pr}` : ''}: main is merged in and only the checks that were red are read.`;
+    } else if (normFixFor(b.fixFor) && !['landed', FAILED].includes(state)) {
+      const ff = normFixFor(b.fixFor);
+      line = `Fix attempt ${ff.attempt} for ${ff.build}${state === 'building' ? ': its session is making the fix on its own branch off main' : ': its own PR, one CI run, then that build lands on top'}.`;
     }
     const deferred = steps.filter((s) => obj(s.waitsFor) && s.status === 'pending');
     if (deferred.length && ['pulling-main', 'assigning-models', 'ready', 'sending', 'building'].includes(state)) line = `${line} ${stepsWord(deferred.length)} deferred, waiting for ${[...new Set(deferred.map((s) => nameOf({ buildId: str(s.waitsFor.buildId, 80), number: str(s.waitsFor.number, 24), title: str(s.waitsFor.title, 300) })))].join(', ')} to land.`;

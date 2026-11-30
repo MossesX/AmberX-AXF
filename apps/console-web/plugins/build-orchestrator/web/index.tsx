@@ -6,7 +6,7 @@ import { pluginApi } from '@console/plugins';
 import * as consoleApi from '@console/api';
 import { addLoadedSource } from '@console/control/search';
 import { AccountsPanel, ApprovalsPanel, FOLDER, GroupsPanel, OrchestratorPage, RulesPanel, SETTINGS_TABS, TABS, WatchdogStatusPanel, openTab } from './ui';
-import { StatusTable, fixPrAnchor } from './StatusTable';
+import { FIX_PR_LAYOUTS, StatusTable, fixPrAnchor, fixPrLayout, setFixPrLayout } from './StatusTable';
 import type { FixLink } from './status-table-core.mjs';
 import { MERGE_QUEUE, ensureViews, statusLabel, type TableRow } from './status-table-core.mjs';
 import { focusBuild } from './focus';
@@ -161,6 +161,12 @@ export const plugin: AxfWebLibrary = {
     };
     const fixArg = (arg = '') => { const m = /^(?:row:)?(.+?)(?:[/|](?:fix-pr:|step:fix-pr-)?(\d+))?$/.exec(decodeURIComponent(arg).trim()); return { build: m?.[1] ?? '', n: Number(m?.[2]) || 0 }; };
     rt.actions.register('build-orchestrator.fix-prs', ([arg]) => { const a = fixArg(arg ?? ''); return showFixPr(a.build, a.n); }, { label: "Build orchestrator: a build's fix PRs (<build>[/<attempt>]): the PR, the attempt and where it stands", params: true, effect: 'navigate' });
+    rt.actions.register('build-orchestrator.fix-pr-layout', ([arg]) => {
+      const want = decodeURIComponent(arg ?? '').trim().toLowerCase();
+      if (!want) { rt.toast(`Fix PRs show as: ${fixPrLayout()} (${FIX_PR_LAYOUTS.join(', ')})`, 'info', 'Build orchestrator'); return fixPrLayout(); }
+      if (!(FIX_PR_LAYOUTS as readonly string[]).includes(want)) { rt.toast(`Pick one of: ${FIX_PR_LAYOUTS.join(', ')}`, 'warning', 'Build orchestrator'); return fixPrLayout(); }
+      const v = setFixPrLayout(want); rt.toast(`Fix PRs on a build row now show as: ${v}`, 'success', 'Build orchestrator'); return v;
+    }, { label: 'Build orchestrator: how a build row shows its fix PRs (chip = the newest attempt, chain = every attempt, dot = a quiet dot and count)', params: true });
     // voice (AmberX): "fix PRs of <build>", "where is the fix for <build>"
     rt.actions.register('build.fixPrs', ([arg]) => { const a = fixArg(arg ?? ''); return showFixPr(a.build, a.n); }, { label: "Fix PRs of a build: is its red CI being fixed, by which PR, which attempt (say 'fix PRs of <build>')", params: true, effect: 'navigate' });
     registerWatchdogActions(rt);

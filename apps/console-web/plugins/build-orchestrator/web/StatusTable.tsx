@@ -86,6 +86,27 @@ function BuildLink({ id, children }: { id: string; children: ReactNode }) {
   return <a className="st-buildlink" href={`#/build-orchestrator/${encodeURIComponent(id)}`} title={`Open ${id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); focusBuild(id); }}>{children}</a>;
 }
 
+/**
+ * How a row shows its fix PRs (UI Review choice set `fix-pr-chip`, assets badge/fix-pr-chip-*): `chip` = the newest
+ * attempt as one chip (the default), `chain` = every attempt as a chip, `dot` = a coloured dot with the attempt count.
+ * Kept per console (local); changed with the action build-orchestrator.fix-pr-layout:<chip|chain|dot>.
+ */
+export const FIX_PR_LAYOUTS = ['chip', 'chain', 'dot'] as const;
+export type FixPrLayout = (typeof FIX_PR_LAYOUTS)[number];
+const FIX_LAYOUT_KEY = 'orch-fix-pr-layout';
+const FIX_LAYOUT_EVENT = 'axf:orchestrator-fix-pr-layout';
+export const fixPrLayout = (): FixPrLayout => { const v = consoleApi.readLocal<string>(FIX_LAYOUT_KEY, 'chip'); return (FIX_PR_LAYOUTS as readonly string[]).includes(v) ? (v as FixPrLayout) : 'chip'; };
+export function setFixPrLayout(v: string): FixPrLayout {
+  const next = (FIX_PR_LAYOUTS as readonly string[]).includes(v) ? (v as FixPrLayout) : 'chip';
+  consoleApi.writeLocal(FIX_LAYOUT_KEY, next); window.dispatchEvent(new CustomEvent(FIX_LAYOUT_EVENT, { detail: next }));
+  return next;
+}
+function useFixPrLayout(): FixPrLayout {
+  const [v, setV] = useState<FixPrLayout>(() => fixPrLayout());
+  useEffect(() => { const on = () => setV(fixPrLayout()); window.addEventListener(FIX_LAYOUT_EVENT, on); return () => window.removeEventListener(FIX_LAYOUT_EVENT, on); }, []);
+  return v;
+}
+
 /** A fix state's tone in the Chip's words. */
 const FIX_TONE: Record<string, 'success' | 'danger' | 'warning' | 'accent' | undefined> = { danger: 'danger', warn: 'warning', ok: 'success', accent: 'accent', info: 'accent' };
 /** The element one fix attempt is drawn in (the card's line): console-control target row:<build>/fix-pr:<n>. */
@@ -96,8 +117,19 @@ export const fixPrAnchor = (build: string, n: number) => `fix-pr-${build.replace
  * attempt with its PR link, attempt number and state. On a fix build: "Fixes <build>", a link back to its row.
  */
 export function FixPrChip({ fix, build }: { fix?: RowFix | null; build: string }) {
+  const layout = useFixPrLayout();
   if (!fix) return null;
   const last = fix.chain[fix.chain.length - 1];
+  if (layout === 'chain') return <FixPrChain fix={fix} build={build} />;
+  // the quiet look for long tables: a dot in the state's colour, the count of attempts, the PR
+  if (layout === 'dot') {
+    return (
+      <span className="st-fix st-fix--dot fx-small" data-fix-pr={build} data-fix-state={fix.state || (fix.fixFor ? 'fix-build' : '')} data-fix-layout="dot">
+        {fix.fixFor && <BuildLink id={fix.fixFor.build}>{`Fixes ${fix.fixFor.title}`}</BuildLink>}
+        {last && <span className="st-fix__dotline" title={`Fix PR, attempt ${last.attempt} of ${build}: ${fix.label || last.label}`}><span className="st-fix__dot" data-tone={fix.state === 'landing-on-fix' ? 'accent' : last.tone} aria-hidden="true" />Fix {last.attempt}/{fix.chain.length} {last.pr > 0 && <PrLink n={last.pr} href={last.url || undefined} />} <span className="fx-muted">{fix.label || last.label}</span></span>}
+      </span>
+    );
+  }
   return (
     <span className="st-fix" data-fix-pr={build} data-fix-state={fix.state || (fix.fixFor ? 'fix-build' : '')}>
       {fix.fixFor && <Chip tone="accent"><BuildLink id={fix.fixFor.build}>{`Fixes ${fix.fixFor.title}`}</BuildLink></Chip>}

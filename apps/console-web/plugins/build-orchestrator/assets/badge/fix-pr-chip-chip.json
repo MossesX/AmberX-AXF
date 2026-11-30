@@ -1,0 +1,47 @@
+{
+ "$axf": "asset@1",
+ "type": "badge",
+ "id": "fix-pr-chip-chip",
+ "name": "fix-pr-chip: One chip: the newest fix attempt (what is built now)",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The row shows one chip: Fix PR #1053 · attempt 2 · Fix PR open. The PR number is the link. Every attempt is on the card when the row is opened. Shortest row; the state is one glance.",
+ "tags": [
+  "ui-choice",
+  "choice-set:fix-pr-chip",
+  "choice-option:chip"
+ ],
+ "data": {
+  "icon": "branch",
+  "label": "Fix PR",
+  "tone": "warning",
+  "shape": "pill",
+  "fixPr": {
+   "layout": "chip",
+   "shows": "newest attempt: PR link, attempt number, state",
+   "action": "build-orchestrator.fix-pr-layout:chip"
+  },
+  "states": {
+   "fix-pending": [
+    "Fix pending",
+    "warning"
+   ],
+   "fix-open": [
+    "Fix PR open",
+    "accent"
+   ],
+   "ci-red": [
+    "CI red",
+    "danger"
+   ],
+   "fix-landed": [
+    "Fix landed",
+    "success"
+   ],
+   "landing-on-fix": [
+    "Landing on the fix",
+    "accent"
+   ]
+  }
+ }
+}
