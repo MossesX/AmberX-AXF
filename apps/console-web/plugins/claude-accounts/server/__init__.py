@@ -679,6 +679,50 @@ def api_health() -> dict[str, Any]:
     return {"status": worst, "summary": "; ".join(a["text"] for a in alerts)[:300]}
 
 
+# ------------------------------------------------------------------ account-switch@1 (framework/spec/ACCOUNT-SWITCH.md)
+
+LOCAL_WORKERS = ROOT / "deploy" / "claude-workers.mjs"
+SWITCH_HEALTH_ID = "claude-account-wait"
+
+
+def switch_cli(*args: str, timeout: int = 30) -> dict[str, Any]:
+    """`claude-workers.mjs <args> --json` here (the switch log is the accounts/switches data on /projects). → the JSON
+    answer, or {"error": …}. Every argument is a fixed word or a value the caller checked."""
+    try:
+        p = subprocess.run(["node", str(LOCAL_WORKERS), *args, "--json"], capture_output=True, text=True, timeout=timeout, cwd=str(ROOT))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"error": str(e)[:200]}
+    lines = (p.stdout or "").strip().splitlines()
+    try:
+        return json.loads(lines[-1]) if lines else {"error": (p.stderr or "no output").strip()[-300:]}
+    except json.JSONDecodeError:
+        return {"error": (p.stderr or p.stdout).strip()[-300:]}
+
+
+def wait_health() -> dict[str, Any]:
+    """Systems check: red while any job waits for an account with its model (which model, how many, since when)."""
+    r = switch_cli("waiting")
+    if "error" in r:
+        return {"status": "unknown", "summary": f"Can't read the account switch log: {r['error']}"[:300], "unreachable": True}
+    rows = r.get("byModel") or []
+    if not rows:
+        return {"status": "ok", "summary": "No job is waiting for a Claude account."}
+    parts = [f"{x.get('jobs', 0)} job(s) wait for {x.get('model', '?')} since {str(x.get('since', ''))[:16].replace('T', ' ')}"
+             + (f", first account back {str(x.get('retryAt'))[:16].replace('T', ' ')}" if x.get("retryAt") else "") for x in rows]
+    return {"status": "error", "summary": ("No account has the model left: " + "; ".join(parts) + ".")[:400],
+            "details": {"byModel": rows, "waiting": [{k: w.get(k) for k in ("id", "job", "jobKind", "build", "step", "model", "waitReason", "retryAt", "at")} for w in (r.get("waiting") or [])][:50]},
+            "link": "view:claude-accounts/tab:switches"}
+
+
+def retry_waiting(by: str = "systems-check") -> dict[str, Any]:
+    """Auto fix: re-run the retry pass (resume every waiting job whose account is back; nothing is killed or started)."""
+    r = switch_cli("retry-waiting")
+    if "error" in r:
+        return {"state": "failed", "message": str(r["error"])[:200]}
+    n = len(r.get("resumed") or [])
+    return {"state": "done", "message": f"Resumed {n} waiting job(s) on an account with their model." if n else "Nothing to resume yet: no account with the waiting jobs' model is back."}
+
+
 class AccountsService:
     """axf.claude-accounts@1: the accounts on the VPS (no credentials) and the one held switch."""
 
@@ -719,6 +763,13 @@ def _register_health(tries: int = 12) -> None:
                       "breaks": "An API account at its daily or weekly cap takes no more jobs; one without a key takes none at all.",
                       "instructions": ["Settings → Plugins → Claude accounts → Job routing shows each API account's spend and caps. Only your own click raises a cap.",
                                        "No key yet: Terminal → VPS host, run `claude-account savekey <name>` (e.g. hulu-api) and paste the key at the hidden prompt."]}, owner=FOLDER)
+        svc.register({"id": SWITCH_HEALTH_ID, "label": "Jobs waiting for a Claude account", "run": wait_health, "severity": "error", "service": "claude", "order": 61, "interval": 120,
+                      "breaks": "A build step, lander fix, Autofixer run or split hit its account's limit and no other account has its model: it waits (the model is never changed).",
+                      "fix": {"type": "action", "label": "Auto fix"},
+                      "autoFix": {"label": "Re-run the retry pass", "run": retry_waiting, "mode": "auto"},
+                      "links": [{"label": "Open Claude accounts → Switches", "href": "view:claude-accounts/tab:switches"}],
+                      "instructions": ["`node deploy/claude-workers.mjs waiting` lists the waiting jobs; `retry-waiting` resumes the ones whose account is back (the watchdog does it every pass).",
+                                       "To go on now: sign in or add an account with that model (Builds → Claude accounts), or turn API overflow on: `node deploy/claude-workers.mjs overflow on`."]}, owner=FOLDER)
     elif tries > 0:  # plugins load in any order
         timer = threading.Timer(5.0, _register_health, args=(tries - 1,))
         timer.daemon = True

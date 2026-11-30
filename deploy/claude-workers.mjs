@@ -22,6 +22,9 @@
  *   node deploy/claude-workers.mjs usage <name> --raw <run.jsonl>   record the run's last rate_limit_event (usage left)
  *   node deploy/claude-workers.mjs out <name>                   exit 0 + "out until …" when the account is out, 1 when it may run
  *   node deploy/claude-workers.mjs hit --log <file> --exit <n>  prints usage or auth when that log ended on one
+ *   node deploy/claude-workers.mjs switches [--build b] [--account a] [--since t] [--outcome o] [--json]   the switch log
+ *   node deploy/claude-workers.mjs waiting [--json]             jobs waiting for an account with their model (by model)
+ *   node deploy/claude-workers.mjs retry-waiting [--dry] [--json]   the retry pass: resume waiting jobs whose account is back
  *   node deploy/claude-workers.mjs classify --exit <n> [--raw <run.jsonl>] [--log <file>] [--json]   credits | usage-limit | none
  *   node deploy/claude-workers.mjs status [--json]              every account: role, kind, limit, running/queued, cost, caps
  *   node deploy/claude-workers.mjs alerts [--json]              API accounts near/over a cap or without a key
@@ -537,8 +540,25 @@ const main = async () => {
       if (r.to) out(r.record, r.to);
       else { out(r.record, `wait ${r.wait.reason} ${r.wait.retryAt || '-'} ${r.wait.detail}`); process.exitCode = SW.WAIT_EXIT; }
     }
+    else if (cmd === 'switches' || cmd === 'waiting') {
+      // account-switch@1: the switch log (newest first; --build, --account, --since) or the jobs waiting for an account
+      const SW = await import('./account-switch.mjs');
+      const all = SW.readSwitches();
+      if (cmd === 'waiting') {
+        const w = SW.waitingOf(all); const byModel = SW.waitingByModel(all);
+        out({ waiting: w, byModel }, w.length ? w.map((r) => `${r.at}  ${r.jobKind} ${r.job}${r.build ? ` (${r.build}${r.step ? `/${r.step}` : ''})` : ''}  waits for ${r.model}: ${r.waitReason}${r.retryAt ? ` until ${r.retryAt}` : ''}`).join('\n') : 'no job is waiting for an account');
+      } else {
+        const r = SW.filterSwitches(all, { build: flag('build'), account: flag('account'), since: flag('since'), outcome: flag('outcome') }).slice(0, Math.max(1, Number(flag('limit', '200')) || 200));
+        out({ switches: r }, r.length ? r.map((x) => `${x.at}  ${x.from} → ${x.to || '(waiting)'}  ${x.model}  ${x.why}  ${x.jobKind} ${x.job}${x.build ? ` (${x.build})` : ''}  ${x.outcome}`).join('\n') : 'no switches');
+      }
+    }
+    else if (cmd === 'retry-waiting') {
+      const SW = await import('./account-switch.mjs');
+      const r = SW.resumeWaiting(process.env, Date.now(), { dry: rest.includes('--dry') });
+      out({ resumed: r }, r.length ? r.map((x) => x.note).join('\n') : 'nothing to resume: no waiting job has an account with its model back yet');
+    }
     else if (cmd === 'note') console.log(noteFor(rest[0]));
-    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch (see the header)'); process.exit(2); }
+    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch|switches|waiting|retry-waiting (see the header)'); process.exit(2); }
   } catch (e) { console.error(`claude-workers: ${e.message}`); process.exit(2); }
 };
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

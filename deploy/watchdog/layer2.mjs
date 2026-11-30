@@ -183,29 +183,11 @@ export async function switchLimit(issue, env = process.env, now = Date.now()) {
   } catch { return null; }
 }
 
-/**
- * The retry pass (account-switch@1): every job waiting for an account whose account is back (its retry time passed and
- * an account with its model is free) is resumed: its waiting record says resumed on <account>; a build step then goes
- * back out pinned to it (step-failed, limit only: no attempt charged); a split asks again on the next intake round; a
- * lander fix and the Autofixer carry on through their own loops. Nothing of the Autofixer's is killed or changed here.
- * → [{ action: 'resume', job, jobKind, build, step, to, model, note }]
- */
+/** The retry pass (account-switch@1): deploy/account-switch.mjs resumeWaiting, one action line per resumed job. */
 export async function retryWaiting(env = process.env, now = Date.now()) {
-  let SW, core;
-  try { SW = await import('../account-switch.mjs'); core = await import('../../framework/core/account-switch.mjs'); } catch { return []; }
-  const out = [];
-  let roster = null;
-  for (const r of SW.waitingOf(SW.readSwitches(env))) {
-    if (r.retryAt && Date.parse(r.retryAt) > now) continue;
-    roster ??= SW.rosterFor(env, now);
-    const pick = core.pickNextAccount(roster, { model: r.model, exclude: [], overflow: SW.overflowOn(env), now });
-    if (!pick.to) continue;
-    const at = new Date(now).toISOString();
-    if (!dry(env)) SW.updateSwitch(r.id, (x) => ({ ...x, outcome: 'resumed', resumedAt: at, resumedOn: pick.to }), env);
-    out.push({ action: 'resume', job: r.job, jobKind: r.jobKind, build: r.build || '', step: r.step || '', to: pick.to, model: r.model,
-      note: `Watchdog: ${r.jobKind} ${r.job} waited for an account with ${r.model} since ${r.at}: resumed on ${pick.to}, same model.` });
-  }
-  return out;
+  let SW;
+  try { SW = await import('../account-switch.mjs'); } catch { return []; }
+  return SW.resumeWaiting(env, now, { dry: dry(env) }).map((x) => ({ ...x, note: `Watchdog: ${x.note}` }));
 }
 
 /** One alert to the console (axf.notify@1 pushes it to Brett's phone). Only give-ups use it. */

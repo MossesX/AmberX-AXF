@@ -8,6 +8,8 @@
  *   switchJob({...}, env)    marks the from-account out until its reset, picks, writes the record → { record, to | wait }
  *   readSwitches(env)        every record of the log
  *   updateSwitch(id, fn)     change one record (a waiting job that resumed or was dropped)
+ *   resumeWaiting(env, now)  the retry pass: every waiting job whose account is back resumes (the watchdog's every pass,
+ *                            `claude-workers.mjs retry-waiting`, the systems check's Auto fix)
  *   overflowOn / setOverflow the API overflow setting (workers.json `apiOverflow`, default off)
  *   switchAlert / waitAlert  the two phone notifications (claude-accounts notify.json: account-switch-fyi and
  *                            account-wait-alert), sent by switchJob through the console's alert hub (axf.notify@1)
@@ -178,4 +180,28 @@ export function switchJob({ job = '', jobKind = 'build-step', build = '', step =
   // account-wait-alert: once when the job starts waiting (a job that waits again keeps its row and sends nothing new)
   const sent = open ? false : postAccountAlert(waitAlert(record, waitingOf(readSwitches(env)).filter((r) => r.model === record.model)), env);
   return { record, wait: { reason: pick.reason, retryAt: pick.retryAt, detail: pick.detail }, notified: sent };
+}
+
+/**
+ * The retry pass (account-switch@1): every job waiting for an account whose retry time passed and that an account with
+ * its model can take again is resumed: its waiting record says resumed on <account> (the record is the hand-back). A
+ * build step then goes back out pinned to it (the watchdog's step-failed rule, no attempt charged); a split asks again
+ * on the next intake round; a lander fix and the Autofixer carry on through their own loops. Nothing is started,
+ * stopped or killed here. `dry` = say what would resume, change nothing.
+ * → [{ action: 'resume', id, job, jobKind, build, step, to, model, note }]
+ */
+export function resumeWaiting(env = process.env, now = Date.now(), { dry = false } = {}) {
+  const out = [];
+  let roster = null;
+  for (const r of waitingOf(readSwitches(env))) {
+    if (r.retryAt && Date.parse(r.retryAt) > now) continue;
+    roster ??= rosterFor(env, now);
+    const pick = pickNextAccount(roster, { model: r.model, exclude: [], overflow: overflowOn(env), now });
+    if (!pick.to) continue;
+    const at = new Date(now).toISOString();
+    if (!dry) updateSwitch(r.id, (x) => ({ ...x, outcome: 'resumed', resumedAt: at, resumedOn: pick.to }), env);
+    out.push({ action: 'resume', id: r.id, job: r.job, jobKind: r.jobKind, build: r.build || '', step: r.step || '', to: pick.to, model: r.model,
+      note: `${r.jobKind} ${r.job} waited for an account with ${r.model} since ${r.at}: ${dry ? 'would resume' : 'resumed'} on ${pick.to}, same model.` });
+  }
+  return out;
 }
