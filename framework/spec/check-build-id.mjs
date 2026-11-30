@@ -56,8 +56,9 @@ t('planAliases: long and dotted ids get a valid alias that collides with nothing
 });
 
 // ---------------- the stores' id makers
-t('builds store: normBuild with no id makes a valid one; the title is kept whole; alias kept only when valid', () => {
-  const b = store.normBuild({ title: LONG }); assert.match(b.id, RE); assert.equal(b.title, LONG);
+t('builds store: normBuild never makes an id (a record without one is refused); the title is kept whole; alias kept only when valid', () => {
+  assert.throws(() => store.normBuild({ title: LONG }), (e) => e.code === 'no_build_id'); assert.equal(store.newBuildId, undefined);
+  const b = store.normBuild({ id: id.makeBuildId({ title: LONG }).id, title: LONG }); assert.match(b.id, RE); assert.equal(b.title, LONG);
   assert.equal(store.normBuild({ id: 'a-very-long-old-identifier-made-before-the-forty-character-rule', alias: 'old-id', title: 't' }).alias, 'old-id');
   assert.equal(store.normBuild({ id: 'x', alias: 'Not Valid!', title: 't' }).alias, undefined);
   assert.equal(store.normBuild({ id: 'same', alias: 'same', title: 't' }).alias, undefined, 'an alias equal to the id is dropped');

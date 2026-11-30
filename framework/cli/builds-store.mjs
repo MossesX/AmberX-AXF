@@ -92,6 +92,8 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as core from '../plan/builds-store-core.mjs';
+import { isBuildId } from '../core/build-id.mjs';
+import { requestBuildIdSync } from './build-id.mjs';
 import * as merge from '../plan/builds-merge-core.mjs';
 import { mergeOrigin } from '../core/build-origin.mjs';
 import { RESTORE_NOTE, enforceLanded, isLanded, migrateDoneStore } from '../core/build-pipeline.mjs';
@@ -1651,6 +1653,13 @@ async function main(argv) {
 
 /** Apply a profile's draft (returns a Promise when the draft renames the profile: the registry is written after). */
 export function applyDraftNow(profile, by = 'console') {
+  // build-id@1: every build a harvest makes gets its id from the one maker first (never from the store); the ids are
+  // written onto the draft, so a retry after a failed apply reuses them
+  const need = core.draftOf(readStore(), profile).ops.flatMap((op, i) => (op.op === 'harvest' ? op.into.map((t, k) => ({ i, k, t })) : [])).filter((x) => !isBuildId(str(x.t.id)));
+  if (need.length) {
+    const made = need.map((x) => ({ ...x, id: requestBuildIdSync({ title: x.t.title, via: by === 'cli' ? 'cli' : 'console', by }).id }));
+    withStore((x) => { const d = core.draftOf(x, profile); for (const m of made) { const t = d.ops[m.i]?.into?.[m.k]; if (t && !isBuildId(str(t.id))) t.id = m.id; } return x; }, { by, action: 'draft-build-ids', note: `build IDs for ${made.length} harvested build(s): ${made.map((m) => m.id).join(', ')}` });
+  }
   const r = withStore((x) => { const a = core.applyDraft(x, profile, { by }); return { store: a.store, log: a.log, profileName: a.profileName }; }, { by, action: 'apply-draft', note: `Steps view draft applied (${profile})` });
   if (r.profileName) {
     // profiles.mjs owns the registry; imported lazily so the store has no hard dependency on it

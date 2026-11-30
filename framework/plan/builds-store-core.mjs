@@ -62,7 +62,7 @@ import * as P2 from '../core/pipeline-status.mjs';
 import { normDecision } from '../core/model-triage.mjs';
 import { guardStatus, normAttempts, normEscalation, normFailure, normLanded, normPipeline } from '../core/build-pipeline.mjs';
 import { normRecoveries, normRecovery } from '../core/build-watchdog.mjs';
-import { REJECTED_STATUS, isBuildId, namesOf, normRejection, resolveBuild, shortBuildId, uniqueBuildId } from '../core/build-id.mjs';
+import { REJECTED_STATUS, isBuildId, namesOf, normRejection, resolveBuild } from '../core/build-id.mjs';
 import { DEMO_PREFIX, demoTag, demoViolations, isDemo, isDemoId } from '../core/demo-build.mjs';
 
 /*
@@ -119,8 +119,12 @@ const stepModel = (m) => (m === 'Fable' ? 'Fable' : 'Opus');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const nowIso = () => new Date().toISOString();
 export const slug = (t) => str(t, 80).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'build';
-/** A new build's id from a title (build-id@1: at most 40 characters). `slug` stays for profile names and old lookups. */
-export const newBuildId = (t) => shortBuildId(str(t, 300));
+/**
+ * build-id@1 (Nov 30 2026): the store never makes a build ID. A record comes with the id the one maker gave its plan
+ * (framework/cli/build-id.mjs createBuildId, on the VPS); a record without one is refused here, not named from its
+ * title. `slug` stays for profile names and old lookups, never for a build id.
+ */
+export class NoBuildId extends Error { constructor(what = 'a build') { super(`${what} has no build ID: the builds store never makes one (build-id@1: ids are made on the VPS when the plan is created in Plan Studio)`); this.code = 'no_build_id'; } }
 // flow: read-only in the projection (pipeline-2@1 builds keep their own statuses; orchestrator-core derivedStatus reads it)
 const ORCH_BUILD_KEYS = ['id', 'title', 'category', 'detail', 'status', 'hidden', 'demo', 'flow', 'source', 'pendingId', 'branch', 'pr', 'mergedAt', 'priority', 'createdAt', 'updatedAt', 'builtAt', 'notes', 'approvals', 'upgradeRequests', 'origin', 'steps'];
 const ORCH_STEP_KEYS = ['id', 'text', 'model', 'why', 'phase', 'group', 'estimate', 'files', 'checks', 'session', 'agent', 'skip', 'done', 'doneAt', 'note'];
@@ -242,7 +246,8 @@ export function tidyStepIds(b) {
 export function normBuild(b, ctx = {}) {
   const o = b && typeof b === 'object' ? b : {};
   const at = ctx.now || nowIso();
-  const id = str(o.id, 80) || newBuildId(o.title);
+  const id = str(o.id, 80);
+  if (!id) throw new NoBuildId(str(o.title, 80).trim() ? `"${str(o.title, 80).trim()}"` : 'a build');
   // every write and every merge goes through here, so no writer can store a step twice (step-dedupe)
   const steps = dedupeSteps(Array.isArray(o.steps) ? o.steps : []).steps.map((s, i) => normStep(s, i, { ...ctx, seed: ctx.seed ? `${ctx.seed}/${id}` : '' }));
   const seen = new Set();
@@ -1369,6 +1374,7 @@ export function verifyNothingLost(sources, store) {
  *   { op: 'rename-profile', id, name }                  applied to the profile registry by the IO layer
  *   { op: 'divide-step', build, uid, parts: [{ text, estimate?, model? }…] }   one step → several
  *   { op: 'harvest', from: [{ build, uid }…], into: [{ title, id?, uids: [uid…] }…] }   selected steps → 1..N new builds
+ *       (`id`: the build ID the maker gave it; filled in by the IO layer before Apply, a placeholder in the preview)
  *   { op: 'restore-default', id }                       the build back to its default breakdown
  * A rename with an empty title is refused. Ids never change.
  */
@@ -1483,7 +1489,12 @@ function applyOps(s, profile, ops, { now = nowIso(), by = 'console', dry = false
         const picked = op.from.map((f) => { const b = get(f.build); const st = b.steps.find((x) => x.uid === f.uid); if (!st) throw new Error(`no step ${f.uid} in ${f.build}`); stepsEditable(b); return { b, st }; });
         const made = [];
         for (const t of op.into) {
-          const id = uniqueBuildId(t.id || t.title, new Set(s.builds.flatMap(namesOf)));
+          // build-id@1: the new build's id comes from the one maker (framework/cli/builds-store.mjs applyDraftNow asks
+          // for it before the draft is applied); the store never names it. A preview shows a placeholder that is never saved
+          const names = new Set(s.builds.flatMap(namesOf));
+          if (!dry && !isBuildId(str(t.id))) throw new NoBuildId(`the harvested build "${str(t.title, 80).trim()}"`);
+          if (!dry && names.has(t.id)) throw new Error(`"${t.id}" is already a build: a harvested build needs its own build ID`);
+          let id = str(t.id, 80); for (let k = 1; !id || names.has(id); k++) id = `new-build-${k}`;
           const steps = t.uids.map((u) => picked.find((p) => p.st.uid === u)).map((p, i) => ({ ...p.st, id: `s${i + 1}`, origin: { build: p.b.id, step: p.st.uid, how: 'harvested' } }));
           const nb = normBuild({ id, title: str(t.title, 300).trim(), category: picked[0].b.category, status: 'pending', source: 'harvest', profiles: [profile], order: { [profile]: nextOrder(s, profile) }, steps, createdAt: now, updatedAt: now, notes: [{ text: `Harvested from ${[...new Set(picked.map((p) => p.b.id))].join(', ')} in the Steps view.`, at: now }] }, { now });
           nb.steps = steps.map((x, i) => normStep(x, i, { now }));

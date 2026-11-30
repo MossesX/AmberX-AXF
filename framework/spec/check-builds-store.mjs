@@ -184,7 +184,14 @@ t('divide a step into parts, then Restore default', () => {
 });
 t('harvest selected steps into one new build; the source is refactored; Restore default gives them back', () => {
   const name = c.suggestName([shared().steps[1]]);
-  let a = c.applyDraft(c.addDraftOp(M, P, { op: 'harvest', from: [{ build: 'shared', uid: u2 }], into: [{ title: name, uids: [u2] }] }), P).store;
+  // build-id@1: the store never names the new build. Without an id from the maker the draft previews (a placeholder
+  // that is never saved) and Apply refuses; with one it is used as given
+  const bare = c.addDraftOp(M, P, { op: 'harvest', from: [{ build: 'shared', uid: u2 }], into: [{ title: name, uids: [u2] }] });
+  assert.equal(c.previewDraft(bare, P).store.builds.find((x) => x.source === 'harvest').id, 'new-build-1');
+  assert.throws(() => c.applyDraft(bare, P), (e) => e.code === 'no_build_id');
+  assert.throws(() => c.applyDraft(c.addDraftOp(M, P, { op: 'harvest', from: [{ build: 'shared', uid: u2 }], into: [{ title: name, id: 'shared', uids: [u2] }] }), P), /already a build/);
+  let a = c.applyDraft(c.addDraftOp(M, P, { op: 'harvest', from: [{ build: 'shared', uid: u2 }], into: [{ title: name, id: 'harvested-by-the-maker', uids: [u2] }] }), P).store;
+  assert.equal(a.builds.find((x) => x.source === 'harvest').id, 'harvested-by-the-maker');
   const nb = a.builds.find((x) => x.source === 'harvest');
   assert.ok(nb && nb.profiles.includes(P)); assert.equal(nb.steps[0].uid, u2, 'uid kept across a harvest'); assert.equal(nb.steps[0].origin.build, 'shared');
   assert.deepEqual(a.builds.find((x) => x.id === 'shared').steps.map((s) => s.uid), [u1]);
@@ -198,7 +205,7 @@ t('split into N builds: every selected step goes to exactly one build, default n
   const sel = src.steps; const prop = c.proposeSplit(sel, 3);
   assert.equal(prop.length, 3); assert.deepEqual(prop.flatMap((p) => p.uids).sort(), sel.map((s) => s.uid).sort()); assert.ok(prop.every((p) => p.title));
   assert.throws(() => c.addDraftOp(s3, P, { op: 'harvest', from: sel.map((s) => ({ build: 'shared', uid: s.uid })), into: [{ title: 'x', uids: [sel[0].uid] }] }), /exactly one/);
-  const a = c.applyDraft(c.addDraftOp(s3, P, { op: 'harvest', from: sel.map((s) => ({ build: 'shared', uid: s.uid })), into: prop.map((p) => ({ title: p.title, uids: p.uids })) }), P).store;
+  const a = c.applyDraft(c.addDraftOp(s3, P, { op: 'harvest', from: sel.map((s) => ({ build: 'shared', uid: s.uid })), into: prop.map((p, i) => ({ title: p.title, id: `split-part-${i + 1}`, uids: p.uids })) }), P).store;
   assert.equal(a.builds.filter((x) => x.source === 'harvest').length, 3); assert.equal(a.builds.find((x) => x.id === 'shared').steps.length, 0);
 });
 t('Discard drops the draft, nothing applied', () => { const d = c.addDraftOp(M, P, { op: 'rename-build', id: 'shared', title: 'Nope' }); const x = c.discardDraft(d, P); assert.equal(c.draftOf(x, P).ops.length, 0); assert.equal(x.builds.find((b) => b.id === 'shared').title, 'Shared new'); });
