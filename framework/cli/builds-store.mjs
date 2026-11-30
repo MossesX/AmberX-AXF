@@ -207,7 +207,8 @@ function known() {
     store: new Set(Object.keys(core.emptyStore())),
     // `demo` and `profile` are known to normBuild without being read from the record on every path
     // `pipelineView` is worked out on read (pipeline-status@1) and never stored: known, so it is never carried into a write
-    build: new Set([...fieldsOf((b) => core.normBuild(b), samples), 'demo', 'profile', 'defaultSteps', 'pipelineView']),
+    // `ciFailure` (ci-failure-report@1, written by the lander) is kept here, shaped by normCiFailure: null removes it
+    build: new Set([...fieldsOf((b) => core.normBuild(b), samples), 'demo', 'profile', 'defaultSteps', 'pipelineView', 'ciFailure']),
     step: fieldsOf((x) => core.normStep(x, 0), samples),
   };
   return knownMemo;
@@ -215,10 +216,27 @@ function known() {
 const unknownOf = (rec, names) => (rec && typeof rec === 'object' && !Array.isArray(rec) ? Object.keys(rec).filter((k) => !names.has(k) && rec[k] !== undefined) : []);
 const carry = (from, to, names) => { for (const k of unknownOf(from, names)) if (!(k in to)) to[k] = JSON.parse(JSON.stringify(from[k])); return to; };
 const stepsByKey = (list) => { const m = new Map(); for (const x of Array.isArray(list) ? list : []) if (x && typeof x === 'object') for (const k of [x.uid, x.id]) if (k && !m.has(k)) m.set(k, x); return m; };
+/**
+ * A build's `ciFailure` (builds@1 / lander-state@1): the report of the red CI run its landing PR last had, as
+ * `ci-failure.mjs report` prints it (ci-failure-report@1: runId, workflow, job, step, errorLines, likelyCause, kind,
+ * url) plus where the lander saw it (attempt, head, pr, at). → null when there is nothing to keep.
+ */
+export function normCiFailure(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
+  const int = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  const errorLines = (Array.isArray(r.errorLines) ? r.errorLines : []).map((x) => s(x, 400)).filter((x) => x.trim()).slice(0, 40);
+  const out = { runId: int(r.runId), workflow: s(r.workflow, 120), job: s(r.job, 160), step: s(r.step, 160), errorLines, likelyCause: s(r.likelyCause, 400), kind: s(r.kind, 60), url: s(r.url, 300) };
+  if (!out.job && !out.step && !out.likelyCause && !errorLines.length) return null;
+  return { ...out, ...(int(r.attempt) ? { attempt: int(r.attempt) } : {}), ...(s(r.head, 64) ? { head: s(r.head, 64) } : {}), ...(int(r.pr) ? { pr: int(r.pr) } : {}), ...(s(r.at, 40) ? { at: s(r.at, 40) } : {}) };
+}
 /** `to` (a normalised build) with every field of `from` (the same build, as stored) that this code does not know. */
 export function keepBuild(from, to) {
   if (!from || !to || typeof from !== 'object' || typeof to !== 'object') return to;
   carry(from, to, known().build);
+  // the record being written wins (null there removes it); a record rebuilt without the field keeps the stored one
+  const ci = normCiFailure('ciFailure' in to ? to.ciFailure : from.ciFailure);
+  if (ci) to.ciFailure = ci; else delete to.ciFailure;
   const old = stepsByKey(from.steps);
   if (old.size) for (const x of to.steps ?? []) { const o = old.get(x.uid) ?? old.get(x.id); if (o) carry(o, x, known().step); }
   return to;
@@ -1300,6 +1318,25 @@ function localJournalEntries(id, dirs = null) {
     if (builds.length) out.push({ rev: e.rev, at: e.at, by: e.by, action: e.action, builds });
   }
   return out;
+}
+
+/**
+ * The lander's CI failure report on a build (`ciFailure`, normCiFailure); `report` null removes it. One journaled
+ * write, published live like every other. → { ok, changed, ciFailure }.
+ */
+export function setCiFailure(id, report, { by = 'lander' } = {}) {
+  const rec = normCiFailure(report);
+  let found = false; let changed = false;
+  withStore((s) => {
+    const b = s.builds.find((x) => x.id === id && !x.deleted);
+    if (!b) return s;
+    found = true;
+    if (JSON.stringify(b.ciFailure ?? null) === JSON.stringify(rec)) return s;
+    b.ciFailure = rec; // null removes it on the write (keepBuild)
+    b.updatedAt = new Date().toISOString(); changed = true;
+    return s;
+  }, { by, action: 'ci-failure', note: rec ? `${id}: CI failed: ${rec.job || 'a job'} › ${rec.step || 'a step'}` : `${id}: CI failure report cleared` });
+  return { ok: found, changed, ciFailure: rec };
 }
 /** journalOf on axf-data: every builds/journal/* key, oversized entries read from their record. */
 function remoteJournalOf(id) {

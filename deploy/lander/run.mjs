@@ -12,6 +12,10 @@
  *   First thing in every tick, for every build with a PR in flight: what GitHub says about that PR. Merged by hand =
  *   the merge is recorded and the build goes on (to the next PR, or landed once CI is green on the merge). Closed
  *   without merging = the build stops once, until the PR is reopened or the build is re-sent.
+ *   Red CI on a landing PR: the run's failure report (`node framework/cli/ci-failure.mjs report --run <id>`,
+ *   ci-failure-report@1) is kept on the build as `ciFailure` with one note 'CI failed: <job> › <step>: <cause>'; a flaky
+ *   kind is re-run, a real error goes straight to a fix session whose brief leads with the report. No command or no
+ *   answer: a plain note, and the order below.
  *   A failure is `failed` with the landing run's own attempt N; the next tick retries forward by itself (flaky re-run,
  *   fix session, split, pull main again). The ladder has a top: after maxFixes fix sessions on a PR or maxAttempts
  *   failures the build stops and waits for Brett (the systems check shows it, with the exact failing check).
@@ -209,6 +213,63 @@ export function defaultBuildRules(s) {
   };
 }
 
+// ------------------------------------------------------------------ the CI failure report (ci-failure-report@1)
+
+/** Report kinds that are worth a plain re-run (nothing in the code is wrong): the network, a rate limit, a runner, a timeout. */
+const FLAKY_KIND = /flak|network|rate.?limit|timeout|timed.?out|runner|infra|cancel|disk|transient/i;
+/** What a report says about the retry: 'flaky' (re-run), 'real' (a fix session), '' (the report does not say: the lander's own order). */
+export function ciFailureVerdict(report) {
+  const kind = str(report?.kind, 60).trim();
+  if (report?.flaky === true || (kind && FLAKY_KIND.test(kind))) return 'flaky';
+  return kind && !/^(unknown|other|none)$/i.test(kind) ? 'real' : '';
+}
+/** The report as the build record keeps it (`ciFailure`): the contract's fields, cut to size, plus where it happened. → null without a report. */
+export function ciFailureRecord(report, { attempt = 0, head = '', pr = 0, at = '' } = {}) {
+  const r = report && typeof report === 'object' && !Array.isArray(report) ? report : null;
+  if (!r) return null;
+  const lines = (Array.isArray(r.errorLines) ? r.errorLines : typeof r.errorLines === 'string' ? r.errorLines.split('\n') : []).map((x) => str(x, 400)).filter((x) => x.trim()).slice(0, 40);
+  const rec = { runId: Number(r.runId) || 0, workflow: str(r.workflow, 120), job: str(r.job, 160), step: str(r.step, 160), errorLines: lines, likelyCause: str(r.likelyCause, 400), kind: str(r.kind, 60), url: str(r.url, 300) };
+  if (!rec.job && !rec.step && !rec.likelyCause && !lines.length) return null;
+  return { ...rec, ...(Number(attempt) > 0 ? { attempt: Number(attempt) } : {}), ...(head ? { head: str(head, 64) } : {}), ...(Number(pr) > 0 ? { pr: Number(pr) } : {}), ...(at ? { at: str(at, 40) } : {}) };
+}
+/** The one line of a report: '<job> › <step>: <cause>'. */
+export const ciFailureLine = (r) => `${str(r?.job, 160) || 'a job'} › ${str(r?.step, 160) || 'a step'}: ${str(r?.likelyCause, 400) || str(r?.errorLines?.[0], 200) || 'no cause found'}`;
+/** The full report as text (the fix session's brief reads it above the log tail). */
+export function ciFailureText(r) {
+  if (!r) return '';
+  return [
+    `CI failure report${r.attempt ? ` (landing attempt ${r.attempt})` : ''}`,
+    `Workflow: ${r.workflow || '?'} · job: ${r.job || '?'} · step: ${r.step || '?'}`,
+    `Likely cause: ${r.likelyCause || 'not known'}${r.kind ? ` (${r.kind})` : ''}`,
+    ...(r.url ? [`Run: ${r.url}`] : r.runId ? [`Run: ${r.runId}`] : []),
+    ...(r.errorLines?.length ? ['Error lines:', ...r.errorLines.map((x) => `  ${x}`)] : []),
+  ].join('\n');
+}
+/** The report command's answer → { report } | { note } (why there is none). Pure. `r` = { status, signal, error, stdout, stderr } of the child. */
+export function readCiReport(r) {
+  if (r?.error?.code === 'ETIMEDOUT' || r?.signal === 'SIGTERM') return { note: 'the report command timed out' };
+  if (r?.error) return { note: `the report command did not start: ${str(r.error.message, 160)}` };
+  let out = null; try { out = JSON.parse(r?.stdout); } catch { return { note: `the report command printed no JSON (exit ${r?.status ?? 'none'})${lastLines(r?.stderr || '') ? `: ${str(lastLines(r.stderr), 200)}` : ''}` }; }
+  const rep = out && typeof out === 'object' && out.report && typeof out.report === 'object' ? out.report : out;
+  if (!ciFailureRecord(rep)) return { note: `the report command found no failure to report${str(out?.error) ? `: ${str(out.error, 200)}` : ''}` };
+  return { report: rep };
+}
+/**
+ * The report of one red CI run: `node framework/cli/ci-failure.mjs report --run <id>` in the lander's checkout.
+ * → { report } | { note, absent? }. A checkout without the command, or a command that fails, is a note, never an error.
+ */
+export function defaultCiReport(s, { env = process.env } = {}) {
+  return (runId) => {
+    if (env.AXF_LANDER_CI_REPORT === 'off') return { absent: true, note: 'switched off (AXF_LANDER_CI_REPORT=off)' };
+    const cli = join(s.repo, 'framework', 'cli', 'ci-failure.mjs');
+    if (!existsSync(cli)) return { absent: true, note: 'framework/cli/ci-failure.mjs is not in this checkout' };
+    const run = (more) => spawnSync(process.execPath, [cli, 'report', '--run', String(runId), ...more], { cwd: s.repo, encoding: 'utf8', timeout: 120e3, maxBuffer: 16 << 20 });
+    const first = readCiReport(run([]));
+    // the command prints JSON or markdown: asked for JSON by name when the plain call did not print it
+    return first.report || !/printed no JSON/.test(first.note) ? first : readCiReport(run(['--json']));
+  };
+}
+
 /**
  * Build rules in a temporary worktree of the PR branch; a fixer's commit is pushed (a new head: CI runs again).
  * Always one of the three answers: a worktree that can't be made, or a runner that answers nothing, is `error`.
@@ -241,14 +302,14 @@ const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKi
 
 /**
  * One tick. Everything injectable for tests: s (settings), git, gh, store ({ read, write }), cfg, now, fixSession,
- * buildRules, say (crew chat), notify (the update command to the console), hold (the main hold: ci-skip.mjs defaultHold),
+ * buildRules, ciReport (the CI failure report of a red run: defaultCiReport), say (crew chat), notify (the update command to the console), hold (the main hold: ci-skip.mjs defaultHold),
  * ciSkip (the CI skip gate: ci-skip.mjs makeCiSkip; null = no gate), fallback (the landing fallback: { shouldFallback,
  * runLanderFallback }, lander-fallback.mjs when left out; null = none). `syncOnly`: nothing is worked on; every build with a PR in flight only hears what
  * GitHub says about that PR (syncPrs). → { at, build, status, actions: [text], waiting: text, error, held: why ('' =
  * main is not held), ciSkip: '' | 'ci-skip-ask' | 'ci-skip', fallback: null | { build, reason, ok, landed, waiting,
  * capped, busy, prNumber, error } (the landing fallback ran for a build in this tick) }
  */
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), buildRules = defaultBuildRules(s), ciReport = defaultCiReport(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -352,6 +413,31 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const parts = [];
     for (const id of (jobIds || []).slice(0, 2)) { const t = gh.text ? await gh.text(`/repos/${s.slug}/actions/jobs/${id}/logs`, L.LOG_TAIL) : ''; if (t) parts.push(t); }
     return parts.join('\n').slice(-L.LOG_TAIL);
+  };
+  /**
+   * `ciFailure` on the build record (null clears it), through the builds store (framework/cli/builds-store.mjs
+   * setCiFailure: journaled and published live like every write). Never stops a tick: a report that could not be
+   * stored is a log line.
+   */
+  const saveCi = async (id, rec) => {
+    try {
+      if (typeof store.setCiFailure === 'function') return store.setCiFailure(id, rec)?.ok !== false;
+      if (Array.isArray(store.list)) { const x = store.list.find((y) => y.id === id); if (!x) return false; if (rec) x.ciFailure = JSON.parse(JSON.stringify(rec)); else delete x.ciFailure; return true; }
+      const S = await import(new URL('framework/cli/builds-store.mjs', new URL(`file://${s.repo.replace(/\/?$/, '/')}`)).href);
+      if (typeof S.setCiFailure !== 'function') { log(`CI failure report of ${id} not stored: this checkout's builds store has no setCiFailure`); return false; }
+      return S.setCiFailure(id, rec, { by: 'lander' }).ok === true;
+    } catch (e) { log(`CI failure report of ${id} not stored: ${str(e.message, 200)}`); return false; }
+  };
+  /** The report of the first red run that has one → { report } | { note, absent? }. Nothing it throws leaves here. */
+  const ciReportOf = async (runIds) => {
+    let last = { absent: true, note: 'the red checks name no workflow run' };
+    for (const id of (runIds || []).slice(0, 2)) {
+      try { last = (await ciReport(id)) || { note: 'the report command gave no answer' }; } catch (e) { last = { note: `the report command threw: ${str(e.message, 160)}` }; }
+      if (last.report && ciFailureRecord(last.report)) return last;
+      if (last.report) last = { note: 'the report names no job, step or cause' };
+      if (last.absent) break;
+    }
+    return last;
   };
   /**
    * What GitHub says about CI on a PR someone merged by hand: the full run on its head, else on the merge commit, else
@@ -702,8 +788,29 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         }
         if (ci.ci === 'failure') {
           const ctx = { why: `CI is red on ${head.slice(0, 9)} (${ci.failing.slice(0, 3).join(', ') || 'checks failed'})`, head, pr: g.inFlight.pr, failing: ci.failing, runIds: ci.runIds, jobIds: ci.jobIds };
+          // the failure report (ci-failure-report@1): kept on the build as `ciFailure`, one note, and it decides the
+          // retry: a flaky kind is re-run, a real error goes straight to a fix session (no re-run of a certain red).
+          // No report (no command in this checkout, or it failed): the lander's own order, re-run first
+          let reruns = rerunsOn(head);
+          if (!dry) {
+            const got = await ciReportOf(ci.runIds);
+            const rec = ciFailureRecord(got.report, { attempt: L.landingAttempt(b) + 1, head, pr: g.inFlight.pr, at });
+            if (rec) {
+              const verdict = ciFailureVerdict(rec);
+              await saveCi(b.id, rec);
+              if (!write({ note: `CI failed: ${ciFailureLine(rec)}` })) return 'stop';
+              if (verdict === 'real') reruns = Math.max(reruns, cfg.flakyReruns);
+              ctx.reruns = reruns;
+              ctx.why = str(`${ctx.why}: ${ciFailureLine(rec)}${verdict === 'real' ? ` (${rec.kind}: a real error, no re-run)` : verdict === 'flaky' ? ` (${rec.kind}: flaky)` : ''}`, 600);
+            } else {
+              // a report of an older head says nothing about this one
+              if (b.ciFailure && b.ciFailure.head !== head) await saveCi(b.id, null);
+              if (got.absent) log(L.say(b, `no CI failure report: ${got.note}`));
+              else if (!write({ note: `Lander: no CI failure report for ${head.slice(0, 9)}: ${str(got.note, 300)}` })) return 'stop';
+            }
+          }
           // re-runs and fix sessions used up on a PR of several steps: it splits only when the failing log names one step's files
-          if (g.inFlight.steps.length > 1 && rerunsOn(head) >= cfg.flakyReruns && L.fixesOf(b, g.inFlight.pr) >= cfg.maxFixes && !dry) {
+          if (g.inFlight.steps.length > 1 && reruns >= cfg.flakyReruns && L.fixesOf(b, g.inFlight.pr) >= cfg.maxFixes && !dry) {
             ctx.log = await logOf(ci.jobIds);
             const filesByStep = Object.fromEntries(g.inFlight.steps.map((st) => [st.id, G.changedFiles({ s, git, br: L.stepBranch(b, st) })]));
             ctx.tiedStep = L.tiedStep(ctx.log, filesByStep);
@@ -734,6 +841,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         if (rules?.error) return fail('infra', { why: `the build rules could not run on ${head.slice(0, 9)} (${rules.error}), so the gate is not passed.${rules.tail ? ` Last lines: ${rules.tail}` : ''}`, head, pr: g.inFlight.pr });
         if (rules && !rules.ok) return fail('rules', { why: `build rules fail at the gate (${rules.failing.slice(0, 4).join(', ')})`, head, pr: g.inFlight.pr, failing: rules.failing, log: rules.detail });
         if (!dry && b.landing?.green?.head !== head && !write({ landing: { green: { head, at } } })) return 'stop';
+        // green on this head: the red run's report is history (its note stays)
+        if (!dry && b.ciFailure) await saveCi(b.id, null);
         act(`CI green on ${head.slice(0, 9)}${rules?.skipped ? ` (build rules skipped: ${rules.skipped})` : ', build rules pass'}`);
         return 'merging-main';
       },
@@ -843,7 +952,10 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         }
         if (dry) { out.waiting = `would start a fix session on ${branch}`; return 'stop'; }
         const k = L.fixesOf(b, pr) + 1;
-        const text = src.log || (src.jobIds?.length ? await logOf(src.jobIds) : '');
+        const tail = src.log || (src.jobIds?.length ? await logOf(src.jobIds) : '');
+        // the full failure report leads the brief's log (red CI on this head): the fixer starts from the cause, not the tail
+        const report = src.kind === 'ci-red' && b.ciFailure && (!b.ciFailure.head || !fr.head || b.ciFailure.head === fr.head) ? ciFailureText(b.ciFailure) : '';
+        const text = report ? `${report}${tail ? `\n\n--- log tail ---\n${tail}` : ''}` : tail;
         let job;
         try { job = fixSession({ git, b, f: fr, branch, pr, log: text, n: k, of: cfg.maxFixes }) || {}; } catch (e) { job = { exit: 1, why: str(e.message, 200) }; }
         if (job.exit !== 0) {

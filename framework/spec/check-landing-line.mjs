@@ -4,6 +4,9 @@
  * the line moves on, hands can pause / skip / move, and the merge queue migrates in its old order.
  *   node framework/spec/check-landing-line.mjs           check
  *   node framework/spec/check-landing-line.mjs --write   regenerate fixtures/landing-line-migrate.json's expected output
+ *                                                         and fixtures/landing-line.json (the lander's red-CI records)
+ * The last part runs the lander itself (deploy/lander/run.mjs tick) on a red landing PR: the CI failure report is kept
+ * on the build as `ciFailure`, noted in one line, and decides the retry of that attempt.
  */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -490,5 +493,137 @@ t('commands: every hand action the line offers is declared once, with a REST pat
   assert.deepEqual(ids, ['landing-list', 'landing-add', 'landing-pause', 'landing-resume', 'landing-skip', 'landing-move', 'landing-move-up', 'landing-on']);
   for (const c of L.LINE_COMMANDS) { assert.ok(c.path.startsWith('/landing') && c.cli && c.title && c.description && ['read', 'write'].includes(c.effect), c.id); }
 });
+
+// ------------------------------------------------------------------ the lander on a red landing PR: report stored, attempt recorded
+
+{
+  const LAND_FIX = join(ROOT, 'framework/spec/fixtures/landing-line.json');
+  const H = await import('../../deploy/lander/test/helpers.mjs'); // real git in a temp clone, a fake GitHub, a clock
+  const R = await import('../../deploy/lander/run.mjs');
+  const { memoryStore } = await import('../../deploy/lander/store.mjs');
+  const ta = async (name, fn) => { try { await fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
+
+  /** What `ci-failure.mjs report --run <id>` prints (ci-failure-report@1), per case. */
+  const REPORTS = {
+    real: { runId: 42, workflow: 'CI', job: 'web / typecheck', step: 'pnpm typecheck', errorLines: ['src/a.ts(3,7): error TS2322: Type \'string\' is not assignable to type \'number\'.', ''], likelyCause: 'TypeScript type error in src/a.ts', kind: 'typecheck', url: 'https://github.com/o/r/actions/runs/42' },
+    flaky: { runId: 42, workflow: 'CI', job: 'web / install', step: 'pnpm install', errorLines: ['ERR_SOCKET_TIMEOUT  request to https://registry.npmjs.org/vite failed'], likelyCause: 'The package registry did not answer', kind: 'flaky-network', url: 'https://github.com/o/r/actions/runs/42' },
+  };
+  /** The report command's answer as a child process result → what the lander reads from it. */
+  const ANSWERS = {
+    json: { status: 0, stdout: JSON.stringify(REPORTS.real), stderr: '' },
+    wrapped: { status: 0, stdout: JSON.stringify({ ok: true, report: REPORTS.flaky }), stderr: '' },
+    markdown: { status: 0, stdout: '# CI failure\n', stderr: '' },
+    crashed: { status: 1, stdout: '', stderr: 'Error: GitHub 403: rate limit\n' },
+    empty: { status: 0, stdout: '{"ok":false,"error":"run 42 has no failed job"}', stderr: '' },
+    timeout: { status: null, signal: 'SIGTERM', stdout: '', stderr: '' },
+    missing: { error: { code: 'ENOENT', message: 'spawn node ENOENT' }, stdout: '', stderr: '' },
+  };
+  /** How each case answers the lander's `ciReport(runId)`. */
+  const CASES = { real: () => ({ report: REPORTS.real }), flaky: () => ({ report: REPORTS.flaky }), absent: () => ({ absent: true, note: 'framework/cli/ci-failure.mjs is not in this checkout' }), failing: () => ({ note: 'the report command printed no JSON (exit 1)' }), throws: () => { throw new Error('boom'); } };
+  const IN_LAND = { reports: REPORTS, answers: ANSWERS, cases: Object.keys(CASES) };
+
+  /** One landing run on a red PR, two ticks: the failure, then its retry. → the records the lander left (heads named, not hashed). */
+  async function redRun(name) {
+    const r = H.repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
+    const gh = H.github(r, () => 'failure'); gh.logs[7] = 'FAIL tests: expected 1, got 2';
+    const now = H.clock(Date.parse('2026-11-30T12:00:00Z')); const store = memoryStore([H.one('b', 'claude/b-s1')], { now });
+    const asked = []; const briefs = [];
+    const opts = H.base(r, gh, store, now, { hold: { on: false, tick: async () => {}, state: () => null }, ciSkip: null, fallback: null, ciReport: (id) => { asked.push(id); return CASES[name](); }, fixSession: (job) => { briefs.push(job.log); return { exit: 0, session: 'lander-fix-pr1-1' }; } });
+    const first = await R.tick(opts);
+    assert.equal(first.error, '', `${name}: ${first.error}`);
+    const failed = JSON.parse(JSON.stringify(H.byId(store, 'b')));
+    now.add(240); // past any backoff: the retry is due
+    const second = await R.tick(opts);
+    assert.equal(second.error, '', `${name}: ${second.error}`);
+    const after = JSON.parse(JSON.stringify(H.byId(store, 'b')));
+    const head = failed.failure?.head || '';
+    const named = (v) => JSON.parse(JSON.stringify(v ?? null).split(head).join('<head>').split(head.slice(0, 9)).join('<head>'));
+    return {
+      raw: { failed, after, gh, asked, briefs, head },
+      rec: named({
+        asked,
+        ciFailure: failed.ciFailure ?? null,
+        failure: { kind: failed.failure?.kind, status: failed.failure?.status, attempt: failed.failure?.attempt, retry: failed.failure?.retry, why: failed.failure?.why },
+        attempt: { build: failed.attempt, landing: failed.landing?.attempt, statusLog: failed.statusLog.at(-1) },
+        notes: failed.notes.filter((x) => /CI fail|failed in|report/.test(x.text)).map((x) => x.text),
+        retry: { status: after.status, reruns: after.landing?.reruns?.n || 0, fixes: after.landing?.fixes?.n || 0, rerunCalls: gh.calls.filter((c) => /rerun-failed-jobs/.test(c)).length, note: after.notes.at(-1).text, brief: briefs[0] ?? null },
+      }),
+    };
+  }
+  const runs = {}; for (const k of Object.keys(CASES)) runs[k] = await redRun(k);
+  const landed = { answers: Object.fromEntries(Object.entries(ANSWERS).map(([k, v]) => [k, R.readCiReport(v)])), runs: Object.fromEntries(Object.entries(runs).map(([k, v]) => [k, v.rec])) };
+  if (WRITE) { writeFileSync(LAND_FIX, `${JSON.stringify({ $axf: 'landing-line-ci-failure@1', note: 'Generated by framework/spec/check-landing-line.mjs --write. `in`: what `ci-failure.mjs report --run <id>` answers (ci-failure-report@1) per case; `out`: what the lander reads from the command and the records it leaves on the build when a landing PR goes red (ciFailure, the notes, the attempt, the retry). <head> stands for the PR head.', in: IN_LAND, out: landed }, null, 1)}\n`); console.log(`wrote ${LAND_FIX}`); }
+  const lfx = JSON.parse(readFileSync(LAND_FIX, 'utf8'));
+  await ta('lander fixture inputs are the ones in this file', () => assert.ok(same(lfx.in, JSON.parse(JSON.stringify(IN_LAND))), 'inputs drifted: run with --write'));
+  await ta('lander fixture replay: the report command\'s answers', () => assert.deepEqual(landed.answers, lfx.out.answers));
+  for (const k of Object.keys(CASES)) await ta(`lander fixture replay: red CI, ${k}`, () => assert.deepEqual(runs[k].rec, lfx.out.runs[k]));
+
+  await ta('lander: red CI with a real error → report stored, attempt 1 recorded, no re-run, the fix session reads the full report', () => {
+    const { failed, after, gh, asked, briefs, head } = runs.real.raw;
+    assert.deepEqual(asked, [42], 'the report is asked for the red run, once');
+    assert.deepEqual(failed.ciFailure, { ...REPORTS.real, errorLines: [REPORTS.real.errorLines[0]], attempt: 1, head, pr: 1, at: failed.ciFailure.at });
+    assert.ok(failed.notes.some((x) => x.text === 'CI failed: web / typecheck › pnpm typecheck: TypeScript type error in src/a.ts'), 'the one-line note');
+    assert.equal(failed.status, 'failed'); assert.equal(failed.failedFrom, 'running-ci');
+    assert.equal(failed.landing.attempt, 1); assert.equal(failed.attempt, 1); assert.equal(failed.statusLog.at(-1).attempt, 1);
+    assert.equal(failed.failure.kind, 'ci-red'); assert.equal(failed.failure.retry, 'fix', 'a real error is not re-run');
+    assert.match(failed.failure.why, /web \/ typecheck › pnpm typecheck: TypeScript type error in src\/a\.ts \(typecheck: a real error, no re-run\)/);
+    assert.ok(!gh.calls.some((c) => /rerun-failed-jobs/.test(c)), 'nothing was re-run');
+    assert.equal(after.landing.fixes.n, 1); assert.equal(after.failure.fix.session, 'lander-fix-pr1-1');
+    assert.match(briefs[0], /^CI failure report \(landing attempt 1\)\nWorkflow: CI · job: web \/ typecheck · step: pnpm typecheck\nLikely cause: TypeScript type error in src\/a\.ts \(typecheck\)\nRun: https:\/\/github\.com\/o\/r\/actions\/runs\/42\nError lines:\n {2}src\/a\.ts\(3,7\): error TS2322/);
+    assert.match(briefs[0], /--- log tail ---\nFAIL tests: expected 1, got 2$/, 'the log tail follows the report');
+    assert.equal(after.ciFailure.attempt, 1, 'the report stays on the build while the fix runs');
+  });
+  await ta('lander: red CI with a flaky kind → report stored, attempt 1 recorded, the failed jobs are re-run', () => {
+    const { failed, after, gh, briefs } = runs.flaky.raw;
+    assert.equal(failed.ciFailure.kind, 'flaky-network'); assert.equal(failed.ciFailure.attempt, 1);
+    assert.ok(failed.notes.some((x) => x.text === 'CI failed: web / install › pnpm install: The package registry did not answer'));
+    assert.equal(failed.failure.retry, 'rerun'); assert.equal(failed.landing.attempt, 1);
+    assert.equal(after.status, 'running-ci'); assert.equal(after.landing.reruns.n, 1);
+    assert.ok(gh.calls.includes('POST /actions/runs/42/rerun-failed-jobs'));
+    assert.equal(briefs.length, 0, 'no fix session for a flaky check');
+  });
+  await ta('lander: no report (command absent, failing or throwing) → a plain note at most, the lander\'s own order (re-run first)', () => {
+    for (const k of ['absent', 'failing', 'throws']) {
+      const { failed, after } = runs[k].raw;
+      assert.equal(failed.ciFailure, undefined, `${k}: nothing stored`);
+      assert.equal(failed.status, 'failed'); assert.equal(failed.landing.attempt, 1); assert.equal(failed.failure.retry, 'rerun', k);
+      assert.equal(after.status, 'running-ci', k);
+      assert.ok(!failed.notes.some((x) => /^CI failed:/.test(x.text)), k);
+    }
+    assert.ok(!runs.absent.raw.failed.notes.some((x) => /no CI failure report/.test(x.text)), 'a checkout without the command says nothing on the build');
+    assert.ok(runs.failing.raw.failed.notes.some((x) => /no CI failure report for .*: the report command printed no JSON \(exit 1\)/.test(x.text)));
+    assert.ok(runs.throws.raw.failed.notes.some((x) => /no CI failure report for .*: the report command threw: boom/.test(x.text)));
+  });
+  await ta('lander: the report\'s kind decides flaky or real; a report with nothing in it is no report', () => {
+    for (const k of ['flaky', 'flaky-network', 'rate-limit', 'checkout-timeout', 'disk-full', 'runner']) assert.equal(R.ciFailureVerdict({ kind: k }), 'flaky', k);
+    for (const k of ['typecheck', 'test-failure', 'gradle-compile', 'npm-install', 'lint']) assert.equal(R.ciFailureVerdict({ kind: k }), 'real', k);
+    for (const k of ['', 'unknown', undefined]) assert.equal(R.ciFailureVerdict({ kind: k }), '', String(k));
+    assert.equal(R.ciFailureRecord({ runId: 42, kind: 'typecheck' }), null);
+    assert.equal(R.ciFailureRecord(null), null);
+    assert.equal(R.ciFailureRecord({ job: 'j', errorLines: Array.from({ length: 90 }, (_, i) => `line ${i}`) }).errorLines.length, 40);
+    assert.equal(R.defaultCiReport({ repo: join(ROOT, 'no-such-checkout') })(42).absent, true);
+  });
+  await ta('builds store: ciFailure is kept through a write, shaped, and null removes it (a temp store file)', async () => {
+    const { mkdtempSync } = await import('node:fs'); const { tmpdir } = await import('node:os');
+    const dir = mkdtempSync(join(tmpdir(), 'landing-line-store-')); const was = { ...process.env };
+    Object.assign(process.env, { AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_PIPELINE_DIR: join(dir, 'pipeline'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off' });
+    try {
+      const S = await import('../cli/builds-store.mjs');
+      assert.deepEqual(S.normCiFailure({ ...REPORTS.real, attempt: 2, head: 'abc', pr: 7, at: T(1), extra: 'dropped' }), { ...REPORTS.real, errorLines: [REPORTS.real.errorLines[0]], attempt: 2, head: 'abc', pr: 7, at: T(1) });
+      assert.equal(S.normCiFailure({ kind: 'typecheck' }), null);
+      assert.deepEqual(S.keepBuild({ id: 'x', ciFailure: null }, { id: 'x' }), { id: 'x' });
+      if (S.storeMode() !== 'local' || S.tableOn()) return; // a host wired to a remote store: the rest is for the file store only
+      S.withStore((s) => { s.builds.push({ id: 'b1', title: 'Build one', flow: 'pipeline-2', status: 'running-ci', steps: [] }); return s; }, { by: 'test' });
+      assert.deepEqual(S.setCiFailure('nope', REPORTS.real), { ok: false, changed: false, ciFailure: S.normCiFailure(REPORTS.real) });
+      assert.equal(S.setCiFailure('b1', { ...REPORTS.real, attempt: 1 }).changed, true);
+      assert.equal(S.setCiFailure('b1', { ...REPORTS.real, attempt: 1 }).changed, false, 'the same report is not written twice');
+      S.withBuild('b1', (b) => { b.title = 'Build one, renamed'; }, { by: 'test' }); // a later write by anyone else leaves it
+      assert.equal(S.readBuild('b1').ciFailure.job, 'web / typecheck'); assert.equal(S.readBuild('b1').ciFailure.attempt, 1);
+      assert.equal(JSON.parse(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8')).builds.find((b) => b.id === 'b1').ciFailure.kind, 'typecheck', 'it is in the stored record');
+      assert.equal(S.setCiFailure('b1', null).changed, true);
+      assert.equal(S.readBuild('b1').ciFailure, undefined);
+    } finally { for (const k of ['AXF_BUILDS_STORE', 'AXF_PIPELINE_DIR', 'AXF_BUILDS_LIVE', 'AXF_BUILD_HOOKS']) { if (k in was) process.env[k] = was[k]; else delete process.env[k]; } }
+  });
+}
 
 console.log(`check-landing-line: ${n} checks passed`);
