@@ -294,7 +294,9 @@ Only the elements on the highest tier reached are candidates: an exact `Save` al
 4. then elements with a `guard` are dropped when an unguarded one remains;
 5. `nth` picks one of what is left, in snapshot order (an `nth` past the end picks nothing: the answer stays `ambiguous`).
 
-One left: that is the match. A query with both `target` and a name must satisfy both; the tier is the target's.
+One left: that is the match. A query with both `target` and a name must satisfy both; the tier is the target's. Several names
+(`text` and `label`) must all hold; the weakest is the tier. Every verb but `find` and `scroll` needs a query that names something
+(`name`, `text`, `label`, `ariaLabel`, `target` or `ref`); `role` and `in` alone only narrow a `find`.
 
 ### What comes back
 
