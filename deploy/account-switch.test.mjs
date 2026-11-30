@@ -104,5 +104,19 @@ ok(c.code === 2 && /neither/.test(c.err), 'a run that shows no limit is refused'
 c = cli('switch', '--from', 'w1', '--model', 'fable', '--why', 'credits');
 ok(c.code === 2, 'no job id: refused');
 
+console.log('the notifications (claude-accounts notify.json)');
+clear();
+const SINK = join(tmp, 'alerts.jsonl');
+const nenv = { ...env, AXF_ACCOUNT_NOTIFY: 'on', AXF_ACCOUNT_NOTIFY_CMD: `cat >> '${SINK}'; echo >> '${SINK}'` };
+const sent = () => { try { return readFileSync(SINK, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+const types = JSON.parse(readFileSync(join(HERE, '..', 'apps', 'console-web', 'plugins', 'claude-accounts', 'notify.json'), 'utf8')).types; // axf-plugin:claude-accounts
+const typeOf = (a) => types.find((t) => t.match.source === a.source && a.key.startsWith(t.match.keyPrefix))?.id;
+r = S.switchJob({ job: 'axf-n', from: 'w1', model: 'fable', why: 'usage-limit', text: WEEKLY, build: 'demo' }, nenv, now);
+eq([sent().length, typeOf(sent()[0]), sent()[0].meta.from, sent()[0].meta.to, sent()[0].meta.model], [1, 'account-switch-fyi', 'w1', r.to, 'fable'], 'one FYI per switch, declared in notify.json, with from, to and model');
+r = S.switchJob({ job: 'axf-n', from: r.to, model: 'fable', why: 'usage-limit', text: WEEKLY, exclude: ['w1', 'w2', 'console'] }, nenv, now);
+eq([sent().length, typeOf(sent()[1]), sent()[1].meta.model, sent()[1].meta.waiting], [2, 'account-wait-alert', 'fable', 1], 'one wait alert when the job starts waiting');
+S.switchJob({ job: 'axf-n', from: 'w2', model: 'fable', why: 'usage-limit', text: WEEKLY, exclude: ['w1', 'w2', 'console'] }, nenv, now);
+eq(sent().length, 2, 'waiting again sends nothing new');
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\naccount-switch (host): ${passed} checks passed`);

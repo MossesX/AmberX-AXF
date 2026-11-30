@@ -9,11 +9,14 @@
  *   readSwitches(env)        every record of the log
  *   updateSwitch(id, fn)     change one record (a waiting job that resumed or was dropped)
  *   overflowOn / setOverflow the API overflow setting (workers.json `apiOverflow`, default off)
+ *   switchAlert / waitAlert  the two phone notifications (claude-accounts notify.json: account-switch-fyi and
+ *                            account-wait-alert), sent by switchJob through the console's alert hub (axf.notify@1)
  *
  * `node deploy/claude-workers.mjs switch …` is the command; nothing here starts or stops a job.
  * The log: one file per switch under <projects>/amberx-axf/_data/accounts/switches (AXF_ACCOUNT_SWITCH_DIR), written
  * through framework/core/data-files.mjs: data-store namespace `accounts`, table account_switches (no-json-data@1).
  */
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import * as DF from '../framework/core/data-files.mjs';
@@ -25,6 +28,48 @@ import { NAME_RE } from './worker-routing.mjs';
 export { SCHEMA, WAIT_EXIT, filterSwitches, waitingByModel, waitingOf };
 
 const bad = (msg) => Object.assign(new Error(msg), { code: 2 });
+
+// ------------------------------------------------------------------ notifications (axf.notify@1)
+
+/** The alert source both types match on (apps/console-web/plugins/claude-accounts/notify.json). */
+export const NOTIFY_SOURCE = 'claude-accounts';
+const MODEL_WORD = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
+const word = (m) => MODEL_WORD[m] || m || '?';
+const jobWord = (r) => `${r.jobKind}${r.build ? ` ${r.build}${r.step ? `/${r.step}` : ''}` : ` ${r.job}`}`;
+/** account-switch-fyi: a job moved to another account on the same model. Pure. */
+export function switchAlert(r) {
+  return { source: NOTIFY_SOURCE, key: `claude-accounts:switch:${r.id}`, severity: 'info', link: 'claude-accounts.focus:switches',
+    title: `${r.from} → ${r.to}: ${jobWord(r)} carries on (${word(r.model)})`,
+    body: str(`${r.from} ${r.why === 'credits' ? 'ran out of credit' : 'hit its usage limit'}${r.resetAt ? ` (back ${r.resetAt})` : ''}. The ${r.jobKind} moved to ${r.to}${r.toKind === 'api' ? ' (an API account: overflow is on)' : ''}, same model (${word(r.model)}).`, 1500),
+    meta: { type: 'account-switch-fyi', id: r.id, from: r.from, to: r.to, model: r.model, why: r.why, job: r.job, jobKind: r.jobKind, build: r.build || '' } };
+}
+/** account-wait-alert: no account has the job's model left; `jobs` = every job now waiting for that model. Pure. */
+export function waitAlert(r, jobs = [r]) {
+  const n = jobs.length;
+  return { source: NOTIFY_SOURCE, key: `claude-accounts:wait:${r.model}:${r.id}`, severity: 'error', link: 'claude-accounts.focus:switches',
+    title: `No account has ${word(r.model)} left: ${n} job${n === 1 ? '' : 's'} waiting`,
+    body: str(`${r.from} ${r.why === 'credits' ? 'ran out of credit' : 'hit its usage limit'} and no other account has ${word(r.model)} (${r.waitReason || 'limit'}${r.retryAt ? `; the first one is back ${r.retryAt}` : ''}). Waiting: ${jobs.map(jobWord).join(', ')}. They resume by themselves on ${word(r.model)} when an account frees up; the model never changes. To go on now: add or sign in an account with ${word(r.model)}, or turn API overflow on (Claude accounts → Switches).`, 1500),
+    meta: { type: 'account-wait-alert', id: r.id, model: r.model, waiting: n, jobs: jobs.map((j) => j.job), reason: r.waitReason || '', retryAt: r.retryAt || '' } };
+}
+/**
+ * Send one alert to the console's alert hub, which the Notifications panel controls (axf.notify@1). Never throws;
+ * false = not sent. AXF_ACCOUNT_NOTIFY=off sends nothing; AXF_ACCOUNT_NOTIFY_CMD = a shell command that gets the alert
+ * JSON on stdin (tests); else the console container through docker exec + curl (or the console itself, AXF_TOKEN set
+ * inside it).
+ */
+export function postAccountAlert(alert, env = process.env) {
+  if (env.AXF_ACCOUNT_NOTIFY === 'off') return false;
+  const body = JSON.stringify(alert);
+  try {
+    if (env.AXF_ACCOUNT_NOTIFY_CMD) { const r = spawnSync('sh', ['-c', env.AXF_ACCOUNT_NOTIFY_CMD], { input: body, timeout: 20e3 }); return !r.error && r.status === 0; }
+    const curl = `curl -s -m 10 -H "Authorization: Bearer $AXF_TOKEN" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${env.AXF_CONSOLE_PORT || 7090}/api/alerts" >/dev/null`;
+    if (env.AXF_IN_CONSOLE === '1') { const r = spawnSync('sh', ['-c', curl], { input: body, timeout: 20e3, env }); return !r.error && r.status === 0; }
+    const name = env.AXF_PIPELINE_CONSOLE || 'axf-console';
+    if (name === 'off') return false;
+    const r = spawnSync('docker', ['exec', '-i', name, 'sh', '-c', curl], { input: body, timeout: 20e3 });
+    return !r.error && r.status === 0;
+  } catch { return false; }
+}
 const str = (v, n = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
 
 /** Where the switch records are kept (data-store-paths.json maps the folder to the `accounts/switches` keys). */
@@ -126,8 +171,11 @@ export function switchJob({ job = '', jobKind = 'build-step', build = '', step =
     if (open) updateSwitch(open.id, (r) => ({ ...r, outcome: 'resumed', resumedAt: at, resumedOn: pick.to }), env);
     record = writeSwitch({ ...base, id: switchId(at, job, randomBytes(2).toString('hex')), to: pick.to, toKind: pick.kind, at, outcome: 'switched' }, env);
     try { if (session) moveClaim(session, pick.to, env, now); } catch { /* the claim is bookkeeping: the switch stands without it */ }
-    return { record, to: pick.to, kind: pick.kind };
+    const sent = postAccountAlert(switchAlert(record), env);   // account-switch-fyi, one per switch
+    return { record, to: pick.to, kind: pick.kind, notified: sent };
   }
   record = writeSwitch({ ...base, id: open?.id ?? switchId(at, job, randomBytes(2).toString('hex')), to: '', at: open?.at ?? at, outcome: 'waiting', waitReason: pick.reason, retryAt: pick.retryAt, waitDetail: pick.detail }, env);
-  return { record, wait: { reason: pick.reason, retryAt: pick.retryAt, detail: pick.detail } };
+  // account-wait-alert: once when the job starts waiting (a job that waits again keeps its row and sends nothing new)
+  const sent = open ? false : postAccountAlert(waitAlert(record, waitingOf(readSwitches(env)).filter((r) => r.model === record.model)), env);
+  return { record, wait: { reason: pick.reason, retryAt: pick.retryAt, detail: pick.detail }, notified: sent };
 }
