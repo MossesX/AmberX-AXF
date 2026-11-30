@@ -12,8 +12,9 @@
  *   First thing in every tick, for every build with a PR in flight: what GitHub says about that PR. Merged by hand =
  *   the merge is recorded and the build goes on (to the next PR, or landed once CI is green on the merge). Closed
  *   without merging = the build stops once, until the PR is reopened or the build is re-sent.
- *   A failure is `failed` with the landing run's own attempt N; the next tick retries forward by itself (flaky re-run,
- *   fix session, split, pull main again). The ladder has a top: after maxFixes fix sessions on a PR or maxAttempts
+ *   A failure is `failed` with the landing run's own attempt N; the next tick retries forward by itself (fix session,
+ *   split, pull main again). Red CI is never re-run on a real failure (Brett, Nov 30 2026): it goes straight to a fix
+ *   session with the failing log; only an infra error with no test output (L.ciInfra) is re-dispatched, once per head. The ladder has a top: after maxFixes fix sessions on a PR or maxAttempts
  *   failures the build stops and waits for Brett (the systems check shows it, with the exact failing check).
  *   CI is green only when every check run on the head (all pages) ended `success` and every required check reported.
  *   The gate's build rules run inside running-ci, once per green head, in a worktree of the PR branch; rules that
@@ -718,10 +719,13 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           out.waiting = 'CI is running'; return 'stop';
         }
         if (ci.ci === 'failure') {
-          const ctx = { why: `CI is red on ${head.slice(0, 9)} (${ci.failing.slice(0, 3).join(', ') || 'checks failed'})`, head, pr: g.inFlight.pr, failing: ci.failing, runIds: ci.runIds, jobIds: ci.jobIds };
-          // re-runs and fix sessions used up on a PR of several steps: it splits only when the failing log names one step's files
-          if (g.inFlight.steps.length > 1 && rerunsOn(head) >= cfg.flakyReruns && L.fixesOf(b, g.inFlight.pr) >= cfg.maxFixes && !dry) {
-            ctx.log = await logOf(ci.jobIds);
+          // no CI rerun on a real failure (Brett, Nov 30 2026): red goes straight to a fix session, with the failing log.
+          // Only an infra error with no test output (L.ciInfra) is re-dispatched, once per head
+          const text = dry ? '' : await logOf(ci.jobIds);
+          const infra = L.ciInfra(ci, text);
+          const ctx = { why: `CI is red on ${head.slice(0, 9)} (${ci.failing.slice(0, 3).join(', ') || 'checks failed'})${infra ? ': an infra error with no test output' : ''}`, head, pr: g.inFlight.pr, failing: ci.failing, runIds: ci.runIds, jobIds: ci.jobIds, infra, ...(text ? { log: text } : {}) };
+          // fix sessions used up on a PR of several steps: it splits only when the failing log names one step's files
+          if (g.inFlight.steps.length > 1 && !infra && L.fixesOf(b, g.inFlight.pr) >= cfg.maxFixes && !dry) {
             const filesByStep = Object.fromEntries(g.inFlight.steps.map((st) => [st.id, G.changedFiles({ s, git, br: L.stepBranch(b, st) })]));
             ctx.tiedStep = L.tiedStep(ctx.log, filesByStep);
           }
@@ -838,8 +842,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         if (!dry) for (const id of fr.runIds || []) { try { await gh('POST', `/repos/${s.slug}/actions/runs/${id}/rerun-failed-jobs`); } catch (e) { log(`rerun ${id}: ${e.message}`); } }
         if (!fr.runIds?.length && !dry) { try { await gh('POST', `/repos/${s.slug}/actions/workflows/${cfg.workflow}/dispatches`, { ref: branch }); } catch (e) { log(`dispatch: ${e.message}`); } }
         const k = b.landing?.reruns?.head === fr.head ? b.landing.reruns.n + 1 : 1;
-        if (!write({ status: 'running-ci', landing: { reruns: { head: fr.head, n: k } }, note: `Lander: attempt ${n}: re-running the failed CI jobs on ${str(fr.head, 9)} (flaky check)` })) return 'stop';
-        act(`attempt ${n}: re-ran the failed CI jobs`); out.waiting = 'CI is re-running'; return 'stop';
+        if (!write({ status: 'running-ci', landing: { reruns: { head: fr.head, n: k } }, note: `Lander: attempt ${n}: re-dispatching CI on ${str(fr.head, 9)} (${fr.kind === 'ci-timeout' ? 'CI timed out' : 'an infra error with no test output'}; once per head)` })) return 'stop';
+        act(`attempt ${n}: re-dispatched CI (${fr.kind === 'ci-timeout' ? 'timed out' : 'infra error, no test output'})`); out.waiting = 'CI is running again'; return 'stop';
       }
       if (fr.retry === 'split') {
         await dissolve(`${b.id} splits its steps`);

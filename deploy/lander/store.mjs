@@ -9,7 +9,7 @@
  *          status, statusAt, statusBy, statusLog[{ status, at, by, attempt?, why?, reset? }], failure, pr,
  *          attempt (while landing: the landing run's count, because the contract's attempt ceiling reads this field),
  *          landing { attempt (this landing run's failures: the lander's own count, whatever the dispatcher counted
- *                    before the build was complete), split, merged[pr], closed[pr], reruns { head, n }, rules { head, ok, failing | error },
+ *                    before the build was complete), split, merged[pr], closed[pr], reruns { head, n } (infra re-dispatches), rules { head, ok, failing | error },
  *                    ciKick { head, at }, fullKick { head, at }, mainPull { head, at } (main pulled again before the
  *                    merge), green { head, at } (the head CI and the rules passed on), fixes { pr, n } (fix sessions
  *                    this PR has had), lastMerge { pr, sha, head, at, byHand?, ci? } }

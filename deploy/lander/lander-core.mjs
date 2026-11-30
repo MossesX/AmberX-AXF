@@ -31,10 +31,13 @@
  * (`landing.attempt`, never the dispatcher's `attempt`), and the next tick retries forward by itself after a backoff:
  *   clash-steps  two steps of the group conflict in code          → split: the group's steps land one PR each
  *   clash-main   main conflicts with the PR in code               → a Fable fix session on the PR branch, then CI again
- *   ci-red       CI red on the head                               → re-run the failed jobs once per head (flaky);
- *                                                                   still red: a Fable fix session on the PR as it is;
- *                                                                   fixes used up: split, only when the failure names
- *                                                                   one step's files
+ *   ci-red       CI red on the head                               → straight to a Fable fix session on the PR as it is
+ *                                                                   (no CI re-run on a real failure: red is red). Only
+ *                                                                   an infra error with no test output (ciInfra: a
+ *                                                                   cancelled / timed-out / never-started runner, or a
+ *                                                                   log with a runner error and no test failure in it)
+ *                                                                   is re-dispatched, once per head. Fixes used up:
+ *                                                                   split, only when the failure names one step's files
  *   rules        build rules (phase gate) fail after their fixers → a fix session, then CI again
  *   fix-timeout  a fix session pushed nothing in time             → the next fix session (the failing log attached)
  *   fix-start    a fix session did not start, several ticks running → the next try after the backoff
@@ -62,7 +65,11 @@ export const DEFAULTS = Object.freeze({
   enabled: true,
   /** Lines changed (insertions + deletions, tracking files left out) one PR may carry before the steps are grouped. */
   sizeCapLines: 4000,
-  /** Re-runs of the failed CI jobs per head before a red CI counts as real. */
+  /**
+   * Re-dispatches per head of a red CI that is an infra error with no test output (ciInfra). 0 or 1 (Brett, Nov 30
+   * 2026: no CI rerun on real failures). A red CI with test output is never re-run: it goes straight to a fix session.
+   * The key keeps its name for the settings API.
+   */
   flakyReruns: 1,
   /** Minutes to wait before retry N: min(backoffMaxMin, backoffBaseMin × backoffFactor^(N−1)). */
   backoffBaseMin: 2, backoffFactor: 2, backoffMaxMin: 30,
@@ -98,7 +105,7 @@ export const DEFAULTS = Object.freeze({
   workflow: 'android.yml',
   mergeMethod: 'merge',
 });
-const RANGES = { sizeCapLines: [50, 1e7], flakyReruns: [0, 5], backoffBaseMin: [0, 600], backoffFactor: [1, 10], backoffMaxMin: [0, 1440], ciNoneKickMin: [0, 600], ciTimeoutMin: [5, 1440], fixTimeoutMin: [5, 1440], notifyAfterAttempts: [1, 100], maxAttempts: [1, 5], maxFixes: [0, 10], fixStartTries: [1, 100] };
+const RANGES = { sizeCapLines: [50, 1e7], flakyReruns: [0, 1], backoffBaseMin: [0, 600], backoffFactor: [1, 10], backoffMaxMin: [0, 1440], ciNoneKickMin: [0, 600], ciTimeoutMin: [5, 1440], fixTimeoutMin: [5, 1440], notifyAfterAttempts: [1, 100], maxAttempts: [1, 5], maxFixes: [0, 10], fixStartTries: [1, 100] };
 
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n));
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -396,10 +403,30 @@ export function ciOf(runs, { required = [] } = {}) {
   const bad = ran.filter((r) => r.conclusion !== 'success');
   if (bad.length) {
     const runIds = [...new Set(bad.map((r) => runIdOf(r)).filter(Boolean))];
-    return { ci: 'failure', failing: bad.map((r) => `${str(r.name, 100)}${r.conclusion && r.conclusion !== 'failure' ? ` (${str(r.conclusion, 20)})` : ''}`), runIds, jobIds: bad.map((r) => num(r.id)).filter(Boolean), missing };
+    return { ci: 'failure', failing: bad.map((r) => `${str(r.name, 100)}${r.conclusion && r.conclusion !== 'failure' ? ` (${str(r.conclusion, 20)})` : ''}`), conclusions: bad.map((r) => str(r.conclusion || 'none', 20)), runIds, jobIds: bad.map((r) => num(r.id)).filter(Boolean), missing };
   }
   return { ci: missing.length ? 'missing' : 'success', failing: [], runIds: [], jobIds: [], missing };
 }
+/** Check conclusions that mean the runner never got to the tests (GitHub ended or never started the job). */
+export const INFRA_CONCLUSIONS = Object.freeze(['cancelled', 'timed_out', 'startup_failure', 'stale']);
+/** A runner / network / GitHub error in a job log: the job did not fail on the code. */
+const INFRA_LOG = /(runner has received a shutdown signal|lost communication with the server|The hosted runner|The self-hosted runner|No space left on device|Unable to (?:resolve|download) action|Could not resolve host|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|(?:500|502|503|504) (?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)|API rate limit exceeded|The operation was canceled|exceeded the maximum execution time|toomanyrequests|failed to pull image)/i;
+/** Test output that failed: any of it makes a red CI real, whatever else the log says. */
+const TEST_LOG = /(^|\n)\s*(?:not ok \d|# fail [1-9]|✖ |FAIL\b)|AssertionError|Assertion failed|Traceback \(most recent call last\)|error TS\d+|\b(?:SyntaxError|TypeError|ReferenceError):|\b[1-9]\d* (?:tests? )?(?:failed|failing)\b|\btests? failed\b|\bcheck(?:s)? failed\b|BUILD FAILED|FAILURE: Build failed/i;
+/**
+ * Is a red CI an infra error with no test output (the one red the lander may re-dispatch, once per head)? `ci` = ciOf's
+ * failure, `log` = the tail of the failing jobs' logs. True when no test failure shows in the log and either every
+ * failing check ended as GitHub's own (cancelled, timed out, never started, stale) or the log names a runner, network
+ * or GitHub error. A plain `failure` with no log, or with test output, is real: straight to a fix session.
+ */
+export function ciInfra(ci = {}, log = '') {
+  const text = String(log || '');
+  if (TEST_LOG.test(text)) return false;
+  const cs = Array.isArray(ci?.conclusions) ? ci.conclusions : [];
+  if (cs.length && cs.every((c) => INFRA_CONCLUSIONS.includes(c))) return true;
+  return !!text && INFRA_LOG.test(text);
+}
+
 /** The jobs of a light PR run (ci-scope.mjs `light`, android.yml `scope` + "Light PR checks …"). */
 const LIGHT = /^(Light PR checks|scope)\b/i;
 /**
@@ -427,7 +454,7 @@ export function backoffMinutes(n, cfg = DEFAULTS) {
 
 /**
  * The failure record and the retry it calls for. `ctx` = { status (the phase it failed in), groupSize, reruns (on this
- * head), fixes (fix sessions this PR has had), tiedStep (the one step a red CI names, when it names one), head, pr,
+ * head), infra (a red CI that is an infra error with no test output: ciInfra), fixes (fix sessions this PR has had), tiedStep (the one step a red CI names, when it names one), head, pr,
  * why, at, failing, runIds, jobIds, log, of (the failure a fix session was working on) }.
  * → { attempt, failure: { kind, status, why, head, pr, at, retry, notBefore, … } }
  * retry: rerun | split | fix | pull-main | same | hold. `hold` is the ladder's top: no retry, `needsBrett`, `stopped`
@@ -445,7 +472,8 @@ export function failure(b, kind, ctx = {}, cfg = DEFAULTS) {
   if (k === 'clash-steps') retry = 'split';
   else if (k === 'clash-main' || k === 'rules' || k === 'fix-timeout' || k === 'fix-start') { if (fixes < c.maxFixes) retry = 'fix'; else { stopped = fixesUsed; resume = 'fix'; } }
   else if (k === 'ci-red') {
-    if (num(ctx.reruns) < c.flakyReruns) retry = 'rerun';
+    // no CI rerun on a real failure (Brett, Nov 30 2026): only an infra error with no test output is re-dispatched, once
+    if (ctx.infra === true && num(ctx.reruns) < c.flakyReruns) retry = 'rerun';
     else if (fixes < c.maxFixes) retry = 'fix';
     else if (group > 1 && str(ctx.tiedStep)) retry = 'split';
     else { stopped = fixesUsed; resume = 'fix'; }
@@ -455,9 +483,11 @@ export function failure(b, kind, ctx = {}, cfg = DEFAULTS) {
   else if (k === 'hand-merge') { stopped = 'merged by hand without green CI'; resume = 'same'; }
   if (!stopped && attempt >= c.maxAttempts) { stopped = `attempt ${attempt} of ${c.maxAttempts}`; resume = retry; }
   if (stopped) retry = 'hold';
-  // a flaky re-run goes at once; everything else waits its backoff (the first retry included); a stopped build has no next try,
-  // and so does the main pull after the first refused merge (the merge rule: try it, and only then pull main)
-  const wait = (retry === 'rerun' || retry === 'pull-main') && attempt === 1 ? 0 : backoffMinutes(attempt, c);
+  // an infra re-dispatch and the first fix session on a red CI go at once (straight to a fix session), and so does the main
+  // pull after the first refused merge (the merge rule: try it, and only then pull main); everything else waits its
+  // backoff (the first retry included); a stopped build has no next try
+  const now = attempt === 1 && (retry === 'rerun' || retry === 'pull-main' || (retry === 'fix' && k === 'ci-red'));
+  const wait = now ? 0 : backoffMinutes(attempt, c);
   const list = (v, f, n = 10) => (Array.isArray(v) && v.length ? v.slice(0, n).map(f).filter(Boolean) : null);
   const failing = list(ctx.failing, (x) => str(x, 120)); const runIds = list(ctx.runIds, (x) => num(x)); const jobIds = list(ctx.jobIds, (x) => num(x));
   const of = obj(ctx.of);
@@ -469,6 +499,7 @@ export function failure(b, kind, ctx = {}, cfg = DEFAULTS) {
       ...(retry === 'hold' ? { needsBrett: true, stopped, resume } : {}),
       ...(failing ? { failing } : {}), ...(runIds ? { runIds } : {}), ...(jobIds ? { jobIds } : {}),
       ...(str(ctx.log) ? { log: str(ctx.log, LOG_TAIL) } : {}),
+      ...(k === 'ci-red' ? { infra: ctx.infra === true } : {}),
       ...(str(ctx.tiedStep) ? { tiedStep: str(ctx.tiedStep, 80) } : {}),
       ...(of.kind ? { of: { kind: str(of.kind, 40), why: str(of.why, 600), ...(Array.isArray(of.failing) ? { failing: of.failing.slice(0, 10) } : {}), ...(Array.isArray(of.jobIds) ? { jobIds: of.jobIds.slice(0, 10) } : {}), ...(str(of.log) ? { log: str(of.log, LOG_TAIL) } : {}) } } : {}),
     },
