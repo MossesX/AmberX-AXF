@@ -22,6 +22,6 @@ export const plugin: AxfWebLibrary = {
   // names (console_show "autofixer", voice "open the pipeline autofixer") while no console is open too
   views: { 'pipeline-autofixer': { title: 'Pipeline Autofixer', icon: 'hammer', keywords: ['autofixer', 'autofix', 'pipeline fixer', 'fix the pipeline', 'pipeline 2.0', 'autofix session'], render: () => <AutofixerView /> } },
   nav: { label: 'Builds', items: [{ id: 'pipeline-autofixer', label: 'Pipeline Autofixer', icon: 'hammer', view: 'pipeline-autofixer' }] }, // literal ids: scripts/menu-reach.mts reads them (= VIEW_ID)
-  settingsTabs: [{ id: VIEW_ID, label: LABEL, icon: 'hammer', order: 90, parent: 'plugins' }],
+  settingsTabs: [{ id: 'pipeline-autofixer', label: 'Pipeline Autofixer', icon: 'hammer', order: 90, parent: 'plugins' }], // literal: the control inventory reads it
   settingsPanels: [{ id: `${VIEW_ID}.lifecycle`, tab: VIEW_ID, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> }],
 };
