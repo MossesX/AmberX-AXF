@@ -843,66 +843,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-29 23:36 UTC · `brief-only-headless` → complete, note (all) · verify
-- 2026-11-29 23:36 UTC · `terminal-header-responsive` note (all) · pipeline
-- 2026-11-29 23:36 UTC · `urgent-rebuild-pipeline-orchestrator-ids-splits` → complete, note (all) · verify
-- 2026-11-29 23:36 UTC · `ui-api-parity-rule` note (all) · pipeline
-- 2026-11-29 23:36 UTC · `ui-api-parity-rule` note (all) · orchestrator
-- 2026-11-29 23:41 UTC · `plan-studio-receives-a-valid-shipped-feature-man` → fixing, note (all) · watchdog
-- 2026-11-29 23:44 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · lander
-- 2026-11-29 23:49 UTC · `land-plugin-removal-part-1-now-steps-2-6` → landed, merged (all) · claude
-- 2026-11-29 23:49 UTC · `plugin-removal-part-1-safe-plugins-no` → landed, PR 1003, merged (all) · claude
-- 2026-11-27 18:16 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
-- 2026-11-29 23:49 UTC · `land-plugin-removal-part-1-now-steps-2-6` note (all) · orchestrator
-- 2026-11-29 23:50 UTC · `ci-speed-ci-failure-reports-lean` → pulling-main (all) · orchestrator
-- 2026-11-29 23:50 UTC · `ci-speed-ci-failure-reports-lean` branch lander/ci-speed-ci-failure-reports-lean, PR 1014, note (all) · orchestrator
-- 2026-11-29 23:51 UTC · `orchestrator-self-check-when-stuck-verify-each-a` → fixing, note (all) · watchdog
-- 2026-11-29 23:52 UTC · `ci-speed-ci-failure-reports-lean` → assigning-models (all) · orchestrator
-- 2026-11-29 23:52 UTC · `ci-speed-ci-failure-reports-lean` → ready, note (all) · orchestrator
-- 2026-11-29 23:52 UTC · `ci-speed-ci-failure-reports-lean` note (all) · orchestrator
-- 2026-11-29 23:54 UTC · `autofixer-runs-outside-the-build-slots` → merging-pr, note (all) · lander
-- 2026-11-29 23:55 UTC · `autofixer-runs-outside-the-build-slots` → pr-pulling-main (all) · lander
-- 2026-11-29 23:55 UTC · `autofixer-runs-outside-the-build-slots` → running-ci (all) · lander
-- 2026-11-29 23:58 UTC · `full-api-control` note (all) · orchestrator
-- 2026-11-29 23:58 UTC · `full-api-control` note (all) · orchestrator
-- 2026-11-29 23:59 UTC · `account-failover-notify` note (all) · orchestrator
-- 2026-11-29 23:59 UTC · `account-failover-notify` note (all) · orchestrator
-- 2026-11-29 23:59 UTC · `full-api-control` → landing, note (all) · pipeline
-- 2026-11-29 23:59 UTC · `full-api-control` note (all) · pipeline
-- 2026-11-29 23:59 UTC · `account-failover-notify` → landing, note (all) · pipeline
-- 2026-11-29 23:59 UTC · `account-failover-notify` note (all) · pipeline
-- 2026-11-30 00:00 UTC · `account-health-failover` note (all) · pipeline
-- 2026-11-30 00:00 UTC · `account-health-failover` note (all) · orchestrator
-- 2026-11-30 00:00 UTC · `account-health-failover` note (all) · orchestrator
-- 2026-11-30 00:01 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` note (all) · pipeline
-- 2026-11-30 00:01 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` note (all) · orchestrator
-- 2026-11-30 00:01 UTC · `orchestrator-settings-api-account-limits-and-rou` → fixing, note (all) · watchdog
-- 2026-11-30 00:01 UTC · `tabs-api-control` note (all) · pipeline
-- 2026-11-30 00:01 UTC · `tabs-api-control` note (all) · orchestrator
-- 2026-11-30 00:02 UTC · `ui-api-parity-rule` note (all) · orchestrator
-- 2026-11-30 00:02 UTC · `orchestrator-self-check-when-stuck-verify-each-a` note (all) · pipeline
-- 2026-11-30 00:02 UTC · `ui-api-parity-rule` note (all) · orchestrator
-- 2026-11-30 00:02 UTC · `orchestrator-self-check-when-stuck-verify-each-a` note (all) · orchestrator
-- 2026-11-30 00:04 UTC · `ui-api-parity-rule` → landing, note (all) · pipeline
-- 2026-11-30 00:04 UTC · `ui-api-parity-rule` note (all) · pipeline
-- 2026-11-30 00:06 UTC · `orchestrator-self-check-when-stuck-verify-each-a` note (all) · orchestrator
-- 2026-11-30 00:06 UTC · `orchestrator-self-check-when-stuck-verify-each-a` note (all) · orchestrator
-- 2026-11-30 00:07 UTC · `orchestrator-self-check-when-stuck-verify-each-a` → landing, note (all) · pipeline
-- 2026-11-30 00:07 UTC · `orchestrator-self-check-when-stuck-verify-each-a` note (all) · pipeline
-- 2026-11-30 00:11 UTC · `right-click-a-queued-build-to-assign-it-to-a-spe` → fixing, note (all) · watchdog
-- 2026-11-30 00:14 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` note (all) · orchestrator
-- 2026-11-30 00:14 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` note (all) · orchestrator
-- 2026-11-30 00:14 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` → landing, note (all) · pipeline
-- 2026-11-30 00:14 UTC · `orchestrator-api-rule-in-every-brief-plan-studio` note (all) · pipeline
-- 2026-11-30 00:14 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · pipeline
-- 2026-11-30 00:14 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
-- 2026-11-30 00:15 UTC · `right-click-a-queued-build-to-assign-it-to-a-spe` note (all) · pipeline
-- 2026-11-30 00:15 UTC · `right-click-a-queued-build-to-assign-it-to-a-spe` note (all) · orchestrator
-- 2026-11-30 00:15 UTC · `orchestrator-settings-api-account-limits-and-rou` note (all) · pipeline
-- 2026-11-30 00:15 UTC · `account-health-failover` note (all) · orchestrator
-- 2026-11-30 00:15 UTC · `account-health-failover` note (all) · orchestrator
-- 2026-11-30 00:16 UTC · `orchestrator-settings-api-account-limits-and-rou` note (all) · orchestrator
-- 2026-11-30 00:17 UTC · `account-health-failover` → landing, note (all) · pipeline
 - 2026-11-30 00:17 UTC · `account-health-failover` note (all) · pipeline
 - 2026-11-30 00:18 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
 - 2026-11-30 00:18 UTC · `plan-studio-receives-a-valid-shipped-feature-man` note (all) · orchestrator
@@ -1243,6 +1183,66 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 06:07 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
 - 2026-11-30 06:41 UTC · `host-services-restart-new-code-after` → merging-main (all) · lander
 - 2026-11-30 06:41 UTC · `host-services-restart-new-code-after` → landed, merged, note (all) · lander
+- 2026-11-30 06:43 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
+- 2026-11-30 07:21 UTC · `autofix-canary-20261130-054144` → fixing, note (all) · watchdog
+- 2026-11-30 07:22 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
+- 2026-11-30 07:22 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
+- 2026-11-30 07:24 UTC · `expected-state-watchdog-vps-only-what` → landing, note (all) · pipeline
+- 2026-11-30 07:24 UTC · `expected-state-watchdog-vps-only-what` → build-complete, note (all) · dispatcher
+- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` → landing, note (all) · pipeline
+- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
+- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` note, removed (all) · autofixer
+- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` → build-complete, note (all) · dispatcher
+- 2026-11-30 07:25 UTC · `autofix-canary-20261130-072537` added (0 steps) (all) · autofixer
+- 2026-11-30 07:26 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
+- 2026-11-30 07:27 UTC · `autofix-canary-20261130-072537` → queued, note (all) · autofixer
+- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` → merging-pr, note (all) · lander
+- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` PR 1035 (all) · lander
+- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` → pr-pulling-main (all) · lander
+- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` → running-ci (all) · lander
+- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` → running, note (all) · pipeline
+- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` branch claude/autofix-canary-20261130-072537 (all) · pipeline
+- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
+- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
+- 2026-11-30 07:30 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
+- 2026-11-30 07:30 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
+- 2026-11-30 07:30 UTC · `autofix-canary-20261130-072537` note (all) · pipeline
+- 2026-11-30 07:31 UTC · `autofix-canary-20261130-072537` → build-complete, note (all) · dispatcher
+- 2026-11-30 07:43 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
+- 2026-11-30 07:47 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
+- 2026-11-30 07:51 UTC · `lander-no-ci-rerun-real-failures` added (1 steps) (all) · claude
+- 2026-11-30 07:54 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
+- 2026-11-30 08:01 UTC · `expected-state-watchdog-vps-only-what` note (all) · lander
+- 2026-11-30 08:05 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
+- 2026-11-30 08:29 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
+- 2026-11-30 08:40 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
+- 2026-11-30 08:43 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
+- 2026-11-30 08:48 UTC · `lander-no-ci-rerun-real-failures` → queued (all) · claude
+- 2026-11-30 08:50 UTC · `lander-no-ci-rerun-real-failures` → running, note (all) · pipeline
+- 2026-11-30 08:50 UTC · `lander-no-ci-rerun-real-failures` branch claude/lander-no-ci-rerun-real-failures (all) · pipeline
+- 2026-11-30 08:50 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
+- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` note (all) · pipeline
+- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
+- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
+- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` → build-complete, note (all) · dispatcher
+- 2026-11-30 09:02 UTC · `expected-state-watchdog-vps-only-what` note (all) · lander
+- 2026-11-30 09:06 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
+- 2026-11-30 09:40 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
+- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` → merging-pr, note (all) · lander
+- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` PR 1041 (all) · lander
+- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` → pr-pulling-main (all) · lander
+- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` → running-ci (all) · lander
+- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` note (all) · lander
+- 2026-11-30 09:45 UTC · `expected-state-watchdog-vps-only-what` note (all) · watchdog
+- 2026-11-30 09:48 UTC · `autofix-canary-20261130-072537` note (all) · lander
+- 2026-11-30 09:56 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
+- 2026-11-30 10:04 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
+- 2026-11-30 10:08 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
+- 2026-11-30 10:26 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
+- 2026-11-30 10:34 UTC · `expected-state-watchdog-vps-only-what` note (all) · lander
+- 2026-11-30 10:38 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
+- 2026-11-30 11:07 UTC · `expected-state-watchdog-vps-only-what` → merging-main (all) · lander
+- 2026-11-30 11:07 UTC · `expected-state-watchdog-vps-only-what` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
