@@ -471,3 +471,32 @@ test('a multi-step build (one PR for all its steps) with red CI: one fix PR for 
   assert.ok(onMain(r, 'a.txt') && onMain(r, 'b.txt') && onMain(r, 'fix.txt'));
   assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr');
 });
+
+test('the fix chain shows under its original: the lander line, the merge queue rows and the landing-line status CLI', async () => {
+  const { lineRows, lineText } = await import('../run.mjs');
+  const LL = await import('../../../framework/cli/landing-line.mjs');
+  const { readQueue } = await import('../../../apps/console-web/plugins/merge-queue-view/queue.mjs'); // axf-plugin:merge-queue-view
+  const at = (h) => `2026-11-30T${h}:00:00.000Z`;
+  const builds = [
+    { id: 'skins', title: 'Skins', status: 'failed', failedFrom: 'running-ci', completedAt: at('10'), failure: { kind: 'ci-red', status: 'running-ci', retry: 'fix-pr', head: 'a'.repeat(40), pr: 1050 }, steps: [{ id: 's1', status: 'in-pr', prNumber: 1050 }],
+      fixPrs: [{ build: 'fix-skins-1', pr: 1051, branch: 'fix/skins-1', attempt: 1, state: 'ci-red', at: at('17') }, { build: 'fix-skins-2', pr: 0, branch: 'fix/skins-2', attempt: 2, state: 'fix-open', at: at('18') }] },
+    { id: 'fix-skins-2', title: 'Fix CI: Skins (attempt 2)', status: 'build-complete', completedAt: at('18'), fixFor: { build: 'skins', attempt: 2, failedHead: 'a'.repeat(40), failedChecks: ['tests'] }, steps: [{ id: 's1', status: 'completed', branch: 'fix/skins-2' }] },
+    { id: 'other', title: 'Other', status: 'build-complete', completedAt: at('12'), steps: [{ id: 's1', status: 'completed', branch: 'claude/other' }] },
+  ];
+  const rows = lineRows(builds);
+  assert.deepEqual(rows.map((r) => [r.build, r.position, r.fixState || '', r.fixFor?.build || '']), [['fix-skins-2', 1, '', 'skins'], ['other', 2, '', ''], ['skins', 3, 'fix-open', '']]);
+  assert.equal(rows[2].waitingFor.buildId, 'fix-skins-2', 'the original waits for its fix PR, not for the build that happens to stand ahead');
+  assert.deepEqual(rows[2].fixPrs.map((l) => [l.attempt, l.state]), [[1, 'ci-red'], [2, 'fix-open']]);
+  const text = lineText(rows);
+  assert.match(text, / 3\. skins · fix-open · waiting for fix-skins-2\n {6}└ fix 1: fix-skins-1 #1051 · fix\/skins-1 · CI red\n {6}└ fix 2: fix-skins-2 · fix\/skins-2 · Fix PR open/);
+  assert.match(text, / 1\. fix-skins-2 · waiting-to-merge · fixes skins \(attempt 2\)/);
+  const st = LL.lineStatus(builds, at('19'));
+  assert.equal(st.$axf, 'landing-line-status@1'); assert.deepEqual(st.line.map((r) => r.build), ['fix-skins-2', 'other', 'skins']);
+  assert.equal(st.line[2].fixState, 'fix-open'); assert.equal(st.line[2].fixPrs.length, 2); assert.deepEqual(st.line[0].fixFor, { build: 'skins', attempt: 2 });
+  assert.match(LL.statusText(st), / 3\. skins · Fix PR open · 3rd to merge, waiting for fix-skins-2\n {6}└ fix 1: fix-skins-1 #1051 · fix\/skins-1 · CI red/);
+  const q = readQueue(builds, at('19'));
+  const row = q.rows.find((r) => r.build === 'skins');
+  assert.equal(row.fixState, 'fix-open'); assert.deepEqual(row.fixPrs.map((l) => l.build), ['fix-skins-1', 'fix-skins-2']);
+  assert.deepEqual(q.rows.find((r) => r.build === 'fix-skins-2').fixFor, { build: 'skins', attempt: 2, failedHead: 'a'.repeat(40), failedChecks: ['tests'] });
+  assert.ok(!('fixPrs' in q.rows.find((r) => r.build === 'other')), 'absent on every other build');
+});

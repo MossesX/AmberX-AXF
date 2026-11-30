@@ -278,7 +278,10 @@ export function mergeLine(builds) {
     const shared = pr && togetherWith(builds, b).length ? pr : 0; // one PR for several builds: one place in the line
     let place = shared ? byPr.get(shared) : null;
     if (!place) { position += 1; place = { position, waitingFor: ahead ? { ...ahead } : null }; if (shared) byPr.set(shared, place); }
-    out.set(b.id, { position: place.position, waitingFor: place.waitingFor ? { ...place.waitingFor } : null });
+    // fix-pr@1: a build whose CI was red waits for its fix PR, whichever build happens to stand ahead of it
+    const fix = waitsOnFix(b) ? (Array.isArray(builds) ? builds : []).find((x) => x && x.id === lastFixPr(b)?.build && !x.deleted) : null;
+    const waitsFor = fix ? { buildId: fix.id, id: fix.id, number: fix.number == null ? '' : str(fix.number, 24), title: str(fix.title || fix.id, 200) } : place.waitingFor;
+    out.set(b.id, { position: place.position, waitingFor: waitsFor ? { ...waitsFor } : null });
     ahead = { buildId: b.id, id: b.id, number: b.number == null ? '' : str(b.number, 24), title: str(b.title || b.id, 200) };
   }
   return out;

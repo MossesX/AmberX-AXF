@@ -110,6 +110,17 @@ export function FixPrChip({ fix, build }: { fix?: RowFix | null; build: string }
   );
 }
 
+/** The whole fix chain under a build (the merge queue view): one chip an attempt, oldest first; a fix build's back-link. */
+export function FixPrChain({ fix, build }: { fix?: RowFix | null; build: string }) {
+  if (!fix) return null;
+  return (
+    <span className="st-fix" data-fix-chain={build} data-fix-state={fix.state || (fix.fixFor ? 'fix-build' : '')}>
+      {fix.fixFor && <Chip tone="accent"><BuildLink id={fix.fixFor.build}>{`Fixes ${fix.fixFor.title}`}</BuildLink></Chip>}
+      {fix.chain.map((l) => <span key={l.attempt} data-fix-pr={`${build}/${l.attempt}`} title={`${l.build} on ${l.branch}`}><Chip tone={FIX_TONE[l.tone]}>Fix {l.attempt} {l.pr > 0 && <PrLink n={l.pr} href={l.url || undefined} />} · {l.label}</Chip></span>)}
+    </span>
+  );
+}
+
 /** What a build is doing now, in one line: the waiting reason (linked), else its place in the merge line, else the status line. */
 function NowLine({ view }: { view: PipelineView }) {
   const w = view.waitingOn; const m = view.mergeLine;
@@ -263,7 +274,8 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
   const wantLanded = !queue && (f.landed || f.status === 'landed');
   // the server filters by status and pages; account, model, date and words filter the pages on screen
-  const asked = queue ? (f.status || T.MERGE_QUEUE.join(',')) : f.status;
+  // the merge queue also lists a build that waits for its fix PR (fix-pr@1: it is `failed` at running CI until the fix is on main)
+  const asked = queue ? (f.status || [...T.MERGE_QUEUE, 'failed'].join(',')) : f.status;
   const { rows, total, current, error, rev, busy: loadingMore, more, reload } = useTableRows(api, wantLanded, asked);
   const all = rows ?? [];
   const opts = useMemo(() => T.filterOptions(all), [rows]);
@@ -278,7 +290,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
     return { ...k };
   }, [rows, total, current, f.status]);
   const countLabel = (s: string) => { const n = counts.counts[s]; return n === undefined ? '' : ` (${n}${counts.exact || s === f.status ? '' : '+'})`; };
-  const shown = useMemo(() => T.filterRows(all, queue ? { ...f, status: f.status || [...T.MERGE_QUEUE], landed: false } : f), [rows, f, queue]);
+  const shown = useMemo(() => T.filterRows(all, queue ? { ...f, status: f.status || [...T.MERGE_QUEUE, 'failed'], landed: false } : f).filter((r) => !queue || f.status || r.status !== 'failed' || !!r.fix?.state), [rows, f, queue]);
 
   const [sort, setSort] = useState<GridSort>(null);
   const [hidden, setHidden] = useState<string[]>(() => consoleApi.readLocal<string[]>(`${storeKey}-hidden`, []));
@@ -335,7 +347,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
         <span className="oc-cell-title" title={r.title}>
           <strong>{r.title}</strong>
           {r.emergency && !phone && <EmergencyBadge by={r.emergencyBy} />}
-          {r.fix && !phone && <FixPrChip fix={r.fix} build={r.id} />}
+          {r.fix && !phone && (queue ? <FixPrChain fix={r.fix} build={r.id} /> : <FixPrChip fix={r.fix} build={r.id} />)}
           {phone ? <><span className="st-rowmeta">{r.number && <BuildNo n={r.number} />}{r.emergency && <EmergencyBadge by={r.emergencyBy} />}<StateBadge view={r.view} /><span className="fx-small fx-mono">{r.done}/{r.total}</span><Timer row={r} /><PrLink n={r.prNumber} href={r.pr} /></span>{r.fix && <FixPrChip fix={r.fix} build={r.id} />}<NowLine view={r.view} /></>
             : <span className="fx-small fx-muted fx-mono">{r.id}</span>}
         </span>
