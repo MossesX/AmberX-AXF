@@ -27,6 +27,8 @@ import { approvalsHost } from '@console/axf/libs/approvals/react';
 import { pluginFetch } from '@console/plugins';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { arrived, decide, drawable, highlightIsSelector, offers, parseFrame, pickNext, queueOf, routeOf, type DecideEnv, type FollowDecision } from './core';
+import { onConsoleWake, registerDialogBacking } from '@console/control/dialogBacking';
+import { approvalDialogField, reconcileApprovalDialog, type ApprovalDialogState } from './approvalDialogState';
 import { appMenu } from './menu';
 import './follow-amber.css';
 
@@ -40,8 +42,9 @@ const CHIP_KEY = 'follow-amber.chip';
 
 /* ---------------- a tiny store: the switch, the hub, the approvals queue ---------------- */
 
-interface State { on: boolean; by: string; at: string; known: boolean; hub: string; queue: ApprovalItem[]; current: string; error: string }
-let st: State = { on: false, by: '', at: '', known: false, hub: HUB_DEFAULT, queue: [], current: '', error: '' };
+/** `feed`: did the last pending-approvals read answer (`ok`), fail (`unknown`), or was none made yet (`idle`)? */
+interface State { on: boolean; by: string; at: string; known: boolean; hub: string; queue: ApprovalItem[]; feed: 'idle' | 'ok' | 'unknown'; current: string; error: string }
+let st: State = { on: false, by: '', at: '', known: false, hub: HUB_DEFAULT, queue: [], feed: 'idle', current: '', error: '' };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 const useFollow = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
@@ -98,12 +101,68 @@ async function hubUrl(): Promise<string> {
   } catch { return HUB_DEFAULT; }
 }
 
+/* The pop-up is open only while a live pending approval backs it (approvalDialogState.ts). */
+
+const dialogProps = (rt: AxfRuntime): { open: boolean; id: string } => {
+  const d = rt.getState().dialog;
+  const id = d?.id === DIALOG && typeof (d.props as { id?: unknown } | undefined)?.id === 'string' ? String((d.props as { id: string }).id) : '';
+  return { open: d?.id === DIALOG, id };
+};
+
+/** The pop-up against what is pending now; `unknown` until a pending read answered, and after one failed. */
+function dialogNow(): ApprovalDialogState {
+  const d = runtime ? dialogProps(runtime) : { open: false, id: '' };
+  return reconcileApprovalDialog({ open: d.open, approvalId: st.current || d.id }, st.feed === 'ok' ? st.queue : null);
+}
+
+/* What this console tells the server, so the plugin's state (REST, MCP, CLI, voice) reports the same thing. */
+const REPORT_OPEN_MS = 10_000;
+const REPORT_IDLE_MS = 30_000;
+let reported = { key: '', at: 0 };
+let reportRefused = false;
+function report(now: ApprovalDialogState) {
+  if (reportRefused || typeof window === 'undefined') return;
+  const body = { client: clientId(), ...approvalDialogField(now) };
+  const key = JSON.stringify(body);
+  const t = Date.now();
+  if (key === reported.key && t - reported.at < (now.open ? REPORT_OPEN_MS : REPORT_IDLE_MS)) return;
+  reported = { key, at: t };
+  void post('approval-dialog', body).then((r) => { if (r.status === 403 || r.status === 404) reportRefused = true; else if (!r.ok) reported = { key: '', at: 0 }; }).catch(() => { reported = { key: '', at: 0 }; });
+}
+
+/**
+ * Run after every pending read (poll or push), after a decide call, and when the pop-up opens or closes: a pop-up with
+ * nothing pending behind it closes at once (and so leaves console-control state), one whose approval was resolved moves
+ * to the next pending one.
+ */
+function syncDialog(): ApprovalDialogState {
+  const now = dialogNow();
+  if (runtime && now.close) {
+    set({ current: '' });
+    runtime.closeDialog();
+    runtime.toast('Nothing is waiting for you on axHub: every approval was decided, ran or expired.', 'info', 'Follow Amber');
+  } else if (now.open && now.approvalId && now.approvalId !== st.current) set({ current: now.approvalId });
+  const after = now.close ? dialogNow() : now;
+  report(after);
+  return after;
+}
+
+/** The pending read failed: nothing is known, so the pop-up is not reported as open (it stays on screen as it is). */
+function onFeedFailed() {
+  if (st.feed !== 'unknown') set({ feed: 'unknown' });
+  report(dialogNow());
+}
+
 function onFeed(items: ApprovalItem[], wanted = '') {
   const queue = queueOf(items, decided);
   const fresh = arrived(seen, queue);
   for (const i of queue) seen.add(i.id);
-  set({ queue });
-  if (!st.on || !runtime) return;
+  set({ queue, feed: 'ok' });
+  if (st.on && runtime) popUp(runtime, queue, fresh, wanted);
+  syncDialog();
+}
+
+function popUp(runtime: AxfRuntime, queue: ApprovalItem[], fresh: string[], wanted: string) {
   const open = runtime.getState().dialog?.id;
   const want = wanted && queue.some((i) => i.id === wanted) ? wanted : fresh[0];
   // A new one (or the one Amber named) pops up; the approvals banner's own review / veto dialog gives way to it.
@@ -132,16 +191,40 @@ async function watchFeed(on: boolean) {
   const hub = await hubUrl();
   set({ hub });
   const w = approvalsWatcher(hub);
-  const off = w.subscribe(() => { if (w.state.status === 'ok') onFeed(w.state.items); });
+  const off = w.subscribe(() => { if (w.state.status === 'ok') onFeed(w.state.items); else if (w.state.status !== 'idle') onFeedFailed(); });
   w.start();
   stopFeed = () => { off(); };
   if (w.state.status === 'ok') onFeed(w.state.items);
 }
 
+/** A fresh pending read, then the pop-up is reconciled with it; a failed read marks it unknown. */
 async function checkFor(id = '') {
   const w = approvalsWatcher(st.hub);
-  const s = await w.check();
-  if (s.status === 'ok') onFeed(s.items, id);
+  try {
+    const s = await w.check();
+    if (s.status === 'ok') onFeed(s.items, id); else onFeedFailed();
+  } catch { onFeedFailed(); }
+}
+
+/**
+ * The pop-up checked against a fresh pending read: when the console loads, when the tab regains focus, and when the
+ * pop-up is opened from outside (the `dialog:follow-amber.approval` deep link, a console command). It stays only when
+ * an approval is pending.
+ */
+let hubRead = false;
+async function verifyDialog() {
+  if (!hubRead) { hubRead = true; set({ hub: await hubUrl() }); }
+  await checkFor();
+}
+
+/** Watches the pop-up open and close: an open from outside is verified, a close is reported at once. */
+let wasOpen = false;
+function watchDialog(rt: AxfRuntime) {
+  const open = rt.getState().dialog?.id === DIALOG;
+  if (open === wasOpen) return;
+  wasOpen = open;
+  if (open) void verifyDialog();
+  else { if (st.current) set({ current: '' }); report(dialogNow()); }
 }
 
 /* ---------------- the client: follows the server's stream, draws nothing ---------------- */
@@ -218,8 +301,11 @@ const decideEnv = (hub: string): DecideEnv => ({ hub, origin: globalThis.locatio
  */
 async function tapDecision(item: ApprovalItem, approve: boolean, hub: string): Promise<FollowDecision> {
   const r = await decide(item, approve, decideEnv(hub)).catch((e: unknown) => ({ ok: false, route: 'host', message: `Couldn't reach axHub (${(e as Error)?.message ?? e}). Nothing was decided.` }) as FollowDecision);
-  if (r.ok) { decided.add(item.id); runtime?.toast(r.message, approve ? 'success' : 'info', 'Follow Amber'); set({ queue: queueOf(st.queue, decided) }); void checkFor(); }
+  if (r.ok) { decided.add(item.id); runtime?.toast(r.message, approve ? 'success' : 'info', 'Follow Amber'); set({ queue: queueOf(st.queue, decided) }); }
   else if (r.open) runtime?.toast(r.message, 'info', 'Follow Amber');
+  // The decide call returned: read what is still pending and reconcile the pop-up with it (a refused tap often means
+  // the call was already decided, ran or expired).
+  void checkFor();
   return r;
 }
 
@@ -281,7 +367,7 @@ function ApprovalDialog({ id }: { id: string }) {
     setBusy('');
     setResult(r);
     // Decided: the dialog closes (Brett, Nov 7 2026); the next one waiting pops up by itself.
-    if (r.ok) { set({ current: '' }); rt.closeDialog(); }
+    if (r.ok) { set({ current: '' }); rt.closeDialog(); syncDialog(); }
   };
   return (
     <div className="fx-stack axp-follow-amber__ask">
@@ -334,7 +420,7 @@ function ApprovalFallback({ id, error }: { id: string; error: string }) {
     const r = await tapDecision(item, approve, st.hub);
     setBusy(false);
     setMsg(r.message);
-    if (r.ok) runtime?.closeDialog();
+    if (r.ok) { set({ current: '' }); runtime?.closeDialog(); syncDialog(); }
   };
   let call = '';
   try { call = item ? (item.command ? `$ ${item.command}` : item.summary || item.tool) : JSON.stringify(raw ?? null); } catch { call = ''; }
@@ -400,6 +486,11 @@ export const plugin: AxfWebLibrary = {
     // to it the moment it opens (same call, same hub session; the banner itself is untouched).
     rt.subscribe(() => takeOver(rt));
     setInterval(() => takeOver(rt), 1_000);
+    // Console-control state lists the pop-up only while a pending approval backs it, with that approval's id.
+    registerDialogBacking(DIALOG, () => { const d = dialogNow(); return { open: d.open, status: d.status, detail: approvalDialogField(d) }; });
+    rt.subscribe(() => watchDialog(rt));
+    // On load and whenever the tab regains focus: a pop-up left open is checked against a fresh pending read.
+    onConsoleWake(() => { if (rt.getState().dialog?.id === DIALOG || st.on) void verifyDialog(); else report(dialogNow()); });
     // The settings switch mirrors the server's value; flipping it there switches every console.
     rt.settings.subscribe(() => { const v = rt.settings.get(KEY); if (st.known && typeof v === 'boolean' && v !== st.on) void setFollow(v); });
     void loadState();

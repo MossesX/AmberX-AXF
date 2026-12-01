@@ -1,0 +1,10 @@
+{
+  "name": "axf-console-plugin-follow-amber",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types test.mts",
+    "test:approval-dialog": "npx -y tsx test-approval-dialog.mts",
+    "test:server": "python test.py"
+  }
+}

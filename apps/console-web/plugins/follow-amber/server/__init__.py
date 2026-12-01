@@ -3,7 +3,10 @@
 Brett, Nov 3 2026: with Follow Amber on, whatever Amber (a Claude session through the console's MCP or axHub) talks
 about opens on his screen right away, and axHub's held / confirm calls pop up in the console as approval dialogs.
 
-  GET  state                                      {on, by, at, clients}: is it on (Amber reads this before showing)
+  GET  state                                      {on, by, at, clients, approvalDialog}: is it on (Amber reads this
+                                                  before showing). approvalDialog {open, approvalId, pendingCount} is
+                                                  read-only: the approval pop-up counts as open only while a console
+                                                  shows it with a live pending approval behind it.
   POST state {on, by?}                            switch it (the owner's signed-in console, the CLI or the API)
   POST show  {target, kind?, focus?, highlight?, say?, to?, by?}
                                                   open what Amber names, focused and highlighted; a no-op when off.
@@ -14,6 +17,9 @@ about opens on his screen right away, and axHub's held / confirm calls pop up in
   POST approval {id?, by?}                        a held / confirm call is waiting: every follow client reads the
                                                   approvals feed now and pops it up (a no-op when off)
   GET  stream?client=<id>                         server-sent events, one follow-amber@1 frame per `data:`
+  POST approval-dialog {client, open, approvalId, pendingCount, status}
+                                                  a console reports its approval pop-up (it reads the hub's feed with
+                                                  Brett's session; this server cannot). Reports expire by themselves.
   GET  recent                                     the last things shown
 
 Showing only ever navigates. A show runs through the Console commands plugin (capability console-commands@1) with the
@@ -64,6 +70,13 @@ CLIENT_MAX = 64
 _lock = threading.Lock()
 _clients: dict[str, dict[str, Any]] = {}
 _recent: deque[dict[str, Any]] = deque(maxlen=30)
+# What each console last said about its approval pop-up: client id → {open, approvalId, pendingCount, status, t}.
+_dialogs: dict[str, dict[str, Any]] = {}
+# A console repeats its report while the pop-up is open (every 10 s) and while it follows (every 30 s); a report older
+# than this no longer counts, so a closed tab or a sleeping phone never leaves the pop-up listed as open.
+DIALOG_OPEN_TTL = 45.0
+DIALOG_REPORT_TTL = 90.0
+DIALOG_STATUSES = ("open", "closed", "unknown")
 
 
 def _data() -> Path:
@@ -118,6 +131,44 @@ def broadcast(frame: dict[str, Any]) -> int:
 def client_count() -> int:
     with _lock:
         return sum(1 for c in _clients.values() if c.get("queue") is not None)
+
+
+# ---------------------------------------------------------------------- the approval pop-up, as the consoles report it
+
+def _valid_client(cid: str) -> bool:
+    return 6 <= len(cid) <= CLIENT_MAX and all(ch.isalnum() or ch in "-_" for ch in cid)
+
+
+def report_approval_dialog(client: str, open_: bool, approval_id: str = "", pending_count: int = 0, status: str = "") -> dict[str, Any]:
+    """One console's pop-up state. Open needs a pending approval behind it: an open report with no approval id, no
+    pending approval or an unknown read is stored as not open."""
+    status = status if status in DIALOG_STATUSES else ("open" if open_ else "closed")
+    pending = max(0, min(int(pending_count), 10_000))
+    aid = _text(approval_id, 80)
+    is_open = bool(open_) and status == "open" and bool(aid) and pending > 0
+    if status == "open" and not is_open:
+        status = "closed"
+    rec = {"open": is_open, "approvalId": aid if is_open else None, "pendingCount": 0 if status == "unknown" else pending, "status": status, "t": time.time()}
+    with _lock:
+        _dialogs[client] = rec
+        for cid in [c for c, r in _dialogs.items() if rec["t"] - r["t"] > DIALOG_REPORT_TTL]:
+            del _dialogs[cid]
+    return {k: v for k, v in rec.items() if k != "t"}
+
+
+def approval_dialog(now: float | None = None) -> dict[str, Any]:
+    """{open, approvalId, pendingCount, status}: open only while a console's fresh report shows the pop-up with a
+    pending approval. With no fresh report that knows what is pending, the status is unknown (never open)."""
+    now = time.time() if now is None else now
+    with _lock:
+        fresh = sorted((r for r in _dialogs.values() if now - r["t"] <= DIALOG_REPORT_TTL), key=lambda r: -r["t"])
+    live = [r for r in fresh if r["open"] and now - r["t"] <= DIALOG_OPEN_TTL]
+    if live:
+        return {"open": True, "approvalId": live[0]["approvalId"], "pendingCount": live[0]["pendingCount"], "status": "open"}
+    known = [r for r in fresh if r["status"] != "unknown"]
+    if known:
+        return {"open": False, "approvalId": None, "pendingCount": known[0]["pendingCount"], "status": "closed"}
+    return {"open": False, "approvalId": None, "pendingCount": 0, "status": "unknown"}
 
 
 # ---------------------------------------------------------------------- showing
@@ -303,7 +354,7 @@ async def _body(request: Request) -> dict[str, Any]:
 @router.get("/state")
 def get_state(request: Request) -> dict[str, Any]:
     _owner(request)
-    return {"ok": True, **load_state(), "clients": client_count()}
+    return {"ok": True, **load_state(), "clients": client_count(), "approvalDialog": approval_dialog()}
 
 
 @router.post("/state")
@@ -312,7 +363,20 @@ async def set_state(request: Request) -> dict[str, Any]:
     b = await _body(request)
     if not isinstance(b.get("on"), bool):
         raise HTTPException(400, "on must be true or false")
-    return {"ok": True, **save_state(b["on"], _text(b.get("by"), 80) or name), "clients": client_count()}
+    return {"ok": True, **save_state(b["on"], _text(b.get("by"), 80) or name), "clients": client_count(), "approvalDialog": approval_dialog()}
+
+
+@router.post("/approval-dialog")
+async def post_approval_dialog(request: Request) -> dict[str, Any]:
+    """A console's own report of its approval pop-up. It only describes the pop-up: nothing opens and nothing is decided."""
+    _owner(request)
+    b = await _body(request)
+    cid = _text(b.get("client"), CLIENT_MAX + 1)
+    if not _valid_client(cid):
+        raise HTTPException(400, "client must be 6-64 letters, digits, - or _")
+    n = b.get("pendingCount")
+    rec = report_approval_dialog(cid, b.get("open") is True, _text(b.get("approvalId"), 80), n if isinstance(n, int) and not isinstance(n, bool) else 0, _text(b.get("status"), 20))
+    return {"ok": True, "approvalDialog": approval_dialog(), "reported": rec}
 
 
 @router.post("/show")
@@ -375,7 +439,11 @@ class FollowAmber:
     router = router
 
     def state(self) -> dict[str, Any]:
-        return {**load_state(), "clients": client_count()}
+        return {**load_state(), "clients": client_count(), "approvalDialog": approval_dialog()}
+
+    def approval_dialog(self) -> dict[str, Any]:
+        """{open, approvalId, pendingCount, status}: the approval pop-up, open only while a pending approval backs it."""
+        return approval_dialog()
 
     def show(self, target: str, kind: str = "", highlight: str = "", say: str = "", to: str = "recent", by: str = "amber", focus: str = "") -> dict[str, Any]:
         return show(target, kind, highlight, say, to, by, focus)

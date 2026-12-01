@@ -10,5 +10,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// reconcileApprovalDialog (it imports nothing, so it needs no tsconfig)
+const d = spawnSync('npx', ['-y', 'tsx', join(here, 'test-approval-dialog.mts')], { stdio: 'inherit', cwd: join(here, '..', '..') });
+if (d.status !== 0) process.exit(d.status ?? 1);
 const r = spawnSync('npx', ['-y', 'tsx', '--tsconfig', join(here, '..', '..', 'tsconfig.json'), join(here, 'web', 'check.mts')], { stdio: 'inherit', cwd: join(here, '..', '..') });
 process.exit(r.status ?? 1);
