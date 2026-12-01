@@ -22,6 +22,7 @@ import type { AxfRuntime } from '@console/axf/core';
 import { Chip, Note, PageToolbar, controlRegistry, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { ageText, clockText, type Snapshot } from './api';
 import { PIPELINE_VIEW, PIPELINE_VIEWS, parsePipelineArg, pipelineIntent, type PipelineViewId } from './intent';
+import { MapView } from './MapView';
 import { usePipelineStatus, type PipelineData } from './usePipelineStatus';
 import './pipeline.css';
 
@@ -133,8 +134,9 @@ export function PipelinePage() {
   );
 }
 
-/** The body of the picked view. Each view is its own file; until it is built it says what it will show. */
-function ViewBody({ view, s, data }: { view: PipelineViewId; s: Snapshot; data: PipelineData; focus: string }) {
+/** The body of the picked view. Each view is its own file; one not built yet says what it will show. */
+function ViewBody({ view, s, data, focus }: { view: PipelineViewId; s: Snapshot; data: PipelineData; focus: string }) {
+  if (view === 'map') return <MapView s={s} live={data.live} focus={focus} />;
   return (
     <div className="axp-pipeline__summary">
       <p className="fx-muted">{VIEW_LABEL[view]}: {VIEW_ABOUT[view].toLowerCase()}.</p>
