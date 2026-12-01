@@ -307,6 +307,10 @@ axf_lander_install "$DIR" || echo "lander: not installed (see above)"  # axf-plu
 # live outside the checkout (~/hub/data/amberx-axf/claude-loop). A first install takes over the hand-made
 # /root/claude-loop. Idempotent; never stops the deploy.
 [ -f "$DIR/deploy/claude-loop/install.sh" ] && { bash "$DIR/deploy/claude-loop/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "overnight check-in not installed: bash $DIR/deploy/claude-loop/install.sh --dir $DIR"; }
+# The gate drill (gate-drill@1, deploy/gate-drill): a nightly timer that proves every pipeline gate still catches what
+# it must, in a sandbox (never the live store); one phone alert only when a gate is missed. The installer also removes
+# the hand-made /root/gate-drill.mjs it replaces. Idempotent; never stops the deploy.
+[ -f "$DIR/deploy/gate-drill/install.sh" ] && { bash "$DIR/deploy/gate-drill/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "gate drill not installed: bash $DIR/deploy/gate-drill/install.sh --dir $DIR"; }
 [ -f "$DIR/deploy/build-id/install.sh" ] && { bash "$DIR/deploy/build-id/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "one build ID not installed: bash $DIR/deploy/build-id/install.sh --dir $DIR"; }
 # Rotated Claude tokens (refresh-token-save, Nov 6 2026): the live login's renewals reach its saved copy within a minute,
 # and pairs AI keys renews reach the host's logins. Builds' own copies save back by themselves (claude-headless.sh).

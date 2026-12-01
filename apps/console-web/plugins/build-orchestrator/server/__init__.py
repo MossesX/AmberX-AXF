@@ -561,6 +561,10 @@ _expected_state.ensure_health(FOLDER)  # health@1 `expected-state-store`: red wh
 from . import checkin as _checkin  # noqa: E402
 
 router.include_router(_checkin.router_for(brett_click))
+# The gate drill (gate-drill@1, deploy/gate-drill): the last report and a run on demand (server/gate_drill.py).
+from . import gate_drill as _gate_drill  # noqa: E402
+
+router.include_router(_gate_drill.router_for(brett_click))
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402

@@ -333,6 +333,20 @@
       },
       "push": true,
       "priority": "high"
+    },
+    {
+      "id": "gate-drill.miss",
+      "label": "Gate drill: a gate was missed",
+      "group": "builds",
+      "app": "console",
+      "source": "Gate drill",
+      "description": "gate-drill@1 (deploy/gate-drill/drill.mjs): every night, and on demand, each pipeline gate is run against a sandbox with the thing it must stop planted in it. This fires only when a gate let that thing through (or its drill broke): the gates missed, what each said and how to run it again. A drill where every gate is caught sends nothing.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "gate-drill:miss:"
+      },
+      "push": true,
+      "priority": "high"
     }
   ]
 }

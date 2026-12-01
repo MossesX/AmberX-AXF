@@ -89,7 +89,8 @@
       "apps/console-web/scripts/fix-pr-shots.mjs",
       "framework/spec/LANDING-LINE.md",
       "deploy/model-scoped-limits.test.mjs",
-      "deploy/gate-drill/drill.mjs"
+      "deploy/gate-drill/drill.mjs",
+      "deploy/gate-drill/drill.test.mjs"
     ]
   },
   "commands": {
@@ -2112,6 +2113,46 @@
           "properties": {}
         },
         "output": "{ ok, requested, say }"
+      },
+      {
+        "id": "gate-drill-last",
+        "route": "GET /gate-drill",
+        "title": "Last gate drill",
+        "readOnly": true,
+        "description": "The last gate drill: every pipeline gate (build ID at the split, one active build, stopped stays stopped, the VPS watchdog's stray sessions and processes, red CI becomes a fix PR, credits move the job, an unreadable store) run against a sandbox and reported caught or missed, with what each said. Say 'did the gate drill pass' or 'show the last gate drill'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ ran, at, by, ageMin, total, caught, missed, ok, gates: [{ id, label, caught, detail }] }"
+      },
+      {
+        "id": "gate-drill-gates",
+        "route": "GET /gate-drill/gates",
+        "title": "The gates in the drill",
+        "readOnly": true,
+        "description": "Every gate the drill runs and what it plants in the sandbox to prove the gate. Say 'which gates does the drill test'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ gates: [{ id, label, plants }] }"
+      },
+      {
+        "id": "gate-drill-run",
+        "route": "POST /gate-drill/run",
+        "title": "Run the gate drill now",
+        "description": "Runs the gate drill now, in a sandbox only (a temp builds store and fakes: the live store, tmux and Claude are never touched). gate = one gate only (a spot check). On the VPS it answers with the report; from the console the VPS runs it within a minute and gate-drill-last has the report. A missed gate sends one phone alert. Say 'run the gate drill'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "gate": {
+              "type": "string",
+              "description": "one gate's id (gate-drill-gates lists them); empty = every gate"
+            }
+          }
+        },
+        "output": "{ ran, requested?, say?, total?, caught?, missed?, gates? }"
       }
     ]
   },

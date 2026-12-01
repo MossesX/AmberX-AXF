@@ -86,6 +86,9 @@ export const EXPECTED_INFRA = Object.freeze([
   // belongs to no build on purpose: it is never judged by build ID and never stopped
   Object.freeze({ id: 'claude-loop', kind: 'unit', unit: 'claude-loop.timer', enabled: true, sessionPrefix: 'axf-claude-loop',
     label: 'Overnight check-in timer (claude-loop.timer)', why: 'without it nothing checks the pipeline between Brett\'s visits', fix: 'bash deploy/claude-loop/install.sh' }),
+  // the gate drill (deploy/gate-drill): every night it proves each gate still catches what it must, in a sandbox
+  Object.freeze({ id: 'gate-drill', kind: 'unit', unit: 'axf-gate-drill.timer', enabled: true,
+    label: 'Gate drill timer (axf-gate-drill.timer, nightly)', why: 'without it a gate that stopped working is only found when something gets through', fix: 'bash deploy/gate-drill/install.sh' }),
 ]);
 /** tmux sessions that are expected infrastructure: never judged, never stopped. */
 export const EXPECTED_SESSIONS = Object.freeze(EXPECTED_INFRA.map((e) => e.session).filter(Boolean));

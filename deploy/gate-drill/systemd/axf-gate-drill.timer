@@ -1,0 +1,13 @@
+# axf-gate-drill.timer — runs axf-gate-drill.service every night at 08:30 UTC (the small hours in the US East, when
+# the pipeline is quietest). Persistent: a night the VPS was down is caught up on boot. Installed with the service.
+[Unit]
+Description=AXF gate drill every night
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+Unit=axf-gate-drill.service
+
+[Install]
+WantedBy=timers.target

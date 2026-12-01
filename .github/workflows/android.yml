@@ -120,7 +120,7 @@ jobs:
       - run: node --test 'deploy/watchdog/*.test.mjs'              # pipeline-watchdog@2: stuck statuses, dead tmux, usage limits → failed + retried forward on another account; layer 3 heals and alerts once; schedules retire the old crons
       - run: node --test deploy/expected-state/expected-state.test.mjs   # expected-state@1: no allowed list (one build ID): check answers from the builds store, the list commands are retired, store / reset / history
       - run: AXF_PIPELINE_CONSOLE=off node --test deploy/expected-state/cause.test.mjs   # expected-state-cause@1: what launched each stop (dispatcher under cron, lander, units, sessions, statusBy), blocks + the launch gate, one Fable fix build per block, repeat offenders escalated, clear
-      - run: node --test deploy/gate-drill/drill.test.mjs               # gate-drill@1: every pipeline gate run against a sandbox (never the live store) and reported caught or missed; a gate that stops nothing or throws is a miss
+      - run: node --test deploy/gate-drill/drill.test.mjs               # gate-drill@1: every pipeline gate run against a sandbox (never the live store) and reported caught or missed; a gate that stops nothing or throws is a miss; the service: last report, one alert only on a miss (declared in notify.json), run requests from the console, the installer
       - run: node --test deploy/claude-loop/loop.test.mjs               # claude-loop@1: the overnight check-in's settings (one true source, validated, short names never stored), the interval onto the timer, run requests from the console, never touched by the watchdogs
       - run: AXF_PIPELINE_CONSOLE=off node --test deploy/expected-state/watchdog.test.mjs   # expected-state-watchdog@1: sessions / claude -p / active builds against the file, kill + park (archivedFrom, restore), grace, store jump flagged, the Pipeline Autofixer never touched, interval 5-20, dry run, FYI, units
       - run: node deploy/account-switch.test.mjs                    # account-switch@1 on the host: claude-workers.mjs switch benches the from-account, picks the same model (subscriptions first, API only with overflow), writes one record, exit 6 = wait
@@ -281,7 +281,7 @@ jobs:
           pip install --quiet shellcheck-py==0.10.0.1
           shellcheck -x framework/deploy/*.sh
           bash framework/deploy/test.sh
-          for f in deploy/claude-loop/*.sh deploy/tmux-keepalive/keepalive.sh; do bash -n "$f"; done
+          for f in deploy/claude-loop/*.sh deploy/tmux-keepalive/keepalive.sh deploy/gate-drill/install.sh; do bash -n "$f"; done
           shellcheck deploy/claude-loop/run.sh deploy/claude-loop/test.sh deploy/tmux-keepalive/keepalive.sh
           bash deploy/claude-loop/test.sh   # the overnight check-in: never queues or starts a build, memory outside the checkout, one at a time, headless through claude-headless.sh
       - name: Agent add-ons — every *.addon.json / addons/<id>/addon.json passes validateAddon (framework/core/agents.ts)
@@ -491,6 +491,7 @@ jobs:
             python apps/console-web/plugins/build-orchestrator/server/test_rejected.py   # build-id@1: rejected builds list; un-reject is 403 for the console token, agents and sessions  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/plan-studio-2/server/test_orchestrate.py  # sent plans through the server: 409 while locked, the orchestrator's steps listed, its actions through axf.build-dispatch@1, cancel unlocks  # axf-plugin:plan-studio-2
             python apps/console-web/plugins/build-orchestrator/server/test_watchdogs.py  # build-watchdogs@1 routes: status, one flat settings map (bad keys and values 400), Run asks the host, the systems check item  # axf-plugin:build-orchestrator
+            python apps/console-web/plugins/build-orchestrator/server/test_gate_drill.py  # the gate drill's routes: last report, gate list, run (a request from the console, a sandbox run on the host); every route has its plugin command (MCP, voice); the miss alert is declared  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/build-orchestrator/server/test_checkin.py  # the overnight check-in's routes: status, settings patch (validated, 400 on a bad value), on / off, run now; every route has its plugin command (MCP, voice)  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/build-orchestrator/server/test_expected_state.py  # expected-state@1 routes: the seed before a file exists, launch / allow / finish / store / reset through the real CLI, who + why + the request word for word, 400 / 404 / 409 refusals  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/gate/test_auto_lander.py   # server auto-lander: gate REST routes, MCP parity with the CLI, systems-check item  # axf-plugin:gate
