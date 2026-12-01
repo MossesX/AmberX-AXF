@@ -721,4 +721,53 @@ t('stopped stays stopped: the pure guard (enforceStopped, sendsBack, hasStarted)
   assert.deepEqual([r.store.builds[0].status, r.store.builds[0].pipeline.heldAt, r.store.builds[0].pipeline.heldBy, r.store.builds[1].status], ['sending', at, 'w', 'pending']);
 });
 
+// ------------------------------------------------------------------ no two builds active
+// Two activations that each saw a free active place, 25 s apart (AXF_ACTIVATION_GAP_MS shortens it for a local run):
+// the store decides inside its lock, so exactly one wins and the other stays queued at split.
+t('no two builds active: two concurrent activations 25 s apart, exactly one wins, the other stays queued', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'axf-active-'));
+  const env = { ...process.env, AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILD_IDS_DIR: join(dir, 'ids'), AXF_BUILDS_LIVE: '0', AXF_BUILDS_EXPORT: '0', AXF_BUILD_HOOKS: '0' };
+  const io = fileURLToPath(new URL('../cli/builds-store.mjs', import.meta.url));
+  const head = `import * as io from ${JSON.stringify(io)}; import * as c from ${JSON.stringify(fileURLToPath(new URL('../plan/builds-store-core.mjs', import.meta.url)))}; import * as P from ${JSON.stringify(fileURLToPath(new URL('../core/pipeline-status.mjs', import.meta.url)))};`;
+  const run = (code, extra = {}) => { const r = spawnSync(process.execPath, ['--input-type=module', '-e', `${head}\n${code}`], { env: { ...env, ...extra }, encoding: 'utf8', timeout: 120e3 }); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout.trim().split('\n').pop()); };
+  run(`const at = '2026-12-01T09:00:00.000Z';
+    io.withStore((s) => { for (const id of ['first', 'second', 'retried', 'urgent']) s.builds.push(c.normBuild({ id, title: id, flow: 'pipeline-2', status: 'pending', steps: [{ id: 's1', text: 'x', model: 'Opus' }], createdAt: at }, { now: at })); return s; }, { by: 't' });
+    for (const id of ['first', 'second', 'retried', 'urgent']) io.setFlowStatus(id, 'split', { by: 't' });
+    io.setFlowStatus('retried', 'failed', { by: 'watchdog', why: 'split did not move' });
+    io.withStore((s) => { c.findBuild(s, 'urgent').emergency = { at, by: 'Brett' }; return s; }, { by: 'Brett' });
+    console.log('{}');`);
+  // each activation path decides from its own read (no build active), then writes: the dispatcher tick at once, the
+  // second path (a retry, a second tick, a restart) GAP later
+  const gap = String(Number(process.env.AXF_ACTIVATION_GAP_MS) || 25000);
+  const o = run(`import { spawn } from 'node:child_process';
+    const child = (id, wait) => new Promise((done) => {
+      const code = ${JSON.stringify(head)} + \`
+        const seen = P.activeBuild(io.loadStore().builds).active;            // the stale decision: nobody is active
+        await new Promise((r) => setTimeout(r, \${wait}));
+        let won = false; let why = '';
+        try { io.setFlowStatus('\${id}', 'pulling-main', { by: 'orchestrator', why: 'no other build is active' }); won = true; } catch (e) { why = e.message; }
+        console.log(JSON.stringify({ id: '\${id}', seen: seen ? seen.id : '', won, why }));\`;
+      const p = spawn(process.execPath, ['--input-type=module', '-e', code], { env: process.env }); let out = ''; let err = '';
+      p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; });
+      p.on('close', () => { try { done(JSON.parse(out.trim().split('\\n').pop())); } catch { done({ id, error: err }); } });
+    });
+    const res = await Promise.all([child('first', 300), child('second', 300 + Number(process.env.GAP))]);
+    const builds = io.loadStore().builds;
+    let third = ''; try { io.setFlowStatus('retried', 'pulling-main', { by: 'orchestrator', why: 'it failed while it waited: starting it now' }); } catch (e) { third = e.message; }
+    let direct = io.withStore((s) => { c.findBuild(s, 'second').status = 'ready'; return s; }, { by: 'stale-writer' }).flowRefused.map((x) => x.why);
+    io.setFlowStatus('urgent', 'pulling-main', { by: 'orchestrator', why: 'emergency build: skips the line' });
+    io.setFlowStatus('first', 'failed', { by: 'watchdog', why: 'main pull failed' });
+    let whileFailed = ''; try { io.setFlowStatus('second', 'pulling-main', { by: 'orchestrator' }); } catch (e) { whileFailed = e.message; }
+    io.setFlowStatus('first', 'pulling-main', { by: 'orchestrator', why: 'retrying the main pull' });
+    const end = io.loadStore().builds;
+    console.log(JSON.stringify({ res, statuses: Object.fromEntries(end.map((b) => [b.id, b.status])), active: P.activeBuild(end), third, direct, whileFailed }));`, { GAP: gap });
+  assert.deepEqual(o.res.map((r) => [r.id, r.seen, r.won]), [['first', '', true], ['second', '', false]], JSON.stringify(o.res));
+  assert.match(o.res[1].why, /first holds the active place/);
+  assert.match(o.third, /first holds the active place/, 'a build that failed while waiting does not start beside the active one');
+  assert.match(o.direct[0], /first holds the active place/, 'a writer that skips ahead by hand is refused as well');
+  assert.match(o.whileFailed, /first holds the active place/, 'a build that failed while active still has the place');
+  assert.deepEqual(o.statuses, { first: 'pulling-main', second: 'split', retried: 'failed', urgent: 'pulling-main' }, 'the loser stays queued; the emergency build runs beside the line; the active build retries');
+  assert.equal(o.active.active.id, 'first'); assert.deepEqual(o.active.others, []);
+});
+
 console.log(`builds-store: ${n} checks passed`);

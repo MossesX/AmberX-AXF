@@ -394,7 +394,8 @@ function marked(prev, cur, flag) {
  * log line stamped. Pure. → { store, refused: [{ id, step?, from, to, why }] }
  *
  * Checked on each build: the status move (forward-only, the attempt ceiling unless the write is a marked reset, the
- * archive rule; an archived build never returns into the active place while another build holds it); its steps (once
+ * archive rule; an archived build never returns into the active place while another build holds it, and no build
+ * enters the active place while another holds it: emergency and hand builds run beside the line and are exempt); its steps (once
  * split none is removed or swapped for another uid unless the write is a marked re-split, past `split` none is added);
  * every step's status move. A step that arrives with no status keeps the one it had, and a new one enters at `pending`.
  *
@@ -413,7 +414,12 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     for (const k of ['failedFrom', 'archivedFrom']) if (!(k in t.rec)) delete out[k]; // cleared by the move: never left over from the writer's copy
     return out;
   };
-  const holder = (id) => (after?.builds ?? []).find((x) => x.id !== id && holdsPlace(x) && !besideLine(x)) ?? null;
+  // one active build (no two builds active): the place is held by a build that had it before this write and still has
+  // it, or by the first build this write gave it to. Every writer's move into the place is checked here, against the
+  // store as it was read inside the store lock, so two activations that each saw a free place cannot both win.
+  const taken = new Set();
+  const holder = (id) => (after?.builds ?? []).find((x) => x.id !== id && holdsPlace(x) && !besideLine(x) && (taken.has(x.id) || holdsPlace(old.get(x.id)) || !old.has(x.id))) ?? null;
+  const takesPlace = (prev, b) => !holdsPlace(prev) && holdsPlace({ ...b, flow: FLOW }) && !besideLine(b);
   const builds = (after?.builds ?? []).map((b) => {
     const prev = old.get(b.id);
     if (!isP2(b) && !isP2(prev)) return b;
@@ -422,6 +428,8 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     if (prev && !sameStatus(prev, b)) {
       let c = checkTransition(prev, b.status, 'build', { reset: marked(prev, b, 'reset') });
       if (c.ok && c.unarchive && holdsActive({ ...b, flow: FLOW }) && !besideLine(b) && holder(b.id)) c = { ok: false, why: `${holder(b.id).id} holds the active place: an archived build returns into it only when no other build is active` };
+      else if (c.ok && !c.unarchive && takesPlace(prev, b) && holder(b.id)) c = { ok: false, taken: true, why: `${holder(b.id).id} holds the active place: one active build at a time, so this one stays where it is (${labelOf(prev.status, prev.attempt)})` };
+      if (c.ok && takesPlace(prev, b)) taken.add(b.id);
       if (!c.ok) { bad.push({ id: b.id, from: prev.status, to: b.status, why: c.why }); next = keep(prev, b, 'build'); }
       else if (b.statusAt === prev.statusAt || !b.statusAt) next = stamp(prev, b, 'build');
     } else if (!prev && b.status && !b.statusAt) next = stamp(null, b, 'build');

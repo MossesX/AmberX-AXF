@@ -245,6 +245,15 @@ existing `pipeline.heldAt / heldBy / heldWhy` fields and one note. No new status
   archive moves it. A plain write that drops the hold is put back. A release is refused while another build has the
   active place.
 
+## No two builds active (Dec 1 2026)
+
+The one-active-build rule is decided by the store, not by the caller's read. `enforceFlow` refuses any move that
+takes the active place (`split` or failed-while-waiting → `pulling-main`, or any skip ahead) while another build
+holds it, on every write, against the store as read inside the store lock. So the dispatcher tick, a retry and the
+restart of a build that failed while waiting can each have seen a free place: the first write wins, the other is
+refused and stays queued at `split`. Emergency and hand builds run beside the line and are exempt.
+`check-builds-store.mjs` runs two activations 25 s apart (`AXF_ACTIVATION_GAP_MS` shortens a local run).
+
 ## Orchestrator flow (status core)
 
 - `pending` → `splitting`, a build with no build steps (every build Plan Studio sends): Fable designs the build steps
