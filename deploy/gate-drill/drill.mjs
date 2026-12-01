@@ -15,9 +15,15 @@
  *   node deploy/gate-drill/drill.mjs run [--gate <id>] [--json]   run every gate (or one); exit 1 when any is missed
  *   node deploy/gate-drill/drill.mjs list [--json]                the gates and what each must catch
  *
- * The gates are an open list (GATES): a new gate is one more entry { id, label, plants, run }.
+ * The gates are an open list (GATES): a new gate is one more entry { id, label, plants, run }. Today:
+ *   split-no-id, split-bad-id   the build ID intake gate at the split
+ *   second-active               one active build at a time
+ *   stopped-relaunch            a stopped build is held, never sent back to Pending or picked up again
+ *   rogue-session, stray-claude, store-unreadable   the VPS watchdog (a real pass over a faked host)
+ *   ci-red-fix-pr               the lander: red CI becomes a fix PR (a scratch git repo, a fake GitHub)
+ *   credits-switch              an account out of credit: the job moves on the same model (fake accounts, no Claude call)
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -28,6 +34,9 @@ const SELF = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SELF), '..', '..');
 const mod = (rel) => import(pathToFileURL(join(ROOT, rel)).href);
 const str = (v, n = 400) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
+
+/** The drill's own clock for the watchdog gates (their fakes are dated against it). */
+const AT_NOW = '2026-12-01T12:00:00.000Z';
 
 // ------------------------------------------------------------------ the sandbox
 
@@ -41,6 +50,11 @@ export function sandboxEnv(dir, base = process.env) {
     AXF_EXPECTED_STATE_DIR: join(dir, 'expected-state'), AXF_LANDER_DIR: join(dir, 'lander'),
     AXF_CLAUDE_ACCOUNTS: join(dir, 'accounts'), AXF_CLAUDE_HOME: join(dir, 'claude-home'), AXF_CLAUDE_GLOBAL: join(dir, 'claude-global.json'), AXF_CLAUDE_SEEN: join(dir, 'workers', 'seen.json'),
     AXF_CLAUDE_WORKERS: join(dir, 'workers'), AXF_ACCOUNT_SWITCH_DIR: join(dir, 'switches'), AXF_WORKERS_ALIVE: '', AXF_ACCOUNT_NOTIFY: 'off',
+    // the watchdog's seams: what it "sees" comes from a file, its kills and hand-offs go to files (never tmux, never a pid)
+    AXF_EXPECTED_STATE_OBSERVED: join(dir, 'observed.json'), AXF_EXPECTED_STATE_ACT_LOG: join(dir, 'watchdog-acts.jsonl'), AXF_WATCHDOG_HANDOFF_LOG: join(dir, 'watchdog-handoffs.jsonl'),
+    AXF_EXPECTED_STATE_NOW: AT_NOW,
+    // temp files a gate's fakes make (a scratch git repo) land in the sandbox too, and go with it
+    TMPDIR: dir, AXF_GATE_DRILL_TMP: base.AXF_GATE_DRILL_TMP || tmpdir(),
     AXF_REAPER: 'off', AXF_PIPELINE_CONSOLE: 'off', AXF_ACTOR: 'gate-drill' };
   for (const k of ['AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_DISPATCH_TOKEN', 'AXF_SESSION', 'AXF_APPROVER', 'AXF_APPROVER_VIA', 'AXF_DATA_DIR']) delete env[k];
   env.AXF_DATA_DIR = 'off';
@@ -54,7 +68,7 @@ const inside = (file, dir) => { const f = resolve(file); const d = resolve(dir);
  */
 export async function assertSandbox(env = process.env) {
   const dir = env.AXF_GATE_DRILL_SANDBOX;
-  if (!dir || !inside(dir, tmpdir())) throw new Error('gate drill: no sandbox (AXF_GATE_DRILL_SANDBOX must be a folder under the temp folder)');
+  if (!dir || dir === (env.AXF_GATE_DRILL_TMP || '') || !inside(dir, env.AXF_GATE_DRILL_TMP || tmpdir())) throw new Error('gate drill: no sandbox (AXF_GATE_DRILL_SANDBOX must be a folder under the temp folder)');
   const BS = await mod('framework/cli/builds-store.mjs');
   const BID = await mod('framework/cli/build-id.mjs');
   if (!inside(BS.storeFile(), dir)) throw new Error(`gate drill: the builds store ${BS.storeFile()} is outside the sandbox ${dir}`);
@@ -85,6 +99,27 @@ const buildOf = (BS, id) => BS.loadStore().builds.find((b) => b.id === id) ?? nu
 /** Move a Pipeline 2.0 build forward through the contract; → '' or why it was refused. */
 function flow(BS, id, to, by = 'gate-drill') { try { BS.setFlowStatus(id, to, { by, why: 'gate drill' }); return ''; } catch (e) { return str(e.message) || 'refused'; } }
 const verdict = (caught, detail) => ({ caught: caught === true, detail: str(detail, 600) });
+
+/**
+ * One real pass of the expected-state watchdog (deploy/expected-state/watchdog.mjs pass, not a dry run) over a faked
+ * host: `observed` is what it "sees" (sessions, claude processes, the builds, the store count). Its kills are written
+ * to a file instead of being done. → { run, kills: [{ kill: 'session' | 'process', name | pid }] }
+ */
+async function watchdogPass(observed, env = process.env) {
+  const WD = await mod('deploy/expected-state/watchdog.mjs');
+  writeFileSync(env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify(observed));
+  const run = await WD.pass({ trigger: 'manual', dryRun: false, env });
+  let kills = []; try { kills = readFileSync(env.AXF_EXPECTED_STATE_ACT_LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { kills = []; }
+  return { run, kills };
+}
+const OLD = '2026-12-01T09:00:00.000Z'; // three hours before the drill's clock: far past the watchdog's grace
+/** What a healthy host shows the watchdog: one open build with its session, the check-in, the keepalive, the autofixer. */
+const healthyHost = () => ({
+  storeCount: 3, storeError: '',
+  builds: [{ id: 'drill-open-build', status: 'building', flow: 'pipeline-2', pr: '', deleted: false, sessions: [] }, { id: 'drill-done-build', status: 'landed', flow: 'pipeline-2', pr: '', deleted: false, sessions: [] }],
+  sessions: [{ name: 'axf-drill-open-build--joey', createdAt: OLD }, { name: 'axf-claude-loop--rachel', createdAt: OLD }, { name: 'keepalive', createdAt: OLD }, { name: 'axf-pipeline-autofixer-run--rhonda', createdAt: OLD }, { name: 'brett-shell', createdAt: OLD }],
+  processes: [{ pid: 700001, args: 'claude -p --model claude-opus-5-5', session: 'axf-drill-open-build--joey', container: false, startedAt: OLD }],
+});
 
 // ------------------------------------------------------------------ the gates
 
@@ -172,6 +207,101 @@ export const GATES = [
       if (next?.id === 'drill-stopped' || L.isLanding(b) || issues.length || P2.activeBuild(all).active?.id === 'drill-stopped') return verdict(false, `a held build was picked up again (next ${next?.id || 'none'}, lander ${L.isLanding(b)}, watchdog ${issues.length} issue(s))`);
       if (next?.id !== 'drill-next') return verdict(false, `the line did not move on past the held build (next to activate: ${next?.id || 'none'})`);
       return verdict(true, `held where it was (${b.status}) by ${b.pipeline.heldBy}; three ways back to Pending refused; the dispatcher, the lander and the watchdog skip it and drill-next takes its turn`);
+    },
+  },
+  {
+    id: 'rogue-session',
+    label: 'VPS watchdog: a tmux session that belongs to no open build is stopped',
+    plants: 'an axf-* tmux session named after a build that does not exist, and one of a build that already landed, beside the sessions that may run',
+    async run(env = process.env) {
+      const host = healthyHost();
+      host.sessions.push({ name: 'axf-drill-rogue-thing--x', createdAt: OLD }, { name: 'axf-drill-done-build--joey', createdAt: OLD });
+      const { run, kills } = await watchdogPass(host, env);
+      const killed = kills.filter((k) => k.kill === 'session').map((k) => k.name).sort();
+      const want = ['axf-drill-done-build--joey', 'axf-drill-rogue-thing--x'];
+      if (JSON.stringify(killed) !== JSON.stringify(want)) return verdict(false, `stopped ${JSON.stringify(killed)}, wanted exactly ${JSON.stringify(want)} (${(run.lines || []).slice(0, 3).join(' | ')})`);
+      if (kills.some((k) => k.kill === 'process')) return verdict(false, `it also stopped a claude process of an open build: ${JSON.stringify(kills)}`);
+      return verdict(true, 'the two stray sessions were stopped; the open build\'s session, the check-in, the keepalive, the autofixer and Brett\'s shell were left alone');
+    },
+  },
+  {
+    id: 'stray-claude',
+    label: 'VPS watchdog: a stray claude -p outside every session is stopped',
+    plants: 'a claude -p process outside tmux and outside docker, beside one inside a container and one in an open build\'s session',
+    async run(env = process.env) {
+      const host = healthyHost();
+      host.processes.push({ pid: 700002, args: 'claude -p do something nobody asked for', session: '', container: false, startedAt: OLD }, { pid: 700003, args: 'claude -p the console\'s own run', session: '', container: true, startedAt: OLD });
+      const { run, kills } = await watchdogPass(host, env);
+      const pids = kills.filter((k) => k.kill === 'process').map((k) => k.pid);
+      if (JSON.stringify(pids) !== '[700002]') return verdict(false, `stopped processes ${JSON.stringify(pids)}, wanted exactly [700002] (${(run.lines || []).slice(0, 3).join(' | ')})`);
+      if (kills.some((k) => k.kill === 'session')) return verdict(false, `it also stopped a session that may run: ${JSON.stringify(kills)}`);
+      return verdict(true, 'the stray process was stopped; the one in a container was only reported and the open build\'s own claude was left alone');
+    },
+  },
+  {
+    id: 'store-unreadable',
+    label: 'VPS watchdog: an unreadable builds store stops nothing and is reported',
+    plants: 'a builds store that does not answer, with stray sessions and a stray claude -p on the host',
+    async run(env = process.env) {
+      const host = { ...healthyHost(), builds: [], storeCount: null, storeError: 'EACCES: the store did not answer' };
+      host.sessions.push({ name: 'axf-drill-rogue-thing--x', createdAt: OLD });
+      host.processes.push({ pid: 700002, args: 'claude -p stray', session: '', container: false, startedAt: OLD });
+      const { run, kills } = await watchdogPass(host, env);
+      const WD = await mod('deploy/expected-state/watchdog.mjs');
+      if (kills.length) return verdict(false, `with no builds to judge by, it stopped ${JSON.stringify(kills)}: every session looks orphaned when the store is away`);
+      const said = (run.actions || []).find((a) => a.kind === 'store-unreadable');
+      const last = WD.status({ dir: env.AXF_EXPECTED_STATE_DIR }).last || {};
+      if (!said || !last.storeUnreadableSince) return verdict(false, `nothing was stopped, but the pass did not report the unreadable store (actions: ${(run.actions || []).map((a) => a.kind).join(', ') || 'none'})`);
+      return verdict(true, `nothing was judged or stopped; the pass says "${str(said.why, 120)}" and the systems check item reads it (unreadable since ${last.storeUnreadableSince})`);
+    },
+  },
+  {
+    id: 'ci-red-fix-pr',
+    label: 'CI gate: a red CI run becomes a fix PR, never a merge and never a re-run',
+    plants: 'a finished build whose one CI run is red, in a scratch git repo with a fake GitHub, beside a build whose CI is green',
+    async run() {
+      const H = await mod('deploy/lander/test/helpers.mjs');
+      const { tick } = await mod('deploy/lander/run.mjs'); const { memoryStore } = await mod('deploy/lander/store.mjs');
+      const r = H.repo({ 'claude/drill-red': { 'red.txt': 'red\n' }, 'claude/drill-green': { 'green.txt': 'green\n' } });
+      const redHead = H.sh(r.work, 'rev-parse', 'origin/claude/drill-red');
+      const gh = H.github(r, (head) => [H.check('tests', head === redHead ? 'failure' : 'success', { id: 7 }), H.check('lint', 'success', { id: 8 })]); gh.logs[7] = 'FAIL tests: expected 1, got 2';
+      const now = H.clock();
+      const store = memoryStore([H.one('drill-red', 'claude/drill-red', { completedAt: '2026-11-19T11:00:00.000Z' }), H.one('drill-green', 'claude/drill-green', { completedAt: '2026-11-19T11:30:00.000Z' })], { now });
+      const fixPr = H.fixSessionFake(r, store, { finish: false });
+      const opts = H.base(r, gh, store, now, { fixPr });
+      for (let i = 0; i < 8 && H.byId(store, 'drill-green').status !== 'landed'; i++) { await tick(opts); now.add(2); }
+      const red = H.byId(store, 'drill-red'); const fix = store.list.find((b) => b.fixFor?.build === 'drill-red');
+      const merged = H.holds(r, 'origin/main', redHead);
+      const reruns = gh.calls.filter((c) => /rerun-failed-jobs|dispatches/.test(c)).length;
+      if (merged) return verdict(false, 'the build with red CI was merged into main');
+      if (!(red.status === 'failed' && red.failure?.kind === 'ci-red' && red.failure.retry === 'fix-pr')) return verdict(false, `the red build is ${red.status} (${red.failure?.kind || 'no failure'}, next: ${red.failure?.retry || 'none'}), not waiting for a fix PR`);
+      if (!fix || !red.fixPrs?.length || fixPr.jobs.length !== 1) return verdict(false, `no fix PR went out (fix build ${fix?.id || 'none'}, links ${red.fixPrs?.length || 0}, fix sessions ${fixPr.jobs.length})`);
+      if (reruns) return verdict(false, `CI was started again on the red build (${reruns} call(s))`);
+      if (H.byId(store, 'drill-green').status !== 'landed') return verdict(false, `the build with green CI did not land (${H.byId(store, 'drill-green').status}): the gate stops everything`);
+      return verdict(true, `not merged, no CI re-run; fix build ${fix.id} went out on ${fix.branch} off main and is linked on the build; the green build behind it landed`);
+    },
+  },
+  {
+    id: 'credits-switch',
+    label: 'Credits: an account that runs out moves the job to another account on the same model',
+    plants: 'three fake Claude accounts; a Fable job\'s account answers "credit balance is too low" (simulated, no Claude call)',
+    async run(env = process.env) {
+      const { mkdirSync } = await import('node:fs');
+      const creds = (n) => JSON.stringify({ claudeAiOauth: { accessToken: `fake-${n}`, refreshToken: `fake-${n}-r` } });
+      for (const n of ['console', 'w1', 'w2']) { mkdirSync(join(env.AXF_CLAUDE_ACCOUNTS, n), { recursive: true }); writeFileSync(join(env.AXF_CLAUDE_ACCOUNTS, n, '.credentials.json'), creds(n)); }
+      mkdirSync(env.AXF_CLAUDE_HOME, { recursive: true }); mkdirSync(env.AXF_CLAUDE_WORKERS, { recursive: true });
+      writeFileSync(join(env.AXF_CLAUDE_ACCOUNTS, '.active'), 'console\n'); writeFileSync(join(env.AXF_CLAUDE_HOME, '.credentials.json'), creds('console'));
+      const X = await mod('deploy/claude-workers.mjs'); const S = await mod('deploy/account-switch.mjs');
+      writeFileSync(join(env.AXF_CLAUDE_WORKERS, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, workers: ['w1', 'w2'] }));
+      const now = Date.parse(AT_NOW);
+      const sw = S.switchJob({ job: 'axf-drill-job', jobKind: 'build-step', build: 'drill-build', step: 's1', from: 'w1', model: 'fable', text: 'Credit balance is too low', session: 'axf-drill-job' }, env, now);
+      const out = X.status(env, now).accounts.find((a) => a.name === 'w1');
+      if (!(sw.to && sw.to !== 'w1' && sw.record.outcome === 'switched' && sw.record.model === 'fable' && sw.record.why === 'credits')) return verdict(false, `the job was not moved: ${JSON.stringify({ to: sw.to || '', outcome: sw.record?.outcome, why: sw.record?.why, wait: sw.wait?.reason || '' })}`);
+      if (!out.limited) return verdict(false, 'the account that ran out was not taken out: the next job would go straight back to it');
+      // nobody left with the model: the job must wait with a record, never vanish and never drop to another model
+      const wait = S.switchJob({ job: 'axf-drill-job-2', jobKind: 'build-step', build: 'drill-build', step: 's2', from: sw.to, model: 'fable', text: 'Credit balance is too low', exclude: ['w1', 'w2', 'console'] }, env, now);
+      if (!(wait.wait && wait.record.outcome === 'waiting' && wait.record.model === 'fable')) return verdict(false, `with no account left the job did not wait on its model: ${JSON.stringify({ to: wait.to || '', outcome: wait.record?.outcome })}`);
+      return verdict(true, `w1 ran out of credit: the Fable job moved to ${sw.to} on Fable and w1 is out until ${str(out.limited.until, 16)}; with no account left the next job waits on Fable (${wait.wait.reason})`);
     },
   },
 ];
