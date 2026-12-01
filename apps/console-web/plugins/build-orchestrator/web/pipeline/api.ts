@@ -1,0 +1,74 @@
+/**
+ * The Pipeline screen's client side: the types of the pipeline snapshot (pipeline-snapshot@1, deploy/pipeline-status)
+ * and the calls that read it. The same routes MCP (pipeline_status / pipeline_events / pipeline_service), the CLI
+ * (`axf pipeline …`) and voice read; the screen adds nothing of its own.
+ */
+import { pluginApi } from '@console/plugins';
+import { FOLDER } from '../ui';
+
+export type Tone = 'muted' | 'info' | 'accent' | 'warning' | 'success' | 'danger';
+export interface ChipFlags { active: boolean; held: boolean; stopped: boolean; failed: boolean; stuck: boolean; emergency: boolean; hand: boolean; fix: boolean }
+export interface BuildChip {
+  id: string; number: string; title: string; status: string; label: string; stage: string; priority: string; model: string; account: string;
+  since: string; ageSec: number | null; tone: Tone; flags: ChipFlags; why?: string; attempt?: number; failedFrom?: string; heldBy?: string; heldAt?: string;
+  pr: string; steps: { done: number; total: number }; session: string;
+}
+export interface Stage { id: string; label: string; about: string; count: number; builds: BuildChip[] }
+export interface Lane { slot: number; id: string; state: 'busy' | 'free'; build: string; title: string; number: string; step: string; stepText: string; model: string; account: string; session: string; kind: string; priority: string; by: string; startedAt: string; runningSec: number | null }
+export interface Slots { cap: number; used: number; free: number; queued: number; emergency: { used: number; cap: number } | null; lanes: Lane[] }
+export interface Trip { at: string; build: string; why: string }
+export interface Gate { id: string; label: string; about: string; state: 'ok' | 'holding' | 'off' | 'unknown'; holding?: string[]; active?: string; lastTrip: Trip | null; lastTripAgeSec: number | null }
+export interface AttentionRow { id: string; number: string; title: string; status: string; label: string; stage: string; ageSec: number | null; since: string; why: string; by?: string }
+export interface ServiceRun { at: string; result: 'ok' | 'failed' | 'running' | 'unknown'; exit: number | null }
+export interface Service {
+  id: string; label: string; about: string; kind: 'timer' | 'cron'; unit: string; known: boolean;
+  state: 'running' | 'on' | 'off' | 'failed' | 'missing' | 'unknown'; enabled: boolean | null; schedule: string; lastRun: ServiceRun | null; nextRun: string;
+  settings: { cli: string; address: string; rest: string } | null; log: { source: string; lines: string[] }; extra: Record<string, unknown>;
+}
+export interface Snapshot {
+  $axf: 'pipeline-snapshot@1'; generatedAt: string; host: string; stages: Stage[]; counts: Record<string, number>;
+  active: { id: string; number: string; title: string; status: string; label: string; since: string; ageSec: number | null } | null; breach: string[];
+  slots: Slots | null; gates: Gate[]; attention: { held: AttentionRow[]; stopped: AttentionRow[]; failed: AttentionRow[]; stuck: AttentionRow[] };
+  services: Service[] | null; missing: string[];
+}
+export interface StatusAnswer { ok: boolean; snapshot: Snapshot; fresh: boolean; ageSec: number | null; maxAgeSec?: number; source: 'live' | 'host-file' | 'console' }
+export interface PipelineEvent { id: string; at: string; source: 'builds' | 'lander' | 'watchdog'; service: string; build: string; kind: string; text: string; by: string }
+export interface EventsAnswer { ok: boolean; events: PipelineEvent[]; cursor: string; generatedAt: string; sources: Record<string, string> }
+
+export const pipelineApi = pluginApi(FOLDER, 'Pipeline', { unavailable: 'The build orchestrator is switched off or its server part is not running.' });
+/** The whole pipeline in one snapshot (the same answer as GET /api/pipeline/status). */
+export const loadStatus = () => pipelineApi.call<StatusAnswer>('pipeline-status');
+/** What happened since `cursor` ('' = the newest), optionally for one build or one service. */
+export const loadEvents = (cursor = '', q: { build?: string; service?: string; limit?: number } = {}) => {
+  const p = new URLSearchParams();
+  if (cursor) p.set('since', cursor);
+  if (q.build) p.set('build', q.build);
+  if (q.service) p.set('service', q.service);
+  if (q.limit) p.set('limit', String(q.limit));
+  const qs = p.toString();
+  return pipelineApi.call<EventsAnswer>(`pipeline-events${qs ? `?${qs}` : ''}`);
+};
+
+// ------------------------------------------------------------------ plain words for times
+
+/** "12 s", "8 min", "3 h", "2 d": how long, short enough for a chip. */
+export function ageText(sec: number | null | undefined): string {
+  if (sec == null || !Number.isFinite(sec)) return '';
+  if (sec < 90) return `${Math.max(0, Math.round(sec))} s`;
+  if (sec < 5400) return `${Math.round(sec / 60)} min`;
+  if (sec < 48 * 3600) return `${Math.round(sec / 3600)} h`;
+  return `${Math.round(sec / 86400)} d`;
+}
+/** The time of day of an ISO moment, in the reader's own clock: "14:05". */
+export function clockText(iso: string | undefined): string {
+  const t = Date.parse(iso ?? '');
+  return Number.isFinite(t) ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+}
+/** A running time that ticks: h:mm:ss (or m:ss) since `iso`, at `now`. */
+export function runningText(iso: string | undefined, now: number): string {
+  const t = Date.parse(iso ?? '');
+  if (!Number.isFinite(t)) return '';
+  const s = Math.max(0, Math.floor((now - t) / 1000));
+  const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}

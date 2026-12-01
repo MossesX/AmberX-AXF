@@ -1,0 +1,12 @@
+/* The Pipeline screen (view:pipeline). Every colour, size, gap, radius and border is a theme token. */
+
+.axp-pipeline { container: axp-pipeline / inline-size; min-width: 0 }
+.axp-pipeline__bar { min-width: 0 }
+.axp-pipeline__body { min-width: 0 }
+
+/* not live: the last data stays, the live markings go. Tones fall back to the muted text colour and nothing pulses. */
+.axp-pipeline__stale-why { color: var(--fx-muted) }
+.axp-pipeline.is-stale .axp-pipeline__body { opacity: var(--fx-opacity-muted) }
+
+.axp-pipeline__summary { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md) }
+.axp-pipeline__counts { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); list-style: none; margin: 0; padding: 0 }
