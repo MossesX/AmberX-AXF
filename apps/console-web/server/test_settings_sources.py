@@ -51,8 +51,9 @@ def test_real_registry() -> None:
     assert len(reg["files"]) >= 2 and len(reg["sources"]) >= 4
     for s in reg["sources"]:
         st = s["store"]
-        assert SS.check_write(reg, st["key"], st["module"])["ok"] is True, s["id"]
-        assert SS.check_write(reg, st["key"], "plugin:nobody/store.py")["code"] == "not_owner", s["id"]
+        key = SS.owned_key(s)  # `<scope>.<key>` for a scoped store, else the key
+        assert SS.check_write(reg, key, st["module"])["ok"] is True, s["id"]
+        assert SS.check_write(reg, key, "plugin:nobody/store.py")["code"] == "not_owner", s["id"]
         for a in s.get("aliases") or []:
             assert SS.check_write(reg, a["key"], a["module"])["code"] == "alias", a["key"]
     assert SS.registry() is reg, "cached until a registry file changes"

@@ -258,6 +258,26 @@ function serverSettings(ps, tabs) {
       });
     }
   }
+  // A plugin's own server-side settings (console-control-settings@1, `control-settings.json` in its folder): settings
+  // that live in a service of the plugin and on a screen other than Settings. Appended last, in the file's order. Each
+  // address is `<base>/setting:<key>` (the screen and card the setting is on), so open / focus lands there.
+  for (const p of ps) {
+    const f = join(p.dir, 'control-settings.json');
+    if (!existsSync(f)) continue;
+    let r; try { r = json(f); } catch { continue; }
+    if (r.$axf !== 'console-control-settings@1' || typeof r.service !== 'string' || typeof r.base !== 'string') continue;
+    for (const s of r.settings ?? []) {
+      if (!s || typeof s.key !== 'string' || typeof s.label !== 'string') continue;
+      out.push({
+        address: `${r.base}/setting:${enc(s.key)}`, kind: 'setting', label: s.label, key: s.key, type: s.kind ?? 'text',
+        ...(Array.isArray(s.options) ? { options: s.options } : {}),
+        ...(typeof s.min === 'number' ? { min: s.min } : {}), ...(typeof s.max === 'number' ? { max: s.max } : {}),
+        ...(s.personOnly === true ? { personOnly: true } : {}), ...(typeof s.store === 'string' ? { store: s.store } : {}),
+        detail: r.detail ?? p.m.name, keywords: words(s.key, s.keywords ?? [], r.keywords ?? []),
+        runs: 'server', service: r.service, plugin: p.m.id,
+      });
+    }
+  }
   return out;
 }
 

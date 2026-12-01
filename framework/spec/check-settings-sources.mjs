@@ -65,8 +65,10 @@ for (const c of fx.resolve) { const r = SS.resolveKey(fx.registry, c.key, { stor
 { let e = null; try { SS.guardWrite(fx.registry, { key: 'maxBuilds', store: 'plugin:agent-slots/server/routes.py' }); } catch (x) { e = x; }
   ok(e instanceof SS.SettingsSourceError && e.code === 'not_owner' && /framework\/cli\/build-limit\.mjs/.test(e.message), 'guardWrite throws on a write from a store that is not the owner, naming the owner'); }
 for (const s of reg.sources) {
-  ok(SS.checkWrite(reg, { key: s.store.key, store: s.store.module }).ok, `the real registry: ${s.id} is written by its owner`);
-  ok(SS.checkWrite(reg, { key: s.store.key, store: 'plugin:nobody/store.py' }).code === 'not_owner', `the real registry: ${s.id} is refused from another store`);
+  // the name the setting goes by outside its own file: `<scope>.<key>` for a scoped store, else the key
+  ok(SS.checkWrite(reg, { key: SS.ownedKey(s), store: s.store.module }).ok, `the real registry: ${s.id} is written by its owner`);
+  ok(SS.checkWrite(reg, { key: SS.ownedKey(s), store: 'plugin:nobody/store.py' }).code === 'not_owner', `the real registry: ${s.id} is refused from another store`);
+  if (s.store.scope) ok(SS.checkWrite(reg, { key: s.store.key, store: 'plugin:nobody/store.py' }).known === false || reg.sources.some((o) => !o.store.scope && o.store.key === s.store.key), `the real registry: the bare name ${s.store.key} of scoped ${s.id} stays free for other stores`);
   for (const al of s.aliases ?? []) ok(SS.checkWrite(reg, { key: al.key, store: al.module }).code === 'alias', `the real registry: alias ${al.key} is never written again`);
 }
 

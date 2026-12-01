@@ -1,4 +1,5 @@
 import type { AxfWebLibrary } from '@console/axf/react/library';
+import type { SettingSpec } from '@console/axf/core';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
 import { flashWhenReady, setPriorityHost, type PriorityHost } from '@console/axf/react';
@@ -25,6 +26,8 @@ import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
 import { LimitsPanel } from './limits';
 import { ES_VIEW, ExpectedStatePage, registerExpectedState } from './ExpectedState';
 import { WatchdogsPanel, loadWatchdogs, passLine, registerWatchdogs, runWatchdogs, statusLine } from './Watchdogs';
+import landerControl from '../control-settings.json';
+import { PIPELINE_VIEW, parsePipelineArg, pipelineIntent } from './pipeline/intent';
 
 const ACTION_LABEL: Record<BuildAction, string> = { unqueue: 'Back to Pending', hold: 'Hold (stays in the Queue)', release: 'Release from hold', archive: 'Move to the Archive', unarchive: 'Bring back from the Archive', delete: 'Delete (kept in Deleted)', restore: 'Restore' };
 const ACTION_ICON: Record<BuildAction, string> = { unqueue: 'arrow-left', hold: 'pause', release: 'play', archive: 'package', unarchive: 'undo', delete: 'trash', restore: 'undo' };
@@ -103,6 +106,12 @@ setPriorityHost({
   waiting: (build) => priorityApi.call(`priority/${encodeURIComponent(build)}`),
   set: async (builds, priority) => { await priorityApi.post('priority', { builds, priority }); },
 });
+
+/** One "open it there" row per lander setting (control-settings.json: the same list console-control indexes). */
+const LANDER_LINKS: SettingSpec[] = (landerControl.settings as { key: string; label: string; description?: string }[]).map((x) => ({
+  key: `build-orchestrator.open.${x.key}`, label: x.label, kind: 'action' as const, icon: 'chevron-right', target: 'pipeline.show:services:service.lander',
+  description: `${x.label}. ${x.description ?? ''} Lander card, Pipeline screen (Services).`.trim(),
+}));
 
 export const plugin: AxfWebLibrary = {
   id: 'ai.amberx.axf.console.build-orchestrator',
@@ -210,6 +219,9 @@ export const plugin: AxfWebLibrary = {
       keywords: ['build store', 'store profile', 'switch build store', 'old', 'fresh'], focus: { kind: 'action' as const, spec: 'build-orchestrator.store-profiles' },
     }]);
     // deep link (console_open / voice "open the API limits"): Settings → Plugins → Build orchestrator, this panel
+    // pipeline.show[:map|services|list|activity[:<card or chip id>]]: open the Pipeline screen on a view, with a card in view
+    rt.actions.register('pipeline.show', ([a, b]) => { pipelineIntent.set(parsePipelineArg([a, b].filter(Boolean).join(':'))); rt.navigate(PIPELINE_VIEW); },
+      { label: 'Open the Pipeline screen (map, services, list or activity)', params: true, effect: 'navigate' });
     rt.actions.register('build-orchestrator.limits', () => rt.dispatch('settings.open:build-orchestrator'), { label: 'Orchestrator API limits & routing rules', effect: 'navigate' });
     rt.actions.register('build-orchestrator.groups', () => rt.dispatch('settings.open:build-orchestrator'), { label: 'Build orchestrator: the Groups board (Settings → Plugins → Build orchestrator)', effect: 'navigate' });
     rt.actions.register('build-orchestrator.group-add', ([arg]) => { const a = splitArg(arg); groupCall('groups', { op: 'assign', groups: [a.group], builds: a.list, mode: 'add' }, `${a.list.join(', ')} → ${a.group}`); }, { label: 'Build orchestrator: put builds in a group (<group>|<build>,<build>)' });
@@ -340,6 +352,12 @@ export const plugin: AxfWebLibrary = {
   contextMenu: [{ id: 'build-orchestrator.pending', target: 'axf-pending-item', items: [{ id: 'build-orchestrator.open', label: 'Open in Build orchestrator', icon: 'layers', action: 'build-orchestrator.open' }] },
     { id: 'build-orchestrator.default', target: 'default', order: 91, items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', action: 'nav:build-orchestrator' }] }],
   settingsTabs: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', order: 90, parent: 'plugins' }],
+  // The lander's settings live on the lander card of the Pipeline screen (Services view). These rows make them findable
+  // from the Settings search ('lander', 'size cap'): each one opens that card. The values themselves have one true
+  // source (deploy/lander/settings.mjs) and are read and set there, or through console-control (setting:lander.<key>).
+  settings: [{ id: 'build-orchestrator.lander', label: 'Lander', icon: 'layers', tab: 'build-orchestrator', order: 15,
+    description: 'The lander lands finished builds one at a time. Its settings are on the lander card of the Pipeline screen (Services).',
+    settings: LANDER_LINKS }],
   settingsPanels: [
     { id: 'build-orchestrator.fill', tab: 'build-orchestrator', title: 'Fill every slot', icon: 'layers', order: 5, render: () => <FillSettingsPanel api={pipeApi} /> },
     { id: 'build-orchestrator.store-profiles', tab: 'build-orchestrator', title: 'Build store', icon: 'box', order: 8, render: () => <StoreProfilesPanel /> },

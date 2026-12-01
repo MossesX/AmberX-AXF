@@ -5,7 +5,8 @@
  * framework/cli/settings-audit.mjs loadSources) names one owner per setting: `sources[].store { file, key, module }`,
  * with the old keys as read `aliases[] { key, store, module }`. This module answers, for any writer:
  *
- *   ownerOf(reg, key)                → the source that owns `key` (as its stored key, a per-item key, or an alias), or null
+ *   ownerOf(reg, key)                → the source that owns `key` (as its stored key, a per-item key, or an alias), or null.
+ *                                      A source with `store.scope` owns `<scope>.<key>`, never the bare key name
  *   checkWrite(reg, { key, store })  → { ok, code, why, owner }: a write is refused when `store` is not the key's owner
  *   guardWrite(reg, { key, store })  → the same, throwing SettingsSourceError on a refusal
  *   resolveKey(reg, key, { store })  → the one key to read and write instead: { key, module, file, alias }
@@ -31,7 +32,13 @@ export function perItemMatch(pattern, key) {
   const re = new RegExp(`^${p.split(/<[^>]+>/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^.]+')}$`);
   return re.test(str(key));
 }
-const ownsKey = (s, key) => !!s?.store && (s.store.key === key || perItemMatch(s.store.perItem, key));
+/**
+ * The name a source's key goes by outside its own file. A store whose key names are common words (`enabled`,
+ * `maxAttempts`) declares a `scope` (`lander`): everyone else, and every address, says `lander.enabled`, and the bare
+ * name stays free for other stores' own settings.
+ */
+export const ownedKey = (s) => (s?.store?.scope ? `${s.store.scope}.${s.store.key}` : str(s?.store?.key));
+const ownsKey = (s, key) => !!s?.store && (ownedKey(s) === key || (!s.store.scope && perItemMatch(s.store.perItem, key)));
 /** An alias name that cannot be mistaken for another store's own key: dotted, or long (the CI check's rule). */
 const distinctName = (key) => key.includes('.') || key.length >= 9;
 
@@ -50,7 +57,7 @@ export function ownerOf(reg, key, { store = '' } = {}) {
   return null;
 }
 
-const ownerView = (s) => ({ id: str(s.id), label: str(s.label), key: str(s.store?.key), module: storeRef(s.store?.module), file: str(s.store?.file) });
+const ownerView = (s) => ({ id: str(s.id), label: str(s.label), key: ownedKey(s), module: storeRef(s.store?.module), file: str(s.store?.file) });
 
 /** May `store` write `key`? → { ok, code, why, known, key, store, owner } */
 export function checkWrite(reg, { key, store = '' } = {}) {
@@ -70,7 +77,7 @@ export function guardWrite(reg, w) { const r = checkWrite(reg, w); if (!r.ok) th
 export function resolveKey(reg, key, { store = '' } = {}) {
   const hit = ownerOf(reg, key, { store });
   if (!hit) return { key: str(key), module: storeRef(store), file: '', alias: false, known: false };
-  return { key: hit.alias ? str(hit.source.store.key) : str(key), module: storeRef(hit.source.store.module), file: str(hit.source.store.file), alias: !!hit.alias, known: true };
+  return { key: hit.alias ? ownedKey(hit.source) : str(key), module: storeRef(hit.source.store.module), file: str(hit.source.store.file), alias: !!hit.alias, known: true };
 }
 
 /**

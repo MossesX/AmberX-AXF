@@ -565,6 +565,11 @@ router.include_router(_checkin.router_for(brett_click))
 from . import gate_drill as _gate_drill  # noqa: E402
 
 router.include_router(_gate_drill.router_for(brett_click))
+# The lander's settings as a console service (axf.lander-settings@1): console-control reads and sets `setting:lander.<key>`
+# through it (server/lander_settings.py → deploy/lander/settings.mjs, the one writer).
+from . import lander_settings as _lander_settings  # noqa: E402
+
+_lander_settings.provide(FOLDER)
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402

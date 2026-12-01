@@ -58,9 +58,16 @@ def per_item_match(pattern: Any, key: Any) -> bool:
     return re.fullmatch(rx, _s(key)) is not None
 
 
+def owned_key(s: dict[str, Any]) -> str:
+    """The name a source's key goes by outside its own file: `<scope>.<key>` when the store declares a scope (its key
+    names are common words such as `enabled`), else the key itself."""
+    st = s.get("store") or {}
+    return f'{st["scope"]}.{_s(st.get("key"))}' if st.get("scope") else _s(st.get("key"))
+
+
 def _owns(s: dict[str, Any], key: str) -> bool:
     st = s.get("store") or {}
-    return bool(st) and (st.get("key") == key or per_item_match(st.get("perItem"), key))
+    return bool(st) and (owned_key(s) == key or (not st.get("scope") and per_item_match(st.get("perItem"), key)))
 
 
 def _distinct_name(key: str) -> bool:
@@ -93,7 +100,7 @@ def owner_of(reg: Any, key: Any, store: Any = "") -> dict[str, Any] | None:
 
 def _owner_view(s: dict[str, Any]) -> dict[str, str]:
     st = s.get("store") or {}
-    return {"id": _s(s.get("id")), "label": _s(s.get("label")), "key": _s(st.get("key")), "module": store_ref(st.get("module")), "file": _s(st.get("file"))}
+    return {"id": _s(s.get("id")), "label": _s(s.get("label")), "key": owned_key(s), "module": store_ref(st.get("module")), "file": _s(st.get("file"))}
 
 
 def check_write(reg: Any, key: Any, store: Any = "") -> dict[str, Any]:
@@ -124,7 +131,7 @@ def resolve_key(reg: Any, key: Any, store: Any = "") -> dict[str, Any]:
     if not hit:
         return {"key": _s(key), "module": store_ref(store), "file": "", "alias": False, "known": False}
     st = hit["source"].get("store") or {}
-    return {"key": _s(st.get("key")) if hit["alias"] else _s(key), "module": store_ref(st.get("module")), "file": _s(st.get("file")), "alias": bool(hit["alias"]), "known": True}
+    return {"key": owned_key(hit["source"]) if hit["alias"] else _s(key), "module": store_ref(st.get("module")), "file": _s(st.get("file")), "alias": bool(hit["alias"]), "known": True}
 
 
 # ---------------------------------------------------------------------- the registry on disk

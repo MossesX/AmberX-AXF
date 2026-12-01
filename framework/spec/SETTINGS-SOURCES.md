@@ -50,6 +50,13 @@ same question the same way (both replay `framework/spec/fixtures/settings-source
 Wired in today: the pipeline's `saveSettings` (JS) and the console-control server setter `set_server_setting`
 (Python). A new settings writer calls the guard with its own module reference.
 
+### Scoped keys
+
+A store whose key names are common words (`enabled`, `maxAttempts`, `cleanup`) declares `store.scope`. Everyone
+else, and every address, then says `<scope>.<key>` (`lander.enabled`), which is the name the resolver owns; the bare
+name stays free for other stores' own settings. The lander's settings are registered this way (owner
+`deploy/lander/settings.mjs`, scope `lander`), and so are their console-control addresses (`setting:lander.<key>`).
+
 ## The duplicates ratchet
 
 `framework/spec/settings-sources-baseline.json` lists every setting key name defined in more than one store today

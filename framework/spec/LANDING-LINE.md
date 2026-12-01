@@ -170,6 +170,13 @@ and one bad value in a patch saves nothing of it.
 | MCP (plugin commands) | `auto-lander-settings` | `auto-lander-settings-set` |
 | Voice (AmberX) | "what is the lander's size cap" | "set the lander size cap to 3000" |
 
+Findable and drivable (H2): every setting is in the console's search and Settings search ("lander", "size cap") and is
+a console-control target, `setting:lander.<key>`, on the lander card of the Pipeline screen's Services view
+(`view:pipeline/tab:pipeline.view=services/panel:service.lander/setting:lander.sizeCapLines`). `open` lands on the
+card; `state` and `set` go through the console service `axf.lander-settings@1` to the same writer (REST
+`/api/console-control`, the `console_control_*` MCP tools, `axf console set …`, voice). The list is declared in the
+build orchestrator's `control-settings.json` and appended last to the control inventory.
+
 These are the routes the pending builds `auto-lander-settings-log-placeholder` and
 `auto-lander-status-tab-rest-mcp-settings` planned; both were merged into build
 `pipeline-tighten-up-all-in-one-build`.
