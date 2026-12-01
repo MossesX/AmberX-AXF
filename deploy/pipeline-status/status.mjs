@@ -16,6 +16,10 @@
  *                                                           watchdogs, the orchestrator tick, the check-in, the gate
  *                                                           drill and every axf timer and cron job, read now
  *
+ *   node deploy/pipeline-status/status.mjs events [--since <cursor>] [--limit n] [--build id] [--service s] [--json]
+ *                                                           the activity feed (events.mjs): what happened, from the builds
+ *                                                           journal, the lander log and the watchdog log
+ *
  * The kept snapshot lives in the hub data folder the host and the console both see
  * (<projects>/amberx-axf/_data/pipeline-status/snapshot.json; AXF_PIPELINE_STATUS_DIR). REST: GET /api/pipeline/status.
  * A part that cannot be read (the slots, the hold, the store) is named in `missing`; the rest is still answered.
@@ -28,6 +32,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as C from './core.mjs';
 import * as S from './services.mjs';
+import * as E from './events.mjs';
 
 export { SCHEMA, STAGES, freshness, snapshotOf, summaryLines } from './core.mjs';
 const SELF = fileURLToPath(import.meta.url);
@@ -92,6 +97,8 @@ export async function snapshot(env = process.env, now = Date.now()) {
 export async function writeSnapshot(env = process.env, now = Date.now()) {
   const s = await snapshot(env, now);
   writeJson(snapshotFile(env), s);
+  // the lander log's tail goes along, so the console's activity feed can read it (events.mjs)
+  try { E.mirrorLanderLog(env); } catch { /* the feed says the lander log is not readable */ }
   return s;
 }
 
@@ -107,17 +114,24 @@ export function lastSnapshot(env = process.env, now = Date.now()) {
 
 async function main(argv) {
   const json = argv.includes('--json');
-  const [cmd = 'show'] = argv.filter((a) => !a.startsWith('--'));
+  const valued = new Set(['--since', '--limit', '--build', '--service', '--source']);
+  const [cmd = 'show'] = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
   const print = (o, text) => console.log(json ? JSON.stringify(o) : text);
   if (cmd === 'show') { const s = await snapshot(); return print({ ok: true, snapshot: s, fresh: true, ageSec: 0, source: 'live' }, C.summaryLines(s).join('\n')); }
   if (cmd === 'write') { const s = await writeSnapshot(); return print({ ok: true, snapshot: s, fresh: true, ageSec: 0, source: 'live', file: snapshotFile() }, `written ${snapshotFile()}\n${C.summaryLines(s).slice(0, 3).join('\n')}`); }
   if (cmd === 'services') { const list = await S.servicesNow(); return print({ ok: true, services: list, generatedAt: new Date().toISOString() }, S.serviceLines(list).join('\n')); }
+  if (cmd === 'events') {
+    // the activity feed (events.mjs): events [--since <cursor>] [--limit n] [--build id] [--service s]
+    const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? str(argv[i + 1], 600) : ''; };
+    const r = await E.eventsSince(flag('since'), { limit: Number(flag('limit')) || undefined, build: flag('build'), service: flag('service'), source: flag('source') });
+    return print({ ok: true, ...r }, `${E.eventLines(r.events).join('\n') || 'nothing happened'}\n(cursor ${r.cursor})`);
+  }
   if (cmd === 'last') {
     const r = lastSnapshot();
     if (!r.ok) process.exitCode = 1;
     return print(r, r.ok ? `${r.fresh ? 'fresh' : 'STALE'} (${r.ageSec} s old)\n${C.summaryLines(r.snapshot).join('\n')}` : r.why);
   }
-  process.exitCode = 2; print({ ok: false, error: `unknown command "${cmd}"` }, 'usage: status.mjs [--json] | write | last | services');
+  process.exitCode = 2; print({ ok: false, error: `unknown command "${cmd}"` }, 'usage: status.mjs [--json] | write | last | services | events [--since c] [--limit n] [--build id] [--service s]');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === SELF) await main(process.argv.slice(2));

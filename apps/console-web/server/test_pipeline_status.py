@@ -95,6 +95,25 @@ def main() -> None:
     bad = c.get("/api/pipeline/status")
     check(bad.status_code == 503 and bad.json()["detail"], "nothing to answer at all: 503 with the reason")
     PS.CLI = real
+
+    # the activity feed: GET /api/pipeline/events, with the since cursor
+    os.environ.update({"AXF_LANDER_LOG": str(TMP / "lander.log"), "AXF_EXPECTED_STATE_DIR": str(TMP / "es")})
+    (TMP / "es").mkdir(exist_ok=True)
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    (TMP / "lander.log").write_text(f"{now} -  nothing to land\n{now} two failed in running-ci, attempt 1: CI is red\n")
+    (TMP / "es" / "watchdog.jsonl").write_text(json.dumps({"at": now, "dryRun": False, "actions": [{"kind": "kill-session", "target": "session axf-rogue--x", "build": "rogue", "why": "no build"}], "lines": ["stopped session axf-rogue--x: no build"]}) + "\n")
+    ev = c.get("/api/pipeline/events")
+    body = ev.json()
+    check(ev.status_code == 200 and body["$axf"] == "pipeline-events@1" and body["cursor"] and {e["source"] for e in body["events"]} >= {"lander", "watchdog"}, "GET /api/pipeline/events answers the feed from its sources")
+    check(not any("nothing to land" in e["text"] for e in body["events"]) and all(set(e) >= {"id", "at", "source", "service", "build", "kind", "text"} for e in body["events"]), "idle lander ticks are not events; every event says when, where and what")
+    again = c.get("/api/pipeline/events", params={"since": body["cursor"]}).json()
+    check(again["events"] == [], "with the cursor, only what happened since: nothing")
+    with (TMP / "lander.log").open("a") as f:
+        f.write(time.strftime("%Y-%m-%dT%H:%M:%S.999Z", time.gmtime(time.time() + 2)) + " two fix attempt 1 started\n")
+    more = c.get("/api/pipeline/events", params={"since": body["cursor"]}).json()
+    check([(e["source"], e["build"], e["kind"]) for e in more["events"]] == [("lander", "two", "fix")], "then exactly the new event")
+    check(all(e["service"] == "lander" for e in c.get("/api/pipeline/events", params={"service": "lander"}).json()["events"]) and len(c.get("/api/pipeline/events", params={"limit": 1}).json()["events"]) == 1, "service and limit narrow it")
+    check(TestClient(app).get("/api/pipeline/events").status_code == 401, "the feed is behind the console's auth too")
     print(f"pipeline status (REST): {n} checks passed")
 
 

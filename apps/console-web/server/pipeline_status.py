@@ -5,6 +5,9 @@ the agent slot lanes, the active build, every gate with its state and last trip,
 for how long, and `generatedAt` so a reader can tell fresh from stale.
 
     GET /api/pipeline/status      → { ok, snapshot: pipeline-snapshot@1, fresh, ageSec, maxAgeSec, source }
+    GET /api/pipeline/events      → { ok, events, cursor, generatedAt, sources } (pipeline-events@1): the activity feed
+                                    from the builds journal, the lander log and the watchdog log. ?since=<cursor> gives
+                                    only what happened since; ?limit= ?build= ?service= ?source= narrow it
 
 Where the answer comes from (`source`):
   live        this server is on the VPS host (AXF_PIPELINE_STATUS_HOST=1): the snapshot is made now
@@ -87,6 +90,20 @@ def router_for(auth: Callable[..., Any]) -> APIRouter:
         out = read_status()
         if not out.get("ok"):
             raise HTTPException(503, out.get("why") or "the pipeline status could not be read")
+        return out
+
+    @r.get("/api/pipeline/events")
+    def pipeline_events(since: str = "", limit: int = 100, build: str = "", service: str = "", source: str = "") -> dict[str, Any]:
+        """The activity feed (pipeline-events@1): what happened, oldest first, from the builds journal, the lander log and
+        the watchdog log. `since` = the cursor a former answer gave (none = the newest `limit`); `build` / `service` /
+        `source` filter. → { ok, events, cursor, generatedAt, sources }."""
+        args = ["events", "--limit", str(max(1, min(500, int(limit or 100))))]
+        for name, value in (("since", since), ("build", build), ("service", service), ("source", source)):
+            if value:
+                args += [f"--{name}", str(value)[:600]]
+        out = run(*args, timeout=60)
+        if not out or not out.get("ok") or out.get("$axf") != "pipeline-events@1":
+            raise HTTPException(503, "the pipeline's activity feed could not be read")
         return out
 
     return r

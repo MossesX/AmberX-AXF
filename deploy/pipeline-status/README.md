@@ -23,6 +23,22 @@ for 72 hours; older ones are only counted. Waiting in Pending or in the Queue is
   `live` (the VPS host), `host-file` (the VPS's last write, read by the console's container; a stale one is still
   answered with `fresh: false`), `console` (the VPS has written none yet).
 
+## The activity feed (pipeline-events@1)
+
+`GET /api/pipeline/events` (CLI: `status.mjs events`) answers what happened, oldest first, from three sources:
+
+- the **builds journal**: every write to a build (a status change, a step ticked, a note, a hold or release, a new
+  build), with who and when;
+- the **lander log**: each line of a tick that did something (idle "nothing to land" ticks are left out);
+- the **watchdog log**: one event per thing a pass of the VPS watchdog found (a finding that is still there on the
+  next pass is not said again).
+
+Each event is `{ id, at, source, service, build, kind, text, by }`. The answer carries an opaque `cursor`: hand it
+back as `?since=` and only what happened since comes back. No cursor = the newest `limit` (100; at most 500).
+`?build=`, `?service=` and `?source=` narrow it. `sources` says, per source, `ok` or why it could not be read here;
+the others are still answered. The host keeps a copy of the lander log's tail in the hub data folder so a console in
+a container can read it.
+
 ## The service
 
 `axf-pipeline-status.timer` writes the snapshot every minute into the hub data folder
@@ -31,4 +47,4 @@ console deploy calls it) and the expected-state watchdog lists the timer as expe
 
 ## Tests
 
-`node --test deploy/pipeline-status/status.test.mjs` · `node --test deploy/pipeline-status/services.test.mjs` · `python apps/console-web/server/test_pipeline_status.py`
+`node --test deploy/pipeline-status/status.test.mjs` · `node --test deploy/pipeline-status/services.test.mjs` · `node --test deploy/pipeline-status/events.test.mjs` · `python apps/console-web/server/test_pipeline_status.py`
