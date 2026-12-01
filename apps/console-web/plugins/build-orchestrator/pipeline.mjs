@@ -2575,6 +2575,9 @@ export function health({ env = process.env, by = 'dispatcher' } = {}) {
       // a skipped call keeps what the last sweep knew, marked as such
       const h = r.skipped ? { ...(prev ?? { signedIn: null, credits: null, fable: null }), at: prev?.at || nowIso(), error: r.error, skipped: true } : { ...P.healthOf(r), at: nowIso() };
       saveOwnAccount(name, { health: h, ...(typeof h.fable === 'boolean' && !r.skipped ? { probe: { fable: h.fable, at: h.at, error: h.fable ? '' : h.error } } : {}) });
+      // one credit checker: a credit or usage-limit answer is handed to account-switch (it reads the text itself, marks
+      // the limit record for the model the message names, and nothing when it is not a limit); the sweep benches nothing
+      if (!r.skipped && h.credits === false) { try { const seen = SW.limitSeen({ account: name, text: `${r.out || ''}\n${r.error || ''}`, by: 'health-sweep' }, env); logLine({ event: 'health-limit', account: name, kind: seen.kind, marked: seen.marked, model: seen.model, until: seen.limit?.until || '' }); } catch (e) { logLine({ event: 'health-limit-failed', account: name, error: str(e.message, 200) }); } }
       out.push({ name, kind: row?.kind === 'api' || /^api/.test(str(row?.role, 20)) ? 'api' : 'subscription', ...h });
       writeFileSync(files().healthLock, `${process.pid}\n`);
     }

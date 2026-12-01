@@ -472,7 +472,11 @@ const main = async () => {
     else if (cmd === 'limit') {
       const kind = flag('kind', 'usage'); const raw = flag('raw') ? tail(flag('raw'), 400) : '';
       const until = flag('until') ? (/^\d+$/.test(flag('until')) ? (Number(flag('until')) < 1e12 ? Number(flag('until')) * 1000 : Number(flag('until'))) : Date.parse(flag('until'))) : 0;
-      const l = markLimit(rest[0], { kind, text: `${tail(flag('log'))}\n${raw}`, until }); console.log(`${rest[0]} out until ${l.until} (${l.reason}${l.resetFrom === 'default' ? ', no reset in the message' : ''})`);
+      // a dead login is this module's own record; a usage limit goes through the one credit checker (account-switch.mjs
+      // limitSeen: the classifier reads the text, a model-only limit keeps the account's other models working)
+      const text = `${tail(flag('log'))}\n${raw}`;
+      const l = kind === 'usage' ? (await import('./account-switch.mjs')).limitSeen({ account: rest[0], text, why: 'usage-limit', until: until ? new Date(until).toISOString() : '', by: 'cli' }).limit : markLimit(rest[0], { kind, text, until });
+      console.log(`${rest[0]} out until ${l.until} (${l.reason}${l.resetFrom === 'default' ? ', no reset in the message' : ''})`);
     } else if (cmd === 'usage') {
       // the run's last rate_limit_event → usage left on that account (a rejected one benches it until the reset)
       const info = rateLimitOf(tail(flag('raw'), 400)); const r = info ? recordUsage(rest[0], info) : null;

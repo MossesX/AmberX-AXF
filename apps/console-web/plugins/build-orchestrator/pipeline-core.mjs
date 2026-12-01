@@ -30,8 +30,10 @@
  *              the final pick happens when its turn comes in the Queue and is recorded (pipeline.account, pickedAt).
  *   health     (Brett: "Every five minutes a background headless session that doesn't affect any builds or sign
  *              anything out checks all the accounts: can get in, have credits, can accept the Fable model.")
- *              healthOf() reads one tiny call's answer; a fresh health record (own.health) decides usable / Fable,
+ *              healthOf() reads one tiny call's answer; a fresh health record (own.health) decides sign-in and Fable,
  *              so the dispatcher never tests an account at launch time. healthDue() says when the next sweep runs.
+ *              Credits and usage limits are NOT decided here (one credit checker, Dec 1 2026): a sweep that sees one
+ *              hands it to deploy/account-switch.mjs limitSeen, and accountView reads the limit record (row.limited).
  */
 import { CLAIM_TTL_MS, claimLive, DEFAULT_MAX_RUNS, dependsOn as resolvedDeps, explicitAfter, fileClashes, isHeld, isParallelStep, nextModel, nextStatusOnExit, normAttempts, normFailure, openSteps, outcomeLine, outcomeOf, queueOrder, readySteps, releaseStep, STATUS_AFTER, stepFiles } from '../../../../framework/core/build-pipeline.mjs';
 import { effectivePriority, priorityLabel } from '../../../../framework/core/build-priority.mjs';
@@ -138,8 +140,9 @@ export function accountView(row, own = {}, { settings = normSettings(), anyWorke
   const parallel = rowParallel ?? ownParallel ?? settings.parallelPerAccount;
   const apiKey = row?.kind === 'api' || role === 'api-key' || role === 'api-worker' || role === 'api-off' || plan === 'api';
   const off = o.use === false;
-  const sick = health && (health.signedIn === false || health.credits === false)
-    ? { kind: health.signedIn === false ? 'auth' : 'credits', reason: health.signedIn === false ? 'cannot sign in (health check)' : 'no credits left (health check)', until: '' } : null;
+  // the sweep decides sign-in only. Credits and usage limits have one checker (deploy/account-switch.mjs limitSeen →
+  // the workers' limit record, `row.limited`, model-scoped): the sweep hands what it sees there and benches nothing itself
+  const sick = health && health.signedIn === false ? { kind: 'auth', reason: 'cannot sign in (health check)', until: '' } : null;
   const limited = row?.limited && typeof row.limited === 'object' ? row.limited : sick;
   // subscriptions only: an API account never takes a build by itself, only through routeFor() (override or overflow)
   // one build account (claude-workers@1 buildAccount, build one-account-picker): it alone takes builds, whatever its role

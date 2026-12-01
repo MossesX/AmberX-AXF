@@ -62,6 +62,7 @@ import { loadStore } from '../../../../../framework/cli/builds-store.mjs';
 import * as slots from '../../../../../framework/cli/agent-slots.mjs';
 import * as buildLock from '../../../../../framework/cli/build-lock.mjs';
 import { hitOf, markLimit, release as workersRelease, route as workersRoute, status as workersStatus } from '../../../../../deploy/claude-workers.mjs';
+import { limitSeen } from '../../../../../deploy/account-switch.mjs';
 import { endRun, makeConsole, pipeDir, pipelineLock, queue as pipelineQueue, requestSelfCheck, setPipeline, slotsNow, tick, worktreeOf } from '../pipeline.mjs';
 import * as BP from '../../../../../framework/core/build-pipeline.mjs';
 import * as oneCron from './cron.mjs';
@@ -251,7 +252,8 @@ export function recover(b, d, probe, { env = process.env, settings = loadSetting
   // planned on the next worker (claude-workers route, excluding every account this build already tried)
   let next = '';
   if (d.action === 'retry-other-account' && settings.retryOtherAccount) {
-    if (d.account) { try { markLimit(d.account, { kind: d.cause === 'auth-failed' ? 'auth' : 'usage', text: d.note }, env); } catch { /* no workers state (tests) */ } }
+    // a dead login is the workers' own record; a usage limit goes to the one credit checker (account-switch.mjs limitSeen)
+    if (d.account) { try { if (d.cause === 'auth-failed') markLimit(d.account, { kind: 'auth', text: d.note }, env); else limitSeen({ account: d.account, text: d.note, why: 'usage-limit', by: 'recovery-watchdog' }, env); } catch { /* no workers state (tests) */ } }
     next = nextWorker(d.excludeAccounts, env);
   }
   const rec = W.recoveryRecord(b, next ? { ...d, note: str(`${d.note} Next: ${next}.`, 400) } : d, { now, session: b.pipeline?.session ?? '' });

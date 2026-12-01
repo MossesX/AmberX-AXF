@@ -45,6 +45,26 @@ Rules:
 6. `model` is the model the limit names (`fable`, `opus`) when the message is for one model only
    (`You've hit your Fable limit`, a `seven_day_fable` window), else `''` = the whole account.
 
+## One credit checker (Dec 1 2026)
+
+There is one place that decides an account is out for a credit or usage limit: `limitSeen` in
+`deploy/account-switch.mjs`. It reads the text with the one classifier (`framework/core/claude-limit-detect.mjs`)
+and marks the one limit record (`claude-workers` `limits`, model-scoped when the message names a model). Text the
+classifier does not call a limit marks nothing.
+
+Everything that sees a limit hands it there:
+
+| Caller | Before | Now |
+|---|---|---|
+| The launcher (`claude-headless.sh`) | `switch` for a classified limit; `limit` for any other log line that matched the workers' own pattern, and the "next worker" move with the switch path off | `switch` only. An unclassified match benches nobody; the old usage path is gone. A dead login still moves a worker's run |
+| Watchdog layer 2 (`deploy/watchdog/layer2.mjs`) | `markLimit` directly, every model | `limitSeen` |
+| Recovery watchdog (`watchdog/sessions.mjs`) | `markLimit` directly, every model | `limitSeen` for a usage limit; a dead login stays the workers' record |
+| `claude-workers.mjs limit --kind usage` | `markLimit` directly | `limitSeen` |
+| The pipeline's account sweep (`pipeline-core` `healthOf`, every 5 minutes) | its own verdict: `credits: false` made the account unusable for every model through a second store (`accounts.json` health) | hands a credit or limit answer to `limitSeen`; decides sign-in and Fable only. `accountView` reads the limit record |
+
+Not credit checks, left where they are: a dead login (`markLimit` kind `auth`), the usage meter (`recordUsage`, the
+run's own `rate_limit_event`), the sweep's sign-in and Fable answers.
+
 ## 2. The model rule
 
 **The job keeps the model it was assigned. A switch never changes it.**
