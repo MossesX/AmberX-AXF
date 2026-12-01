@@ -849,82 +849,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 03:37 UTC · `fix-passing-account-health-check-clears` note (all) · orchestrator
-- 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` → running, note (all) · pipeline
-- 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` branch claude/autofix-canary-20261130-005503 (all) · pipeline
-- 2026-11-30 03:43 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
-- 2026-11-30 03:44 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
-- 2026-11-30 03:44 UTC · `expected-state-watchdog-vps-only-what` → running, note (all) · pipeline
-- 2026-11-30 03:44 UTC · `expected-state-watchdog-vps-only-what` branch claude/expected-state-watchdog-vps-only-what (all) · pipeline
-- 2026-11-30 03:44 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 03:45 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
-- 2026-11-30 03:45 UTC · `autofix-canary-20261130-005503` note (all) · orchestrator
-- 2026-11-30 03:45 UTC · `autofix-canary-20261130-005503` note (all) · pipeline
-- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
-- 2026-11-30 03:56 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
-- 2026-11-30 03:58 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
-- 2026-11-30 03:58 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · pipeline
-- 2026-11-30 04:21 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
-- 2026-11-30 04:24 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
-- 2026-11-30 04:28 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
-- 2026-11-30 04:30 UTC · `expected-state-watchdog-vps-only-what` note (all) · claude
-- 2026-11-30 04:30 UTC · `expected-state-watchdog-vps-only-what` note (all) · claude
-- 2026-11-30 04:31 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
-- 2026-11-30 04:31 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 04:35 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
-- 2026-11-30 04:41 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 04:41 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 04:42 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
-- 2026-11-30 04:42 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
-- 2026-11-30 04:42 UTC · `host-services-restart-new-code-after` note (all) · lander
-- 2026-11-30 04:42 UTC · `expected-state-watchdog-vps-only-what` → running, note (all) · pipeline
-- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
-- 2026-11-30 04:44 UTC · `autofix-canary-20261130-005503` note, removed (all) · autofixer
-- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · pipeline
-- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
-- 2026-11-30 04:44 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 04:45 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
-- 2026-11-30 04:54 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
-- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
-- 2026-11-30 04:55 UTC · `expected-state-watchdog-vps-only-what` → running, note (all) · pipeline
-- 2026-11-30 04:57 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · pipeline
-- 2026-11-30 04:57 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · pipeline
-- 2026-11-30 04:57 UTC · `expected-state-watchdog-vps-only-what` → escalated, note (all) · pipeline
-- 2026-11-30 05:02 UTC · `expected-state-watchdog-vps-only-what` → fixing, note (all) · claude
-- 2026-11-30 05:02 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
-- 2026-11-30 05:02 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 05:17 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
-- 2026-11-30 05:20 UTC · `autofix-canary-20261130-052038` added (0 steps) (all) · autofixer
-- 2026-11-30 05:21 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
-- 2026-11-30 05:21 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
-- 2026-11-30 05:22 UTC · `autofix-canary-20261130-052038` → queued, note (all) · autofixer
-- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` → running, note (all) · pipeline
-- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` branch claude/autofix-canary-20261130-052038 (all) · pipeline
-- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
-- 2026-11-30 05:24 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
-- 2026-11-30 05:25 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
-- 2026-11-30 05:25 UTC · `autofix-canary-20261130-052038` note (all) · orchestrator
-- 2026-11-30 05:25 UTC · `autofix-canary-20261130-052038` note (all) · pipeline
-- 2026-11-30 05:28 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
-- 2026-11-30 05:36 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 05:37 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 05:37 UTC · `expected-state-watchdog-vps-only-what` → landing, note (all) · pipeline
-- 2026-11-30 05:37 UTC · `expected-state-watchdog-vps-only-what` note (all) · pipeline
-- 2026-11-30 05:41 UTC · `autofix-canary-20261130-052038` note, removed (all) · autofixer
-- 2026-11-30 05:41 UTC · `autofix-canary-20261130-054144` added (0 steps) (all) · autofixer
-- 2026-11-30 05:42 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
-- 2026-11-30 05:42 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
-- 2026-11-30 05:43 UTC · `autofix-canary-20261130-054144` → queued, note (all) · autofixer
-- 2026-11-30 05:44 UTC · `autofix-canary-20261130-054144` → running, note (all) · pipeline
-- 2026-11-30 05:44 UTC · `expected-state-watchdog-vps-only-what` → queued, note (all) · claude
-- 2026-11-30 05:45 UTC · `autofix-canary-20261130-054144` branch claude/autofix-canary-20261130-054144 (all) · pipeline
-- 2026-11-30 05:45 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
-- 2026-11-30 05:45 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
-- 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
 - 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
 - 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
 - 2026-11-30 05:46 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
@@ -1249,6 +1173,82 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-11-30 21:53 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci, note (all) · lander
 - 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` → merging-main (all) · lander
 - 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` → landed, merged, note (all) · lander
+- 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
+- 2026-11-30 22:36 UTC · `watchdog-switches-accounts-when-credits` → running-ci, note (all) · lander
+- 2026-11-30 23:19 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
+- 2026-11-30 23:19 UTC · `fix-watchdog-switches-accounts-when` added (1 steps) (all) · lander
+- 2026-11-30 23:19 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-11-30 23:20 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-11-30 23:20 UTC · `fix-watchdog-switches-accounts-when` PR 1053, note (all) · orchestrator
+- 2026-11-30 23:20 UTC · `fix-watchdog-switches-accounts-when` note (all) · lander
+- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` → merging-pr, note (all) · lander
+- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` PR 1049 (all) · lander
+- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` → pr-pulling-main (all) · lander
+- 2026-11-30 23:27 UTC · `whole-console-drivable-by-voice` → running-ci (all) · lander
+- 2026-11-30 23:39 UTC · `fix-watchdog-switches-accounts-when` note (all) · claude
+- 2026-11-30 23:42 UTC · `fix-watchdog-switches-accounts-when` note (all) · cli
+- 2026-11-30 23:59 UTC · `whole-console-drivable-by-voice` → failed, note (all) · lander
+- 2026-11-30 23:59 UTC · `fix-whole-console-drivable-by-voice-1` added (1 steps) (all) · lander
+- 2026-11-30 23:59 UTC · `whole-console-drivable-by-voice` note (all) · lander
+- 2026-12-01 00:00 UTC · `whole-console-drivable-by-voice` note (all) · lander
+- 2026-12-01 00:00 UTC · `fix-whole-console-drivable-by-voice-1` PR 1054, note (all) · orchestrator
+- 2026-12-01 00:01 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · lander
+- 2026-12-01 00:51 UTC · `fix-watchdog-switches-accounts-when` → failed (all) · cli
+- 2026-12-01 00:51 UTC · `fix-whole-console-drivable-by-voice-1` → failed (all) · cli
+- 2026-12-01 01:01 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:01 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:04 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 01:10 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:10 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:16 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 01:23 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:23 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:33 UTC · `fix-ci-pr-1052-own-branch-claude` added (1 steps) (all) · claude
+- 2026-12-01 01:33 UTC · `fix-ci-pr-1052-own-branch-claude` → queued (all) · claude
+- 2026-12-01 01:35 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 01:40 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:40 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 01:55 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 01:55 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 01:55 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 01:56 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 02:07 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 02:07 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 02:12 UTC · `fix-ci-pr-1052-own-branch-claude` → running, note (all) · pipeline
+- 2026-12-01 02:12 UTC · `fix-ci-pr-1052-own-branch-claude` branch claude/fix-ci-pr-1052-own-branch-claude (all) · pipeline
+- 2026-12-01 02:13 UTC · `fix-ci-pr-1052-own-branch-claude` note (all) · orchestrator
+- 2026-12-01 02:13 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 02:13 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 02:16 UTC · `fix-ci-pr-1052-own-branch-claude` → build-complete, note (all) · dispatcher
+- 2026-12-01 02:16 UTC · `fix-ci-pr-1052-own-branch-claude` note (all) · orchestrator
+- 2026-12-01 02:16 UTC · `fix-ci-pr-1052-own-branch-claude` note (all) · orchestrator
+- 2026-12-01 02:21 UTC · `fix-ci-pr-1052-own-branch-claude` → merging-pr, note (all) · lander
+- 2026-12-01 02:21 UTC · `fix-ci-pr-1052-own-branch-claude` → failed, note (all) · lander
+- 2026-12-01 02:26 UTC · `fix-ci-pr-1052-own-branch-claude` → merging-pr, note (all) · lander
+- 2026-12-01 02:26 UTC · `fix-ci-pr-1052-own-branch-claude` → failed, note (all) · lander
+- 2026-12-01 02:31 UTC · `fix-ci-pr-1052-own-branch-claude` → merging-pr, note (all) · lander
+- 2026-12-01 02:31 UTC · `fix-ci-pr-1052-own-branch-claude` → failed, note (all) · lander
+- 2026-12-01 02:37 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 02:38 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 02:41 UTC · `fix-ci-pr-1052-own-branch-claude` → archived (all) · cli
+- 2026-12-01 02:41 UTC · `fix-watchdog-switches-accounts-when` → archived (all) · cli
+- 2026-12-01 03:09 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 03:10 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 03:28 UTC · `fix-whole-console-drivable-by-voice-1` s1 done (all) · orchestrator
+- 2026-12-01 03:29 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 03:29 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · claude-overnight
+- 2026-12-01 03:29 UTC · `fix-whole-console-drivable-by-voice-1` → merging-pr, note (all) · claude-overnight
+- 2026-12-01 03:30 UTC · `watchdog-switches-accounts-when-credits` note (all) · claude-overnight
+- 2026-12-01 03:30 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 03:30 UTC · `fix-builds-open-their-draft-pr-their-own` added (0 steps) (all) · orchestrator
+- 2026-12-01 03:31 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 03:33 UTC · `whole-console-drivable-by-voice` note (all) · lander
+- 2026-12-01 03:36 UTC · `fix-whole-console-drivable-by-voice-1` → pr-pulling-main (all) · lander
+- 2026-12-01 03:36 UTC · `fix-whole-console-drivable-by-voice-1` → running-ci (all) · lander
+- 2026-12-01 03:38 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 03:57 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-12-01 04:11 UTC · `fix-whole-console-drivable-by-voice-1` → merging-main (all) · lander
+- 2026-12-01 04:11 UTC · `fix-whole-console-drivable-by-voice-1` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

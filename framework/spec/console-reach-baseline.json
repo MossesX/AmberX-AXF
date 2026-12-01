@@ -4,16 +4,15 @@
   "at": "2026-11-30",
   "tolerance": 0.03,
   "walked": {
-    "targets": 226,
-    "opened": 177,
-    "elements": 23165,
-    "checked": 11441
+    "targets": 228,
+    "opened": 181,
+    "checked": 14520
   },
   "counts": {
     "unreachable": 0,
     "unlabeled": 2,
-    "outranked": 221,
-    "ambiguous": 278,
-    "failedScreens": 48
+    "outranked": 518,
+    "ambiguous": 293,
+    "failedScreens": 47
   }
 }

@@ -1,0 +1,281 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-lander-ci-fail-fix-goes-out-own-pr",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-11-30T22:31:45Z",
+ "build": {
+  "id": "lander-ci-fail-fix-goes-out-own-pr",
+  "title": "Lander CI fail fix goes out as its own PR",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Brett, Nov 30 2026 voice. Pipeline rule on the VPS lander: a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip. Show the fix PR linked to the original build in the orchestrator and Plan Studio. Keep the existing rule: no CI rerun on a real failure without a fix (PR 1042). Install on the VPS on landing. Steps 30 min or less.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Build: lander-ci-fail-fix-goes-out-own-pr\n\n## Brett said (verbatim)\n> \n\n## What to build\nContinue build \"Lander CI fail fix goes out as its own PR\" (lander-ci-fail-fix-goes-out-own-pr) — Phase 1, model Fable.\nModel switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step first.\nSteps ≤ 15 min.\nCheckpoints: Steps are checkpoints inside this ONE session, not separate tasks: work through them in order without stopping between them; when a step is finished, commit it on your branch, push, then tick it done before starting the next (orchestrator.mjs act step <build> <stepId> done; the VPS opens and links the PR). Nothing is lost if the session dies: the next session picks up at the first open step on the same branch. Never ask for a new prompt or a relaunch per step.\nLook: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), its state readable, and every action and setting it offers callable without the UI, through the console API (REST), MCP tools (console actions, plugin commands, control@1 for tokens and planner items), the CLI and voice (AmberX), all four the same. A UI-only feature is not done; say in the PR how each one is reached.\nBranch: claude/lander-ci-fail-fix-goes-out-own-pr · PR #1051\nSteps in this phase (1 left, ~15 min):\n[x] s1 (~15 min) Spec the fix-PR flow in landing-line@1 / lander-state@1: when a build's one CI run is red, the lander opens a fix build (own branch off main, only the fix), lands it with one CI run, then lands the original on top. Chain fix attempts until one passes; no hand fix, no skip. Keep the PR 1042 rule: no CI re-run on a real failure without a fix. Write the new states (ci-red, fix-pending, fix-open, fix-landed, landing-on-fix) and their transitions into framework/spec/LANDING-LINE.md and framework/spec/GATE.md\n[x] s2 (~15 min) builds@1 schema: add an optional fixFor on a fix build {build, attempt, failedHead, failedChecks} and fixPrs[] on the original build {build, pr, branch, attempt, state, at}. Add both to framework/schemas (builds store schema). Make normBuild in framework/cli/builds-store.mjs keep them. Add a lossless-migration case to framework/spec/check-builds-store.mjs\n[x] s3 (~15 min) Reference engine for the new transitions in framework/core/landing-line.mjs: red CI goes to fix-pending (never a re-run on the build branch); fix landed goes to landing-on-fix; a fix red goes to the next fix attempt. Add a gate verdict 'fixed-by-pr' in the gate-rules core. Regenerate fixtures: node framework/spec/check-landing-line.mjs --write and check-gate-rules.mjs --write\n[x] s4 (~15 min) New deploy/lander/fix-pr.mjs: from a red CI verdict, create the fix build record through builds-store.mjs (fixFor set, priority Urgent, said = Brett's verbatim rule) and the branch fix/<build>-<n> off origin/main. Link it on the original's fixPrs[]. Export open, status and list functions\n[x] s5 (~15 min) Wire deploy/lander/run.mjs: on red CI, call fix-pr.mjs open instead of dispatching a fix session onto the build's own branch. Remove the old fix-on-branch path. Leave the infra-error re-dispatch-once path unchanged\n[x] s6 (~15 min) Fix session brief: template deploy/lander/fix-brief.md. It covers only the failing checks, works on the fix branch off main and does no feature work, and carries the original build id, failed head and red check output. Launch through deploy/claude-headless.sh with the fix build id, and update expected-state via expected-state.mjs launch --why\n[x] s7 (~15 min) Lander lands fix builds itself: a fix build goes ahead of its original in the landing line. One CI run, merge with the head pinned. If red, fix-pr.mjs opens attempt N+1 off main (chained, unlimited until green, a systems-check banner item after 3 attempts, never a skip). Update deploy/lander/run.mjs and fix-pr.mjs\n[x] s8 (~15 min) Original lands on top: after its fix merges, the lander merges main into the build branch (main-repull.mjs apply) and lands it with the 'fixed-by-pr' verdict. Only the checks the fix touched must pass on the merged head, with no full re-run of the failing cycle. The PR 1042 guard still refuses any re-run without a merged fix. Update deploy/lander/run.mjs and deploy/lander/ci-skip.mjs (verdict hook)\n[x] s9 (~15 min) Lander tests in deploy/lander/test: red CI opens a fix PR and never re-runs on the build branch; a green fix lands the original on top; a red fix chains attempt 2; no skip path; the PR 1042 guard still holds; an infra error is still re-dispatched once\n[x] s10 (~15 min) Build orchestrator UI: a 'Fix PR' chip on the build row and card (PR link, attempt, state) and a 'Fixes <build>' back-link on the fix build. Use framework controls and tokens only. Register control@1 targets (row:<build>/fix-pr:<n>) in apps/console-web/plugins/build-orchestrator/ui\n[x] s11 (~15 min) API for the fix-PR link: REST GET /api/plugins/build-orchestrator/fix-prs/<build> (state read), MCP via plugin-commands, CLI 'orchestrator.mjs fix-prs <id>', a voice action 'build.fixPrs', and a console_show deep link row:<build>/fix-pr:<n>. All four reach it the same way\n[x] s12 (~15 min) Plan Studio 2.0: a plan item that is turned into a build shows its fix PRs (chip plus link to the orchestrator row) in apps/console-web/plugins/plan-studio-2/ui. Add a REST/MCP/CLI read (tree.mjs fix-prs <item>) and a console_show target\n[x] s13 (~10 min) Merge queue read-only view and landing-line status CLI (framework/cli/landing-line.mjs status or equivalent) show the fix chain under the original build\n[ ] s14 (~15 min) UI Review: shoot the orchestrator chip and the Plan Studio link (desktop + phone, 3 options as assets in plugins/build-orchestrator/assets/) and submit them with review.mjs submit --choices\n[x] s15 (~15 min) VPS install on landing: deploy/lander install step (systemd axf-lander unit reload, fix-brief in place). Update expected-state for fix sessions (allow session pattern axf-fix-*) and dry-run it with deploy/dryrun\n[x] s16 (~10 min) Docs and rules: update _claude/memory/docs/ci-skip-gate.md and the lander rule in _claude/shared/rules/RULES.md ('Only the lander merges': red CI = fix PR off main) and _claude/rules/RULES.md, add a decisions.md entry with Brett's words, then run claude-sync sync\n[x] s17 (~15 min) Run all checks (check-landing-line, check-gate-rules, check-builds-store, lander tests, check-theme, check-controls, check-console-control, plugin-commands). Write _claude/builds/reports/lander-ci-fail-fix-goes-out-own-pr.md stating how each feature is reached (REST, MCP, CLI, voice, deep link). Add the THREADS row, open the PR and link it with builds-live.mjs link\nRead first: apps/console-web/plugins/build-orchestrator/assets, _claude/builds/reports/shots\nTick each step right after its commit: node apps/console-web/plugins/build-orchestrator/orchestrator.mjs act step lander-ci-fail-fix-goes-out-own-pr <stepId> done — it reaches main at once (builds-live). The VPS opens the PR and links it (Build rules → builds-live).\nWatch live: when you start on a screen, run `node framework/cli/axf.mjs focus <app> [route] [css-selector] --note \"…\"` so the live preview follows you.\nScreenshots that are not for approval (checking a screen, live captures, before/after): axf shot <file> --name \"…\" --app … --screen … --group \"<build name>\" (UI Review → Screenshots; ui-review-item@1), never the review queue.\n\n## Pipeline\nParallel steps: steps with a dependsOn list may run in step sessions beside you (Fill every slot). Before you start a step, run `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status lander-ci-fail-fix-goes-out-own-pr`: skip any step it shows running elsewhere and every step waiting on one, and leave their files alone; their branches merge into yours by themselves.\nThis session was started by the orchestrator's dispatcher on Claude account hulu0241 for the Fable phase. Work through every step of the phase in this one session: they are checkpoints, not separate tasks. As each step finishes, commit it on your branch, push, and tick it (orchestrator.mjs act step lander-ci-fail-fix-goes-out-own-pr <stepId> done), then go straight on to the next; nothing is lost if the session dies, the next one starts at the first open step on the same branch. When this phase's steps are done, stop: the dispatcher starts the next phase on the right account. If you must stop early with steps left, say why in a build note (orchestrator.mjs act note lander-ci-fail-fix-goes-out-own-pr \"…\"); the build goes back to Pending for Brett.\n\n## Rules for this job\n- Fix what is broken when your tools can; anything that needs Brett goes in a systems check banner item with the exact steps, not only in chat.\n- Build options are `--switches` on every build driver (CLI, engine-rpc, serve, console API/UI, MCP), defined only in `framework/schemas/build-options.json`; each sets an asset token, and new builds default every option off.\n- `framework/schemas/asset-types.json` is the single source of truth for asset types. Per-port extensions live in files like `asset-types.android.json`.\n- Cross-port: change a reference engine in framework/core, then regenerate framework/spec/fixtures. No new Android or Kotlin work: record the twin as a deferred gap in framework/spec/PORTING.md.\n- React/TS port: the first React/TS app built on it sets the conventions, so it must stay engine-compatible for Android porting.\n- `axf init` bakes `core/ react/ ui/ schemas/` into an app's `src/axf/` and records hashes in `axf.lock.json`. Change the framework, not baked copies.\n- Feature status: framework/catalog/status.json, then `node framework/cli/tracker.mjs`. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- Patches and Build Pilot are retired (Nov 3 2026): both apps and every integration with them were removed; the Dev Console and every other app run standalone. `MossesX/Build-Pilot` is archived on GitHub (read-only). Report `_claude/builds/reports/kill-patches-pilot.md`.\n- No secrets: `AXF_TOKEN` and `GITHUB_TOKEN` are environment variables only. `.mcp.json` references `${AXF_TOKEN}`.\n- He works mostly from his phone (Samsung Galaxy S26 Ultra), often in Moshi (mosh) on his Hostinger VPS where Claude Code runs. Lead with the result, short paragraphs, phone-readable.\n- Everything a later session needs lives in `_claude/` (this project) or `_claude/shared/` (all projects), synced with the hub. Phone, VPS, desktop and claude.ai sessions don't share chat history.\n- GitHub: account `MossesX`. A new repo must exist on GitHub before a session can push to it.\n- axHub (`MossesX/axHub`, https://axhub.amberxai.com/mcp) is his connector hub: use its tools (`list_services`, `describe_service`, `call`) to reach his services instead of asking for credentials.\n- Pending builds: check the pending list before any build (`node framework/cli/pending.mjs`, MCP `pending_list`, console → Pending builds). \"Add to the pending build list\" means park it.\n- Check the queue for clashes, and build related items together (Oct 21 2026, Brett): whenever any session (any machine, any surface: VPS, cloud, headless, claude.ai, console launches) is asked to build anything or to put anything in the build queue, first go through everything still to build (pending list, build queue, plan; the console's Build manager shows them all) for items that touch the same files, features or contracts, or that would later conflict with, undo or redo what is being built. If any of them should be built at the same time, build them together in this build (tell Brett which ones and why before starting; when one of them is pinned to a different model, say so in the model pick), then take each one off the pending list / build queue (mark it complete with this build's branch/PR and tick its steps) so nothing is built twice. If an item would clash but shouldn't be built now, say so and add a note on that item. When adding to the queue, merge into an overlapping item instead of adding a duplicate.\n- Every veto notice says what it's for (Oct 26 2026, Brett; axHub decision #99; veto since Oct 30 2026, #103): every axHub call that changes something carries `reason: { title, description }` (title = what is about to happen, one plain line; description = what it does and why). The notice and the AXHub page show the title first, the description when expanded, and the exact code in its own collapsible section; a call without a reason is refused.\n- One session, no sub-agents, no fan-outs. Don't ask questions: nobody is watching. Pick the sensible option, say so in the PR.\n- Every project has `_claude/` (memory/, instructions/, rules/, shared/) synced with `/projects/<name>/_claude/`, and its manifest's `data.shared` files synced with `/projects/<name>/_data/<same path>`.\n- Deleting files on the hub through axHub is a veto call (runs after the countdown unless Brett denies it).\n- axHub calls that change something carry `reason: {title, description}`. Send once and keep working: no polling, no re-sending, never approve anything yourself. Every run on an API key is Brett's confirm approval, never a veto.\n- Don't hand Brett chores (Oct 21 2026, Brett): anything a session would otherwise ask him to do (DNS records, env vars, redeploys, installers, VPS commands) the session does itself through axHub (`vps.run` as a veto call, the hub's other services). Anything that truly can't be done that way goes into the console's systems check banner as an item with Auto fix, like the other checks, instead of a to-do list in chat.\n- Broken = a banner item with a fix (Oct 30 2026, Brett: \"You need to make sure things like that go into one of the banners. I need to see that kind of shit.\"): anything broken that Brett needs to know about or fix (a dead, expired or under-scoped key, a service that stopped answering, a stuck build, CI red on main, a container in a restart loop, a full disk, a denied or expired approval) goes into a console banner item that says in plain words what broke, what it breaks and since when, with a Fix or Auto fix button, and is pushed once to the AmberX app. Never only in chat, a log or a terminal line. In AmberX-AXF the place is the systems check's health@1 registry (`plugin_services.get(\"axf.health@1\").register(…)`, `apps/console-web/plugins/systems-check/README.md`); a new key, service or failure mode gets a live check there.\n- Shared data is on the hub: the root manifest's `data.shared` (pending list, plan + media, build queue, catalog status, libraries index, project rules, tracker) is read and written in `/projects/amberx-axf/_data/<same path as in the repo>` where `/projects` is mounted (the Dev Console container), through `framework/cli/persist.mjs`. The repo copies are synced snapshots (`claude-sync sync`, then commit). On the VPS, change data through the CLI, console or MCP, not by editing repo files.\n- Extraordinary care for expansion: placeholders everywhere, open registries, nothing in a build may constrain later scaling.\n- AmberX-AXF is private. Don't create the separate console repo (`axf-console`, reserved in its manifest) until he says so.\n- Every notification is in the one registry (Nov 6 2026, Brett: \"I need to control all the notifications.\"): every notification goes through the console's alert hub or asks capability `axf.notify@1` before it sends; a plugin that sends one declares it in its own `notify.json` (`notify-types@1`), and the Notifications panel controls it (Plugins → Notifications; `axf notify-control …`, MCP `notify-control_*`). Approvals and veto notices are guarded: only Brett's own click turns them down, never a session or agent. `python apps/console-web/plugins/notify-control/test.py` fails on an alert source no registry names.\n- Stay in this one session; no sub-agents; keep every step within its cap; read only the files listed; stop at the end of this phase.\n- Watch live: when you start on a screen or element, run `node framework/cli/axf.mjs focus <app> [route] [css-selector] --note \"<what you are changing>\"` so the live preview follows you.\n- Code, comments, commits, PRs and docs stay clean and professional. In what you say to Brett you are Amber: short, blunt, lead with the result, plain phone-readable lines, say what broke and what it cost.\n- Done means merged and working (done-means-merged@1, Nov 17 2026, Brett: \"We asked you to build it. You should do whatever you have to do to build it, period.\"): never stop on a failure. A crash, red CI, a clash, a failed push or a stalled step is something you fix and retry with a different approach, not a reason to end the session: merge main in, fix the failing check, regenerate fixtures, redo the step. Never mark a build built or complete yourself: every step ticked means landing; the server sets landed only once the PR is merged and CI is green on the merge commit, and complete only once the feature verify passed (the builds store refuses anything else). If you truly cannot go on, write a build note saying what broke and what you tried; the server retries on its ladder (retry, fix, fresh session, another model or account) and escalates to the systems check banner and one phone push only when it runs out. Spec: `framework/spec/DONE-MEANS-MERGED.md`; check `node framework/spec/check-done-means-merged.mjs`.\n\n## Retry: attempt 1 (done-means-merged@1)\nThe last run failed: the session stopped with steps left on s14 (the session stopped with steps left and nobody asked Brett anything).\nThis attempt: retry. Run the same approach again: the failure looked transient. Pick up at the first open step.\nNever stop on a failure: fix it and keep going. If you truly cannot go on, write a build note saying what broke and what you tried; the server retries on the next rung.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-lander-ci-fail-fix-goes-out-own-pr--joey",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-11-30T16:36:17.483Z",
+   "endedAt": "2026-11-30T18:04:16.049Z",
+   "exit": 0,
+   "costUsd": 55.3368
+  },
+  {
+   "session": "axf-lander-ci-fail-fix-goes-out-own-pr--earl",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-11-30T18:06:41.256Z",
+   "endedAt": "2026-11-30T18:08:58.713Z",
+   "exit": 0,
+   "costUsd": 0.9892
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Spec the fix-PR flow in landing-line@1 / lander-state@1: when a build's one CI run is red, the lander opens a fix build (own branch off main, only the fix), lands it with one CI run, then lands the original on top. Chain fix attempts until one passes; no hand fix, no skip. Keep the PR 1042 rule: no CI re-run on a real failure without a fix. Write the new states (ci-red, fix-pending, fix-open, fix-landed, landing-on-fix) and their transitions into framework/spec/LANDING-LINE.md and framework/spec/GATE.md",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T16:36:17.483Z",
+   "doneAt": "2026-11-30T16:40:12.557Z",
+   "actualMin": 4,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "builds@1 schema: add an optional fixFor on a fix build {build, attempt, failedHead, failedChecks} and fixPrs[] on the original build {build, pr, branch, attempt, state, at}. Add both to framework/schemas (builds store schema). Make normBuild in framework/cli/builds-store.mjs keep them. Add a lossless-migration case to framework/spec/check-builds-store.mjs",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T16:40:12.557Z",
+   "doneAt": "2026-11-30T16:42:10.551Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Reference engine for the new transitions in framework/core/landing-line.mjs: red CI goes to fix-pending (never a re-run on the build branch); fix landed goes to landing-on-fix; a fix red goes to the next fix attempt. Add a gate verdict 'fixed-by-pr' in the gate-rules core. Regenerate fixtures: node framework/spec/check-landing-line.mjs --write and check-gate-rules.mjs --write",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T16:42:10.551Z",
+   "doneAt": "2026-11-30T16:47:53.484Z",
+   "actualMin": 6,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "New deploy/lander/fix-pr.mjs: from a red CI verdict, create the fix build record through builds-store.mjs (fixFor set, priority Urgent, said = Brett's verbatim rule) and the branch fix/<build>-<n> off origin/main. Link it on the original's fixPrs[]. Export open, status and list functions",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T16:47:53.484Z",
+   "doneAt": "2026-11-30T16:50:46.897Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Wire deploy/lander/run.mjs: on red CI, call fix-pr.mjs open instead of dispatching a fix session onto the build's own branch. Remove the old fix-on-branch path. Leave the infra-error re-dispatch-once path unchanged",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T16:50:46.897Z",
+   "doneAt": "2026-11-30T17:03:15.315Z",
+   "actualMin": 12,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Fix session brief: template deploy/lander/fix-brief.md. It covers only the failing checks, works on the fix branch off main and does no feature work, and carries the original build id, failed head and red check output. Launch through deploy/claude-headless.sh with the fix build id, and update expected-state via expected-state.mjs launch --why",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:03:15.315Z",
+   "doneAt": "2026-11-30T17:03:24.984Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "Lander lands fix builds itself: a fix build goes ahead of its original in the landing line. One CI run, merge with the head pinned. If red, fix-pr.mjs opens attempt N+1 off main (chained, unlimited until green, a systems-check banner item after 3 attempts, never a skip). Update deploy/lander/run.mjs and fix-pr.mjs",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:03:24.984Z",
+   "doneAt": "2026-11-30T17:14:14.536Z",
+   "actualMin": 11,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "Original lands on top: after its fix merges, the lander merges main into the build branch (main-repull.mjs apply) and lands it with the 'fixed-by-pr' verdict. Only the checks the fix touched must pass on the merged head, with no full re-run of the failing cycle. The PR 1042 guard still refuses any re-run without a merged fix. Update deploy/lander/run.mjs and deploy/lander/ci-skip.mjs (verdict hook)",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:14:14.536Z",
+   "doneAt": "2026-11-30T17:14:29.160Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s9",
+   "text": "Lander tests in deploy/lander/test: red CI opens a fix PR and never re-runs on the build branch; a green fix lands the original on top; a red fix chains attempt 2; no skip path; the PR 1042 guard still holds; an infra error is still re-dispatched once",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:14:29.160Z",
+   "doneAt": "2026-11-30T17:14:38.677Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s10",
+   "text": "Build orchestrator UI: a 'Fix PR' chip on the build row and card (PR link, attempt, state) and a 'Fixes <build>' back-link on the fix build. Use framework controls and tokens only. Register control@1 targets (row:<build>/fix-pr:<n>) in apps/console-web/plugins/build-orchestrator/ui",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:14:38.677Z",
+   "doneAt": "2026-11-30T17:21:04.457Z",
+   "actualMin": 6,
+   "done": true
+  },
+  {
+   "id": "s11",
+   "text": "API for the fix-PR link: REST GET /api/plugins/build-orchestrator/fix-prs/<build> (state read), MCP via plugin-commands, CLI 'orchestrator.mjs fix-prs <id>', a voice action 'build.fixPrs', and a console_show deep link row:<build>/fix-pr:<n>. All four reach it the same way",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:21:04.457Z",
+   "doneAt": "2026-11-30T17:21:14.469Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s12",
+   "text": "Plan Studio 2.0: a plan item that is turned into a build shows its fix PRs (chip plus link to the orchestrator row) in apps/console-web/plugins/plan-studio-2/ui. Add a REST/MCP/CLI read (tree.mjs fix-prs <item>) and a console_show target",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:21:14.469Z",
+   "doneAt": "2026-11-30T17:24:13.554Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s13",
+   "text": "Merge queue read-only view and landing-line status CLI (framework/cli/landing-line.mjs status or equivalent) show the fix chain under the original build",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-11-30T17:24:13.554Z",
+   "doneAt": "2026-11-30T17:27:27.732Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s14",
+   "text": "UI Review: shoot the orchestrator chip and the Plan Studio link (desktop + phone, 3 options as assets in plugins/build-orchestrator/assets/) and submit them with review.mjs submit --choices",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T18:03:32.574Z",
+   "doneAt": "2026-11-30T18:08:39.507Z",
+   "actualMin": 5,
+   "done": true
+  },
+  {
+   "id": "s15",
+   "text": "VPS install on landing: deploy/lander install step (systemd axf-lander unit reload, fix-brief in place). Update expected-state for fix sessions (allow session pattern axf-fix-*) and dry-run it with deploy/dryrun",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:27:27.732Z",
+   "doneAt": "2026-11-30T17:51:10.413Z",
+   "actualMin": 24,
+   "done": true
+  },
+  {
+   "id": "s16",
+   "text": "Docs and rules: update _claude/memory/docs/ci-skip-gate.md and the lander rule in _claude/shared/rules/RULES.md ('Only the lander merges': red CI = fix PR off main) and _claude/rules/RULES.md, add a decisions.md entry with Brett's words, then run claude-sync sync",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-11-30T17:51:10.413Z",
+   "doneAt": "2026-11-30T17:52:51.888Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s17",
+   "text": "Run all checks (check-landing-line, check-gate-rules, check-builds-store, lander tests, check-theme, check-controls, check-console-control, plugin-commands). Write _claude/builds/reports/lander-ci-fail-fix-goes-out-own-pr.md stating how each feature is reached (REST, MCP, CLI, voice, deep link). Add the THREADS row, open the PR and link it with builds-live.mjs link",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-11-30T17:52:51.888Z",
+   "doneAt": "2026-11-30T18:03:32.574Z",
+   "actualMin": 11,
+   "done": true
+  }
+ ],
+ "branch": "claude/lander-ci-fail-fix-goes-out-own-pr",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1051,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1051"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-11-30T22:28:10.006Z",
+ "landedAt": "2026-11-30T22:28:10.006Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [
+  {
+   "id": "r-20261130-c6bcb96a",
+   "name": "Fix PR chip on a build row and card, and on its plan",
+   "status": "waiting",
+   "group": "g-20261130-8a53de44",
+   "url": "/review/r-20261130-c6bcb96a"
+  }
+ ],
+ "cost": {
+  "usd": 56.326,
+  "estimated": false,
+  "tokens": {
+   "input": 594,
+   "output": 4411,
+   "cacheRead": 138147406,
+   "cacheWrite": 838994
+  }
+ },
+ "report": "_claude/builds/reports/lander-ci-fail-fix-goes-out-own-pr.md",
+ "open": [
+  "s14: the UI Review item waits for Brett. Item `r-20261130-c6bcb96a` (\"Fix PR chip on a build row and card, and on its plan\", group \"Lander CI fail fix goes out as its own PR\", PR #1051) is on the console: three looks (chip, chain, dot), each desktop and phone, plus the Plan Studio link, 8 screenshots. The looks ship as badge assets in `apps/console-web/plugins/build-orchestrator/assets/badge/fix-pr-chip-*.json`. The first session could not upload it: a headless build session is started without `",
+  "`claude-sync sync` was not run from the build worktree (it has never synced: the edited rule files would be held as conflicts and unrelated files moved). The host's hub-sync service syncs the VPS checkout every 5 minutes, so the hub gets the new rule with the landing.",
+  "Not exercised on the live VPS. The flow is tested end to end against a real git remote and a faked GitHub and session launcher. The real pieces it has not run with: `deploy/claude-headless.sh` starting a fix session, the one maker being asked by the lander, and a real red CI. The first red CI after landing is the live test.",
+  "Kotlin twins of `fix-pr.mjs` and the new landing-line states are deferred gaps (`framework/spec/PORTING.md`).",
+  "Seen, not caused by this build: `node apps/console-web/plugins/build-orchestrator/test.mjs` fails on main as well (its \"repo store\" case finds no orchestrator builds in the repo snapshot); `axf validate` reports the same 20 errors on main; the store's `normLanding` does not keep `landing.ciSkip` or `landing.repulled`, which the lander writes for the CI skip gate (they survive only in the in-memory test store). <!-- axf-plugin:build-orchestrator -->"
+ ]
+}
