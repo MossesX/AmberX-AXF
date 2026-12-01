@@ -404,15 +404,24 @@ test('L2-04: a PR head that is not the head CI went green on is never merged', a
   assert.equal(store.list[0].status, 'landed'); assert.equal(store.list[0].landing.lastMerge.head, pushed);
 });
 
-test('L2-04: main that cannot be read again right before the merge = no merge', async () => {
+test('L2-04: a PR fetch that fails right before the merge = no merge, and never a failure: it is tried again on the next pass', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
   const gh = github(r); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
-  const real = G.makeGit(r.work); let fetches = 0;
-  // the tick's first fetch works; the one right before the merge does not
-  const git = (args, o) => (args[0] === 'fetch' && args.some((a) => a.startsWith('+refs/heads/main:')) && args.some((a) => a.startsWith('+refs/heads/lander/')) && ++fetches ? { code: 1, out: '', err: 'fatal: unable to access origin' } : real(args, o));
-  await tick(base(r, gh, store, now, { git }));
-  const b = store.list[0];
-  assert.equal(fetches, 1); assert.equal(merges(gh), 0); assert.equal(b.status, 'failed'); assert.equal(b.failure.kind, 'infra'); assert.match(b.failure.why, /nothing merges blind/);
+  const real = G.makeGit(r.work); let fetches = 0; let down = true;
+  // the tick's first fetch works; the one right before the merge does not, pass after pass, until the remote is back
+  const git = (args, o) => (down && args[0] === 'fetch' && args.some((a) => a.startsWith('+refs/heads/main:')) && args.some((a) => a.startsWith('+refs/heads/lander/')) && ++fetches ? { code: 1, out: '', err: 'fatal: unable to access origin' } : real(args, o));
+  const opts = base(r, gh, store, now, { git, cfg: cfg({ maxAttempts: 2 }) });
+  let out = await tick(opts);
+  const b = () => store.list[0];
+  assert.equal(fetches, 1); assert.equal(merges(gh), 0, 'nothing merges blind');
+  assert.equal(b().status, 'merging-main', 'transient: the build stays where it is'); assert.equal(b().failure, undefined, 'no failure is recorded');
+  assert.match(out.waiting, /PR fetch failed \(.*unable to access origin\): tried again on the next pass/);
+  // far past the attempt ceiling it is still not a failure, not stopped, and no attempt was used
+  for (let i = 0; i < 5; i++) { now.add(2); out = await tick(opts); }
+  assert.equal(fetches, 6, 'tried again on every pass'); assert.equal(b().status, 'merging-main'); assert.equal(b().failure, undefined);
+  assert.ok(!L.isHeld(b())); assert.equal(Number(b().landing?.attempt) || 0, 0, 'no landing attempt was used'); assert.ok(!(b().statusLog || []).some((l) => l.status === 'failed'));
+  down = false; now.add(2); await tick(opts);
+  assert.equal(b().status, 'landed', 'the remote is back: it merges'); assert.equal(merges(gh), 1);
 });
 
 // ------------------------------------------------------------------ L2-05: the build-rules gate fails closed

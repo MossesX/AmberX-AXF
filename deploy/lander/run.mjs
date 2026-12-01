@@ -456,6 +456,18 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const n = live ? live.attempt : F.nextFixAttempt(b);
     const fixB = live ? known.get(live.build) || null : null;
     const started = Number(fr.fix?.n) === n && fr.fix?.build ? fr.fix : null;
+    // never relaunch an archived fix build (Dec 1 2026): archived means over (cancelled by hand, or its session ended
+    // with nothing to land). Its attempt closes on the link, and the next attempt goes out as a new build off main
+    // after the backoff; nothing is ever started again under the archived build's name
+    if (live && fixB && (fixB.status === 'archived' || fixB.archived === true)) {
+      const cur = known.get(b.id) || b;
+      const next = plusMin(L.fixBackoffMinutes(n + 1, cfg));
+      const { fix: _over, ...rest } = cur.failure || {};
+      put(b.id, { fixPrs: F.withFixPr(F.normFixPrs(cur.fixPrs), { ...live, state: 'ci-red', at }), failure: { ...rest, notBefore: next }, note: `Lander: fix attempt ${n} (${live.build}) was archived: it is not started again. Fix attempt ${n + 1} goes out off ${s.base} as its own build.` });
+      try { fixEnd({ git, id: fixB.id, why: `lander: fix build ${fixB.id} was archived` }); } catch (e) { log(L.say(b, `fix end: ${str(e.message, 200)}`)); }
+      tell(`fix attempt ${n} (${live.build}) was archived: not started again; attempt ${n + 1} goes out at ${next}`);
+      return said(`fix attempt ${n} (${live.build}) was archived: attempt ${n + 1} goes out at ${next} (backoff)`);
+    }
     // every pass: is the fix build's session really there? A record that says "building" is not proof. A session gone
     // from tmux is marked ended (on the fix build and on this build's fix record) and started again once, at once; it
     // never counts as busy. One that is there is never given a second session.
@@ -976,7 +988,9 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         if (dry) { out.waiting = `would merge PR #${g.inFlight.pr} at ${git(['rev-parse', `${s.remote}/${branch}`]).out.slice(0, 9)}`; return 'stop'; }
         // right before the merge, never on what the tick fetched minutes ago (the build rules alone may run 20 minutes)
         const stale = G.fetchFresh({ s, git, branch });
-        if (stale) return fail('infra', { why: `the PR head could not be read again right before the merge (${stale}): nothing merges blind`, pr: g.inFlight.pr });
+        // a PR fetch that failed is transient (the remote, the network): nothing merges blind, no failure is recorded
+        // and no attempt is used; the next pass fetches again
+        if (stale) { act(`PR fetch failed right before the merge of #${g.inFlight.pr} (${stale}): tried again on the next pass`); out.waiting = `PR fetch failed (${stale}): tried again on the next pass`; return 'stop'; }
         const head = git(['rev-parse', `${s.remote}/${branch}`]).out;
         const pr = await prOf(g.inFlight.pr);
         let mergeSha = '';

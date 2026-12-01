@@ -42,6 +42,14 @@ own branch. (`failingFiles`, `fixPlace` in `deploy/lander/lander-core.mjs`; test
 ended and started again once, at once (a second death waits for the backoff); it never counts as busy, and a fix build
 with a live session never gets a second one (`defaultFixAlive`, tests `deploy/lander/test/fix-alive.test.mjs`).
 
+**An archived fix build is never started again (Dec 1 2026).** Archived means over (cancelled by hand, or its
+session ended with nothing to land). Its attempt closes on the original's link (`ci-red`), its worktree goes, and the
+next attempt goes out as a new build off main after the backoff. `fix-pr.mjs open` refuses an archived fix build.
+
+**A PR fetch that fails is transient (Dec 1 2026).** When the PR head cannot be fetched right before the merge,
+nothing merges blind, no failure is recorded and no landing attempt is used: the build stays at `merging-main` and
+the next pass fetches again. It can never stop a build.
+
 The rules, in order:
 
 1. A build runs CI once. Red is red: no re-run of CI on the build's branch, and no fix commit on it.
