@@ -42,7 +42,7 @@ The list is open: `AXF_GATE_DRILL_EXTRA` names module files that export more `ga
 | | Last report | Gates | Run now |
 |---|---|---|---|
 | CLI | `node deploy/gate-drill/drill.mjs last` | `… list` | `… run [--gate <id>]` |
-| REST (the orchestrator plugin's API) | `GET gate-drill` | `GET gate-drill/gates` | `POST gate-drill/run {gate?}` |
+| REST (the orchestrator plugin's API) | `GET gate-drill` | `GET gate-drill/gates` | `POST gate-drill/run {only?}` |
 | MCP (plugin commands) | `gate-drill-last` | `gate-drill-gates` | `gate-drill-run` |
 | Voice (AmberX) | "did the gate drill pass" | "which gates does the drill test" | "run the gate drill" |
 

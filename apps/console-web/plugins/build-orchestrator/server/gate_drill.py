@@ -66,7 +66,7 @@ def router_for(actor: Callable[[Request], str]) -> APIRouter:
 
     @r.post("/gate-drill/run")
     async def gate_drill_run(request: Request) -> dict[str, Any]:
-        """Run the gate drill now ({gate?} = one gate only, a spot check). Sandbox only: the live store is never touched."""
+        """Run the gate drill now ({only?} = one gate's id, a spot check). Sandbox only: the live store is never touched."""
         try:
             body = await request.json()
         except Exception:  # noqa: BLE001 — an empty body is an empty request
@@ -74,9 +74,9 @@ def router_for(actor: Callable[[Request], str]) -> APIRouter:
         body = body if isinstance(body, dict) else {}
         name = actor(request)
         by = f"console:{name}" if name else str(body.get("by") or "api")[:80]
-        gate = str(body.get("gate") or "")[:80]
+        only = str(body.get("only") or "")[:80]
         if not on_host():
             return {**run("request", "--by", by), "ran": False}
-        return {**run("run", *(["--gate", gate] if gate else []), "--notify", "--by", by, timeout=900, ok_codes=(0, 1)), "ran": True}
+        return {**run("run", *(["--gate", only] if only else []), "--notify", "--by", by, timeout=900, ok_codes=(0, 1)), "ran": True}
 
     return r

@@ -36,7 +36,7 @@ Array functions take the **name** of a bash array and append to it (nameref), so
 - The strip middleware runs **before** forwardAuth, so a client can never send its own `X-Auth-*`; the app still trusts
   those headers only with the hub's HMAC signature (`X-Auth-Sig`, 120 s, this host) and `*_TRUST_WALL=1`.
 - The wall turns itself on only once the hub can sign someone in, and stays on (saved): a hub outage closes the app.
-- Secret and switch files are written 0600 from the start (umask 077). The update script is 0700: it may carry a token.
+- Secret and switch files are written 0600 from the start (umask 077). The update script is 0700 and carries no token: it reads one from a 0600 env file at run time (below).
 
 ## No token in an installed script (Dec 1 2026)
 

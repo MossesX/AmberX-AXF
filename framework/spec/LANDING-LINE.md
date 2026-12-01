@@ -150,6 +150,30 @@ Builds store (builds@1), written by the lander:
 | `landing-on-fix` | original: `pr-pulling-main` (main merged in, `main-repull.mjs apply`), then `running-ci` with `landing.onFix` set: only the checks in `fixFor.failedChecks` are read |
 | `landing` on a fix | original: `merging-main`; `landing.lastMerge.verdict` and `landed.verdict` are `fixed-by-pr` |
 
+## The lander's settings (lander-settings@1, Dec 1 2026)
+
+One true source: the lander's own settings file on the VPS (`<lander data dir>/config.json`) on top of the values
+the repo ships (`deploy/lander/config.json`). One writer: `deploy/lander/settings.mjs`. The lander reads them on
+every tick, so a change is live within a minute.
+
+Settings, the size cap first: `sizeCapLines`, `enabled`, `flakyReruns`, `maxAttempts`, `maxFixes`, `ciTimeoutMin`,
+`fixTimeoutMin`, `backoffBaseMin` / `backoffFactor` / `backoffMaxMin`, `requiredChecks`, then `ciNoneKickMin`,
+`notifyAfterAttempts`, `fixStartTries`, `cleanup`, `workflow`, `mergeMethod`.
+
+Every value is checked before anything is saved. A value out of range is refused with the reason (never clamped),
+and one bad value in a patch saves nothing of it.
+
+| | Read | Change |
+|---|---|---|
+| CLI | `node deploy/lander/settings.mjs get [key]` · `keys` | `… set key=value…` · `reset key…` (also `run.mjs set`) |
+| REST (the gate plugin's API) | `GET auto-lander/settings` | `POST auto-lander/settings {key: value, …}` |
+| MCP (plugin commands) | `auto-lander-settings` | `auto-lander-settings-set` |
+| Voice (AmberX) | "what is the lander's size cap" | "set the lander size cap to 3000" |
+
+These are the routes the pending builds `auto-lander-settings-log-placeholder` and
+`auto-lander-status-tab-rest-mcp-settings` planned; both were merged into build
+`pipeline-tighten-up-all-in-one-build`.
+
 ## One surface, four transports
 
 | What | REST | MCP | CLI | Voice | Deep link |

@@ -95,6 +95,7 @@ import { fileURLToPath } from 'node:url';
 import * as L from './lander-core.mjs';
 import * as G from './git.mjs';
 import { makeStore, memoryStore } from './store.mjs';
+import * as LS from './settings.mjs';
 import { FIX_ALIVE_GRACE_MS, FIX_MODEL, defaultFixAlive, defaultFixEnd, defaultFixId, defaultFixPrSession, defaultFixSession, fixPrWorktree, fixWorktree } from './fix-session.mjs';
 // account-switch@1: read through the module namespace so the lander still loads where fix-session.mjs has no fixLimitState yet
 import * as FS from './fix-session.mjs';
@@ -1433,11 +1434,15 @@ export async function main(argv) {
     return print({ ok: true, build: id, row, status: b.status, attempt: n, needsBrett: L.isHeld(b), failure: b.failure || null, statusLog: b.statusLog || [], landing: L.landingOf(b) }, `${id}: ${b.status}${n ? ` (landing attempt ${n})` : ''}${L.isHeld(b) ? ` · stopped, needs Brett: ${b.failure?.stopped || ''}` : ''}\n${(b.statusLog || []).map((x) => `  ${x.at} ${x.status} by ${x.by}${x.why || x.note ? ` · ${x.why || x.note}` : ''}`).join('\n')}`);
   }
   if (cmd === 'set') {
-    const [k, v] = rest.filter((x) => !x.startsWith('--') && x !== flag('--by'));
-    if (!k || !(k in L.DEFAULTS) || v === undefined) { process.exitCode = 2; return print({ ok: false, error: `set <${Object.keys(L.DEFAULTS).join('|')}> <value>` }, `usage: set <key> <value>; keys: ${Object.keys(L.DEFAULTS).join(', ')}`); }
-    const cur = G.readJson(files(s).config, {}) || {};
-    G.writeJson(files(s).config, { ...cur, [k]: v, updatedAt: nowIso(), updatedBy: flag('--by') || 'cli' });
-    return print({ ok: true, key: k, value: readConfig(s)[k], settings: readConfig(s) }, `${k} = ${readConfig(s)[k]}`);
+    // the lander's settings have one writer: deploy/lander/settings.mjs (validated; a refused value saves nothing).
+    // `set key value` (the older form) and `set key=value…` both go through it
+    const args = rest.filter((x) => !x.startsWith('--') && x !== flag('--by'));
+    try {
+      if (!args.length) throw new LS.SettingError(`set key=value…; keys: ${LS.KEYS.join(', ')}`);
+      const r = LS.save(LS.parsePairs(args), { by: flag('--by') || 'cli', e: { ...process.env, AXF_LANDER_DIR: s.dataDir } });
+      const k = Object.keys(LS.parsePairs(args))[0];
+      return print({ ok: true, key: k, value: readConfig(s)[k], changed: r.changed, settings: readConfig(s) }, r.changed.length ? r.changed.map((x) => `${x} = ${readConfig(s)[x]}`).join('\n') : 'nothing to change');
+    } catch (e) { process.exitCode = 2; return print({ ok: false, code: 'invalid', error: e.message, key: e.key || '' }, `refused: ${e.message}`); }
   }
   if (cmd === 'config' || cmd === 'settings') { const c = readConfig(s); return print({ ok: true, settings: c }, Object.entries(c).map(([k, v]) => `${k} = ${v}`).join('\n')); }
   if (cmd === 'pause' || cmd === 'resume') {

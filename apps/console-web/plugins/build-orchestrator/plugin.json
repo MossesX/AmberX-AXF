@@ -2142,11 +2142,11 @@
         "id": "gate-drill-run",
         "route": "POST /gate-drill/run",
         "title": "Run the gate drill now",
-        "description": "Runs the gate drill now, in a sandbox only (a temp builds store and fakes: the live store, tmux and Claude are never touched). gate = one gate only (a spot check). On the VPS it answers with the report; from the console the VPS runs it within a minute and gate-drill-last has the report. A missed gate sends one phone alert. Say 'run the gate drill'.",
+        "description": "Runs the gate drill now, in a sandbox only (a temp builds store and fakes: the live store, tmux and Claude are never touched). only = one gate's id (a spot check). On the VPS it answers with the report; from the console the VPS runs it within a minute and gate-drill-last has the report. A missed gate sends one phone alert. Say 'run the gate drill'.",
         "input": {
           "type": "object",
           "properties": {
-            "gate": {
+            "only": {
               "type": "string",
               "description": "one gate's id (gate-drill-gates lists them); empty = every gate"
             }

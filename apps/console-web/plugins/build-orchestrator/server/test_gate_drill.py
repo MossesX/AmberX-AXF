@@ -69,11 +69,11 @@ def main() -> None:
     # on the host: it runs here, in a sandbox, and answers with the report
     os.environ["AXF_GATE_DRILL_HOST"] = "1"
     who["name"] = ""
-    r = run(route[("POST", "/gate-drill/run")](Req({"gate": "second-active", "by": "mcp"})))
+    r = run(route[("POST", "/gate-drill/run")](Req({"only": "second-active", "by": "mcp"})))
     check(r["ran"] is True and r["sandbox"] is True and r["total"] == 1 and r["caught"] == 1 and r["gates"][0]["id"] == "second-active" and r["by"] == "mcp", "on the host a run answers with the report (one gate: a spot check)")
     check(not (tmp / "alerts.jsonl").exists(), "every gate caught: no phone alert")
     try:
-        run(route[("POST", "/gate-drill/run")](Req({"gate": "no-such-gate"})))
+        run(route[("POST", "/gate-drill/run")](Req({"only": "no-such-gate"})))
         check(False, "an unknown gate is refused")
     except Exception as e:  # noqa: BLE001
         check(getattr(e, "status_code", 0) == 400, "an unknown gate is refused (400)")
