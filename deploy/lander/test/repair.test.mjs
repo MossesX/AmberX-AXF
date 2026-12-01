@@ -609,14 +609,20 @@ test('L2-12: a killed tick\'s lock is dropped at once; a running tick\'s lock ho
 // ------------------------------------------------------------------ account-switch@1: a limit is not a failed fix
 
 test('account-switch@1: a fix session waiting for an account with its model is not charged at the fix timeout', async () => {
+  // red CI goes out as its own fix PR (fix-pr@1); the in-branch fix session (and its timeout) runs for failing build rules
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  // the build rules fail at the gate: the failure that gets a fix session on the PR branch (a red CI goes out as its own fix PR)
   const gh = github(r);
   const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
   let fixes = 0; let waiting = true; let moved = '';
   const fixLimit = () => ({ waiting: waiting ? { model: 'fable', waitReason: 'no-account-with-model' } : null, lastSwitchAt: moved });
-  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, fixTimeoutMin: 60 }), fixLimit, buildRules: () => ({ ok: false, failing: ['theme'], fixed: [] }), fixSession: () => { fixes++; return { exit: 0, session: 'axf-lander-fix-pr1-1', model: 'fable' }; } });
-  await tick(opts); now.add(3); await tick(opts);
+  const opts = base(r, gh, store, now, {
+    cfg: cfg({ flakyReruns: 0, fixTimeoutMin: 60 }), fixLimit,
+    buildRules: () => ({ ok: false, failing: ['home-card'], fixed: [], detail: 'home-card: the build has no home card' }),
+    fixSession: () => { fixes++; return { exit: 0, session: 'axf-lander-fix-pr1-1', model: 'fable' }; },
+  });
+  await tick(opts);
+  assert.equal(store.list[0].failure.retry, 'fix');
+  now.add(3); await tick(opts);
   assert.equal(fixes, 1);
   now.add(90); const out = await tick(opts);
   assert.match(out.waiting, /waits for an account with fable/);

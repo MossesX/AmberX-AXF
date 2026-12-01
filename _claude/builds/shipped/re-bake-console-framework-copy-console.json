@@ -1,0 +1,70 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-re-bake-console-framework-copy-console",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-01T06:42:28Z",
+ "build": {
+  "id": "re-bake-console-framework-copy-console",
+  "title": "Re-bake console framework copy so the console image builds",
+  "profile": "all",
+  "category": "",
+  "priority": "P0",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Fix problems yourself; never leave something broken. (Brett, standing overnight rules, Nov 30 2026)",
+  "verbatim": true,
+  "at": "2026-12-01T05:28:20.552Z",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "",
+ "models": [
+  "Opus"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Re-bake apps/console-web/src/axf from the framework (rebake.mjs apply apps/console-web), commit with axf.lock.json, open the PR",
+   "model": "Opus",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "",
+   "doneAt": "2026-12-01T05:28:47.253Z",
+   "actualMin": 0,
+   "done": true
+  }
+ ],
+ "branch": "claude/re-bake-console-framework-copy-console",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1055,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1055"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-01T06:37:29.442Z",
+ "landedAt": "2026-12-01T06:37:29.442Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "",
+ "open": []
+}
