@@ -714,7 +714,7 @@ def wait_health() -> dict[str, Any]:
             "link": "view:claude-accounts/tab:switches"}
 
 
-def retry_waiting(by: str = "systems-check") -> dict[str, Any]:
+def retry_waiting(by: str = "console") -> dict[str, Any]:
     """Auto fix: re-run the retry pass (resume every waiting job whose account is back; nothing is killed or started)."""
     r = switch_cli("retry-waiting")
     if "error" in r:
