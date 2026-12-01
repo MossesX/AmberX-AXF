@@ -56,6 +56,10 @@
         "to": "builds/store.exports.json"
       },
       {
+        "re": "^_claude/builds/(profiles/[^/]+/)?orchestrator\\.json$",
+        "to": null
+      },
+      {
         "re": "^_claude/builds/(.+)$",
         "to": "builds/{1}"
       }
@@ -118,6 +122,10 @@
         "to": "planner/{1}"
       },
       {
+        "re": "^amberx-axf/_data/plan-studio-2/(.+)$",
+        "to": "planner/v2/{1}"
+      },
+      {
         "re": "^amberx-axf/_data/sessions/(.+)$",
         "to": "sessions/{1}"
       },
@@ -130,11 +138,27 @@
         "to": "changes/{1}"
       },
       {
+        "re": "^amberx-axf/_data/build-ids/([^/]+\\.json)$",
+        "to": "builds/ids/{1}"
+      },
+      {
+        "re": "^amberx-axf/_data/ci-skip/skips/([^/]+\\.json)$",
+        "to": "ci-skip/skips/{1}"
+      },
+      {
+        "re": "^amberx-axf/_data/ci-skip/main-hold\\.json$",
+        "to": "ci-skip/main-hold.json"
+      },
+      {
         "re": "^amberx-axf/_data/(home-cards|agents|agent-slots|agent-swarm|listeners|amberx-notes|token-log|companion|walkthrough|framework|chat-viewer|control)/(.+)$",
         "to": "console/{1}/{2}"
       },
       {
-        "re": "^amberx-axf/_data/(tracker\\.json|project\\.manifest\\.json)$",
+        "re": "^amberx-axf/_data/tracker\\.json$",
+        "to": null
+      },
+      {
+        "re": "^amberx-axf/_data/(project\\.manifest\\.json)$",
         "to": "console/{1}"
       },
       {
@@ -151,6 +175,12 @@
     "plugins:ui-review/items.json": "ui-review/items.json",
     "plugins:shipped-features/ledger.sqlite": "plugins/shipped-features/ledger.sqlite",
     "plugins:glossary-index/index.json": "plugins/glossary-index/index.json",
+    "plugins:pipeline-autofixer/runs.json": "plugins/pipeline-autofixer/runs.json",
+    "plugins:pipeline-autofixer/task.json": "plugins/pipeline-autofixer/task.json",
+    "plugins:pipeline-autofixer/activities/run-1/a-0001.json": "plugins/pipeline-autofixer/activities/run-1/a-0001.json",
+    "plugins:pipeline-autofixer/terminal/run-1/000001.json": "plugins/pipeline-autofixer/terminal/run-1/000001.json",
+    "plugins:pipeline-autofixer/missing/m-0001.json": "plugins/pipeline-autofixer/missing/m-0001.json",
+    "plugins:fixer-watch/events/run-1/00000001.json": "plugins/fixer-watch/events/run-1/00000001.json",
     "plugins:phone-connect/devices/phone-0123456789abcdef.json": "phone/devices/phone-0123456789abcdef.json",
     "plugins:phone-connect/pairings/K7M3R9XP.json": "phone/pairings/K7M3R9XP.json",
     "plugins:phone-connect/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json": "phone/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json",
@@ -162,6 +192,8 @@
     "repo:_claude/builds/journal/2026-11.jsonl": "builds/journal/2026-11",
     "repo:_claude/builds/store.json.exports.json": "builds/store.exports.json",
     "repo:_claude/builds/shipped/b1.json": "builds/shipped/b1.json",
+    "repo:_claude/builds/orchestrator.json": null,
+    "repo:_claude/builds/profiles/all/orchestrator.json": null,
     "repo:framework/core/data-store.mjs": null,
     "projects:_shared/_claude/notes/handoffs/2026-11-14.md": "notes/handoffs/2026-11-14.md",
     "projects:_shared/_claude/notes/handoffs/.history/2026-11-14.md.jsonl": "notes/_history/handoffs/2026-11-14.md.jsonl",
@@ -171,9 +203,15 @@
     "projects:_shared/_data/app-catalog/x.apk": null,
     "projects:amberx-axf/_data/plan-studio/plans/p1.json": "planner/plans/p1.json",
     "projects:amberx-axf/_data/plan-studio/shipped-log.jsonl": "planner/shipped-log",
+    "projects:amberx-axf/_data/plan-studio-2/tree.json": "planner/v2/tree.json",
     "projects:amberx-axf/_data/changes/2026/11/c1.json": "changes/2026/11/c1.json",
     "projects:amberx-axf/_data/home-cards/brett.json": "console/home-cards/brett.json",
-    "projects:amberx-axf/_data/tracker.json": "console/tracker.json",
+    "projects:amberx-axf/_data/build-ids/one-build-id-made-on-the-vps.json": "builds/ids/one-build-id-made-on-the-vps.json",
+    "projects:amberx-axf/_data/build-ids/nested/x.json": null,
+    "projects:amberx-axf/_data/ci-skip/skips/skip-945.json": "ci-skip/skips/skip-945.json",
+    "projects:amberx-axf/_data/ci-skip/main-hold.json": "ci-skip/main-hold.json",
+    "projects:amberx-axf/_data/ci-skip/other.json": null,
+    "projects:amberx-axf/_data/tracker.json": null,
     "projects:amberx-axf/_data/control/inventory.json": "console/control/inventory.json",
     "projects:amberx-axf/_data/unknown/x.json": null,
     "projects:voicevault/_data/a/b.json": "console/projects/voicevault/a/b.json",
@@ -182,5 +220,24 @@
     "projects:amberx-axf/_data/changes/README.md": null,
     "projects:amberx-axf/_data/plan-studio/history/approvals-no-window-spam-on-approve-veto-only-for-vps-writes-and-account-switc.json": "planner/history/approvals-no-window-spam-on-approve-veto-only-for-vps-wri--6d3ac999cb491573.json"
   },
-  "longSegments": "A mapped key segment over 80 characters (long build ids) becomes its first characters + '--' + the first 16 hex of the SHA-256 of the whole segment + its extension (up to 8 characters after the last dot, kept so the kind stays the same), 80 characters in all: a valid, stable key, the same on every client."
+  "longSegments": "A mapped key segment over 80 characters (long build ids) becomes its first characters + '--' + the first 16 hex of the SHA-256 of the whole segment + its extension (up to 8 characters after the last dot, kept so the kind stays the same), 80 characters in all: a valid, stable key, the same on every client.",
+  "remoteOnly": {
+    "note": "Keys that have no file anywhere: they exist on axf-data only and are never mapped from a path (so no rule above names them, and a migration plan never lists them). Readers and writers reach them through the module named in `client`.",
+    "keys": {
+      "builds/items/": {
+        "schema": "build-item@1",
+        "table": "build_items",
+        "client": "framework/cli/build-items.mjs",
+        "mode": "key-level entry `items/` of the `builds` namespace (framework/cli/data-mode.mjs table …)",
+        "holds": "the one table: every Plan Studio plan and every build as one row, moved along by status (plan → pending → queued → building → built → landed), each row in one build store profile",
+        "paths": {
+          "items/<profile>/p-<id>.json": "a plan (plan-tree@1 item + the items under it); once sent it carries its build too",
+          "items/<profile>/b-<id>.json": "a build (builds@1 record)",
+          "items/<profile>/_head.json": "the builds store's own fields (rev, meta, rules, drafts, buildSeq)",
+          "items/<profile>/_tree.json": "the plan tree's own fields (rev, trash), the order of its items, the items under no plan",
+          "items/_store/active.json": "build-store-profiles@1: the profile list and the one active profile"
+        }
+      }
+    }
+  }
 }

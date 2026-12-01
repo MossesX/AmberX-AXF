@@ -15,7 +15,7 @@ export function Demos() {
       <Container title="Demo apps" icon="smartphone">
         {s.demos.length === 0 ? <p className="fx-muted">None yet.</p> : <table className="fx-table"><tbody>{s.demos.map((d) => <tr key={d.id}><th>{d.name}</th><td className="fx-mono fx-small">apps/{d.id} · {s.libraryCards.find((l) => l.id === d.library)?.packageName ?? d.library} · {d.template}</td><td><Chip tone={d.status === 'scaffolded' ? 'success' : 'warning'}>{d.status}</Chip></td><td className="fx-muted fx-small">{d.createdAt.slice(0, 10)}</td></tr>)}</tbody></table>}
       </Container>
-      {demoItems.map((g) => <Container key={g.id} title={g.label} icon="sparkles" actions={<Chip>{g.items.filter((i) => s.isChecked(i.id)).length}/{g.items.length} planned</Chip>}><ul className="cx-list">{g.items.map((i) => <li key={i.id} className="cx-item"><label className="cx-check"><input type="checkbox" checked={s.isChecked(i.id)} onChange={(e) => s.setChecked(i.id, e.target.checked)} /></label><span className="fx-grow">{i.title} <span className="fx-muted fx-mono fx-small">{i.id}</span></span><Chip tone={s.status(i.id) === 'built' ? 'success' : undefined}>{s.status(i.id)}</Chip></li>)}</ul></Container>)}
+      {demoItems.map((g) => <Container key={g.id} title={g.label} icon="sparkles" actions={<Chip>{g.items.filter((i) => s.isChecked(i.id)).length}/{g.items.length} planned</Chip>}><ul className="cx-list">{g.items.map((i) => <li key={i.id} className="cx-item"><label className="cx-check"><input type="checkbox" aria-label={`Plan ${i.title}`} checked={s.isChecked(i.id)} onChange={(e) => s.setChecked(i.id, e.target.checked)} /></label><span className="fx-grow">{i.title} <span className="fx-muted fx-mono fx-small">{i.id}</span></span><Chip tone={s.status(i.id) === 'built' ? 'success' : undefined}>{s.status(i.id)}</Chip></li>)}</ul></Container>)}
     </div>
   );
 }
@@ -59,7 +59,7 @@ function FrameworkPlugins() {
               <div className="fx-row fx-row--wrap"><span>{r.name}</span>{r.version && <span className="fx-muted fx-small">{r.version}</span>}<Chip tone={STATE_TONE[r.state]}>{r.state}</Chip></div>
               <div className="fx-mono fx-small" style={{ overflowWrap: 'anywhere' }}>{r.id} · {r.where}</div>
               {r.text && <div className="fx-muted fx-small">{firstSentence(r.text)}</div>}
-              {r.tab && <div className="fx-row"><Button icon="settings" onClick={() => rt.dispatch(`settings.open:${r.tab}`)}>Settings</Button></div>}
+              {r.tab && <div className="fx-row"><Button icon="settings" aria-label={`${r.name} settings`} onClick={() => rt.dispatch(`settings.open:${r.tab}`)}>Settings</Button></div>}
             </div>
           </li>
         ))}</ul>
@@ -79,7 +79,7 @@ export function Modules() {
       <header className="fx-pagehead"><div><p className="fx-eyebrow">{s.modules.length} Android modules · {bundledPlugins.length} plugins built · published as ai.amberx.axf:&lt;module&gt;:0.2.0</p><h1>Modules & packages</h1><p className="fx-muted">What the Android port ships (framework/android/settings.gradle.kts). Web port modules live in framework/core + framework/react; Python port planned. Plugins: built ones live in apps/console-web/plugins, planned ones in framework/catalog/plugins.json.</p></div><div className="fx-row"><Button icon="terminal" onClick={() => rt.dispatch('terminal.open')}>Terminal</Button></div></header>
       <div className="fx-grid">{kinds.map(([k, label]) => { const list = s.modules.filter((m) => m.kind === k); if (!list.length) return null; return <Container key={k} title={label} icon={k === 'kit' ? 'grid' : 'package'} actions={<Chip>{list.length}</Chip>}><ul className="cx-list">{list.map((m) => <li key={m.name} className="cx-item"><Icon name="package" /><div className="fx-grow"><span className="fx-mono">{m.name}</span><div className="fx-muted fx-small">{m.description || '—'}</div></div></li>)}</ul></Container>; })}</div>
       <FrameworkPlugins />
-      {modItems.map((g) => <Container key={g.id} title={g.label} icon="layers"><ul className="cx-list">{g.items.map((i) => <li key={i.id} className="cx-item"><label className="cx-check"><input type="checkbox" checked={s.isChecked(i.id)} onChange={(e) => s.setChecked(i.id, e.target.checked)} /></label><span className="fx-grow">{i.title} <span className="fx-muted fx-mono fx-small">{i.id}</span></span><Chip tone={s.status(i.id) === 'built' ? 'success' : undefined}>{s.status(i.id)}</Chip></li>)}</ul></Container>)}
+      {modItems.map((g) => <Container key={g.id} title={g.label} icon="layers"><ul className="cx-list">{g.items.map((i) => <li key={i.id} className="cx-item"><label className="cx-check"><input type="checkbox" aria-label={`Plan ${i.title}`} checked={s.isChecked(i.id)} onChange={(e) => s.setChecked(i.id, e.target.checked)} /></label><span className="fx-grow">{i.title} <span className="fx-muted fx-mono fx-small">{i.id}</span></span><Chip tone={s.status(i.id) === 'built' ? 'success' : undefined}>{s.status(i.id)}</Chip></li>)}</ul></Container>)}
     </div>
   );
 }

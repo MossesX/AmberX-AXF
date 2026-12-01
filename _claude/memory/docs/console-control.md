@@ -19,6 +19,8 @@ any grid row or build step pulled into focus, all by address. Build
 | MCP | `console_control_targets`, `_state`, `_do`, `_search`, `_focus`, `_scroll`, `_plugin`, `_voice`, `_place`; `console_open` / `console_show` take an address |
 | CLI | `axf console do|state|targets|search|focus|scroll|plugin enable|disable|voice|place … [--json]` (`framework/cli/console-control.mjs`) |
 | Checks | `framework/cli/check-console-control.mjs` (ratchet `framework/spec/console-control-baseline.json`), `server/tests/test_console_control.py`, `scripts/console-control.e2e.mjs`, `scripts/console-control-parity.mjs` |
+| UI driver (by what it says) | `framework/core/engines/ui-driver.ts` (pure), `framework/react/uiDriver.ts` (DOM), REST `/driver/{verb}`, MCP `console_find` … `console_elements`, CLI `axf console find|click|type|toggle|pick|menu|elements|resolve`; see **The UI driver** below |
+| Reach walker + CI ratchet | `apps/console-web/scripts/reach-walk.mjs`, `framework/cli/check-console-reach.mjs` (baseline `framework/spec/console-reach-baseline.json`), `axf console reach`, MCP `console_reach`, REST `/reach`; see **Reach check** below |
 
 ## Addresses
 
@@ -106,3 +108,54 @@ console-control addresses, so a reload, a pull-down refresh or a pushed `console
 All four send the console the same command (`state` / `press` on `panel:console-place`, built by
 `console_control.place_command`); `test_place` in `server/tests/test_console_control.py` holds them to it. The phrases
 are `PLACE_RESTORE_RE` in `framework/core/engines/console-control-voice.mjs` and its Python twin.
+
+## The UI driver (ui-driver@1, Nov 30 2026, build whole-console-drivable-by-voice)
+
+Anything visible in the console is drivable by what it says, with no address needed: the page, every banner, toolbars,
+dialogs, menus, popovers and toasts. Contract: `framework/spec/CONSOLE-CONTROL.md` → *The UI driver*. Pure engine
+`framework/core/engines/ui-driver.ts` (fixture `framework/spec/fixtures/ui-driver.json`), DOM half
+`framework/react/uiDriver.ts`. An element with an address (`data-axf-target`, a framework control) is driven through that
+address, so both ways agree.
+
+| Verb | Does | Voice | MCP | CLI | REST |
+|---|---|---|---|---|---|
+| find | list matches, best first (`ref`, `can`, `drivable`) | "find <x>" | `console_find` | `axf console find "<x>" [--in dialog] [--role button]` | `POST /driver/find` |
+| click | press it like a person | "press <x>", "press <x> on the <y> toolbar" | `console_click` | `axf console click "<x>" [--in …] [--nth n] [--confirm]` | `POST /driver/click` |
+| type | put text in a field | "type hello in search" | `console_type` | `axf console type "<field>" "<text>" [--submit]` | `POST /driver/type` |
+| toggle | switch / checkbox on, off, other way | "turn dark mode on" | `console_toggle` | `axf console toggle "<switch>" [on\|off]` | `POST /driver/toggle` |
+| pick | an option of a select, radio group, tab row, menu | "pick Opus in model" | `console_pick` | `axf console pick "<select>" "<option>"` | `POST /driver/pick` |
+| scroll | the pane it is in, or bring it into view | "scroll down" | `console_scroll` | `axf console scroll …` | `POST /driver/scroll` |
+| open-menu | its popup or context menu | "open the menu on builds", "right-click builds" | `console_menu` | `axf console menu "<x>" [--context]` | `POST /driver/open-menu` |
+| elements | what can be pressed now | "what can I press here" | `console_elements` | `axf console elements [--in …]` | `GET /driver/elements` |
+
+Narrowing: `in` (a scope or its label: "dialog", "toolbar", "systems check"), `role`, `nth`, `target`, or a `ref` from the
+last `find`. An ambiguous name answers `ambiguous` with the candidates and what tells them apart; nothing is guessed.
+
+Limits: only what is rendered now (open the screen first; `offscreen` elements are scrolled in); an element behind a modal
+dialog is out of reach; approve / deny, owner-only settings, secret and password fields are never driven (`guard`);
+a destructive click answers `confirmation_required` with a token until it is sent again with `confirm`; one console must be
+open (otherwise `unavailable` with `openUrl`); rate limits are console-control's.
+
+## Reach check (Nov 30 2026, build whole-console-drivable-by-voice)
+
+`apps/console-web/scripts/reach-walk.mjs` serves the built console with a mocked backend, opens every screen, tab, settings
+sub-tab and plugin screen through the executor, then looks up every element on each by its own name through the driver's
+`find` (the call voice and MCP make). Menus, banner expanders and dialogs are opened once per walk and checked the same way.
+Findings: **unreachable** (the driver does not find it), **unlabeled** (nothing to say), **outranked** (its name lands on
+something else first), **ambiguous** (its name lands on several), plus screens that did not open. Report:
+`apps/console-web/.reach-walk/report.json` + `.md`.
+
+`framework/cli/check-console-reach.mjs` is the CI ratchet (web job, after the theme swap): each count may not go over
+`framework/spec/console-reach-baseline.json` (3% tolerance: walks are timed). Lower it after a fix with
+`--write-baseline` (it refuses to raise it without `--force`).
+
+| Driver | Last walk vs baseline | Walk now |
+|---|---|---|
+| CLI | `axf console reach --report apps/console-web/.reach-walk/report.json` | `axf console reach [--only <address prefix>] [--limit n]` |
+| MCP | `console_reach` | `console_reach {walk: true, only?, limit?}` |
+| REST | `GET /api/console-control/reach` | `POST /api/console-control/reach {only?, limit?, deep?}` |
+| Voice | "check console reach", "is everything reachable by voice" | |
+
+Fixing a finding: give an unlabeled control an `aria-label` (or a wrapping `<label>`); for a name repeated per row, put the
+row in the label (`Move <step> up`, `<plugin> settings`), or `data-axf-target` when it is a real target. A full walk takes
+about 15 minutes; `--only view:settings` walks one part (never compared with the baseline).

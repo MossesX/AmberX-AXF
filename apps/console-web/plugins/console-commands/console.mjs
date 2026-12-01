@@ -204,6 +204,21 @@ export async function sendToConsole(command, { base = process.env.AXF_CONSOLE_UR
   }
 }
 
+/** POST /api/console-control/open-by-name: resolve the name, open it (answers ambiguous with candidates, or nearest). */
+export async function openByName(command, { base = process.env.AXF_CONSOLE_URL || 'https://console.amberxai.com', token = process.env.AXF_TOKEN || '', fetch: f = globalThis.fetch } = {}) {
+  const url = `${String(base).replace(/\/$/, '')}/api/console-control/open-by-name`;
+  const focus = command.input?.focus;
+  try {
+    const res = await f(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ name: command.path, ...(focus ? { focus } : {}), ...(command.input?.to ? { to: command.input.to } : {}), by: command.by }) });
+    const r = JSON.parse(await res.text());
+    if (r.code === 'ambiguous') return { ...r, message: `${r.message}: ${(r.candidates ?? []).map((c) => `${c.label} (${c.address})`).join(' · ')}` };
+    if (r.code === 'not_found' && r.nearest?.length) return { ...r, message: `${r.message}; closest: ${r.nearest.join(', ')}` };
+    return r.ok ? { ...r, message: `opened ${r.resolved?.label ?? command.path} (${r.resolved?.address ?? ''})` } : r;
+  } catch (e) {
+    return { $axf: 'control@1', ok: false, code: 'unexpected', message: `could not reach ${url}: ${e?.message ?? e}` };
+  }
+}
+
 const sh = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${String(s).replace(/'/g, "'\\''")}'`);
 
 export async function main(argv) {
@@ -228,7 +243,10 @@ export async function main(argv) {
   }
   const { command, json } = parsed;
   if (!command.by) command.by = process.env.AXF_ACTOR || `cli:${process.env.USER || 'user'}`;
-  const r = await sendToConsole(command, parsed.base ? { base: parsed.base } : {});
+  let r = await sendToConsole(command, parsed.base ? { base: parsed.base } : {});
+  // a screen name the open console doesn't know: any plugin or screen by display name or alias (the same resolver as
+  // console_open / console_show, REST /api/console-control/open-by-name and voice "open <name>")
+  if (!r.ok && r.code === 'not_found' && command.target === 'console.screens' && command.action === 'open') r = await openByName(command, parsed.base ? { base: parsed.base } : {});
   if (command.action === 'screenshot' && Array.isArray(r.images)) saveShots(r, typeof parsed.out === 'string' ? parsed.out : '');
   console.log(json ? JSON.stringify(r, null, 1) : formatAnswer(r));
   if (!r.ok && r.code === 'confirmation_required') {

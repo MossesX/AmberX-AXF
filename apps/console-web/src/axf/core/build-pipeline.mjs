@@ -41,8 +41,42 @@
  *              the account stopped it. Evidence for the watchdog (build-watchdog@1); absent until a run ends.
  *   heldAt, heldBy, heldWhy  On hold (Brett, Nov 10 2026: "Make a hold status … leave in queue on hold"): the build stays
  *              in the Queue, keeps its place, and the dispatcher skips it until it is released. '' = not held.
+ *   maxParallel  parallel step sessions this build may have at once beyond its own (0 = the planner's default, 3)
+ *   budgetUsd, spentUsd  this build's API spend cap and what its API runs have cost so far (0 = no cap / nothing spent);
+ *              an API launch that would pass the cap waits, subscriptions are never counted
  *
  * The orchestrator's tabs (Brett, Nov 10 2026: "Tabs: pending, active, incomplete, complete, errors, queue"): tabOf().
+ *
+ * Step dependencies and claims (Nov 13 2026, build always-fill-every-slot: "when slots are free, run independent steps
+ * of running builds in parallel across them"). Two optional fields on a builds@1 step (spec/BUILD-PARALLEL.md):
+ *   after   [stepId]  the steps of the same build that must be done (or skipped) before this one may start.
+ *                     NO `after` field = implicitly sequential: the step waits for the step before it in the list, so
+ *                     every build from before this contract runs exactly as it did. `after: []` = independent: it may
+ *                     start as soon as the build runs. Ids name steps of the same build; a step never names itself;
+ *                     cycles and unknown ids are refused by the store check (builds-store.mjs).
+ *   claim   { runId, slot, account, branch, at, model, expiresAt } | null  the session working the step right now.
+ *                     Model-aware: `model` is the step's pinned model the session was launched on (never higher).
+ *                     A claim lives CLAIM_TTL_MS from `at` (expiresAt); past it the step is ready again (a session that
+ *                     died without releasing). Ticking a step done releases its claim. `branch` is the parallel step's
+ *                     worktree branch (<build-branch>--s<n>) or the build branch for a sequential step.
+ *   dependsOn [stepId]  the same list under the splitter's and the API's name: accepted on input and stored as `after`
+ *                     (normStep folds it; `after` wins when both are present). One field on disk, two spellings in.
+ *   parallel  'auto' | 'never'  may the planner run this step in a parallel session? absent = auto: yes, when it has an
+ *                     explicit list and no file clash. 'never' = only the build's own session runs it (a step that
+ *                     rebases, merges, releases or touches shared state) even when its dependencies are done.
+ *   files     [path]  (an existing step field) what the step touches. Two steps that share a file never run at once:
+ *                     a step whose files overlap a step with a live claim is held back (fileClashes).
+ * Helpers: normAfter / normClaim / normParallel (shape), dependsOn(build, step) (the resolved list, implicit sequential
+ * included), claimLive(claim, now), stepBranch(build, step), fileClashes(build, step, { now, against }).
+ * Engine (pure, every call returns a new record): readySteps(build, { now, model }) = open steps whose dependencies are
+ * settled, that carry no live claim and that touch no file a live-claimed step touches; claimStep(build, stepId, { runId,
+ * slot, account, branch, model, now, ttlMs }) takes one (refused: not ready, a file clash, another run's live claim, a
+ * model above the pin); releaseStep(build, stepId, { runId, note }) gives it back; expiredClaims(build, now) lists the
+ * dead ones.
+ * Planner: planFill({ slots, accounts, running, queue, pending, settings }) fills every free slot: parallel-ready steps of
+ * running builds, then Queue builds by priority, then Pending builds when auto-queue is on; agent cap, VPS hard limit,
+ * memory floor, per-account model limits, the API budget cap and each build's own caps (pipeline.maxParallel,
+ * pipeline.budgetUsd / spentUsd) respected; every launch and every wait says why.
  *
  * done-means-merged@1 (Nov 17 2026, spec/DONE-MEANS-MERGED.md; Brett: "We asked you to build it. You should do whatever
  * you have to do to build it, period."): a build is `landed` only once its PR merged to main with CI green on the merge
@@ -252,9 +286,154 @@ export function migrateDoneStore(store, { at = new Date().toISOString() } = {}) 
   return { store: { ...s, builds, meta: { ...(obj(s.meta) ?? {}), doneMeansMerged: { at, moved: report.moved.length, unprovable: report.unprovable.length } } }, report };
 }
 
-export function emptyPipeline() {
-  return { queuedAt: '', queuedBy: '', account: '', session: '', slot: '', model: '', phase: '', launchedAt: '', runs: 0, crashes: 0, lastRun: null, split: null, splitRequested: '', note: '', route: '', dispatchedAt: '', planned: null, tried: [], pickedAt: '', heldAt: '', heldBy: '', heldWhy: '' };
+// ------------------------------------------------------------------ landed-no-downgrade@1
+/*
+ * A build whose work is on main stays landed (Brett, Nov 28 2026: "landed builds keep flipping back to building"). Once
+ * a record is at rest in `landed` or `complete` (LANDED_REST), no write takes it back to an open status: not a stale
+ * step-exit record, not a Builds live sync with another copy, not the reconciler. Pure rules; the builds store runs
+ * them on every write (builds-store.mjs withStore / adoptStore) and builds-live.mjs on every merge with main.
+ *
+ *   landedMove(prev, next, { restore })   may the build leave its landed status in this write? Staying in LANDED_REST or
+ *                                         being archived is always fine. Two ways back to an open status:
+ *                                           restore   an explicit restore (builds-store.mjs restore <id> <rev>)
+ *                                           addendum  a new addendum (build-origin@1 `origin.addenda`, said after the
+ *                                                     landing or added by this write) that adds at least one open step
+ *   enforceLanded(before, after, opts)    the store guard: a refused move throws away the whole write for that build
+ *                                         (the record stays as it was, plus one note naming the writer); on a build that
+ *                                         stays landed, a step status that moved or a tick that was taken back is a
+ *                                         stale step-exit record and is dropped (that step stays as it was, one note).
+ *   landedWins(base, other, merged)       the merge rule: when one copy of a build is landed and the merged record is
+ *                                         not, the landed copy wins whatever the timestamps say, unless the open copy
+ *                                         was reopened on purpose after that landing (restore note, addendum + steps).
+ */
+export const LANDED_SCHEMA = 'landed-no-downgrade@1';
+/** Statuses of a build at rest on main. */
+export const LANDED_REST = Object.freeze(['landed', 'complete']);
+/** Where a landed build may go without being reopened. */
+export const LANDED_KEEPS = Object.freeze([...LANDED_REST, 'archived']);
+/** How the note of an explicit restore starts (builds-store.mjs restoreBuild): the marker a merge reads. */
+export const RESTORE_NOTE = 'Restored to journal revision';
+export const isLanded = (b) => !!b && LANDED_REST.includes(b.status);
+const ms = (v) => { const t = Date.parse(str(v, 40)); return Number.isFinite(t) ? t : 0; };
+/** When the build landed, as far as the record says (the latest of its status stamp, merge and built times), in ms; 0 = unknown. */
+export function landedAtOf(b) {
+  const L = obj(b?.landed) ?? {};
+  return Math.max(ms(b?.statusAt), ms(b?.landedAt), ms(L.mergedAt), ms(b?.mergedAt), ms(b?.builtAt));
 }
+const addendaOf = (b) => (Array.isArray(b?.origin?.addenda) ? b.origin.addenda.filter((a) => a && typeof a === 'object') : []);
+/** The steps of `next` that `prev` does not have (by uid, else by id) and that are still open. */
+export function addedOpenSteps(prev, next) {
+  const had = Array.isArray(prev?.steps) ? prev.steps : [];
+  const uids = new Set(had.map((s) => s?.uid).filter(Boolean)); const ids = new Set(had.map((s) => s?.id).filter(Boolean));
+  return (Array.isArray(next?.steps) ? next.steps : []).filter((s) => s && !s.done && !s.skip && !(s.uid ? uids.has(s.uid) : ids.has(s.id)));
+}
+/** Does `next` reopen the landed `prev` through a new addendum that adds steps? */
+export function addendumReopens(prev, next) {
+  if (!addedOpenSteps(prev, next).length) return false;
+  const was = addendaOf(prev); const now = addendaOf(next);
+  const since = landedAtOf(prev);
+  return now.length > was.length || now.some((a) => ms(a.at) > since);
+}
+/** Was `open` (a copy that is not landed) restored on purpose after `landed` (the other copy) landed? */
+export function restoredAfter(open, landed) {
+  const since = landedAtOf(landed);
+  return (Array.isArray(open?.notes) ? open.notes : []).some((n) => str(n?.text, 80).startsWith(RESTORE_NOTE) && ms(n.at) > since);
+}
+/** May the build leave its landed status in this write? → { ok, why, kind: 'open' | 'rest' | 'restore' | 'addendum' | 'refused' } */
+export function landedMove(prev, next, { restore = false } = {}) {
+  if (!isLanded(prev)) return { ok: true, why: '', kind: 'open' };
+  const to = str(next?.status, 40);
+  if (LANDED_KEEPS.includes(to)) return { ok: true, why: '', kind: 'rest' };
+  if (restore) return { ok: true, why: '', kind: 'restore' };
+  if (addendumReopens(prev, next)) return { ok: true, why: '', kind: 'addendum' };
+  return { ok: false, kind: 'refused', why: `a ${prev.status} build is never downgraded: ${prev.status} → ${to || '(none)'} takes an explicit restore (builds-store.mjs restore) or a new addendum that adds steps` };
+}
+/** Step changes a stale step-exit record makes on a landed build: [{ step, from, to }] (a status that moved, a tick taken back). */
+export function staleStepChanges(prev, next) {
+  const had = Array.isArray(prev?.steps) ? prev.steps : [];
+  const byUid = new Map(had.filter((s) => s?.uid).map((s) => [s.uid, s])); const byId = new Map(had.filter((s) => s?.id).map((s) => [s.id, s]));
+  const out = [];
+  for (const s of Array.isArray(next?.steps) ? next.steps : []) {
+    const ps = (s?.uid && byUid.get(s.uid)) || byId.get(s?.id);
+    if (!ps) continue;
+    const from = str(ps.status, 40); const to = str(s.status, 40);
+    if (from && to !== from) out.push({ step: str(s.id, 40), from, to, was: ps });
+    else if (ps.done === true && s.done !== true) out.push({ step: str(s.id, 40), from: from || 'done', to: to || 'open', was: ps });
+  }
+  return out;
+}
+/**
+ * The store guard over one write, pure. → { store, refused: [{ id, from, to, why, by }], dropped: [{ id, step, from, to, by }] }
+ *   by, action   the writer (the journal line and the note name it)
+ *   restore      true (every build of this write) or [ids]: the explicit restore
+ */
+export function enforceLanded(before, after, { at = new Date().toISOString(), by = 'store', action = '', restore = false } = {}) {
+  const old = new Map((Array.isArray(before?.builds) ? before.builds : []).map((b) => [b?.id, b]));
+  const who = `${str(by, 80) || 'store'}${action ? ` (${str(action, 60)})` : ''}`;
+  const refused = []; const dropped = [];
+  const builds = (Array.isArray(after?.builds) ? after.builds : []).map((b) => {
+    const prev = old.get(b?.id);
+    if (!isLanded(prev)) return b;
+    const m = landedMove(prev, b, { restore: restore === true || (Array.isArray(restore) && restore.includes(b.id)) });
+    if (!m.ok) {
+      refused.push({ id: b.id, from: prev.status, to: str(b.status, 40), why: m.why, by: str(by, 80) || 'store' });
+      // nothing of a stale writer's copy is kept; one note per writer and move says so (never the same note twice)
+      const text = `Store: refused ${prev.status} → ${str(b.status, 40) || '(none)'} by ${who}, nothing of the write was kept: a landed build is never downgraded (${LANDED_SCHEMA}).`;
+      const notes = Array.isArray(prev.notes) ? prev.notes : [];
+      return notes.some((n) => n?.text === text) ? prev : { ...prev, notes: [...notes, { text, at, by: 'store' }] };
+    }
+    if (m.kind !== 'rest') return b;
+    const stale = staleStepChanges(prev, b);
+    if (!stale.length) return b;
+    const back = new Map(stale.map((x) => [x.step, x.was]));
+    for (const x of stale) dropped.push({ id: b.id, step: x.step, from: x.from, to: x.to, by: str(by, 80) || 'store' });
+    // one note per writer and step move (the content change that makes the drop a journalled write), never twice
+    const have = new Set((Array.isArray(b.notes) ? b.notes : []).map((n) => n?.text));
+    const notes = stale.map((x) => `Store: dropped a stale step-exit by ${who} (${x.step} ${x.from} → ${x.to || '(none)'}): the build is ${b.status} (${LANDED_SCHEMA}).`).filter((t, i, l) => !have.has(t) && l.indexOf(t) === i);
+    return { ...b, notes: [...(Array.isArray(b.notes) ? b.notes : []), ...notes.map((text) => ({ text, at, by: 'store' }))], steps: b.steps.map((s) => (back.has(s?.id) ? JSON.parse(JSON.stringify(back.get(s.id))) : s)) };
+  });
+  return { store: refused.length || dropped.length ? { ...after, builds } : after, refused, dropped };
+}
+const landingOf = (b) => JSON.stringify([str(b?.status, 40), prNum(b?.pr), str(b?.mergedAt, 40), normLanded(b?.landed)]);
+const sameLanding = (p, q) => landingOf(p) === landingOf(q);
+/**
+ * The merge rule, pure: `merged` is what a newer-wins merge of the copies `base` and `other` gave for each build. Where
+ * one copy is landed and the merged record is an open status again, or is landed without the evidence it landed with
+ * (the PR, the merge time, the merge commit: a newer open copy carries none), the landed copy wins regardless of
+ * timestamps (its updatedAt and rev are raised to the newest of the two, so every later newer-wins merge agrees; the
+ * other copy's notes are kept). An archived or deleted result, an explicit restore and an addendum that added steps are left as merged.
+ * → { store, kept: [ids put back to their landed copy] }
+ */
+export function landedWins(base, other, merged) {
+  const a = new Map((Array.isArray(base?.builds) ? base.builds : []).map((b) => [b?.id, b]));
+  const o = new Map((Array.isArray(other?.builds) ? other.builds : []).map((b) => [b?.id, b]));
+  const kept = [];
+  const builds = (Array.isArray(merged?.builds) ? merged.builds : []).map((m) => {
+    if (!m || m.status === 'archived' || m.deleted) return m;
+    const x = a.get(m.id); const y = o.get(m.id);
+    if (!x || !y || isLanded(x) === isLanded(y)) return m;   // one copy only, both landed or both open: newer wins as it did
+    const [won, open] = isLanded(x) ? [x, y] : [y, x];
+    // still landed, with the evidence it landed with (the PR, the merge time, the merge commit): nothing to put back
+    if (isLanded(m) && sameLanding(m, won)) return m;
+    if (!isLanded(m) && (restoredAfter(open, won) || addendumReopens(won, open))) return m;
+    const out = JSON.parse(JSON.stringify(won));
+    if (open) {
+      if (str(open.updatedAt, 40) > str(out.updatedAt, 40)) { out.updatedAt = open.updatedAt; out.rev = Math.max(int(out.rev), int(open.rev)) + 1; }
+      else out.rev = Math.max(int(out.rev), int(open.rev));
+      const seen = new Set((Array.isArray(out.notes) ? out.notes : []).map((n) => `${n?.at}|${n?.text}`));
+      for (const n of Array.isArray(open.notes) ? open.notes : []) if (n && !seen.has(`${n.at}|${n.text}`)) { (out.notes ??= []).push(JSON.parse(JSON.stringify(n))); seen.add(`${n.at}|${n.text}`); }
+      for (const k of ['pipelineView']) delete out[k];
+    }
+    kept.push(m.id);
+    return out;
+  });
+  return { store: kept.length ? { ...merged, builds } : merged, kept };
+}
+
+export function emptyPipeline() {
+  return { queuedAt: '', queuedBy: '', account: '', session: '', slot: '', model: '', phase: '', launchedAt: '', runs: 0, crashes: 0, lastRun: null, split: null, splitRequested: '', note: '', route: '', dispatchedAt: '', planned: null, tried: [], pickedAt: '', heldAt: '', heldBy: '', heldWhy: '', maxParallel: 0, budgetUsd: 0, spentUsd: 0 };
+}
+const usd = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; };
 
 /** The record, every field in shape; null for nothing (a build the pipeline never touched carries none). */
 export function normPipeline(p) {
@@ -273,6 +452,7 @@ export function normPipeline(p) {
     planned: pl ? { model: str(pl.model, 20), account: accountName(pl.account), kind: pl.kind === 'api' ? 'api' : pl.kind === 'subscription' ? 'subscription' : '', at: iso(pl.at), why: str(pl.why, 300) } : null,
     tried: (Array.isArray(p.tried) ? p.tried : []).map(accountName).filter(Boolean).slice(0, 12), pickedAt: iso(p.pickedAt),
     heldAt: iso(p.heldAt), heldBy: iso(p.heldAt) ? str(p.heldBy, 80) : '', heldWhy: iso(p.heldAt) ? str(p.heldWhy, 300) : '',
+    maxParallel: Number.isInteger(p.maxParallel) && p.maxParallel > 0 ? Math.min(p.maxParallel, 12) : 0, budgetUsd: usd(p.budgetUsd), spentUsd: usd(p.spentUsd),
     ...(normRunEnd(p.runEnd) ? { runEnd: normRunEnd(p.runEnd) } : {}), // optional: absent until a run ends (old records unchanged)
     ...(normLaunchRetry(p.launchRetry) ? { launchRetry: normLaunchRetry(p.launchRetry) } : {}), // optional: only after a launch crash
     ...(normBounce(p.bounce) ? { bounce: normBounce(p.bounce) } : {}), // optional: only after a land-clash bounce
@@ -283,6 +463,43 @@ export function normPipeline(p) {
 
 /** Which table a build sits in ('' for builds the table does not show: built, complete, failed, blocked, archived). */
 export const tableOf = (b) => TABLE[b?.status] ?? '';
+
+/*
+ * build-item@1: the one table (framework/cli/build-items.mjs, Postgres table `build_items`). A plan and a build are the
+ * same row, moved along by its status. The row status is worked out from the record on every write (never set by hand),
+ * so it cannot drift from the build it summarises:
+ *
+ *   plan → pending → queued → building → built → landed        (STORE_FLOW)        failed · archived   (STORE_SIDE)
+ *
+ *   plan      a row with no build yet (a Plan Studio plan)       pending   filed, split or waiting to be queued
+ *   queued    in the Queue                                       building  a session, the lander or CI is on it
+ *   built     every step done, not merged                        landed    merged (`landed`, or `complete` after it)
+ *   failed    failed or escalated                                archived  retired
+ */
+export const STORE_FLOW = Object.freeze(['plan', 'pending', 'queued', 'building', 'built', 'landed']);
+export const STORE_SIDE = Object.freeze(['failed', 'archived']);
+export const STORE_STATUSES = Object.freeze([...STORE_FLOW, ...STORE_SIDE]);
+const STORE_OF = Object.freeze({
+  pending: 'pending', split: 'pending', blocked: 'pending', queued: 'queued',
+  running: 'building', waiting: 'building', fixing: 'building', landing: 'building', splitting: 'building', 'pulling-main': 'building',
+  'assigning-models': 'building', ready: 'building', sending: 'building', building: 'building', 'build-complete': 'building',
+  'merging-pr': 'building', 'pr-pulling-main': 'building', 'running-ci': 'building', 'merging-main': 'building',
+  built: 'built', landed: 'landed', complete: 'landed', failed: 'failed', escalated: 'failed', archived: 'archived',
+});
+/** The row status of a builds@1 record (null / no record = a plan). A status this table does not know reads `pending`. */
+export const storeStatusOf = (b) => (b && typeof b === 'object' ? STORE_OF[b.status] ?? 'pending' : 'plan');
+/** May a row move from one row status to another? Forward along STORE_FLOW, or to / from a side status. */
+export function storeMoveOk(from, to) {
+  if (!STORE_STATUSES.includes(from) || !STORE_STATUSES.includes(to)) return false;
+  if (STORE_SIDE.includes(from) || STORE_SIDE.includes(to)) return true;
+  return STORE_FLOW.indexOf(to) >= STORE_FLOW.indexOf(from);
+}
+/** Status-driven projections of the one table: the rows (or builds) the Pending, Queue and Building lists show. */
+export const STORE_PROJECTIONS = Object.freeze({ pending: 'pending', queue: 'queued', building: 'building' });
+export function storeProjection(items, name) {
+  const want = STORE_PROJECTIONS[name] ?? name;
+  return (items ?? []).filter((x) => x && x.deleted !== true && (x.$axf === 'build-item@1' ? x.status : storeStatusOf(x)) === want);
+}
 
 /** The orchestrator's tabs, in screen order. */
 export const TABS = ['pending', 'queue', 'active', 'incomplete', 'complete', 'errors', 'archive', 'deleted'];
@@ -304,6 +521,7 @@ export function tabOf(b) {
   if (b.deleted) return 'deleted';
   if (b.hidden) return '';
   if (b.status === 'archived' || b.status === 'complete' || b.status === 'landed') return 'archive';
+  if (b.status === 'rejected') return 'errors'; // build-id@1: refused at intake, parked with its reason; never Pending again without a person
   const p = b.pipeline ?? {};
   if (b.status === 'failed' || b.status === 'escalated' || /^launch failed/.test(str(p.note, 40))) return 'errors';
   if (b.status === 'pending' && p.lastRun?.outcome === 'failed') return 'errors'; // the crash limit sent it back to Pending
@@ -354,6 +572,278 @@ export function actionsFor(b) {
 export function queueOrder(builds, priorityOf = () => 'P2') {
   const rank = (p) => { const n = parseInt(String(p).replace(/^P/, ''), 10); return Number.isInteger(n) ? n : 2; };
   return [...builds].filter((b) => b.status === 'queued').sort((a, b) => rank(priorityOf(a)) - rank(priorityOf(b)) || str(a.pipeline?.queuedAt).localeCompare(str(b.pipeline?.queuedAt)) || str(a.createdAt).localeCompare(str(b.createdAt)));
+}
+
+// ------------------------------------------------------------------ step dependencies and claims (Nov 13 2026)
+
+/** A claim lives this long unless released (steps are ≤ 10 min; the rest is the merge back and session start-up). */
+export const CLAIM_TTL_MS = 45 * 60e3;
+export const CLAIM_MODELS = ['Fable', 'Opus'];
+const AFTER_MAX = 20;
+
+/**
+ * The `after` list in shape, or undefined when the step carries none. Absent and empty differ on purpose: absent =
+ * implicitly sequential (old builds), [] = independent. `self` is never kept; with `ids` (the build's step ids) unknown
+ * ids are dropped (the store check names them first).
+ */
+export function normAfter(v, { self = '', ids = null } = {}) {
+  if (!Array.isArray(v)) return undefined;
+  const seen = new Set();
+  return v.map((x) => str(x, 40).trim()).filter((id) => id && id !== self && !seen.has(id) && (seen.add(id), true) && (!ids || ids.includes(id))).slice(0, AFTER_MAX);
+}
+
+/** The claim record in shape, or null for nothing (a claim without runId is none). `model` defaults to the step's. */
+export function normClaim(c, { model = '' } = {}) {
+  if (!c || typeof c !== 'object' || !str(c.runId, 80).trim()) return null;
+  const at = iso(c.at);
+  return {
+    runId: str(c.runId, 80).trim(), slot: str(c.slot, 60), account: accountName(c.account), branch: str(c.branch, 200), at,
+    model: CLAIM_MODELS.includes(c.model) ? c.model : CLAIM_MODELS.includes(model) ? model : '',
+    expiresAt: iso(c.expiresAt) || (at ? new Date(Date.parse(at) + CLAIM_TTL_MS).toISOString() : ''),
+  };
+}
+
+/** Is this claim alive at `now`? A claim without a time is dead; one past expiresAt is dead. */
+export function claimLive(c, now = Date.now()) {
+  if (!c?.runId) return false;
+  const t = Date.parse(c.expiresAt || '');
+  return Number.isFinite(t) && t > (typeof now === 'number' ? now : Date.parse(now));
+}
+
+/** The explicit dependency list a step carries (`after`, or its input alias `dependsOn`), or undefined for none. */
+export const explicitAfter = (step) => (Array.isArray(step?.after) ? step.after : Array.isArray(step?.dependsOn) ? step.dependsOn : undefined);
+/** A step with an explicit list is a parallel candidate; one without is sequential (the build's own session). */
+export const isParallelStep = (step) => explicitAfter(step) !== undefined && normParallel(step?.parallel) !== 'never';
+
+export const PARALLEL_MODES = ['auto', 'never'];
+/** `parallel` in shape: 'never' when set so, else undefined (absent = auto; the field is stored only when it says something). */
+export const normParallel = (v) => (v === 'never' ? 'never' : undefined);
+
+/** The step ids `step` really waits on: its explicit list, or the previous step in the build when it has none. */
+export function dependsOn(b, step) {
+  const steps = b?.steps ?? [];
+  const ex = explicitAfter(step);
+  if (ex) return ex.filter((id) => id !== step.id && steps.some((s) => s.id === id));
+  const i = steps.findIndex((s) => s === step || (step?.uid && s.uid === step.uid) || s.id === step?.id);
+  return i > 0 ? [steps[i - 1].id] : [];
+}
+
+/** The files a step touches, in shape (its `files` list; '' entries dropped). */
+export const stepFiles = (step) => (Array.isArray(step?.files) ? step.files.map((f) => str(f, 300).trim()).filter(Boolean) : []);
+
+/**
+ * Steps `step` may not run beside: open steps of the same build that touch one of its files and are running now
+ * (a live claim at `now`), or any step in `against` (the planner passes the step the build's own session is on, and
+ * steps of other builds). [{ step: id, files: [shared…] }]; [] = no clash. A step with no files never clashes.
+ */
+export function fileClashes(b, step, { now = Date.now(), against = null } = {}) {
+  const mine = new Set(stepFiles(step));
+  if (!mine.size) return [];
+  const others = against ? list(against) : (b?.steps ?? []).filter((s) => s !== step && s.id !== step?.id && !settled(s) && claimLive(s.claim, now));
+  return others.map((s) => ({ step: s.id, files: stepFiles(s).filter((f) => mine.has(f)) })).filter((c) => c.files.length);
+}
+const clashLine = (c) => `files clash with ${c.map((x) => `${x.step} (${x.files.join(', ')})`).join('; ')}`;
+
+/** The branch a step is worked on: the build branch for a sequential step, `<build-branch>--<stepId>` for a parallel one. */
+export function stepBranch(b, step, { parallel = false } = {}) {
+  const base = str(b?.branch, 200) || `claude/${str(b?.id, 80)}`;
+  return parallel ? `${base}--${str(step?.id, 40)}` : base;
+}
+
+/** Model rank for the "never higher than pinned" rule: Fable above Opus. */
+const MODEL_RANK = Object.freeze({ Opus: 1, Fable: 2 });
+const settled = (s) => !!s && (s.done === true || s.skip === true);
+const stepOf = (b, stepId) => (b?.steps ?? []).find((s) => s.id === stepId || (stepId && s.uid === stepId)) ?? null;
+const nowIso = (now) => (typeof now === 'number' ? new Date(now) : now ? new Date(now) : new Date()).toISOString();
+const nowMs = (now) => (typeof now === 'number' ? now : now ? Date.parse(now) : Date.now());
+
+/**
+ * The steps a session may start now: open (not done, not skipped), every step they depend on settled (done or skipped;
+ * dependsOn() resolves the implicit "previous step" of steps without `after`), no live claim at `now`, and no file in
+ * common with a step that is running (live claim) right now (`files: false` skips that rule). `model` narrows to steps
+ * pinned to that model. In list order, so the first ready step is the one the sequential rule picks.
+ */
+export function readySteps(b, { now = Date.now(), model = '', files = true } = {}) {
+  const steps = b?.steps ?? [];
+  return steps.filter((s) => !settled(s) && (!model || s.model === model) && !claimLive(s.claim, now)
+    && dependsOn(b, s).every((id) => settled(steps.find((x) => x.id === id)))
+    && (!files || !fileClashes(b, s, { now }).length));
+}
+
+/** Steps whose claim has run out at `now` (a session that died without releasing): [{ step, claim }]. */
+export const expiredClaims = (b, now = Date.now()) => (b?.steps ?? []).filter((s) => s.claim?.runId && !settled(s) && !claimLive(s.claim, now)).map((s) => ({ step: s, claim: s.claim }));
+
+/**
+ * Take a step for a session. Pure: returns { ok, build, claim, step } with a new build record, or { ok: false, why }.
+ * Refused when the step is missing, settled, not ready (a dependency open), held by another live claim (the same
+ * runId renews its own), or when `model` ranks above the step's pinned model (never launch a step higher than it is
+ * pinned: raise the step first). A lower model is a downgrade and allowed; the claim records the model it runs on.
+ */
+export function claimStep(b, stepId, { runId, slot = '', account = '', branch = '', model = '', now = Date.now(), ttlMs = CLAIM_TTL_MS } = {}) {
+  const s = stepOf(b, stepId);
+  if (!s) return { ok: false, why: `no step ${stepId}` };
+  if (!str(runId, 80).trim()) return { ok: false, why: 'a claim needs a runId' };
+  if (settled(s)) return { ok: false, why: `${s.id} is ${s.done ? 'done' : 'skipped'}` };
+  const open = dependsOn(b, s).filter((id) => !settled((b.steps ?? []).find((x) => x.id === id)));
+  if (open.length) return { ok: false, why: `${s.id} waits on ${open.join(', ')}` };
+  if (claimLive(s.claim, now) && s.claim.runId !== str(runId, 80).trim()) return { ok: false, why: `${s.id} is claimed by run ${s.claim.runId}${s.claim.account ? ` on ${s.claim.account}` : ''} until ${s.claim.expiresAt}` };
+  const clash = fileClashes(b, s, { now }).filter((c) => stepOf(b, c.step)?.claim?.runId !== str(runId, 80).trim());
+  if (clash.length) return { ok: false, why: `${s.id} ${clashLine(clash)}` };
+  const m = CLAIM_MODELS.includes(model) ? model : s.model;
+  if ((MODEL_RANK[m] ?? 0) > (MODEL_RANK[s.model] ?? 0)) return { ok: false, why: `${s.id} is pinned to ${s.model}: never launched on ${m} (raise the step first)` };
+  const at = nowIso(now);
+  const claim = normClaim({ runId, slot, account, branch: branch || stepBranch(b, s, { parallel: isParallelStep(s) }), at, model: m, expiresAt: new Date(nowMs(now) + Math.max(60e3, Number(ttlMs) || CLAIM_TTL_MS)).toISOString() }, { model: s.model });
+  const build = { ...b, steps: b.steps.map((x) => (x === s ? { ...x, claim, updatedAt: at } : x)), updatedAt: at };
+  return { ok: true, build, claim, step: build.steps.find((x) => x.id === s.id) };
+}
+
+/**
+ * Give a step back (a session ended, a merge conflict, a crash). Pure: { ok, build, released } or { ok: false, why }.
+ * With `runId`, only that run's claim is released (another session's claim is left alone); without it, any claim.
+ * `note` is appended to the step's note (e.g. "merge conflict: sequential retry").
+ */
+export function releaseStep(b, stepId, { runId = '', now = Date.now(), note = '' } = {}) {
+  const s = stepOf(b, stepId);
+  if (!s) return { ok: false, why: `no step ${stepId}` };
+  if (!s.claim?.runId) return { ok: true, build: b, released: null };
+  if (runId && s.claim.runId !== str(runId, 80).trim()) return { ok: false, why: `${s.id} is claimed by run ${s.claim.runId}, not ${runId}` };
+  const at = nowIso(now);
+  const next = { ...s, updatedAt: at, ...(note ? { note: `${s.note ? `${s.note}\n` : ''}${str(note, 400)}`.slice(0, 1000) } : {}) };
+  delete next.claim;
+  return { ok: true, build: { ...b, steps: b.steps.map((x) => (x === s ? next : x)), updatedAt: at }, released: s.claim };
+}
+
+// ------------------------------------------------------------------ fill every slot (Nov 13 2026)
+
+export const FILL_DEFAULTS = Object.freeze({
+  /** Parallel step sessions one running build may have at once (its main session not counted). */
+  maxParallelPerBuild: 3,
+  /** Launches one planning round may make, whatever the slots say (a runaway guard). */
+  maxLaunchesPerRound: 12,
+  /** Split Pending builds that clash with nothing running are queued and launched by the planner (the Claude setting builds.autoQueuePending). */
+  autoQueuePending: false,
+  /** Subscriptions first, then API accounts when every subscription account is full or out. */
+  apiOverflow: true,
+  /** Optional budget for API launches this round: { capUsd, spentUsd, perLaunchUsd }; null = no cap here (the account's own caps still hold). */
+  budget: null,
+});
+export const FILL_KINDS = ['step', 'build', 'pending'];
+const normFill = (s) => ({ ...FILL_DEFAULTS, ...(s && typeof s === 'object' ? s : {}), budget: s?.budget && typeof s.budget === 'object' ? s.budget : null });
+const list = (v) => (Array.isArray(v) ? v : []);
+const prioRank = (p) => { const n = parseInt(String(p ?? '').replace(/^P/, ''), 10); return Number.isInteger(n) ? n : 2; };
+
+/**
+ * The account that takes one launch on `model`, or null. Accounts are the pipeline's views ({ name, kind, usable, free,
+ * running, fable, order, api: { usable } }): subscriptions first (Brett's order, then fewest running, Opus kept off
+ * Fable accounts), then API accounts when `route` allows (override 'api', or overflow on). Fable only where fable is true.
+ */
+export function pickAccount(accounts, model, { route = '', settings = {} } = {}) {
+  const needFable = model === 'Fable';
+  const byOrder = (a, b) => (a.order == null ? 1 : 0) - (b.order == null ? 1 : 0) || ((a.order ?? 0) - (b.order ?? 0)) || (a.running ?? 0) - (b.running ?? 0);
+  const fits = (a) => a && a.free > 0 && (!needFable || a.fable);
+  const subs = route === 'api' ? [] : list(accounts).filter((a) => a.kind !== 'api' && a.usable && fits(a)).sort((a, b) => byOrder(a, b) || (needFable ? 0 : (a.fable ? 1 : 0) - (b.fable ? 1 : 0)));
+  if (subs[0]) return { account: subs[0], kind: 'subscription', rule: '' };
+  const apiOk = route === 'api' || (route !== 'subscription' && normFill(settings).apiOverflow);
+  const apis = apiOk ? list(accounts).filter((a) => a.kind === 'api' && (a.api?.usable ?? a.usable) && fits(a)).sort(byOrder) : [];
+  return apis[0] ? { account: apis[0], kind: 'api', rule: route === 'api' ? 'override' : 'overflow' } : null;
+}
+
+/** Why no account takes `model` now, in one line. */
+function noAccountLine(accounts, model) {
+  const acc = list(accounts);
+  if (!acc.length) return 'no Claude account';
+  const able = acc.filter((a) => (a.kind === 'api' ? (a.api?.usable ?? a.usable) : a.usable) && (model !== 'Fable' || a.fable));
+  if (!able.length) return model === 'Fable' ? 'no account with Fable' : 'no usable account';
+  return `every ${model === 'Fable' ? 'Fable ' : ''}account is full (${able.map((a) => `${a.name} ${a.running ?? 0}/${a.parallel ?? '?'}`).join(', ')})`;
+}
+
+/**
+ * Fill every free slot (Brett, Nov 13 2026: "Always fill every slot"). Pure. Inputs:
+ *   slots     agent-slots status: { free, used, cap, hard: { max, live, free }, memory: { availGb, floorGb } }
+ *   accounts  the pipeline's account views (pickAccount)                 settings  FILL_DEFAULTS overrides
+ *   running   builds@1 records in Building (running / waiting)          queue     queued builds (any order)
+ *   pending   pending builds (used only when settings.autoQueuePending)
+ * Order: 1. ready steps of running builds that carry an explicit `after` list and are not `parallel: never` (a step
+ * without a list is sequential and belongs to the build's own session, as does the first ready step when no step is
+ * claimed yet); a step that shares a file with the session's step or with one launched this round is held back, and a
+ * build never has more than its cap (pipeline.maxParallel, else maxParallelPerBuild) of parallel sessions;
+ * 2. Queue builds by priority, then queue time; 3. Pending builds when auto-queue is on: split (steps present), by
+ * priority then creation time, skipped while a running build is on one of their files. Every launch takes one agent
+ * slot and one account slot on the step's / phase's pinned model (Fable only to accounts with Fable). Nothing is launched
+ * under the memory floor, over the agent cap or the VPS hard limit, past the API budget cap or past a build's own
+ * budget (pipeline.budgetUsd).
+ * Returns { launches: [{ kind, id, step, model, account, accountKind, rule, branch, why }], waits: [{ id, step?, why }],
+ *           free, blocked } where `blocked` is the one reason nothing more fits ('' when slots simply ran out).
+ */
+export function planFill({ slots = {}, accounts = [], running = [], queue = [], pending = [], settings = {}, now = Date.now(), priorityOf = (b) => b?.priority || 'P2' } = {}) {
+  const st = normFill(settings);
+  const acc = list(accounts).map((a) => ({ ...a, free: Math.max(0, Number(a.free) || 0), running: Number(a.running) || 0 }));
+  const launches = []; const waits = [];
+  let free = Math.max(0, Number(slots?.free) || 0);
+  if (slots?.hard?.max) free = Math.min(free, Math.max(0, Number(slots.hard.free) || 0));
+  const mem = slots?.memory;
+  let blocked = '';
+  if (mem && mem.availGb != null && Number(mem.floorGb) > 0 && Number(mem.availGb) < Number(mem.floorGb)) blocked = `memory under the floor (${mem.availGb} GB free, floor ${mem.floorGb} GB)`;
+  else if (free <= 0) blocked = slots?.hard?.max && Number(slots.hard.free) <= 0 ? `VPS hard build limit reached (${slots.hard.live ?? '?'}/${slots.hard.max} running)` : `no free agent slot (${slots?.used ?? '?'}/${slots?.cap ?? '?'} in use)`;
+  let apiSpent = Number(st.budget?.spentUsd) || 0;
+  const perLaunch = Number(st.budget?.perLaunchUsd) || 0;
+  const buildSpent = new Map(); // build id → API spend counted this round on top of pipeline.spentUsd
+  const take = (model, b, item) => {
+    const route = b?.pipeline?.route || '';
+    if (blocked) { waits.push({ ...item, why: blocked }); return false; }
+    if (launches.length >= st.maxLaunchesPerRound) { waits.push({ ...item, why: `round limit of ${st.maxLaunchesPerRound} launches reached` }); return false; }
+    const pick = pickAccount(acc, model, { route, settings: st });
+    if (!pick) { waits.push({ ...item, why: noAccountLine(acc, model) }); return false; }
+    if (pick.kind === 'api' && st.budget && Number(st.budget.capUsd) > 0 && apiSpent + perLaunch > Number(st.budget.capUsd)) { waits.push({ ...item, why: `API budget cap reached ($${apiSpent.toFixed(2)} of $${Number(st.budget.capUsd).toFixed(2)})` }); return false; }
+    const cap = usd(b?.pipeline?.budgetUsd); const spent = usd(b?.pipeline?.spentUsd) + (buildSpent.get(b?.id) ?? 0);
+    if (pick.kind === 'api' && cap > 0 && spent + perLaunch > cap) { waits.push({ ...item, why: `build budget cap reached ($${spent.toFixed(2)} of $${cap.toFixed(2)})` }); return false; }
+    if (pick.kind === 'api') { apiSpent += perLaunch; buildSpent.set(b?.id, (buildSpent.get(b?.id) ?? 0) + perLaunch); }
+    pick.account.free -= 1; pick.account.running += 1; free -= 1;
+    if (free <= 0) blocked = 'every agent slot is filled';
+    launches.push({ ...item, model, account: pick.account.name, accountKind: pick.kind, rule: pick.rule });
+    return true;
+  };
+  // files other builds are on right now: every open step of a running build (and of each build launched this round)
+  const busy = new Map(); // file → build id
+  const occupy = (b) => { for (const s of openSteps(b)) for (const f of stepFiles(s)) if (!busy.has(f)) busy.set(f, b.id); };
+  const live = list(running).filter((b) => b && !b.deleted && (b.status === 'running' || b.status === 'waiting'));
+  for (const b of live) occupy(b);
+  // 1. parallel-ready steps of running builds
+  for (const b of live) {
+    const ready = readySteps(b, { now });
+    const claimed = (b.steps ?? []).filter((s) => claimLive(s.claim, now)).length;
+    const mainTaken = claimed > 0 ? 0 : 1; // no claim anywhere: the build's own session is on the first ready step
+    const parallel = ready.filter((s, i) => isParallelStep(s) && !(mainTaken && i === 0));
+    const beside = mainTaken && ready[0] ? [ready[0]] : []; // steps started this round: no file of theirs may be touched twice
+    const liveParallel = Math.max(0, claimed - 1); // one live claim is the build's own session
+    const cap = b.pipeline?.maxParallel > 0 ? b.pipeline.maxParallel : st.maxParallelPerBuild;
+    let room = Math.max(0, cap - liveParallel);
+    for (const s of parallel) {
+      const clash = fileClashes(b, s, { now, against: beside });
+      if (clash.length) { waits.push({ id: b.id, step: s.id, why: clashLine(clash) }); continue; }
+      if (room <= 0) { waits.push({ id: b.id, step: s.id, why: `build at its parallel cap (${cap})` }); continue; }
+      if (take(s.model, b, { kind: 'step', id: b.id, step: s.id, branch: stepBranch(b, s, { parallel: true }), why: `ready step of a running build: ${dependsOn(b, s).length ? `after ${dependsOn(b, s).join(', ')}` : 'independent'}` })) { room -= 1; beside.push(s); }
+    }
+  }
+  // 2. the Queue, by priority then queue time
+  const q = queueOrder(list(queue).filter((b) => b && !b.deleted), priorityOf);
+  for (const b of q) {
+    if (isHeld(b)) { waits.push({ id: b.id, why: `on hold${b.pipeline?.heldBy ? ` (${b.pipeline.heldBy})` : ''}` }); continue; }
+    if (!openSteps(b).length) { waits.push({ id: b.id, why: b.steps?.length ? 'every step is done' : 'no steps yet: waiting for the split' }); continue; }
+    if (take(nextModel(b), b, { kind: 'build', id: b.id, step: readySteps(b, { now })[0]?.id ?? openSteps(b)[0].id, branch: stepBranch(b, null), why: `next in the Queue (${priorityOf(b)})` })) occupy(b);
+  }
+  // 3. Pending, only when auto-queue is on: split builds whose files no running build is on
+  if (st.autoQueuePending) {
+    const p = list(pending).filter((b) => b && !b.deleted && !b.hidden && b.status === 'pending')
+      .sort((a, b) => prioRank(priorityOf(a)) - prioRank(priorityOf(b)) || str(a.createdAt).localeCompare(str(b.createdAt)));
+    for (const b of p) {
+      if (!openSteps(b).length) { waits.push({ id: b.id, why: b.steps?.length ? 'every step is done' : 'no steps yet: waiting for the split' }); continue; }
+      const shared = [...new Set(openSteps(b).flatMap(stepFiles))].filter((f) => busy.has(f));
+      if (shared.length) { waits.push({ id: b.id, why: `files clash with running build ${busy.get(shared[0])} (${shared.join(', ')})` }); continue; }
+      if (take(nextModel(b), b, { kind: 'pending', id: b.id, step: readySteps(b, { now })[0]?.id ?? openSteps(b)[0].id, branch: stepBranch(b, null), why: `auto-queue: Pending build taken (${priorityOf(b)})` })) occupy(b);
+    }
+  } else if (list(pending).length && !blocked && free > 0) blocked = `${list(pending).length} Pending build${list(pending).length === 1 ? '' : 's'} wait for Brett (auto-queue is off)`;
+  return { launches, waits, free, blocked, at: nowIso(now) };
 }
 
 /** The steps still to do (not done, not skipped). */

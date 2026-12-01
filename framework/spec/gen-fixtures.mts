@@ -2516,7 +2516,9 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
   const phrases = ['scroll down', 'Amber, scroll up a bit please', 'scroll down two pages', 'page down', 'go to the top', 'scroll to the bottom', 'open plugins settings', 'open the pipeline tab',
     'press run now on the auto-lander toolbar', 'tap the retry button in the auto lander toolbar', "what's on the auto-lander toolbar", 'list the gate rules toolbar', 'show me the builds toolbar',
     'go to plan studio', 'open settings', 'find dark mode', 'search for snapshot', 'show step 3 of the console control build', 'step three of skins', 'disable plugin skins',
-    'turn off the skins plugin', 'turn the skins plugin off', 'enable voice notes plugin', 'press save', 'click the refresh button', 'Set font scale to 1.2.', 'turn help mode on', 'Lock the console to the axHub skin', 'unlock the console from the axHub skin', 'Override the axHub skin', 'stop overriding the axHub skin', 'put me back', 'Amber, take me back to where I was', 'restore my place', 'what time is it', ''];
+    'turn off the skins plugin', 'turn the skins plugin off', 'enable voice notes plugin', 'press save', 'click the refresh button', 'Set font scale to 1.2.', 'turn help mode on', 'Lock the console to the axHub skin', 'unlock the console from the axHub skin', 'Override the axHub skin', 'stop overriding the axHub skin', 'put me back', 'Amber, take me back to where I was', 'restore my place', 'what time is it', '',
+    'type hello into the search box', 'Type nightly in build name', 'turn on dark mode', 'switch off auto deploy', 'open the builds menu', 'open the menu on the builds tab',
+    'right click the builds tab', 'pick opus in model', 'choose night from the colour theme dropdown', 'what can I press here', "what's on screen"];
   const intents = Object.fromEntries(phrases.map((p) => [p, voiceIntent(p)]));
   const hit = 'view:build-orchestrator/grid:builds/row:b1';
   write('console-control-voice.json', {
@@ -2534,6 +2536,19 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
       noConsole: voiceReply({ verb: 'open' }, { ok: false, code: 'unavailable', message: 'x', openUrl: 'https://c/' }),
       failed: voiceReply({ verb: 'press' }, { ok: false, code: 'denied', message: 'needs Brett' }),
       place: voiceReply({ verb: 'press', address: 'panel:console-place' }, { ok: true, address: 'panel:console-place' }),
+      driverClick: voiceReply({ verb: 'driver', driver: { verb: 'click', query: { name: 'save' } } }, { ok: true, element: { name: 'Save' }, changes: { screen: 'view:home' } }),
+      driverDialog: voiceReply({ verb: 'driver', driver: { verb: 'click', query: { name: 'remove step' } } }, { ok: true, element: { name: 'Remove step' }, awaiting: 'confirm-dialog', changes: { screen: 'view:home', dialogOpened: 'Remove step?' } }),
+      driverScreen: voiceReply({ verb: 'driver', driver: { verb: 'click', query: { name: 'builds' } } }, { ok: true, element: { name: 'Builds' }, changes: { screen: 'view:builds', screenChanged: true } }),
+      driverType: voiceReply({ verb: 'driver', driver: { verb: 'type', query: { name: 'search' }, value: 'x' } }, { ok: true, element: { name: 'Search builds' } }),
+      driverToggle: voiceReply({ verb: 'driver', driver: { verb: 'toggle', query: { name: 'dark mode' }, value: true } }, { ok: true, element: { name: 'Dark mode' }, changes: { state: { checked: true } } }),
+      driverAlready: voiceReply({ verb: 'driver', driver: { verb: 'toggle', query: { name: 'dark mode' }, value: false } }, { ok: true, element: { name: 'Dark mode' }, changed: false }),
+      driverPick: voiceReply({ verb: 'driver', driver: { verb: 'pick', query: { name: 'model' }, value: 'opus' } }, { ok: true, element: { name: 'Model' } }),
+      driverMenu: voiceReply({ verb: 'driver', driver: { verb: 'open-menu', query: { name: 'builds' } } }, { ok: true, element: { name: 'Builds' }, menu: { items: ['Settings…', 'Change…', 'Move'] } }),
+      driverElements: voiceReply({ verb: 'driver', driver: { verb: 'elements' } }, { ok: true, count: 2, elements: { elements: [{ text: 'Save' }, { label: 'Build name' }] } }),
+      driverDenied: voiceReply({ verb: 'driver', driver: { verb: 'click', query: { name: 'approve' } } }, { $axf: 'ui-driver@1', ok: false, code: 'denied', message: 'x' }),
+      driverNotFound: voiceReply({ verb: 'driver', driver: { verb: 'click', query: { name: 'sav' } } }, { $axf: 'ui-driver@1', ok: false, code: 'not_found', message: 'x', nearest: [{ name: 'Save' }] }),
+      driverAmbiguous: voiceReply({ verb: 'driver', driver: { verb: 'click', query: { name: 'save' } } }, { $axf: 'ui-driver@1', ok: false, code: 'ambiguous', message: 'x', candidates: [{}, {}] }),
+      driverOptions: voiceReply({ verb: 'driver', driver: { verb: 'pick', query: { name: 'model' }, value: 'x' } }, { $axf: 'ui-driver@1', ok: false, code: 'validation', message: 'x', options: ['Opus', 'Sonnet'] }),
     },
   });
 }

@@ -196,7 +196,7 @@ export function AuditPanel() {
     <div className="fx-stack">
       <div className={`${P}__row`}>
         <input className={`fx-input ${P}__narrow`} placeholder="Container" value={q.container} onChange={(e) => setQ({ ...q, container: e.target.value })} />
-        <select className={`fx-input ${P}__narrow`} value={q.op} onChange={(e) => setQ({ ...q, op: e.target.value })}>
+        <select className={`fx-input ${P}__narrow`} aria-label="Operation" value={q.op} onChange={(e) => setQ({ ...q, op: e.target.value })}>
           {['', 'write', 'delete', 'exec', 'restart', 'redeploy', 'restore', 'terminal', 'batch-approve', 'batch-reject', 'batch-undo', 'settings'].map((o) => <option key={o} value={o}>{o || 'every action'}</option>)}
         </select>
         <span className="fx-grow" />

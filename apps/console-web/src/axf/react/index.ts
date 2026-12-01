@@ -52,7 +52,7 @@ export { pluginRecordOfLibrary, pluginRecordsFromRuntime, runtimeInventory } fro
 export { HubAppearanceSource, DEFAULT_HUB, type HubAppearanceOptions } from './hubAppearance';
 export { WaitingForHub } from './components/Waiting';
 export { WatchLiveLink, WatchLiveWindow, watchLiveSrc, type WatchLivePreview } from './components/WatchLive';
-export { installTapConfirm, toolbarOf, toolbarElementId, tipTextOf, tapSurfaceOf, TAP_SURFACES, type TapConfirmHost, type TapSurface } from './tapConfirm';
+export { installTapConfirm, confirmedPress, isConfirmedPress, toolbarOf, toolbarElementId, tipTextOf, tapSurfaceOf, TAP_SURFACES, type TapConfirmHost, type TapSurface } from './tapConfirm';
 export { TapConfirmChoice } from './components/TapConfirmChoice';
 export { RefText, REFS_SETTING, addRefSource, refSourcesChanged, refIndexOf, openRef, refLink, type RefTextProps, type RefHow } from './components/RefText';
 export { TabGroup, useTabGroupData, tabGroupDataFor, type TabDef, type TabGroupProps } from './components/TabGroup';
@@ -60,3 +60,4 @@ export { ControlRegistry, ControlScope, controlRegistry, composeAddress, control
 export { BannerWidgetsPanel, BannerMore, bannerItemAttrs, bannerWidgetsDialog, useBannerOverflow } from './components/BannerWidgets';
 export { CHROME_SETTINGS_DIALOG, CHROME_PICK_DIALOG, CHROME_APP_INSTANCE, CHROME_ACTION_IDS, AssetsWithEdits, ChromeSettingsPanel, ChromeAssetPicker, chromeDialogs, chromeMenu, chromeSettingsUi, installChrome, moveChrome, setChromeField, swapChrome } from './components/ChromeContext';
 export { installScrollControl, useScrollContainer, runScroll, scrollStateOf, scrollContainerOf, activeScrollContainer, mainScrollElement, scrollAddressOf, domScroller, isScrollable, lineHeightIn, offsetWithin, SCROLL_CONTAINER_ATTR, SCROLL_LINE_TOKEN, MAIN_SCROLL_ID } from './scrollControl';
+export { installUiDriver, uiDriver, runUiDriver, readUiElements, collectUiElements, walkUiMenu, pressElement, pressKey, typeInto, setFieldValue, openContextOn, domRole, UI_DRIVER_ACTION, UI_GUARD_ATTR, UI_DESTRUCTIVE_ATTR, type UiDriverHost, type UiDriveOutcome, type UiDriveChanges, type UiCollected, type UiCollectOptions } from './uiDriver';

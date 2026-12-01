@@ -10,7 +10,8 @@
  *                    severity (block | warn | info), owner (console now, axf-molly once the container owns the gate)
  *                    The `auto-lander` rule (kind custom, severity info) is the server's policy for what happens when a PR
  *                    cannot land: its settings are auto-lander-policy@1 (framework/core/auto-lander.mjs, AUTO-LANDER.md).
- *   gate-rule-set@1  the rule set document: rev, at, rules (unique ids), where it was migrated from
+ *   gate-rule-set@1  the rule set document: rev, at, rules (unique ids), where it was migrated from, and `ciSkip`: when
+ *                    a build may land without CI and what holds main afterwards (build ci-skip-gate, Nov 28 2026)
  *   lander-state@1   what the Auto-lander tab, `lander.status` and voice read: status, paused, mode, the PR landing now,
  *                    the last runs, and every waiting PR with the rule that holds it and the reason in plain words
  *
@@ -36,13 +37,31 @@ export const LANDER_STATUSES = Object.freeze(['running', 'paused', 'idle', 'off'
 /** How PRs are landed: serial = one at a time on the main it will sit on; batch / stack = the merge queue's two shapes. */
 export const LANDER_MODES = Object.freeze(['serial', 'batch', 'stack']);
 /** A waiting PR's place in the lander (merge-queue@1 states plus the hand states). */
-export const WAITING_STATES = Object.freeze(['waiting', 'testing', 'passed', 'merging', 'held', 'kicked', 'skipped', 'paused']);
+export const WAITING_STATES = Object.freeze(['waiting', 'testing', 'passed', 'merging', 'held', 'kicked', 'skipped', 'paused', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
+/**
+ * pass = fine; fail = needs a fix (code, review changes); hold = waits for something that resolves by itself; skip = off
+ * or another side runs it; fixed-by-pr = its one CI run was red, the fix landed as its own PR off main, and the checks
+ * that were red are green on the head with main merged in (counts as a pass; never given without a merged fix).
+ */
+export const VERDICTS = Object.freeze(['pass', 'fail', 'hold', 'skip', 'fixed-by-pr']);
+export const FIXED_BY_PR = 'fixed-by-pr';
+/** The verdicts that let a PR through. */
+export const PASSING = Object.freeze(['pass', 'fixed-by-pr']);
+/** The states one fix PR link passes through (fix-pr@1, framework/core/fix-pr.mjs). */
+export const FIX_LINK_STATES = Object.freeze(['fix-pending', 'fix-open', 'ci-red', 'fix-landed']);
 /** How one lander run ended (auto-lander-run@1). */
 export const RUN_RESULTS = Object.freeze(['landed', 'landing', 'idle', 'skipped', 'error']);
 /** Why a run landed nothing: one fixed list so the console, CLI and voice say it the same way. */
 export const RUN_REASONS = Object.freeze(['switched-off', 'paused', 'queue-empty', 'ci-waiting', 'conflict', 'ui-review', 'token-missing', 'locked', 'error']);
 /** What a lander-state@1 record was built from. */
 export const STATE_SOURCES = Object.freeze(['merge-queue@1', 'landing-line@1', 'axf-molly']);
+
+/** How a CI skip is decided: ask = case by case, Brett answers; auto = the gate decides by itself when the rule matches. */
+export const CI_SKIP_DECIDE = Object.freeze(['ask', 'auto']);
+/** The models a fix-forward session may run on after a skip turned main red. */
+export const CI_SKIP_MODELS = Object.freeze(['Fable', 'Opus']);
+/** The ci-skip rules the default set carries; more may be added under `ciSkip.rules` with the same shape. */
+export const CI_SKIP_RULE_IDS = Object.freeze(['docs-only', 'last-step-only-failure']);
 
 export const ID_PATTERN = '^[a-z0-9][a-z0-9-]{0,40}$';
 export const RULES_MAX = 60;
@@ -86,18 +105,65 @@ export function ruleErrors(r, path = 'rule') {
   return out;
 }
 
+/**
+ * The `ciSkip` section of a rule set (build ci-skip-gate, Brett Nov 28 2026: "a gate/rule that decides when a build may
+ * merge without CI"). Starting rules: `docs-only` (the change touches documents only) and `last-step-only-failure` (the
+ * build's only CI failure is on its last step). Each is decided case by case for now (`decide: 'ask'`).
+ *   holdMainUntilGreen  after a skip nothing new builds or lands until main passes CI again
+ *   fixForwardModel     main red after a skip is fixed forward by a session on this model
+ *   repullAfterPatch    once main is patched every open build and branch merges main before it continues or lands
+ */
+export const CI_SKIP_DEFAULTS = Object.freeze({
+  enabled: true,
+  rules: Object.freeze({ 'docs-only': Object.freeze({ decide: 'ask' }), 'last-step-only-failure': Object.freeze({ decide: 'ask' }) }),
+  holdMainUntilGreen: true, fixForwardModel: 'Fable', repullAfterPatch: true,
+});
+
+/**
+ * A `ciSkip` section, normalised: every default it lacks is filled in, a bad value falls back to the safe side (ask,
+ * hold main, Fable, re-pull), and nothing it already carries is lost: a valid stored value stays, and so do rule entries
+ * and keys this engine does not know yet.
+ */
+export function normCiSkip(v) {
+  const x = obj(v); const given = obj(x.rules); const rules = {};
+  for (const id of [...CI_SKIP_RULE_IDS, ...Object.keys(given).filter((k) => !CI_SKIP_RULE_IDS.includes(k) && ID_RE.test(k))]) {
+    const e = obj(given[id]);
+    rules[id] = { ...e, decide: oneOf(CI_SKIP_DECIDE, e.decide, 'ask') };
+  }
+  return {
+    ...x, enabled: bool(x.enabled, CI_SKIP_DEFAULTS.enabled), rules, holdMainUntilGreen: bool(x.holdMainUntilGreen, CI_SKIP_DEFAULTS.holdMainUntilGreen),
+    fixForwardModel: oneOf(CI_SKIP_MODELS, x.fixForwardModel, CI_SKIP_DEFAULTS.fixForwardModel), repullAfterPatch: bool(x.repullAfterPatch, CI_SKIP_DEFAULTS.repullAfterPatch),
+  };
+}
+
+/** Errors in a `ciSkip` section (empty = valid). */
+export function ciSkipErrors(v, path = 'ciSkip') {
+  const out = [];
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return [`${path} is an object`];
+  for (const k of ['enabled', 'holdMainUntilGreen', 'repullAfterPatch']) if (typeof v[k] !== 'boolean') out.push(`${path}.${k} is true or false`);
+  if (!CI_SKIP_MODELS.includes(v.fixForwardModel)) out.push(`${path}.fixForwardModel is one of ${CI_SKIP_MODELS.join(', ')}`);
+  if (v.rules === null || typeof v.rules !== 'object' || Array.isArray(v.rules)) { out.push(`${path}.rules is an object`); return out; }
+  for (const id of CI_SKIP_RULE_IDS) if (!(id in v.rules)) out.push(`${path}.rules.${id} is missing`);
+  for (const [id, e] of Object.entries(v.rules)) {
+    if (!ID_RE.test(id)) out.push(`${path}.rules.${id}: the id must match ${ID_PATTERN}`);
+    if (!CI_SKIP_DECIDE.includes(obj(e).decide)) out.push(`${path}.rules.${id}.decide is one of ${CI_SKIP_DECIDE.join(', ')}`);
+  }
+  return out;
+}
+
 /** An empty rule set. */
 export function emptyRuleSet(at = new Date().toISOString()) {
   return { $axf: SET_FRAME, rev: 0, at, rules: [] };
 }
 
-/** A rule set, normalised (rules in order, duplicates by id dropped, keeping the first). */
+/** A rule set, normalised (rules in order, duplicates by id dropped, keeping the first; a `ciSkip` section it carries stays, with its defaults filled in). */
 export function normRuleSet(doc, at = new Date().toISOString()) {
   const d = obj(doc);
   const seen = new Set(); const rules = [];
   for (const r of Array.isArray(d.rules) ? d.rules : []) { const n = normRule(r); if (!n.id || seen.has(n.id)) continue; seen.add(n.id); rules.push(n); }
   return {
     $axf: SET_FRAME, rev: int(d.rev), at: iso(d.at) || at, rules: rules.slice(0, RULES_MAX),
+    ...(d.ciSkip !== undefined ? { ciSkip: normCiSkip(d.ciSkip) } : {}),
     ...(d.updatedBy ? { updatedBy: str(d.updatedBy, 80) } : {}),
     ...(d.migratedFrom ? { migratedFrom: { frame: str(d.migratedFrom.frame, 60), at: iso(d.migratedFrom.at) || at, keys: Array.isArray(d.migratedFrom.keys) ? d.migratedFrom.keys.map((k) => str(k, 60)).filter(Boolean) : [] } } : {}),
   };
@@ -110,6 +176,7 @@ export function ruleSetErrors(doc) {
   if (d.$axf !== SET_FRAME) out.push(`$axf is ${SET_FRAME}`);
   if (!Number.isInteger(d.rev) || d.rev < 0) out.push('rev is a whole number');
   if (!iso(d.at)) out.push('at is an ISO date-time');
+  if (d.ciSkip !== undefined) out.push(...ciSkipErrors(d.ciSkip));
   if (!Array.isArray(d.rules)) { out.push('rules is a list'); return out; }
   if (d.rules.length > RULES_MAX) out.push(`rules holds at most ${RULES_MAX}`);
   const ids = new Set();
@@ -134,12 +201,20 @@ export function normLanding(l) {
   return { pr: pr(x.pr), title: str(x.title, 200), build: str(x.build, 120), branch: str(x.branch, 200), ci: str(x.ci, 20), since: iso(x.since), runUrl: str(x.runUrl, 300) };
 }
 
+/** A fix chain as lander-state@1 carries it: [{ build, pr, branch, attempt, state, at }], oldest attempt first. */
+export function normFixLinks(v) {
+  return (Array.isArray(v) ? v : []).map((l) => obj(l)).filter((l) => str(l.build, 80) && int(l.attempt) > 0)
+    .map((l) => ({ build: str(l.build, 80), pr: int(l.pr) > 0 ? int(l.pr) : 0, branch: str(l.branch, 200), attempt: int(l.attempt), state: oneOf(FIX_LINK_STATES, l.state, 'fix-pending'), at: str(l.at, 40) }))
+    .sort((a, b) => a.attempt - b.attempt).slice(-50);
+}
+
 /** One waiting PR with the rule that holds it. */
 export function normWaiting(w, i = 0) {
   const x = obj(w);
   return {
     position: int(x.position) || i + 1, pr: pr(x.pr), title: str(x.title, 200), build: str(x.build, 120), branch: str(x.branch, 200), head: str(x.head, 64),
     state: oneOf(WAITING_STATES, x.state, 'waiting'), rule: ID_RE.test(String(x.rule || '')) ? x.rule : '', reason: str(x.reason, TEXT_MAX), since: iso(x.since), ...(x.url ? { url: str(x.url, 300) } : {}),
+    ...(normFixLinks(x.fixPrs).length ? { fixPrs: normFixLinks(x.fixPrs) } : {}), // red CI is fixed by its own PR off main: the chain, oldest attempt first
   };
 }
 
@@ -184,7 +259,8 @@ export function landerStateErrors(s) {
 export const REGISTRY = Object.freeze({
   schema: SCHEMA, version: VERSION, rule: RULE_FRAME, set: SET_FRAME, state: STATE_FRAME, run: RUN_FRAME,
   kinds: KINDS, severities: SEVERITIES, owners: OWNERS, landerStatuses: LANDER_STATUSES, landerModes: LANDER_MODES,
-  waitingStates: WAITING_STATES, runResults: RUN_RESULTS, runReasons: RUN_REASONS, stateSources: STATE_SOURCES,
+  waitingStates: WAITING_STATES, fixLinkStates: FIX_LINK_STATES, verdicts: VERDICTS, runResults: RUN_RESULTS, runReasons: RUN_REASONS, stateSources: STATE_SOURCES,
+  ciSkipDecide: CI_SKIP_DECIDE, ciSkipModels: CI_SKIP_MODELS, ciSkipRules: CI_SKIP_RULE_IDS,
   idPattern: ID_PATTERN, rulesMax: RULES_MAX, runsMax: RUNS_MAX, waitingMax: WAITING_MAX, textMax: TEXT_MAX,
 });
 
@@ -221,6 +297,22 @@ function settingsSchema() {
   };
 }
 
+/** The `ciSkip` section of a rule set: when a build may land without CI, and what holds main afterwards. */
+function ciSkipSchema() {
+  const entry = { type: 'object', required: ['decide'], properties: { decide: { enum: CI_SKIP_DECIDE, description: 'ask = decided case by case; auto = the gate decides by itself when the rule matches' } }, additionalProperties: true };
+  return {
+    type: 'object', required: ['enabled', 'rules', 'holdMainUntilGreen', 'fixForwardModel', 'repullAfterPatch'], additionalProperties: true,
+    description: 'when a build may land without CI (build ci-skip-gate, Nov 28 2026); a set saved before it existed gains the defaults on read',
+    properties: {
+      enabled: { type: 'boolean', description: 'false = no build ever lands without CI' },
+      rules: { type: 'object', required: [...CI_SKIP_RULE_IDS], properties: Object.fromEntries(CI_SKIP_RULE_IDS.map((id) => [id, entry])), additionalProperties: entry, description: 'docs-only: the change touches documents only; last-step-only-failure: the only CI failure is on the last step of the build' },
+      holdMainUntilGreen: { type: 'boolean', description: 'after a skip nothing new builds or lands until main passes CI again' },
+      fixForwardModel: { enum: CI_SKIP_MODELS, description: 'main red after a skip is fixed forward by a session on this model' },
+      repullAfterPatch: { type: 'boolean', description: 'once main is patched every open build and branch merges main before it continues or lands' },
+    },
+  };
+}
+
 function ruleProps() {
   return {
     $axf: { const: RULE_FRAME }, id: { type: 'string', pattern: ID_PATTERN }, kind: { enum: KINDS }, enabled: { type: 'boolean' },
@@ -247,6 +339,7 @@ export function jsonSchemas() {
       position: { type: 'integer', minimum: 0 }, pr: prNumber, title: { type: 'string' }, build: { type: 'string' }, branch: { type: 'string' }, head: { type: 'string' }, url: { type: 'string' },
       state: { enum: WAITING_STATES }, rule: { type: 'string', pattern: `(${ID_PATTERN})|^$`, description: 'the gate rule that holds it, or empty for a hold by hand / a queue state' },
       reason: { type: 'string', minLength: 1, maxLength: TEXT_MAX, description: 'why it waits, in plain words' }, since: { type: 'string' },
+      fixPrs: { type: 'array', maxItems: 50, description: 'red CI is fixed by its own PR off main: the fix chain, oldest attempt first', items: { type: 'object', required: ['build', 'attempt', 'state'], properties: { build: { type: 'string' }, pr: { type: 'integer', minimum: 0 }, branch: { type: 'string' }, attempt: { type: 'integer', minimum: 1 }, state: { enum: FIX_LINK_STATES }, at: { type: 'string' } } } },
     },
   };
   return {
@@ -256,6 +349,7 @@ export function jsonSchemas() {
       properties: {
         $axf: { const: SET_FRAME }, rev: { type: 'integer', minimum: 0 }, at: dateTime, updatedBy: { type: 'string', maxLength: 80 },
         rules: { type: 'array', maxItems: RULES_MAX, items: { ...rule, $schema: undefined, $id: undefined }, description: 'in the order the gate reads them; ids unique' },
+        ciSkip: ciSkipSchema(),
         migratedFrom: { type: 'object', properties: { frame: { type: 'string' }, at: dateTime, keys: { type: 'array', items: { type: 'string' } } }, description: "set once by the migration from the push banner's config.json keys" },
       },
     },
@@ -302,18 +396,26 @@ export const DEFAULT_RULES = Object.freeze([
 
 /** The default rule set document. */
 export function defaultRuleSet({ at = new Date().toISOString(), owner = 'console' } = {}) {
-  return normRuleSet({ $axf: SET_FRAME, rev: 1, at, rules: DEFAULT_RULES.map((r) => ({ ...r, owner, settings: JSON.parse(JSON.stringify(r.settings)) })) }, at);
+  return normRuleSet({ $axf: SET_FRAME, rev: 1, at, rules: DEFAULT_RULES.map((r) => ({ ...r, owner, settings: JSON.parse(JSON.stringify(r.settings)) })), ciSkip: JSON.parse(JSON.stringify(CI_SKIP_DEFAULTS)) }, at);
 }
 
 /**
- * A saved rule set with every default rule it lacks appended (by id), so a rule added later (auto-lander, Nov 16 2026) joins
- * a store written before it existed. Nothing in the saved set changes; the set is returned as is when nothing is missing.
+ * The migration for a saved rule set: every default rule it lacks is appended (by id), so a rule added later (auto-lander,
+ * Nov 16 2026) joins a store written before it existed, and a set saved before the `ciSkip` section existed (Nov 28 2026)
+ * gains it with its defaults; a section saved with only some of its keys gains the rest. Nothing in the saved set changes:
+ * its rules, their settings and every ciSkip value it already carries stay. `joinedDefaults` names the rule ids that were
+ * appended, `joinedSections` the sections that were added; neither is present when nothing was missing.
  */
 export function joinDefaults(set, { at = new Date().toISOString() } = {}) {
+  const hadCiSkip = obj(set).ciSkip !== undefined;
   const s = normRuleSet(set, at);
   const have = new Set(s.rules.map((r) => r.id));
   const missing = defaultRuleSet({ at }).rules.filter((r) => !have.has(r.id)).map((r) => ({ ...r, updatedAt: at, updatedBy: 'defaults' }));
-  return missing.length ? { ...s, rules: [...s.rules, ...missing].slice(0, RULES_MAX), joinedDefaults: missing.map((r) => r.id) } : s;
+  const { updatedBy, migratedFrom, ...head } = s;
+  // the section sits right after the rules, where normRuleSet puts it, so a joined set and a saved one read the same
+  const out = hadCiSkip ? s : { ...head, ciSkip: normCiSkip(undefined), ...(updatedBy ? { updatedBy } : {}), ...(migratedFrom ? { migratedFrom } : {}) };
+  if (!missing.length) return hadCiSkip ? out : { ...out, joinedSections: ['ciSkip'] };
+  return { ...out, rules: [...s.rules, ...missing].slice(0, RULES_MAX), joinedDefaults: missing.map((r) => r.id), ...(hadCiSkip ? {} : { joinedSections: ['ciSkip'] }) };
 }
 
 // ------------------------------------------------------------------ migration from today's lander settings
@@ -336,7 +438,8 @@ export const MIGRATED_KEYS = Object.freeze(['autoLand', 'landWaitUi', 'mergeQueu
 /**
  * Today's push banner config.json → a gate-rule-set@1: the default set with `enabled` and `settings` taken from the keys
  * the lander reads now. Nothing is dropped: the lander's On/Off and mode live on in lander-state@1 (landerSettingsFrom),
- * and the keys stay in config.json until the gate plugin's store is the one writer.
+ * and the keys stay in config.json until the gate plugin's store is the one writer. config.json never carried a CI skip
+ * setting, so the set's `ciSkip` section is the default one.
  */
 export function migrate(config = {}, { at = new Date().toISOString(), by = 'migration' } = {}) {
   const c = obj(config); const a = obj(c.autoLander);
@@ -362,8 +465,6 @@ export function migrate(config = {}, { at = new Date().toISOString(), by = 'migr
 // ------------------------------------------------------------------ evaluate one PR
 
 export const VERDICT_FRAME = 'gate-verdict@1';
-/** pass = fine; fail = needs a fix (code, review changes); hold = waits for something that resolves by itself; skip = off or another side runs it. */
-export const VERDICTS = Object.freeze(['pass', 'fail', 'hold', 'skip']);
 export const CI_STATES = Object.freeze(['success', 'failure', 'running', 'none']);
 export const UI_STATES = Object.freeze(['', 'waiting', 'changes', 'rejected', 'unknown']);
 export const CHECK_RESULTS = Object.freeze(['pass', 'fail', 'none']);
@@ -372,7 +473,10 @@ export const CHECK_RESULTS = Object.freeze(['pass', 'fail', 'none']);
  * What the lander knows about one PR (pr-snapshot@1), normalised:
  *   { number, title, build, branch, head, draft, fork, ci, failing: [check names], checks: { theme, controls, toolbars,
  *     tests: pass|fail|none }, ui, conflicts: [code files], dataConflicts: [files resolved by itself], tests, landHeld,
- *     removed, kicked, mergeVia: queue|direct|'' }
+ *     removed, kicked, mergeVia: queue|direct|'', fixedBy: null | { pr, sha, head, checks: [names that were red],
+ *     results: { name: pass|fail|none } } }
+ * `fixedBy` is set by the lander for a build that lands on top of its fix PR: `sha` is the fix's merge commit ('' = not
+ * merged), `head` the head main (with the fix) was merged into, `results` what each red check says on that head.
  */
 export function normSnapshot(s) {
   const x = obj(s); const ch = obj(x.checks);
@@ -384,7 +488,37 @@ export function normSnapshot(s) {
     ui: oneOf(UI_STATES, x.ui, ''), conflicts: (Array.isArray(x.conflicts) ? x.conflicts : []).map((f) => str(f, 200)).filter(Boolean).slice(0, 40),
     dataConflicts: (Array.isArray(x.dataConflicts) ? x.dataConflicts : []).map((f) => str(f, 200)).filter(Boolean).slice(0, 40),
     landHeld: str(x.landHeld, 200), removed: str(x.removed, 200), kicked: str(x.kicked, TEXT_MAX), mergeVia: oneOf(['queue', 'direct', ''], x.mergeVia, ''),
+    fixedBy: normFixedBy(x.fixedBy),
   };
+}
+
+/** `fixedBy` of a snapshot in shape, or null. */
+export function normFixedBy(v) {
+  const x = obj(v); if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const checks = [...new Set((Array.isArray(x.checks) ? x.checks : []).map((c) => str(c, 160)).filter(Boolean))].slice(0, 20);
+  const res = obj(x.results);
+  return { pr: pr(x.pr), sha: str(x.sha, 64), head: str(x.head, 64), checks, results: Object.fromEntries(checks.map((c) => [c, oneOf(CHECK_RESULTS, res[c], 'none')])) };
+}
+
+/**
+ * Does the snapshot land on top of its fix PR? → null (no fix on the record), or { ok, verdict, reason }:
+ *   ok          the fix is merged, the snapshot's head is the head main was merged into, and every check that was red
+ *               is green on it. Checks outside that list are not read: the failing cycle is not run again in full.
+ *   fail        one of those checks is red again on the merged head (the next fix PR is opened)
+ *   hold        the fix is not merged yet, main is not merged in yet, or one of those checks has not reported
+ * Never ok without a merged fix: this is not a skip.
+ */
+export function fixedByPr(snapshot) {
+  const s = normSnapshot(snapshot);
+  const f = s.fixedBy; if (!f) return null;
+  const who = f.pr ? `fix PR #${f.pr}` : 'its fix PR';
+  if (!f.sha) return { ok: false, verdict: 'hold', reason: `${who} is not on main yet.` };
+  if (!f.checks.length) return { ok: false, verdict: 'hold', reason: `${who} names no check it was for: nothing says what must be green.` };
+  if (!f.head || f.head !== s.head) return { ok: false, verdict: 'hold', reason: `main (with ${who}) is not merged into its head yet.` };
+  const red = f.checks.filter((c) => f.results[c] === 'fail'); const none = f.checks.filter((c) => f.results[c] === 'none');
+  if (red.length) return { ok: false, verdict: 'fail', reason: `still red on top of ${who}${names(red)}. The next fix PR is opened.` };
+  if (none.length) return { ok: false, verdict: 'hold', reason: `waiting for the checks ${who} was for${names(none)}.` };
+  return { ok: true, verdict: FIXED_BY_PR, reason: `${who} is on main and the checks that were red are green on top of it${names(f.checks)}.` };
 }
 
 const names = (list) => (list.length ? ` (${list.slice(0, 3).join(', ')}${list.length > 3 ? ', …' : ''})` : '');
@@ -397,6 +531,8 @@ function namedCheck(s, key, re) {
   return 'none';
 }
 const V = (verdict, reason, extra = {}) => ({ verdict, reason, ...extra });
+/** A named check that has no result of its own on a head that lands on top of its fix: it is not run again. */
+const notReadAgain = (s, t, name) => (t === 'none' && fixedByPr(s)?.ok ? V(FIXED_BY_PR, `${name} is not run again: only the checks its fix PR was for are read on the merged head.`, { fixedBy: s.fixedBy.pr }) : null);
 
 /** One rule against one snapshot: { verdict, reason, agent? }. */
 export function evaluateRule(rule, snapshot) {
@@ -404,22 +540,28 @@ export function evaluateRule(rule, snapshot) {
   switch (r.kind) {
     case 'ci': {
       if (s.ci === 'success') return V('pass', 'CI is green on its head.');
+      // its one CI run was red and the fix went out as its own PR: only the checks that were red are read, on the merged head
+      const fx = fixedByPr(s);
+      if (fx) return V(fx.verdict, fx.reason, { ...(fx.verdict === 'fail' ? { agent: true } : {}), ...(fx.ok ? { fixedBy: s.fixedBy.pr } : {}) });
       if (s.ci === 'failure') return st.redJoins === true ? V('hold', `its PR checks are red${names(s.failing)}; it joins behind the green ones and the queue run decides.`) : V('fail', `CI is red${names(s.failing)}. Needs a code fix.`, { agent: true });
       if (s.ci === 'running') return V('hold', 'CI is running on its head.');
       return V('hold', 'CI has not run on its head yet.');
     }
     case 'tests': {
       const t = namedCheck(s, 'tests', /test|fixture|conformance/i);
+      const nr = notReadAgain(s, t, 'The test run'); if (nr) return nr;
       return t === 'pass' ? V('pass', 'The tests pass.') : t === 'fail' ? V('fail', 'The tests fail after regeneration. Needs a code fix.', { agent: true }) : V('hold', 'The tests have not run on its head yet.');
     }
     case 'theme': {
       const t = namedCheck(s, 'theme', /theme/i);
+      const nr = notReadAgain(s, t, 'check-theme'); if (nr) return nr;
       return t === 'pass' ? V('pass', 'check-theme passes.') : t === 'fail' ? V('fail', 'check-theme fails: a colour, size, spacing, font, radius or border is a literal, not a token.', { agent: true }) : V('hold', 'check-theme has not run on its head yet.');
     }
     case 'controls': {
       const toolbars = /toolbars/.test(str(st.check, 200));
       const t = namedCheck(s, toolbars ? 'toolbars' : 'controls', toolbars ? /toolbar/i : /control/i);
       const name = toolbars ? 'check-toolbars' : 'check-controls';
+      const nr = notReadAgain(s, t, name); if (nr) return nr;
       return t === 'pass' ? V('pass', `${name} passes.`) : t === 'fail' ? V('fail', toolbars ? 'check-toolbars fails: a toolbar lacks role="toolbar" or an aria-label, or a tab row is not the TabGroup.' : 'check-controls fails: a raw control is used where a framework control exists.', { agent: true }) : V('hold', `${name} has not run on its head yet.`);
     }
     case 'ui-review': {
@@ -468,7 +610,7 @@ export function evaluate(rules, snapshot, { owner = null, at = new Date().toISOS
   if (s.landHeld) holds.push({ kind: 'held', reason: `held by hand (${s.landHeld}). Release it to land it.` });
   if (s.removed) holds.push({ kind: 'removed', reason: `taken out of the queue by hand (${s.removed}).` });
   if (s.kicked) holds.push({ kind: 'kicked', reason: `kicked out: ${s.kicked} Push a fix and it rejoins by itself.` });
-  const blocking = results.filter((x) => x.severity === 'block' && x.verdict !== 'pass' && x.verdict !== 'skip');
+  const blocking = results.filter((x) => x.severity === 'block' && !PASSING.includes(x.verdict) && x.verdict !== 'skip');
   // the headline: a rule that needs a fix comes before one that only waits (a conflicting PR gets no CI run, so the clash is the reason, not the missing run)
   const first = blocking.find((x) => x.verdict === 'fail') || blocking[0] || null;
   const pass = !first && !holds.length;
@@ -477,6 +619,8 @@ export function evaluate(rules, snapshot, { owner = null, at = new Date().toISOS
     blockedBy: first ? first.id : holds.length ? `hand:${holds[0].kind}` : '', agent: results.some((x) => x.agent === true && x.severity === 'block'),
     holds, results, reasons: [...holds.map((h) => h.reason), ...results.filter((x) => x.verdict === 'fail' || x.verdict === 'hold').map((x) => `${x.id}: ${x.reason}`)],
     warnings: results.filter((x) => x.severity === 'warn' && x.verdict === 'fail').map((x) => `${x.id}: ${x.reason}`),
+    // landed on top of its fix PR: which one, and the checks that were read (absent on every other verdict)
+    ...(results.some((x) => x.verdict === FIXED_BY_PR) ? { fixedBy: { pr: s.fixedBy.pr, sha: s.fixedBy.sha, checks: [...s.fixedBy.checks] } } : {}),
   };
 }
 

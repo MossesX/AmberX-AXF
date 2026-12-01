@@ -2630,7 +2630,8 @@
         "app": "string",
         "effect": "enum:read,write,destructive,navigate",
         "q": "string",
-        "limit": "number"
+        "limit": "number",
+        "cursor": "string"
       },
       "acts": {
         "run": {}
@@ -2654,7 +2655,8 @@
         "app": "string",
         "effect": "enum:read,write,destructive,navigate",
         "q": "string",
-        "limit": "number"
+        "limit": "number",
+        "cursor": "string"
       },
       "acts": {
         "read": {}
@@ -4994,6 +4996,9 @@
           },
           "limit": {
             "type": "number"
+          },
+          "cursor": {
+            "type": "string"
           }
         },
         "acts": {
@@ -5028,6 +5033,9 @@
           },
           "limit": {
             "type": "number"
+          },
+          "cursor": {
+            "type": "string"
           }
         },
         "acts": {

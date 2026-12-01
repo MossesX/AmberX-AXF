@@ -182,7 +182,7 @@ function LibraryPanel() {
           <div key={p.id} className="axp-status-styles__card">
             <PresetSample preset={p.id} text={p.name} />
             <div className="fx-row fx-row--wrap">
-              <Button size="sm" icon="copy" onClick={() => setDraft({ ...p, id: DRAFT_ID, own: undefined, name: p.own ? p.name : `My ${p.name.toLowerCase()}` })}>Edit a copy</Button>
+              <Button size="sm" icon="copy" aria-label={`Edit a copy of ${p.name}`} onClick={() => setDraft({ ...p, id: DRAFT_ID, own: undefined, name: p.own ? p.name : `My ${p.name.toLowerCase()}` })}>Edit a copy</Button>
               {p.own && <Button size="sm" icon="x" confirm={`Remove your preset "${p.name}"? Statuses using it go back to no style.`} onClick={() => void removePreset(p.id)}>Remove preset</Button>}
             </div>
           </div>

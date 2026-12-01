@@ -192,6 +192,93 @@ def search(q: str, kinds: list[str] | None = None, limit: int | None = None, tar
     return sorted(best.values(), key=lambda h: (-h["score"], h["label"], h["address"]))[:lim]
 
 
+# ---------------------------------------------------------------------- open by name (any plugin or screen)
+
+OPEN_KINDS = ["view", "plugin", "subtab", "tab"]
+# a runner-up this close to the best is a real alternative: the answer is `ambiguous`, never a guess
+AMBIGUOUS_MARGIN = 12.0
+_NAME_NOISE = re.compile(r"^(?:the|a|an|my)\s+|\s+(?:screen|page|view|plugin|app)$")
+
+
+def _open_tier(kind: str, address: str) -> int | None:
+    """How directly a target is "something to open": 0 a screen (or a plugin's screen), 1 a settings sub-tab or a tab
+    of a screen, 2 a tab of no screen; None = never opened by name (a tab row)."""
+    leaf = address.rsplit("/", 1)[-1]
+    if kind in ("view", "plugin") or address.startswith("view:") and "/" not in address:
+        return 0
+    if kind in ("tab", "subtab") and "=" not in leaf:
+        return None
+    return 1 if address.startswith("view:") else 2
+
+
+def _fold(s: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", _norm(str(s or ""))).strip()
+
+
+def resolve_name(name: Any, kinds: list[str] | None = None, limit: int = 5) -> dict[str, Any]:
+    """A display name, alias or a few words → the one screen to open (console-control address), from the static
+    inventory: a plugin resolves to its screen (else its settings sub-tab). An exact name or alias wins; otherwise the
+    best hit wins unless another target scores within AMBIGUOUS_MARGIN (→ `ambiguous` with `candidates`). Nothing →
+    `not_found` with `nearest` (closest names). Same for console_show / console_open, REST, the CLI and voice."""
+    raw = str(name or "").strip()
+    q = raw
+    for _ in range(3):
+        q = _NAME_NOISE.sub("", q.lower()).strip()
+    if not q:
+        raise ControlError("invalid", "open needs a name", field="name")
+    plugins = {p["address"]: p for p in inventory().get("plugins", []) or [] if isinstance(p, dict)}
+    try:
+        hits = search(q, kinds or OPEN_KINDS, 60)
+    except ControlError:
+        hits = []
+    want = _fold(q)
+    found: dict[str, dict[str, Any]] = {}
+    for h in hits:
+        addr, via = h["address"], None
+        names = {_fold(h.get("label"))}
+        if h["kind"] == "plugin":
+            p = plugins.get(addr) or {}
+            names |= {_fold(a) for a in p.get("aliases") or []}
+            via, addr = addr, p.get("view") or p.get("settingsTab") or addr
+        else:
+            names |= {_fold(i) for i in _address_ids(addr)}
+        exact = want in names
+        tier = _open_tier("view" if addr.startswith("view:") and "/" not in addr else h["kind"], addr)
+        if tier is None:
+            continue
+        c = found.get(addr)
+        primary = h["kind"] == "plugin" or bool(c and c.get("primary"))
+        if c is None or h["score"] > c["score"] or (exact and not c["exact"]):
+            found[addr] = {"address": addr, "label": h.get("label", ""), "kind": h["kind"], "score": h["score"], "tier": tier, "primary": primary, "exact": exact or bool(c and c["exact"]), **({"via": via} if via else {}), **({"detail": h["detail"]} if h.get("detail") else {})}
+        else:
+            c["exact"] = c["exact"] or exact
+            c["primary"] = primary
+    ranked = sorted(found.values(), key=lambda c: (c["tier"], not c["exact"], -c["score"], c["label"]))
+    if not ranked:
+        labels = sorted({t.get("label", "") for t in static_targets() if t.get("kind") in (kinds or OPEN_KINDS) and t.get("label")})
+        import difflib
+        near = difflib.get_close_matches(raw, labels, n=limit, cutoff=0.4) or difflib.get_close_matches(q, labels, n=limit, cutoff=0.3)
+        return {"ok": False, "code": "not_found", "message": f"nothing called {raw}", "name": raw, "nearest": near}
+    exact_all = [c for c in ranked if c["exact"]]
+    if exact_all:  # an exact name or alias beats words, whatever the tier; a plugin's own screen beats a namesake
+        exact = [c for c in exact_all if c["tier"] == exact_all[0]["tier"]]
+        if len(exact) > 1 and sum(1 for c in exact if c.get("primary")) == 1:
+            exact = [c for c in exact if c.get("primary")]
+    else:
+        exact = []
+    pool = exact if exact else [c for c in ranked if c["tier"] == ranked[0]["tier"]]
+    best = pool[0]
+    rivals = [c for c in pool[1:] if c["score"] >= best["score"] - AMBIGUOUS_MARGIN] if (len(exact) != 1) else []
+    same = [best, *rivals]
+    if rivals and len({c["label"] for c in same}) == 1 and sum(1 for c in same if c.get("primary")) == 1:
+        best, rivals = next(c for c in same if c.get("primary")), []  # one name, one plugin's own screen
+    if rivals:
+        cands = [{k: c[k] for k in ("address", "label", "kind", "detail", "via") if k in c} for c in [best, *rivals][:limit]]
+        return {"ok": False, "code": "ambiguous", "message": f"{raw} could be {', '.join(c['label'] for c in cands)}: say which", "name": raw, "candidates": cands}
+    return {"ok": True, "name": raw, "address": best["address"], "label": best["label"], "kind": best["kind"], "matchedBy": "exact" if best["exact"] else "words",
+            **({"via": best["via"]} if best.get("via") else {}), "alternatives": [{k: c[k] for k in ("address", "label", "kind") if k in c} for c in ranked[1:limit]]}
+
+
 # ---------------------------------------------------------------------- answers
 
 STATUS = {"invalid": 400, "validation": 422, "denied": 403, "not_found": 404, "ambiguous": 409, "confirmation_required": 409,
@@ -527,6 +614,10 @@ HUB_SKIN_SETTING = "get my skin only from axhub"
 HUB_SKIN_OVERRIDE_SETTING = "override axhub"
 
 
+# "what can I press here", "what's on screen": the UI driver's snapshot (UI_ELEMENTS_RE in console-control-voice.mjs)
+UI_ELEMENTS_RE = re.compile(r"^(?:what can i (?:press|click|tap|do|touch)(?: here| on (?:this|the) screen)?|what(?: s| is) on (?:the |this )?screen)$")
+
+
 def _strip(s: str) -> str:
     s = re.sub(r"^(the|a|an|my)\s+", "", s)
     return re.sub(r"\s+(screen|page|view)$", "", s).strip()
@@ -588,14 +679,28 @@ def voice_intent(text: Any) -> dict[str, Any] | None:
     if m := re.match(r"^set (?:the )?(.+?) (?:to|at) (.+)$", p):
         return {"verb": "set", "find": {"q": _strip(m.group(1)), "kinds": ["setting"]}, "value": m.group(2).strip()}
     if m := re.match(r"^(?:turn|switch) (?:the )?(.+?) (on|off)$", p):
-        return {"verb": "set", "find": {"q": _strip(m.group(1)), "kinds": ["setting"]}, "value": m.group(2) == "on"}
+        return {"verb": "set", "find": {"q": _strip(m.group(1)), "kinds": ["setting"]}, "value": m.group(2) == "on", "driver": {"verb": "toggle", "query": {"name": _strip(m.group(1))}, "value": m.group(2) == "on"}}
+    if m := re.match(r"^(?:turn|switch) (on|off) (?:the )?(.+)$", p):
+        return {"verb": "set", "find": {"q": _strip(m.group(2)), "kinds": ["setting"]}, "value": m.group(1) == "on", "driver": {"verb": "toggle", "query": {"name": _strip(m.group(2))}, "value": m.group(1) == "on"}}
+    # the UI driver (ui-driver@1): anything on screen by what it says
+    if UI_ELEMENTS_RE.match(p):
+        return {"verb": "driver", "driver": {"verb": "elements"}}
+    if m := re.match(r"^(?:type|write|enter|put) (.+?) (?:into|in to|in|on) (?:the )?(.+?)(?: field| box)?$", p):
+        return {"verb": "driver", "driver": {"verb": "type", "query": {"name": _strip(m.group(2))}, "value": m.group(1).strip()}}
+    if m := re.match(r"^(?:pick|choose|select) (.+?) (?:in|from|for|on) (?:the )?(.+?)(?: menu| list| dropdown)?$", p):
+        return {"verb": "driver", "driver": {"verb": "pick", "query": {"name": _strip(m.group(2))}, "value": m.group(1).strip()}}
+    if m := re.match(r"^right[ -]?click(?: on)?(?: the)? (.+)$", p):
+        return {"verb": "driver", "driver": {"verb": "open-menu", "query": {"name": _strip(m.group(1))}, "menu": "context"}}
+    if m := re.match(r"^(?:open|show(?: me)?)(?: the)? (?:menu (?:on|of|for) (?:the )?(.+)|(.+?) menu)$", p):
+        return {"verb": "driver", "driver": {"verb": "open-menu", "query": {"name": _strip(m.group(1) or m.group(2))}}}
     # page toolbars (page-toolbar@1): a button named with its toolbar, and what a toolbar holds
     if m := re.match(r"^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)? (?:on|in|of)(?: the)? (.+?) toolbar$", p):
-        return {"verb": "press", "find": {"q": f"{_strip(m.group(2))} {_strip(m.group(1))}", "kinds": ["button"]}, "toolbar": _strip(m.group(2))}
+        return {"verb": "press", "find": {"q": f"{_strip(m.group(2))} {_strip(m.group(1))}", "kinds": ["button"]}, "toolbar": _strip(m.group(2)),
+                "driver": {"verb": "click", "query": {"name": _strip(m.group(1)), "in": _strip(m.group(2))}}}
     if m := re.match(r"^(?:what(?:'s| is) on|what does .+ hold on|list|show(?: me)?|read(?: me)?)(?: the)? (.+?) toolbar$", p):
         return {"verb": "list", "find": {"q": _strip(m.group(1)), "kinds": ["toolbar"]}}
     if m := re.match(r"^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)?$", p):
-        return {"verb": "press", "find": {"q": _strip(m.group(1)), "kinds": ["button", "function"]}}
+        return {"verb": "press", "find": {"q": _strip(m.group(1)), "kinds": ["button", "function"]}, "driver": {"verb": "click", "query": {"name": _strip(m.group(1))}}}
     if m := re.match(rf"^{_GO}(?: the)? (.+?) settings?$", p):
         return {"verb": "open", "find": {"q": _strip(m.group(1)), "kinds": ["tab", "subtab"]}, "within": "view:settings"}
     if m := re.match(rf"^{_GO}(?: the)? (.+?) tab$", p):
@@ -608,6 +713,8 @@ def voice_intent(text: Any) -> dict[str, Any] | None:
 
 
 def intent_command(intent: dict[str, Any], hit: str | None = None) -> dict[str, Any]:
+    if intent["verb"] == "driver":
+        return {"verb": "driver", "driver": intent["driver"]}
     cmd: dict[str, Any] = {"verb": intent["verb"]}
     if intent["verb"] == "search":
         cmd["query"] = intent["query"]
@@ -630,6 +737,18 @@ def voice_reply(intent: dict[str, Any], answer: dict[str, Any] | None, label: st
             return "That deletes something. Say it again with confirm, or do it on screen."
         if (answer or {}).get("code") == "unavailable" and (answer or {}).get("openUrl"):
             return "No console is open. Open it and ask again."
+        a = answer or {}
+        if a.get("$axf") == "ui-driver@1" or intent.get("verb") == "driver":
+            name = ((intent.get("driver") or {}).get("query") or {}).get("name") or "that"
+            if a.get("code") == "denied":
+                return "That one is yours to press."
+            if a.get("code") == "not_found":
+                near = a.get("nearest") or []
+                return f"I can't see {name} on screen." + (f" Closest: {', '.join(str(n.get('name')) for n in near[:3])}." if near else "")
+            if a.get("code") == "ambiguous":
+                return f"There are {len(a.get('candidates') or []) or 'several'} called {name}. Say which: in the dialog, the toolbar, or the second one."
+            if a.get("code") == "validation" and a.get("options"):
+                return f"Options are: {', '.join(str(o) for o in a['options'][:6])}."
         return f"Couldn't: {(answer or {}).get('message') or 'that did not work'}"
     what = label or answer.get("address") or ""
     v = intent["verb"]
@@ -655,11 +774,49 @@ def voice_reply(intent: dict[str, Any], answer: dict[str, Any] | None, label: st
     if v == "set":
         val = answer.get("value", intent.get("value"))
         return f"Set {what} to {('on' if val else 'off') if isinstance(val, bool) else val}."
+    if v == "driver":
+        return driver_reply(intent.get("driver") or {}, answer)
     if v == "plugin.enable":
         return f"{what} is on."
     if v == "plugin.disable":
         loses = (answer.get("effects") or {}).get("loses") or []
         return f"{what} is off." + (f" {', '.join(d['name'] for d in loses)} lose{'s' if len(loses) == 1 else ''} a feature." if loses else "")
+    return "Done."
+
+
+def _onoff(v: Any) -> str:
+    return "off" if v is False else "on"
+
+
+def driver_reply(d: dict[str, Any], answer: dict[str, Any]) -> str:
+    """What to say after a UI driver command ran (= driverReply in console-control-voice.mjs)."""
+    name = (answer.get("element") or {}).get("name") or (d.get("query") or {}).get("name") or ""
+    ch = answer.get("changes") or {}
+    v = d.get("verb")
+    if v == "elements":
+        els = (answer.get("elements") or {}).get("elements") or []
+        n = answer.get("count") if answer.get("count") is not None else len(els)
+        names = [x for x in (e.get("text") or e.get("label") or e.get("ariaLabel") for e in els[:6]) if x]
+        return f"{n} thing{'' if n == 1 else 's'} you can press" + (f", like {', '.join(names)}" if names else "") + "." if n else "Nothing to press here."
+    if v == "click":
+        if answer.get("awaiting") == "confirm-dialog":
+            return f"{ch.get('dialogOpened')} is asking. That one is yours to confirm."
+        if ch.get("dialogOpened"):
+            return f"Clicked {name}. {ch['dialogOpened']} opened."
+        if ch.get("screenChanged"):
+            return f"Clicked {name}. Now on {ch.get('screen')}."
+        return f"Clicked {name}."
+    if v == "type":
+        return f"Typed into {name}."
+    if v == "toggle":
+        st = ch.get("state") or {}
+        on = st["checked"] if "checked" in st else st["pressed"] if "pressed" in st else d.get("value")
+        return f"{name} was already {_onoff(on)}." if answer.get("changed") is False else f"Turned {name} {_onoff(on)}."
+    if v == "pick":
+        return f"{name} was already set to that." if answer.get("changed") is False else f"Picked {d.get('value')} in {name}."
+    if v == "open-menu":
+        items = (answer.get("menu") or {}).get("items") or []
+        return f"The menu has {', '.join(items[:8])}." if items else f"Opened the menu on {name}."
     return "Done."
 
 
