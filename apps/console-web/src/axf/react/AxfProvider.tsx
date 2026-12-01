@@ -4,6 +4,7 @@ import { installTapConfirm } from './tapConfirm';
 import { installMenuFit } from './components/menuFit';
 import { installControlRegistry } from './controlTargets';
 import { installScrollControl } from './scrollControl';
+import { installUiDriver } from './uiDriver';
 
 export const AxfContext = createContext<AxfRuntime | null>(null);
 
@@ -109,6 +110,8 @@ export function AxfProvider({ runtime, children }: { runtime: AxfRuntime; childr
   useEffect(() => installControlRegistry(runtime), [runtime]);
   // … and the scroll contract (scrollControl.ts): scroll up / down / page / top / bottom / to on the active or a named pane.
   useEffect(() => installScrollControl(runtime), [runtime]);
+  // … and the UI driver (uiDriver.ts, ui-driver@1): anything visible is clicked, typed into, toggled, picked, scrolled or opened by what it says.
+  useEffect(() => installUiDriver(runtime), [runtime]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

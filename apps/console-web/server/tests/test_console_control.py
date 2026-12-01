@@ -240,6 +240,34 @@ def test_voice() -> None:
     for phrase, cmd in fx["commands"].items():
         i = cc.voice_intent(phrase)
         assert cc.intent_command(i, "view:build-orchestrator/grid:builds/row:b1" if i.get("find") else None) == cmd, phrase
+    driver_replies = {
+        "driverClick": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "save"}}}, {"ok": True, "element": {"name": "Save"}, "changes": {"screen": "view:home"}}),
+        "driverDialog": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "remove step"}}}, {"ok": True, "element": {"name": "Remove step"}, "awaiting": "confirm-dialog", "changes": {"screen": "view:home", "dialogOpened": "Remove step?"}}),
+        "driverScreen": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "builds"}}}, {"ok": True, "element": {"name": "Builds"}, "changes": {"screen": "view:builds", "screenChanged": True}}),
+        "driverType": ({"verb": "driver", "driver": {"verb": "type", "query": {"name": "search"}, "value": "x"}}, {"ok": True, "element": {"name": "Search builds"}}),
+        "driverToggle": ({"verb": "driver", "driver": {"verb": "toggle", "query": {"name": "dark mode"}, "value": True}}, {"ok": True, "element": {"name": "Dark mode"}, "changes": {"state": {"checked": True}}}),
+        "driverAlready": ({"verb": "driver", "driver": {"verb": "toggle", "query": {"name": "dark mode"}, "value": False}}, {"ok": True, "element": {"name": "Dark mode"}, "changed": False}),
+        "driverPick": ({"verb": "driver", "driver": {"verb": "pick", "query": {"name": "model"}, "value": "opus"}}, {"ok": True, "element": {"name": "Model"}}),
+        "driverMenu": ({"verb": "driver", "driver": {"verb": "open-menu", "query": {"name": "builds"}}}, {"ok": True, "element": {"name": "Builds"}, "menu": {"items": ["Settings…", "Change…", "Move"]}}),
+        "driverElements": ({"verb": "driver", "driver": {"verb": "elements"}}, {"ok": True, "count": 2, "elements": {"elements": [{"text": "Save"}, {"label": "Build name"}]}}),
+        "driverDenied": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "approve"}}}, {"$axf": "ui-driver@1", "ok": False, "code": "denied", "message": "x"}),
+        "driverNotFound": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "sav"}}}, {"$axf": "ui-driver@1", "ok": False, "code": "not_found", "message": "x", "nearest": [{"name": "Save"}]}),
+        "driverAmbiguous": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "save"}}}, {"$axf": "ui-driver@1", "ok": False, "code": "ambiguous", "message": "x", "candidates": [{}, {}]}),
+        "driverOptions": ({"verb": "driver", "driver": {"verb": "pick", "query": {"name": "model"}, "value": "x"}}, {"$axf": "ui-driver@1", "ok": False, "code": "validation", "message": "x", "options": ["Opus", "Sonnet"]}),
+    }
+    for key, (intent, ans) in driver_replies.items():
+        assert cc.voice_reply(intent, ans) == fx["replies"][key], (key, cc.voice_reply(intent, ans), fx["replies"][key])
+    # driver phrases go to the UI driver; a press whose words match no registered target falls back to it
+    r = client.post(f"{U}/voice", json={"text": "type nightly into build name"})
+    assert fake.sent[-1]["$axf"] == "ui-driver@1" and fake.sent[-1]["verb"] == "type" and fake.sent[-1]["value"] == "nightly" and r.json()["command"]["verb"] == "driver"
+    client.post(f"{U}/voice", json={"text": "open the builds menu"})
+    assert fake.sent[-1]["verb"] == "open-menu"
+    client.post(f"{U}/voice", json={"text": "what can i press here"})
+    assert fake.sent[-1]["verb"] == "elements"
+    n = len(fake.sent)
+    d = cc.voice_intent("click approve")["driver"]
+    out = api.driver(d["verb"], {"query": d["query"]}, "voice")
+    assert out["ok"] is False and out["code"] == "denied" and len(fake.sent) == n, "approve never by voice, even through the driver fallback"
     r = client.post(f"{U}/voice", json={"text": "scroll down"})
     assert r.status_code == 200 and r.json()["command"] == {"verb": "scroll", "scroll": {"dir": "down"}} and r.json()["say"].startswith("Scrolled")
     r = client.post(f"{U}/voice", json={"text": "what time is it"})
@@ -361,6 +389,128 @@ def test_place() -> None:
     r = client.post(f"{U}/place/restore", json={})
     assert r.status_code == 503 and r.json()["openUrl"], "no console open: nothing to put back, with the link"
     assert client.get(f"{U}/place").status_code == 503
+
+
+def test_driver_routes() -> None:
+    """ui-driver@1 over REST: every verb relays the driver frame; approvals and owner-only refused server-side; no console;
+    timeout."""
+    reset()
+    for verb, body, want in [
+        ("find", {"query": "save"}, {"verb": "find", "query": {"name": "save"}}),
+        ("click", {"name": "Save", "in": "dialog"}, {"verb": "click", "query": {"name": "Save", "in": "dialog"}}),
+        ("type", {"query": {"label": "Build name"}, "value": "nightly"}, {"verb": "type", "value": "nightly"}),
+        ("toggle", {"name": "Dark mode", "value": "on"}, {"verb": "toggle", "value": True}),
+        ("pick", {"name": "Model", "value": "Opus"}, {"verb": "pick", "value": "Opus"}),
+        ("scroll", {"dir": "down"}, {"verb": "scroll", "scroll": {"dir": "down"}}),
+        ("menu", {"name": "Builds", "menu": "context"}, {"verb": "open-menu", "options": {"menu": "context"}}),
+    ]:
+        r = client.post(f"{U}/driver/{verb}", json=body)
+        assert r.status_code == 200, (verb, r.json())
+        sent_cmd = fake.sent[-1]
+        assert sent_cmd["$axf"] == "ui-driver@1", verb
+        for k, v in want.items():
+            assert sent_cmd.get(k) == v, (verb, k, sent_cmd)
+    r = client.get(f"{U}/driver/elements?in=dialog&role=button")
+    assert r.status_code == 200 and fake.sent[-1]["verb"] == "elements" and fake.sent[-1]["in"] == "dialog"
+    r = client.post(f"{U}/ui", json={"verb": "click", "query": "Save"})
+    assert r.status_code == 200 and fake.sent[-1]["query"] == {"name": "Save"}, "POST /ui takes the verb in the body"
+    # shape errors
+    assert client.post(f"{U}/driver/click", json={}).status_code == 400
+    assert client.post(f"{U}/driver/type", json={"name": "x"}).status_code == 400
+    assert client.post(f"{U}/driver/fly", json={"name": "x"}).status_code == 400
+    # person-only and owner-only: refused before the console sees anything
+    n = len(fake.sent)
+    for body in ({"name": "Approve"}, {"name": "deny build"}, {"name": "OK", "in": "approvals"}, {"target": "view:approvals/button:approve"}):
+        r = client.post(f"{U}/driver/click", json=body)
+        assert r.status_code == 403 and r.json()["personOnly"] is True, body
+    assert len(fake.sent) == n, "refusals never reach the console"
+    owner = next((s for s in cc.inventory().get("settings", []) or [] if s.get("personOnly")), None)
+    if owner:
+        r = client.post(f"{U}/driver/toggle", json={"target": owner["address"]})
+        assert r.status_code == 403 and r.json()["guard"] == "owner"
+    # find on an approval still reads (drivable false comes from the console)
+    assert client.post(f"{U}/driver/find", json={"name": "Approve"}).status_code == 200
+    # destructive with confirm is tagged confirm
+    r = client.post(f"{U}/driver/click", json={"name": "Delete build", "confirm": "ui-driver:button:delete-build"})
+    assert r.json()["policy"]["tag"] == "confirm"
+    # no console open
+    fake.open = False
+    r = client.post(f"{U}/driver/click", json={"name": "Save"})
+    assert r.status_code == 503 and r.json()["because"] == "no console open" and r.json()["openUrl"]
+    fake.open = True
+    # a console that never answers: timeout
+    import time as _t
+    slow = fake.control
+    fake.control = lambda *a, **k: (_t.sleep(3), slow(*a, **k))[1]  # type: ignore[method-assign]
+    try:
+        r = client.post(f"{U}/driver/click", json={"name": "Save", "timeoutS": 1})
+        assert r.status_code == 503 and r.json()["because"] == "timeout"
+    finally:
+        fake.control = slow  # type: ignore[method-assign]
+
+
+def test_mcp_driver_tools() -> None:
+    """console_find / click / type / toggle / pick / scroll / menu / elements: same names and frame as REST."""
+    reset()
+
+    def run(body: dict[str, Any]) -> dict[str, Any]:
+        if body.get("verb") == "driver":
+            return api.driver(str(body["driverVerb"]), {k: v for k, v in body.items() if k not in ("verb", "driverVerb")}, "mcp")
+        return api.command(body, "mcp")
+
+    srv = mcp_server.build_server(lambda op, **a: {}, console=lambda c: {"ok": True}, console_control=run)
+    tools = {t.name: t for t in asyncio.run(srv.list_tools())}
+    for name in ("console_find", "console_click", "console_type", "console_toggle", "console_pick", "console_scroll", "console_menu", "console_elements"):
+        assert name in tools and name in mcp_server.CONSOLE_CONTROL_TOOLS, name
+    assert tools["console_find"].annotations.read_only_hint is True and tools["console_click"].annotations.read_only_hint is not True
+
+    def call(name: str, args: dict[str, Any]) -> Any:
+        return asyncio.run(srv.call_tool(name, args))
+
+    for name, args, want in [
+        ("console_find", {"query": "save", "within": "dialog"}, {"verb": "find", "query": {"name": "save", "in": "dialog"}}),
+        ("console_click", {"query": "Save", "nth": 2}, {"verb": "click", "query": {"name": "Save", "nth": 2}}),
+        ("console_type", {"query": "Build name", "value": "x", "submit": True}, {"verb": "type", "value": "x", "options": {"clear": True, "submit": True}}),
+        ("console_toggle", {"query": "Dark mode", "value": "off"}, {"verb": "toggle", "value": False}),
+        ("console_pick", {"query": "Model", "value": "Opus"}, {"verb": "pick", "value": "Opus"}),
+        ("console_scroll", {"dir": "bottom"}, {"verb": "scroll", "scroll": {"dir": "bottom"}}),
+        ("console_menu", {"query": "Builds", "menu": "context"}, {"verb": "open-menu", "options": {"menu": "context"}}),
+        ("console_elements", {"within": "toolbar"}, {"verb": "elements", "in": "toolbar"}),
+    ]:
+        call(name, args)
+        got = fake.sent[-1]
+        assert got["$axf"] == "ui-driver@1", name
+        for k, v in want.items():
+            assert got.get(k) == v, (name, k, got)
+    n = len(fake.sent)
+    res = call("console_click", {"query": "Approve"})
+    assert len(fake.sent) == n, "approve never reaches the console over MCP either"
+    del res
+
+
+def test_open_by_name() -> None:
+    """Any plugin or screen by display name or alias: exact wins, a plugin's own screen beats a namesake, ambiguity is
+    reported with candidates, nothing gives nearest; REST /resolve + /open-by-name and voice "open <name>" agree."""
+    reset()
+    r = cc.resolve_name("Pipeline Autofixer")
+    assert r["ok"] and r["address"] == "view:pipeline-autofixer" and r["matchedBy"] == "exact", r
+    assert cc.resolve_name("autofixer")["address"] == "view:pipeline-autofixer", "a keyword alias"
+    assert cc.resolve_name("the build orchestrator screen")["address"] == "view:build-orchestrator", "noise words; the plugin's own screen"
+    assert cc.resolve_name("plugins")["address"] == "view:settings/tab:settings.tabs=plugins", "an exact name beats words in a higher tier"
+    amb = cc.resolve_name("approval")
+    assert amb["ok"] is False and amb["code"] == "ambiguous" and len(amb["candidates"]) >= 2, amb
+    assert cc.resolve_name("zzqqxx")["code"] == "not_found"
+    j = client.get(f"{U}/resolve", params={"name": "fixer watch"}).json()
+    assert j["ok"] and j["address"] == "view:fixer-watch"
+    assert client.get(f"{U}/resolve", params={"name": "approval"}).status_code == 409
+    r2 = client.post(f"{U}/open-by-name", json={"name": "pipeline autofixer"})
+    assert r2.status_code == 200 and fake.sent[-1] == {**fake.sent[-1], "verb": "focus", "address": "view:pipeline-autofixer"} and r2.json()["resolved"]["label"] == "Pipeline Autofixer"
+    n = len(fake.sent)
+    assert client.post(f"{U}/open-by-name", json={"name": "approval"}).status_code == 409 and len(fake.sent) == n, "ambiguous: nothing opened"
+    v = client.post(f"{U}/voice", json={"text": "open the pipeline autofixer"}).json()
+    assert v["ok"] and fake.sent[-1]["address"] == "view:pipeline-autofixer" and v["say"].startswith("Opened"), v
+    v = client.post(f"{U}/voice", json={"text": "open approval"}).json()
+    assert v["code"] == "ambiguous" and v["say"].startswith("Which one"), v
 
 
 if __name__ == "__main__":

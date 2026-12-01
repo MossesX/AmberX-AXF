@@ -43,7 +43,24 @@
     "held",
     "kicked",
     "skipped",
-    "paused"
+    "paused",
+    "fix-pending",
+    "fix-open",
+    "fix-landed",
+    "landing-on-fix"
+  ],
+  "fixLinkStates": [
+    "fix-pending",
+    "fix-open",
+    "ci-red",
+    "fix-landed"
+  ],
+  "verdicts": [
+    "pass",
+    "fail",
+    "hold",
+    "skip",
+    "fixed-by-pr"
   ],
   "runResults": [
     "landed",
@@ -67,6 +84,18 @@
     "merge-queue@1",
     "landing-line@1",
     "axf-molly"
+  ],
+  "ciSkipDecide": [
+    "ask",
+    "auto"
+  ],
+  "ciSkipModels": [
+    "Fable",
+    "Opus"
+  ],
+  "ciSkipRules": [
+    "docs-only",
+    "last-step-only-failure"
   ],
   "idPattern": "^[a-z0-9][a-z0-9-]{0,40}$",
   "rulesMax": 60,

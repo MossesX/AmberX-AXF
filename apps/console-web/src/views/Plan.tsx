@@ -183,13 +183,13 @@ export function Plan() {
       </div>
 
       <div className="pl-tools" role="toolbar" aria-label="Plan filters">
-        <div className="fx-search" style={{ flex: '1 1 220px', minWidth: 0 }}><Icon name="search" /><input id="plan-q" placeholder="Search features, capabilities, tags…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
-        <select id="plan-kind" className="fx-input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">All kinds</option><option value="epic">Epics</option><option value="feature">Features</option><option value="task">Tasks</option></select>
-        <select id="plan-area" className="fx-input" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })}><option value="">All areas</option>{areas.map((x) => <option key={x}>{x}</option>)}</select>
-        <select id="plan-port" className="fx-input" value={f.port} onChange={(e) => setF({ ...f, port: e.target.value as '' | PortId })}><option value="">Any port</option>{api.PORTS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
-        {f.port && <select id="plan-portstatus" className="fx-input" value={f.portStatus} onChange={(e) => setF({ ...f, portStatus: e.target.value })}><option value="">any status</option>{api.PLAN_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>}
-        <select id="plan-prio" className="fx-input" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}><option value="">Any priority</option>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
-        <select id="plan-wave" className="fx-input" value={f.wave} onChange={(e) => setF({ ...f, wave: e.target.value })}><option value="">Any wave</option>{[1, 2, 3].map((w) => <option key={w} value={w}>Wave {w}</option>)}</select>
+        <div className="fx-search" style={{ flex: '1 1 220px', minWidth: 0 }}><Icon name="search" /><input id="plan-q" aria-label="Search the plan" placeholder="Search features, capabilities, tags…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
+        <select id="plan-kind" aria-label="Filter by kind" className="fx-input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">All kinds</option><option value="epic">Epics</option><option value="feature">Features</option><option value="task">Tasks</option></select>
+        <select id="plan-area" aria-label="Filter by area" className="fx-input" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })}><option value="">All areas</option>{areas.map((x) => <option key={x}>{x}</option>)}</select>
+        <select id="plan-port" aria-label="Filter by port" className="fx-input" value={f.port} onChange={(e) => setF({ ...f, port: e.target.value as '' | PortId })}><option value="">Any port</option>{api.PORTS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+        {f.port && <select id="plan-portstatus" aria-label="Filter by port status" className="fx-input" value={f.portStatus} onChange={(e) => setF({ ...f, portStatus: e.target.value })}><option value="">any status</option>{api.PLAN_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>}
+        <select id="plan-prio" aria-label="Filter by priority" className="fx-input" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}><option value="">Any priority</option>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
+        <select id="plan-wave" aria-label="Filter by wave" className="fx-input" value={f.wave} onChange={(e) => setF({ ...f, wave: e.target.value })}><option value="">Any wave</option>{[1, 2, 3].map((w) => <option key={w} value={w}>Wave {w}</option>)}</select>
         <button className={`fx-chip ${f.warnings ? 'is-selected' : ''}`} onClick={() => setF({ ...f, warnings: !f.warnings })}><Icon name="alert" /> Warnings</button>
         <button className={`fx-chip ${f.blocked ? 'is-selected' : ''}`} onClick={() => setF({ ...f, blocked: !f.blocked })}><Icon name="lock" /> Waiting</button>
         {(f !== EMPTY) && <button className="fx-chip" onClick={() => setF(EMPTY)}>Reset</button>}
@@ -372,8 +372,8 @@ export function FeatureDetail({ feature, a, onSelect }: { feature: PlanFeature; 
       <Section title="Ports" icon="layers">
         <table className="fx-table pl-ports-table"><tbody>{api.PORTS.map((p) => { const v = d.ports[p]; return (
           <tr key={p}><th>{p}</th>
-            <td><select className="fx-input pl-mini" value={v?.status ?? ''} onChange={(e) => { const ports = { ...d.ports }; if (!e.target.value) delete ports[p]; else ports[p] = { status: e.target.value, where: v?.where ?? '' }; patch({ ports }); }}><option value="">n/a</option>{api.PLAN_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></td>
-            <td><input className="fx-input fx-mono" value={v?.where ?? ''} disabled={!v} placeholder="module / path" onChange={(e) => patch({ ports: { ...d.ports, [p]: { status: v?.status ?? 'planned', where: e.target.value } } })} /></td></tr>); })}</tbody></table>
+            <td><select className="fx-input pl-mini" aria-label={`${p} status`} value={v?.status ?? ''} onChange={(e) => { const ports = { ...d.ports }; if (!e.target.value) delete ports[p]; else ports[p] = { status: e.target.value, where: v?.where ?? '' }; patch({ ports }); }}><option value="">n/a</option>{api.PLAN_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></td>
+            <td><input className="fx-input fx-mono" aria-label={`${p} module or path`} value={v?.where ?? ''} disabled={!v} placeholder="module / path" onChange={(e) => patch({ ports: { ...d.ports, [p]: { status: v?.status ?? 'planned', where: e.target.value } } })} /></td></tr>); })}</tbody></table>
       </Section>
 
       <Section title="Dependencies" icon="branch" count={d.dependsOn.length + dependents.length}>
@@ -397,7 +397,7 @@ export function FeatureDetail({ feature, a, onSelect }: { feature: PlanFeature; 
           <div className="pl-shots">{d.screenshots.map((sh, i) => (
             <figure key={i} className="pl-shot">
               <button data-fx-row className="pl-shot__img" onClick={() => setShot(api.planMediaUrl(sh.src))} aria-label={`Open ${sh.caption}`}><img src={api.planMediaUrl(sh.src)} alt={sh.caption} loading="lazy" /></button>
-              <figcaption><input className="fx-input pl-mini" value={sh.caption} onChange={(e) => patch({ screenshots: d.screenshots.map((x, k) => (k === i ? { ...x, caption: e.target.value } : x)) })} /><button className="fx-iconbtn" aria-label="Remove screenshot" onClick={() => patch({ screenshots: d.screenshots.filter((_, k) => k !== i) })}><Icon name="x" size={14} /></button></figcaption>
+              <figcaption><input className="fx-input pl-mini" aria-label={`Caption of screenshot ${i + 1}`} value={sh.caption} onChange={(e) => patch({ screenshots: d.screenshots.map((x, k) => (k === i ? { ...x, caption: e.target.value } : x)) })} /><button className="fx-iconbtn" aria-label="Remove screenshot" onClick={() => patch({ screenshots: d.screenshots.filter((_, k) => k !== i) })}><Icon name="x" size={14} /></button></figcaption>
             </figure>))}</div>)}
         <div className="pl-paste" tabIndex={0} onPaste={(e) => { const file = [...e.clipboardData.files].find((x) => x.type.startsWith('image/')); if (file) { e.preventDefault(); addShot(file); } }}>Paste an image here</div>
         {shot && <div className="pl-lightbox" onClick={() => setShot(null)}><img src={shot} alt="" /></div>}
@@ -444,7 +444,7 @@ function AddPreview({ onAdd }: { onAdd: (p: PlanFeature['previews'][number]) => 
   const hint = { element: 'Component kind, e.g. BUTTON, SLIDER, CARD', boilerplate: 'Boilerplate id, e.g. notes', route: 'Console view, e.g. libraries', url: 'https://…', image: 'media/… or https://…' }[kind];
   return (
     <form className="pl-list__add" onSubmit={(e) => { e.preventDefault(); if (ref.trim()) { onAdd({ kind, ref: kind === 'element' ? ref.trim().toUpperCase() : ref.trim(), label: '' }); setRef(''); } }}>
-      <select className="fx-input pl-mini" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="element">element</option><option value="boilerplate">boilerplate</option><option value="route">route</option><option value="url">url</option><option value="image">image</option></select>
+      <select className="fx-input pl-mini" aria-label="Link kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="element">element</option><option value="boilerplate">boilerplate</option><option value="route">route</option><option value="url">url</option><option value="image">image</option></select>
       <input className="fx-input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={hint} />
       <button className="fx-iconbtn" type="submit" aria-label="Add preview"><Icon name="plus" size={14} /></button>
     </form>

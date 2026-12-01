@@ -10,6 +10,7 @@ import { placeStore, restorePlace, type PlaceHost, type PlaceRestore } from './p
 import { installLibraries } from './axf/react/library';
 import { dialogs } from './dialogs';
 import { ConsoleStoreProvider, useStore } from './store';
+import { installScreenMenu } from './control/screenMenu';
 import { Home } from './views/Home';
 import { Tracker } from './views/Tracker';
 import { Catalog } from './views/Catalog';
@@ -277,6 +278,10 @@ function Shell({ place }: { place: PlaceRestore | null }) {
   const rt = useRuntime();
   // the console's own views and dialogs join the plugins' in rt.uiRenderers, so the Skin editor can sandbox any of them
   useEffect(() => { rt.registerUiRenderers(allViews, { ...plugins.contributed.dialogs, ...dialogs }); });
+  // every plugin screen no menu item opens gets one under Plugins › Screens (runtime contribution; src/control/screenMenu.ts)
+  const pluginViewsRef = useRef(plugins.contributed.views);
+  pluginViewsRef.current = plugins.contributed.views;
+  useEffect(() => installScreenMenu(rt, () => pluginViewsRef.current), [rt]);
   const bannerPrefs = useBannerPrefsTick();
   const slots = useMemo(() => {
     // Always called: it registers Banner settings and the full banner list, which the dialog needs.

@@ -18,11 +18,12 @@ export const plugin: AxfWebLibrary = {
   version: '0.1.0',
   register: registerActions,
   appMenu,
-  views: { [VIEW_ID]: { title: LABEL, icon: 'monitor', keywords: ['fixer', 'autonomous', 'live', 'terminal', 'plan', 'tree', 'cost', 'kill'], render: () => <FixerWatchView /> } },
+  // literal ids, titles and icons: scripts/control-inventory.mjs reads them (console_show / voice resolve the screen by name)
+  views: { 'fixer-watch': { title: 'Fixer Watch', icon: 'monitor', keywords: ['fixer', 'autonomous', 'live', 'terminal', 'plan', 'tree', 'cost', 'kill'], render: () => <FixerWatchView /> } },
   nav: { label: 'Builds', items: [{ id: VIEW_ID, label: LABEL, icon: 'monitor', view: VIEW_ID }] },
   // the plan tree's right-click menu (target fixer-watch-row, payload = the row id)
   contextMenu: [{ id: 'fixer-watch.row', target: ROW_TARGET, items: rowMenu }],
   settings: [settingsGroup],
-  settingsTabs: [{ id: VIEW_ID, label: LABEL, icon: 'monitor', order: 90, parent: 'plugins' }],
+  settingsTabs: [{ id: 'fixer-watch', label: 'Fixer Watch', icon: 'monitor', order: 90, parent: 'plugins' }],
   settingsPanels: [{ id: `${VIEW_ID}.lifecycle`, tab: VIEW_ID, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> }],
 };

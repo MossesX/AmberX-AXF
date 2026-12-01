@@ -338,6 +338,8 @@ jobs:
           npm i --no-save --no-audit --no-fund playwright@1.56.0
           npx playwright install --with-deps chromium
           node scripts/theme-swap.mjs
+          node ../../framework/cli/check-console-reach.mjs --require   # reach walker ratchet: unreachable / unlabeled / ambiguous names and screens that do not open only go down (framework/spec/console-reach-baseline.json)
+          node scripts/autofixer-menu-shots.mjs /tmp/autofixer-shots   # Pipeline Autofixer is in the Builds menu, opens by its name through the UI driver and by its address
           npx tsx scripts/interface-scope-check.mts     # two <InterfaceScope>s read their own interfaces, the app keeps its own
           npx tsx scripts/window-handles-check.mts      # every floating window has its 8 resize handles, windows stay under dialogs, settings 'Opens in' dialog
           npx tsx scripts/fetch-share-check.mts         # one shared /api GET per source, hidden tab quiet, 5xx exponential backoff
@@ -390,6 +392,9 @@ jobs:
             npx -y tsx framework/spec/check-control.mts                # control@1: one command schema for tokens, AmberX entities and the planner: registry, gate (roles × ops), confirm flow, errors, projections, snapshot, fixture
             npx -y tsx framework/spec/check-console-commands.mts       # console commands (control@1 console domain): catalog, resolve by id/title/words, action policy, clients, runner, messages, screen focus, late commands
             npx -y tsx framework/spec/check-console-control.mts        # console-control@1: address grammar, verbs, resolve against a target snapshot, search, scroll maths, wire codes, schemas + snapshot + fixture current
+            npx -y tsx framework/spec/check-ui-driver.mts              # ui-driver@1: verbs, name folding, every match case (tiers, layers, modal reach, verb fit, plans), recorded results current, approve / deny + owner-only never drivable, destructive needs confirm
+            npx -y tsx framework/spec/check-ui-driver-dom.mts          # ui-driver@1 DOM half (react/uiDriver.ts): collect page / banner / toolbar / nav / dialog / menu elements in jsdom, click, type by label (React input), switch, select / tab / custom dropdown pick, popup + context menus, submenu walk, guards, modal reach, refs
+            npx -y tsx framework/spec/check-ui-driver-cli.mts          # ui-driver@1 CLI: axf console find|click|type|toggle|pick|menu|elements map to REST /driver/{verb}, --confirm resends the token
             npx -y tsx framework/spec/check-orchestrator-focus.mts  # a build asked for by a console command: kept for the tab that mounts later, settled once shown, its row selector  # axf-plugin:build-orchestrator
             node framework/spec/check-nightly-deploy.mjs
             node framework/spec/check-plugin-commands.mjs               # plugin-commands@1: every plugin's commands and reads from routes, actions, data folder and plugin.json; projections; every plugin covered
@@ -414,6 +419,8 @@ jobs:
             npx -y tsx framework/spec/check-roller.mts                 # interface roller: every rolled asset validates, structure kept, reproducible
             npx -y tsx framework/spec/check-app-menu.mts                # app-menu engine: fixture replay, validators agree, runtime contributions + live lists
             npx -y tsx apps/console-web/scripts/menu-reach.mts          # console app menu reaches every nav entry, toolbar item and page (toolbar + nav hidden by default)
+            npx -y tsx apps/console-web/scripts/screen-menu.check.mts   # plugin screens no menu item opens join Plugins › Screens (runtime contribution)
+            node apps/console-web/scripts/plugin-screens.mjs --check     # every plugin screen and settings sub-tab has a console_show / console-control address
             npx -y tsx framework/spec/check-context-lead.mts           # context-lead@1: lead entries start every context menu (right-click, toolbar, own-items asset, long-press) above one separator
             npx -y tsx apps/console-web/scripts/console-settings-menu.mts # Console settings leads every console context menu, Settings folded in, reachable as console.settings.open
             npx -y tsx framework/spec/check-mcp.mts                    # MCP client: fixture replay + client against a fake Streamable HTTP server
@@ -469,6 +476,7 @@ jobs:
             python apps/console-web/plugins/host-services/test.py  # host-services plugin routes (MCP commands): down state, confirm on destructive presses  # axf-plugin:host-services
             python apps/console-web/server/tests/test_host_services.py  # host services, console half: client down state + endpoint order, REST + plugin routes (confirm on destructive presses), live host API, health@1 items, capability
             python apps/console-web/server/tests/test_console_control.py  # console-control@1: REST routes, guards (person-only, confirm, rate, audit), plugin toggles, no-console error, voice twin, MCP tools
+            python apps/console-web/server/tests/test_mcp_tool_list.py   # MCP lists: every plugin command / read reachable past 500 (cursor pages), tools/list complete
             python apps/console-web/server/tests/test_pipeline_status_summary.py  # pipeline_status (MCP + REST): under 32 KB with 600 heavy builds seeded, limit / offset honoured, no status file on disk afterwards
             node apps/console-web/scripts/console-control-parity.mjs   # console-control@1 parity: the same command through REST, CLI, MCP and the voice intent gives the same answer and console state
             python apps/console-web/plugins/plugin-commands/server/test_plugin_commands.py  # plugin commands: /api/control/<plugin>/<command>, deletes confirm, actions to the console, MCP tools follow the plugins  # axf-plugin:plugin-commands

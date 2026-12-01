@@ -585,3 +585,103 @@ class PluginCommands:
 
 
 plugin_services.provide("plugin-commands@1", PluginCommands(), folder=FOLDER)
+
+
+# ---------------------------------------------------------------------- console jobs with no command of their own
+#
+# API audit (build whole-console-drivable-by-voice, s14; report _claude/builds/reports/console-api-audit.md): jobs the
+# console's own server does (not a plugin's) that had no command on any channel. Each route runs the core route
+# in-process with the console token, so it becomes a plugin command like any other: REST /api/plugins/plugin-commands/
+# core/…, MCP plugin_commands_core_…, `axf plugin-commands …` and voice through console-control. A path naming a
+# delete or an uninstall makes the command destructive (a confirm token first). Owner-only jobs (token reset, the
+# websocket ticket) are never commands.
+
+
+def _core(method: str, path: str, body: Any = None) -> JSONResponse:
+    r = _http(method, path, {}, body)
+    return JSONResponse(r["result"] if r["status"] < 400 else {"ok": False, "status": r["status"], "message": r["message"], "result": r["result"]}, status_code=r["status"])
+
+
+async def _json(request: Request) -> dict[str, Any]:
+    try:
+        b = await request.json()
+        return b if isinstance(b, dict) else {}
+    except Exception:  # noqa: BLE001 — empty body
+        return {}
+
+
+@router.post("/core/servers/{sid}/start")
+async def core_server_start(sid: str) -> JSONResponse:
+    """Start one of the console's managed dev servers (the Servers screen's Start): its row with pid and URL."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", f"/api/servers/{sid}/start")
+
+
+@router.post("/core/servers/{sid}/stop")
+async def core_server_stop(sid: str) -> JSONResponse:
+    """Stop one of the console's managed dev servers (the Servers screen's Stop)."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", f"/api/servers/{sid}/stop")
+
+
+@router.post("/core/plan/delete")
+async def core_plan_delete(request: Request) -> JSONResponse:
+    """Delete one feature from the roadmap plan ({id}); the Plan screen's delete."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", "/api/plan/delete", await _json(request))
+
+
+@router.post("/core/plan/rebuild")
+async def core_plan_rebuild() -> JSONResponse:
+    """Rebuild the roadmap plan from its sources (the Plan screen's Rebuild)."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", "/api/plan/rebuild", {})
+
+
+@router.post("/core/project-rules")
+async def core_project_rules_save(request: Request) -> JSONResponse:
+    """Save the project rules ({rules}); the Standards screen's Save."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", "/api/standards/rules", await _json(request))
+
+
+@router.post("/core/app-catalog/sync")
+async def core_app_catalog_sync() -> JSONResponse:
+    """Sync the app catalog with GitHub (the Apps screen's Sync)."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", "/api/app-catalog/sync", {})
+
+
+@router.post("/core/plugin-catalog/install")
+async def core_plugin_catalog_install(request: Request) -> JSONResponse:
+    """Install or update a console plugin from the catalog ({folder, version?}) and commit it."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", "/api/plugin-catalog/install", await _json(request))
+
+
+@router.post("/core/plugin-catalog/remove")
+async def core_plugin_catalog_remove(request: Request) -> JSONResponse:
+    """Remove a console plugin that came from the catalog ({folder}) and commit it."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", "/api/plugin-catalog/remove", await _json(request))
+
+
+@router.post("/core/plugins/{folder}/install")
+async def core_plugin_install(folder: str) -> JSONResponse:
+    """Run a plugin's install.mjs (data folder, hooks): the Plugin Manager's Install."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", f"/api/plugin-lifecycle/{folder}/install", {})
+
+
+@router.post("/core/plugins/{folder}/check")
+async def core_plugin_check(folder: str) -> JSONResponse:
+    """Check a plugin's lifecycle (install.mjs, uninstall.mjs, Plugin Manager entry)."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", f"/api/plugin-lifecycle/{folder}/check", {})
+
+
+@router.post("/core/plugins/{folder}/uninstall")
+async def core_plugin_uninstall(folder: str) -> JSONResponse:
+    """Run a plugin's uninstall.mjs (its data folder and hooks go): the Plugin Manager's Uninstall."""
+    from fastapi.concurrency import run_in_threadpool
+    return await run_in_threadpool(_core, "POST", f"/api/plugin-lifecycle/{folder}/uninstall", {})

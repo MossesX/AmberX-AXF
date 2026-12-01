@@ -283,7 +283,7 @@ function StepRow({ s, open, onToggle, busy, run, copy, draggable, onDragStart, o
         {(s.violations.length > 0 || s.rework) && <span className="pl-warn" title={[...s.violations, ...(s.rework?.reasons ?? [])].join('\n')}><Icon name="alert" size={14} /></span>}
         <span className="bm-actions">
           <RowHookButtons rowRef={{ kind: 'queue', id: s.id }} />
-          {onMove && <><button className="fx-iconbtn" aria-label="Move up" onClick={() => onMove(-1)}><Icon name="chevron-up" size={14} /></button><button className="fx-iconbtn" aria-label="Move down" onClick={() => onMove(1)}><Icon name="chevron-down" size={14} /></button></>}
+          {onMove && <><button className="fx-iconbtn" aria-label={`Move ${s.title} up`} onClick={() => onMove(-1)}><Icon name="chevron-up" size={14} /></button><button className="fx-iconbtn" aria-label={`Move ${s.title} down`} onClick={() => onMove(1)}><Icon name="chevron-down" size={14} /></button></>}
         </span>
       </div>
       {open && (

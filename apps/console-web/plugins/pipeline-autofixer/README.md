@@ -42,6 +42,11 @@ Builds → Pipeline Autofixer (view `pipeline-autofixer`, opens in the main area
   and CI runs.
 - Totals: overall progress, cost so far, what is next.
 
+Reaching it without the UI: `view:pipeline-autofixer` opens it (`console_show pipeline-autofixer`, `axf console do open
+view:pipeline-autofixer`, REST `POST /api/console-control/do`, voice "open pipeline autofixer"); anything on it is driven by
+what it says through the UI driver (`console_click`, `axf console click "<name>"`, "press <name>"). The console reach check
+(`axf console reach`, MCP `console_reach`) walks this screen with the rest; see `_claude/memory/docs/console-control.md`.
+
 ## Files
 
 | File | What |

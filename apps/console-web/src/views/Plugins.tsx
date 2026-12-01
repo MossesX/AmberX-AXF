@@ -46,7 +46,7 @@ export function PluginsPanel() {
               {s?.server === 'error' && <Chip tone="danger">server part failed</Chip>}
               {p.problem && <Chip tone="danger">web part: {p.problem}</Chip>}
               {s && (
-                <Button tone={enabled ? 'neutral' : 'primary'} icon={enabled ? 'x' : 'check'} disabled={busy === p.folder} onClick={() => void toggle(p.folder, !enabled)}>
+                <Button tone={enabled ? 'neutral' : 'primary'} icon={enabled ? 'x' : 'check'} aria-label={`${enabled ? 'Disable' : 'Enable'} ${p.manifest.name}`} disabled={busy === p.folder} onClick={() => void toggle(p.folder, !enabled)}>
                   {enabled ? 'Disable' : 'Enable'}
                 </Button>
               )}

@@ -67,7 +67,14 @@
           "button"
         ]
       },
-      "toolbar": "auto-lander"
+      "toolbar": "auto-lander",
+      "driver": {
+        "verb": "click",
+        "query": {
+          "name": "run",
+          "in": "auto-lander"
+        }
+      }
     },
     "tap the retry button in the auto lander toolbar": {
       "verb": "press",
@@ -77,7 +84,14 @@
           "button"
         ]
       },
-      "toolbar": "auto lander"
+      "toolbar": "auto lander",
+      "driver": {
+        "verb": "click",
+        "query": {
+          "name": "retry",
+          "in": "auto lander"
+        }
+      }
     },
     "what's on the auto-lander toolbar": null,
     "list the gate rules toolbar": {
@@ -196,6 +210,12 @@
           "button",
           "function"
         ]
+      },
+      "driver": {
+        "verb": "click",
+        "query": {
+          "name": "save"
+        }
       }
     },
     "click the refresh button": {
@@ -206,6 +226,12 @@
           "button",
           "function"
         ]
+      },
+      "driver": {
+        "verb": "click",
+        "query": {
+          "name": "refresh"
+        }
       }
     },
     "Set font scale to 1.2.": {
@@ -226,7 +252,14 @@
           "setting"
         ]
       },
-      "value": true
+      "value": true,
+      "driver": {
+        "verb": "toggle",
+        "query": {
+          "name": "help mode"
+        },
+        "value": true
+      }
     },
     "Lock the console to the axHub skin": {
       "verb": "set",
@@ -281,7 +314,121 @@
       "address": "panel:console-place"
     },
     "what time is it": null,
-    "": null
+    "": null,
+    "type hello into the search box": {
+      "verb": "driver",
+      "driver": {
+        "verb": "type",
+        "query": {
+          "name": "search"
+        },
+        "value": "hello"
+      }
+    },
+    "Type nightly in build name": {
+      "verb": "driver",
+      "driver": {
+        "verb": "type",
+        "query": {
+          "name": "build name"
+        },
+        "value": "nightly"
+      }
+    },
+    "turn on dark mode": {
+      "verb": "set",
+      "find": {
+        "q": "dark mode",
+        "kinds": [
+          "setting"
+        ]
+      },
+      "value": true,
+      "driver": {
+        "verb": "toggle",
+        "query": {
+          "name": "dark mode"
+        },
+        "value": true
+      }
+    },
+    "switch off auto deploy": {
+      "verb": "set",
+      "find": {
+        "q": "auto deploy",
+        "kinds": [
+          "setting"
+        ]
+      },
+      "value": false,
+      "driver": {
+        "verb": "toggle",
+        "query": {
+          "name": "auto deploy"
+        },
+        "value": false
+      }
+    },
+    "open the builds menu": {
+      "verb": "driver",
+      "driver": {
+        "verb": "open-menu",
+        "query": {
+          "name": "builds"
+        }
+      }
+    },
+    "open the menu on the builds tab": {
+      "verb": "driver",
+      "driver": {
+        "verb": "open-menu",
+        "query": {
+          "name": "builds tab"
+        }
+      }
+    },
+    "right click the builds tab": {
+      "verb": "driver",
+      "driver": {
+        "verb": "open-menu",
+        "query": {
+          "name": "builds tab"
+        },
+        "menu": "context"
+      }
+    },
+    "pick opus in model": {
+      "verb": "driver",
+      "driver": {
+        "verb": "pick",
+        "query": {
+          "name": "model"
+        },
+        "value": "opus"
+      }
+    },
+    "choose night from the colour theme dropdown": {
+      "verb": "driver",
+      "driver": {
+        "verb": "pick",
+        "query": {
+          "name": "colour theme"
+        },
+        "value": "night"
+      }
+    },
+    "what can I press here": {
+      "verb": "driver",
+      "driver": {
+        "verb": "elements"
+      }
+    },
+    "what's on screen": {
+      "verb": "driver",
+      "driver": {
+        "verb": "elements"
+      }
+    }
   },
   "commands": {
     "scroll down": {
@@ -445,6 +592,96 @@
     "restore my place": {
       "verb": "press",
       "address": "panel:console-place"
+    },
+    "type hello into the search box": {
+      "verb": "driver",
+      "driver": {
+        "verb": "type",
+        "query": {
+          "name": "search"
+        },
+        "value": "hello"
+      }
+    },
+    "Type nightly in build name": {
+      "verb": "driver",
+      "driver": {
+        "verb": "type",
+        "query": {
+          "name": "build name"
+        },
+        "value": "nightly"
+      }
+    },
+    "turn on dark mode": {
+      "verb": "set",
+      "address": "view:build-orchestrator/grid:builds/row:b1",
+      "value": true
+    },
+    "switch off auto deploy": {
+      "verb": "set",
+      "address": "view:build-orchestrator/grid:builds/row:b1",
+      "value": false
+    },
+    "open the builds menu": {
+      "verb": "driver",
+      "driver": {
+        "verb": "open-menu",
+        "query": {
+          "name": "builds"
+        }
+      }
+    },
+    "open the menu on the builds tab": {
+      "verb": "driver",
+      "driver": {
+        "verb": "open-menu",
+        "query": {
+          "name": "builds tab"
+        }
+      }
+    },
+    "right click the builds tab": {
+      "verb": "driver",
+      "driver": {
+        "verb": "open-menu",
+        "query": {
+          "name": "builds tab"
+        },
+        "menu": "context"
+      }
+    },
+    "pick opus in model": {
+      "verb": "driver",
+      "driver": {
+        "verb": "pick",
+        "query": {
+          "name": "model"
+        },
+        "value": "opus"
+      }
+    },
+    "choose night from the colour theme dropdown": {
+      "verb": "driver",
+      "driver": {
+        "verb": "pick",
+        "query": {
+          "name": "colour theme"
+        },
+        "value": "night"
+      }
+    },
+    "what can I press here": {
+      "verb": "driver",
+      "driver": {
+        "verb": "elements"
+      }
+    },
+    "what's on screen": {
+      "verb": "driver",
+      "driver": {
+        "verb": "elements"
+      }
     }
   },
   "replies": {
@@ -458,6 +695,19 @@
     "confirm": "That deletes something. Say it again with confirm, or do it on screen.",
     "noConsole": "No console is open. Open it and ask again.",
     "failed": "Couldn't: needs Brett",
-    "place": "Back where you were."
+    "place": "Back where you were.",
+    "driverClick": "Clicked Save.",
+    "driverDialog": "Remove step? is asking. That one is yours to confirm.",
+    "driverScreen": "Clicked Builds. Now on view:builds.",
+    "driverType": "Typed into Search builds.",
+    "driverToggle": "Turned Dark mode on.",
+    "driverAlready": "Dark mode was already off.",
+    "driverPick": "Picked opus in Model.",
+    "driverMenu": "The menu has Settings…, Change…, Move.",
+    "driverElements": "2 things you can press, like Save, Build name.",
+    "driverDenied": "That one is yours to press.",
+    "driverNotFound": "I can't see sav on screen. Closest: Save.",
+    "driverAmbiguous": "There are 2 called save. Say which: in the dialog, the toolbar, or the second one.",
+    "driverOptions": "Options are: Opus, Sonnet."
   }
 }
