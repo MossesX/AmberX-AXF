@@ -285,6 +285,60 @@
         "title": "One Claude account",
         "text": "Pick one account and the console and every VPS build use only it; every other account is off for builds. Off means every worker takes builds. It applies from the next build on; running builds keep their account.",
         "kind": "field"
+      },
+      {
+        "target": "switches",
+        "title": "Switches",
+        "text": "Every time a job moved to another Claude account because its account ran out of credit or hit a usage limit: from → to, the model (never changed), why, the job and when. Above them, the jobs waiting for an account with their model. Deep link: view:claude-accounts/tab:switches. API: GET /api/plugins/claude-accounts/switches and /waiting; CLI: claude-workers.mjs switches | waiting.",
+        "kind": "tab"
+      },
+      {
+        "target": "grid:claude-accounts-waiting",
+        "title": "Waiting for an account",
+        "text": "Jobs that hit their account's limit when no other account had their model left. They resume by themselves on the same model when an account is back (the watchdog's retry pass); Retry waiting jobs runs that pass now.",
+        "kind": "control"
+      },
+      {
+        "target": "grid:claude-accounts-switches",
+        "title": "Account switches",
+        "text": "The switch log, newest first. Each row is one move (row:<switch id>): switched, waiting, or resumed on another account.",
+        "kind": "control"
+      },
+      {
+        "target": "retry-waiting-jobs",
+        "title": "Retry waiting jobs",
+        "text": "Runs the retry pass now: every waiting job whose account (with its model) is back resumes on it. Same as POST retry-waiting and `claude-workers.mjs retry-waiting`.",
+        "kind": "button"
+      },
+      {
+        "target": "api-overflow",
+        "title": "API overflow",
+        "text": "Off (default): a job with no subscription left for its model waits. On: it may move to an API account with that model (billed per token). Turning it on is your own click; off is anyone's. CLI: claude-workers.mjs overflow on|off|get.",
+        "kind": "toggle"
+      },
+      {
+        "target": "column:why",
+        "title": "Why",
+        "text": "Why the job left its account: out of credit, or a usage limit (session or weekly).",
+        "kind": "column"
+      },
+      {
+        "target": "column:now",
+        "title": "Now",
+        "text": "Where the move stands: switched to another account, waiting for one, or resumed once an account was back.",
+        "kind": "column"
+      },
+      {
+        "target": "column:since",
+        "title": "Since",
+        "text": "When the job stopped on its account and started waiting.",
+        "kind": "column"
+      },
+      {
+        "target": "column:account-back",
+        "title": "Account back",
+        "text": "When an account with the job's model is expected back (its limit resets); the retry pass resumes the job then.",
+        "kind": "column"
       }
     ]
   }

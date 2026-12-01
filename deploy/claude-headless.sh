@@ -489,9 +489,11 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     look_build="$(node "$LOOK" which --name "$name" --brief "$brief" 2>/dev/null)"
     [[ -n "$look_build" ]] && nohup node "$LOOK" follow "$look_build" --worktree "$(pwd)" --parent "$$" > .axf-look-follow.log 2>&1 &
   fi
-  # Several Claude accounts (Nov 2 2026, Brett): when the run stops on a usage limit ("You've hit your weekly limit"),
-  # AI keys switches to the next saved account that still answers and writes it to the VPS (the AI keys plugin),
-  # then the run starts again on it. At most AXF_ACCOUNT_SWITCHES times (default 3; 0 turns it off).
+  # Several Claude accounts: when the run stops because its account ran out of credit or hit a usage limit, it moves to
+  # the next saved account that has the SAME model and carries on (account-switch@1, framework/spec/ACCOUNT-SWITCH.md;
+  # `claude-workers.mjs switch`), at most once per saved account. No account with the model left: the run parks as
+  # waiting-for-account and the watchdog's retry pass resumes it. AXF_ACCOUNT_SWITCH=off (or a run without its own
+  # login) keeps the older path below: the next worker, or AI keys switching the shared login (AXF_ACCOUNT_SWITCHES, 3).
   # the hard limit, right before claude starts: wait for a place whatever the queue says (never N+1 at once)
   # (exit 3 = still full after a day: not started; any other failure is a broken gate: say so and start, the enforcer still counts)
   gate_ok=1 st=0
@@ -506,7 +508,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     if (( g_st == 3 )); then gate_ok="" st=3; printf 'Not started: the VPS hard build limit stayed full for a day.\n' | tee "$log"
     elif (( g_st != 0 )); then printf '\033[33m# build-limit: the hard-limit gate failed (exit %s); starting\033[0m\n' "$g_st"; fi
   fi
-  switches=0 max_switches="${AXF_ACCOUNT_SWITCHES:-3}"
+  switches=0 max_switches="${AXF_ACCOUNT_SWITCHES:-3}" sw_cap="" waiting_for_account=""
   run_build=""   # the orchestrator build of this run: its meter (start tokens, cost) is grouped under it
   read -r _ run_build < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true
   # killed from outside (tmux kill-session = HUP, kill = TERM): end the run's pipeline, leave the evidence, then go.
@@ -542,11 +544,64 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     rm -f .axf-reaped.json 2>/dev/null
     # usage left on this account (the run's last rate_limit_event) and, on a limit or a dead login, the account is
     # marked out until its real reset, whichever path launched it (an asked-for account included)
-    hit="" limit_line=""
+    hit="" limit_line="" lim_kind=""
     if [[ -f "$WORKERS_JS" && -n "${login_account:-}" ]] && command -v node >/dev/null; then
       [[ -f "$raw" ]] && node "$WORKERS_JS" usage "$login_account" --raw "$raw" >/dev/null 2>&1
       hit="$(node "$WORKERS_JS" hit --log "$log" --exit "$st" 2>/dev/null)"
-      [[ -n "$hit" ]] && limit_line="$(node "$WORKERS_JS" limit "$login_account" --kind "$hit" --log "$log" ${raw:+--raw "$raw"} 2>&1)"
+      # account-switch@1: out of credit or a usage limit (framework/core/claude-limit-detect.mjs reads the run's own lines)
+      if [[ "${AXF_ACCOUNT_SWITCH:-on}" != off ]]; then
+        lim_kind="$(node "$WORKERS_JS" classify --exit "$st" --log "$log" ${raw:+--raw "$raw"} 2>/dev/null | grep -xE 'credits|usage-limit' | head -1)"
+      fi
+      # a dead login (and a limit with the switch path off) is marked out the old way; `switch` marks a limit itself
+      [[ -n "$hit" && -z "$lim_kind" ]] && limit_line="$(node "$WORKERS_JS" limit "$login_account" --kind "$hit" --log "$log" ${raw:+--raw "$raw"} 2>&1)"
+    fi
+    if [[ -n "$lim_kind" ]]; then
+      # Account switch on a limit (framework/spec/ACCOUNT-SWITCH.md): the run moves to the next account that has the
+      # SAME model (subscriptions first; an API account only with overflow on) and carries on in this session. "$@" is
+      # never touched, so the relaunch has the same --model. No account with the model: the job waits (exit 6).
+      ses="$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")"
+      gone="$login_account"
+      # a run launched without --model runs the account's default: the router's word for that is opus (normJob)
+      sw_model="${model:-${AXF_MODEL:-opus}}"
+      if [[ -z "$sw_cap" ]]; then   # the loop is capped at the number of saved accounts (AXF_ACCOUNT_SWITCHES overrides; 0 = off)
+        sw_cap="${AXF_ACCOUNT_SWITCHES:-$(node "$WORKERS_JS" status --json 2>/dev/null | node -e 'let t="";process.stdin.on("data",(d)=>t+=d).on("end",()=>{try{console.log(JSON.parse(t).accounts.length)}catch{console.log(3)}})' 2>/dev/null)}"
+        [[ "$sw_cap" =~ ^[0-9]+$ ]] || sw_cap=3
+      fi
+      if (( switches >= sw_cap )); then
+        build_note "Account $gone hit its limit ($lim_kind) and this run already switched $switches time(s), once per account: it stopped here"
+        printf '\n\033[1m── %s hit its limit; every account was tried (%s switches) ──\033[0m\n' "$gone" "$switches"; break
+      fi
+      sw_out="$(node "$WORKERS_JS" switch "$ses" --kind "${AXF_JOB_KIND:-build-step}" --from "$gone" --model "$sw_model" --why "$lim_kind" --log "$log" ${raw:+--raw "$raw"} \
+        --build "${run_build:-${AXF_SWITCH_BUILD:-}}" ${AXF_STEP_ID:+--step "$AXF_STEP_ID"} ${tried_workers:+--exclude "$tried_workers"} --session "$ses" --by "${AXF_SWITCH_BY:-launcher}" 2>&1)"; sw_st=$?
+      sw_to="$(grep -xE '[a-z0-9][a-z0-9-]{0,31}' <<<"$sw_out" | tail -1)"
+      if (( sw_st == 0 )) && [[ -n "$sw_to" ]]; then
+        printf '\n\033[1m── %s hit its limit (%s): moving to %s on the same model (%s) ──\033[0m\n' "$gone" "$lim_kind" "$sw_to" "$sw_model"
+        event session-part "$ses"
+        # the relaunch is wanted: say so before it starts (expected-state@1), so the watchdog leaves it alone
+        if [[ -n "$run_build" && -f "$HERE/expected-state/expected-state.mjs" && "${AXF_EXPECTED_STATE_GATE:-on}" != off ]]; then
+          node "$HERE/expected-state/expected-state.mjs" launch "$run_build" --why "account switch: $gone hit its limit ($lim_kind); $ses resumes on $sw_to with the same model ($sw_model)" --source dispatcher >/dev/null 2>&1 || true
+        fi
+        tried_workers="${tried_workers:+$tried_workers,}$gone,$sw_to"
+        release_login; own_login "$sw_to"; on_worker=1
+        build_note "Account $gone hit its limit ($lim_kind): the run moved to $sw_to, same model ($sw_model)"
+        node "$HERE/../framework/cli/crew-say.mjs" accounts blocked "Account $gone hit its limit ($lim_kind). Moved ${name:-the run} to $sw_to, same model ($sw_model)." --ref "${name:-run}" >/dev/null 2>&1 || true
+        [[ "$prompt" == *"An account limit cut off an earlier run of this brief."* ]] || prompt="$prompt"$'\n\n'"An account limit cut off an earlier run of this brief. Read the worktree and the build's ticked steps first, and carry on from there instead of starting over."
+        switches=$((switches + 1))
+        continue
+      fi
+      if (( sw_st == 6 )); then   # no account has the model left: parked, resumed by the watchdog's retry pass
+        waiting_for_account="${sw_out#wait }"
+        printf '\n\033[1m── %s hit its limit (%s) and no account has %s left: waiting for an account ──\033[0m\n%s\n' "$gone" "$lim_kind" "$sw_model" "$waiting_for_account"
+        build_note "Waiting for an account: $gone hit its limit ($lim_kind) and no account has $sw_model left (${waiting_for_account}). It resumes by itself when one frees up; the model stays $sw_model."
+        node "$HERE/../framework/cli/crew-say.mjs" accounts blocked "Account $gone hit its limit ($lim_kind) and no account has $sw_model left: ${name:-the run} waits for an account." --ref "${name:-run}" >/dev/null 2>&1 || true
+        if [[ "${AXF_SURFACE:-}" == autofixer && -n "${AXF_AUTOFIX_RUN:-}" ]]; then   # the Autofixer's own record says why it stopped
+          node "$HERE/../apps/console-web/plugins/pipeline-autofixer/autofixer.mjs" task note "Waiting for an account: $gone hit its limit ($lim_kind) and no account has $sw_model left (${waiting_for_account}). The run resumes on $sw_model when one frees up." --append >/dev/null 2>&1 || true  # axf-plugin:pipeline-autofixer
+        fi
+        (( st == 0 )) && st=75   # a limit is never a clean finish
+        break
+      fi
+      printf '\033[33m# account switch did not run (exit %s): %s\033[0m\n' "$sw_st" "${sw_out##*$'\n'}"
+      break
     fi
     (( switches < max_switches )) || break
     if [[ -n "$on_worker" ]]; then   # a worker's run moves to the next worker; the console's account stays where it is
@@ -619,7 +674,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # checkEnds() reads the same session-end event when this call can't run.
   if [[ "${AXF_SURFACE:-}" == pipeline && -n "${AXF_BUILD_ID:-}" && "${AXF_PIPELINE_EXIT:-on}" != off && -f "$PIPE_JS" ]] && command -v node >/dev/null; then
     pexit_env=(PATH="$PATH" HOME="$HOME")
-    for v in AXF_PIPELINE_LOCK AXF_PIPELINE_TICK_WAITING AXF_PIPELINE_EXIT_SPOOL AXF_HEADLESS_DIR AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_WORKERS AXF_SLOTS_DIR AXF_BUILD_PROFILE; do [[ -n "${!v:-}" ]] && pexit_env+=("$v=${!v}"); done
+    for v in AXF_PIPELINE_LOCK AXF_PIPELINE_TICK_WAITING AXF_PIPELINE_EXIT_SPOOL AXF_HEADLESS_DIR AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_NOTIFY AXF_SLOTS_DIR AXF_BUILD_PROFILE; do [[ -n "${!v:-}" ]] && pexit_env+=("$v=${!v}"); done
     pexit_log="${AXF_PIPELINE_EXIT_LOG:-/var/log/axf-pipeline.log}"; [[ -w "$(dirname "$pexit_log")" ]] || pexit_log="$HDIR/pipeline-exit.log"
     step_log="$log"; [[ "$step_log" == /* ]] || step_log="$(pwd)/$log"
     pexit_env+=("AXF_PIPELINE_EXIT_LOG=$pexit_log" "AXF_STEP_LOG=$step_log")
@@ -733,7 +788,7 @@ if [[ "${AXF_EXPECTED_STATE_GATE:-on}" != off ]] && command -v node >/dev/null &
 fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
-for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL; do
+for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL; do
   [[ -n "${!v:-}" ]] && envs+=(-e "$v=${!v}")
 done
 envs+=(-e "AXF_BUILD_ID=${AXF_BUILD_ID:-}")   # always set: never the tmux server's stale value from an older launch

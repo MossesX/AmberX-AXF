@@ -56,6 +56,48 @@
       },
       "push": true,
       "priority": "high"
+    },
+    {
+      "id": "account-switch-fyi",
+      "label": "Job moved to another Claude account",
+      "group": "accounts",
+      "app": "console",
+      "source": "Claude accounts (account switch)",
+      "description": "A build step, lander fix, Autofixer run or split hit its account's usage limit or ran out of credit and carried on on another account with the same model (from, to, model, why, job). FYI only.",
+      "fields": [
+        "from",
+        "to",
+        "model",
+        "why",
+        "job"
+      ],
+      "match": {
+        "source": "claude-accounts",
+        "keyPrefix": "claude-accounts:switch:"
+      },
+      "push": true,
+      "priority": "default"
+    },
+    {
+      "id": "account-wait-alert",
+      "label": "No Claude account has the model left: jobs waiting",
+      "group": "accounts",
+      "app": "console",
+      "source": "Claude accounts (account switch)",
+      "description": "A job hit its account's limit and no other account has its model left (the model is never changed): the jobs waiting for that model, and when the first account is back. They resume by themselves; add or sign in an account with the model, or turn API overflow on, to go on now.",
+      "fields": [
+        "model",
+        "waiting",
+        "jobs",
+        "reason",
+        "retryAt"
+      ],
+      "match": {
+        "source": "claude-accounts",
+        "keyPrefix": "claude-accounts:wait:"
+      },
+      "push": true,
+      "priority": "high"
     }
   ]
 }

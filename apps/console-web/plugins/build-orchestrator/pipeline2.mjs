@@ -92,6 +92,7 @@ import * as triage from '../../../../framework/cli/model-triage.mjs';
 import * as GATE from '../../../../framework/cli/build-gate.mjs';
 import * as hand from '../../../../framework/cli/hand-build.mjs';
 import * as budget from '../../../../framework/cli/build-budget.mjs';
+import { readSwitches, waitingOf } from '../../../../deploy/account-switch.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');
@@ -536,6 +537,12 @@ function retriage(b, s, env) {
 /** Accounts a step failed on before (its log: launch refusals and limit exits), newest attempts only. */
 const failedOn = (s) => (s.statusLog ?? []).filter((l) => l.status === P2.FAILED).slice(-4).map((l) => /^launch on ([a-z0-9-]+):/.exec(l.why || '')?.[1] ?? /^([a-z0-9-]+) hit its/.exec(l.why || '')?.[1] ?? '').filter(Boolean);
 
+/** Did the step's last failure say only that its account hit a usage limit (pipeline.mjs exitDecision's words)? */
+const limitOnly = (s) => / hit its usage limit$/.test((s.statusLog ?? []).filter((l) => l.status === P2.FAILED).pop()?.why || '');
+
+/** Is this step parked waiting for an account with its model (account-switch@1)? The watchdog's retry pass resumes it. */
+const accountWait = (b, s, env) => { try { return waitingOf(readSwitches(env)).find((r) => r.build === b.id && r.step === s.id && (r.jobKind || 'build-step') === 'build-step') ?? null; } catch { return null; } };
+
 /**
  * Send every sendable step of the active build to a free slot, one at a time, up to stepsInParallel of them at once; a
  * failed launch retries on another account at once. A step that used up its attempts is left failed (the give-up is final).
@@ -554,9 +561,11 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
     const cur = readBuild(b.id);
     const s = stepOf(cur, s0.id);
     if (!P2.sendable(s, maxAttempts)) continue;
+    if (s.status === P2.FAILED && limitOnly(s)) { const w = accountWait(b, s, env); if (w) { out.waits.push({ id: b.id, step: s.id, why: `waiting for an account with ${w.model} (${w.waitReason || 'limit'}) since ${w.at}` }); continue; } }
     const tried = [];
-    // a retry goes to another account: never the one it just failed on, nor one that refused this step before
-    const avoid = new Set([...(s.status === P2.FAILED && s.account ? [s.account] : []), ...failedOn(s), ...(s.tried ?? [])]);
+    // a retry goes to another account: never the one it just failed on, nor one that refused this step before (after
+    // an account limit the step's `account` is the one it was switched to: that one stays allowed)
+    const avoid = new Set([...(s.status === P2.FAILED && s.account && !limitOnly(s) ? [s.account] : []), ...failedOn(s), ...(s.tried ?? []).filter((n) => !(limitOnly(s) && n === s.account))]);
     for (;;) {
       const fresh = stepOf(readBuild(b.id), s.id);
       if (!P2.sendable(fresh, maxAttempts)) { if (P2.gaveUp(fresh, maxAttempts)) logLine({ event: 'gave-up', build: b.id, step: s.id, attempt: fresh.attempt, max: maxAttempts }); break; }
@@ -565,7 +574,8 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
       // marked out, full, or refused this step in this pass; otherwise the normal pick (never an out account)
       // a step that failed in its session asks the gate again before it goes back out (second try); the gate only
       // changes its model through a rule, and the new model is what the account is picked for
-      const again = fresh.status === P2.FAILED ? retriage(b, fresh, env) : null;
+      // (never after an account limit: account-switch@1 keeps the model the step was assigned)
+      const again = fresh.status === P2.FAILED && !limitOnly(fresh) ? retriage(b, fresh, env) : null;
       if (again) fresh.model = again.model;
       let a = P2.pinnedAccount(accounts, fresh, { model: fresh.model, exclude: [...tried, ...refusedNow] });
       if (a) logLine({ event: 'pinned-account', build: b.id, step: s.id, account: a.name });
@@ -579,7 +589,10 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
         return;
       }
       const to = fresh.status === P2.FAILED ? retryTo(fresh, 'sending') : 'sending';
-      if (!move(b.id, to, { step: s.id, why: `to ${a.name}`, extra: { account: a.name, ...(again ? { model: again.model, triage: again.triage, modelBy: 'triage' } : {}) } })) break;
+      // account-switch@1: a step that only stopped because its account hit a limit goes out again without using up an
+      // attempt (the wait for an account is not a failure of the step)
+      const free1 = fresh.status === P2.FAILED && limitOnly(fresh) ? { attempt: Math.max(1, Number(fresh.attempt) || 1) } : {};
+      if (!move(b.id, to, { step: s.id, why: `to ${a.name}${free1.attempt ? ' (after an account limit: not counted as an attempt)' : ''}`, extra: { account: a.name, ...free1, ...(again ? { model: again.model, triage: again.triage, modelBy: 'triage' } : {}) } })) break;
       if (again) { triage.logSteps(b, [{ step: s.id, ...again.decision }]); logLine({ event: 'retriaged', build: b.id, step: s.id, model: again.model, rule: again.decision.rule }); }
       const bNow = readBuild(b.id);
       if (at(bNow, 'ready', 'sending') && bNow.status !== 'sending') move(b.id, bNow.status === P2.FAILED ? retryTo(bNow, 'sending', 'build') : 'sending', { why: `sending ${s.id}` });

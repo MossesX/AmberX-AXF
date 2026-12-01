@@ -14,8 +14,13 @@
  *                                                                        the active place (a failed one holds it too)
  *   - a `building` step past twice its estimate with a silent log      → hung: session killed, failed, relaunched
  *   - a `building` step whose tmux session is gone                     → failed, retried as attempt N+1
- *   - a `building` step whose log shows a usage limit                  → the account is marked out, the step failed and
- *                                                                        retried on another account with usage left
+ *   - a `building` step whose log shows a usage limit or no credit      → account-switch@1: when the launcher did not
+ *     (its session gone, or silent, and the launcher did not switch)     switch it (a session killed mid-run), the same
+ *                                                                        switch: the next account with the SAME model,
+ *                                                                        session killed, failed as a limit (no attempt
+ *                                                                        charged) and relaunched pinned to that account;
+ *                                                                        none with the model = it waits for one
+ *   - a failed step waiting for an account (its waiting record)        → nothing; the retry pass resumes it
  *   - a failed build or step under maxAttempts                         → retried forward (attempt N+1)
  *   - a build in a landing status (LANDER_OWNED)                       → the lander's: nudged with a lander tick only
  *   - an Opus step failed in its slot at maxAttempts                   → raised to Fable once (the switch is noted on
@@ -72,6 +77,12 @@ export const DEFAULTS = Object.freeze({
 });
 
 /** Same text the Claude worker router uses (deploy/claude-workers.mjs LIMIT_RE), plus "any usage limit". */
+/** Sessions the watchdog never touches (the Pipeline Autofixer's: expected-state's NEVER_TOUCH). */
+export const NEVER_TOUCH_SESSION = /pipeline-autofixer/i;
+/** A failed step whose last failure was only an account limit (pipeline2.mjs limitOnly; claude-headless / this rule's words). */
+export const limitOnly = (s) => / hit its usage limit$/.test((Array.isArray(s?.statusLog) ? s.statusLog : []).filter((l) => l.status === FAILED).pop()?.why || '');
+/** The switch records (account-switch@1) of one step: by build + step, or by its session (the job id). */
+export const switchesOf = (records, build, step, session = '') => (Array.isArray(records) ? records : []).filter((r) => r && ((r.build === build && r.step === step) || (session && r.job === session)) && (r.jobKind || 'build-step') === 'build-step');
 export const LIMIT_RE = /hit your (?:weekly |daily |session |5-hour |opus |usage )?limit|usage limit reached|reached your (?:usage |weekly )?limit|out of credits|credit balance is too low|rate[_ -]?limit(?:ed)? exceeded/i;
 
 const MIN = 60_000;
@@ -116,7 +127,7 @@ const buildingBudget = (s, budgets) => (Number(budgets.building) > 0 ? Number(bu
  * `memory` is the watchdog's own state ({ nudges: { key: { n, last } }, alerted: { key: at } }).
  * Returns issues: { kind, build, step?, status, cause, minutes, … }.
  */
-export function findIssues(store, { probes = {}, now = Date.now(), settings = normSettings() } = {}) {
+export function findIssues(store, { probes = {}, now = Date.now(), settings = normSettings(), switches = [] } = {}) {
   const S = settings;
   const builds = (store?.builds ?? []).filter(live);
   const holder = placeHolder(store);
@@ -137,10 +148,23 @@ export function findIssues(store, { probes = {}, now = Date.now(), settings = no
       if (!STEP_STATUSES.includes(s.status) || STEP_DONE.includes(s.status) || s.skip) continue;
       const key = stepName(b, s);
       const p = probes[key] ?? {};
-      if (s.status === FAILED) { out.push({ kind: 'step-failed', build: b.id, step: s.id, status: FAILED, failedFrom: s.failedFrom || '', attempt: attemptOf(s), model: s.model || '', account: s.account || '', tried: Array.isArray(s.tried) ? s.tried : [], minutes: Math.round((now - sinceOf(s)) / MIN) }); continue; }
+      if (s.status === FAILED) {
+        // account-switch@1: a step parked as waiting-for-account is left alone until the retry pass resumes it
+        const sw = switchesOf(switches, b.id, s.id, p.session);
+        const waiting = sw.find((r) => r.outcome === 'waiting');
+        if (waiting) { out.push({ kind: 'step-waiting', build: b.id, step: s.id, status: FAILED, model: waiting.model || '', reason: waiting.waitReason || '', since: waiting.at || '' }); continue; }
+        const resumed = sw.filter((r) => r.outcome === 'resumed' || r.outcome === 'switched').pop();
+        const lim = limitOnly(s);
+        out.push({ kind: 'step-failed', build: b.id, step: s.id, status: FAILED, failedFrom: s.failedFrom || '', attempt: attemptOf(s), model: s.model || '', account: s.account || '', tried: Array.isArray(s.tried) ? s.tried : [], minutes: Math.round((now - sinceOf(s)) / MIN), ...(lim ? { limitOnly: true, resumeOn: resumed?.resumedOn || resumed?.to || '' } : {}) });
+        continue;
+      }
       if (s.status === 'building') {
         const age = (now - sinceOf(s)) / MIN;
-        if (p.logTail && LIMIT_RE.test(p.logTail)) { out.push({ kind: 'step-limit', build: b.id, step: s.id, status: s.status, cause: 'usage-limit', account: s.account || '', attempt: attemptOf(s), evidence: str((p.logTail.match(LIMIT_RE) || [''])[0], 120) }); continue; }
+        // a live session that still writes is the launcher's: it switches by itself (account-switch@1); the watchdog
+        // takes a limit only from a session that is gone or silent, and that has no switch record since it went quiet
+        const launcherHas = p.tmux === true && p.logAgeMin != null && p.logAgeMin < S.graceMin;
+        const switched = switchesOf(switches, b.id, s.id, p.session).some((r) => !p.logAgeMin || Date.parse(r.at) >= now - p.logAgeMin * MIN);
+        if (p.logTail && LIMIT_RE.test(p.logTail) && !launcherHas && !switched && !NEVER_TOUCH_SESSION.test(String(p.session ?? ''))) { out.push({ kind: 'step-limit', session: p.session || '', model: s.model || '', logTail: str(p.logTail.slice(-2000), 2000), build: b.id, step: s.id, status: s.status, cause: 'usage-limit', account: s.account || '', attempt: attemptOf(s), evidence: str((p.logTail.match(LIMIT_RE) || [''])[0], 120) }); continue; }
         // the session is gone but its own session-end event says exit 0: the step is done and only its exit call was
         // lost (Nov 23 2026: the call timed out on the dispatcher's lock, the finished step was failed as "session gone"
         // and used up its attempts against its own stale lock)
@@ -216,7 +240,10 @@ export function plan(issue, { memory = {}, settings = normSettings(), now = Date
       return { action: 'fail', key: k, why: `${issue.status} did not move after ${nudged.n} re-run(s) of the transition (${issue.minutes} min past its budget)` };
     }
     case 'step-limit':
-      return { action: 'fail-limit', key: k, account: issue.account, why: `usage limit on ${issue.account || 'its account'}: "${issue.evidence}"` };
+      // layer 2 runs the switch (claude-workers' switchJob) before the write and fills `switchTo` / `why` from it
+      return { action: 'fail-limit', key: k, account: issue.account, model: issue.model || '', why: `usage limit on ${issue.account || 'its account'}: "${issue.evidence}"` };
+    case 'step-waiting':
+      return { action: 'wait', key: k, why: `waiting for an account with ${issue.model || 'its model'} (${issue.reason || 'limit'}) since ${issue.since || '?'}: the retry pass resumes it` };
     case 'step-ended':
       return { action: 'complete', key: k, why: `its session ${issue.session || ''} ended cleanly (exit 0) and its exit was never recorded`.replace('  ', ' ') };
     case 'step-dead':
@@ -238,6 +265,12 @@ export function plan(issue, { memory = {}, settings = normSettings(), now = Date
           if (acct) return { action: 'escalate', key: k, attempt: 1, to: 'ready', account: acct, model: 'Fable', reset: true, why: `attempt ${issue.attempt} of ${S.maxAttempts} failed on ${issue.model} at ${issue.failedFrom}: raised to Fable with a fresh attempt count` };
         }
         return { action: 'give-up', key: k, why: `attempt ${issue.attempt} of ${S.maxAttempts} failed at ${issue.failedFrom}${issue.model === 'Fable' && inSlot ? ' (Fable included)' : ''}` };
+      }
+      // account-switch@1: a step that only stopped on an account limit goes back out at once on the account it was
+      // switched to, with the SAME model and without using up an attempt
+      if (issue.kind === 'step-failed' && issue.limitOnly && inSlot) {
+        const acct = issue.resumeOn || issue.account;
+        if (acct) return { action: 'retry', key: k, attempt: issue.attempt, to: 'ready', account: acct, keepAttempt: true, why: `relaunch on ${acct} after an account limit, same model (not counted as an attempt)` };
       }
       if (issue.minutes < S.retryAfterMin) return { action: 'wait', key: k, why: 'retry not due yet' };
       if (issue.kind === 'build-failed' && ACTIVE_BUILD.includes(issue.failedFrom)) {
@@ -281,7 +314,7 @@ export function applyDecision(store, issue, d, { now = Date.now() } = {}) {
   const move = (to, opts = {}) => { const t = P2.transition(rec, to, { at, by: BY, why: d.why, kind, ...opts }); if (t.ok) { for (const k of Object.keys(rec)) if (!(k in t.rec)) delete rec[k]; Object.assign(rec, t.rec); } return t.ok; };
   let text = '';
   if (d.action === 'fail' || d.action === 'fail-limit' || d.action === 'fail-dead') {
-    const extra = issue.step ? { tried: [...new Set([...(rec.tried ?? []), rec.account].filter(Boolean))].slice(-10) } : null;
+    const extra = issue.step ? { tried: [...new Set([...(rec.tried ?? []), rec.account].filter(Boolean))].slice(-10), ...(d.switchTo ? { account: d.switchTo } : {}) } : null;
     if (move(FAILED, { extra })) text = `Watchdog: ${what} failed at ${rec.failedFrom}, attempt ${attemptOf(rec)}: ${d.why}.`;
   } else if (d.action === 'complete' && issue.step) {
     if (move('completed')) text = `Watchdog: step ${issue.step} completed: ${d.why}.`;
@@ -291,7 +324,7 @@ export function applyDecision(store, issue, d, { now = Date.now() } = {}) {
   } else if (d.action === 'retry') {
     const to = issue.step ? retryTarget(rec.failedFrom) : rec.failedFrom;
     // the pinned account for the relaunch (the orchestrator honours it unless it is out); the old slot and tmux go
-    const extra = d.account ? { account: d.account, slot: undefined, tmux: undefined } : null;
+    const extra = d.account ? { account: d.account, slot: undefined, tmux: undefined, ...(d.keepAttempt ? { attempt: attemptOf(rec) } : {}) } : null;
     if (move(to, { reset: d.reset === true, extra })) text = `Watchdog: ${what} retried at ${to}, attempt ${attemptOf(rec)}${d.account ? ` on ${d.account}` : ''}.`;
   } else if (d.action === 'nudge') {
     text = `Watchdog: ${what} stuck at ${issue.status} (${issue.minutes} min past budget): re-ran the transition (${d.n}).`;

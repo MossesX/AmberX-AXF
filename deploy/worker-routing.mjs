@@ -16,7 +16,10 @@
  *                         other account (workers, the console's own when it differs, API accounts) is off for builds and
  *                         no rule applies (build one-account-picker, Nov 13 2026). The console is switched to it as well.
  *   limits                { building: 3, queue: 5 } per account: jobs running at once, jobs waiting for that account
- *   perAccount            { name: { label?, building?, queue? } }
+ *   perAccount            { name: { label?, building?, queue?, models? } }; models = the models that login can run
+ *                         ([] or missing = every model; account-switch@1 never moves a job to a login without its model)
+ *   apiOverflow           account-switch@1: a job whose account hit a limit may move to an API account once no
+ *                         subscription has its model left. Default off (framework/spec/ACCOUNT-SWITCH.md).
  *   api                   { name: { label, enabled, dailyCapUsd, weeklyCapUsd, alertAt } } the API-key accounts that may
  *                         work. They bill per token, so they only take a job a rule sends them (never by default).
  *   rules                 ordered; the first enabled rule that matches a job decides:
@@ -67,6 +70,9 @@ export function normModel(m) {
   return '';
 }
 
+/** A list of model words → the policy's names, each once ([] = every model). */
+export const modelList = (v) => [...new Set(words(v).map(normModel).filter(Boolean))];
+
 export function normRule(r, i = 0) {
   const w = r?.when && typeof r.when === 'object' ? r.when : {};
   const to = r?.to === 'subscription' ? 'subscription' : 'api';
@@ -81,8 +87,11 @@ export function normRule(r, i = 0) {
 }
 
 export function normApi(a) {
-  return { label: str(a?.label, 40), enabled: a?.enabled !== false, dailyCapUsd: money(a?.dailyCapUsd), weeklyCapUsd: money(a?.weeklyCapUsd),
+  const out = { label: str(a?.label, 40), enabled: a?.enabled !== false, dailyCapUsd: money(a?.dailyCapUsd), weeklyCapUsd: money(a?.weeklyCapUsd),
     alertAt: Math.min(1, Math.max(0.1, Number(a?.alertAt) || 0.8)) };
+  const m = modelList(a?.models);
+  if (m.length) out.models = m;   // the models this key may run ([] or missing = every model)
+  return out;
 }
 
 /** Any config (or nothing) → a full, valid config. Unknown fields are dropped; rule ids are made unique. */
@@ -97,6 +106,7 @@ export function normConfig(c) {
     if (str(v.label, 40)) o.label = str(v.label, 40);
     if (v.building !== undefined && v.building !== null && v.building !== '') o.building = int(v.building, 0, MAX_LIMIT, limits.building);
     if (v.queue !== undefined && v.queue !== null && v.queue !== '') o.queue = int(v.queue, 0, MAX_LIMIT, limits.queue);
+    if (modelList(v.models).length) o.models = modelList(v.models);
     if (Object.keys(o).length) perAccount[n] = o;
   }
   const api = {};
@@ -108,7 +118,7 @@ export function normConfig(c) {
     seen.add(id); return { ...x, id };
   });
   const buildAccount = typeof src.buildAccount === 'string' && NAME_RE.test(src.buildAccount) ? src.buildAccount : '';
-  return { $axf: SCHEMA, workers: names(src.workers), excluded: names(src.excluded), interactiveTakesJobs: src.interactiveTakesJobs !== false, buildAccount, limits, perAccount, api, rules };
+  return { $axf: SCHEMA, workers: names(src.workers), excluded: names(src.excluded), interactiveTakesJobs: src.interactiveTakesJobs !== false, buildAccount, apiOverflow: src.apiOverflow === true, limits, perAccount, api, rules };
 }
 
 /** The caps of one account that went up from `before` to `after` (raising a cap is Brett's own call). */

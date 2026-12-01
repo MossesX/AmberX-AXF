@@ -16,3 +16,8 @@
 .axp-ca-cards { display: grid; gap: var(--fx-dens-gap-md); }
 .axp-ca-grid { display: grid; gap: var(--fx-dens-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 30em), 1fr)); align-items: start; }
 .axp-ca-one { max-width: 36em; }
+/* Switches tab (account-switch@1): layout only. */
+.axp-claude-accounts__switch-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); }
+.axp-claude-accounts__switch-split { display: grid; gap: var(--fx-dens-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 32em), 1fr)); align-items: start; }
+.axp-claude-accounts__job { min-width: 0; overflow-wrap: anywhere; }
+.axp-claude-accounts__switch-split > * { min-width: 0; overflow-x: auto; }

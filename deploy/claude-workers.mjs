@@ -22,6 +22,11 @@
  *   node deploy/claude-workers.mjs usage <name> --raw <run.jsonl>   record the run's last rate_limit_event (usage left)
  *   node deploy/claude-workers.mjs out <name>                   exit 0 + "out until …" when the account is out, 1 when it may run
  *   node deploy/claude-workers.mjs hit --log <file> --exit <n>  prints usage or auth when that log ended on one
+ *   node deploy/claude-workers.mjs switches [--build b] [--account a] [--since t] [--outcome o] [--json]   the switch log
+ *   node deploy/claude-workers.mjs waiting [--json]             jobs waiting for an account with their model (by model)
+ *   node deploy/claude-workers.mjs overflow on|off|get [--json]   API overflow (account-switch@1; default off)
+ *   node deploy/claude-workers.mjs retry-waiting [--dry] [--json]   the retry pass: resume waiting jobs whose account is back
+ *   node deploy/claude-workers.mjs classify --exit <n> [--raw <run.jsonl>] [--log <file>] [--json]   credits | usage-limit | none
  *   node deploy/claude-workers.mjs status [--json]              every account: role, kind, limit, running/queued, cost, caps
  *   node deploy/claude-workers.mjs alerts [--json]              API accounts near/over a cap or without a key
  *   node deploy/claude-workers.mjs config [--json]              the routing config (defaults filled in)
@@ -34,6 +39,13 @@
  *   node deploy/claude-workers.mjs rule add --json '{rule}' [--at i] · rule update <id> --json '{…}' · rule remove <id>
  *   node deploy/claude-workers.mjs rule move <id> up|down|<index> · rule on|off <id> · rules
  *   node deploy/claude-workers.mjs signin <name> · remove <name> · note <session>
+ *   node deploy/claude-workers.mjs switch <job> --from <acct> --model <m> --why credits|usage-limit [--kind build-step|
+ *                                       lander-fix|autofixer|split] [--build b] [--step s] [--exclude a,b] [--log f]
+ *                                       [--raw f] [--detail text] [--until iso|epoch] [--session s] [--by who] [--json]
+ *                                       account-switch@1: the job's account hit a limit. Marks it out until its reset,
+ *                                       picks the next account that has the SAME model (subscriptions first; an API
+ *                                       account only with overflow on) and writes the switch record. Prints the new
+ *                                       account; exit 6 + "wait <reason> <retryAt|-> <why>" when the job must wait.
  *
  * A session may lower a spend cap but never raise or remove one: that is Brett's own click in the console (Settings →
  * Plugins → Claude accounts → Job routing), which writes workers.json itself.
@@ -44,16 +56,17 @@
  * session (release, or the tmux session is gone). Neither file holds a credential, and nothing here prints one.
  * Paths: AXF_CLAUDE_WORKERS (folder of the files), AXF_HEADLESS_DIR (events.jsonl and meters), and claude-login.mjs's
  * AXF_CLAUDE_ACCOUNTS / AXF_CLAUDE_SEEN. AXF_WORKERS_ALIVE (comma list) stands in for tmux in tests.
- * Exit 0 ok, 2 bad usage or refused.
+ * Exit 0 ok, 2 bad usage or refused, 6 (switch only) the job must wait for an account.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accounts, paths as loginPaths } from './claude-login.mjs';
-import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
+import { classify, parseReset, rateLimitOf, tzOffsetMin } from '../framework/core/claude-limit-detect.mjs';
+import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, modelList, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
 
-export { SCHEMA };
+export { SCHEMA, parseReset, rateLimitOf, tzOffsetMin };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOUR = 3600e3;
 const DAY = 24 * HOUR;
@@ -61,7 +74,6 @@ const DAY = 24 * HOUR;
 const COOLDOWN = { usage: 5 * HOUR, auth: 10 * 60e3 };
 const LIMIT_RE = /hit your (?:weekly |daily |session |5-hour )?limit|usage limit reached|out of credits|credit balance is too low/i;
 const AUTH_RE = /invalid api key|please run \/login|oauth token (?:has )?expired|authentication_error|not logged in/i;
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
@@ -116,91 +128,13 @@ export function withLock(env, fn) {
   try { return fn(); } finally { rmSync(f, { force: true }); }
 }
 
-/** Minutes `tz` is ahead of UTC at `utcMs` (0 for UTC or a zone this runtime does not know). */
-export function tzOffsetMin(tz, utcMs) {
-  if (!tz || /^(utc|gmt|z)$/i.test(tz)) return 0;
-  try {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utcMs)).map((p) => [p.type, p.value]));
-    const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute), Number(parts.second));
-    return Math.round((asUtc - utcMs) / 60e3);
-  } catch { return 0; }
-}
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-/** A wall-clock time in `tz` → UTC ms (the offset is taken at that moment, so a DST edge lands right). */
-const wallToUtc = (y, mo, d, h, mi, tz) => { const guess = Date.UTC(y, mo, d, h, mi); return guess - tzOffsetMin(tz, guess - tzOffsetMin(tz, guess) * 60e3) * 60e3; };
-
-/**
- * When a usage limit ends, from the message (ms; 0 when the text doesn't say). Every shape Claude Code prints:
- *   "resets Nov 21, 3am (UTC)" · "resets 3pm (America/New_York)" · "resets Mon 9:30am" · "resets Thursday at 9am"
- *   "resets in 3 days" · "resets in 4h 30m" · "resets 2026-11-21T03:00:00Z" · "limit reached|1795503600" (epoch s)
- *   "resetsAt":1795503600 (a stream-json rate_limit_event). A time without a zone is UTC.
- */
-export function parseReset(text, now = Date.now()) {
-  const t = String(text ?? '');
-  let m = /"resetsAt"\s*:\s*(\d{9,13})/.exec(t) || /limit reached\|(\d{9,13})/i.exec(t);
-  if (m) { const n = Number(m[1]); const at = n < 1e12 ? n * 1000 : n; return at > now ? at : 0; }
-  m = /resets?\s+(?:at\s+)?(\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)/i.exec(t);
-  if (m) { const at = Date.parse(/Z|[+-]\d{2}:?\d{2}$/.test(m[1]) ? m[1] : `${m[1]}Z`); return Number.isFinite(at) && at > now ? at : 0; }
-  m = /resets?\s+in\s+((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m)\b[\s,and]*)+)/i.exec(t);
-  if (m) {
-    let ms = 0; for (const [, n, u] of m[1].matchAll(/(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m)\b/gi)) ms += Number(n) * (/^d/i.test(u) ? DAY : /^h/i.test(u) ? HOUR : 60e3);
-    return ms ? now + ms : 0;
-  }
-  const tz = /\(([A-Za-z_]+(?:\/[A-Za-z_+-]+)*)\)/.exec(t.slice(t.search(/resets?/i)))?.[1] || 'UTC';
-  m = /resets?\s+(?:at\s+|on\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(?:at\s+)?)?(?:(\d{1,2})(?::(\d{2}))?\s*(am|pm))?/i.exec(t);
-  if (m && (m[1] || m[3])) {
-    const month = m[1] ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
-    if (m[1] && month >= 0 && m[2]) {
-      const hour = m[3] ? (Number(m[3]) % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0) : 0;
-      const y = new Date(now).getUTCFullYear();
-      let at = wallToUtc(y, month, Number(m[2]), hour, Number(m[4] ?? 0), tz);
-      if (at <= now) at = wallToUtc(y + 1, month, Number(m[2]), hour, Number(m[4] ?? 0), tz);
-      return at;
-    }
-    if (!m[1] && m[3]) {
-      const hour = (Number(m[3]) % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0);
-      const local = new Date(now + tzOffsetMin(tz, now) * 60e3);
-      let at = wallToUtc(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), hour, Number(m[4] ?? 0), tz);
-      if (at <= now) at += DAY;
-      return at;
-    }
-  }
-  m = /resets?\s+(?:at\s+|on\s+)?(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(t);
-  if (m) {
-    const want = DAYS.indexOf(m[1].toLowerCase());
-    const hour = (Number(m[2]) % 12) + (m[4].toLowerCase() === 'pm' ? 12 : 0);
-    const local = new Date(now + tzOffsetMin(tz, now) * 60e3);
-    const ahead = (want - local.getUTCDay() + 7) % 7;
-    let at = wallToUtc(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + ahead, hour, Number(m[3] ?? 0), tz);
-    if (at <= now) at += 7 * DAY;
-    return at;
-  }
-  return 0;
-}
-
-/** The last rate_limit_event of a stream-json run ({ status, resetsAt (ms), window, utilization 0..1 }) or null. */
-export function rateLimitOf(text) {
-  let last = null;
-  for (const line of String(text ?? '').split('\n')) {
-    if (!line.includes('rate_limit_event')) continue;
-    try {
-      const i = JSON.parse(line).rate_limit_info; if (!i || typeof i !== 'object') continue;
-      const wins = i.unifiedWindows && typeof i.unifiedWindows === 'object' ? Object.entries(i.unifiedWindows) : [];
-      const worst = wins.map(([w, v]) => ({ window: w, utilization: Number(v?.utilization) || 0, resetsAt: Number(v?.resetsAt) || 0, status: String(v?.status || '') })).sort((a, b) => b.utilization - a.utilization)[0];
-      const resetsAt = Number(i.resetsAt) || worst?.resetsAt || 0;
-      last = { status: String(i.status || worst?.status || ''), window: String(i.rateLimitType || worst?.window || ''), utilization: Math.max(0, Math.min(1, worst?.utilization ?? (i.status === 'rejected' ? 1 : 0))), resetsAt: resetsAt ? (resetsAt < 1e12 ? resetsAt * 1000 : resetsAt) : 0 };
-    } catch { /* not JSON */ }
-  }
-  return last;
-}
-
 /** What stopped a run: 'usage', 'auth' or ''. A dead login only counts on a failed exit: a build may print those words. */
 export function hitOf(text, exit = 0) {
   if (LIMIT_RE.test(text)) return 'usage';
   return exit !== 0 && AUTH_RE.test(text) ? 'auth' : '';
 }
 
-export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0 } = {}, env = process.env, now = Date.now()) {
+export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0, models = [] } = {}, env = process.env, now = Date.now()) {
   if (!NAME_RE.test(name)) throw Object.assign(new Error(`not an account name: ${name}`), { code: 2 });
   // the real reset (the message, or the stream's rate_limit_event) benches the account until then; no reset in the
   // message: 5 hours, or a day for a weekly limit (Nov 19 2026: a fixed 5 h kept sending builds to an account days from its reset)
@@ -210,6 +144,8 @@ export function markLimit(name, { kind = 'usage', text = '', until: untilAt = 0 
   return withLock(env, () => {
     const state = loadState(env);
     state.limits[name] = { at: new Date(now).toISOString(), until: new Date(until).toISOString(), kind, reason: kind === 'usage' ? (/credit balance|out of credits/i.test(text) ? 'out of API credit' : /weekly|seven_day/i.test(text) ? 'hit its weekly limit' : 'hit its limit') : 'login failed', resetFrom: parsed ? 'message' : 'default' };
+    // a limit for one model only (account-switch@1): the account keeps working for its other models
+    const only = modelList(models); if (only.length) state.limits[name].models = only;
     saveState(state, env);
     return state.limits[name];
   });
@@ -364,14 +300,15 @@ export function setBuildAccount(name, env = process.env) {
 }
 
 /** Rows as the router sees them for one job: queued-ahead jobs count as running. */
-const routingRows = (s) => s.accounts.map((a) => ({ ...a, running: a.running.length + (a.ahead || 0),
+const routingRows = (s, model = '') => s.accounts.map((a) => ({ ...a, running: a.running.length + (a.ahead || 0),
   // usage checked before routing: a subscription with no usage left is out until its window resets, whatever the limit list says
-  limited: a.limited || (a.kind === 'subscription' && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '', kind: 'usage', reason: `no usage left (${a.usage?.window || 'window'})` } : null) }));
+  // (a limit for one model only does not hold back a job on another model)
+  limited: (a.limited && !(model && a.limited.models?.length && !a.limited.models.includes(model)) ? a.limited : null) || (a.kind === 'subscription' && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '', kind: 'usage', reason: `no usage left (${a.usage?.window || 'window'})` } : null) }));
 
 /** Where a job would go right now (nothing recorded). */
 export function preview(job = {}, { exclude = [], forSession = '' } = {}, env = process.env, now = Date.now()) {
   const s = status(env, now, { forSession });
-  return decide(s.config, routingRows(s).filter((a) => !exclude.includes(a.name)), job);
+  return decide(s.config, routingRows(s, normJob(job).model).filter((a) => !exclude.includes(a.name)), job);
 }
 
 /** The account a new job would run on now, or '' (none free). Kept for older callers. */
@@ -406,6 +343,17 @@ export function release(session, env = process.env) {
     delete state.claims[session];
     saveState(state, env);
     return had;
+  });
+}
+
+/** A session's claim follows its job to another account (account-switch@1), so the per-account counts stay right. */
+export function moveClaim(session, account, env = process.env, now = Date.now()) {
+  if (!session || !NAME_RE.test(account)) return false;
+  return withLock(env, () => {
+    const state = loadState(env);
+    state.claims[session] = { account, state: 'run', at: new Date(now).toISOString(), rule: 'account-switch' };
+    saveState(state, env);
+    return true;
   });
 }
 
@@ -514,6 +462,13 @@ const main = async () => {
       if (rest.includes('--json')) console.log(JSON.stringify(d));
       else { console.log(decisionLine(d)); for (const c of d.considered) console.log(`  ${c.match ? '✓' : '·'} ${c.name}: ${c.why}`); }
     } else if (cmd === 'hit') console.log(hitOf(tail(flag('log')), Number(flag('exit', '0'))));
+    else if (cmd === 'classify') {
+      // account-switch@1: credits | usage-limit | none. The run's stream (--raw) is read when there is one: only the
+      // CLI's own lines count there; the plain log is the fallback.
+      const rawTail = flag('raw') ? tail(flag('raw'), 400) : '';
+      const c = classify(Number(flag('exit', '0')), rawTail.trim() ? rawTail : tail(flag('log')), flag('stderr') ? tail(flag('stderr')) : '');
+      out(c, c.kind);
+    }
     else if (cmd === 'limit') {
       const kind = flag('kind', 'usage'); const raw = flag('raw') ? tail(flag('raw'), 400) : '';
       const until = flag('until') ? (/^\d+$/.test(flag('until')) ? (Number(flag('until')) < 1e12 ? Number(flag('until')) * 1000 : Number(flag('until'))) : Date.parse(flag('until'))) : 0;
@@ -578,8 +533,41 @@ const main = async () => {
       else console.log(c.rules.map((r, i) => `${i + 1}. ${r.enabled ? 'on ' : 'off'} ${r.id} → ${r.to}`).join('\n') || 'no rules');
     } else if (cmd === 'signin') console.log(`started ${signin(rest[0])}: finish the sign-in in the console's Terminal`);
     else if (cmd === 'remove') console.log(`set aside in ${remove(rest[0])}`);
+    else if (cmd === 'switch') {
+      const SW = await import('./account-switch.mjs');
+      const text = [flag('detail'), flag('log') ? tail(flag('log')) : '', flag('raw') ? tail(flag('raw'), 400) : ''].filter(Boolean).join('\n');
+      const r = await SW.switchJob({ job: rest[0] && !rest[0].startsWith('--') ? rest[0] : '', jobKind: flag('kind', 'build-step'), build: flag('build'), step: flag('step'), from: flag('from'), model: flag('model'),
+        why: flag('why'), text, until: flag('until'), exclude, session: flag('session'), by: flag('by', 'launcher') });
+      if (r.to) out(r.record, r.to);
+      else { out(r.record, `wait ${r.wait.reason} ${r.wait.retryAt || '-'} ${r.wait.detail}`); process.exitCode = SW.WAIT_EXIT; }
+    }
+    else if (cmd === 'switches' || cmd === 'waiting') {
+      // account-switch@1: the switch log (newest first; --build, --account, --since) or the jobs waiting for an account
+      const SW = await import('./account-switch.mjs');
+      const all = SW.readSwitches();
+      if (cmd === 'waiting') {
+        const w = SW.waitingOf(all); const byModel = SW.waitingByModel(all);
+        out({ waiting: w, byModel }, w.length ? w.map((r) => `${r.at}  ${r.jobKind} ${r.job}${r.build ? ` (${r.build}${r.step ? `/${r.step}` : ''})` : ''}  waits for ${r.model}: ${r.waitReason}${r.retryAt ? ` until ${r.retryAt}` : ''}`).join('\n') : 'no job is waiting for an account');
+      } else {
+        const r = SW.filterSwitches(all, { build: flag('build'), account: flag('account'), since: flag('since'), outcome: flag('outcome') }).slice(0, Math.max(1, Number(flag('limit', '200')) || 200));
+        out({ switches: r }, r.length ? r.map((x) => `${x.at}  ${x.from} → ${x.to || '(waiting)'}  ${x.model}  ${x.why}  ${x.jobKind} ${x.job}${x.build ? ` (${x.build})` : ''}  ${x.outcome}`).join('\n') : 'no switches');
+      }
+    }
+    else if (cmd === 'overflow') {
+      // account-switch@1: the API overflow setting (claudeAccounts.apiOverflow, workers.json apiOverflow; default off)
+      const SW = await import('./account-switch.mjs');
+      const want = rest.find((a) => !a.startsWith('--')) || 'get';
+      if (!['on', 'off', 'get'].includes(want)) { console.error('usage: claude-workers.mjs overflow on|off|get [--json]'); process.exit(2); }
+      const on = want === 'get' ? SW.overflowOn() : SW.setOverflow(want === 'on');
+      out({ apiOverflow: on }, `API overflow ${on ? 'on: a job with no subscription left for its model may move to an API account' : 'off: a job with no subscription left for its model waits for one'}`);
+    }
+    else if (cmd === 'retry-waiting') {
+      const SW = await import('./account-switch.mjs');
+      const r = SW.resumeWaiting(process.env, Date.now(), { dry: rest.includes('--dry') });
+      out({ resumed: r }, r.length ? r.map((x) => x.note).join('\n') : 'nothing to resume: no waiting job has an account with its model back yet');
+    }
     else if (cmd === 'note') console.log(noteFor(rest[0]));
-    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note (see the header)'); process.exit(2); }
+    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch|switches|waiting|retry-waiting|overflow (see the header)'); process.exit(2); }
   } catch (e) { console.error(`claude-workers: ${e.message}`); process.exit(2); }
 };
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

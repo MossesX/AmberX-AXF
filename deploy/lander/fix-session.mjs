@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODEL_IDS, MODEL_LABELS, modelKey } from '../../framework/core/model-policy.mjs';
 import { triageLaunch } from '../../framework/cli/model-triage.mjs';
+import { readSwitches, waitingOf } from '../account-switch.mjs';
 import { FIX_RULE_SAID } from '../../framework/core/fix-pr.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -122,7 +123,9 @@ export function defaultFixSession(s, { env = process.env, launcher = env.AXF_LAN
     writeFileSync(brief, `${fixBrief({ build: b.id, title: b.title, pr, branch, base: s.base, remote: s.remote, f, log, n, of, worktree: dir, model: m.key })}\n`);
     const args = ['--name', name, '--brief', brief, '--log', `${name}.log`, '--', '--model', MODEL_IDS[m.key], ...CLAUDE_ARGS];
     // AXF_MODEL_TRIAGED: the gate already answered for this launch, so the launcher does not ask it again
-    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'land-build' };
+    // account-switch@1: a limit moves the session to another account with the same model (the launcher's switch path);
+    // the switch record names it a lander-fix job of this build
+    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'land-build', AXF_JOB_KIND: 'lander-fix', AXF_SWITCH_BY: 'lander', AXF_SWITCH_BUILD: b.id };
     for (const k of ['AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_DISPATCH_TOKEN', 'AXF_AGENT_BOOKED']) delete e[k];
     const r = spawnSync('bash', [launcher, ...args], { cwd: dir, encoding: 'utf8', timeout: 120e3, env: e });
     const text = `${r.stdout || ''}\n${r.stderr || ''}`;
@@ -131,6 +134,20 @@ export function defaultFixSession(s, { env = process.env, launcher = env.AXF_LAN
     if (r.status !== 0 || (!session && !queued)) return { exit: r.status || 1, session: '', why: str(text.trim().split('\n').filter(Boolean).pop() || r.error?.message || 'the launcher printed nothing', 300) };
     return { exit: 0, session, why: '', queued, worktree: dir, model: m.key };
   };
+}
+
+/**
+ * What account limits did to a fix session since it started (account-switch@1, framework/spec/ACCOUNT-SWITCH.md).
+ * A limit is not a failure of the fix: the lander does not charge the fix budget for it.
+ * → { waiting: the open waiting-for-account record | null, lastSwitchAt: when it last moved account ('' = never) }
+ */
+export function fixLimitState(session, since = '', env = process.env) {
+  if (!session) return { waiting: null, lastSwitchAt: '' };
+  let recs = [];
+  try { recs = readSwitches(env).filter((r) => r.job === session && (!since || String(r.at) >= since)); } catch { /* no switch log: no limit seen */ }
+  const waiting = waitingOf(recs).find((r) => r.jobKind === 'lander-fix' || !r.jobKind) ?? null;
+  const moved = recs.filter((r) => r.to).map((r) => String(r.resumedAt || r.at)).sort();
+  return { waiting, lastSwitchAt: moved.pop() || '' };
 }
 
 // ------------------------------------------------------------------ fix-pr@1: the session of a fix build (red CI)

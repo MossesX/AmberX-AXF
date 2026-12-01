@@ -195,7 +195,8 @@ print("no secret anywhere")
 ok(not any(SECRET in b or "accessToken" in b or "refreshToken" in b for b in seen_bodies), "no answer carries a token")
 ok(SECRET not in (Path(os.environ["AXF_CLAUDE_ACCOUNTS_DATA_DIR"]) / "seen.json").read_text(), "nor the data file")
 source = (HERE / "server" / "__init__.py").read_text()
-ok(".credentials" not in source and "shell=True" not in source and source.count("subprocess.run(") == 1 and '["node", str(ROUTER), op]' in source, "no path to a credentials file; the only process it starts is the job router (fixed argv, no shell)")
+ok(".credentials" not in source and "shell=True" not in source and source.count("subprocess.run(") == 2 and '["node", str(ROUTER), op]' in source and '["node", str(LOCAL_WORKERS), *args, "--json"]' in source,
+   "no path to a credentials file; the only processes it starts are the job router and the switch log reader (fixed argv, no shell)")
 
 
 print("workers")
@@ -305,5 +306,48 @@ ok(c.post("/p/build-account", json={"name": "off"}).json()["buildAccount"] == ""
 svc = plugin_services.get("axf.claude-accounts@1")
 ok(svc.build_account()["buildAccount"] == "" and svc.set_build_account("account-1", "test")["buildAccount"] == "account-1", "the capability reads and sets it too")
 svc.set_build_account("off", "test")
+
+# account-switch@1: the systems check item for jobs waiting for an account, and its Auto fix (the retry pass)
+_sw = tempfile.mkdtemp(prefix="axf-switch-health-")
+os.environ["AXF_ACCOUNT_SWITCH_DIR"] = _sw
+ok(mod.wait_health()["status"] == "ok", "no waiting job: the item is green")
+(Path(_sw) / "sw-1.json").write_text(json.dumps({"$axf": "account-switch@1", "id": "sw-1", "jobKind": "build-step", "job": "axf-demo--s2", "build": "demo", "step": "s2",
+    "from": "w1", "to": "", "model": "fable", "why": "usage-limit", "at": "2026-11-30T09:00:00.000Z", "outcome": "waiting", "waitReason": "no-account-with-model", "retryAt": "2099-01-01T00:00:00.000Z"}))
+h = mod.wait_health()
+ok(h["status"] == "error" and "fable" in h["summary"] and "2026-11-30 09:00" in h["summary"], f"a job waiting for Fable: red, says the model and since when ({h['summary']})")
+ok(h["link"] == "view:claude-accounts/tab:switches", "the item links to the Switches tab")
+fx = mod.retry_waiting()
+ok(fx["state"] == "done" and "Nothing to resume" in fx["message"], f"Auto fix re-runs the retry pass (nothing back yet: {fx['message']})")
+del os.environ["AXF_ACCOUNT_SWITCH_DIR"]
+
+print("the switch log (GET switches, GET waiting)")
+_sw2 = tempfile.mkdtemp(prefix="axf-switch-api-")
+os.environ["AXF_ACCOUNT_SWITCH_DIR"] = _sw2
+rec = {"$axf": "account-switch@1", "jobKind": "build-step", "model": "fable", "why": "usage-limit"}
+(Path(_sw2) / "a.json").write_text(json.dumps({**rec, "id": "a", "job": "axf-one--s1", "build": "one", "from": "w1", "to": "w2", "at": "2026-11-30T08:00:00.000Z", "outcome": "switched"}))
+(Path(_sw2) / "b.json").write_text(json.dumps({**rec, "id": "b", "job": "axf-two--s3", "build": "two", "from": "w2", "to": "", "at": "2026-11-30T09:00:00.000Z", "outcome": "waiting", "waitReason": "no-account-with-model", "retryAt": "2099-01-01T00:00:00.000Z"}))
+r = c.get("/p/switches").json()["switches"]
+ok([x["id"] for x in r] == ["b", "a"], "every switch, newest first")
+ok([x["id"] for x in c.get("/p/switches", params={"build": "one"}).json()["switches"]] == ["a"], "filter by build")
+ok([x["id"] for x in c.get("/p/switches", params={"account": "w1"}).json()["switches"]] == ["a"], "filter by account")
+ok([x["id"] for x in c.get("/p/switches", params={"since": "2026-11-30T08:30:00Z"}).json()["switches"]] == ["b"], "filter by since")
+ok(c.get("/p/switches", params={"build": "Bad Id;"}).status_code == 422 and c.get("/p/switches", params={"since": "$(x)"}).status_code == 422, "bad filters are refused")
+w = c.get("/p/waiting").json()
+ok([x["id"] for x in w["waiting"]] == ["b"] and w["byModel"][0]["model"] == "fable" and w["byModel"][0]["jobs"] == 1, "the waiting list, by model")
+ok(c.post("/p/retry-waiting").json()["state"] == "done", "the retry pass can be run from the API")
+del os.environ["AXF_ACCOUNT_SWITCH_DIR"]
+
+print("API overflow (claudeAccounts.apiOverflow)")
+g = c.get("/p/settings").json()
+ok(g["apiOverflow"] is False and g["claudeAccounts.apiOverflow"] is False, "off by default")
+user[0] = None
+ok(c.post("/p/settings", json={"apiOverflow": True}).status_code == 403, "the console token (sessions, MCP, voice) can't turn it on: it sends jobs to paid API accounts")
+ok(c.post("/p/settings", json={"apiOverflow": "maybe"}).status_code == 422, "a value that is not on or off is refused")
+user[0] = types.SimpleNamespace(admin=True, name="Brett")
+r = c.post("/p/settings", json={"apiOverflow": True}).json()
+ok(r["apiOverflow"] is True and json.loads((data / "workers.json").read_text())["apiOverflow"] is True, "Brett's own click turns it on, saved in workers.json")
+user[0] = None
+r = c.post("/p/settings", json={"apiOverflow": "off"}).json()
+ok(r["apiOverflow"] is False and c.get("/p/settings").json()["apiOverflow"] is False, "anyone may turn it off (MCP, voice, CLI)")
 
 print(f"\nclaude-accounts: {checks} checks passed")

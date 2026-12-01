@@ -233,3 +233,52 @@ test('a build waiting its turn: its pending and ready steps are never late, the 
   assert.equal(issues.filter((i) => i.build === 'wait').length, 0, 'the waiting build is left alone');
   assert.ok(issues.some((i) => i.build === 'act' && i.step === 's1'), 'a pending step of the active build is still watched');
 });
+
+// ------------------------------------------------------------------ account-switch@1: the account-limit rule
+
+test('account-switch@1: a live session that still writes is the launcher\'s; a silent or gone one is the watchdog\'s, unless it switched', () => {
+  const b = { flow: 'pipeline-2', id: 'b', status: 'building', statusAt: ago(30), steps: [
+    { id: 's1', status: 'building', statusAt: ago(10), account: 'a1', model: 'Fable' },
+    { id: 's2', status: 'building', statusAt: ago(10), account: 'a1', model: 'Fable' },
+    { id: 's3', status: 'building', statusAt: ago(10), account: 'a1', model: 'Fable' },
+  ] };
+  const lim = "You've hit your weekly limit · resets Dec 1";
+  const probes = { 'b/s1': { tmux: true, session: 'axf-b--s1', logAgeMin: 0.2, logTail: lim }, 'b/s2': { tmux: false, session: 'axf-b--s2', logAgeMin: 9, logTail: lim }, 'b/s3': { tmux: true, session: 'axf-b--s3', logAgeMin: 9, logTail: lim } };
+  const switches = [{ job: 'axf-b--s3', jobKind: 'build-step', build: 'b', step: 's3', at: ago(2), outcome: 'switched', to: 'a2' }];
+  const issues = C.findIssues({ builds: [b] }, { now: NOW, probes, switches });
+  assert.deepEqual(issues.map((i) => `${i.step}:${i.kind}`), ['s2:step-limit']);
+  const d = C.plan(issues[0], { now: NOW });
+  assert.equal(d.action, 'fail-limit'); assert.equal(d.model, 'Fable');
+});
+
+test('account-switch@1: switched by the watchdog = failed as a limit, pinned to the new account, relaunched without an attempt', () => {
+  const store = { builds: [{ flow: 'pipeline-2', id: 'b', status: 'building', statusAt: ago(30), notes: [], steps: [{ flow: 'pipeline-2', id: 's', status: 'building', statusAt: ago(10), account: 'a1', model: 'Fable', attempt: 2 }] }] };
+  const [issue] = C.findIssues(store, { now: NOW, probes: { 'b/s': { tmux: false, logTail: 'usage limit reached' } } });
+  const d = { ...C.plan(issue, { now: NOW }), switchTo: 'a2', why: 'a1 hit its usage limit' };
+  C.applyDecision(store, issue, d, { now: NOW });
+  const step = store.builds[0].steps[0];
+  assert.equal(step.status, 'failed'); assert.equal(step.account, 'a2'); assert.equal(step.model, 'Fable'); assert.ok(C.limitOnly(step));
+  const [again] = C.findIssues(store, { now: NOW, probes: {} });
+  assert.equal(again.kind, 'step-failed'); assert.equal(again.limitOnly, true);
+  const r = C.plan(again, { now: NOW });
+  assert.equal(r.action, 'retry'); assert.equal(r.account, 'a2'); assert.equal(r.keepAttempt, true);
+  C.applyDecision(store, again, r, { now: NOW });
+  assert.equal(step.status, 'ready'); assert.equal(step.attempt, 2, 'the limit did not use up an attempt'); assert.equal(step.model, 'Fable');
+});
+
+test('account-switch@1: a step waiting for an account is left alone until the retry pass resumes it', () => {
+  const step = { flow: 'pipeline-2', id: 's', status: 'failed', failedFrom: 'building', attempt: 1, statusAt: ago(30), account: 'a1', model: 'Fable', statusLog: [{ status: 'failed', why: 'a1 hit its usage limit' }] };
+  const store = { builds: [{ flow: 'pipeline-2', id: 'b', status: 'building', statusAt: ago(30), steps: [step] }] };
+  const waiting = [{ job: 'axf-b--s', jobKind: 'build-step', build: 'b', step: 's', at: ago(30), outcome: 'waiting', model: 'fable', waitReason: 'no-account-with-model' }];
+  const [w] = C.findIssues(store, { now: NOW, switches: waiting });
+  assert.equal(w.kind, 'step-waiting'); assert.equal(C.plan(w, { now: NOW }).action, 'wait');
+  const resumed = [{ ...waiting[0], outcome: 'resumed', resumedOn: 'a3' }];
+  const [r] = C.findIssues(store, { now: NOW, switches: resumed });
+  const d = C.plan(r, { now: NOW });
+  assert.equal(d.action, 'retry'); assert.equal(d.account, 'a3');
+});
+
+test('account-switch@1: the Autofixer\'s session is never taken by the limit rule', () => {
+  const b = { flow: 'pipeline-2', id: 'b', status: 'building', statusAt: ago(30), steps: [{ id: 's', status: 'building', statusAt: ago(10), account: 'a1' }] };
+  assert.deepEqual(C.findIssues({ builds: [b] }, { now: NOW, probes: { 'b/s': { tmux: false, session: 'pipeline-autofixer-run', logTail: 'usage limit reached' } } }).map((i) => i.kind), ['step-dead']);
+});

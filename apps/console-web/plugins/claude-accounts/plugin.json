@@ -21,7 +21,11 @@
     "action:claude-accounts.routing",
     "action:claude-accounts.one-account",
     "settings-panel:claude-accounts.one-account",
-    "service:axf.job-routing@1"
+    "service:axf.job-routing@1",
+    "action:claude-accounts.overflow-on",
+    "action:claude-accounts.overflow-off",
+    "action:claude-accounts.switches",
+    "settings-panel:claude-accounts.switches"
   ],
   "requires": [
     "service:axf.headless@1",
@@ -434,6 +438,81 @@
             "label"
           ]
         }
+      },
+      {
+        "route": "GET /settings",
+        "id": "settings",
+        "title": "Claude accounts settings",
+        "description": "The plugin's settings: claudeAccounts.apiOverflow (may a job whose account hit a limit move to an API account with its model once no subscription has it left; default off). Voice: 'is API overflow on'.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /settings",
+        "id": "overflow",
+        "title": "Turn API overflow on or off",
+        "description": "Set claudeAccounts.apiOverflow (voice: 'turn API overflow off', 'let jobs overflow to API accounts'). Off: a job with no subscription left for its model waits for one. On sends jobs to paid API accounts, so turning it on is Brett's own click; off is anyone's. The model never changes either way.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "apiOverflow": {
+              "type": "boolean",
+              "description": "true = on, false = off"
+            }
+          },
+          "required": [
+            "apiOverflow"
+          ]
+        }
+      },
+      {
+        "route": "GET /switches",
+        "id": "switches",
+        "title": "Claude account switches",
+        "description": "The account switch log, newest first: from → to, model, why (credits or usage-limit), job kind and id, build, time, outcome (switched, waiting, resumed). Filters: build, account, since (ISO), outcome. Voice: 'which builds switched accounts today', 'show account switches for <build>'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "build id"
+            },
+            "account": {
+              "type": "string",
+              "description": "account name (from, to or resumed on)"
+            },
+            "since": {
+              "type": "string",
+              "description": "ISO time"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "switched",
+                "waiting",
+                "resumed",
+                "dropped"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "description": "at most this many (default 200)"
+            }
+          }
+        }
+      },
+      {
+        "route": "GET /waiting",
+        "id": "waiting",
+        "title": "Jobs waiting for a Claude account",
+        "description": "Jobs that hit their account's limit with no other account left that has their model: which job, which model, why and until when, and the totals per model. Voice: 'is anything waiting for an account'.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /retry-waiting",
+        "id": "retry-waiting",
+        "title": "Resume jobs waiting for an account",
+        "description": "Re-run the retry pass now: every waiting job whose account (with its model) is back resumes on it. Nothing is killed or started on another model. Voice: 'retry the waiting jobs'."
       }
     ]
   },
@@ -457,7 +536,12 @@
       "deploy/claude-workers.mjs",
       "deploy/claude-workers.test.mjs",
       "deploy/worker-routing.mjs",
-      "deploy/worker-routing.test.mjs"
+      "deploy/worker-routing.test.mjs",
+      "deploy/account-switch.mjs",
+      "deploy/account-switch.test.mjs",
+      "deploy/account-switch-install.mjs",
+      "apps/console-web/scripts/claude-accounts-switches-shots.mjs",
+      "framework/spec/ACCOUNT-SWITCH.md"
     ],
     "keeps": [
       "/root/.claude-accounts and /usr/local/bin/claude-account on the VPS host: the saved logins and the script belong to the host, not to this plugin"

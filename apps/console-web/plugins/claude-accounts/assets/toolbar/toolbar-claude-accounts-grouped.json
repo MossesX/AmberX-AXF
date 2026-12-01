@@ -77,6 +77,14 @@
             "action": "handler:claude-accounts.runs",
             "priority": 140,
             "overflow": "always"
+          },
+          {
+            "id": "switches",
+            "icon": "shuffle",
+            "label": "Switches",
+            "action": "handler:claude-accounts.switches",
+            "priority": 180,
+            "overflow": "always"
           }
         ]
       }

@@ -142,6 +142,8 @@ import { normPriority } from '../../../../framework/core/build-priority.mjs';
 import { act as orchAct } from './orchestrator.mjs';
 import { editConfig as editWorkersConfig, paths as workerPaths, reap as workersReap, status as workersStatus, route as workerRoute } from '../../../../deploy/claude-workers.mjs';
 import { childEnv, paths as loginPaths, release as releaseLogin, snapshot as snapshotLogin } from '../../../../deploy/claude-login.mjs';
+import * as SW from '../../../../deploy/account-switch.mjs';
+import { classify as classifyLimit } from '../../../../framework/core/claude-limit-detect.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');
@@ -538,29 +540,66 @@ export function buildAction(action, ids, { by = process.env.AXF_ACTOR || 'consol
 export const SPLIT_ARGS = (modelId) => ['-p', '--model', modelId, '--output-format', 'json', '--max-turns', '1', '--tools', '', '--strict-mcp-config', '--settings', JSON.stringify({ disableAllHooks: true })];
 /** Fable thinking through a big plan took 172 s (Nov 20 2026); the tick itself is allowed 600 s. */
 export const SPLIT_TIMEOUT_MS = 420e3;
-/** Run the configured splitter on a prompt: { text, provider, error }. `model` = the policy key it runs on (opus | fable). */
-export function askSplitter(prompt, settings, env = process.env, { model = 'opus' } = {}) {
+/**
+ * Run the configured splitter on a prompt: { text, provider, error, wait? }. `model` = the policy key it runs on
+ * (opus | fable), `build` = the build being split. A call that ends on an account limit moves to the next account with
+ * the SAME model and asks again (account-switch@1, framework/spec/ACCOUNT-SWITCH.md; the same switchJob behind
+ * `claude-workers.mjs switch`), at most once per saved account; no account with the model left = `wait` is set and the
+ * build is parked (its waiting record says until when), never split on another model.
+ */
+export function askSplitter(prompt, settings, env = process.env, { model = 'opus', build = '' } = {}) {
   if (env.AXF_PIPELINE_SPLITTER) {
     const r = spawnSync('bash', ['-c', env.AXF_PIPELINE_SPLITTER], { input: prompt, encoding: 'utf8', timeout: 180e3, env });
     return r.status === 0 ? { text: r.stdout, provider: 'claude', error: '' } : { text: '', provider: 'claude', error: `splitter exit ${r.status}: ${str((r.stderr || r.stdout || '').trim(), 300)}` };
   }
   if (settings.splitProvider !== 'claude') return { text: '', provider: settings.splitProvider, error: `split provider is ${settings.splitProvider}` };
+  const job = build ? `split-${build}` : '';
+  // parked earlier and its account is not back yet: no call, the wait stands
+  const parked = job ? splitWaiting(job, env) : null;
+  if (parked) return { text: '', provider: 'claude', error: `waiting for an account with ${parked.model}: ${parked.waitReason}${parked.retryAt ? ` until ${parked.retryAt}` : ''}`, wait: { reason: parked.waitReason, retryAt: parked.retryAt, detail: parked.waitDetail || '' } };
   // a one-shot Claude call on a login copy (SPLIT_ARGS): a worker account when one is free, else the active one
+  let account = 'active'; try { account = workerRoute() || 'active'; } catch { account = 'active'; }
+  const tried = []; let cap = 3;
+  try { cap = Math.max(1, workersStatus().accounts.length); } catch { /* the default cap */ }
+  for (let round = 0; ; round++) {
+    const r = splitOnce(prompt, account, model, env);
+    if (!r.limit) return r.out;
+    const lim = r.limit;
+    if (!job || round >= cap) return { ...r.out, error: `${r.out.error} (${lim.kind}; ${round} account switch${round === 1 ? '' : 'es'} tried)` };
+    let sw;
+    try { sw = SW.switchJob({ job, jobKind: 'split', build, from: account, model, why: lim.kind, text: r.text, exclude: tried, by: 'pipeline' }, env); }
+    catch (e) { return { ...r.out, error: `${r.out.error} (account switch failed: ${str(e.message, 200)})` }; }
+    logLine({ event: 'split-account-switch', build, from: sw.record.from, to: sw.to || '', model, why: lim.kind, wait: sw.wait?.reason || '' });
+    if (sw.to) { tried.push(sw.record.from); account = sw.to; continue; }
+    return { text: '', provider: 'claude', error: `waiting for an account with ${model}: ${sw.wait.reason}${sw.wait.retryAt ? ` until ${sw.wait.retryAt}` : ''}`, wait: sw.wait };
+  }
+}
+/** The open waiting-for-account record of a split job whose retry time has not come yet, or null. */
+function splitWaiting(job, env = process.env, now = Date.now()) {
+  try {
+    const w = SW.waitingOf(SW.readSwitches(env)).find((x) => x.job === job && x.jobKind === 'split');
+    return w && (!w.retryAt || Date.parse(w.retryAt) > now) ? w : null;
+  } catch { return null; }
+}
+/** One split call on one account. → { out: askSplitter's answer, limit: classify() result when it ended on a limit, text } */
+function splitOnce(prompt, account, model, env) {
   const dir = join(tmpdir(), `axf-split-${process.pid}`); mkdirSync(dir, { recursive: true, mode: 0o700 });
   let snap = null;
   try {
-    let account = 'active'; try { account = workerRoute() || 'active'; } catch { account = 'active'; }
     try { snap = snapshotLogin({ dir, session: 'split', account }); } catch { snap = null; }
     const e = snap ? childEnv(snap, env) : { ...env };
     e.PATH = `${join(homedir(), '.local', 'bin')}:${e.PATH || ''}`;
     const r = spawnSync('claude', SPLIT_ARGS(MODEL_IDS[modelKey(model)] || MODEL_IDS.opus), { input: prompt, encoding: 'utf8', timeout: SPLIT_TIMEOUT_MS, env: e, cwd: REPO_ROOT, maxBuffer: 8 * 1024 * 1024 });
     // the answer is the one JSON result line; a late exit after it (killed at the timeout) does not lose it
     const done = (() => { try { const j = JSON.parse(String(r.stdout || '').trim()); return j?.subtype === 'success' && !j.is_error && typeof j.result === 'string' ? j.result : null; } catch { return null; } })();
-    if (done !== null) return { text: done, provider: 'claude', error: '' };
-    if (r.error) return { text: '', provider: 'claude', error: `claude not available: ${r.error.message}` };
-    if (r.status !== 0) return { text: '', provider: 'claude', error: `claude exit ${r.status}: ${str((r.stderr || r.stdout || '').trim(), 300)}` };
-    let text = r.stdout; try { const j = JSON.parse(r.stdout); text = typeof j?.result === 'string' ? j.result : r.stdout; } catch { /* plain text */ }
-    return { text, provider: 'claude', error: '' };
+    if (done !== null) return { out: { text: done, provider: 'claude', error: '' } };
+    if (r.error) return { out: { text: '', provider: 'claude', error: `claude not available: ${r.error.message}` } };
+    const text = `${r.stdout || ''}\n${r.stderr || ''}`;
+    const lim = classifyLimit(r.status ?? 1, String(r.stdout || ''), String(r.stderr || ''));
+    if (lim.kind !== 'none') return { out: { text: '', provider: 'claude', error: `claude exit ${r.status}: ${str(text.trim(), 300)}` }, limit: lim, text: str(text, 4000) };
+    if (r.status !== 0) return { out: { text: '', provider: 'claude', error: `claude exit ${r.status}: ${str((r.stderr || r.stdout || '').trim(), 300)}` } };
+    let t = r.stdout; try { const j = JSON.parse(r.stdout); t = typeof j?.result === 'string' ? j.result : r.stdout; } catch { /* plain text */ }
+    return { out: { text: t, provider: 'claude', error: '' } };
   } finally {
     if (snap) { try { releaseLogin({ dir, session: 'split' }); } catch { /* best effort */ } }
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ }
@@ -574,7 +613,10 @@ export function splitBuild(id, { provider = '', by = 'orchestrator' } = {}) {
   if (['built', 'landing', 'landed', 'complete', 'archived'].includes(b.status)) throw Object.assign(new Error(`${b.id} is ${b.status}: nothing to split`), { code: 2 });
   let steps = []; let used = 'rules'; let note = ''; let error = '';
   if (provider !== 'rules') {
-    const a = askSplitter(P.splitPrompt(b, rules), settings);
+    const a = askSplitter(P.splitPrompt(b, rules), settings, process.env, { build: b.id });
+    // account-switch@1: no account with the splitter's model left. The build waits for one (no rules split, no other
+    // model); a later intake round asks again once the waiting record's retry time has passed
+    if (a.wait) { logLine({ event: 'split-waiting', build: b.id, reason: a.wait.reason, retryAt: a.wait.retryAt || '' }); throw Object.assign(new Error(a.error), { code: SW.WAIT_EXIT, wait: a.wait }); }
     if (!a.error) { const p = P.parseSplit(a.text, rules); if (!p.error && p.steps.length) { steps = p.steps; used = 'claude'; } else error = p.error || 'empty answer'; } else error = a.error;
   }
   if (!steps.length) { steps = P.rulesSplit(b, rules); used = 'rules'; note = `Split by rules${error ? ` (Claude: ${str(error, 200)})` : ''}: one step per line of the request, review the steps.`; }
