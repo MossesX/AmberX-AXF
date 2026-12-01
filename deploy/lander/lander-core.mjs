@@ -525,6 +525,9 @@ export function failure(b, kind, ctx = {}, cfg = DEFAULTS) {
     // a real failure: the fix goes out as its own PR off main (fix-pr@1). No fix on this branch, no split, no stop:
     // the chain of fix attempts goes on until one is green
     if (ctx.infra === true && num(ctx.reruns) < c.flakyReruns) retry = 'rerun';
+    // every failing file exists only on this build's branch (not on main): a fix PR off main could not touch them, so
+    // the fix goes on the build's own branch (a fix session there, under the fix budget)
+    else if (obj(ctx.branchOnly).reason) { if (fixes < c.maxFixes) retry = 'fix'; else { stopped = fixesUsed; resume = 'fix'; } }
     else retry = 'fix-pr';
   } else if (k === 'ci-timeout') retry = 'rerun';
   else if (k === 'merge') retry = 'pull-main';
@@ -627,6 +630,29 @@ export function tiedStep(log, filesByStep = {}) {
   const hit = new Set();
   for (const [f, id] of owners) if (id && f.includes('/') && text.includes(f)) hit.add(id);
   return hit.size === 1 ? [...hit][0] : '';
+}
+
+/**
+ * The repo files a failing log names: every path of `files` (the files at the red head) the text mentions. A bare file
+ * name with no folder would match anything, so only paths with a folder count. Pure. → [path], at most `max`.
+ */
+export function failingFiles(log, files = [], max = 20) {
+  const text = String(log || ''); if (!text) return [];
+  const out = [];
+  for (const f of Array.isArray(files) ? files : []) { if (typeof f === 'string' && f.includes('/') && text.includes(f)) { out.push(f); if (out.length >= max) break; } }
+  return out;
+}
+/**
+ * Where does the fix for a red CI go? `named` = the files the failing log names (failingFiles), `onMain(f)` = does the
+ * file exist on main. When the log names at least one file and none of them is on main, the fix goes on the build's
+ * own branch: → { branchOnly: true, reason, files }. Otherwise (a file main has too, or no file named) the normal fix
+ * PR off main: → { branchOnly: false }.
+ */
+export function fixPlace(named = [], onMain = () => true) {
+  const files = (Array.isArray(named) ? named : []).filter(Boolean);
+  if (!files.length || files.some((f) => onMain(f))) return { branchOnly: false, reason: '', files: [] };
+  const show = files.slice(0, 3).join(', ');
+  return { branchOnly: true, files, reason: `every failing file exists only on this build's branch, not on main (${show}${files.length > 3 ? `, +${files.length - 3}` : ''}): a fix PR off main cannot reach them, so the fix goes on the build's own branch` };
 }
 
 /** The phase a retry continues in (forward from `failed`). */

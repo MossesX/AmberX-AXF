@@ -47,6 +47,7 @@
     "shipped",
     "fixFor",
     "fixPrs",
+    "fixOnBranch",
     "steps",
     "profiles",
     "order",
@@ -126,6 +127,17 @@
       "fix-landed"
     ]
   },
+  "fixOnBranch": {
+    "since": "2026-12-01",
+    "note": "The lander (deploy/lander/run.mjs): a red CI run that names only files which exist on the build's branch and not on main is fixed on the build's own branch, not in a fix PR off main. Optional and absent on every other build: older records load unchanged, no migration.",
+    "type": "object | absent",
+    "fields": {
+      "at": "ISO time",
+      "reason": "string (why the fix went on the branch)",
+      "files": "string[] (the failing files, at most 20)",
+      "head": "sha | '' (the head whose CI run was red)"
+    }
+  },
   "stepDependencies": {
     "since": "2026-11-13",
     "dependsOn": {
@@ -157,10 +169,10 @@
     "claim": {
       "type": "object | null",
       "fields": {
-        "runId": "the dispatch / run id of the session working the step (string, ≤ 80)",
-        "slot": "the agent-slots entry id of that session (string, ≤ 60)",
+        "runId": "the dispatch / run id of the session working the step (string, \u2264 80)",
+        "slot": "the agent-slots entry id of that session (string, \u2264 60)",
         "account": "the Claude account it runs on (saved account name)",
-        "branch": "the branch the step is worked on: <build-branch>--s<n> for a parallel step, the build branch for a sequential one (string, ≤ 200)",
+        "branch": "the branch the step is worked on: <build-branch>--s<n> for a parallel step, the build branch for a sequential one (string, \u2264 200)",
         "at": "ISO: when the claim was taken",
         "model": "the step's pinned model the session was launched on (Fable | Opus)",
         "expiresAt": "ISO: at + the claim TTL; a claim past it is dead and the step is ready again"

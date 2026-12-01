@@ -416,6 +416,15 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     }
     return seen.includes('running') || seen.includes('missing') ? 'running' : seen.includes('failure') ? 'failure' : seen.includes('unknown') ? 'unknown' : 'none';
   };
+  /** Does the red run on `head` name only files main does not have? (L.fixPlace over the files at that head.) */
+  const branchOnlyFix = (head, text) => {
+    try {
+      const tree = git(['ls-tree', '-r', '--name-only', head]);
+      if (tree.code !== 0) return { branchOnly: false, reason: '', files: [] };
+      const named = L.failingFiles(text, tree.out.split('\n').filter(Boolean));
+      return L.fixPlace(named, (f) => git(['cat-file', '-e', `refs/remotes/${s.remote}/${s.base}:${f}`]).code === 0);
+    } catch (e) { log(`fix place: ${str(e.message, 200)}`); return { branchOnly: false, reason: '', files: [] }; }
+  };
   /** The branch of each PR this tick has seen (a PR's own head ref: the lander's lander/… branch, or the build's own). */
   const branchByPr = new Map();
 
@@ -900,6 +909,17 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           const text = dry ? '' : await logOf(ci.jobIds);
           const infra = L.ciInfra(ci, text);
           const ctx = { why: `CI is red on ${head.slice(0, 9)} (${ci.failing.slice(0, 3).join(', ') || 'checks failed'})${infra ? ': an infra error with no test output' : onFix ? ` on top of fix PR #${onFix.pr}` : ''}`, head, pr: g.inFlight.pr, failing: ci.failing, runIds: ci.runIds, jobIds: ci.jobIds, infra, ...(text ? { log: text } : {}) };
+          // where the fix goes: when every file the failing log names exists only on this build's branch (not on
+          // main), a fix PR off main could not touch them: the fix goes on the build's own branch (recorded as
+          // fixOnBranch with its reason). A fix build never gets one: red, it is closed and the next attempt goes out
+          if (!infra && text && !L.isFixBuild(b)) {
+            const place = branchOnlyFix(head, text);
+            if (place.branchOnly) {
+              ctx.branchOnly = place;
+              write({ fixOnBranch: { at, reason: place.reason, files: place.files, head }, note: `Lander: CI is red on ${head.slice(0, 9)}: ${place.reason}. No fix PR is opened for it.` });
+              act(`fix on its own branch: ${place.reason}`);
+            }
+          }
           return fail('ci-red', ctx);
         }
         // nothing red, nothing running, but a required check has not reported on this head: not green yet

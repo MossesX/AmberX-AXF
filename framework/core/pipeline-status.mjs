@@ -239,6 +239,16 @@ export function transition(rec, to, { at, by = 'pipeline', why = '', kind = 'bui
   return { ok: true, why: '', rec: r };
 }
 
+/**
+ * `fixOnBranch` on a build (the lander, Dec 1 2026): its red CI named only files that exist on the build's branch and
+ * not on main, so the fix went onto the build's own branch instead of a fix PR off main. → { at, reason, files, head }
+ * or null. Kept after the fix: it says why this build has no fix PR for that red run.
+ */
+export function normFixOnBranch(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x) || !str(x.reason)) return null;
+  return { at: str(x.at, 40), reason: str(x.reason, 400), files: (Array.isArray(x.files) ? x.files : []).map((f) => str(f, 300)).filter(Boolean).slice(0, 20), head: str(x.head, 64) };
+}
+
 /** One statusLog line, normalised. */
 export function normLogLine(l) {
   if (!l || typeof l !== 'object') return null;
@@ -354,7 +364,8 @@ export function normLandFailure(f) {
     ...(str(x.tiedStep) ? { tiedStep: str(x.tiedStep, 80) } : {}),
     ...(of && str(of.kind) ? { of: { kind: str(of.kind, 40), why: str(of.why, 600), ...part(of) } } : {}),
     ...(fs && count(fs.n) ? { fixStart: { n: count(fs.n), at: str(fs.at, 40), why: str(fs.why, 300) } } : {}),
-    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300), ...(str(fix.build) ? { build: str(fix.build, 80), branch: str(fix.branch, 200), launches: count(fix.launches) } : {}) } } : {}),
+    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300), ...(str(fix.build) ? { build: str(fix.build, 80), branch: str(fix.branch, 200), launches: count(fix.launches) } : {}), ...(count(fix.dead) ? { dead: count(fix.dead) } : {}), ...(obj(fix.ended) && str(obj(fix.ended).at) ? { ended: { at: str(fix.ended.at, 40), session: str(fix.ended.session, 120), why: str(fix.ended.why, 200) } } : {}) } } : {}),
+    ...(str(x.session) ? { session: str(x.session, 120) } : {}),
   };
 }
 

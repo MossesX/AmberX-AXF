@@ -32,6 +32,16 @@ fix), runs CI once on that, and merges it by itself. Then the original build lan
 of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never
 a skip."
 
+**The one exception (Dec 1 2026): branch-only files.** When every file the failing log names exists only on the
+build's branch and not on main, a fix PR off main cannot touch them. The fix then goes on the build's own branch (a fix
+session there, under the fix budget `maxFixes`), and the build records why: `fixOnBranch { at, reason, files, head }`.
+A log that names no file, or names one file main has too, gets the normal fix PR. A fix build never gets a fix on its
+own branch. (`failingFiles`, `fixPlace` in `deploy/lander/lander-core.mjs`; tests `deploy/lander/test/fix-on-branch.test.mjs`.)
+
+**Fix sessions are checked in tmux on every pass (Dec 1 2026).** A fix build whose session is gone from tmux is marked
+ended and started again once, at once (a second death waits for the backoff); it never counts as busy, and a fix build
+with a live session never gets a second one (`defaultFixAlive`, tests `deploy/lander/test/fix-alive.test.mjs`).
+
 The rules, in order:
 
 1. A build runs CI once. Red is red: no re-run of CI on the build's branch, and no fix commit on it.

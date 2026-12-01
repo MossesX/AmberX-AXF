@@ -527,9 +527,12 @@ test('L2-08: a clash between step 2 and step 3 is reported as those two, not "st
   assert.match(b.failure.why, /^claude\/b-s2 and claude\/b-s3 conflict in code \(shared\.txt\)/);
 });
 
-test('L2-08: red CI on a combined PR never splits it and never puts a fix on it: the fix goes out as its own PR, whatever the log names', async () => {
+test('L2-08: red CI on a combined PR never splits it; the fix goes out as its own PR unless every failing file is the branch\'s alone', async () => {
   const steps = { 'claude/b-s1': { 'src/a.mjs': 'a\n' }, 'claude/b-s2': { 'src/b.mjs': 'b\n' } };
-  for (const logText of ['not ok 3 - src/b.mjs:1 expected b', 'not ok 3 - integration: the two halves disagree']) {
+  // a log that names no file (or one main has too): the fix PR off main. A log that names only files that exist on
+  // the build's branch and not on main (Dec 1 2026): a fix PR off main could not reach them, so the fix goes on the
+  // build's own branch, recorded as fixOnBranch. Either way the PR stays whole.
+  for (const [logText, onOwnBranch] of [['not ok 3 - src/b.mjs:1 expected b', true], ['not ok 3 - integration: the two halves disagree', false]]) {
     const r = repo(steps);
     const gh = github(r, () => 'failure'); gh.logs[7] = logText;
     const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1'], ['s2', 'claude/b-s2']])], { now });
@@ -538,11 +541,14 @@ test('L2-08: red CI on a combined PR never splits it and never puts a fix on it:
     const head = () => sh(r.work, 'rev-parse', 'origin/lander/b');
     await tick(opts);
     const before = head();
+    const first = byId(store, 'b');
+    assert.equal(first.failure.retry, onOwnBranch ? 'fix' : 'fix-pr'); assert.ok(!first.failure.tiedStep);
+    if (onOwnBranch) { assert.deepEqual(first.fixOnBranch.files, ['src/b.mjs']); assert.match(first.fixOnBranch.reason, /only on this build's branch/); } else assert.equal(first.fixOnBranch, undefined);
     for (let i = 0; i < 4; i++) { now.add(40); await tick(opts); }
     const b = byId(store, 'b');
-    assert.equal(b.failure.retry, 'fix-pr'); assert.ok(!b.failure.needsBrett && !b.failure.tiedStep);
-    assert.equal(onBranch, 0, 'no fix session on the PR branch'); assert.equal(opened.length, 1); assert.equal(opened[0].branch, 'fix/b-1');
-    assert.equal(head(), before, 'nothing was pushed onto the PR branch');
+    if (onOwnBranch) { assert.equal(onBranch, 1, 'one fix session on the build\'s own branch'); assert.equal(opened.length, 0, 'no fix PR'); assert.equal(b.fixPrs, undefined); }
+    else { assert.equal(b.failure.retry, 'fix-pr'); assert.ok(!b.failure.needsBrett); assert.equal(onBranch, 0, 'no fix session on the PR branch'); assert.equal(opened.length, 1); assert.equal(opened[0].branch, 'fix/b-1'); }
+    assert.equal(head(), before, 'the lander itself pushed nothing onto the PR branch');
     assert.equal(gh.prs.get(1).state, 'open', 'the PR stays whole'); assert.ok(!b.landing.split);
   }
 });
