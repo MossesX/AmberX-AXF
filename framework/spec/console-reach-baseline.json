@@ -1,0 +1,18 @@
+{
+  "$axf": "console-reach-baseline@1",
+  "note": "Reach walker findings left in the console (apps/console-web/scripts/reach-walk.mjs). Counts only go down: CI fails when any kind goes over. Lower it after a real fix: node framework/cli/check-console-reach.mjs --write-baseline (or axf console reach --write-baseline).",
+  "at": "2026-11-30",
+  "tolerance": 0.03,
+  "walked": {
+    "targets": 228,
+    "opened": 181,
+    "checked": 14520
+  },
+  "counts": {
+    "unreachable": 0,
+    "unlabeled": 2,
+    "outranked": 518,
+    "ambiguous": 293,
+    "failedScreens": 47
+  }
+}
