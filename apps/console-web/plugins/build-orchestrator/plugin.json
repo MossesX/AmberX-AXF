@@ -2154,6 +2154,84 @@
           }
         },
         "output": "{ ran, requested?, say?, total?, caught?, missed?, gates? }"
+      },
+      {
+        "id": "pipeline-snapshot",
+        "route": "GET /pipeline-status",
+        "title": "Pipeline snapshot",
+        "readOnly": true,
+        "tool": "pipeline_status",
+        "description": "The whole pipeline in one snapshot, made on the VPS: every build on its stage (Pending, Queue, Getting ready, Building, Built, Landing, Landed, Installed on VPS), what each agent slot is doing, the active build, every gate with its state and last trip, and what is held, stopped, failed or stuck and for how long. `fresh` and `ageSec` say how old it is. The same answer as GET /api/pipeline/status and `axf pipeline status`. Say 'how is the pipeline', 'what is building' or 'is anything stuck'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ snapshot: pipeline-snapshot@1 { generatedAt, stages, slots, active, gates, attention, services }, fresh, ageSec, source }"
+      },
+      {
+        "id": "pipeline-events",
+        "route": "GET /pipeline-events",
+        "title": "Pipeline activity",
+        "readOnly": true,
+        "tool": "pipeline_events",
+        "description": "What happened in the pipeline, oldest first: status changes, ticked steps, holds and notes from the builds journal, what the lander did, what the VPS watchdog found. since = the cursor a former answer gave (only what happened since); build / service narrow it. The same answer as GET /api/pipeline/events and `axf pipeline events`. Say 'what happened in the pipeline' or 'what did the lander do'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "type": "string",
+              "description": "the cursor of a former answer; empty = the newest events"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "how many (default 100)"
+            },
+            "build": {
+              "type": "string",
+              "description": "one build's events"
+            },
+            "service": {
+              "type": "string",
+              "description": "lander, orchestrator, watchdog or expected-state-watchdog"
+            }
+          }
+        },
+        "output": "{ events: [{ id, at, source, service, build, kind, text, by }], cursor, generatedAt, sources }"
+      },
+      {
+        "id": "pipeline-services",
+        "route": "GET /pipeline-service",
+        "title": "Pipeline services",
+        "readOnly": true,
+        "description": "Every service of the pipeline: the lander, the watchdogs, the orchestrator tick, the overnight check-in, the gate drill and every other axf timer or cron job, each with its state, last run and result, next run, where its settings are and the tail of its log. Say 'are the pipeline services running'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ services: [{ id, label, state, enabled, schedule, lastRun, nextRun, settings, log, extra }], generatedAt, fresh }"
+      },
+      {
+        "id": "pipeline-service",
+        "route": "GET /pipeline-service/{service}",
+        "title": "One pipeline service",
+        "readOnly": true,
+        "tool": "pipeline_service",
+        "description": "One service of the pipeline by id (lander, orchestrator-tick, expected-state-watchdog, watchdog-l2, check-in, gate-drill, pipeline-status, reaper, or a unit name): its state, last run and result, next run, where its settings are and the tail of its log. The same answer as GET /api/pipeline/service/<id> and `axf pipeline service <id>`. Say 'is the lander running' or 'when did the check-in last run'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "string",
+              "description": "the service's id (pipeline-services lists them)"
+            }
+          },
+          "required": [
+            "service"
+          ]
+        },
+        "output": "{ service: { id, label, state, enabled, schedule, lastRun, nextRun, settings, log, extra }, generatedAt, fresh }"
       }
     ]
   },

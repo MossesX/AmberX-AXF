@@ -1,0 +1,57 @@
+"""The pipeline status as plugin commands: MCP tools and voice read the same endpoint as REST and the CLI.
+
+The console serves the pipeline status at GET /api/pipeline/status, /events and /service (server/pipeline_status.py:
+one snapshot made on the VPS, deploy/pipeline-status). These routes answer from the very same reader, so the plugin
+commands pipeline-snapshot / pipeline-events / pipeline-service (MCP tools `pipeline_status`, `pipeline_events`,
+`pipeline_service`, and the AmberX voice phrases in their descriptions) cannot say anything REST does not.
+
+  GET /pipeline-status               the snapshot: stages, slot lanes, the active build, gates, held / stopped / failed
+  GET /pipeline-events               the activity feed (?since=<cursor> &limit= &build= &service=)
+  GET /pipeline-service              every service: state, last run and result, next run, settings pointer, log tail
+  GET /pipeline-service/{service}    one service by id
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+
+
+def router_for() -> APIRouter:
+    import pipeline_status as PS  # server/pipeline_status.py: the one reader
+
+    r = APIRouter()
+
+    @r.get("/pipeline-status")
+    def pipeline_status() -> dict[str, Any]:
+        """The whole pipeline in one snapshot (pipeline-snapshot@1), with how fresh it is."""
+        out = PS.read_status()
+        if not out.get("ok"):
+            raise HTTPException(503, out.get("why") or "the pipeline status could not be read")
+        return out
+
+    @r.get("/pipeline-events")
+    def pipeline_events(since: str = "", limit: int = 100, build: str = "", service: str = "", source: str = "") -> dict[str, Any]:
+        """What happened in the pipeline, oldest first; `since` = the cursor of a former answer."""
+        out = PS.read_events(since, limit, build, service, source)
+        if not out.get("ok"):
+            raise HTTPException(503, out.get("why") or "the pipeline's activity feed could not be read")
+        return out
+
+    def services(service: str = "") -> dict[str, Any]:
+        out = PS.read_services(service)
+        if not out.get("ok"):
+            raise HTTPException(404 if out.get("code") == "not_found" else 503, out.get("why") or "the services could not be read")
+        return out
+
+    @r.get("/pipeline-service")
+    def pipeline_services() -> dict[str, Any]:
+        """Every pipeline service with its state, runs, settings pointer and log tail."""
+        return services()
+
+    @r.get("/pipeline-service/{service}")
+    def pipeline_service(service: str) -> dict[str, Any]:
+        """One pipeline service by id."""
+        return services(service)
+
+    return r

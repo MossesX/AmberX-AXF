@@ -23,6 +23,19 @@ for 72 hours; older ones are only counted. Waiting in Pending or in the Queue is
   `live` (the VPS host), `host-file` (the VPS's last write, read by the console's container; a stale one is still
   answered with `fresh: false`), `console` (the VPS has written none yet).
 
+### One endpoint, four ways in
+
+| | The snapshot | The activity feed | The services |
+|---|---|---|---|
+| REST | `GET /api/pipeline/status` | `GET /api/pipeline/events?since=` | `GET /api/pipeline/service[/<id>]` |
+| MCP | `pipeline_status` | `pipeline_events` | `pipeline_service` |
+| CLI | `axf pipeline status` | `axf pipeline events [--since c]` | `axf pipeline service [<id>]` |
+| Voice (AmberX) | "how is the pipeline" | "what happened in the pipeline" | "is the lander running" |
+
+The MCP tools and the voice phrases are plugin commands of the build orchestrator (`pipeline-snapshot`,
+`pipeline-events`, `pipeline-service`); their routes call the very reader the REST routes call. The CLI asks the
+console for the REST routes (`--local` on the VPS reads the same snapshot without it).
+
 ## The activity feed (pipeline-events@1)
 
 `GET /api/pipeline/events` (CLI: `status.mjs events`) answers what happened, oldest first, from three sources:

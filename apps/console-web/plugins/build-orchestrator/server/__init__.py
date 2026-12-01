@@ -570,6 +570,11 @@ router.include_router(_gate_drill.router_for(brett_click))
 from . import lander_settings as _lander_settings  # noqa: E402
 
 _lander_settings.provide(FOLDER)
+# The pipeline status as plugin commands (MCP tools pipeline_status / pipeline_events / pipeline_service, voice): the same
+# reader as GET /api/pipeline/* (server/pipeline_api.py → the console's pipeline_status.py).
+from . import pipeline_api as _pipeline_api  # noqa: E402
+
+router.include_router(_pipeline_api.router_for())
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402
