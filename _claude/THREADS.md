@@ -849,33 +849,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` → running, note (all) · pipeline
-- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` branch claude/autofix-canary-20261130-072537 (all) · pipeline
-- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
-- 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
-- 2026-11-30 07:30 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
-- 2026-11-30 07:30 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
-- 2026-11-30 07:30 UTC · `autofix-canary-20261130-072537` note (all) · pipeline
-- 2026-11-30 07:31 UTC · `autofix-canary-20261130-072537` → build-complete, note (all) · dispatcher
-- 2026-11-30 07:43 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
-- 2026-11-30 07:47 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
-- 2026-11-30 07:51 UTC · `lander-no-ci-rerun-real-failures` added (1 steps) (all) · claude
-- 2026-11-30 07:54 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
-- 2026-11-30 08:01 UTC · `expected-state-watchdog-vps-only-what` note (all) · lander
-- 2026-11-30 08:05 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
-- 2026-11-30 08:29 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
-- 2026-11-30 08:40 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
-- 2026-11-30 08:43 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
-- 2026-11-30 08:48 UTC · `lander-no-ci-rerun-real-failures` → queued (all) · claude
-- 2026-11-30 08:50 UTC · `lander-no-ci-rerun-real-failures` → running, note (all) · pipeline
-- 2026-11-30 08:50 UTC · `lander-no-ci-rerun-real-failures` branch claude/lander-no-ci-rerun-real-failures (all) · pipeline
-- 2026-11-30 08:50 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
-- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` note (all) · pipeline
-- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
-- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
-- 2026-11-30 08:55 UTC · `lander-no-ci-rerun-real-failures` → build-complete, note (all) · dispatcher
-- 2026-11-30 09:02 UTC · `expected-state-watchdog-vps-only-what` note (all) · lander
-- 2026-11-30 09:06 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
 - 2026-11-30 09:40 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
 - 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` → merging-pr, note (all) · lander
 - 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` PR 1041 (all) · lander
@@ -1249,6 +1222,33 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-01 06:40 UTC · `fix-ci-pr-1052-own-branch-lander-test` → queued (all) · claude
 - 2026-12-01 06:41 UTC · `re-bake-console-framework-copy-console` → merging-main (all) · lander
 - 2026-12-01 06:41 UTC · `re-bake-console-framework-copy-console` → landed, merged, note (all) · lander
+- 2026-12-01 06:42 UTC · `fix-ci-pr-1052-own-branch-lander-test` → running, note (all) · pipeline
+- 2026-12-01 06:42 UTC · `fix-ci-pr-1052-own-branch-lander-test` branch claude/fix-ci-pr-1052-own-branch-lander-test (all) · pipeline
+- 2026-12-01 06:42 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
+- 2026-12-01 06:42 UTC · `re-bake-console-framework-copy-console` note (all) · orchestrator
+- 2026-12-01 06:47 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
+- 2026-12-01 06:48 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
+- 2026-12-01 06:48 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · pipeline
+- 2026-12-01 06:48 UTC · `fix-ci-pr-1052-own-branch-lander-test` → build-complete, note (all) · dispatcher
+- 2026-12-01 06:53 UTC · `fix-ci-pr-1052-own-branch-lander-test` → merging-pr, note (all) · lander
+- 2026-12-01 06:53 UTC · `fix-ci-pr-1052-own-branch-lander-test` → failed, note (all) · lander
+- 2026-12-01 06:58 UTC · `fix-ci-pr-1052-own-branch-lander-test` → merging-pr, note (all) · lander
+- 2026-12-01 06:58 UTC · `fix-ci-pr-1052-own-branch-lander-test` → failed, note (all) · lander
+- 2026-12-01 07:00 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
+- 2026-12-01 07:00 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
+- 2026-12-01 07:00 UTC · `fix-ci-pr-1052-own-branch-lander-test` → archived (all) · orchestrator
+- 2026-12-01 07:11 UTC · `watchdog-switches-accounts-when-credits` note (all) · claude
+- 2026-12-01 07:33 UTC · `fix-watchdog-switches-accounts-when` note (all) · lander
+- 2026-12-01 07:33 UTC · `fix-watchdog-switches-accounts-when` s1 done, → failed (all) · cli
+- 2026-12-01 07:33 UTC · `fix-watchdog-switches-accounts-when` → merging-pr (all) · cli
+- 2026-12-01 07:34 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 07:34 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-12-01 07:37 UTC · `fix-watchdog-switches-accounts-when` PR 1056 (all) · lander
+- 2026-12-01 07:37 UTC · `fix-watchdog-switches-accounts-when` → pr-pulling-main (all) · lander
+- 2026-12-01 07:37 UTC · `fix-watchdog-switches-accounts-when` → running-ci (all) · lander
+- 2026-12-01 07:38 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 08:20 UTC · `fix-watchdog-switches-accounts-when` → merging-main (all) · lander
+- 2026-12-01 08:21 UTC · `fix-watchdog-switches-accounts-when` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
