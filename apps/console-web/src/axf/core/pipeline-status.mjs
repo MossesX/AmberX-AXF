@@ -20,6 +20,7 @@
  * A build follows this contract when `flow === 'pipeline-2'` (set by Plan Studio's Send to orchestrator, or by the
  * first write that gives a build a Pipeline 2.0-only status). Builds made before it keep their builds@1 statuses.
  */
+import { FIX_STATE_LABEL, fixFlowState, lastFixPr, normFixFor, normFixPrs } from './fix-pr.mjs';
 
 export const SCHEMA = 'pipeline-2@1';
 export const FLOW = 'pipeline-2';
@@ -79,11 +80,19 @@ export const normBudgetStop = (x) => (x && typeof x === 'object' && !Array.isArr
 export const isBudgetStopped = (b) => !!normBudgetStop(b?.budgetStop);
 /** A Pipeline 2.0 build may also be archived (removed from the table); that is the one way out of the flow. */
 export const EXIT = 'archived';
+/**
+ * build-id@1 (framework/spec/BUILD-ID.md): a build the intake gate refused is parked as `rejected`. It leaves the flow the
+ * way an archived build does (it remembers where it was in `archivedFrom` and returns only there), and the builds store
+ * lets only a person take it back (enforceBuildId).
+ */
+export const REJECTED = 'rejected';
+/** The statuses beside the flow: archived, rejected. */
+export const PARKED = Object.freeze([EXIT, REJECTED]);
 
 export const BUILD_LABELS = Object.freeze({
   pending: 'Pending', splitting: 'Splitting', split: 'Pending', 'pulling-main': 'Pulling in main', 'assigning-models': 'Assigning models',
   ready: 'Ready for build', sending: 'Sending to slot', building: 'Building', 'build-complete': 'Build complete', 'merging-pr': 'Merging to one PR',
-  'pr-pulling-main': 'Pulling in main (PR)', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed', failed: 'Failed',
+  'pr-pulling-main': 'Pulling in main (PR)', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed', failed: 'Failed', rejected: 'Rejected',
 });
 export const STEP_LABELS = Object.freeze({
   pending: 'Pending', 'pulling-main': 'Pulling in main', ready: 'Ready', sending: 'Sending to slot', building: 'Building', completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed',
@@ -150,10 +159,10 @@ export const archivedFromOf = (rec) => (isStatus(rec?.archivedFrom, 'build') ? r
 export function checkTransition(rec, to, kind = 'build', { reset = false, max = MAX_ATTEMPTS } = {}) {
   let cur = str(rec?.status, 40);
   if (cur === to) return { ok: true, why: '', retry: false, same: true };
-  if (kind === 'build' && to === EXIT) return { ok: true, why: '', retry: false, archive: true };
+  if (kind === 'build' && PARKED.includes(to)) return { ok: true, why: '', retry: false, archive: true };
   if (!isStatus(to, kind)) return { ok: false, why: `"${to}" is not a ${kind} status of ${SCHEMA} (${statusesOf(kind).join(', ')})` };
   const flow = flowOf(kind); const last = flow[flow.length - 1];
-  if (kind === 'build' && cur === EXIT) {
+  if (kind === 'build' && PARKED.includes(cur)) {
     const back = archivedFromOf(rec);
     if (!back) return rec?.flow === FLOW ? (to === flow[0] ? { ok: true, why: '', retry: false, unarchive: true } : { ok: false, why: `an archived build returns to the status it was archived from: nothing is recorded for this one, so only ${flow[0]}` }) : { ok: true, why: '', retry: false, entered: true };
     if (to === back || (to === FAILED && back !== last)) return { ok: true, why: '', retry: false, unarchive: true, back };
@@ -235,7 +244,7 @@ export function normFields(o, kind = 'build') {
   if (str(x.statusBy)) out.statusBy = str(x.statusBy, 80);
   if (Number(x.attempt) >= 1) out.attempt = Math.floor(Number(x.attempt));
   if (str(x.failedFrom) && isStatus(x.failedFrom, kind)) out.failedFrom = x.failedFrom;
-  if (kind === 'build' && x.status === EXIT && isStatus(x.archivedFrom, 'build')) out.archivedFrom = x.archivedFrom;
+  if (kind === 'build' && PARKED.includes(x.status) && isStatus(x.archivedFrom, 'build')) out.archivedFrom = x.archivedFrom;
   const log = (Array.isArray(x.statusLog) ? x.statusLog : []).map(normLogLine).filter(Boolean).slice(-LOG_MAX);
   if (log.length) out.statusLog = log;
   if (kind === 'step') {
@@ -296,7 +305,11 @@ export function normLanding(l) {
   for (const k of ['ciKick', 'fullKick', 'mainPull', 'green']) { const v = headAt(x[k]); if (v?.head) out[k] = v; }
   const fx = obj(x.fixes); if (fx && nums([fx.pr]).length && count(fx.n)) out.fixes = { pr: nums([fx.pr])[0], n: count(fx.n) };
   const lm = obj(x.lastMerge);
-  if (lm && str(lm.sha)) out.lastMerge = { pr: nums([lm.pr])[0] ?? 0, sha: str(lm.sha, 64), head: str(lm.head, 64), at: str(lm.at, 40), ...(lm.byHand === true ? { byHand: true, ci: LAND_CI.includes(lm.ci) ? lm.ci : 'unknown', by: str(lm.by, 80) } : {}) };
+  if (lm && str(lm.sha)) out.lastMerge = { pr: nums([lm.pr])[0] ?? 0, sha: str(lm.sha, 64), head: str(lm.head, 64), at: str(lm.at, 40), ...(lm.byHand === true ? { byHand: true, ci: LAND_CI.includes(lm.ci) ? lm.ci : 'unknown', by: str(lm.by, 80) } : {}), ...(lm.verdict === 'fixed-by-pr' ? { verdict: 'fixed-by-pr', fixPr: nums([lm.fixPr])[0] ?? 0, checks: strs(lm.checks, 160, 20) } : {}) };
+  // fix-pr@1: the build lands on top of its fix PR (attempt, the fix's PR and merge commit, the checks that were red,
+  // the head main was merged into, the CI run started on it); cleared with the merge
+  const of = obj(x.onFix);
+  if (of && count(of.attempt)) out.onFix = { attempt: count(of.attempt), pr: nums([of.pr])[0] ?? 0, sha: str(of.sha, 64), checks: strs(of.checks, 160, 20), head: str(of.head, 64), at: str(of.at, 40), ...(str(of.failedHead) ? { failedHead: str(of.failedHead, 64) } : {}), ...(nums([of.runId]).length ? { runId: nums([of.runId])[0] } : {}) };
   // pipeline-status@1: the lander's display state and its merge line (the place in line and the build it waits for)
   if (['waiting-to-merge', 'merging', 'running-ci', 'landed'].includes(x.state)) out.state = x.state;
   const ml = obj(x.mergeLine);
@@ -330,7 +343,7 @@ export function normLandFailure(f) {
     ...(str(x.tiedStep) ? { tiedStep: str(x.tiedStep, 80) } : {}),
     ...(of && str(of.kind) ? { of: { kind: str(of.kind, 40), why: str(of.why, 600), ...part(of) } } : {}),
     ...(fs && count(fs.n) ? { fixStart: { n: count(fs.n), at: str(fs.at, 40), why: str(fs.why, 300) } } : {}),
-    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300) } } : {}),
+    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300), ...(str(fix.build) ? { build: str(fix.build, 80), branch: str(fix.branch, 200), launches: count(fix.launches) } : {}) } } : {}),
   };
 }
 
@@ -338,7 +351,7 @@ const sameStatus = (a, b) => (a?.status ?? '') === (b?.status ?? '');
 
 /** Has the build reached status `s` (a failed build counts where it failed, an archived one where it was archived from)? */
 function reached(b, s) {
-  const st = b?.status === EXIT ? archivedFromOf(b) : str(b?.status, 40);
+  const st = PARKED.includes(b?.status) ? archivedFromOf(b) : str(b?.status, 40);
   return rank(st === FAILED ? str(b?.failedFrom, 40) : st) >= rank(s);
 }
 /** Split or later: the build's steps keep their identity (none removed, none replaced by another). */
@@ -407,7 +420,7 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     const byId = new Map(prevSteps.map((s) => [s.id, s]));
     const locked = !!prev && stepsLocked(prev) && !(canResplit(prev) && marked(prev, b, 'resplit'));
     const frozen = !!prev && stepsFrozen(prev);
-    const over = [EXIT, BUILD_FLOW[BUILD_FLOW.length - 1]].includes(next.status);
+    const over = [...PARKED, BUILD_FLOW[BUILD_FLOW.length - 1]].includes(next.status);
     const seen = new Set();
     let stepsChanged = false;
     const steps = (next.steps ?? []).map((s) => {
@@ -684,12 +697,12 @@ export function normSplit(s, steps = []) {
  * build-complete). Work it out once per read and hand it to pipelineView instead of the list.
  */
 export function pipelineContext(allBuilds = []) {
-  const all = (Array.isArray(allBuilds) ? allBuilds : []).filter((b) => b && b.flow === FLOW && !b.deleted && b.status !== EXIT);
+  const all = (Array.isArray(allBuilds) ? allBuilds : []).filter((b) => b && b.flow === FLOW && !b.deleted && !PARKED.includes(b.status));
   const holder = activeBuild(all).active;
   const landing = (b) => LANDING_GROUP.includes(b.status) || (b.status === FAILED && LANDING_GROUP.includes(b.failedFrom));
   const inRun = all.filter(landing).sort((a, b) => isoOf(a, 'merging-pr').localeCompare(isoOf(b, 'merging-pr')) || str(a.id).localeCompare(str(b.id)));
   const built = all.filter((b) => b.status === 'build-complete').sort((a, b) => Number(isEmergency(b)) - Number(isEmergency(a)) || isoOf(a, 'build-complete').localeCompare(isoOf(b, 'build-complete')) || str(a.id).localeCompare(str(b.id)));
-  return { $ctx: STATUS_SCHEMA, holder, line: [...inRun, ...built] };
+  return { $ctx: STATUS_SCHEMA, holder, line: [...inRun, ...built], byId: new Map(all.map((b) => [b.id, b])) };
 }
 
 /** The merge line of one build: its place and the build right ahead of it; the lander's own record on the build wins. */
@@ -734,6 +747,8 @@ export function pipelineView(build, all = []) {
     if (!info || !(isP2(b) || state === 'landed')) {
       // outside the contract: the raw status, as it is
       const label = raw ? (BUILD_LABELS[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1).replace(/-/g, ' ')) : 'Unknown';
+      // build-id@1: a build the intake gate refused says why, and that only a person puts it back
+      if (raw === REJECTED) { const rj = obj(b.rejection); return { state: raw, label, tone: 'danger', icon: 'alert', line: `${str(rj?.detail, 600) || 'The intake gate refused it.'} It will not run again until a person un-rejects it.`, attempt, waitingOn: null, mergeLine: null, split, rejection: rj ? { reason: str(rj.reason, 40), detail: str(rj.detail, 600), at: str(rj.at, 40) } : null }; }
       return { state: raw, label, tone: 'muted', icon: 'circle', line: '', attempt, waitingOn: null, mergeLine: null, split };
     }
     const from = str(b.failedFrom, 40);
@@ -757,6 +772,28 @@ export function pipelineView(build, all = []) {
       const r = refOf(ctx.holder);
       waitingOn = { ...r, reason: `Waiting: ${r.title || r.buildId} holds the active place` };
       line = `${waitingOn.reason} (${labelOf(ctx.holder.status, ctx.holder.attempt)}).${clashLine ? ` ${clashLine}` : ''}`;
+    }
+    // fix-pr@1: its one CI run was red, so the fix goes out as its own PR off main and the build lands on top. The
+    // state stays the contract's (`failed`, or the landing state once it lands on top); the badge and the line say
+    // where the fix stands, and the waiting reason names the fix build
+    const fixLink = lastFixPr(b);
+    const landing = obj(b.landing);
+    if (fixLink && state === FAILED && str(obj(b.failure)?.retry, 20) === 'fix-pr') {
+      const fixState = fixFlowState(b);
+      const fixB = (ctx.byId?.get?.(fixLink.build)) ?? (Array.isArray(all) ? all.find((x) => x && x.id === fixLink.build) : null);
+      const pr = fixLink.pr ? ` (PR #${fixLink.pr})` : '';
+      const red = normFixPrs(b.fixPrs).filter((l) => l.state === 'ci-red').length;
+      label = FIX_STATE_LABEL[fixState] ?? label; icon = 'branch';
+      tone = fixState === 'fix-landed' ? 'success' : fixState === 'fix-open' ? 'info' : 'warning';
+      line = fixState === 'fix-landed' ? `Fix attempt ${fixLink.attempt}${pr} is on main: this build lands on top of it next, and only the checks that were red are read.`
+        : fixState === 'fix-open' ? `Its CI was red: fix attempt ${fixLink.attempt}${pr} is landing as its own PR. This build lands on top of it.`
+          : `Its CI was red: fix attempt ${fixLink.attempt} is being built on its own branch off main${red ? ` (${red} fix PR${red === 1 ? ' was' : 's were'} red before it)` : ''}. Nothing is pushed onto this build and its CI is not run again.`;
+      if (fixState !== 'fix-landed') { const r = fixB ? refOf(fixB) : { buildId: fixLink.build, number: '', title: fixLink.build }; waitingOn = { ...r, reason: `Waiting for its fix PR: ${r.title || r.buildId}` }; }
+    } else if (fixLink && fixLink.state === 'fix-landed' && obj(landing?.onFix) && ['merging', 'running-ci'].includes(state)) {
+      line = `Landing on top of fix PR${fixLink.pr ? ` #${fixLink.pr}` : ''}: main is merged in and only the checks that were red are read.`;
+    } else if (normFixFor(b.fixFor) && !['landed', FAILED].includes(state)) {
+      const ff = normFixFor(b.fixFor);
+      line = `Fix attempt ${ff.attempt} for ${ff.build}${state === 'building' ? ': its session is making the fix on its own branch off main' : ': its own PR, one CI run, then that build lands on top'}.`;
     }
     const deferred = steps.filter((s) => obj(s.waitsFor) && s.status === 'pending');
     if (deferred.length && ['pulling-main', 'assigning-models', 'ready', 'sending', 'building'].includes(state)) line = `${line} ${stepsWord(deferred.length)} deferred, waiting for ${[...new Set(deferred.map((s) => nameOf({ buildId: str(s.waitsFor.buildId, 80), number: str(s.waitsFor.number, 24), title: str(s.waitsFor.title, 300) })))].join(', ')} to land.`;
