@@ -774,6 +774,8 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
  */
 export const DRAFT_PR_RETRY_MS = 5 * 60e3;
 export const prBranch = (b) => (b?.fixFor?.build && str(b.branch, 200) && !/^lander\//.test(b.branch) ? str(b.branch, 200) : `lander/${b.id}`);
+/** Whether the orchestrator may seed the PR branch with an empty start commit: only on lander/<id>, never on a fix build's own branch. */
+export const seedsStartCommit = (b) => prBranch(b) === `lander/${b?.id}`;
 const prTriesFile = () => join(PL.pipeDir(), 'draft-pr-tries.json');
 const readTries = () => { try { return JSON.parse(readFileSync(prTriesFile(), 'utf8')) ?? {}; } catch { return {}; } };
 
@@ -809,6 +811,7 @@ export function openDraftPr(b, env = process.env) {
   if ((env.AXF_PIPELINE_WORKTREE_MODE || 'git') === 'mkdir') return null; // a test harness without git
   const { git, need, slug, api } = github(env);
   if (!need(git('ls-remote', '--heads', 'origin', branch), `looking for ${branch}`)) {
+    if (!seedsStartCommit(b)) throw new Error(`${branch} is not on GitHub yet: the lander cuts it and the fix session pushes to it; the PR is opened once it is there`);
     need(git('fetch', '-q', 'origin', 'main'), 'fetching main');
     const who = git('config', 'user.email').stdout?.trim() ? [] : ['-c', 'user.name=AXF orchestrator', '-c', 'user.email=orchestrator@axf.local'];
     const sha = need(git(...who, 'commit-tree', 'origin/main^{tree}', '-p', 'origin/main', '-m', `Build ${b.id}: started [skip ci]\n\nAn empty commit so the build has a draft PR from the start. The lander replaces it with the build's steps.`), 'the start commit');
