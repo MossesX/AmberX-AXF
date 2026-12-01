@@ -18,6 +18,7 @@ import {
 } from '../axf/core/engines/console-control';
 import { controlRegistry, readUiElements, runUiDriver, type UiDriveOutcome } from '../axf/react';
 import { UI_DRIVER_FRAME } from '../axf/core/engines/ui-driver';
+import { reportedDialog } from './dialogBacking';
 import { inventoryViewLabel, inventoryViewOf } from './inventory';
 import { loadedItemFor } from './search';
 import { fixPrAddressOf } from '@console/axf/core/fix-pr.mjs';
@@ -33,7 +34,10 @@ export interface ControlStateSnapshot {
   focused: string | null;
   /** the focused row or step, when the focused target is one */
   focusedRow: string | null;
+  /** the open dialog; a dialog with a backing (dialogBacking.ts) is listed only while live data backs it */
   dialog?: string;
+  /** read-only detail of the open dialog's backing (e.g. the pending approval id it shows) */
+  dialogDetail?: Record<string, unknown>;
   targets: number;
   at: string;
 }
@@ -62,9 +66,10 @@ export function controlState(rt: AxfRuntime): ControlStateSnapshot {
   const f = focused && focused.view === s.view ? focused.address : null;
   let focusedRow: string | null = null;
   if (f) { try { const p = parseAddress(f); const leaf = p[p.length - 1]!; if (leaf.kind === 'row' || leaf.kind === 'step') focusedRow = f; } catch { /* keep null */ } }
+  const dialog = reportedDialog(s.dialog?.id);
   return {
     screen: s.view, screenLabel: inventoryViewLabel(s.view), tabs, ...(snap.scroll ? { scroll: snap.scroll } : {}),
-    focused: f, focusedRow, ...(s.dialog ? { dialog: s.dialog.id } : {}), targets: snap.targets.length, at: new Date().toISOString(),
+    focused: f, focusedRow, ...(dialog ? { dialog: dialog.id, ...(dialog.detail ? { dialogDetail: dialog.detail } : {}) } : {}), targets: snap.targets.length, at: new Date().toISOString(),
   };
 }
 

@@ -246,6 +246,30 @@ ok(r["shown"] is True and r["phone"]["ok"] is False, "a phone that fails never s
 plugin_services.withdraw("some-phone-plugin")
 fake.run = known_item  # type: ignore[method-assign]
 
+# ---------------------------------------------------------------- approvalDialog: open only with a pending approval
+fa._dialogs.clear()
+d = c.get(f"{P}/state").json()["approvalDialog"]
+ok(d == {"open": False, "approvalId": None, "pendingCount": 0, "status": "unknown"}, f"no console reported: unknown, never open ({d})")
+r = c.post(f"{P}/approval-dialog", json={"client": "fa-test01", "open": True, "approvalId": "a-1", "pendingCount": 2, "status": "open"}).json()
+ok(r["ok"] and r["approvalDialog"] == {"open": True, "approvalId": "a-1", "pendingCount": 2, "status": "open"}, f"a console shows a pending approval: open, with its id ({r})")
+ok(c.get(f"{P}/state").json()["approvalDialog"]["approvalId"] == "a-1" and svc.state()["approvalDialog"]["open"] is True and svc.approval_dialog()["pendingCount"] == 2, "the state route, the plugin command and the service say the same")
+r = c.post(f"{P}/approval-dialog", json={"client": "fa-test01", "open": True, "approvalId": "", "pendingCount": 0, "status": "open"}).json()
+ok(r["approvalDialog"]["open"] is False and r["approvalDialog"]["status"] == "closed", f"open with nothing pending is not open ({r})")
+r = c.post(f"{P}/approval-dialog", json={"client": "fa-test01", "open": True, "approvalId": "a-1", "pendingCount": 1, "status": "unknown"}).json()
+ok(r["approvalDialog"] == {"open": False, "approvalId": None, "pendingCount": 0, "status": "unknown"}, f"a failed pending read: unknown, never open ({r})")
+c.post(f"{P}/approval-dialog", json={"client": "fa-test01", "open": True, "approvalId": "a-1", "pendingCount": 1, "status": "open"})
+r = c.post(f"{P}/approval-dialog", json={"client": "fa-test02", "open": False, "approvalId": None, "pendingCount": 1, "status": "closed"}).json()
+ok(r["approvalDialog"]["open"] is True and r["approvalDialog"]["approvalId"] == "a-1", "one console showing it is enough")
+r = c.post(f"{P}/approval-dialog", json={"client": "fa-test01", "open": False, "pendingCount": 0, "status": "closed"}).json()
+ok(r["approvalDialog"] == {"open": False, "approvalId": None, "pendingCount": 0, "status": "closed"}, f"resolved: dropped at once ({r})")
+c.post(f"{P}/approval-dialog", json={"client": "fa-test01", "open": True, "approvalId": "a-2", "pendingCount": 1, "status": "open"})
+import time as _time  # noqa: E402
+ok(fa.approval_dialog(_time.time() + fa.DIALOG_OPEN_TTL + 1)["open"] is False, "a console that stopped reporting (closed tab) no longer counts as open")
+ok(fa.approval_dialog(_time.time() + fa.DIALOG_REPORT_TTL + 1)["status"] == "unknown", "and once every report is old, the state is unknown")
+ok(c.post(f"{P}/approval-dialog", json={"client": "x", "open": True}).status_code == 400, "a report needs a client id")
+ok(not any(r.path.endswith(("/approve", "/deny", "/decide")) for r in fa.router.routes), "approve and deny are not routes: deciding stays with the person")
+fa._dialogs.clear()
+
 # ---------------------------------------------------------------- no Console commands: says so
 plugin_services.provide("console-commands@1", None, folder="console-commands")
 c.post(f"{P}/state", json={"on": True})
