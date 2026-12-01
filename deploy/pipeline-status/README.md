@@ -9,6 +9,7 @@ One snapshot of the whole pipeline, made on the VPS and read by every surface.
 | `active` | The one build that holds the active place (and `breach` when a second one does). |
 | `gates` | Build ID gate, one active build, stopped stays stopped, main hold, model triage, CI gate, fix PR, merge: each with its state (`ok`, `holding`, `unknown`) and its last trip. |
 | `attention` | What is held, stopped, failed or stuck, each with how long. |
+| `services` | The lander, the watchdogs, the orchestrator tick, the overnight check-in, the gate drill and every other axf timer or cron job on the host: state (`running`, `on`, `off`, `failed`, `missing`, `unknown`), last run and result, next run, where its settings are (CLI, screen address, REST) and the tail of its log. A timer or cron job nobody listed shows up by itself. Read with systemctl, journalctl, the cron files and the log files; nothing is started or stopped. |
 | `generatedAt` | When the snapshot was made. A reader calls it stale after three minutes. |
 | `missing` | The parts that could not be read. The rest is still answered. |
 
@@ -17,7 +18,7 @@ for 72 hours; older ones are only counted. Waiting in Pending or in the Queue is
 
 ## Reach it
 
-- CLI: `node deploy/pipeline-status/status.mjs` (plain lines), `--json`, `write`, `last`.
+- CLI: `node deploy/pipeline-status/status.mjs` (plain lines), `--json`, `write`, `last`, `services` (the services section alone).
 - REST: `GET /api/pipeline/status` → `{ ok, snapshot, fresh, ageSec, source }`. `source` says where it came from:
   `live` (the VPS host), `host-file` (the VPS's last write, read by the console's container; a stale one is still
   answered with `fresh: false`), `console` (the VPS has written none yet).
@@ -30,4 +31,4 @@ console deploy calls it) and the expected-state watchdog lists the timer as expe
 
 ## Tests
 
-`node --test deploy/pipeline-status/status.test.mjs` · `python apps/console-web/server/test_pipeline_status.py`
+`node --test deploy/pipeline-status/status.test.mjs` · `node --test deploy/pipeline-status/services.test.mjs` · `python apps/console-web/server/test_pipeline_status.py`

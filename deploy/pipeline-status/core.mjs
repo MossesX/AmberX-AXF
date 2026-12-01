@@ -10,7 +10,7 @@
  *
  * `builds` are builds@1 / pipeline-2@1 records (the builds store), `slots` the agent-slots status, `facts` what only
  * the host knows: { installed: (build) => bool | null, hold: main-hold record | null, triage: [decision…], issues:
- * [watchdog issue…], host }. Everything is optional: a part that could not be read is `null` / `unknown`, never a guess.
+ * [watchdog issue…], services: [service…] (services.mjs), host }. Everything is optional: a part that could not be read is `null` / `unknown`, never a guess.
  *
  * Kotlin: nothing to port (the pipeline is the VPS's and the Dev Console's; framework/spec/PORTING.md).
  */
@@ -193,6 +193,8 @@ export function snapshotOf({ builds = [], slots = null, facts = {}, now = Date.n
     slots: lanes,
     gates: gatesOf(all, { hold: facts.hold ?? null, triage: facts.triage ?? null, now }),
     attention,
+    // the services section (deploy/pipeline-status/services.mjs): null when this host could not be asked
+    services: Array.isArray(facts.services) ? facts.services : null,
     missing: list(facts.missing).map((m) => str(m, 200)),
   };
 }
@@ -212,6 +214,7 @@ export function summaryLines(s) {
   const hold = s.gates.filter((g) => g.state === 'holding');
   out.push(hold.length ? `Gates holding: ${hold.map((g) => `${g.label}${g.holding?.length ? ` (${g.holding.join(', ')})` : ''}`).join('; ')}` : 'Gates: nothing is being held back');
   for (const [k, word] of [['stopped', 'Stopped'], ['held', 'On hold'], ['failed', 'Failed'], ['stuck', 'Stuck']]) if (s.attention[k].length) out.push(`${word}: ${s.attention[k].map((x) => `${x.id} (${mins(x.ageSec)})`).join(', ')}`);
+  if (Array.isArray(s.services)) { const bad = s.services.filter((x) => ['failed', 'missing'].includes(x.state)); out.push(`Services: ${s.services.length} (${bad.length ? `${bad.map((x) => `${x.label} ${x.state}`).join(', ')}` : 'none failed or missing'})`); }
   if (s.missing.length) out.push(`Could not read: ${s.missing.join('; ')}`);
   return out;
 }

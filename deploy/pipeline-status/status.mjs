@@ -12,6 +12,9 @@
  *   node deploy/pipeline-status/status.mjs write [--json]   make it and keep it as the last snapshot (the host's timer,
  *                                                           every minute: what a console in a container reads)
  *   node deploy/pipeline-status/status.mjs last [--json]    the kept snapshot with its age (fresh or stale)
+ *   node deploy/pipeline-status/status.mjs services [--json]   the services section alone (services.mjs): the lander, the
+ *                                                           watchdogs, the orchestrator tick, the check-in, the gate
+ *                                                           drill and every axf timer and cron job, read now
  *
  * The kept snapshot lives in the hub data folder the host and the console both see
  * (<projects>/amberx-axf/_data/pipeline-status/snapshot.json; AXF_PIPELINE_STATUS_DIR). REST: GET /api/pipeline/status.
@@ -24,6 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as C from './core.mjs';
+import * as S from './services.mjs';
 
 export { SCHEMA, STAGES, freshness, snapshotOf, summaryLines } from './core.mjs';
 const SELF = fileURLToPath(import.meta.url);
@@ -73,6 +77,8 @@ export async function gather(env = process.env, now = Date.now()) {
   facts.triage = await tryPart('the model triage log', async () => (await mod('framework/cli/model-triage.mjs')).decisions({ limit: 40 }), null);
   facts.issues = await tryPart('the watchdog rules', async () => (await mod('deploy/watchdog/core.mjs')).findIssues({ builds }, { now }), []);
   facts.installed = await tryPart('the VPS checkout', async () => installedCheck(env), () => null);
+  // the services section: every timer and cron job of the pipeline, as this host runs them
+  facts.services = await tryPart('the services', async () => S.servicesNow(env, now), null);
   return { builds, slots, facts };
 }
 
@@ -105,12 +111,13 @@ async function main(argv) {
   const print = (o, text) => console.log(json ? JSON.stringify(o) : text);
   if (cmd === 'show') { const s = await snapshot(); return print({ ok: true, snapshot: s, fresh: true, ageSec: 0, source: 'live' }, C.summaryLines(s).join('\n')); }
   if (cmd === 'write') { const s = await writeSnapshot(); return print({ ok: true, snapshot: s, fresh: true, ageSec: 0, source: 'live', file: snapshotFile() }, `written ${snapshotFile()}\n${C.summaryLines(s).slice(0, 3).join('\n')}`); }
+  if (cmd === 'services') { const list = await S.servicesNow(); return print({ ok: true, services: list, generatedAt: new Date().toISOString() }, S.serviceLines(list).join('\n')); }
   if (cmd === 'last') {
     const r = lastSnapshot();
     if (!r.ok) process.exitCode = 1;
     return print(r, r.ok ? `${r.fresh ? 'fresh' : 'STALE'} (${r.ageSec} s old)\n${C.summaryLines(r.snapshot).join('\n')}` : r.why);
   }
-  process.exitCode = 2; print({ ok: false, error: `unknown command "${cmd}"` }, 'usage: status.mjs [--json] | write | last');
+  process.exitCode = 2; print({ ok: false, error: `unknown command "${cmd}"` }, 'usage: status.mjs [--json] | write | last | services');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === SELF) await main(process.argv.slice(2));

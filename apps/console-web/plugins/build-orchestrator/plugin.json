@@ -90,7 +90,8 @@
       "framework/spec/LANDING-LINE.md",
       "deploy/model-scoped-limits.test.mjs",
       "deploy/gate-drill/drill.mjs",
-      "deploy/gate-drill/drill.test.mjs"
+      "deploy/gate-drill/drill.test.mjs",
+      "deploy/pipeline-status/services.mjs"
     ]
   },
   "commands": {
