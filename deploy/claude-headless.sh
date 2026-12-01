@@ -449,7 +449,8 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # one with usage, and the one build account that is out starts nothing (the dispatcher retries on another account).
   no_account=""
   if [[ -n "$account" && "$account" != active && "$account" != live && -f "$WORKERS_JS" ]] && command -v node >/dev/null; then
-    if out_line="$(node "$WORKERS_JS" out "$account" 2>/dev/null)"; then
+    # model-scoped: out for THIS run's model? A limit for another model only (a Fable limit, an Opus run) is not out
+    if out_line="$(node "$WORKERS_JS" out "$account" ${model:+--model "$model"} 2>/dev/null)"; then
       if [[ -n "$build_pick" && "$account" == "$build_pick" ]]; then no_account="the one build account $account is $out_line"
       else build_note "Asked for $account, but it is $out_line: picking another account with usage left"; tried_workers="$account"; account=""; fi
     else on_worker=1 tried_workers="$account"   # an asked-for worker that hits a limit moves to the next worker too
@@ -459,7 +460,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     wait_for_worker "$tried_workers"
     if [[ -n "$worker" ]]; then on_worker=1 account="$worker" tried_workers="${tried_workers:+$tried_workers,}$worker"
       [[ "$worker_kind" == api ]] && build_note "Routed to API account $worker (billed per token) by a routing rule"
-    elif [[ -n "$build_pick" ]] && ! node "$WORKERS_JS" out "$build_pick" >/dev/null 2>&1; then account="$build_pick"
+    elif [[ -n "$build_pick" ]] && ! node "$WORKERS_JS" out "$build_pick" ${model:+--model "$model"} >/dev/null 2>&1; then account="$build_pick"
       build_note "The one build account $build_pick can't take more now (its queue is full): this run uses it anyway"
     elif [[ -n "$build_pick" ]]; then no_account="the one build account $build_pick is out"
     elif [[ -n "$tried_workers" ]]; then no_account="every Claude account is out or full (asked for ${tried_workers%%,*})"

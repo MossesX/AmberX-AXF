@@ -78,6 +78,19 @@ run's own `rate_limit_event`), the sweep's sign-in and Fable answers.
 
 Models are the policy's names, lower case: `fable`, `opus` (Sonnet and Haiku run as Opus, as in `claude-workers@1`).
 
+### Model-scoped limits (Dec 1 2026)
+
+A limit that names one model stops only that model's jobs on the account. A Fable-only usage limit moves Fable jobs
+to another account; Opus work keeps running there, and the account is never benched as a whole.
+
+- The limit record carries `models` when the message names a model ("your Fable weekly limit") or the rejected
+  rate-limit window is one model's own (`seven_day_fable`). No model named = the whole account, as before.
+- Every picker asks one function, `limitHolds(limited, model, now)` in `framework/core/account-switch.mjs`: the
+  workers' router, the account switch (`limitedFor`), the pipeline's `candidates` (the account view keeps a scoped
+  limit as `limitedModels` and stays `usable`), and Pipeline 2.0's `pickAccount` / `pinnedAccount`.
+- The launcher asks `claude-workers.mjs out <name> --model <m>`: out for that model, or not.
+- Test: `node deploy/model-scoped-limits.test.mjs` simulates a Fable limit: Fable routes to another account, Opus stays.
+
 ## 3. The order accounts are tried
 
 `pickNextAccount(accounts, { model, exclude, overflow, now })` → `{ to, kind }` or `{ wait: true, reason, retryAt, detail }`.

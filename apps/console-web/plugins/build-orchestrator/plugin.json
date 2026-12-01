@@ -87,7 +87,8 @@
       "deploy/expected-state/watchdog.test.mjs",
       "framework/spec/check-build-id-makers.mjs",
       "apps/console-web/scripts/fix-pr-shots.mjs",
-      "framework/spec/LANDING-LINE.md"
+      "framework/spec/LANDING-LINE.md",
+      "deploy/model-scoped-limits.test.mjs"
     ]
   },
   "commands": {

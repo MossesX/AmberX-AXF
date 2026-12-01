@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import * as DF from '../framework/core/data-files.mjs';
 import { SCHEMA, WAIT_EXIT, WHYS, filterSwitches, normModel, normSwitchRecord, pickNextAccount, switchId, waitingByModel, waitingOf } from '../framework/core/account-switch.mjs';
-import { classify } from '../framework/core/claude-limit-detect.mjs';
+import { classify, limitModelOf } from '../framework/core/claude-limit-detect.mjs';
 import { editConfig, loadConfig, markLimit, moveClaim, status } from './claude-workers.mjs';
 import { NAME_RE } from './worker-routing.mjs';
 
@@ -129,7 +129,8 @@ export function rosterFor(env = process.env, now = Date.now(), s = status(env, n
   return [...s.accounts].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).map((a) => {
     const api = a.kind === 'api';
     const enabled = api ? a.role === 'api-worker' && a.hasKey !== false : a.role === 'worker' || (a.role === 'interactive' && cfg.interactiveTakesJobs);
-    const noUsage = !api && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '' } : null;
+    // no usage left in a window that is one model's own (seven_day_fable): that model's limit only
+    const noUsage = !api && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '', models: limitModelOf(a.usage?.window) ? [limitModelOf(a.usage?.window)] : [] } : null;
     const limited = a.limited ? { until: a.limited.until, models: a.limited.models ?? [] } : noUsage;
     return { name: a.name, kind: api ? 'api' : 'subscription', label: a.label || '', models: (api ? cfg.api[a.name]?.models : cfg.perAccount[a.name]?.models) ?? [], enabled, limited, capped: api && a.spend?.state === 'capped' };
   });

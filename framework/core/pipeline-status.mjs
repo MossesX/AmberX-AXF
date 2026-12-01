@@ -21,6 +21,7 @@
  * first write that gives a build a Pipeline 2.0-only status). Builds made before it keep their builds@1 statuses.
  */
 import { FIX_STATE_LABEL, fixFlowState, lastFixPr, normFixFor, normFixPrs } from './fix-pr.mjs';
+import { limitHolds } from './account-switch.mjs';
 
 export const SCHEMA = 'pipeline-2@1';
 export const FLOW = 'pipeline-2';
@@ -586,11 +587,13 @@ export const stepBudgetMinutes = (step) => 2 * (minutesHint(step) || STEP_MAX_MI
 /**
  * Accounts by usage left, then spread: the account for the next step is the one with usage left that has the fewest
  * steps of this build on it, then the most usage left, then the fewest running sessions, then by name. Accounts
- * marked out (limited until a reset), unusable or full are never picked. Pure → the account row or null.
+ * marked out (limited until a reset) for this step's model, unusable or full are never picked. Pure → the account row or null.
  *   accounts: [{ name, usable, limited, free, running, usageLeft (0..1, 1 when unknown), fable }]
  */
 export function pickAccount(accounts = [], { model = 'Opus', onBuild = {}, exclude = [], now = Date.now() } = {}) {
-  const out = (a) => a.limited && (!a.limited.until || Date.parse(a.limited.until) > now);
+  // model-scoped (Dec 1 2026): a limit that names its models holds back only those; a Fable-only limit leaves the
+  // account in the pick for Opus (`limited` = the whole account's or a scoped record, `limitedModels` = a scoped one)
+  const out = (a) => limitHolds(a.limited, model, now) || limitHolds(a.limitedModels, model, now);
   const ok = accounts.filter((a) => a && a.usable !== false && !out(a) && (a.free ?? 1) > 0 && !(exclude || []).includes(a.name) && (model !== 'Fable' || a.fable !== false) && (a.usageLeft ?? 1) > 0);
   ok.sort((a, b) => (onBuild[a.name] ?? 0) - (onBuild[b.name] ?? 0) || (b.usageLeft ?? 1) - (a.usageLeft ?? 1) || (a.running?.length ?? a.running ?? 0) - (b.running?.length ?? b.running ?? 0) || a.name.localeCompare(b.name));
   return ok[0] ?? null;

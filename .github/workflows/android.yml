@@ -115,6 +115,7 @@ jobs:
       - run: node deploy/claude-token-save.test.mjs                 # rotated Claude tokens: saved back at once to every store of that login, never to another account
       - run: node deploy/claude-shared-login.test.mjs               # two builds on one Claude account: a forced renewal in one, the other keeps working
       - run: node deploy/claude-login-notify.test.mjs               # every Claude sign-in verified and every token refresh confirmed saved: one phone alert each, never a token
+      - run: node deploy/model-scoped-limits.test.mjs               # model-scoped limits: a simulated Fable-only limit moves Fable to another account, Opus stays, the account is never benched as a whole (router, switch, pipeline candidates, Pipeline 2.0 picker, launcher)
       - run: node deploy/claude-workers.test.mjs                    # worker accounts: routing, limits, failover, cost per account
       - run: node --test 'deploy/watchdog/*.test.mjs'              # pipeline-watchdog@2: stuck statuses, dead tmux, usage limits → failed + retried forward on another account; layer 3 heals and alerts once; schedules retire the old crons
       - run: node --test deploy/expected-state/expected-state.test.mjs   # expected-state@1: no allowed list (one build ID): check answers from the builds store, the list commands are retired, store / reset / history

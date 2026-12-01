@@ -20,7 +20,7 @@
  *   node deploy/claude-workers.mjs limit <name> --kind usage [--raw <run.jsonl>] [--until <iso|epoch>]   the real reset: the
  *                                       message, the stream's rate_limit_event, or --until; none: 5 h (a weekly limit: a day)
  *   node deploy/claude-workers.mjs usage <name> --raw <run.jsonl>   record the run's last rate_limit_event (usage left)
- *   node deploy/claude-workers.mjs out <name>                   exit 0 + "out until …" when the account is out, 1 when it may run
+ *   node deploy/claude-workers.mjs out <name> [--model m]       exit 0 + "out until …" when the account is out (for that model), 1 when it may run
  *   node deploy/claude-workers.mjs hit --log <file> --exit <n>  prints usage or auth when that log ended on one
  *   node deploy/claude-workers.mjs switches [--build b] [--account a] [--since t] [--outcome o] [--json]   the switch log
  *   node deploy/claude-workers.mjs waiting [--json]             jobs waiting for an account with their model (by model)
@@ -63,7 +63,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, re
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accounts, paths as loginPaths } from './claude-login.mjs';
-import { classify, parseReset, rateLimitOf, tzOffsetMin } from '../framework/core/claude-limit-detect.mjs';
+import { classify, limitModelOf, parseReset, rateLimitOf, tzOffsetMin } from '../framework/core/claude-limit-detect.mjs';
 import { NAME_RE, SCHEMA, alerts as routingAlerts, decide, modelList, normConfig, normJob, normRule, raisedCaps, roster } from './worker-routing.mjs';
 
 export { SCHEMA, parseReset, rateLimitOf, tzOffsetMin };
@@ -162,7 +162,9 @@ export function recordUsage(name, info, env = process.env, now = Date.now()) {
   if (!info) return null;
   const rec = { utilization: info.utilization, window: info.window, resetsAt: info.resetsAt ? new Date(info.resetsAt).toISOString() : '', status: info.status, at: new Date(now).toISOString() };
   withLock(env, () => { const state = loadState(env); state.usage = { ...(state.usage ?? {}), [name]: rec }; saveState(state, env); });
-  if (info.status === 'rejected') markLimit(name, { kind: 'usage', until: info.resetsAt, text: info.window }, env, now);
+  // a rejected window benches the account until its reset: for the model the window names (seven_day_fable → Fable
+  // only, the account's other models keep running), else for every model
+  if (info.status === 'rejected') { const only = limitModelOf(info.window); markLimit(name, { kind: 'usage', until: info.resetsAt, text: info.window, models: only ? [only] : [] }, env, now); }
   return rec;
 }
 /** 0..1 usage left on an account now (1 = unknown or its window has reset). */
@@ -303,7 +305,8 @@ export function setBuildAccount(name, env = process.env) {
 const routingRows = (s, model = '') => s.accounts.map((a) => ({ ...a, running: a.running.length + (a.ahead || 0),
   // usage checked before routing: a subscription with no usage left is out until its window resets, whatever the limit list says
   // (a limit for one model only does not hold back a job on another model)
-  limited: (a.limited && !(model && a.limited.models?.length && !a.limited.models.includes(model)) ? a.limited : null) || (a.kind === 'subscription' && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '', kind: 'usage', reason: `no usage left (${a.usage?.window || 'window'})` } : null) }));
+  // a full window that is one model's own (seven_day_fable) is that model's limit only
+  limited: (a.limited && !(model && a.limited.models?.length && !a.limited.models.includes(model)) ? a.limited : null) || (a.kind === 'subscription' && a.usageLeft <= 0 && !(model && limitModelOf(a.usage?.window) && limitModelOf(a.usage?.window) !== model) ? { until: a.usage?.resetsAt || '', kind: 'usage', reason: `no usage left (${a.usage?.window || 'window'})`, ...(limitModelOf(a.usage?.window) ? { models: [limitModelOf(a.usage?.window)] } : {}) } : null) }));
 
 /** Where a job would go right now (nothing recorded). */
 export function preview(job = {}, { exclude = [], forSession = '' } = {}, env = process.env, now = Date.now()) {
@@ -483,8 +486,10 @@ const main = async () => {
       out(r, r ? `${rest[0]}: ${Math.round((1 - r.utilization) * 100)}% left of its ${r.window || 'window'}${r.resetsAt ? ` (resets ${r.resetsAt})` : ''}${r.status === 'rejected' ? ': out until the reset' : ''}` : `${rest[0]}: no rate_limit_event in that run`);
     } else if (cmd === 'out') {
       // is this account marked out (limit, or no usage left)? exit 0 + "out until …" when it is, 1 when it may run
-      const row = routingRows(status()).find((a) => a.name === rest[0]);
-      if (row?.limited) console.log(`out until ${row.limited.until || 'its reset'} (${row.limited.reason || 'limited'})`); else process.exitCode = 1;
+      // --model m: out for THAT model? (a limit for another model only does not count: the account is never benched as a whole)
+      const forModel = modelList([flag('model', '')])[0] || '';
+      const row = routingRows(status(), forModel).find((a) => a.name === rest[0]);
+      if (row?.limited && !(forModel === '' && row.limited.models?.length)) console.log(`out until ${row.limited.until || 'its reset'} (${row.limited.reason || 'limited'})`); else process.exitCode = 1;
     }
     else if (cmd === 'status') { const s = status(); out(s, statusLines(s).join('\n')); }
     else if (cmd === 'alerts') { const a = status().alerts; out(a, a.map((x) => `${x.level} ${x.text}`).join('\n') || 'no alerts'); }

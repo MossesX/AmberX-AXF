@@ -37,6 +37,7 @@
  */
 import { CLAIM_TTL_MS, claimLive, DEFAULT_MAX_RUNS, dependsOn as resolvedDeps, explicitAfter, fileClashes, isHeld, isParallelStep, nextModel, nextStatusOnExit, normAttempts, normFailure, openSteps, outcomeLine, outcomeOf, queueOrder, readySteps, releaseStep, STATUS_AFTER, stepFiles } from '../../../../framework/core/build-pipeline.mjs';
 import { effectivePriority, priorityLabel } from '../../../../framework/core/build-priority.mjs';
+import { limitHolds, limitScoped } from '../../../../framework/core/account-switch.mjs';
 import { DEMO_MARK, isDemo } from '../../../../framework/core/demo-build.mjs';
 import { stepKey } from '../../../../framework/plan/builds-store-core.mjs';
 import { FOUNDATION_MODEL, MODEL_LABELS, modelForWork, modelKey } from '../../../../framework/core/model-policy.mjs';
@@ -120,7 +121,8 @@ export function normSettings(raw = {}) {
  * `own` = the pipeline's own record for it (accounts.json: { fable?, parallel?, use?, probe?: { fable, at, error } }).
  *   fable      may this account run Fable? override (own.fable) > a fresh probe > the plan (fablePlans)
  *   parallel   sessions at once: the row's saved cap (claude-workers building, buildingSet) > own.parallel (old key) > settings.parallelPerAccount
- *   usable     may the dispatcher put a build on it? never limited, never an API key, never one Brett switched off;
+ *   usable     may the dispatcher put a build on it? never limited for every model (a limit for one model only is
+ *              `limitedModels`: the account stays usable for the others), never an API key, never one Brett switched off;
  *              workers always; the console's account only when no worker exists and useConsoleAccount is on
  */
 export function accountView(row, own = {}, { settings = normSettings(), anyWorker = false, now = Date.now(), pick = '' } = {}) {
@@ -143,7 +145,11 @@ export function accountView(row, own = {}, { settings = normSettings(), anyWorke
   // the sweep decides sign-in only. Credits and usage limits have one checker (deploy/account-switch.mjs limitSeen →
   // the workers' limit record, `row.limited`, model-scoped): the sweep hands what it sees there and benches nothing itself
   const sick = health && health.signedIn === false ? { kind: 'auth', reason: 'cannot sign in (health check)', until: '' } : null;
-  const limited = row?.limited && typeof row.limited === 'object' ? row.limited : sick;
+  // model-scoped limits (Dec 1 2026): a limit for one model only (limited.models, e.g. a Fable usage limit) never takes
+  // the account out as a whole: it stays usable, and candidates() holds back only jobs on that model
+  const anyLimit = row?.limited && typeof row.limited === 'object' ? row.limited : sick;
+  const scoped = limitScoped(anyLimit) ? anyLimit : null;
+  const limited = scoped ? null : anyLimit;
   // subscriptions only: an API account never takes a build by itself, only through routeFor() (override or overflow)
   // one build account (claude-workers@1 buildAccount, build one-account-picker): it alone takes builds, whatever its role
   // or the pipeline's own on/off says; every other account, API ones too, is off for builds
@@ -164,7 +170,10 @@ export function accountView(row, own = {}, { settings = normSettings(), anyWorke
   const order = typeof rawOrder === 'number' && Number.isFinite(rawOrder) ? rawOrder : null;
   return { name: str(row?.name, 40), email: str(row?.email, 200), plan, role, kind: apiKey ? 'api' : 'subscription', label: str(row?.label, 40), order, buildAccount: picked, health: health ?? (o.health && typeof o.health === 'object' ? o.health : null),
     fable: apiKey && typeof o.fable !== 'boolean' && !probe ? true : fable, fableFrom: apiKey && typeof o.fable !== 'boolean' && !probe ? 'api' : fableFrom,
-    parallel: apiKey ? apiParallel : parallel, running, free: Math.max(0, (apiKey ? apiParallel : parallel) - running), usable, why, limited, probe: probe ?? (o.probe ?? null), api };
+    parallel: apiKey ? apiParallel : parallel, running, free: Math.max(0, (apiKey ? apiParallel : parallel) - running), usable, why, limited,
+    // a limit for some models only: { until, models, reason } (the account works for every other model), else null
+    limitedModels: scoped ? { until: str(scoped.until, 40), models: scoped.models, reason: str(scoped.reason, 80) } : null,
+    probe: probe ?? (o.probe ?? null), api };
 }
 
 /** May the dispatcher route a build to this API account now? { usable, why, spend } (why says what to do when it can't). */
@@ -202,7 +211,8 @@ const byOrder = (a, b) => (a.order == null ? 1 : 0) - (b.order == null ? 1 : 0) 
 export function candidates(accounts, model) {
   const needFable = modelKey(model) === FOUNDATION_MODEL;
   // Opus work goes to accounts without Fable first, so the Fable accounts stay free for Fable phases
-  return list(accounts).filter((a) => a.usable && a.free > 0 && (!needFable || a.fable))
+  // a model-scoped limit (a.limitedModels) holds back only that model's jobs; the account's other work goes on
+  return list(accounts).filter((a) => a.usable && a.free > 0 && (!needFable || a.fable) && !limitHolds(a.limitedModels, modelKey(model)))
     .sort((a, b) => byOrder(a, b) || a.running - b.running || (needFable ? 0 : (a.fable ? 1 : 0) - (b.fable ? 1 : 0)) || (a.role === 'worker' ? 0 : 1) - (b.role === 'worker' ? 0 : 1));
 }
 
