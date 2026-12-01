@@ -175,6 +175,30 @@ table; writes carry `audit { by, reason, at }`. Failure: `{ $axf, ok: false, cod
   `console.toolbars` (list / get / act press | open); CLI `axf console toolbar list [--view v] | get <id> | press <id> <button> [--confirm]`;
   voice "press run now on the auto-lander toolbar", "what's on the gate rules toolbar".
 
+### A section that folds: `panel:section:<id>`
+
+A screen whose containers fold registers each one as a `panel` target with the id `section:<id>`, under its view. No new kind
+is needed: `panel` already names a titled card or section, and an id may hold a `:`. The target answers whether or not the
+screen is open (it is derived from the saved setting, not from the DOM), so a script can read or fold a section first and open
+the screen after.
+
+| Verb | On `view:<view>/panel:section:<id>` |
+|---|---|
+| `state` | `{ value: <collapsed>, collapsed, section, title, scope, key }`; `key` is the setting that remembers it |
+| `set` | `value: true` folds, `false` opens, `"toggle"` flips; anything else answers `validation` |
+| `press` | `value: expand \| collapse \| toggle \| expand-all \| collapse-all` (none = toggle); the `-all` values act on every section of the screen |
+| `open`, `focus` | navigates to the screen, opens the section, scrolls it into view and highlights it |
+
+The setting behind it is an ordinary toggle (`setting:<key>`, true = folded), so `set` on the setting does the same. The chevron
+on the section's header is a `button` target of its own (`press` = a click, `state` = its `aria-expanded`). Every transport above
+carries these unchanged: `POST /api/console-control {verb: "set", address: "panel:section:steps", value: true}`,
+`console_set {address, value}`, `console_show "<view>/section:<id>"`, `axf console press "panel:section:steps" --value collapse`.
+
+First user: the Build orchestrator screen. <!-- axf-plugin:build-orchestrator -->
+Its sections are `summary`, `slots`, `rejected`, `filters`, `builds` (the page) and `status`, `fix-prs`, `details`, `steps`, `deps` (inside every expanded build; one setting folds that section on every build), listed in `apps/console-web/plugins/build-orchestrator/web/sections.ts`. <!-- axf-plugin:build-orchestrator -->
+Address `view:build-orchestrator/panel:section:<id>`, setting `axf.orchestrator.section.<id>.collapsed`, chevron `button:orchestrator-section-<id>`, deep link `build-orchestrator/section:<id>` (action `build-orchestrator.section:<id or name>`), toolbar `build-orchestrator.sections` with `button:orchestrator-sections-expand-all` and `button:orchestrator-sections-collapse-all`. <!-- axf-plugin:build-orchestrator -->
+Voice (AmberX): `orchestrator.section.expand:<name>`, `.collapse:<name>`, `.toggle:<name>`, `.expandAll`, `.collapseAll`; a name is a section's id, title or alias ("queue", "steps", "fix PRs", "slots"), and "all" on expand or collapse does every section. <!-- axf-plugin:build-orchestrator -->
+
 Delivery, mailbox, `recent` / `all`, acks, wake through AmberX and the `status` field are console-commands' (CONTROL.md →
 Console). A console acks a console-control command with its answer envelope, so the caller gets the state it asked for.
 

@@ -119,3 +119,18 @@ button.oc-model { cursor: pointer }
 
 /* VPS watchdog page (view:expected-state, ExpectedState.tsx) */
 .axp-build-orchestrator__es { min-width: 0 }
+
+/* Collapsible sections (Section.tsx, sections.ts): layout only; the card, its header and the chevron are the framework Container.
+   The whole header is the tap target, at the row height token (the touch density raises it); folded, it keeps its title and count. */
+.oc-sec { min-width: 0 }
+.oc-sec > .oc-sec__card > .fx-card__head { min-height: var(--fx-row-h); cursor: pointer; user-select: none }
+.oc-sec > .oc-sec__card > .fx-card__head > h3 { display: flex; align-items: center; min-width: 0 }
+.oc-sec > .oc-sec__card > .fx-card__body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0 }
+.oc-sec__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.oc-sec__count { flex: none }
+.oc-sec--build > .oc-sec__card { box-shadow: none }
+/* at the start of the row: the plugin settings gear sits on the same line at the end */
+.oc-sec-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--fx-dens-gap-md) }
+/* phone: the header spans the screen and is a full row tall with the chevron at its end; the two buttons share the row */
+:where([data-fx-tiny], [data-fx-small]) .oc-sec > .oc-sec__card > .fx-card__head { width: 100%; box-sizing: border-box; min-height: calc(var(--fx-row-h) + var(--fx-dens-gap-xl)); padding-block: var(--fx-dens-gap-md) }
+:where([data-fx-tiny], [data-fx-small]) .oc-sec > .oc-sec__card > .fx-card__head .fx-card__toggle { flex: none }

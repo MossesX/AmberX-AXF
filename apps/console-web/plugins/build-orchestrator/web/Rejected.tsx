@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Note, useRuntime } from '@console/axf/react';
 import { onBuildsUpdated } from './live';
+import { Section } from './Section';
 
 type Api = { call: <T>(path: string) => Promise<T>; post: <T>(path: string, body: unknown) => Promise<T> };
 type Rejected = { kind: 'build' | 'request'; key: string; id?: string; title?: string; reason: string; detail: string; line: string; at: string };
@@ -36,6 +37,7 @@ export function RejectedPanel({ api }: { api: Api }) {
     }, (e: Error) => setErr(e.message));
   };
   return (
+    <Section id="rejected" count={list.length} countLabel="rejected">
     <section className="fx-stack" aria-label="Rejected builds" data-axf-target="build-orchestrator.rejected">
       <Note tone="danger">
         {list.length} build{list.length === 1 ? '' : 's'} rejected at intake. A rejected build does not run until you un-reject it{can ? '' : ' from your own signed-in console session'}.
@@ -51,5 +53,6 @@ export function RejectedPanel({ api }: { api: Api }) {
         </div>
       ))}
     </section>
+    </Section>
   );
 }

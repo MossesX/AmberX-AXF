@@ -9,6 +9,7 @@ import { WatchdogTab } from './watchdog';
 import { StatusTable, setTableFilter, type Filters } from './StatusTable';
 import { RejectedPanel } from './Rejected';
 import { SlotsStrip } from './SlotsStrip';
+import { Section, SectionsToolbar } from './Section';
 import { readSlotsLayout } from './Settings';
 import { LoadMore, PAGE_SIZE, addPage, pageOf, pageQuery, readWindow, type Paged } from './paging';
 import * as consoleApi from '@console/api';
@@ -21,6 +22,8 @@ import './orchestrator.css';
  * same table filtered to merging-pr through merging-main (slot builds.merge-queue, which the merge-queue@2 view renders). What used to be the non-build tabs
  * (Accounts, Watchdog, Groups, Approvals, Rules) are panels of Settings → Plugins → Build orchestrator.
  * Deep link: nav:build-orchestrator, or action build-orchestrator.focus:<build | status | old tab id>.
+ * Every container on the page is a collapsible Section (sections.ts, Section.tsx): its state is remembered, and the
+ * toolbar on top expands or collapses them all. That toolbar sits outside every section, so it is always reachable.
  */
 
 export const FOLDER = 'build-orchestrator';
@@ -57,6 +60,8 @@ export function openTab(t: string) {
 export function OrchestratorPage() {
   return (
     <div className="fx-stack fx-stack--lg">
+      <SectionsToolbar />
+      <Section id="summary">
       <header className="fx-pagehead">
         <div>
           <p className="fx-eyebrow">Build orchestrator · Pipeline 2.0</p>
@@ -65,7 +70,8 @@ export function OrchestratorPage() {
         </div>
         <div className="fx-row fx-row--wrap"><Slot name="builds.toolbar" props={{ page: 'build-orchestrator' }} /></div>
       </header>
-      <SlotsStrip api={api} layout={readSlotsLayout()} />
+      </Section>
+      <SlotsStrip api={api} layout={readSlotsLayout()} section />
       <RejectedPanel api={api} />
       <StatusTable api={api} />
     </div>

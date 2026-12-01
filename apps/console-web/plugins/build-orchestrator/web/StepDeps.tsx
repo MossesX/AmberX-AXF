@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Chip, ChoiceGrid, Note, useRuntime } from '@console/axf/react';
 import { FILL_HEAD, fillApi, type StepState } from './fill';
+import { Section } from './Section';
 
 /*
  * Step dependencies (fill every slot, Nov 13 2026): in a build's detail, every step with what it waits for (dependsOn,
@@ -22,7 +23,8 @@ function stateText(s: StepState): string {
   return s.state;
 }
 
-export function StepDeps({ api, build }: { api: Api; build: string }) {
+/** `section`: draw it as the build's collapsible "deps" section (sections.ts); the anchor then sits on the section. */
+export function StepDeps({ api, build, section = false }: { api: Api; build: string; section?: boolean }) {
   const rt = useRuntime();
   const fill = fillApi(api);
   const [steps, setSteps] = useState<StepState[] | null>(null);
@@ -48,8 +50,10 @@ export function StepDeps({ api, build }: { api: Api; build: string }) {
   if (!steps) return <p className="fx-small fx-muted">Loading step dependencies…</p>;
   if (!steps.length) return null;
   return (
-    <section className="pl-deps fx-stack" id={stepsAnchor(build)} aria-label={`${build} step dependencies`}>
-      <h4 className="pd-card__title">Step dependencies <span className="fx-muted fx-small">· a step runs beside others once everything it waits for is done</span></h4>
+    <Section id="deps" when={section} anchor={stepsAnchor(build)} count={steps.length} countLabel="steps">
+    <section className="pl-deps fx-stack" id={section ? undefined : stepsAnchor(build)} aria-label={`${build} step dependencies`}>
+      {section ? <p className="fx-muted fx-small">A step runs beside others once everything it waits for is done.</p>
+        : <h4 className="pd-card__title">Step dependencies <span className="fx-muted fx-small">· a step runs beside others once everything it waits for is done</span></h4>}
       <ol className="pl-deps__list">
         {steps.map((s, i) => (
           <li key={s.id} className="pl-deps__step">
@@ -75,5 +79,6 @@ export function StepDeps({ api, build }: { api: Api; build: string }) {
         ))}
       </ol>
     </section>
+    </Section>
   );
 }

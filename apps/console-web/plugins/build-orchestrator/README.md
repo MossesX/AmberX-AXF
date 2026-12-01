@@ -235,7 +235,53 @@ profile is a whole named store of them; one is active and every builds and plans
 - Tests: `python3 …/server/test_store_profiles.py`, `node framework/spec/check-build-items.mjs`; UI Review shots:
   `node …/store-profiles-shots.mjs <out-dir>`.
 
+## Collapsible sections
+
+Every container on the Build orchestrator screen folds to its header (build `build-orchestrator-collapsible`). The
+inventory, with a stable id per section, is `web/sections.ts`:
+
+| Scope | Id | What it is |
+|---|---|---|
+| page | `summary` | the page head and the Builds toolbar |
+| page | `slots` | the agent slots strip: what is building now |
+| page | `rejected` | builds refused at intake (drawn only while there is one) |
+| page | `filters` | the filter toolbar and the actions on the picked build |
+| page | `builds` | the builds table |
+| build | `status` | what the build does now, why it waits, a clash, the merge line |
+| build | `fix-prs` | its fix PRs (drawn only when it has one) |
+| build | `details` | build number, id, split, branch, PR |
+| build | `steps` | the steps grid |
+| build | `deps` | step dependencies (more than one step) |
+
+A build-scope section is drawn in every expanded build and one setting folds it on all of them. The names from before
+Pipeline 2.0 (queue, pending, pipeline, building) are aliases of the section that shows those builds today.
+
+- **Screen**: `web/Section.tsx` wraps the framework `Container` (`collapsible`). The header or its chevron toggles, the
+  chevron is a button (Enter / Space) with `aria-expanded`, a folded section keeps its title and count badge. Expand all /
+  Collapse all sit in the toolbar `build-orchestrator.sections` above the first section, so they are always reachable.
+- **State**: `web/collapseState.ts`. One setting per section, `axf.orchestrator.section.<id>.collapsed`, through the
+  runtime's SettingsRegistry (saved by the settings store, per device). They also show as toggles in Settings → Plugins →
+  Build orchestrator.
+- **Console control**: `view:build-orchestrator/panel:section:<id>` answers `state`, `set` (true / false / "toggle"),
+  `press` (expand, collapse, toggle, expand-all, collapse-all), `open` and `focus`; see `framework/spec/CONSOLE-CONTROL.md`.
+  REST, MCP and the CLI reach it through the console-control transports; there is no server route of its own, because the
+  state lives with the console that shows the screen.
+- **Deep link**: `build-orchestrator/section:<id>` (action `build-orchestrator.section:<id or name>`) opens the screen with
+  that section expanded and highlighted.
+- **Voice**: `orchestrator.section.expand | collapse | toggle:<name>`, `orchestrator.section.expandAll | collapseAll`
+  (`web/actions.ts`). A name is the id, the title or an alias; "all" does every section; an unknown or ambiguous name
+  changes nothing and says which sections there are.
+
+The framework `Container` keeps its open state to itself (no controlled `open`, no settings id, chevron-only toggle), so
+`Section.tsx` remounts it from the setting and names its chevron after the fact. Giving `Container` those props would
+remove that; it is a framework change and was left out of this build.
+
 ## Tests
+
+`node apps/console-web/plugins/build-orchestrator/sections.test.mjs` (collapsible sections: the inventory, the collapse
+store, names and aliases, the actions, and that the screen is wired to them) and
+`node apps/console-web/plugins/build-orchestrator/sections-shots.mjs <out-dir> [<console url>]` (the same in a real
+browser, desktop and phone, with screenshots for UI Review; needs Playwright).
 
 `node apps/console-web/plugins/build-orchestrator/test/p2-hand-budget.test.mjs` (hand builds and budgets through the
 dispatcher), `node --test deploy/lander/test/hand.test.mjs` (the lander lands a hand build on green CI) and

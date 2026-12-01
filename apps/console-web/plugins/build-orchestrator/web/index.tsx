@@ -21,6 +21,9 @@ import { showAttempts } from './attempts';
 import { STORE_PROFILES_ANCHOR, STORE_SWITCH_PHRASE, StoreProfilesPanel, StoreProfilesSlot, parseStoreSwitch, storeProfilesApi } from './StoreProfiles';
 import { BUILD_ACTIONS, type BuildAction } from '@console/axf/core/build-pipeline.mjs';
 import { registerWatchdogActions } from './watchdogActions';
+import { registerSectionActions, sectionOfLink } from './actions';
+import { collapseState } from './collapseState';
+import { SECTIONS, sectionKey } from './sections';
 import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
 import { LimitsPanel } from './limits';
 import { ES_VIEW, ExpectedStatePage, registerExpectedState } from './ExpectedState';
@@ -50,6 +53,9 @@ const ACTION_ICON: Record<BuildAction, string> = { unqueue: 'arrow-left', hold: 
  * Build actions (Brett, Nov 10 2026: hold, archive, delete, deleted builds kept forever): build-orchestrator.<unqueue|hold|
  * release|archive|unarchive|delete|restore>:<build>[,<build>…] → POST pipeline/action (the same call as the cards, the
  * bulk toolbar, the MCP command pipeline-build-action and `pipeline.mjs <action> <id…>`).
+ * Collapsible sections (Dec 1 2026, actions.ts): orchestrator.section.expand | collapse | toggle:<name>, .expandAll,
+ * .collapseAll (voice), build-orchestrator.section:<id> and the route build-orchestrator/section:<id> (the screen at
+ * that section, expanded and highlighted), the targets view:build-orchestrator/panel:section:<id>.
  */
 const pipeApi = pluginApi(FOLDER, 'Build orchestrator', { unavailable: 'The build orchestrator is switched off or its server part is not running.' });
 // search and the context menu read the same rows as the table (GET /table: the builds store, landed ones included),
@@ -120,13 +126,16 @@ export const plugin: AxfWebLibrary = {
       try { id = decodeURIComponent(arg).trim(); } catch { id = arg.trim(); }
       id = id.replace(/^#?\/?build-orchestrator\/?/, '');
       if (!id) return;
+      // a section of the screen: build-orchestrator/section:<id> opens it expanded and highlighted (actions.ts)
+      const sec = sectionOfLink(id);
+      if (sec) { rt.dispatch(`build-orchestrator.section:${encodeURIComponent(sec)}`); return; }
       // fill every slot deep links: build-orchestrator/pipeline/slots and build-orchestrator/<build>/steps
-      if (/^(pipeline\/)?slots$/i.test(id)) { openTab('active'); flashWhenReady(() => document.getElementById(SLOTS_ANCHOR), 5000); return; }
+      if (/^(pipeline\/)?slots$/i.test(id)) { openTab('active'); collapseState().expand('slots'); flashWhenReady(() => document.getElementById(SLOTS_ANCHOR), 5000); return; }
       // a build's fix PRs (fix-pr@1): build-orchestrator/<build>/fix-pr[:<n>], the address row:<build>/fix-pr:<n>
       const fx = /^(?:row:)?(.+?)\/(?:fix-prs?(?::(\d+))?|step:fix-pr-(\d+))$/i.exec(id);
       if (fx?.[1]) { void showFixPr(fx[1], Number(fx[2] ?? fx[3]) || 0); return; }
       const steps = /^(.+?)\/steps$/i.exec(id);
-      if (steps?.[1]) { await open(encodeURIComponent(steps[1])); flashWhenReady(() => document.getElementById(stepsAnchor(steps[1] ?? '')), 8000); return; }
+      if (steps?.[1]) { await open(encodeURIComponent(steps[1])); collapseState().expand('deps'); flashWhenReady(() => document.getElementById(stepsAnchor(steps[1] ?? '')), 8000); return; }
       // the Watchdog tab (deep link build-orchestrator/watchdog, optionally ?build=<id>: that build's row and its fixes)
       const wd = /^watchdog(?:(?:\?build=|\/|:)([a-z0-9][a-z0-9._-]{0,79}))?$/i.exec(id);
       if (wd) { consoleApi.writeLocal('orch-watchdog-build', wd[1] ?? ''); rt.dispatch('settings.open:build-orchestrator'); return; }
@@ -150,7 +159,7 @@ export const plugin: AxfWebLibrary = {
     const showFixPr = (build: string, n = 0) => {
       const id = decodeURIComponent(build).trim();
       if (!id) { rt.toast('Name a build: build-orchestrator.fix-prs:<build>[/<attempt>]', 'warning'); return Promise.resolve(null); }
-      rt.navigate('build-orchestrator'); focusBuild(id);
+      rt.navigate('build-orchestrator'); focusBuild(id); collapseState().expand('fix-prs');
       return pipeApi.call<FixPrs>(`fix-prs/${encodeURIComponent(id)}`).then((r) => {
         if (!r.ok) throw new Error(r.error ?? `no build "${id}"`);
         const at = n || r.fixPrs[r.fixPrs.length - 1]?.attempt || 0;
@@ -170,6 +179,7 @@ export const plugin: AxfWebLibrary = {
     // voice (AmberX): "fix PRs of <build>", "where is the fix for <build>"
     rt.actions.register('build.fixPrs', ([arg]) => { const a = fixArg(arg ?? ''); return showFixPr(a.build, a.n); }, { label: "Fix PRs of a build: is its red CI being fixed, by which PR, which attempt (say 'fix PRs of <build>')", params: true, effect: 'navigate' });
     registerWatchdogActions(rt);
+    registerSectionActions(rt);
     registerWatchdogTargets(rt);
     registerWatchdogs(rt);
     registerExpectedState(rt);
@@ -340,6 +350,10 @@ export const plugin: AxfWebLibrary = {
   contextMenu: [{ id: 'build-orchestrator.pending', target: 'axf-pending-item', items: [{ id: 'build-orchestrator.open', label: 'Open in Build orchestrator', icon: 'layers', action: 'build-orchestrator.open' }] },
     { id: 'build-orchestrator.default', target: 'default', order: 91, items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', action: 'nav:build-orchestrator' }] }],
   settingsTabs: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', order: 90, parent: 'plugins' }],
+  // one toggle per section of the Builds screen: on = folded to its header (collapseState.ts reads and writes these)
+  settings: [{ id: 'build-orchestrator.sections', tab: 'build-orchestrator', label: 'Sections of the Builds screen', icon: 'layers', order: 85,
+    description: 'Fold a section of the Build orchestrator to its header. The same as its chevron, the Expand all / Collapse all buttons and saying "collapse the steps". Remembered on this device.',
+    settings: SECTIONS.map((s) => ({ key: sectionKey(s.id), label: `Collapse ${s.title}`, kind: 'toggle' as const, default: false, scope: 'device' as const, description: `${s.what}${s.scope === 'build' ? ' In every expanded build.' : ''}` })) }],
   settingsPanels: [
     { id: 'build-orchestrator.fill', tab: 'build-orchestrator', title: 'Fill every slot', icon: 'layers', order: 5, render: () => <FillSettingsPanel api={pipeApi} /> },
     { id: 'build-orchestrator.store-profiles', tab: 'build-orchestrator', title: 'Build store', icon: 'box', order: 8, render: () => <StoreProfilesPanel /> },

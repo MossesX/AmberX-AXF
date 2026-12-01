@@ -17,7 +17,13 @@
     "service:orchestrator@1",
     "service:axf.build-dispatch@1",
     "settings-panel:build-orchestrator.limits",
-    "action:build-orchestrator.limits"
+    "action:build-orchestrator.limits",
+    "action:build-orchestrator.section",
+    "action:orchestrator.section.expand",
+    "action:orchestrator.section.collapse",
+    "action:orchestrator.section.toggle",
+    "action:orchestrator.section.expandAll",
+    "action:orchestrator.section.collapseAll"
   ],
   "scopes": [
     "ROUTES"
@@ -87,7 +93,8 @@
       "deploy/expected-state/watchdog.test.mjs",
       "framework/spec/check-build-id-makers.mjs",
       "apps/console-web/scripts/fix-pr-shots.mjs",
-      "framework/spec/LANDING-LINE.md"
+      "framework/spec/LANDING-LINE.md",
+      "framework/spec/CONSOLE-CONTROL.md"
     ]
   },
   "commands": {

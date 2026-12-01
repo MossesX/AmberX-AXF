@@ -530,6 +530,24 @@
         "title": "Lift block",
         "text": "Lifts the block on a launcher the expected-state watchdog caught starting something that is not on the list: it may start that thing again. Use it once the fix for the launcher has landed. Asks first. Same as POST expected-state/watchdog/clear {what, why}.",
         "kind": "button"
+      },
+      {
+        "target": "orchestrator-sections-expand-all",
+        "title": "Expand all",
+        "text": "Opens every section on this screen, and every section inside an expanded build. Greyed out when nothing is folded. You can also say \"expand all sections\".",
+        "kind": "button"
+      },
+      {
+        "target": "orchestrator-sections-collapse-all",
+        "title": "Collapse all",
+        "text": "Folds every section on this screen to its header. Each header keeps its title and its count, so you can still see how many builds, slots or steps there are. You can also say \"collapse all sections\".",
+        "kind": "button"
+      },
+      {
+        "target": "button:orchestrator-section-summary",
+        "title": "Fold a section",
+        "text": "Every box on this screen folds. Tap its header or the chevron at the end to fold it to one line; tap again to open it. The screen remembers what you folded on this device. Say \"collapse the steps\" or \"expand the queue\" to do it by voice. A section inside a build (Status, Fix PRs, Details, Steps, Step dependencies) folds on every build at once.",
+        "kind": "button"
       }
     ],
     "intros": []

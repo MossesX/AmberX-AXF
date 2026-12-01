@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Icon, useRuntime } from '@console/axf/react';
 import { focusBuild } from './focus';
 import { fillApi, type FillStatus, type SlotRow } from './fill';
+import { Section } from './Section';
 
 /*
  * Slots strip (fill every slot, Nov 13 2026): one chip per agent slot on the VPS, saying which build and step runs
@@ -20,7 +21,8 @@ export const SLOTS_ANCHOR = 'builds-pipeline-slots';
 
 const label = (r: SlotRow) => (r.state === 'free' ? 'free' : `${r.build || r.name}${r.step ? ` · ${r.step}` : ''}`);
 
-export function SlotsStrip({ api, layout = 'chips', project = '', onData }: { api: Api; layout?: SlotsLayout; project?: string; onData?: (f: FillStatus) => void }) {
+/** `section`: draw it as the screen's collapsible "slots" section (sections.ts); the anchor then sits on the section, so it resolves while folded. */
+export function SlotsStrip({ api, layout = 'chips', project = '', onData, section = false }: { api: Api; layout?: SlotsLayout; project?: string; onData?: (f: FillStatus) => void; section?: boolean }) {
   const rt = useRuntime();
   const fill = fillApi(api);
   const [f, setF] = useState<FillStatus | null>(null);
@@ -47,7 +49,8 @@ export function SlotsStrip({ api, layout = 'chips', project = '', onData }: { ap
   if (!f) return error ? <p className="fx-small fx-muted" id={SLOTS_ANCHOR}>Slots: {error}</p> : null;
   const next = f.plan.launches;
   return (
-    <section className="pl-slots fx-stack" id={SLOTS_ANCHOR} aria-label="Agent slots">
+    <Section id="slots" when={section} anchor={SLOTS_ANCHOR} count={`${f.slots.used}/${f.slots.cap}`} countLabel="slots in use">
+    <section className="pl-slots fx-stack" id={section ? undefined : SLOTS_ANCHOR} aria-label="Agent slots">
       <div className={`pl-slots__row pl-slots--${layout}`} role="toolbar" aria-label="Agent slots" data-axf-toolbar="build-orchestrator.slots">
         {f.slots.rows.map((r) => (
           <span key={r.n} className="pl-slots__slot" title={r.state === 'free' ? `Slot ${r.n} is free` : `Slot ${r.n}: ${r.build || r.name}${r.step ? ` step ${r.step} (parallel step session)` : " (the build's own session)"} · ${r.state}${r.session ? ` · ${r.session}` : ''}`}>
@@ -62,6 +65,7 @@ export function SlotsStrip({ api, layout = 'chips', project = '', onData }: { ap
         {next.length ? ` · next: ${next.map((l) => `${l.id}${l.step ? ` ${l.step}` : ''} on ${l.account}`).join(', ')}` : f.plan.blocked ? ` · ${f.plan.blocked}` : ''}
       </p>
     </section>
+    </Section>
   );
 }
 

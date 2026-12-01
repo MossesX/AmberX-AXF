@@ -24,6 +24,8 @@ import { DataGrid, type GridColumn, type GridGroup, type GridSort } from '@conso
 import type { pluginApi } from '@console/plugins';
 import * as T from './status-table-core.mjs';
 import { StepDeps } from './StepDeps';
+import { Section } from './Section';
+import { collapseState } from './collapseState';
 import type { FixLink, RowFix, StepRow, TableRow } from './status-table-core.mjs';
 import { buildRowSelector, focusBuild, settleFocus, useFocusedBuild } from './focus';
 import { liveOpen, onBuildsUpdated } from './live';
@@ -333,6 +335,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
   const listed = !!focusId && shown.some((r) => r.id === focusId);
   useEffect(() => {
     if (!listed) return;
+    if (!queue) collapseState().expand('builds'); // a build asked for is shown even when the table was folded
     setOpen((o) => (o.includes(focusId) ? o : [...o, focusId])); setPicked(focusId);
     flashWhenReady(() => document.querySelector(`.axf-grid-row${buildRowSelector(focusId)}`), 5000);
     settleFocus(focusId);
@@ -371,6 +374,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
 
   const statusOpts = (queue ? T.MERGE_QUEUE : T.TABLE_STATUSES).map((s) => ({ value: s, label: `${T.statusLabel(s)}${s === 'split' ? ' (split)' : ''}${countLabel(s)}` }));
   const filtered = Object.entries(f).some(([k, v]) => k !== 'landed' && v);
+  const activeFilters = Object.values(f).filter(Boolean).length;
   const waiting = useMemo(() => waitingToMerge(all).map((r) => r.id), [rows]);
   const cols: GridColumn<TableRow>[] = [
     { id: 'number', label: 'No.', width: 'calc(var(--fx-font-size) * 5)', sortable: true, sortValue: (r) => r.number, render: (r) => <BuildNo n={r.number} /> },
@@ -398,6 +402,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
 
   return (
     <div className="st-page fx-stack">
+      <Section id="filters" when={!queue} count={activeFilters || null} countLabel={activeFilters === 1 ? 'filter on' : 'filters on'}>
       <div className="st-toolbar" role="toolbar" aria-label={queue ? 'Merge queue: filters' : 'Builds: filters'} data-axf-toolbar={queue ? 'build-orchestrator.queue-filters' : 'build-orchestrator.filters'}>
         <SelectField className="st-pick" label="Status" value={f.status} empty={queue ? 'Whole merge queue' : 'Any status'} options={statusOpts} onChange={(v) => set('status', v)} />
         {!queue && <SelectField className="st-pick" label="Account" value={f.account} empty="Any account" options={opts.accounts.map((a) => ({ value: a, label: a }))} onChange={(v) => set('account', v)} />}
@@ -408,8 +413,10 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
         {filtered && <Button size="sm" icon="x" onClick={() => setF((x) => ({ ...NO_FILTERS, landed: x.landed }))}>Clear filters</Button>}
       </div>
       {!queue && <PageToolbar view="build-orchestrator" slot="pipeline" label="Builds: actions on the picked build" />}
+      </Section>
       {error && <div className="pl-note is-warn" role="status"><Icon name="alert" size={14} />{error}</div>}
       <p className="st-live fx-small fx-muted" aria-live="polite"><span className="st-live__dot" aria-hidden="true" />{rows == null ? 'Loading the builds…' : `Live from the builds store${rev != null ? ` · rev ${rev}` : ''} · ${shown.length} shown · ${all.length} of ${total} loaded${queue ? ' · read-only' : ''}`}</p>
+      <Section id="builds" when={!queue} count={rows == null ? null : shown.length} countLabel={shown.length === 1 ? 'build shown' : 'builds shown'}>
       {rows != null && (
         <div className="oc-grid">
           <DataGrid<TableRow> id={queue ? 'orch-merge-queue' : 'orch-status-table'} label={queue ? 'Merge queue' : 'Builds'} groups={groups} columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
@@ -420,10 +427,11 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
             onRowClick={(r) => { setPicked(r.id); setOpen((o) => toggleIn(o, r.id)); }}
             rowCtx={(r) => ({ target: 'axf-orchestrator-build', payload: r.id })} rowRef={(r) => ({ kind: 'orchestrator', id: r.id })}
             empty={<div className="fx-empty">{filtered ? 'No builds match these filters.' : queue ? 'Nothing is waiting to merge.' : 'No builds yet. Plan Studio sends them here.'}</div>}
-            renderDetail={(r) => <BuildDetail r={r} phone={phone} api={api} canSend={!queue} waiting={waiting} onChanged={() => void reload()} />} key={phone ? 'phone' : 'wide'} />
+            renderDetail={(r) => <BuildDetail r={r} phone={phone} api={api} canSend={!queue} sections={!queue} waiting={waiting} onChanged={() => void reload()} />} key={phone ? 'phone' : 'wide'} />
         </div>
       )}
       {rows != null && <LoadMore shown={all.length} total={total} busy={loadingMore} onMore={() => void more()} />}
+      </Section>
     </div>
   );
 }
@@ -539,9 +547,10 @@ function FixPrsRow({ r }: { r: TableRow }) {
 /**
  * An expanded row: the state badge with the plain line, why it waits (with the build holding the active place), its
  * place in the merge line, who split it, what the phone hides, then every step with its own unique id, status, split
- * badge, triage model, account, slot and timer.
+ * badge, triage model, account, slot and timer. On the orchestrator screen (`sections`) each part is a collapsible
+ * section of build scope (sections.ts: status, fix-prs, details, steps, deps); folding one folds it on every build.
  */
-function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableRow; phone: boolean; api: Api; canSend: boolean; waiting: string[]; onChanged: () => void }) {
+function BuildDetail({ r, phone, api, canSend, sections = false, waiting, onChanged }: { r: TableRow; phone: boolean; api: Api; canSend: boolean; sections?: boolean; waiting: string[]; onChanged: () => void }) {
   const v = r.view;
   const modelCell = (s: StepRow) => (s.model
     ? <span className={`oc-model is-${s.model.toLowerCase()}`} title={s.modelBy === 'triage' ? `${s.model}: given by the triage gate` : s.modelBy ? `${s.model}: set by ${s.modelBy}` : s.model}>{s.model}</span>
@@ -567,6 +576,7 @@ function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableR
   const rows = r.steps;
   return (
     <div className="oc-detail" data-build-detail={r.id}>
+      <Section id="status" when={sections}>
       <div className="st-state" role="status" data-state={v.state}>
         <div className="st-state__head">
           <BuildNo n={r.number} />
@@ -583,9 +593,12 @@ function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableR
           </p>
         )}
         <ClashRow r={r} api={api} onChanged={onChanged} />
-        <FixPrsRow r={r} />
+        {!sections && <FixPrsRow r={r} />}
         <MergeLineRow r={r} api={api} waiting={waiting} onChanged={onChanged} />
       </div>
+      </Section>
+      {sections && r.fix && <Section id="fix-prs" count={r.fix.chain.length || null} countLabel={r.fix.chain.length === 1 ? 'fix PR' : 'fix PRs'}><FixPrsRow r={r} /></Section>}
+      <Section id="details" when={sections}>
       <dl className="st-facts fx-small">
         <dt>Build number</dt><dd className="fx-mono">{dash(r.number)}</dd>
         <dt>Build id</dt><dd className="fx-mono">{r.id}</dd>
@@ -597,15 +610,19 @@ function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableR
         {r.prNumber > 0 && <><dt>PR</dt><dd><PrLink n={r.prNumber} href={r.pr} /></dd></>}
       </dl>
       {canSend && T.canSendEmergency(r) && <SendToEmergency api={api} id={r.id} onSent={onChanged} />}
+      </Section>
       {rows.length ? (
+        <Section id="steps" when={sections} count={`${r.done}/${r.total}`} countLabel="steps done">
         <div className="oc-subgrid">
           <DataGrid id={`orch-status-steps-${r.id.replace(/[^a-z0-9-]/gi, '-')}`} rowKind="step" label={`Steps of ${r.title}`} compact dataset={false}
             groups={[{ id: 'steps', title: `Steps ${r.done}/${r.total}`, icon: 'list', rows, groups: [], fixed: true }]} columns={cols}
             rowId={(s) => s.id} rowLabel={(s) => s.title} rowTone={(s) => tone(s.status === 'completed' || s.status === 'in-pr' ? 'landed' : s.status)}
             hidden={phone ? PHONE_STEP_HIDDEN : []} />
-          {rows.length > 1 && <StepDeps api={api} build={r.id} />}
+          {rows.length > 1 && !sections && <StepDeps api={api} build={r.id} />}
         </div>
+        </Section>
       ) : <p className="fx-small fx-muted">No steps yet: the build is split into steps in its splitting status.</p>}
+      {sections && rows.length > 1 && <StepDeps api={api} build={r.id} section />}
     </div>
   );
 }
