@@ -29,7 +29,8 @@
     "mentions": [
       "deploy/pipeline-autofixer/run.sh",
       "deploy/pipeline-autofixer/test.sh",
-      "deploy/pipeline-autofixer/watchdog.mjs"
+      "deploy/pipeline-autofixer/watchdog.mjs",
+      "deploy/claude-headless.sh"
     ]
   },
   "commands": {
