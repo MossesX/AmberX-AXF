@@ -189,4 +189,63 @@ grep -q "active (tmux-keepalive.scope, session keepalive)" <<<"$(kal)" && ok || 
 eq "$(grep -c '^systemd-run ' "$T/k.calls")" 1 "idempotent: the scope is started once"
 kal --check >/dev/null && ok || fail "keepalive --check passes once it is up"
 
+# ---- tokens: GITHUB_TOKEN lives in a root-only env file; no installed script carries it; nothing logs it (Dec 1 2026)
+# shellcheck disable=SC2034  # a fake token for the test, built in two parts so no scanner takes this file for a leak
+FAKE_TOKEN="ghp_""0123456789abcdefghijABCDEFGHIJ012345"
+TOKEN_RE='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|x-access-token:[^@$[:space:]]+@|(GITHUB_TOKEN|GH_TOKEN|AXF_TOKEN)="?[A-Za-z0-9_]{12,}'
+TE="$T/etc/axf/console-update.env"; HUBENV="$T/hub.env"
+printf 'OTHER=1\nGITHUB_TOKEN="%s"\n' "$FAKE_TOKEN" > "$HUBENV"
+OUT="$(axf_token_env_file "$TE" GITHUB_TOKEN "" "$HUBENV" "")"
+eq "$OUT" hub "the token is installed from the hub .env"
+eq "$(stat -c %a "$TE")" 600 "the token env file is root only (0600)"
+eq "$(axf_env_value "$TE" GITHUB_TOKEN)" "$FAKE_TOKEN" "the env file holds the token"
+! grep -q "$FAKE_TOKEN" <<<"$OUT" && ok || fail "axf_token_env_file printed the token"
+eq "$(axf_token_env_file "$TE" GITHUB_TOKEN "" "$T/no-such.env" "")" kept "no source: what the file holds is kept"
+eq "$(axf_env_value "$TE" GITHUB_TOKEN)" "$FAKE_TOKEN" "kept means unchanged"
+eq "$(axf_token_env_file "$TE" GITHUB_TOKEN "ghp_fromTheCommandLine0123456789abcd" "$HUBENV" "")" arg "a token on the command line wins"
+eq "$(axf_token_env_file "$T/etc/axf/other.env" GITHUB_TOKEN "" "$T/no-such.env" "ghp_savedByAnOlderInstall0123456789")" saved "an older install's saved token is taken over"
+eq "$(axf_token_env_file "$T/etc/axf/none.env" GITHUB_TOKEN "" "$T/no-such.env" "")" none "nothing anywhere: none"
+eq "$(stat -c %a "$T/etc/axf/none.env")" 600 "even an empty token file is 0600"
+eq "$(axf_env_value "$T/no-such.env" GITHUB_TOKEN)" "" "a missing env file has no value"
+printf "GITHUB_TOKEN='quoted-value'\r\n" > "$T/q.env"; eq "$(axf_env_value "$T/q.env" GITHUB_TOKEN)" quoted-value "quotes and a CR are stripped"
+axf_token_env_file "$TE" GITHUB_TOKEN "" "$HUBENV" "" >/dev/null   # back to the hub's token for the run below
+# the update script as the console installer writes it: the prelude reads the env file, the command names no token
+BIN="$T/installed"; mkdir -p "$BIN"; U="$BIN/axf-console-update"
+if command -v git >/dev/null; then
+  git init -q -b main "$T/torigin" && git -C "$T/torigin" -c user.name=t -c user.email=t@t commit -q --allow-empty -m one
+  git clone -q "$T/torigin" "$T/tclone"
+  # the installer's stand-in says what reached it and tries to log it the way a careless script would
+  printf '%s\n' '#!/usr/bin/env bash' "printf '%s' \"\${#GITHUB_TOKEN}\" > $T/token.len" "[ \"\$GITHUB_TOKEN\" = \"$FAKE_TOKEN\" ] && echo same > $T/token.same" 'echo "installer ran for $DOMAIN"' > "$T/fake-install.sh"
+  AXF_UPDATE_PRELUDE="$(axf_update_env_prelude "$TE" GITHUB_TOKEN)" axf_update_script "$U" "$T/tclone" main "$T/update.log" "DOMAIN=\"console.example.com\" bash \"$T/fake-install.sh\"" "$T/tst.json"
+  bash -n "$U" && ok || fail "update script with the token prelude: syntax"
+  eq "$(stat -c %a "$U")" 700 "the update script stays root-only"
+  echo two > "$T/torigin/f.txt"; git -C "$T/torigin" add f.txt; git -C "$T/torigin" -c user.name=t -c user.email=t@t commit -q -m two
+  bash "$U" && ok || fail "the update script with the token prelude failed"
+  eq "$(cat "$T/token.len")" "${#FAKE_TOKEN}" "the installer gets GITHUB_TOKEN from the env file through the environment"
+  [ -f "$T/token.same" ] && ok || fail "the token that reached the installer is the env file's"
+  grep -q "installer ran for console.example.com" "$T/update.log" && ok || fail "the installer's output is logged"
+  ! grep -Eq "$TOKEN_RE" "$T/update.log" "$T/tst.json" && ok || fail "the update log or status file holds a token"
+  # a token file somebody made readable is not read (and the run says so): the installer then runs without it
+  chmod 644 "$TE"; : > "$T/token.len"; rm -f "$T/token.same"
+  echo three > "$T/torigin/f.txt"; git -C "$T/torigin" add f.txt; git -C "$T/torigin" -c user.name=t -c user.email=t@t commit -q -m three
+  ERR="$(bash "$U" 2>&1 >/dev/null || true)"
+  eq "$(cat "$T/token.len")" 0 "a token file readable by others is not read"
+  grep -q "readable by others" <<<"$ERR" && ok || fail "the run says why the token file was not read"
+  chmod 600 "$TE"
+fi
+# the grep over everything the helpers installed: scripts, cron files, systemd units
+axf_cron_file() { printf '%s\n' "${@:2}" > "$BIN/cron-$1"; }   # the real one writes /etc/cron.d
+axf_cron_file axf-console "*/5 * * * * root flock -n /run/axf-console-update.lock /usr/local/bin/axf-console-update"
+cp -r "$SD" "$BIN/systemd"
+[ -f "$U" ] && { grep -q "console-update.env" "$U" && ok || fail "the update script reads the token env file"; }
+if grep -rEn "$TOKEN_RE" "$BIN"; then fail "an installed script carries a token (above)"; else ok; fi
+# the scan itself finds one when it is there (the old script had GITHUB_TOKEN="ghp_…" on its command line)
+printf 'GITHUB_TOKEN="%s" DOMAIN="x" bash install.sh\n' "$FAKE_TOKEN" > "$T/old-style"
+grep -Eq "$TOKEN_RE" "$T/old-style" && ok || fail "the token scan misses the old plain-text form"
+printf 'git clone https://x-access-token:%s@github.com/o/r\n' "abc123" > "$T/old-url"; grep -Eq "$TOKEN_RE" "$T/old-url" && ok || fail "the token scan misses a token in a URL"
+# and the console installer no longer hands the token to the update script's text
+! grep -nE 'axf_update_script|^  "' "$ROOT/deploy/install-console.sh" | grep -q 'GITHUB_TOKEN' && ok || fail "install-console.sh still writes GITHUB_TOKEN into the update script"
+grep -q 'axf_update_env_prelude "$TOKEN_ENV" GITHUB_TOKEN' "$ROOT/deploy/install-console.sh" && grep -q 'axf_token_env_file "$TOKEN_ENV" GITHUB_TOKEN' "$ROOT/deploy/install-console.sh" && ok || fail "install-console.sh installs the token env file and has the update script read it"
+! grep -nE 'say .*\$\{?GITHUB_TOKEN|echo .*\$\{?GITHUB_TOKEN|set -x' "$ROOT/deploy/install-console.sh" && ok || fail "install-console.sh prints GITHUB_TOKEN (or traces with set -x)"
+
 echo "axf-deploy self-test: $pass checks passed"

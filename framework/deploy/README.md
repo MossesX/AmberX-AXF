@@ -24,6 +24,9 @@ Used by: `deploy/install-console.sh` (the Dev Console), the `web-fastapi-wall` a
 | `axf_wall_verify_url HUB [PATHS]` | `HUB/auth/verify[?user_paths=…]` (no paths = admins only, `/` = every signed-in user) |
 | `axf_wall_labels ARR ROUTER VERIFY_URL` | strip middleware for all five `X-Auth-*` headers, forwardAuth to the hub, router chain strip → wall |
 | `axf_update_script PATH DIR BRANCH LOG CMD [STATUS] [MARKER…]` | root-only (0700) auto-update script: pull, re-run CMD when HEAD moved or a marker exists; optional activity@1 status JSON. `AXF_UPDATE_PRELUDE` / `AXF_UPDATE_FETCH` for private repos |
+| `axf_token_env_file FILE KEY [VALUE] [HUB_ENV] [SAVED]` | a root-only (0600) env file holding `KEY=<token>`, taken from the command line, the hub's `.env`, an older install or the file itself; prints where it came from, never the token |
+| `axf_env_value FILE KEY` | reads one value from an env file (never sources it) |
+| `axf_update_env_prelude FILE KEY…` | the `AXF_UPDATE_PRELUDE` lines that make an update script read `KEY…` from that env file at run time (only when no group or other user can read it) |
 | `axf_cron_file NAME LINE…` | `/etc/cron.d/NAME` (0644) |
 
 Array functions take the **name** of a bash array and append to it (nameref), so arguments are never word-split.
@@ -34,6 +37,19 @@ Array functions take the **name** of a bash array and append to it (nameref), so
   those headers only with the hub's HMAC signature (`X-Auth-Sig`, 120 s, this host) and `*_TRUST_WALL=1`.
 - The wall turns itself on only once the hub can sign someone in, and stays on (saved): a hub outage closes the app.
 - Secret and switch files are written 0600 from the start (umask 077). The update script is 0700: it may carry a token.
+
+## No token in an installed script (Dec 1 2026)
+
+An installed script never carries a token in its own text. The console's auto-update script
+(`/usr/local/bin/axf-console-update`) used to have `GITHUB_TOKEN="ghp_…"` on its command line. Now:
+
+- `deploy/install-console.sh` writes the token to `/etc/axf/console-update.env` (0600, root) with
+  `axf_token_env_file`: from the command line, else the hub's `.env` (`~/hub/.env`), else what an older install saved.
+- The update script reads it from that file when it runs (`axf_update_env_prelude`) and hands it to the installer
+  through the environment. A file that others can read is not read, and the run says so.
+- Nothing prints it: the installer reports only where the token came from.
+- `bash framework/deploy/test.sh` greps everything the helpers install (scripts, cron files, units) for tokens, and
+  proves the scan finds the old plain-text form.
 
 ## A whole installer
 

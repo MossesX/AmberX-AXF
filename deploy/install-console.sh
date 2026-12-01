@@ -54,7 +54,12 @@ if [ -f "$ENVF" ]; then
   . "$ENVF"
 fi
 AXF_TOKEN="${ARG_AXF_TOKEN:-${AXF_TOKEN:-$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)}}"
-GITHUB_TOKEN="${ARG_GITHUB_TOKEN:-${GITHUB_TOKEN:-}}"
+# GITHUB_TOKEN lives in one root-only (0600) env file that the update script reads at run time, so no installed script
+# carries it in its own text (Dec 1 2026: /usr/local/bin/axf-console-update had it in plain text). It comes from, in
+# this order: the command line, the hub's .env (~/hub/.env), what an older install saved, what the file already holds.
+TOKEN_ENV="${AXF_UPDATE_ENV:-/etc/axf/console-update.env}"
+TOKEN_FROM="$(axf_token_env_file "$TOKEN_ENV" GITHUB_TOKEN "$ARG_GITHUB_TOKEN" "${AXF_HUB_ENV:-${HOME:-/root}/hub/.env}" "${GITHUB_TOKEN:-}")"
+GITHUB_TOKEN="$(axf_env_value "$TOKEN_ENV" GITHUB_TOKEN)"
 cat > "$ENVF" <<ENV
 AXF_TOKEN=$AXF_TOKEN
 GITHUB_TOKEN=$GITHUB_TOKEN
@@ -252,14 +257,16 @@ docker network inspect axf-data >/dev/null 2>&1 && { docker network connect axf-
 
 # ---- 5. auto-update ----
 # Pull main every 5 minutes; re-run this installer when it changed, and also while the sign-in wall waits for the hub.
-# Progress goes to update-status.json for the console's Activity banner. The script is root-only (0700): it carries
-# GITHUB_TOKEN for the re-run.
+# Progress goes to update-status.json for the console's Activity banner. The script is root-only (0700) and carries no
+# token: it reads GITHUB_TOKEN from $TOKEN_ENV (0600) when it runs and hands it to the installer through the
+# environment. Nothing prints it.
+AXF_UPDATE_PRELUDE="$(axf_update_env_prelude "$TOKEN_ENV" GITHUB_TOKEN)" \
 AXF_UPDATE_DEPLOY="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl} console" \
 # After every pull, changed or not: host daemons whose own code the pull changed are restarted, one at a time
 # (deploy/host-services/code-refresh.mjs). A builds status commit or a web change restarts nothing.
 AXF_UPDATE_AFTER_PULL="[ -f \"$DIR/deploy/host-services/code-refresh.mjs\" ] && node \"$DIR/deploy/host-services/code-refresh.mjs\" run --detach --from update-cron >/dev/null 2>&1 || true  # host daemons restart on new code" \
 axf_update_script /usr/local/bin/axf-console-update "$DIR" "$BRANCH" /var/log/axf-console-update.log \
-  "GITHUB_TOKEN=\"$GITHUB_TOKEN\" DOMAIN=\"$DOMAIN\" NAME=\"$NAME\" DIR=\"$DIR\" PORT=\"$PORT\" bash \"$DIR/deploy/install-console.sh\"" \
+  "DOMAIN=\"$DOMAIN\" NAME=\"$NAME\" DIR=\"$DIR\" PORT=\"$PORT\" bash \"$DIR/deploy/install-console.sh\"" \
   "$DIR/.axf-console/update-status.json" "$DIR/.axf-console/wall-waiting"
 # One run at a time (Nov 4 2026): a rebuild can take longer than 5 minutes under load, and stacked runs each rebuilt
 # the image and restarted the console (five at once starved Docker and kept it down for about 12 minutes).
@@ -335,4 +342,5 @@ say "Server panel:  $URL/panel"
 say "Setup check:   bash $DIR/deploy/console-doctor.sh   (fixes host issues the console banner lists)"
 # Never print the token itself: this runs every 5 minutes into /var/log/axf-console-update.log (Oct 21 2026).
 say "AXF_TOKEN:     ${AXF_TOKEN:0:4}…   (saved in $ENVF; view it with: cat $ENVF; a signed-in hub admin doesn't need it)"
-[ -n "$GITHUB_TOKEN" ] || say "Tip: re-run with GITHUB_TOKEN=ghp_… for one-click APK / Maven downloads from CI."
+if [ -n "$GITHUB_TOKEN" ]; then say "GITHUB_TOKEN:  set (from: $TOKEN_FROM; kept in $TOKEN_ENV, root only; the update script reads it from there)"
+else say "Tip: put GITHUB_TOKEN=ghp_… in ~/hub/.env (or re-run with it) for one-click APK / Maven downloads from CI."; fi

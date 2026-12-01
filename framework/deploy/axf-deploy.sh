@@ -190,6 +190,57 @@ axf_deploy_log() {
     "$_id" "$_t" "$_sha" "$_from" "$_at" "$_who" "$_host" "$_st" "$_ver" >> "$_f"
 }
 
+# ---------------------------------------------------------------------------------------------------- tokens in env files
+
+# axf_env_value FILE KEY → prints KEY's value from an env file (lines `KEY=value`, the value optionally in single or
+# double quotes; the last one wins). Prints nothing when FILE or KEY is not there. The file is read, never sourced.
+axf_env_value() {
+  [ -f "$1" ] || return 0
+  local _axf_line
+  _axf_line="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$2=" "$1" 2>/dev/null | tail -n1 || true)"
+  [ -n "$_axf_line" ] || return 0
+  _axf_line="${_axf_line#*=}"
+  _axf_line="${_axf_line%$'\r'}"
+  case "$_axf_line" in
+    \"*\") _axf_line="${_axf_line#\"}"; _axf_line="${_axf_line%\"}" ;;
+    \'*\') _axf_line="${_axf_line#\'}"; _axf_line="${_axf_line%\'}" ;;
+  esac
+  printf '%s' "$_axf_line"
+}
+
+# axf_token_env_file FILE KEY [VALUE] [HUB_ENV] [SAVED] → makes FILE a root-only (0600) env file holding KEY=<token>, so
+# no installed script has to carry the token in its own text. The token is, in this order: VALUE (given on the command
+# line), KEY's value in HUB_ENV (the hub's .env), SAVED (what an older install kept elsewhere), or what FILE already
+# holds. Prints where it came from: arg | hub | saved | kept | none. Never prints the token. With none, FILE is still
+# written (empty value) so the reader finds it.
+axf_token_env_file() {
+  local _axf_file="$1" _axf_key="$2" _axf_val="${3:-}" _axf_hub="${4:-}" _axf_saved="${5:-}" _axf_from=arg
+  if [ -z "$_axf_val" ] && [ -n "$_axf_hub" ]; then _axf_val="$(axf_env_value "$_axf_hub" "$_axf_key")"; _axf_from=hub; fi
+  if [ -z "$_axf_val" ]; then _axf_val="$_axf_saved"; _axf_from=saved; fi
+  if [ -z "$_axf_val" ]; then _axf_val="$(axf_env_value "$_axf_file" "$_axf_key")"; _axf_from=kept; fi
+  [ -n "$_axf_val" ] || _axf_from=none
+  mkdir -p "$(dirname "$_axf_file")"
+  (umask 077; printf '# Written by framework/deploy/axf-deploy.sh (axf_token_env_file). Root only (0600): read by the update script, never copied into it.\n%s=%s\n' "$_axf_key" "$_axf_val" > "$_axf_file.tmp")
+  chmod 600 "$_axf_file.tmp"
+  mv -f "$_axf_file.tmp" "$_axf_file"
+  printf '%s\n' "$_axf_from"
+}
+
+# axf_update_env_prelude FILE KEY… → prints the shell lines an update script runs to take KEY… from FILE into its
+# environment (use as AXF_UPDATE_PRELUDE). The file is read line by line, never sourced, and only when it is a regular
+# file no group or other user can read; a missing file is not an error (the installer then runs without the token).
+# The generated lines carry the file's path and the key names, never a value.
+axf_update_env_prelude() {
+  local _axf_file="$1" _axf_k; shift
+  printf '%s\n' "# Tokens are read from a root-only env file at run time; none is written in this script."
+  printf '%s\n' "_axf_env=\"$_axf_file\""
+  printf '%s\n' 'if [ -f "$_axf_env" ] && [ -z "$(find "$_axf_env" -maxdepth 0 -perm /077 2>/dev/null)" ]; then'
+  for _axf_k in "$@"; do
+    printf '%s\n' "  _axf_v=\"\$(grep -E '^$_axf_k=' \"\$_axf_env\" | tail -n1 | cut -d= -f2-)\"; [ -n \"\$_axf_v\" ] && export $_axf_k=\"\$_axf_v\""
+  done
+  printf '%s\n' 'elif [ -e "$_axf_env" ]; then echo "update: $_axf_env is readable by others: not read (chmod 600 it)" >&2; fi' 'unset _axf_v _axf_env'
+}
+
 # ---------------------------------------------------------------------------------------------------- auto-update
 
 # axf_update_script PATH DIR BRANCH LOG COMMAND [STATUS_FILE] [RERUN_MARKER…]
