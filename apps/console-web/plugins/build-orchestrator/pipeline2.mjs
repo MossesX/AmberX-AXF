@@ -240,6 +240,8 @@ const SPLIT_MODEL = MODEL_IDS[modelKey('fable')] || 'fable';
 
 function splitAll(store, env, out, only = '') {
   for (const b of p2Builds(store).filter((x) => at(x, 'pending', 'splitting') && (!only || x.id === only))) {
+    // on hold: nothing of a held build moves, the split included, until it is released
+    if (P2.isHeld(b)) { out.waits.push({ id: b.id, why: 'on hold: release it to have it split' }); continue; }
     // build-id@1: nothing is split that the intake gate refuses (a build that reached here without passing the
     // dispatcher's gate pass is checked now, parked as Rejected and reported; it never runs without a person)
     try {
@@ -346,7 +348,7 @@ const allDeferred = (b, builds) => { const l = P2.liveSteps(b).filter((s) => !s.
 /* ------------------------------------------------------------------ one active build, then main into each step */
 
 /** On hold (Brett's Hold on a build that waits its turn): it keeps its place and is not activated until released. */
-export const isHeld = (b) => !!str(b?.pipeline?.heldAt, 40);
+export const isHeld = (b) => P2.isHeld(b);
 /** Waiting its turn: at `split`, or failed there with attempts left (a build that failed while it waited starts like any other). */
 export const waitsTurn = (b, max = P2.MAX_ATTEMPTS) => P2.WAITING.includes(b.status) || (b.status === P2.FAILED && P2.WAITING.includes(b.failedFrom) && !P2.gaveUp(b, max));
 /**
@@ -889,6 +891,8 @@ function ensureDraftPr(b, env, out) {
 /** One build past the line: main into its steps, ended sessions swept, steps out to its slot pool, build-complete. */
 function work(b0, env, out, { launch }) {
   let b = b0;
+  // stopped stays stopped: nothing of a held build is pulled, swept or launched until it is released
+  if (isHeld(b)) { out.waits.push({ id: b.id, why: 'on hold: release it to carry on' }); return; }
   // stopped at a budget cap (build-budget@1): nothing of it is pulled, swept or launched until the cap allows it again
   if (P2.isBudgetStopped(b)) { out.waits.push({ id: b.id, why: `stopped at its budget (${b.budgetStop.kind === 'build' ? 'per build' : 'daily'}: $${b.budgetStop.spentUsd} of $${b.budgetStop.capUsd}): it goes on by itself once the cap allows it` }); return; }
   // attempts used up: the contract refuses every move, so nothing is tried (the watchdog alerted; a retry resets it)
@@ -914,6 +918,7 @@ function work(b0, env, out, { launch }) {
 export function retryBuild(id, { by = process.env.AXF_ACTOR || 'console', why = '' } = {}) {
   const b = findBuildRow(id);
   if (!b || b.flow !== P2.FLOW) throw Object.assign(new Error(`${id} is not a Pipeline 2.0 build`), { code: 2 });
+  if (isHeld(b)) throw Object.assign(new Error(`${b.id} is on hold: release it first`), { code: 2 });
   const failedSteps = b.steps.filter((s) => s.status === P2.FAILED);
   if (b.status !== P2.FAILED && !failedSteps.length) throw Object.assign(new Error(`${b.id} is ${P2.labelOf(b.status, b.attempt)} with no failed step: nothing to retry`), { code: 2 });
   const reason = `Retry by ${by}${why ? `: ${why}` : ''}`;
@@ -1006,6 +1011,8 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
     const w = (r?.waits ?? []).find((x) => x.id === b.id && !x.step);
     return P2.holdsActive(cur) ? `${b.id} has the active place: ${now}.` : w ? `${b.id} is in line (${now}): ${w.why}.` : `${b.id}: ${now}.`;
   };
+  // stopped stays stopped: a held build takes only a release or a cancel (archive)
+  if (isHeld(b) && ['retry', 'rebuild', 'run-ci', 'land'].includes(action)) refuse(`${b.id} is on hold: release it first`);
   switch (action) {
     case 'run-all': case 'defer': {
       // by hand: the pipeline's own answer (run-all) may be replaced, a person's stands
@@ -1039,6 +1046,8 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
     }
     case 'release': {
       if (!isHeld(b)) refuse(`${b.id} is not on hold`);
+      // a started build returns into the active place: only when no other build has it
+      if (P2.holdsActive(b) && !P2.besideLine(b)) { const other = P2.activeBuild(p2Builds(loadStore()).filter((x) => x.id !== b.id)).active; if (other) refuse(`${other.id} has the active place: release ${b.id} once that build has landed, or cancel it`); }
       setHold(false);
       return done(`Released. ${where(pass(b.id, env))}`);
     }
@@ -1092,6 +1101,8 @@ function advanceEmergency(env, out, { launch, build = '' }) {
   try { syncGrants(loadStore()); } catch (e) { logLine({ event: 'emergency-grants', error: str(e.message) }); }
   for (const e0 of P2.emergencyBuilds(p2Builds(loadStore()))) {
     if (build && e0.id !== build) continue;
+    // stopped stays stopped: a held emergency build is not activated or worked on until it is released
+    if (isHeld(e0)) { out.waits.push({ id: e0.id, why: 'on hold: release it to carry on' }); continue; }
     let e = e0;
     if (!P2.holdsActive(e)) {
       if (!move(e.id, 'pulling-main', { why: 'emergency build: skips the line' })) continue;

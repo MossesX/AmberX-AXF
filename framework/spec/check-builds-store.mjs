@@ -10,6 +10,9 @@ import { fileURLToPath } from 'node:url';
 import * as c from '../plan/builds-store-core.mjs';
 import * as m from '../plan/builds-merge-core.mjs';
 import { FIX_LINK_STATES } from '../core/fix-pr.mjs';
+import * as PS from '../core/pipeline-status.mjs';
+import * as LC from '../../deploy/lander/lander-core.mjs';
+import * as WD from '../../deploy/watchdog/core.mjs';
 
 let n = 0; const t = (name, fn) => { try { fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
 const at = '2026-10-31T10:00:00.000Z';
@@ -648,6 +651,74 @@ t('build-id: the real writer keeps planRef and the rejected status through withS
   const jd = join(dir, 'store.journal');
   const lines = readdirSync(jd).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(join(jd, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
   assert.equal(lines.filter((l) => l.action === 'migrate-build-id').length, 1, 'the migration is one journal line');
+});
+
+// ------------------------------------------------------------------ stopped stays stopped (Dec 1 2026)
+t('stopped stays stopped: three stopped builds sent back to pending are held where they are, by every writer', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'axf-stopped-'));
+  const env = { ...process.env, AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILD_IDS_DIR: join(dir, 'ids'), AXF_BUILDS_LIVE: '0', AXF_BUILDS_EXPORT: '0', AXF_BUILD_HOOKS: '0' };
+  const io = fileURLToPath(new URL('../cli/builds-store.mjs', import.meta.url));
+  const coreUrl = JSON.stringify(fileURLToPath(new URL('../plan/builds-store-core.mjs', import.meta.url)));
+  const run = (code) => { const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import * as io from ${JSON.stringify(io)}; import * as c from ${coreUrl};\n${code}`], { env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout.trim().split('\n').pop()); };
+  const cli = (args) => spawnSync(process.execPath, [io, ...args, '--json'], { env, encoding: 'utf8' });
+  const row = `(id) => { const b = io.loadStore().builds.find((x) => x.id === id); return { id, status: b.status, failedFrom: b.failedFrom || '', heldAt: b.pipeline?.heldAt || '', heldBy: b.pipeline?.heldBy || '', heldWhy: b.pipeline?.heldWhy || '', notes: b.notes.map((n) => n.text) }; }`;
+  // the Dec 1 case: one build stopped while building, one stopped while its CI ran (failed there), one built and waiting to land
+  run(`const at = '2026-12-01T09:00:00.000Z';
+    io.withStore((s) => { for (const id of ['stop-a', 'stop-b', 'stop-c', 'waits']) s.builds.push(c.normBuild({ id, title: id, flow: 'pipeline-2', status: 'pending', steps: [{ id: 's1', text: 'x', model: 'Opus' }], createdAt: at }, { now: at })); return s; }, { by: 't' });
+    for (const id of ['stop-a', 'stop-b', 'stop-c', 'waits']) io.setFlowStatus(id, 'split', { by: 't' });
+    io.setFlowStatus('stop-a', 'building', { by: 't' });
+    io.withStore((s) => { const b = c.findBuild(s, 'stop-b'); b.status = 'running-ci'; b.emergency = { at, by: 'Brett' }; const x = c.findBuild(s, 'stop-c'); x.status = 'build-complete'; x.hand = { at, by: 'Brett' }; return s; }, { by: 't' });
+    io.setFlowStatus('stop-b', 'failed', { by: 'watchdog', why: 'session stopped' });
+    console.log('{}');`);
+  const f = cli(['flow', 'stop-a', 'pending', '--by', 'claude-overnight']);
+  assert.equal(f.status, 1, 'flow <id> pending on a started build is refused'); assert.equal(JSON.parse(f.stdout).ok, false); assert.match(JSON.parse(f.stdout).error, /held/);
+  const st = cli(['set-status', 'stop-b', 'pending', '--by', 'claude-overnight']);
+  assert.equal(st.status, 1, 'set-status pending on a started build is refused'); assert.equal(JSON.parse(st.stdout).status, 'failed'); assert.match(JSON.parse(st.stdout).why, /held/);
+  const o = run(`const r = io.withStore((s) => { const b = c.findBuild(s, 'stop-c'); b.status = 'pending'; b.title = 'rewritten'; return s; }, { by: 'reconciler' });
+    const w = io.withStore((s) => { c.findBuild(s, 'waits').status = 'pending'; return s; }, { by: 'reconciler' });
+    const row = ${row};
+    console.log(JSON.stringify({ a: row('stop-a'), b: row('stop-b'), c: row('stop-c'), title: io.loadStore().builds.find((x) => x.id === 'stop-c').title, held: r.heldInstead.map((x) => x.id), waitsHeld: w.heldInstead.length, waits: row('waits') }));`);
+  assert.deepEqual([o.a.status, o.b.status, o.b.failedFrom, o.c.status], ['building', 'failed', 'running-ci', 'build-complete'], 'each build stays at the status it was stopped at');
+  for (const x of [o.a, o.b, o.c]) { assert.ok(x.heldAt, `${x.id} is held`); assert.match(x.heldWhy, /stopped/); assert.ok(x.notes.some((n) => /never sent back to Pending/.test(n)), `${x.id} has the note`); }
+  assert.equal(o.a.heldBy, 'claude-overnight'); assert.equal(o.c.heldBy, 'reconciler'); assert.equal(o.title, 'stop-c', 'nothing else of the refused write is kept');
+  assert.deepEqual(o.held, ['stop-c']); assert.equal(o.waitsHeld, 0); assert.equal(o.waits.heldAt, '', 'a build that never started is not touched by the guard');
+  // sent back a second time (the Dec 1 loop): still held, the same hold, no second note
+  cli(['flow', 'stop-a', 'pending']); cli(['set-status', 'stop-a', 'pending']); cli(['flow', 'stop-a', 'split']);
+  const again = run(`const row = ${row}; console.log(JSON.stringify(row('stop-a')));`);
+  assert.equal(again.status, 'building'); assert.equal(again.heldAt, o.a.heldAt, 'the first hold stands'); assert.equal(again.heldBy, 'claude-overnight');
+  // nothing picks a held build up: not the active place, not the lander's line, not the watchdog
+  const store = JSON.parse(readFileSync(env.AXF_BUILDS_STORE, 'utf8'));
+  const stopped = store.builds.filter((b) => b.id.startsWith('stop-'));
+  assert.equal(stopped.length, 3); assert.ok(stopped.every((b) => PS.isHeld(b) && PS.hasStarted(b) && !PS.holdsPlace(b)));
+  assert.equal(PS.activeBuild(store.builds).active, null, 'a held build gives up the active place');
+  assert.ok(stopped.every((b) => !LC.isLanding(b)), 'the lander never lands, retries or fixes a held build'); assert.deepEqual(LC.lineOf(store.builds), []);
+  assert.deepEqual(WD.findIssues(store, { now: Date.parse('2026-12-05T00:00:00Z') }).filter((i) => i.build.startsWith('stop-')), [], 'the watchdog leaves a held build alone, however old');
+  // only a release or an archive moves one
+  const end = run(`const row = ${row};
+    const plain = io.withStore((s) => { const b = c.findBuild(s, 'stop-a'); b.pipeline = { ...b.pipeline, heldAt: '', heldBy: '', heldWhy: '' }; return s; }, { by: 'dispatcher', action: 'pipeline:tick' });
+    const afterPlain = row('stop-a');
+    io.setFlowStatus('waits', 'pulling-main', { by: 'orchestrator' });
+    const blocked = io.withStore((s) => { const b = c.findBuild(s, 'stop-a'); b.pipeline = { ...b.pipeline, heldAt: '' }; return s; }, { by: 'Brett', action: 'pipeline2:release' });
+    const afterBlocked = row('stop-a');
+    io.setFlowStatus('waits', 'archived', { by: 'Brett' });
+    const rel = io.withStore((s) => { const b = c.findBuild(s, 'stop-a'); b.pipeline = { ...b.pipeline, heldAt: '', heldBy: '', heldWhy: '' }; return s; }, { by: 'Brett', action: 'pipeline2:release' });
+    io.setFlowStatus('stop-b', 'archived', { by: 'Brett' });
+    console.log(JSON.stringify({ plain: plain.refused.map((x) => x.why), afterPlain, blocked: blocked.refused.map((x) => x.why), afterBlocked, rel: rel.refused.length, a: row('stop-a'), b: row('stop-b') }));`);
+  assert.match(end.plain[0], /only a release or an archive/); assert.ok(end.afterPlain.heldAt, 'a plain write cannot drop the hold');
+  assert.match(end.blocked[0], /waits has the active place/); assert.ok(end.afterBlocked.heldAt, 'no release into a taken active place');
+  assert.equal(end.rel, 0); assert.equal(end.a.heldAt, '', 'the release frees it'); assert.equal(end.a.status, 'building');
+  assert.equal(end.b.status, 'archived', 'a held build can be archived');
+});
+t('stopped stays stopped: the pure guard (enforceStopped, sendsBack, hasStarted)', () => {
+  const b = (o) => ({ flow: 'pipeline-2', notes: [], ...o });
+  assert.ok(PS.hasStarted(b({ status: 'pulling-main' }))); assert.ok(PS.hasStarted(b({ status: 'failed', failedFrom: 'building' }))); assert.ok(PS.hasStarted(b({ status: 'archived', archivedFrom: 'ready' })));
+  for (const x of [b({ status: 'split' }), b({ status: 'failed', failedFrom: 'split' }), b({ status: 'landed' }), { status: 'running' }]) assert.ok(!PS.hasStarted(x));
+  assert.ok(PS.sendsBack(b({ status: 'building' }), 'pending')); assert.ok(PS.sendsBack(b({ status: 'building' }), 'split')); assert.ok(!PS.sendsBack(b({ status: 'building' }), 'failed')); assert.ok(!PS.sendsBack(b({ status: 'archived', archivedFrom: 'building' }), 'pending'));
+  const before = { builds: [b({ id: 'x', status: 'sending' }), b({ id: 'y', status: 'split' })] };
+  const same = PS.enforceStopped(before, before); assert.equal(same.store, before);
+  const r = PS.enforceStopped(before, { builds: [b({ id: 'x', status: 'pending' }), b({ id: 'y', status: 'pending' })] }, { at, by: 'w' });
+  assert.deepEqual(r.held.map((x) => [x.id, x.from, x.to]), [['x', 'sending', 'pending']]);
+  assert.deepEqual([r.store.builds[0].status, r.store.builds[0].pipeline.heldAt, r.store.builds[0].pipeline.heldBy, r.store.builds[1].status], ['sending', at, 'w', 'pending']);
 });
 
 console.log(`builds-store: ${n} checks passed`);

@@ -229,6 +229,22 @@ marked reset with its reason, like every other way past the ceiling.
     stale-row watchdog skip Pipeline 2.0 builds, and the builds@1 planner runs only while a builds@1 build is queued or
     building.
 
+## Stopped stays stopped (Dec 1 2026)
+
+A build that has started (reached `pulling-main`: active, built, landing, or failed or archived from there) is never
+sent back to wait its turn. `builds-store.mjs flow <id> pending`, `set-status <id> pending` and any write that puts
+`pending`, `splitting` or `split` on it are refused (exit 1), and the build is **held where it is** instead, with the
+existing `pipeline.heldAt / heldBy / heldWhy` fields and one note. No new status, list or screen.
+
+- The guard is `enforceStopped` in `framework/core/pipeline-status.mjs`, run by the store on every write before
+  `enforceFlow` (`hasStarted`, `sendsBack`, `isHeld`, `holdsPlace` are its helpers).
+- A held build is skipped by the split, the activation (`nextToActivate`), the dispatcher (`work`, the emergency
+  lane), the lander (`isLanding`) and the watchdog (`findIssues`). Retry, rebuild, run-ci and land are refused on it.
+- A held build gives up the active place while it is held (`holdsPlace`), so the line moves on.
+- Only a release (the `release` action; a write whose action ends in `:release` or carries `release: true`) or an
+  archive moves it. A plain write that drops the hold is put back. A release is refused while another build has the
+  active place.
+
 ## Orchestrator flow (status core)
 
 - `pending` → `splitting`, a build with no build steps (every build Plan Studio sends): Fable designs the build steps

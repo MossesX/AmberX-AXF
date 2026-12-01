@@ -51,6 +51,17 @@ export const WAITING = Object.freeze(['split']);
 /** A build that failed while active still holds the one active place (its retry continues forward). */
 export const holdsActive = (b) => !!b && b.flow === FLOW && !b.deleted && (ACTIVE.includes(b.status) || (b.status === FAILED && ACTIVE.includes(b.failedFrom)));
 /**
+ * On hold (`pipeline.heldAt / heldBy / heldWhy`): Brett's Hold on a build that waits its turn, or a started build that
+ * was stopped (stopped-stays-stopped, below). Nothing splits, activates, launches, lands, retries or relaunches a held
+ * build; only a release or an archive moves it.
+ */
+export const isHeld = (b) => !!b && !!b.pipeline && typeof b.pipeline === 'object' && !!str(b.pipeline.heldAt, 40);
+/**
+ * Does the build take up the one active place right now? A held build that had it gives the place up while it is held
+ * (nothing of it runs, so the line moves on); it is released back only when the place is free (enforceStopped).
+ */
+export const holdsPlace = (b) => holdsActive(b) && !isHeld(b);
+/**
  * Emergency builds (Brett, Nov 20 2026): a build Brett sent to emergency from his signed-in console carries
  * `emergency: { at, by }`. It skips the line: it never waits for the active place and never holds it (so it runs beside
  * the active build, in the emergency slot pool), and the lander takes it before every other build.
@@ -402,7 +413,7 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     for (const k of ['failedFrom', 'archivedFrom']) if (!(k in t.rec)) delete out[k]; // cleared by the move: never left over from the writer's copy
     return out;
   };
-  const holder = (id) => (after?.builds ?? []).find((x) => x.id !== id && holdsActive(x) && !besideLine(x)) ?? null;
+  const holder = (id) => (after?.builds ?? []).find((x) => x.id !== id && holdsPlace(x) && !besideLine(x)) ?? null;
   const builds = (after?.builds ?? []).map((b) => {
     const prev = old.get(b.id);
     if (!isP2(b) && !isP2(prev)) return b;
@@ -454,6 +465,62 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     return stepsChanged ? { ...next, steps } : next;
   });
   return { store: { ...after, builds }, refused };
+}
+
+/* ------------------------------------------------------------------ stopped stays stopped */
+
+/**
+ * Stopped stays stopped (Brett, Dec 1 2026: three stopped builds were sent back to Pending and started again by
+ * themselves). A Pipeline 2.0 build that has started (reached the main pull: active, built, landing, or failed or
+ * archived from there) is never sent back to wait its turn. A write that asks for it (`flow <id> pending`,
+ * `set-status pending`, any writer that puts `pending`, `splitting` or `split` on it) is refused, and the build is
+ * held instead, where it is, with the hold fields every reader already knows (`pipeline.heldAt / heldBy / heldWhy`).
+ * No new status and no new list: a held build is skipped by the split, the activation, the dispatcher, the lander and
+ * the watchdogs (isHeld) until Brett releases it or it is archived.
+ */
+export const BEFORE_LINE = Object.freeze(BUILD_FLOW.slice(0, BUILD_FLOW.indexOf('pulling-main')));
+/** Has this Pipeline 2.0 build started (reached the main pull, wherever it is now)? Landed builds are done, not started. */
+export const hasStarted = (b) => !!b && b.flow === FLOW && !b.deleted && b.status !== 'landed' && reached(b, 'pulling-main');
+/** Would moving `b` to `to` send a started build back to wait its turn? (The move the guard answers with a hold.) */
+export const sendsBack = (b, to) => hasStarted(b) && !PARKED.includes(b.status) && BEFORE_LINE.includes(to);
+/** The hold fields for a stopped build. */
+export const stopHold = ({ at, by = 'store', why = '' } = {}) => ({ heldAt: str(at, 40) || new Date().toISOString(), heldBy: str(by, 80) || 'store', heldWhy: str(why, 300) });
+/**
+ * The store's guard for it (builds-store withStore runs it on every write, before enforceFlow). Pure.
+ * → { store, held: [{ id, from, to, why }], refused: [{ id, from, to, why }] }
+ *  - a write that sends a started build back (sendsBack) keeps nothing of itself on that build: the record stays as it
+ *    was, gains the hold (kept as it is when the build is held already) and one note saying who asked;
+ *  - a held started build stays held: a write that drops the hold is put back unless it is a release (`release: true`,
+ *    set by the release actions) or it archives the build; a release while another build has the active place is
+ *    refused too (the build would come back as a second active build).
+ */
+export function enforceStopped(before, after, { at, by = 'store', release = false } = {}) {
+  const old = new Map((before?.builds ?? []).map((b) => [b.id, b]));
+  const when = str(at, 40) || new Date().toISOString();
+  const who = str(by, 80) || 'store';
+  const held = []; const refused = [];
+  const withNote = (b, text) => { const notes = Array.isArray(b.notes) ? b.notes : []; return lastOf(notes)?.text === text ? b : { ...b, notes: [...notes, { text, at: when, by: 'store' }] }; };
+  const builds = (after?.builds ?? []).map((b) => {
+    const prev = old.get(b.id);
+    if (!prev || !hasStarted(prev) || b.deleted) return b;
+    if (sendsBack(prev, b.status)) {
+      const why = `a started build is never sent back to ${labelOf(b.status) === 'Pending' ? 'Pending' : b.status}: it is held where it is (${labelOf(prev.status, prev.attempt)}) until Brett releases it or it is archived`;
+      held.push({ id: b.id, from: prev.status, to: b.status, why });
+      const keepHold = isHeld(prev);
+      const pipeline = keepHold ? prev.pipeline : { ...(prev.pipeline ?? {}), ...stopHold({ at: when, by: who, why: `stopped: ${who} asked for ${b.status}` }) };
+      return withNote({ ...prev, pipeline }, `Store: refused ${prev.status} → ${b.status} (asked by ${who}): ${why}.`);
+    }
+    if (isHeld(prev) && !isHeld(b) && !PARKED.includes(b.status)) {
+      const other = holdsActive(prev) && !besideLine(prev) ? (after?.builds ?? []).find((x) => x.id !== b.id && holdsPlace(x) && !besideLine(x)) : null;
+      const why = !release ? 'a stopped build stays held: only a release or an archive moves it' : other ? `${other.id} has the active place: release it once that build has landed, or archive it` : '';
+      if (why) {
+        refused.push({ id: b.id, from: 'held', to: 'released', why });
+        return withNote({ ...prev }, `Store: refused a release by ${who}: ${why}.`);
+      }
+    }
+    return b;
+  });
+  return { store: held.length || refused.length ? { ...after, builds } : after, held, refused };
 }
 
 /* ------------------------------------------------------------------ the flow's pure decisions */
@@ -527,7 +594,7 @@ export function pinnedAccount(accounts = [], step = {}, { model = step?.model ||
  * (emergencyBuilds and handBuilds list them).
  */
 export function activeBuild(builds = []) {
-  const act = builds.filter((b) => holdsActive(b) && !besideLine(b)).sort((a, b) => String(a.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? a.statusAt).localeCompare(String(b.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? b.statusAt)));
+  const act = builds.filter((b) => holdsPlace(b) && !besideLine(b)).sort((a, b) => String(a.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? a.statusAt).localeCompare(String(b.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? b.statusAt)));
   return { active: act[0] ?? null, others: act.slice(1) };
 }
 

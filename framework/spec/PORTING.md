@@ -430,6 +430,13 @@ statuses, forward-only `transition` / `checkTransition`, `enforceFlow` (the stor
 Android work): AmberX reads build rows through the console's REST and shows the status string it is given; a Kotlin
 `PipelineStatus.kt` answering the fixture's transitions is needed only once an Android surface writes build statuses.
 
+## Deferred: stopped stays stopped (Dec 1 2026)
+
+Build pipeline-tighten-up-all-in-one-build adds `enforceStopped`, `hasStarted`, `sendsBack`, `isHeld` and `holdsPlace`
+to `framework/core/pipeline-status.mjs` (a started build sent back to pending is held instead; a held build gives up
+the active place). Checked in `framework/spec/check-builds-store.mjs`. **Kotlin twin deferred** with the rest of the
+pipeline-2@1 contract: no Android surface writes build statuses.
+
 ## Deferred: pipeline-status@1 view and build-clash@1 (Nov 24 2026)
 
 Hand build psync-a-core-2 (pipeline sync, part A) adds two pure reference engines: `pipelineView` / `pipelineContext` /

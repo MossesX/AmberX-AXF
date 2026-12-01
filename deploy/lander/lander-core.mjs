@@ -181,6 +181,8 @@ export function isLanding(b) {
   if (typeof b.id !== 'string' || !b.id || b.status === 'rejected' || b.rejection) return false;
   // a fix build whose one CI run was red is closed (fix-pr@1): it is out of the line for good, the next attempt is another build
   if (b.status === 'failed' && b.failure?.retry === 'closed') return false;
+  // stopped stays stopped: a build on hold (pipeline.heldAt) is not landed, retried or given a fix session until it is released
+  if (b.pipeline && typeof b.pipeline === 'object' && b.pipeline.heldAt) return false;
   const s = failedIn(b);
   return LANDING.includes(s) && s !== 'landed';
 }

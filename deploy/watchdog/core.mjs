@@ -139,6 +139,8 @@ export function findIssues(store, { probes = {}, now = Date.now(), settings = no
     if (P2.isHand(b) && !landerOwned(b)) continue;
     // stopped at a budget cap (build-budget@1): held on purpose until the cap allows it again
     if (P2.isBudgetStopped(b)) continue;
+    // stopped stays stopped: a build on hold is never nudged, failed or relaunched; only a release or an archive moves it
+    if (P2.isHeld(b)) continue;
     // the lander retries its own failures (its own backoff); once the attempts are used up the contract stops it too,
     // and that is a give-up like any other (one alert: only a reset moves the build on)
     if (b.status === FAILED && landerOwned(b) && !P2.gaveUp(b, S.maxAttempts)) continue;
