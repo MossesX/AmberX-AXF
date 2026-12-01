@@ -278,6 +278,9 @@ jobs:
           pip install --quiet shellcheck-py==0.10.0.1
           shellcheck -x framework/deploy/*.sh
           bash framework/deploy/test.sh
+          for f in deploy/claude-loop/*.sh deploy/tmux-keepalive/keepalive.sh; do bash -n "$f"; done
+          shellcheck deploy/claude-loop/run.sh deploy/claude-loop/test.sh deploy/tmux-keepalive/keepalive.sh
+          bash deploy/claude-loop/test.sh   # the overnight check-in: never queues or starts a build, memory outside the checkout, one at a time, headless through claude-headless.sh
       - name: Agent add-ons — every *.addon.json / addons/<id>/addon.json passes validateAddon (framework/core/agents.ts)
         run: npx -y tsx framework/spec/check-addons.mts
       - name: Plugin lifecycle — plugins that follow plugin-lifecycle@1 have install/uninstall scripts and no stale references

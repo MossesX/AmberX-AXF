@@ -302,6 +302,11 @@ axf_lander_install "$DIR" || echo "lander: not installed (see above)"  # axf-plu
 # takes the period; it judges by build ID, with no allowed list) and the one-id migration (the store stamped once, a
 # legacy record for every build that exists). Idempotent; never stops the deploy. The console itself was just started
 # above on this code.
+# The overnight check-in (deploy/claude-loop, in the repo since Dec 1 2026): a headless Claude session every 30
+# minutes that checks the pipeline and repairs what it can; it never queues or starts a build. Its memory file and log
+# live outside the checkout (~/hub/data/amberx-axf/claude-loop). A first install takes over the hand-made
+# /root/claude-loop. Idempotent; never stops the deploy.
+[ -f "$DIR/deploy/claude-loop/install.sh" ] && { bash "$DIR/deploy/claude-loop/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "overnight check-in not installed: bash $DIR/deploy/claude-loop/install.sh --dir $DIR"; }
 [ -f "$DIR/deploy/build-id/install.sh" ] && { bash "$DIR/deploy/build-id/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "one build ID not installed: bash $DIR/deploy/build-id/install.sh --dir $DIR"; }
 # Rotated Claude tokens (refresh-token-save, Nov 6 2026): the live login's renewals reach its saved copy within a minute,
 # and pairs AI keys renews reach the host's logins. Builds' own copies save back by themselves (claude-headless.sh).
