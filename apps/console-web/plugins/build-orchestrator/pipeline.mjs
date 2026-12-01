@@ -144,6 +144,8 @@ import { editConfig as editWorkersConfig, paths as workerPaths, reap as workersR
 import { childEnv, paths as loginPaths, release as releaseLogin, snapshot as snapshotLogin } from '../../../../deploy/claude-login.mjs';
 import * as SW from '../../../../deploy/account-switch.mjs';
 import { classify as classifyLimit } from '../../../../framework/core/claude-limit-detect.mjs';
+import { checkWrite as checkSettingWrite } from '../../../../framework/core/settings-sources.mjs';
+import { loadSources as loadSettingsSources } from '../../../../framework/cli/settings-audit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');
@@ -200,6 +202,9 @@ export function loadSettings(env = process.env) {
  * Save the pipeline's own keys. A key whose one source is elsewhere is never stored here: `parallelPerAccount` is saved
  * as claude-workers limits.building (the one key), `autoQueue` and `briefMaxBytes` are refused with where to set them.
  */
+const SETTINGS_STORE = 'plugin:build-orchestrator/pipeline.mjs';
+let sourcesReg = null;
+const sourcesRegistry = () => (sourcesReg ??= (() => { try { return loadSettingsSources(); } catch { return { sources: [] }; } })());
 export function saveSettings(patch, env = process.env) {
   const f = files(); const own = { ...(patch ?? {}) };
   if (own.parallelPerAccount !== undefined) {
@@ -208,6 +213,8 @@ export function saveSettings(patch, env = process.env) {
     delete own.parallelPerAccount;
   }
   for (const k of ['autoQueue', 'briefMaxBytes']) if (own[k] !== undefined) throw Object.assign(new Error(`${k} is not stored in the pipeline settings: set the ${P.ALIAS_KEYS[k]}`), { code: 2 });
+  // settings-sources@1 resolver: a key another store owns, or a retired alias, is never written here
+  for (const k of Object.keys(own)) { const w = checkSettingWrite(sourcesRegistry(), { key: k, store: SETTINGS_STORE }); if (!w.ok) throw Object.assign(new Error(w.why), { code: 2, reason: w.code }); }
   const cur = readJson(f.settings, {}) ?? {};
   const next = P.normSettings({ ...cur, ...own });
   // old keys still in the file stay until migrateSettings() has moved them (they are read aliases); nothing adds them

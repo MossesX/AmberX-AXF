@@ -1,0 +1,36 @@
+{
+ "$axf": "settings-sources-fixture@1",
+ "readme": "Replayed by framework/spec/check-settings-sources.mjs (framework/core/settings-sources.mjs) and apps/console-web/server/test_settings_sources.py (settings_sources.py): both resolvers give the same answer for every case.",
+ "registry": {
+  "$axf": "settings-sources@1",
+  "sources": [
+   { "id": "builds.atOnce", "label": "Builds at once", "store": { "file": "<agent-slots dir>/build-limit.json", "key": "maxBuilds", "module": "framework/cli/build-limit.mjs" },
+     "aliases": [ { "key": "maxAgents", "store": "<agent-slots dir>/settings.json", "module": "framework/cli/agent-slots.mjs" } ] },
+   { "id": "builds.sessionsPerAccount", "label": "Sessions per account", "store": { "file": "<claude-accounts data>/workers.json", "key": "limits.building", "perItem": "perAccount.<name>.building", "module": "deploy/claude-workers.mjs" },
+     "aliases": [ { "key": "parallelPerAccount", "store": "<pipeline dir>/settings.json", "module": "plugin:build-orchestrator/pipeline.mjs" },
+                  { "key": "parallel", "store": "<pipeline dir>/accounts.json", "module": "plugin:build-orchestrator/pipeline.mjs" },
+                  { "key": "builds.maxParallel", "store": "Claude settings", "module": "plugin:claude-settings/registry.json" } ] },
+   { "id": "builds.launchWithoutAsking", "label": "Launch builds without asking", "store": { "file": "Claude settings", "key": "builds.launchWithoutAsking", "module": "plugin:claude-settings/registry.json" },
+     "aliases": [ { "key": "autoQueue", "store": "<pipeline dir>/settings.json", "module": "plugin:build-orchestrator/pipeline.mjs" } ] }
+  ]
+ },
+ "cases": [
+  { "name": "the owner writes its key", "key": "maxBuilds", "store": "framework/cli/build-limit.mjs", "ok": true, "code": "", "known": true, "owner": "builds.atOnce" },
+  { "name": "another store writes an owned key", "key": "maxBuilds", "store": "framework/cli/agent-slots.mjs", "ok": false, "code": "not_owner", "known": true, "owner": "builds.atOnce" },
+  { "name": "no store named: an owned key is refused", "key": "maxBuilds", "store": "", "ok": false, "code": "not_owner", "known": true, "owner": "builds.atOnce" },
+  { "name": "the alias in its old store", "key": "maxAgents", "store": "framework/cli/agent-slots.mjs", "ok": false, "code": "alias", "known": true, "owner": "builds.atOnce" },
+  { "name": "a long alias name from any store", "key": "maxAgents", "store": "plugin:agent-slots/server/routes.py", "ok": false, "code": "alias", "known": true, "owner": "builds.atOnce" },
+  { "name": "a short alias name in an unrelated store is that store's own key", "key": "parallel", "store": "plugin:other/store.mjs", "ok": true, "code": "", "known": false, "owner": "" },
+  { "name": "the short alias in its old store", "key": "parallel", "store": "apps/console-web/plugins/build-orchestrator/pipeline.mjs", "ok": false, "code": "alias", "known": true, "owner": "builds.sessionsPerAccount" },
+  { "name": "a per-item key from the owner", "key": "perAccount.hulu.building", "store": "deploy/claude-workers.mjs", "ok": true, "code": "", "known": true, "owner": "builds.sessionsPerAccount" },
+  { "name": "a per-item key from another store", "key": "perAccount.hulu.building", "store": "plugin:build-orchestrator/pipeline.mjs", "ok": false, "code": "not_owner", "known": true, "owner": "builds.sessionsPerAccount" },
+  { "name": "a plugin owner by repo path", "key": "builds.launchWithoutAsking", "store": "apps/console-web/plugins/claude-settings/registry.json", "ok": true, "code": "", "known": true, "owner": "builds.launchWithoutAsking" },
+  { "name": "a dotted alias with no store named", "key": "builds.maxParallel", "store": "", "ok": false, "code": "alias", "known": true, "owner": "builds.sessionsPerAccount" },
+  { "name": "a key nobody registered", "key": "theme.mode", "store": "plugin:x/y.py", "ok": true, "code": "", "known": false, "owner": "" }
+ ],
+ "resolve": [
+  { "key": "autoQueue", "store": "plugin:build-orchestrator/pipeline.mjs", "to": "builds.launchWithoutAsking", "module": "plugin:claude-settings/registry.json", "alias": true },
+  { "key": "maxBuilds", "store": "", "to": "maxBuilds", "module": "framework/cli/build-limit.mjs", "alias": false },
+  { "key": "theme.mode", "store": "plugin:x/y.py", "to": "theme.mode", "module": "plugin:x/y.py", "alias": false }
+ ]
+}

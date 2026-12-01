@@ -108,7 +108,7 @@ jobs:
       - run: node framework/cli/crew-say.mjs check                 # crew-sections@1: every section that posts in the group chat has an owner on the crew (registry, events, literal ids)
       - run: node framework/spec/check-agent-slots.mjs              # agent-slots@1: cap, queue order, priority, auto-start, finished sessions closed, memory guard, hot reload, heavy lock, claude-headless.sh end to end
       - run: node framework/spec/check-build-limit.mjs              # build-limit@1: hard limit counts what really runs, N+1 refused (claude-headless.sh end to end), Brett-only set, docker/slice caps, only Queued builds take slots
-      - run: node framework/spec/check-settings-sources.mjs         # settings-sources@1: one stored key and one wording per setting; the CI check fails on an alias registered or stored again, a key name in two stores, a screen keeping its own copy
+      - run: node framework/spec/check-settings-sources.mjs         # settings-sources@1: one stored key and one wording per setting; the CI check fails on an alias registered or stored again, a key name in two stores, a screen keeping its own copy; the resolver refuses a write from a store that is not the owner; duplicates ratchet (settings-sources-baseline.json) only goes down
       - run: node framework/spec/check-build-lock.mjs               # build-lock@1: one live session per build: tmux axf-<id>*, claude pids in the worktree, a heartbeat lock that expires; double dispatch refused
       - run: node framework/spec/check-watchdog-keep-landed.mjs     # watchdog-keep-landed@1: a build whose step branches are all in main is marked landed with the merging PR; the verdict is pure, the git side runs on a throwaway repo
       - run: node framework/spec/check-reaper.mjs                   # vps-reaper@1: finished claude -p killed and handed to the lander, working builds never touched, dead tmux / ghost slots / ownerless heavy locks / leftover test servers / stale temp folders cleared, every kill logged + noted + one FYI
@@ -457,6 +457,7 @@ jobs:
             npx -y tsx framework/spec/check-web-client.mts             # SSE reader, API client library, typed catalog models (fixture + real files)
             npx -y tsx framework/spec/check-watch-live.mts             # watch-live@1: focus params, asset hot swap (no reload), registry, targets, focus file, Vite plugin
             python apps/console-web/server/test_alerts.py
+            python apps/console-web/server/test_settings_sources.py        # settings-sources@1 resolver (Python twin): a write from a store that is not the key's owner is refused; same fixture as the JS resolver
             python apps/console-web/server/test_build_id.py                # build-id@1: POST/GET /api/build-id run the one maker in Node; Python makes no id
             python apps/console-web/server/test_wall_users.py
             python apps/console-web/server/test_hub_pages.py

@@ -35,6 +35,28 @@ under **one wording**, and every screen that shows it reads and saves that key. 
 | Launch builds without asking | Claude setting `builds.launchWithoutAsking` | pipeline `settings.json` `autoQueue` |
 | Max launch brief size (bytes) | Claude setting `builds.briefMaxBytes` | pipeline `settings.json` `briefMaxBytes` |
 
+## The resolver: only the owner writes (Dec 1 2026)
+
+`framework/core/settings-sources.mjs` and its Python twin `apps/console-web/server/settings_sources.py` answer the
+same question the same way (both replay `framework/spec/fixtures/settings-sources.json`):
+
+- `checkWrite(reg, { key, store })` / `check_write(reg, key, store)`: a write to a key from any store that is not its
+  owner is refused (`not_owner`), and a retired read alias is never written again (`alias`). `guardWrite` /
+  `guard_write` throw. A key no source names is not policed.
+- `resolveKey` / `resolve_key`: the one key to read and write instead of an alias.
+- `store` is the writer's module as the registry spells it (`framework/cli/build-limit.mjs`,
+  `plugin:build-orchestrator/pipeline.mjs`).
+
+Wired in today: the pipeline's `saveSettings` (JS) and the console-control server setter `set_server_setting`
+(Python). A new settings writer calls the guard with its own module reference.
+
+## The duplicates ratchet
+
+`framework/spec/settings-sources-baseline.json` lists every setting key name defined in more than one store today
+(35 on Dec 1 2026). `node framework/spec/check-settings-sources.mjs` fails on a key that is not listed, on a listed
+key that gains a store, and on a count above the baseline. `--write-baseline` lowers it after a duplicate got its
+one owner; it refuses to raise it.
+
 ## Tools
 
 - `node framework/cli/settings-audit.mjs [--json|--md]`: the inventory (every registered setting and module store,
@@ -42,7 +64,9 @@ under **one wording**, and every screen that shows it reads and saves that key. 
 - `node framework/cli/check-settings-sources.mjs` (CI): fails when an alias is registered or stored again, two
   registered settings share a wording, a key name sits in two stores unexplained, a screen stores its own copy or
   shows a retired wording. It also probes the engines in a scratch store.
-- `node framework/spec/check-settings-sources.mjs` (CI): proves the check fails on each of those.
+- `node framework/spec/check-settings-sources.mjs` (CI): proves the check fails on each of those, replays the resolver
+  fixture and runs the duplicates ratchet.
+- `python apps/console-web/server/test_settings_sources.py` (CI): the Python resolver on the same fixture.
 
 Android: nothing to port. The stores and screens are the Dev Console's and the VPS's (web, Node, Python); no
 cross-port contract changed.
