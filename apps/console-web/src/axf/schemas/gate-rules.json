@@ -43,7 +43,24 @@
     "held",
     "kicked",
     "skipped",
-    "paused"
+    "paused",
+    "fix-pending",
+    "fix-open",
+    "fix-landed",
+    "landing-on-fix"
+  ],
+  "fixLinkStates": [
+    "fix-pending",
+    "fix-open",
+    "ci-red",
+    "fix-landed"
+  ],
+  "verdicts": [
+    "pass",
+    "fail",
+    "hold",
+    "skip",
+    "fixed-by-pr"
   ],
   "runResults": [
     "landed",

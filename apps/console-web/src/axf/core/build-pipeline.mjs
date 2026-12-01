@@ -521,6 +521,7 @@ export function tabOf(b) {
   if (b.deleted) return 'deleted';
   if (b.hidden) return '';
   if (b.status === 'archived' || b.status === 'complete' || b.status === 'landed') return 'archive';
+  if (b.status === 'rejected') return 'errors'; // build-id@1: refused at intake, parked with its reason; never Pending again without a person
   const p = b.pipeline ?? {};
   if (b.status === 'failed' || b.status === 'escalated' || /^launch failed/.test(str(p.note, 40))) return 'errors';
   if (b.status === 'pending' && p.lastRun?.outcome === 'failed') return 'errors'; // the crash limit sent it back to Pending
