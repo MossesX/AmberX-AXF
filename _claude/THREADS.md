@@ -850,13 +850,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 09:40 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
-- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` → merging-pr, note (all) · lander
-- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` PR 1041 (all) · lander
-- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` → pr-pulling-main (all) · lander
-- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` → running-ci (all) · lander
-- 2026-11-30 09:44 UTC · `autofix-canary-20261130-072537` note (all) · lander
-- 2026-11-30 09:45 UTC · `expected-state-watchdog-vps-only-what` note (all) · watchdog
 - 2026-11-30 09:48 UTC · `autofix-canary-20261130-072537` note (all) · lander
 - 2026-11-30 09:56 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
 - 2026-11-30 10:04 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
@@ -1250,6 +1243,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-01 07:38 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
 - 2026-12-01 08:20 UTC · `fix-watchdog-switches-accounts-when` → merging-main (all) · lander
 - 2026-12-01 08:21 UTC · `fix-watchdog-switches-accounts-when` → landed, merged, note (all) · lander
+- 2026-12-01 08:21 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-12-01 08:22 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
+- 2026-12-01 08:27 UTC · `watchdog-switches-accounts-when-credits` → pr-pulling-main, note (all) · lander
+- 2026-12-01 08:27 UTC · `watchdog-switches-accounts-when-credits` → running-ci (all) · lander
+- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` → merging-main (all) · lander
+- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
