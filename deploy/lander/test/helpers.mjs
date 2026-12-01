@@ -85,7 +85,7 @@ export const clock = (start = Date.parse('2026-11-19T12:00:00Z')) => { let t = s
 export const onMain = (r, f) => { sh(r.work, 'fetch', '-q', 'origin'); return spawnSync('git', ['cat-file', '-e', `origin/main:${f}`], { cwd: r.work }).status === 0; };
 export const statuses = (b) => (b.statusLog || []).map((x) => x.status);
 /** The tick's options: real git in the clone, the fakes, build rules that pass, a fix session that "starts". */
-export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixEnd: () => ({ ok: true }), fixId: fixIdFake(store), say: () => {}, ...more });
+export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixAlive: () => null, fixEnd: () => ({ ok: true }), fixId: fixIdFake(store), say: () => {}, ...more });
 
 /**
  * The one maker, asked the way the lander asks it (build-id@1): the pure maker over the ids the store holds. A test
