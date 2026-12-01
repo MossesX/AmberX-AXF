@@ -35,7 +35,7 @@ It checks and repairs. **It never queues or starts a build, and never releases a
 | | Read | Change | Switch | Run now |
 |---|---|---|---|---|
 | CLI | `node deploy/claude-loop/loop.mjs get` / `status` | `… set everyMin=60 claudeModel=fable` | `… on` / `… off` | `… run` |
-| REST (`/api/plugins/build-orchestrator`) | `GET check-in` | `PUT check-in/settings` | `POST check-in/on`, `check-in/off` | `POST check-in/run` |
+| REST (the orchestrator plugin's API) | `GET check-in` | `PUT check-in/settings` | `POST check-in/on`, `check-in/off` | `POST check-in/run` |
 | MCP (plugin commands) | `check-in-status` | `check-in-settings` | `check-in-on`, `check-in-off` | `check-in-run` |
 | Voice (AmberX) | "is the overnight check-in on" | "run the check-in every hour" | "turn the overnight check-in off" | "run the check-in now" |
 
@@ -48,4 +48,4 @@ timer is flagged when missing. The build watchdog (`deploy/watchdog`) never touc
 ## Tests
 
 `bash deploy/claude-loop/test.sh` · `node --test deploy/claude-loop/loop.test.mjs` ·
-`python apps/console-web/plugins/build-orchestrator/server/test_checkin.py`
+the orchestrator plugin's `server/test_checkin.py` (the routes)
