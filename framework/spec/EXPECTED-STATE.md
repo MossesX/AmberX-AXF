@@ -202,6 +202,21 @@ Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/
 commands `expected-state-watchdog`, `expected-state-watchdog-log`, `expected-state-watchdog-settings`,
 `expected-state-watchdog-restore`. A pass itself runs on the host only (it needs the host's tmux and processes).
 
+### Expected infrastructure (Dec 1 2026)
+
+Some things the pipeline needs on the host are not builds. `EXPECTED_INFRA` in `deploy/expected-state/watchdog-core.mjs`
+lists each one as expected; the watchdog never stops any of them and flags one that is missing (`infra-missing`, one
+FYI, with the command that puts it back). The last pass keeps what it found in `seen.infra`. An open list.
+
+| id | What | Installed by |
+|---|---|---|
+| `lander-keep-tmux` | drop-in `axf-lander.service.d/keep-tmux.conf` (`KillMode=process`): the end of a lander tick must not kill the tmux sessions it started | `axf_lander_install` (`framework/deploy/axf-deploy.sh`) |
+| `tmux-keepalive` | `tmux-keepalive.scope`: the always-on tmux server in its own scope, with the idle session `keepalive` | `deploy/tmux-keepalive/keepalive.sh` (`tmux-keepalive.service`) |
+| `tmux-keepalive-timer` | `tmux-keepalive.timer`: at boot and every 5 minutes, brings the server back | `axf_tmux_keepalive_install` |
+
+Both used to be hand patches on the VPS (Nov 30 2026). The deploy script installs them on every deploy, idempotently
+(`bash framework/deploy/test.sh` checks the files, the calls and a second run).
+
 ## Root cause (expected-state-cause@1)
 
 Stopping a thing is not enough: whatever started it would start it again. For every session, `claude -p` process and

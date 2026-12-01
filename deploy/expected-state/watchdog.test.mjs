@@ -244,3 +244,62 @@ test('the units: a template pass, a 20-minute timer and a path unit on the check
   assert.match(r.stdout, /systemctl restart axf-expected-state-watchdog.timer/, 'a running timer takes the new period');
   assert.match(readFileSync(join(dir, 'axf-expected-state-watchdog.path'), 'utf8'), /PathChanged=\/opt\/axf\/.git\/HEAD/);
 });
+
+// ------------------------------------------------------------------ expected infrastructure (Dec 1 2026)
+
+test('expected infrastructure: the lander drop-in and the always-on tmux keepalive are listed as expected', () => {
+  const ids = W.EXPECTED_INFRA.map((e) => e.id);
+  assert.ok(ids.includes('lander-keep-tmux') && ids.includes('tmux-keepalive') && ids.includes('tmux-keepalive-timer'));
+  const drop = W.EXPECTED_INFRA.find((e) => e.id === 'lander-keep-tmux');
+  assert.deepEqual([drop.kind, drop.unit, drop.file, drop.contains], ['dropin', 'axf-lander.service', 'keep-tmux.conf', 'KillMode=process']);
+  assert.equal(W.EXPECTED_INFRA.find((e) => e.id === 'tmux-keepalive').unit, 'tmux-keepalive.scope');
+  assert.ok(W.isExpectedSession('keepalive')); assert.ok(!W.isExpectedSession('axf-x--joey'));
+  for (const e of W.EXPECTED_INFRA) assert.ok(e.label && e.why && e.fix, `${e.id} says what it is, why and how to put it back`);
+});
+
+test('expected infrastructure: present or unchecked is quiet; missing is flagged with the fix, never stopped', () => {
+  const base = { at: AT, sessions: [{ name: 'keepalive', createdAt: '2026-11-01T00:00:00.000Z' }], processes: [{ pid: 9, args: 'sleep infinity', session: 'keepalive', startedAt: '2026-11-01T00:00:00.000Z' }], builds: [], storeCount: 1086 };
+  const all = (present) => W.EXPECTED_INFRA.map((e) => ({ id: e.id, present, detail: present === false ? 'gone' : '' }));
+  assert.deepEqual(W.decide(seeded(), { ...base, infra: all(true) }).actions, [], 'everything there: nothing to say, and the keepalive session is not judged');
+  assert.deepEqual(W.decide(seeded(), { ...base, infra: all(null) }).actions, [], 'a host that cannot be checked concludes nothing');
+  assert.deepEqual(W.decide(seeded(), base).actions, [], 'no observation at all concludes nothing');
+  const r = W.decide(seeded(), { ...base, infra: all(false) });
+  assert.deepEqual(r.actions.map((a) => [a.kind, a.infra]), [['infra-missing', 'lander-keep-tmux'], ['infra-missing', 'tmux-keepalive'], ['infra-missing', 'tmux-keepalive-timer']]);
+  assert.match(r.actions[0].why, /keep-tmux\.conf \(KillMode=process\) is expected and is not there \(gone\).*Put it back: bash deploy\/install-console\.sh/);
+  assert.deepEqual(W.acting(r.actions), [], 'flagged only: the watchdog stops nothing for it');
+  assert.match(W.line(r.actions[1]), /^found missing infra tmux-keepalive: /);
+  const alert = W.alertOf({ at: AT, trigger: 'timer', dryRun: false, actions: r.actions });
+  assert.equal(alert.severity, 'warning'); assert.match(alert.title, /3 expected things are missing on the host \(lander-keep-tmux, tmux-keepalive, tmux-keepalive-timer\)/);
+  const seen = W.seenOf(seeded(), { ...base, infra: [{ id: 'tmux-keepalive', present: false, detail: 'tmux-keepalive.scope is inactive' }] }, r.actions);
+  assert.deepEqual(seen.infra.map((x) => [x.id, x.present, x.verdict]), [['lander-keep-tmux', null, 'expected'], ['tmux-keepalive', false, 'missing'], ['tmux-keepalive-timer', null, 'expected']]);
+});
+
+test('expected infrastructure: a session named like the keepalive is never killed, even inside the judged prefix list', () => {
+  const r = W.decide(seeded(), { at: AT, sessions: [{ name: 'keepalive', createdAt: '2026-11-01T00:00:00.000Z' }, { name: 'axf-ghost--x', createdAt: '2026-11-01T00:00:00.000Z' }], processes: [{ pid: 5, args: 'claude -p x', session: 'keepalive', startedAt: '2026-11-01T00:00:00.000Z' }], builds: [], storeCount: 1086 });
+  assert.deepEqual(r.actions.map((a) => [a.kind, a.target]), [['kill-session', 'session axf-ghost--x']]);
+});
+
+test('expected infrastructure: observeInfra reads the drop-in from the systemd folder and asks systemctl for the units', async () => {
+  const { observeInfra } = await import('./watchdog.mjs');
+  const { mkdirSync, chmodSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'axf-infra-'));
+  const sd = join(dir, 'systemd'); const state = join(dir, 'units');
+  mkdirSync(sd, { recursive: true }); writeFileSync(state, '');
+  const sc = join(dir, 'systemctl');
+  writeFileSync(sc, `#!/bin/sh\nif grep -q "^$1 $2$" ${state}; then echo "$( [ "$1" = is-enabled ] && echo enabled || echo active )"; exit 0; fi\necho "$( [ "$1" = is-enabled ] && echo disabled || echo inactive )"; exit 3\n`);
+  chmodSync(sc, 0o755);
+  const env = { ...process.env, AXF_SYSTEMD_DIR: sd, AXF_SYSTEMCTL: sc };
+  const by = (list) => Object.fromEntries(list.map((x) => [x.id, x.present]));
+  assert.deepEqual(by(observeInfra(env)), { 'lander-keep-tmux': false, 'tmux-keepalive': false, 'tmux-keepalive-timer': false });
+  // the drop-in there but without KillMode=process is still missing
+  mkdirSync(join(sd, 'axf-lander.service.d'), { recursive: true }); writeFileSync(join(sd, 'axf-lander.service.d', 'keep-tmux.conf'), '[Service]\n');
+  assert.equal(by(observeInfra(env))['lander-keep-tmux'], false);
+  writeFileSync(join(sd, 'axf-lander.service.d', 'keep-tmux.conf'), readFileSync(new URL('../systemd/axf-lander.service.d/keep-tmux.conf', import.meta.url), 'utf8'));
+  writeFileSync(state, 'is-active tmux-keepalive.scope\nis-enabled tmux-keepalive.timer\n');
+  const all = observeInfra(env);
+  assert.deepEqual(by(all), { 'lander-keep-tmux': true, 'tmux-keepalive': true, 'tmux-keepalive-timer': true });
+  assert.match(all.find((x) => x.id === 'tmux-keepalive').detail, /tmux-keepalive\.scope is active/);
+  assert.deepEqual(W.decideInfra(all), []);
+  // no systemctl on this host: the units cannot be checked, and nothing is concluded
+  assert.equal(by(observeInfra({ ...env, AXF_SYSTEMCTL: join(dir, 'no-such-binary') }))['tmux-keepalive'], null);
+});

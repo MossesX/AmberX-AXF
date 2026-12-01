@@ -107,10 +107,34 @@ export async function storeApi(env = process.env) {
   return { loadStore: m.loadStore, withStore: m.withStore, count: () => S.liveBuildCount() };
 }
 
+/**
+ * Expected infrastructure as it is on this host (W.EXPECTED_INFRA) → [{ id, present: true | false | null, detail }].
+ * A drop-in is read from the systemd folder ($AXF_SYSTEMD_DIR, default /etc/systemd/system); a unit is asked of
+ * systemctl ($AXF_SYSTEMCTL names another binary). null = could not be checked (no systemd here): nothing is concluded.
+ */
+export function observeInfra(env = process.env, expected = W.EXPECTED_INFRA) {
+  const sd = env.AXF_SYSTEMD_DIR || '/etc/systemd/system'; const sc = env.AXF_SYSTEMCTL || 'systemctl';
+  const hasSystemd = !!env.AXF_SYSTEMD_DIR || existsSync(sd);
+  return expected.map((e) => {
+    try {
+      if (e.kind === 'dropin') {
+        if (!hasSystemd) return { id: e.id, present: null, detail: 'no systemd folder on this host' };
+        const f = join(sd, `${e.unit}.d`, e.file);
+        if (!existsSync(f)) return { id: e.id, present: false, detail: `${f} does not exist` };
+        return readFileSync(f, 'utf8').includes(e.contains) ? { id: e.id, present: true, detail: f } : { id: e.id, present: false, detail: `${f} does not say ${e.contains}` };
+      }
+      const r = sh(sc, [e.enabled ? 'is-enabled' : 'is-active', e.unit]);
+      if (r.error) return { id: e.id, present: null, detail: 'systemctl could not be run' };
+      const word = String(r.stdout || '').trim().split('\n')[0] || 'unknown';
+      return { id: e.id, present: r.status === 0, detail: `${e.unit} is ${word}` };
+    } catch (err) { return { id: e.id, present: null, detail: String(err?.message ?? err).slice(0, 200) }; }
+  });
+}
+
 export async function observe(env = process.env) {
   const at = nowIso(env);
   if (env.AXF_EXPECTED_STATE_OBSERVED) return { at, ...readJson(env.AXF_EXPECTED_STATE_OBSERVED, {}) };
-  const o = { at, sessions: listSessions(), processes: listProcesses(at), builds: [], storeCount: null, storeError: '' };
+  const o = { at, sessions: listSessions(), processes: listProcesses(at), builds: [], storeCount: null, storeError: '', infra: observeInfra(env) };
   try {
     const api = await storeApi(env);
     // what the judgement needs of each build (build-id@1: a session may run only for a build that has an id and is not
@@ -300,7 +324,7 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
     if (rc.escalations.length) run.escalations = rc.escalations;
     // one FYI per thing: a session still running (dry run) or still unlisted on the next pass is not told again
     const before = new Set(Array.isArray(last.targets) ? last.targets : []);
-    const fresh = run.actions.filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump', 'store-unreadable'].includes(a.kind) && !before.has(a.target));
+    const fresh = run.actions.filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump', 'store-unreadable', 'infra-missing'].includes(a.kind) && !before.has(a.target));
     if (found && settings.notify && fresh.length) run.fyi = sendFyi(W.alertOf({ ...run, actions: fresh }), env, { dir });
     else if (found && settings.notify) run.fyi = { sent: false, why: 'nothing new since the last pass' };
     writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), targets: run.actions.filter((a) => a.kind !== 'skip' && a.kind !== 'grace').map((a) => a.target).slice(0, 500), counts: d.counts, store: d.store,

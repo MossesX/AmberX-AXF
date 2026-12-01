@@ -262,10 +262,45 @@ axf_systemd_unit() {
   printf '%s\n' "$_axf_to/$(basename "$_axf_src")"
 }
 
+# axf_systemd_dropin SRC UNIT DIR → installs the drop-in file SRC as $AXF_SYSTEMD_DIR/UNIT.d/<its name> with every @DIR@
+# replaced by DIR (0644). Prints the installed path. Idempotent (same bytes every time); reloads nothing.
+axf_systemd_dropin() {
+  local _axf_src="$1" _axf_unit="$2" _axf_dir="$3" _axf_to="${AXF_SYSTEMD_DIR:-/etc/systemd/system}/$2.d"
+  [ -f "$_axf_src" ] || { echo "axf_systemd_dropin: no drop-in file $_axf_src" >&2; return 1; }
+  mkdir -p "$_axf_to"
+  sed "s|@DIR@|$_axf_dir|g" "$_axf_src" > "$_axf_to/$(basename "$_axf_src")"
+  chmod 644 "$_axf_to/$(basename "$_axf_src")"
+  printf '%s\n' "$_axf_to/$(basename "$_axf_src")"
+}
+
+# axf_tmux_keepalive_install DIR [--dry-run] → the always-on tmux server (deploy/tmux-keepalive): installs
+# tmux-keepalive.{service,timer}, enables the timer and runs the service once, so tmux-keepalive.scope is up with its
+# idle `keepalive` session and no service's cgroup kill takes the build sessions with it. Idempotent: an active scope is
+# left alone (keepalive.sh). --dry-run (or AXF_DEPLOY_DRY=1) writes the units to $AXF_SYSTEMD_DIR and prints the
+# systemctl calls instead of running them.
+axf_tmux_keepalive_install() {
+  local _axf_dir="$1" _axf_dry="${AXF_DEPLOY_DRY:-}"
+  [ "${2:-}" = "--dry-run" ] && _axf_dry=1
+  [ -f "$_axf_dir/deploy/tmux-keepalive/keepalive.sh" ] || { echo "axf_tmux_keepalive_install: $_axf_dir has no deploy/tmux-keepalive" >&2; return 1; }
+  axf_systemd_unit "$_axf_dir/deploy/tmux-keepalive/tmux-keepalive.service" "$_axf_dir" >/dev/null
+  axf_systemd_unit "$_axf_dir/deploy/tmux-keepalive/tmux-keepalive.timer" "$_axf_dir" >/dev/null
+  if [ -n "$_axf_dry" ]; then
+    echo "systemctl daemon-reload"
+    echo "systemctl enable --now tmux-keepalive.timer"
+    echo "systemctl start tmux-keepalive.service"
+    return
+  fi
+  systemctl daemon-reload
+  systemctl enable --now tmux-keepalive.timer
+  systemctl start tmux-keepalive.service || echo "tmux keepalive: the service did not start (bash $_axf_dir/deploy/tmux-keepalive/keepalive.sh says why)" >&2
+}
+
 # axf_lander_install DIR [--dry-run] → the lander (lander@1, deploy/lander/run.mjs) as a systemd service + timer: checks
 # that the fix-PR parts are in the checkout (fix-pr.mjs, fix-brief.md: fix-pr@1; its fix sessions need no entry
 # anywhere: the VPS watchdog reads the builds store and a session belongs to its fix build's record), installs
-# deploy/systemd/axf-lander.{service,timer} from DIR, reloads systemd and enables the timer (every minute). The retired
+# deploy/systemd/axf-lander.{service,timer} from DIR with its drop-in axf-lander.service.d/keep-tmux.conf
+# (KillMode=process) and the always-on tmux keepalive (axf_tmux_keepalive_install), reloads systemd and enables the
+# timer (every minute). Idempotent: the same files and the same calls on every deploy. The retired
 # auto-lander@1 timer (axf-auto-lander) is stopped and its units removed, so a deploy never runs two landers.
 # --dry-run (or AXF_DEPLOY_DRY=1): writes the units to $AXF_SYSTEMD_DIR, runs one `run.mjs tick --dry-run` against
 # $AXF_LANDER_DIR (AXF_LANDER_ONLY=<build> limits it to one build) and prints the systemctl calls instead of running them.
@@ -281,6 +316,10 @@ axf_lander_install() {
   done
   axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.service" "$_axf_dir" >/dev/null
   axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.timer" "$_axf_dir" >/dev/null
+  # keep-tmux.conf (KillMode=process): the tick's cgroup kill must not take the tmux sessions it started (Nov 30 2026)
+  axf_systemd_dropin "$_axf_dir/deploy/systemd/axf-lander.service.d/keep-tmux.conf" axf-lander.service "$_axf_dir" >/dev/null
+  # the always-on tmux server in its own scope: the lander is never the first tmux user
+  axf_tmux_keepalive_install "$_axf_dir" ${_axf_dry:+--dry-run} || echo "tmux keepalive: not installed (see above)" >&2
   if [ -n "$_axf_dry" ]; then
     echo "systemctl disable --now axf-auto-lander.timer"
     echo "systemctl daemon-reload"

@@ -161,4 +161,32 @@ grep -q "^ExecStart=/usr/bin/env node $ROOT/deploy/lander/run.mjs tick$" "$SD/ax
 grep -q "^Restart=on-failure" "$SD/axf-lander.service" && grep -q "^OnUnitActiveSec=60s" "$SD/axf-lander.timer" && ok || fail "restart on failure, every minute"
 command -v systemd-analyze >/dev/null && { systemd-analyze verify "$SD/axf-lander.timer" >/dev/null 2>&1 || true; ok; } || ok
 
+# ---- hand patches in the installer (Dec 1 2026): the lander's keep-tmux drop-in and the always-on tmux keepalive
+grep -q "^KillMode=process$" "$SD/axf-lander.service.d/keep-tmux.conf" && ok || fail "the lander drop-in keep-tmux.conf is installed with KillMode=process"
+grep -q "^\[Service\]$" "$SD/axf-lander.service.d/keep-tmux.conf" && ok || fail "the drop-in is a [Service] section"
+grep -q "systemctl enable --now tmux-keepalive.timer" <<<"$OUT" && grep -q "systemctl start tmux-keepalive.service" <<<"$OUT" && ok || fail "the lander install enables and starts the tmux keepalive"
+grep -q "^ExecStart=/usr/bin/env bash $ROOT/deploy/tmux-keepalive/keepalive.sh$" "$SD/tmux-keepalive.service" && grep -q "^KillMode=process$" "$SD/tmux-keepalive.service" && ok || fail "tmux-keepalive.service runs keepalive.sh from the checkout and leaves its scope alive"
+grep -q "^OnUnitActiveSec=5min$" "$SD/tmux-keepalive.timer" && grep -q "^OnBootSec=" "$SD/tmux-keepalive.timer" && ok || fail "tmux-keepalive.timer: at boot and every 5 minutes"
+! grep -q "@DIR@" "$SD/tmux-keepalive.service" "$SD/axf-lander.service.d/keep-tmux.conf" && ok || fail "no @DIR@ left in the keepalive unit or the drop-in"
+# idempotent: a second install writes the same bytes and prints the same calls
+SUM1="$(cat "$SD/axf-lander.service" "$SD/axf-lander.service.d/keep-tmux.conf" "$SD/tmux-keepalive.service" "$SD/tmux-keepalive.timer" | cksum)"
+OUT2="$(AXF_SYSTEMD_DIR="$SD" AXF_LANDER_DIR="$T/lander" AXF_BUILDS_STORE="$T/store.json" AXF_BUILDS_LIVE=0 AXF_LANDER_ONLY=none-such axf_lander_install "$ROOT" --dry-run)"
+eq "$(cat "$SD/axf-lander.service" "$SD/axf-lander.service.d/keep-tmux.conf" "$SD/tmux-keepalive.service" "$SD/tmux-keepalive.timer" | cksum)" "$SUM1" "a second install writes the same files"
+eq "$OUT2" "$OUT" "a second install prints the same calls"
+eq "$(find "$SD/axf-lander.service.d" -type f | wc -l | tr -d ' ')" 1 "one drop-in file, not a copy per install"
+eq "$(AXF_SYSTEMD_DIR="$SD" axf_systemd_dropin "$ROOT/deploy/systemd/axf-lander.service.d/keep-tmux.conf" axf-lander.service /opt/axf)" "$SD/axf-lander.service.d/keep-tmux.conf" "drop-in installed path"
+# keepalive.sh against fakes: an active scope with its session is left alone; a missing one is started in the scope, once
+KB="$T/kbin"; mkdir -p "$KB"; : > "$T/k.calls"; echo down > "$T/k.scope"; echo down > "$T/k.session"
+printf '%s\n' '#!/bin/sh' "echo \"systemctl \$*\" >> $T/k.calls" 'case "$1" in is-active) [ "$(cat '"$T"'/k.scope)" = up ];; esac' > "$KB/systemctl"
+printf '%s\n' '#!/bin/sh' "echo \"tmux \$*\" >> $T/k.calls" 'case "$1" in has-session) [ "$(cat '"$T"'/k.session)" = up ];; new-session) echo up > '"$T"'/k.session;; esac' > "$KB/tmux"
+printf '%s\n' '#!/bin/sh' "echo \"systemd-run \$*\" >> $T/k.calls" "echo up > $T/k.scope" 'while [ $# -gt 0 ]; do case "$1" in --*) shift;; *) break;; esac; done' 'exec "$@"' > "$KB/systemd-run"
+chmod +x "$KB"/*
+kal() { AXF_TMUX="$KB/tmux" AXF_SYSTEMCTL="$KB/systemctl" AXF_SYSTEMD_RUN="$KB/systemd-run" bash "$ROOT/deploy/tmux-keepalive/keepalive.sh" "$@"; }
+kal --check >/dev/null && fail "keepalive --check passes with nothing running" || ok
+grep -q "started (tmux-keepalive.scope, session keepalive)" <<<"$(kal)" && ok || fail "keepalive starts the scope and the session"
+grep -q "^systemd-run --scope --unit=tmux-keepalive --quiet $KB/tmux new-session -d -s keepalive sleep infinity$" "$T/k.calls" && ok || fail "the tmux server is started inside tmux-keepalive.scope"
+grep -q "active (tmux-keepalive.scope, session keepalive)" <<<"$(kal)" && ok || fail "a second run leaves the active scope alone"
+eq "$(grep -c '^systemd-run ' "$T/k.calls")" 1 "idempotent: the scope is started once"
+kal --check >/dev/null && ok || fail "keepalive --check passes once it is up"
+
 echo "axf-deploy self-test: $pass checks passed"
