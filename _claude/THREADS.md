@@ -849,13 +849,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
-- 2026-11-30 05:46 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
-- 2026-11-30 05:46 UTC · `host-services-restart-new-code-after` → failed, note (all) · lander
-- 2026-11-30 06:03 UTC · `host-services-restart-new-code-after` note (all) · lander
-- 2026-11-30 06:07 UTC · `host-services-restart-new-code-after` → running-ci, note (all) · lander
-- 2026-11-30 06:41 UTC · `host-services-restart-new-code-after` → merging-main (all) · lander
-- 2026-11-30 06:41 UTC · `host-services-restart-new-code-after` → landed, merged, note (all) · lander
 - 2026-11-30 06:43 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
 - 2026-11-30 07:21 UTC · `autofix-canary-20261130-054144` → fixing, note (all) · watchdog
 - 2026-11-30 07:22 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
@@ -1249,6 +1242,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-01 03:57 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
 - 2026-12-01 04:11 UTC · `fix-whole-console-drivable-by-voice-1` → merging-main (all) · lander
 - 2026-12-01 04:11 UTC · `fix-whole-console-drivable-by-voice-1` → landed, merged, note (all) · lander
+- 2026-12-01 04:11 UTC · `whole-console-drivable-by-voice` note (all) · lander
+- 2026-12-01 04:13 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
+- 2026-12-01 04:17 UTC · `whole-console-drivable-by-voice` → pr-pulling-main, note (all) · lander
+- 2026-12-01 04:17 UTC · `whole-console-drivable-by-voice` → running-ci (all) · lander
+- 2026-12-01 05:00 UTC · `whole-console-drivable-by-voice` → merging-main (all) · lander
+- 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` note (all) · lander
+- 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

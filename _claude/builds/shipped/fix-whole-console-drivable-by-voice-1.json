@@ -1,0 +1,110 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-whole-console-drivable-by-voice-1",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-01T04:13:07Z",
+ "build": {
+  "id": "fix-whole-console-drivable-by-voice-1",
+  "title": "Fix CI: Whole console drivable by voice (attempt 1)",
+  "profile": "all",
+  "category": "",
+  "priority": "P0",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.",
+  "verbatim": true,
+  "at": "2026-11-30T00:00:00Z",
+  "source": "voice",
+  "by": "fix-whole-console-drivable-by-voice-1",
+  "addenda": []
+ },
+ "brief": "# Fix CI: Whole console drivable by voice (fix attempt 1)\n\nFix build `fix-whole-console-drivable-by-voice-1` for build `whole-console-drivable-by-voice` (PR #1049). You run headless on Opus; nobody is watching.\n\nBrett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.\"\n\n## What failed\n\nBuild `whole-console-drivable-by-voice` ran CI once and it was red on `2d475ed1f6a84b85ebf608cf998ebaa21fedf9d0`.\n\nFailing checks:\n- Web Dev Console (React/TS) + Python API\n\nCI is red on 2d475ed1f (Web Dev Console (React/TS) + Python API)\n\n## Where you work\n\n- Branch: `fix/whole-console-drivable-by-voice-1`, cut from `main`. Worktree: `/root/axf-builds/fix-whole-console-drivable-by-voice-1`. This is the fix's own branch: it becomes its own small PR.\n- Never commit to, push to or check out `claude/whole-console-drivable-by-voice`, `lander/whole-console-drivable-by-voice` (the build's own branch). The lander pushes nothing onto it either.\n- The failed head is there to read, never to merge: `git fetch origin 2d475ed1f6a84b85ebf608cf998ebaa21fedf9d0`, then `git diff origin/main...2d475ed1f6a84b85ebf608cf998ebaa21fedf9d0 --stat` shows what the build changes, and `git show 2d475ed1f6a84b85ebf608cf998ebaa21fedf9d0:<path>` shows a file as the build has it.\n\n## What to do\n\n1. Reproduce the failing checks. Read the log below first; run the same check locally, against the failed head when the failure needs the build's code (a scratch worktree: `git worktree add --detach ../fix-whole-console-drivable-by-voice-1-repro 2d475ed1f6a84b85ebf608cf998ebaa21fedf9d0`, remove it when done).\n2. Fix only what makes those checks red. Commit the fix on `fix/whole-console-drivable-by-voice-1`.\n   - Where the cause is in code `main` already has (a shared module, a check, a fixture, a generated file, a test that is wrong), fix it there.\n   - Where the cause is in a file only the build has, or that the build changed, take that file from the failed head (`git checkout 2d475ed1f6a84b85ebf608cf998ebaa21fedf9d0 -- <path>`), fix it, and commit it whole. When the build lands on top, the lander takes your version of every file this PR changed.\n3. Make sure the fix stands by itself: the checks that were red pass on `fix/whole-console-drivable-by-voice-1` as it is, because this PR gets one CI run of its own and must be green on it. Run them, and the checks of every file you touched.\n4. Push: `git push origin HEAD:fix/whole-console-drivable-by-voice-1`. Then end the session.\n\n## Rules\n\n- Only the fix. No feature work, no refactors, no unrelated changes, no version bumps, no new steps.\n- Only the failing checks above. Another check that is red on `main` is not yours: leave it and say so in your last message.\n- Never open, merge or close a PR. Never push to `main`. Never force-push. The lander opens this branch's PR, runs CI on it once and merges it; then it merges `main` into `whole-console-drivable-by-voice` and lands it on top, reading only the checks above.\n- Never skip, disable, loosen or delete a failing check or test to get it green, unless the test itself is what is wrong; then say exactly why in the commit message.\n- If this attempt's CI run is red, the lander closes this PR and opens the next attempt from `main`. There is no fix by hand and no skip.\n- One session, no sub-agents. Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- If you cannot find a fix, push nothing and end the session; say what you found in your last message. The lander starts the attempt again.\n\n## The failing log (tail)\n\n```\nOFILE: all\n2026-11-30T23:56:15.6341735Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64\n2026-11-30T23:56:15.6342186Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig\n2026-11-30T23:56:15.6342626Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64\n2026-11-30T23:56:15.6343020Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64\n2026-11-30T23:56:15.6343428Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64\n2026-11-30T23:56:15.6343832Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib\n2026-11-30T23:56:15.6346452Z   GH_TOKEN: ***\n2026-11-30T23:56:15.6346680Z ##[endgroup]\n2026-11-30T23:56:17.8196702Z https://github.com/MossesX/AmberX-AXF/pull/1049#issuecomment-7295704625\n2026-11-30T23:56:17.8366674Z Post job cleanup.\n2026-11-30T23:56:17.9241417Z [command]/usr/bin/git version\n2026-11-30T23:56:17.9321022Z git version 2.56.1\n2026-11-30T23:56:17.9366267Z Temporarily overriding HOME='/home/runner/work/_temp/7bdabeb7-cb92-4b0d-bfa4-b04358057681' before making global git config changes\n2026-11-30T23:56:17.9367951Z Adding repository directory to the temporary git global config as a safe directory\n2026-11-30T23:56:17.9372508Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AmberX-AXF/AmberX-AXF\n2026-11-30T23:56:17.9415827Z [command]/usr/bin/git config --local --name-only --get-regexp core\\.sshCommand\n2026-11-30T23:56:17.9453230Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'core\\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\"\n2026-11-30T23:56:17.9767680Z [command]/usr/bin/git config --local --name-only --get-regexp http\\.https\\:\\/\\/github\\.com\\/\\.extraheader\n2026-11-30T23:56:17.9795997Z http.https://github.com/.extraheader\n2026-11-30T23:56:17.9810961Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader\n2026-11-30T23:56:17.9847861Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'http\\.https\\:\\/\\/github\\.com\\/\\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\"\n2026-11-30T23:56:18.0159705Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\\.gitdir:\n2026-11-30T23:56:18.0207384Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url\n2026-11-30T23:56:18.0727749Z Cleaning up orphan processes\n2026-11-30T23:56:18.1000631Z Terminate orphan process: pid (3498) (node)\n2026-11-30T23:56:18.1065648Z Terminate orphan process: pid (3506) (esbuild)\n2026-11-30T23:56:18.1198481Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/\n```\n\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-whole-console-drivable-by-voice-1--lenny",
+   "account": "hulu0241",
+   "model": "Opus",
+   "startedAt": "2026-12-01T00:00:24.745Z",
+   "endedAt": "2026-12-01T03:09:48.640Z",
+   "exit": 0,
+   "costUsd": 2.7481
+  },
+  {
+   "session": "axf-fix-whole-console-drivable-by-voice-1--lenny-010422",
+   "account": "hulu0241",
+   "model": "Opus",
+   "startedAt": "2026-12-01T01:04:22.591Z",
+   "endedAt": "",
+   "exit": null,
+   "costUsd": 0.3984
+  },
+  {
+   "session": "axf-fix-whole-console-drivable-by-voice-1--lenny-011630",
+   "account": "hulu0241",
+   "model": "Opus",
+   "startedAt": "2026-12-01T01:16:30.566Z",
+   "endedAt": "",
+   "exit": null,
+   "costUsd": 0.3098
+  },
+  {
+   "session": "axf-fix-whole-console-drivable-by-voice-1--lenny-013509",
+   "account": "hulu0241",
+   "model": "Opus",
+   "startedAt": "2026-12-01T01:35:09.931Z",
+   "endedAt": "2026-12-01T01:55:50.208Z",
+   "exit": 0,
+   "costUsd": 1.7491
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix the red checks of whole-console-drivable-by-voice",
+   "model": "Fable",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "2026-12-01T00:00:24.745Z",
+   "doneAt": "2026-12-01T03:28:49.623Z",
+   "actualMin": 208,
+   "done": true
+  }
+ ],
+ "branch": "fix/whole-console-drivable-by-voice-1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1054,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1054"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-01T04:08:19.695Z",
+ "landedAt": "2026-12-01T04:08:19.695Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 5.2054,
+  "estimated": false,
+  "tokens": {
+   "input": 286,
+   "output": 1469,
+   "cacheRead": 6746174,
+   "cacheWrite": 210176
+  }
+ },
+ "report": "",
+ "open": []
+}
