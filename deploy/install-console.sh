@@ -318,6 +318,10 @@ axf_lander_install "$DIR" || echo "lander: not installed (see above)"  # axf-plu
 # it must, in a sandbox (never the live store); one phone alert only when a gate is missed. The installer also removes
 # the hand-made /root/gate-drill.mjs it replaces. Idempotent; never stops the deploy.
 [ -f "$DIR/deploy/gate-drill/install.sh" ] && { bash "$DIR/deploy/gate-drill/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "gate drill not installed: bash $DIR/deploy/gate-drill/install.sh --dir $DIR"; }
+# The pipeline status writer (pipeline-snapshot@1, deploy/pipeline-status): every minute the VPS writes one snapshot of
+# the whole pipeline (stages, slot lanes, the active build, gates, held / stopped / failed) into the hub data folder; the
+# console serves it as GET /api/pipeline/status. Read-only on the pipeline. Idempotent; never stops the deploy.
+[ -f "$DIR/deploy/pipeline-status/install.sh" ] && { bash "$DIR/deploy/pipeline-status/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "pipeline status not installed: bash $DIR/deploy/pipeline-status/install.sh --dir $DIR"; }
 [ -f "$DIR/deploy/build-id/install.sh" ] && { bash "$DIR/deploy/build-id/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "one build ID not installed: bash $DIR/deploy/build-id/install.sh --dir $DIR"; }
 # Rotated Claude tokens (refresh-token-save, Nov 6 2026): the live login's renewals reach its saved copy within a minute,
 # and pairs AI keys renews reach the host's logins. Builds' own copies save back by themselves (claude-headless.sh).

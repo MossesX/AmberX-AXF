@@ -1,0 +1,92 @@
+"""The pipeline status on the console server (pipeline-snapshot@1, deploy/pipeline-status).
+
+One snapshot of the whole pipeline, made on the VPS: every build on its stage (Pending through Installed on the VPS),
+the agent slot lanes, the active build, every gate with its state and last trip, what is held, stopped or failed and
+for how long, and `generatedAt` so a reader can tell fresh from stale.
+
+    GET /api/pipeline/status      → { ok, snapshot: pipeline-snapshot@1, fresh, ageSec, maxAgeSec, source }
+
+Where the answer comes from (`source`):
+  live        this server is on the VPS host (AXF_PIPELINE_STATUS_HOST=1): the snapshot is made now
+  host-file   the console's container: the snapshot the VPS wrote last (every minute, axf-pipeline-status.timer). A
+              stale one is still answered, with fresh: false, so the screen can say "VPS not reachable, last data hh:mm"
+  console     the VPS has written none yet: the console makes one from what it can read itself (the builds store);
+              the parts only the host knows are named in snapshot.missing
+
+`ok: false` (503) only when there is nothing to answer at all. Every route runs the same CLI
+(deploy/pipeline-status/status.mjs) the shell, MCP and voice use. Read-only.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+from fastapi import APIRouter, Depends, HTTPException
+
+SCHEMA = "pipeline-snapshot@1"
+ROOT = Path(__file__).resolve().parents[3]
+CLI = ROOT / "deploy" / "pipeline-status" / "status.mjs"
+CACHE_S = 5  # a screen polling every few seconds costs one read, not one per poll
+
+_lock = threading.Lock()
+_cache: dict[str, Any] = {"at": 0.0, "value": None}
+
+
+def run(*args: str, timeout: int = 60) -> dict[str, Any] | None:
+    """One status.mjs command → its JSON answer, or None when it could not run or said nothing readable."""
+    try:
+        p = subprocess.run(["node", str(CLI), *args, "--json"], cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = p.stdout.strip().splitlines()
+    try:
+        out = json.loads(lines[-1]) if lines else None
+    except json.JSONDecodeError:
+        return None
+    return out if isinstance(out, dict) else None
+
+
+def on_host() -> bool:
+    return os.environ.get("AXF_PIPELINE_STATUS_HOST") == "1"
+
+
+def read_status() -> dict[str, Any]:
+    """The answer of GET /api/pipeline/status (see the module text), cached for a few seconds."""
+    with _lock:
+        if _cache["value"] is not None and time.monotonic() - _cache["at"] < CACHE_S:
+            return _cache["value"]
+    if on_host():
+        r = run("show")
+    else:
+        r = run("last", timeout=20)
+        if not r or not r.get("ok"):
+            live = run("show")
+            if live and live.get("ok"):
+                live["source"] = "console"
+                snap = live.get("snapshot") or {}
+                snap["missing"] = [*(snap.get("missing") or []), "the VPS has not written a pipeline status yet: this one is made by the console from what it can read"]
+                r = live
+    if not r or not r.get("ok") or (r.get("snapshot") or {}).get("$axf") != SCHEMA:
+        r = {"ok": False, "why": str((r or {}).get("why") or "the pipeline status could not be read"), "source": (r or {}).get("source", "")}
+    with _lock:
+        _cache.update(at=time.monotonic(), value=r)
+    return r
+
+
+def router_for(auth: Callable[..., Any]) -> APIRouter:
+    r = APIRouter(dependencies=[Depends(auth)])
+
+    @r.get("/api/pipeline/status")
+    def pipeline_status() -> dict[str, Any]:
+        """The pipeline in one snapshot: stages, slot lanes, the active build, gates, held / stopped / failed, generatedAt."""
+        out = read_status()
+        if not out.get("ok"):
+            raise HTTPException(503, out.get("why") or "the pipeline status could not be read")
+        return out
+
+    return r

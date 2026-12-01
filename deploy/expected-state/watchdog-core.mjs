@@ -89,6 +89,9 @@ export const EXPECTED_INFRA = Object.freeze([
   // the gate drill (deploy/gate-drill): every night it proves each gate still catches what it must, in a sandbox
   Object.freeze({ id: 'gate-drill', kind: 'unit', unit: 'axf-gate-drill.timer', enabled: true,
     label: 'Gate drill timer (axf-gate-drill.timer, nightly)', why: 'without it a gate that stopped working is only found when something gets through', fix: 'bash deploy/gate-drill/install.sh' }),
+  // the pipeline status writer (deploy/pipeline-status): the snapshot the Pipeline screen, REST, MCP and voice read
+  Object.freeze({ id: 'pipeline-status', kind: 'unit', unit: 'axf-pipeline-status.timer', enabled: true,
+    label: 'Pipeline status timer (axf-pipeline-status.timer, every minute)', why: 'without it the console shows a stale pipeline ("VPS not reachable")', fix: 'bash deploy/pipeline-status/install.sh' }),
 ]);
 /** tmux sessions that are expected infrastructure: never judged, never stopped. */
 export const EXPECTED_SESSIONS = Object.freeze(EXPECTED_INFRA.map((e) => e.session).filter(Boolean));

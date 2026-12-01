@@ -1,0 +1,33 @@
+# The pipeline status (pipeline-snapshot@1)
+
+One snapshot of the whole pipeline, made on the VPS and read by every surface.
+
+| Part | What it holds |
+|---|---|
+| `stages` | Pending, Queue, Getting ready, Building, Built, Landing, Landed, Installed on VPS. Every build is a chip on its stage: status, age, priority, model, account, PR, steps done, and flags (active, held, stopped, failed, stuck, emergency, hand, fix) with the tone that says it. A failed build stays on the stage it failed at. |
+| `slots` | One lane per agent slot: the build and step working in it, its model and account, when it started. Free slots too. |
+| `active` | The one build that holds the active place (and `breach` when a second one does). |
+| `gates` | Build ID gate, one active build, stopped stays stopped, main hold, model triage, CI gate, fix PR, merge: each with its state (`ok`, `holding`, `unknown`) and its last trip. |
+| `attention` | What is held, stopped, failed or stuck, each with how long. |
+| `generatedAt` | When the snapshot was made. A reader calls it stale after three minutes. |
+| `missing` | The parts that could not be read. The rest is still answered. |
+
+"Installed on VPS" means the build's merge commit is in the checkout the VPS runs. A landed build stays on the map
+for 72 hours; older ones are only counted. Waiting in Pending or in the Queue is never "stuck".
+
+## Reach it
+
+- CLI: `node deploy/pipeline-status/status.mjs` (plain lines), `--json`, `write`, `last`.
+- REST: `GET /api/pipeline/status` → `{ ok, snapshot, fresh, ageSec, source }`. `source` says where it came from:
+  `live` (the VPS host), `host-file` (the VPS's last write, read by the console's container; a stale one is still
+  answered with `fresh: false`), `console` (the VPS has written none yet).
+
+## The service
+
+`axf-pipeline-status.timer` writes the snapshot every minute into the hub data folder
+(`/projects/amberx-axf/_data/pipeline-status/snapshot.json`). `deploy/pipeline-status/install.sh` installs it (the
+console deploy calls it) and the expected-state watchdog lists the timer as expected. It is read-only on the pipeline.
+
+## Tests
+
+`node --test deploy/pipeline-status/status.test.mjs` · `python apps/console-web/server/test_pipeline_status.py`
