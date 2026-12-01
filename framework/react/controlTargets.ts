@@ -379,6 +379,17 @@ export class ControlRegistry {
 
   /* ---------------- DOM helpers ---------------- */
 
+  /** Every registered target that draws into an element right now, element → address (the UI driver reads it). */
+  elementTargets(): Map<Element, string> {
+    const out = new Map<Element, string>();
+    for (const e of this.entries.values()) {
+      let el: Element | null = null;
+      try { el = e.def.element?.() ?? null; } catch { el = null; }
+      if (el && !out.has(el)) out.set(el, e.address);
+    }
+    return out;
+  }
+
   /** The element a registered address draws into (what a console screenshot of one panel captures), or null. */
   async elementFor(address: string): Promise<Element | null> {
     try { return await this.elementOf(this.resolveEntry(address, 'state').entry); } catch { return null; }

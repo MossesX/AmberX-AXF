@@ -141,6 +141,15 @@ function dataFile(dir, file) {
 
 class PluginError extends Error { constructor(code, message, extra = {}) { super(message); this.code = code; this.extra = extra; } }
 
+/** An opaque list cursor (the offset of the next page) and back; a bad or stale cursor is a validation failure. */
+export const listCursor = (offset) => Buffer.from(`pc1:${offset}`).toString('base64url');
+export function cursorOffset(cursor, total) {
+  const m = /^pc1:(\d+)$/.exec(Buffer.from(String(cursor), 'base64url').toString('utf8'));
+  const n = m ? Number(m[1]) : NaN;
+  if (!Number.isInteger(n) || n < 0 || n > total) throw new PluginError(CONTROL_WIRE.VALIDATION, 'cursor is not one this list gave out (start again without it)');
+  return n;
+}
+
 const listItem = (p, c) => ({ id: `${p.folder}/${c.id}`, plugin: p.folder, app: p.app, name: p.name, command: c.id, title: c.title, description: c.description, kind: c.kind, effect: c.effect, confirm: c.confirm, run: c.run.route ? 'route' : c.run.action ? 'action' : c.run.data ? 'data' : 'info', tool: p.app === 'console-web' ? c.tool || commandToolName(p.folder, c.id) : null, enabled: p.enabled !== false, ...(c.context ? { context: true } : {}) });
 
 /**
@@ -166,7 +175,12 @@ export function plan(raw, { grants = ['*'], by = '', enabled = null, now = Date.
       if (s.effect) items = items.filter((x) => x.effect === s.effect);
       if (q) items = items.filter((x) => `${x.id} ${x.title} ${x.description} ${x.name}`.toLowerCase().includes(q));
       const total = items.length;
-      return controlResult(c, { items: items.slice(0, Math.max(1, Math.min(Number(s.limit) || LIST_MAX, LIST_MAX))), total });
+      // cursor pagination (MCP spec style): a page of at most LIST_MAX, `nextCursor` while more are left
+      const start = s.cursor === undefined ? 0 : cursorOffset(s.cursor, total);
+      const size = Math.max(1, Math.min(Number(s.limit) || LIST_MAX, LIST_MAX));
+      const page = items.slice(start, start + size);
+      const more = start + page.length < total;
+      return controlResult(c, { items: page, total, ...(start ? { offset: start } : {}), ...(more ? { nextCursor: listCursor(start + page.length) } : {}) });
     }
     const hit = resolvePluginCommand(r, c.path);
     if (!hit) {

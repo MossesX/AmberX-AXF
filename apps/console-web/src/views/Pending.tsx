@@ -176,7 +176,7 @@ function PendingRow({ it, busy, act }: { it: PendingItem; busy: boolean; act: (c
           <label className="pd-field">Build time (e.g. 45 min, 2 h, 1.5 d; blank = the steps added up)<input className="fx-input" value={estimate} onChange={(e) => setEstimate(e.target.value)} /></label>
         </div>
       ) : it.detail && <p className="pd-detail">{it.detail}</p>}
-      {it.subPrompts.length > 0 && <Thread label={progress.total > 1 ? 'Steps' : 'Sub prompts'} list={it.subPrompts} model={it.model} mono onTick={it.status === 'complete' ? undefined : (i, done) => void act({ action: 'step', id: it.id, index: i, done })} busy={busy} />}
+      {it.subPrompts.length > 0 && <Thread label={progress.total > 1 ? 'Steps' : 'Sub prompts'} owner={it.title} list={it.subPrompts} model={it.model} mono onTick={it.status === 'complete' ? undefined : (i, done) => void act({ action: 'step', id: it.id, index: i, done })} busy={busy} />}
       {it.notes.length > 0 && <Thread label="Notes" list={it.notes} />}
       {(mode === 'note' || mode === 'sub') && (
         <textarea className="fx-input" rows={3} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={mode === 'note' ? 'Add a note' : 'Add a sub prompt: extra instructions for when this build runs'} />
@@ -205,13 +205,13 @@ function PendingRow({ it, busy, act }: { it: PendingItem; busy: boolean; act: (c
   );
 }
 
-function Thread({ label, list, model, mono, onTick, busy }: { label: string; list: { text: string; at: string; estimate?: string; done?: boolean; doneAt?: string }[]; model?: string; mono?: boolean; onTick?: (index: number, done: boolean) => void; busy?: boolean }) {
+function Thread({ label, owner, list, model, mono, onTick, busy }: { label: string; owner?: string; list: { text: string; at: string; estimate?: string; done?: boolean; doneAt?: string }[]; model?: string; mono?: boolean; onTick?: (index: number, done: boolean) => void; busy?: boolean }) {
   return (
     <div className="pd-thread">
       <h3>{label}</h3>
       {list.map((e, i) => (
         <div key={i} className={`pd-entry ${mono ? 'is-mono' : ''} ${e.done ? 'is-done' : ''}`}>
-          {onTick && <input type="checkbox" className="pd-tick" checked={!!e.done} disabled={busy} onChange={(ev) => onTick(i, ev.target.checked)} aria-label={`Step ${i + 1} done`} title={e.done && e.doneAt ? `Done ${fmtTime(e.doneAt)}` : 'Mark this step done'} />}
+          {onTick && <input type="checkbox" className="pd-tick" checked={!!e.done} disabled={busy} onChange={(ev) => onTick(i, ev.target.checked)} aria-label={owner ? `Step ${i + 1} of ${owner} done` : `Step ${i + 1} done`} title={e.done && e.doneAt ? `Done ${fmtTime(e.doneAt)}` : 'Mark this step done'} />}
           <time dateTime={e.at}>{onTick ? `${i + 1}.` : fmtDate(e.at)}{e.estimate && <span className="pd-est"> · ~{e.estimate}{model && usdFor(model, core.estimateMinutes(e.estimate)) ? ` · ~${usdFor(model, core.estimateMinutes(e.estimate))}` : ''}</span>}</time>
           <p>{e.text}</p>
         </div>

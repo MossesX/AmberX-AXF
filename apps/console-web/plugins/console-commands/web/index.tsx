@@ -422,7 +422,7 @@ function ConsoleCommandsClient() {
           void executeControl(rt, m.command).then((answer) => {
             const line = describeAnswer(answer);
             markDone(m.id, [answer.ok, line]);
-            if (answer.ok && answer.verb !== 'state' && answer.verb !== 'search' && answer.verb !== 'list' && rt.settings.get(KEYS.toast) !== false) rt.toast(`${who(m.by)}: ${line}`, 'info', 'Console control');
+            if (answer.ok && !['state', 'search', 'list', 'find', 'elements'].includes(String(answer.verb)) && rt.settings.get(KEYS.toast) !== false) rt.toast(`${who(m.by)}: ${line}`, 'info', 'Console control');
             const surfaced = answer.ok && (answer.verb === 'open' || answer.verb === 'focus') && surface();
             void post('ack', { client: id, id: m.id, ok: answer.ok, message: line, result: answer, here: hereOf(rt), ...where(), ...(surfaced ? { surfaced } : {}) }).catch(() => undefined);
           });
