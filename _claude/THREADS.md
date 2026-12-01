@@ -849,23 +849,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 06:43 UTC · `host-services-restart-new-code-after` note (all) · orchestrator
-- 2026-11-30 07:21 UTC · `autofix-canary-20261130-054144` → fixing, note (all) · watchdog
-- 2026-11-30 07:22 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
-- 2026-11-30 07:22 UTC · `autofix-canary-20261130-054144` note (all) · orchestrator
-- 2026-11-30 07:24 UTC · `expected-state-watchdog-vps-only-what` → landing, note (all) · pipeline
-- 2026-11-30 07:24 UTC · `expected-state-watchdog-vps-only-what` → build-complete, note (all) · dispatcher
-- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` → landing, note (all) · pipeline
-- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` note (all) · pipeline
-- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` note, removed (all) · autofixer
-- 2026-11-30 07:25 UTC · `autofix-canary-20261130-054144` → build-complete, note (all) · dispatcher
-- 2026-11-30 07:25 UTC · `autofix-canary-20261130-072537` added (0 steps) (all) · autofixer
-- 2026-11-30 07:26 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
-- 2026-11-30 07:27 UTC · `autofix-canary-20261130-072537` → queued, note (all) · autofixer
-- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` → merging-pr, note (all) · lander
-- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` PR 1035 (all) · lander
-- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` → pr-pulling-main (all) · lander
-- 2026-11-30 07:28 UTC · `expected-state-watchdog-vps-only-what` → running-ci (all) · lander
 - 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` → running, note (all) · pipeline
 - 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` branch claude/autofix-canary-20261130-072537 (all) · pipeline
 - 2026-11-30 07:29 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
@@ -1249,6 +1232,23 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-01 05:00 UTC · `whole-console-drivable-by-voice` → merging-main (all) · lander
 - 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` note (all) · lander
 - 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` → landed, merged, note (all) · lander
+- 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
+- 2026-12-01 05:12 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-12-01 05:16 UTC · `watchdog-switches-accounts-when-credits` → running-ci, note (all) · lander
+- 2026-12-01 05:28 UTC · `re-bake-console-framework-copy-console` added (1 steps) (all) · claude-overnight
+- 2026-12-01 05:28 UTC · `re-bake-console-framework-copy-console` s1 done, → landing (all) · claude-overnight
+- 2026-12-01 05:28 UTC · `re-bake-console-framework-copy-console` branch claude/re-bake-console-framework-copy-console, PR #1055 (all) · builds-live
+- 2026-12-01 05:29 UTC · `re-bake-console-framework-copy-console` → build-complete, note (all) · dispatcher
+- 2026-12-01 05:55 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
+- 2026-12-01 05:55 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
+- 2026-12-01 06:01 UTC · `re-bake-console-framework-copy-console` → merging-pr, note (all) · lander
+- 2026-12-01 06:01 UTC · `re-bake-console-framework-copy-console` PR 1055 (all) · lander
+- 2026-12-01 06:01 UTC · `re-bake-console-framework-copy-console` → pr-pulling-main (all) · lander
+- 2026-12-01 06:02 UTC · `re-bake-console-framework-copy-console` → running-ci (all) · lander
+- 2026-12-01 06:39 UTC · `fix-ci-pr-1052-own-branch-lander-test` added (1 steps) (all) · claude
+- 2026-12-01 06:40 UTC · `fix-ci-pr-1052-own-branch-lander-test` → queued (all) · claude
+- 2026-12-01 06:41 UTC · `re-bake-console-framework-copy-console` → merging-main (all) · lander
+- 2026-12-01 06:41 UTC · `re-bake-console-framework-copy-console` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

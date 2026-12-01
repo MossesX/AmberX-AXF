@@ -9078,6 +9078,18 @@
    "from": "",
    "addenda": []
   },
+  "re-bake-console-framework-copy-console": {
+   "said": "Fix problems yourself; never leave something broken. (Brett, standing overnight rules, Nov 30 2026)",
+   "at": "2026-12-01T05:28:20.552Z",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "",
+   "brief": "",
+   "verbatim": true,
+   "from": "",
+   "addenda": []
+  },
   "re-sync-stuck-branches-lander-can-push": {
    "said": "Put fix main on more than one slot, they won't conflict.",
    "at": "2026-11-16T16:29:34.116Z",
