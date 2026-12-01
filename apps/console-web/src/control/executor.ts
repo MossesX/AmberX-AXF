@@ -19,6 +19,7 @@ import {
 import { controlRegistry } from '../axf/react';
 import { inventoryViewLabel, inventoryViewOf } from './inventory';
 import { loadedItemFor } from './search';
+import { fixPrAddressOf } from '@console/axf/core/fix-pr.mjs';
 
 /** The live state that comes back with every answer. */
 export interface ControlStateSnapshot {
@@ -75,6 +76,8 @@ const OPENS_SCREEN = new Set(['open', 'focus', 'press', 'set', 'state', 'scroll'
  */
 export async function executeControl(rt: AxfRuntime, raw: unknown): Promise<ControlAnswer> {
   const reg = controlRegistry(rt);
+  // fix-pr@1: `row:<build>/fix-pr:<n>` is the deep link of a build's fix PR; its address is row:<build>/step:fix-pr-<n>
+  if (raw && typeof raw === 'object' && typeof (raw as { address?: unknown }).address === 'string') raw = { ...(raw as object), address: fixPrAddressOf((raw as { address: string }).address) };
   let cmd: ReturnType<typeof normalizeConsoleControl>;
   try { cmd = normalizeConsoleControl(raw); } catch {
     const r = await reg.run(raw); // the registry's own envelope for an invalid command

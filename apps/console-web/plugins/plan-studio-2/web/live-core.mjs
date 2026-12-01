@@ -29,6 +29,7 @@
  * A sent plan's listed status follows its build (planStatus): it is never the status the plan had before it was sent.
  */
 import * as tc from './tree-core.mjs';
+import { FIX_STATE_LABEL, FIX_STATE_TONE, fixFlowState, fixPrsView, normFixFor, normFixPrs } from '../../../../../framework/core/fix-pr.mjs';
 
 export const SCHEMA = 'plan-live@1';
 export const ORIGIN = 'orchestrator';
@@ -252,14 +253,44 @@ export function stepDetail(b, s) {
 /**
  * The build a plan was sent as, as the page shows it under the plan: { build, steps }. `pipelineView` is the store's
  * own (null while the store does not work one out: the raw status is shown then); nothing here is kept anywhere.
+ * `build.fix` (fix-pr@1) is set when the build's CI was red and its fix goes out as its own PR; `all` = every build
+ * read with it.
  */
-export function buildDetail(b) {
+/**
+ * The fix PRs of a sent plan's build (fix-pr@1: red CI is fixed by its own PR off main, the build lands on top), as the
+ * page shows them under the plan, or null: { state, label, tone, needsLook, chain: [{ attempt, build, pr, branch,
+ * state, label, tone, url, target (the orchestrator's row:<build>/fix-pr:<n>) }], fixFor } (`fixFor` on a fix build:
+ * the build it fixes). `all` = the builds read with it (the fix builds' own PRs and titles).
+ */
+export function fixOf(b, all = []) {
+  if (!normFixFor(b?.fixFor) && !normFixPrs(b?.fixPrs).length) return null;
+  const builds = list(all);
+  const repoUrl = [b, ...builds].map((x) => /^(https?:\/\/[^\s]+?)\/pull\/\d+/.exec(str(x?.prUrl || x?.pr, 300))?.[1]).find(Boolean) || '';
+  const v = fixPrsView(b, { builds, repoUrl });
+  const state = fixFlowState(b, { onFix: !!obj(obj(b?.landing)?.onFix) && b.status !== 'failed' });
+  return {
+    state, label: state ? FIX_STATE_LABEL[state] : '', tone: state ? FIX_STATE_TONE[state] : '', needsLook: v.needsLook,
+    chain: v.fixPrs.map((l) => ({ attempt: l.attempt, build: l.build, pr: l.pr, branch: l.branch, state: l.state, label: l.label, tone: l.tone, url: l.url, target: l.target })),
+    fixFor: v.fixFor ? { build: v.fixFor.build, attempt: v.fixFor.attempt, title: v.fixFor.title || v.fixFor.build } : null,
+  };
+}
+/** One line for a sent plan's fix PRs ('' when it has none): what the CLI, MCP and voice say. */
+export function fixLine(title, fix) {
+  if (!fix) return '';
+  const last = fix.chain[fix.chain.length - 1];
+  if (!last) return fix.fixFor ? `"${title}" is fix attempt ${fix.fixFor.attempt} for ${fix.fixFor.title}.` : '';
+  const red = fix.chain.filter((l) => l.state === 'ci-red').length;
+  return `"${title}": its CI was red, so the fix goes out as its own PR. Fix PR${last.pr ? ` #${last.pr}` : ''}, attempt ${last.attempt}: ${(fix.label || last.label).toLowerCase()}${red ? ` (${red} earlier fix PR${red === 1 ? ' was' : 's were'} red)` : ''}.`;
+}
+
+export function buildDetail(b, all = []) {
   const state = buildState(b);
+  const fix = fixOf(b, all);
   return {
     build: {
       id: b.id, number: numberOf(b), title: str(b.title, 300), status: str(b.status, 40), label: buildLabel(b), state, stateLabel: STATE_LABEL[state], attempt: attemptOf(b),
       at: str(b.statusAt || b.updatedAt, 40), pipelineView: obj(b.pipelineView), split: splitOf(b), clash: clashOf(b), pr: Number(b.pr) > 0 ? Number(b.pr) : 0, prUrl: str(b.prUrl, 300), branch: str(b.branch, 200),
-      held: isHeld(b), landed: isLanded(b), ...(b.emergency ? { emergency: true } : {}),
+      held: isHeld(b), landed: isLanded(b), ...(b.emergency ? { emergency: true } : {}), ...(fix ? { fix } : {}),
     },
     steps: list(b.steps).map((s) => stepDetail(b, s)),
   };

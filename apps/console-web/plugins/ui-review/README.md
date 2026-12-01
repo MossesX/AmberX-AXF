@@ -61,7 +61,8 @@ curl -H "Authorization: Bearer $AXF_TOKEN" -d '{"kind":"screen","name":"…","ap
   https://console.amberxai.com/api/plugins/ui-review/submit
 ```
 
-`--console` posts to the running console (`AXF_CONSOLE_URL` + `AXF_TOKEN`), so Brett sees it at once; without it the
+`--console` posts to the running console (`AXF_CONSOLE_URL` + `AXF_TOKEN`, or on the VPS the console's env file
+`/opt/axf/.axf-console/env` when a headless session has neither), so Brett sees it at once; without it the
 CLI writes this checkout's data folder (`AXF_UI_REVIEW_DIR` overrides). `rebuild-shots --submit` finds the submitter
 by capability (`service:ui-review@1` + `review.mjs`), never by folder name.
 

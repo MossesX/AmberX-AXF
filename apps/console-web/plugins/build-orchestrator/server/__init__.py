@@ -964,6 +964,20 @@ async def pipeline_action(request: Request) -> dict[str, Any]:
     return _pipeline(*args)
 
 
+@router.get("/fix-prs/{build}")
+def build_fix_prs(build: str) -> dict[str, Any]:
+    """A build's fix PRs (fix-prs@1; fix-pr@1: red CI is fixed by its own PR off main, the build lands on top). An
+    original: `fixPrs`, every fix attempt oldest first ({build, pr, branch, attempt, state, label, url, target}), `state`
+    (fix-pending, fix-open, fix-landed, landing-on-fix) and `needsLook` from the third attempt on. A fix build:
+    `fixFor` {build, attempt, failedHead, failedChecks} and `chain`, the chain it is part of. Read-only: the lander
+    writes these records. The same answer as `orchestrator.mjs fix-prs <id>`, MCP build-orchestrator_fix-prs and the
+    voice action build.fixPrs; the deep link is row:<build>/fix-pr:<n>."""
+    res = _run("fix-prs", _build_id(build))
+    if not res.get("ok"):
+        raise HTTPException(404, res.get("error") or f'no build "{build}"')
+    return res
+
+
 @router.get("/attempts/{build}")
 def build_attempts(build: str) -> dict[str, Any]:
     """done-means-merged@1: every attempt on a build (strategy, model, account, result), the open failure, the merge +

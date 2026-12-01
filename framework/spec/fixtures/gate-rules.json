@@ -699,6 +699,100 @@
     "ci": "success",
     "mergeVia": "direct"
    },
+   "fixedByPr": {
+    "number": 702,
+    "title": "Help: coverage gate",
+    "build": "help-coverage-gate",
+    "head": "c702c702c702c702c702c702c702c702c702c702",
+    "ci": "running",
+    "fixedBy": {
+     "pr": 712,
+     "sha": "f712f712f712f712f712f712f712f712f712f712",
+     "head": "c702c702c702c702c702c702c702c702c702c702",
+     "checks": [
+      "android / check-theme",
+      "android / conformance tests"
+     ],
+     "results": {
+      "android / check-theme": "pass",
+      "android / conformance tests": "pass"
+     }
+    }
+   },
+   "fixNotMerged": {
+    "number": 702,
+    "head": "b702b702b702b702b702b702b702b702b702b702",
+    "ci": "failure",
+    "failing": [
+     "android / check-theme"
+    ],
+    "fixedBy": {
+     "pr": 712,
+     "sha": "",
+     "head": "",
+     "checks": [
+      "android / check-theme"
+     ],
+     "results": {}
+    }
+   },
+   "fixNotMergedIn": {
+    "number": 702,
+    "head": "b702b702b702b702b702b702b702b702b702b702",
+    "ci": "failure",
+    "failing": [
+     "android / check-theme"
+    ],
+    "fixedBy": {
+     "pr": 712,
+     "sha": "f712f712f712f712f712f712f712f712f712f712",
+     "head": "c702c702c702c702c702c702c702c702c702c702",
+     "checks": [
+      "android / check-theme"
+     ],
+     "results": {
+      "android / check-theme": "pass"
+     }
+    }
+   },
+   "fixStillRed": {
+    "number": 702,
+    "head": "c702c702c702c702c702c702c702c702c702c702",
+    "ci": "failure",
+    "failing": [
+     "android / conformance tests"
+    ],
+    "fixedBy": {
+     "pr": 712,
+     "sha": "f712f712f712f712f712f712f712f712f712f712",
+     "head": "c702c702c702c702c702c702c702c702c702c702",
+     "checks": [
+      "android / check-theme",
+      "android / conformance tests"
+     ],
+     "results": {
+      "android / check-theme": "pass",
+      "android / conformance tests": "fail"
+     }
+    }
+   },
+   "fixChecksPending": {
+    "number": 702,
+    "head": "c702c702c702c702c702c702c702c702c702c702",
+    "ci": "running",
+    "fixedBy": {
+     "pr": 712,
+     "sha": "f712f712f712f712f712f712f712f712f712f712",
+     "head": "c702c702c702c702c702c702c702c702c702c702",
+     "checks": [
+      "android / check-theme",
+      "android / conformance tests"
+     ],
+     "results": {
+      "android / check-theme": "pass"
+     }
+    }
+   },
    "namedChecks": {
     "number": 709,
     "head": "b709b709b709b709b709b709b709b709b709b709",
@@ -4525,6 +4619,527 @@
     ],
     "warnings": []
    },
+   "fixedByPr": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 702,
+    "head": "c702c702c702c702c702c702c702c702c702c702",
+    "pass": true,
+    "held": false,
+    "blockedBy": "",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "fix PR #712 is on main and the checks that were red are green on top of it (android / check-theme, android / conformance tests).",
+      "fixedBy": 712
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "The test run is not run again: only the checks its fix PR was for are read on the merged head.",
+      "fixedBy": 712
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-theme is not run again: only the checks its fix PR was for are read on the merged head.",
+      "fixedBy": 712
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-controls is not run again: only the checks its fix PR was for are read on the merged head.",
+      "fixedBy": 712
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-toolbars is not run again: only the checks its fix PR was for are read on the merged head.",
+      "fixedBy": 712
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     }
+    ],
+    "reasons": [],
+    "warnings": [],
+    "fixedBy": {
+     "pr": 712,
+     "sha": "f712f712f712f712f712f712f712f712f712f712",
+     "checks": [
+      "android / check-theme",
+      "android / conformance tests"
+     ]
+    }
+   },
+   "fixNotMerged": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 702,
+    "head": "b702b702b702b702b702b702b702b702b702b702",
+    "pass": false,
+    "held": false,
+    "blockedBy": "theme",
+    "agent": true,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "fix PR #712 is not on main yet."
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "The tests have not run on its head yet."
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fail",
+      "reason": "check-theme fails: a colour, size, spacing, font, radius or border is a literal, not a token.",
+      "agent": true
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-controls has not run on its head yet."
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-toolbars has not run on its head yet."
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     }
+    ],
+    "reasons": [
+     "ci-green: fix PR #712 is not on main yet.",
+     "tests: The tests have not run on its head yet.",
+     "theme: check-theme fails: a colour, size, spacing, font, radius or border is a literal, not a token.",
+     "controls: check-controls has not run on its head yet.",
+     "toolbars: check-toolbars has not run on its head yet."
+    ],
+    "warnings": []
+   },
+   "fixNotMergedIn": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 702,
+    "head": "b702b702b702b702b702b702b702b702b702b702",
+    "pass": false,
+    "held": false,
+    "blockedBy": "theme",
+    "agent": true,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "main (with fix PR #712) is not merged into its head yet."
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "The tests have not run on its head yet."
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fail",
+      "reason": "check-theme fails: a colour, size, spacing, font, radius or border is a literal, not a token.",
+      "agent": true
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-controls has not run on its head yet."
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-toolbars has not run on its head yet."
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     }
+    ],
+    "reasons": [
+     "ci-green: main (with fix PR #712) is not merged into its head yet.",
+     "tests: The tests have not run on its head yet.",
+     "theme: check-theme fails: a colour, size, spacing, font, radius or border is a literal, not a token.",
+     "controls: check-controls has not run on its head yet.",
+     "toolbars: check-toolbars has not run on its head yet."
+    ],
+    "warnings": []
+   },
+   "fixStillRed": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 702,
+    "head": "c702c702c702c702c702c702c702c702c702c702",
+    "pass": false,
+    "held": false,
+    "blockedBy": "ci-green",
+    "agent": true,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fail",
+      "reason": "still red on top of fix PR #712 (android / conformance tests). The next fix PR is opened.",
+      "agent": true
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fail",
+      "reason": "The tests fail after regeneration. Needs a code fix.",
+      "agent": true
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-theme has not run on its head yet."
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-controls has not run on its head yet."
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-toolbars has not run on its head yet."
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     }
+    ],
+    "reasons": [
+     "ci-green: still red on top of fix PR #712 (android / conformance tests). The next fix PR is opened.",
+     "tests: The tests fail after regeneration. Needs a code fix.",
+     "theme: check-theme has not run on its head yet.",
+     "controls: check-controls has not run on its head yet.",
+     "toolbars: check-toolbars has not run on its head yet."
+    ],
+    "warnings": []
+   },
+   "fixChecksPending": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 702,
+    "head": "c702c702c702c702c702c702c702c702c702c702",
+    "pass": false,
+    "held": true,
+    "blockedBy": "ci-green",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "waiting for the checks fix PR #712 was for (android / conformance tests)."
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "The tests have not run on its head yet."
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-theme has not run on its head yet."
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-controls has not run on its head yet."
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-toolbars has not run on its head yet."
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     }
+    ],
+    "reasons": [
+     "ci-green: waiting for the checks fix PR #712 was for (android / conformance tests).",
+     "tests: The tests have not run on its head yet.",
+     "theme: check-theme has not run on its head yet.",
+     "controls: check-controls has not run on its head yet.",
+     "toolbars: check-toolbars has not run on its head yet."
+    ],
+    "warnings": []
+   },
    "namedChecks": {
     "$axf": "gate-verdict@1",
     "at": "2026-11-15T12:00:00Z",
@@ -5692,7 +6307,7 @@
     "lastRuns[0].result is one of landed, landing, idle, skipped, error",
     "lastRuns[0].reason is one of switched-off, paused, queue-empty, ci-waiting, conflict, ui-review, token-missing, locked, error",
     "waiting[0].pr is a PR number",
-    "waiting[0].state is one of waiting, testing, passed, merging, held, kicked, skipped, paused",
+    "waiting[0].state is one of waiting, testing, passed, merging, held, kicked, skipped, paused, fix-pending, fix-open, fix-landed, landing-on-fix",
     "waiting[0].reason says in plain words why it waits",
     "waiting[0].rule is a rule id",
     "landing is null or names a PR"

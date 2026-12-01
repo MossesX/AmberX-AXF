@@ -101,3 +101,29 @@ test('timers: time in status and total, frozen once landed', () => {
   assert.equal(T.formatElapsed(2 * 86_400_000 + 4 * 3_600_000), '2d 4h');
   assert.equal(T.formatElapsed(null), '—');
 });
+
+test('fix-pr@1: a row carries its fix PRs (the chain, the newest state, the deep link), a fix build the build it fixes', () => {
+  const link = (attempt, state, pr = 0) => ({ build: `fix-skins-${attempt}`, pr, branch: `fix/skins-${attempt}`, attempt, state, at: at(10 - attempt) });
+  const orig = { id: 'skins', title: 'Skins', flow: 'pipeline-2', status: 'failed', failedFrom: 'running-ci', pr: 'https://github.com/MossesX/AmberX-AXF/pull/1050', steps: [], fixPrs: [link(1, 'ci-red', 1051), link(2, 'fix-open', 1052)] };
+  const fixB = { id: 'fix-skins-2', title: 'Fix CI: Skins (attempt 2)', flow: 'pipeline-2', status: 'running-ci', steps: [], fixFor: { build: 'skins', attempt: 2, failedHead: 'a'.repeat(40), failedChecks: ['tests'] } };
+  const plain = { id: 'other', title: 'Other', flow: 'pipeline-2', status: 'building', steps: [] };
+  const rows = T.tableRows({ builds: [orig, fixB, plain] });
+  const by = (id) => rows.find((r) => r.id === id);
+  assert.equal(by('other').fix, null, 'absent on a build without a red CI run');
+  const f = by('skins').fix;
+  assert.deepEqual(f.chain.map((l) => [l.attempt, l.build, l.pr, l.state, l.label, l.target, l.address]), [
+    [1, 'fix-skins-1', 1051, 'ci-red', 'CI red', 'row:skins/fix-pr:1', 'row:skins/step:fix-pr-1'],
+    [2, 'fix-skins-2', 1052, 'fix-open', 'Fix PR open', 'row:skins/fix-pr:2', 'row:skins/step:fix-pr-2']]);
+  assert.equal(f.chain[1].url, 'https://github.com/MossesX/AmberX-AXF/pull/1052', 'the PR link comes from the repo of any PR among the builds');
+  assert.equal(f.chain[1].title, 'Fix CI: Skins (attempt 2)');
+  assert.deepEqual([f.state, f.label, f.tone, f.needsLook, f.fixFor], ['fix-open', 'Fix PR open', 'info', false, null]);
+  const back = by('fix-skins-2').fix;
+  assert.deepEqual(back.fixFor, { build: 'skins', attempt: 2, title: 'Skins', target: 'row:skins', failedChecks: ['tests'] });
+  assert.deepEqual(back.chain, []);
+  // on top of its landed fix; and the third attempt is said out loud
+  const onTop = T.buildRow({ ...orig, status: 'running-ci', fixPrs: [link(1, 'fix-landed', 1051)], landing: { onFix: { attempt: 1, pr: 1051 } } }, []);
+  assert.deepEqual([onTop.fix.state, onTop.fix.label], ['landing-on-fix', 'Landing on the fix']);
+  assert.equal(T.buildRow({ ...orig, fixPrs: [link(1, 'ci-red'), link(2, 'ci-red'), link(3, 'fix-pending')] }, []).fix.needsLook, true);
+  assert.equal(T.ensureViews(rows).find((r) => r.id === 'skins').fix.chain.length, 2, 'rows pass through the screen untouched');
+});
+

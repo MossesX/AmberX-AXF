@@ -11,8 +11,19 @@
  *                                                └→ fix-filed (failure / timed_out: red)
  *   any live state → paused (by hand) → waiting (resume);  any live state → skipped (by hand, out of the line)
  *   fix-filed → waiting when the fix lands on the branch (new head)
- * Exactly one entry is in flight (merging-main, regenerating, checking, landing); nothing is stacked on it. When an entry
- * goes red a fix build is filed for it and the line moves on to the next one at once.
+ * Exactly one entry is in flight (merging-main, regenerating, checking, landing, landing-on-fix); nothing is stacked on
+ * it. When an entry goes red a fix build is filed for it and the line moves on to the next one at once.
+ *
+ * Red CI: the fix goes out as its own PR (Brett, Nov 30 2026: "a fix session makes the fix as its own small PR (its own
+ * branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top
+ * without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it
+ * works; never a hand fix, never a skip."). Spec: framework/spec/LANDING-LINE.md.
+ *   original:   checking ─red→ fix-pending ─(fix entry added, ahead of it)→ fix-open ─(fix landed)→ fix-landed
+ *               ─start→ landing-on-fix ─(only the checks that were red, green)→ landing → landed
+ *   fix entry:  waiting → … → checking ─green→ landing → landed      (the original: fix-landed)
+ *                                      └red→ ci-red (history)         (the original: fix-pending, attempt n + 1)
+ *   CI never runs again on a red head, and nothing pushed onto the branch by hand moves a red entry on (no rejoin).
+ *   A code conflict is not this flow: it stays fix-filed and is resolved on the branch.
  *
  * A cancelled, superseded or stale CI run is never a verdict: a result is only success (green) or failure / timed_out
  * (red). Everything else re-runs on the same head and is logged as a retry on the attempt, never as a failure.
@@ -23,20 +34,32 @@ export const ENTRY_FRAME = 'landing-entry@1';
 export const ATTEMPT_FRAME = 'landing-attempt@1';
 
 /** Every state an entry can be in, in line order. */
-export const STATES = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'landed', 'fix-filed', 'skipped', 'paused']);
+export const STATES = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'landed', 'fix-filed', 'skipped', 'paused', 'ci-red', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
 /** The states that hold the one slot: while one entry is in any of them no other entry starts. */
-export const IN_FLIGHT = Object.freeze(['merging-main', 'regenerating', 'checking', 'landing']);
+export const IN_FLIGHT = Object.freeze(['merging-main', 'regenerating', 'checking', 'landing', 'landing-on-fix']);
 /** States an entry leaves the line from (kept in history, never started again). */
-export const TERMINAL = Object.freeze(['landed', 'skipped']);
+export const TERMINAL = Object.freeze(['landed', 'skipped', 'ci-red']);
 /** States an entry can still be moved, paused or skipped from. */
-export const LIVE = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'paused', 'fix-filed']);
+export const LIVE = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'paused', 'fix-filed', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
+/** The states of the fix-PR flow (red CI is fixed by its own PR off main), in order. */
+export const FIX_FLOW = Object.freeze(['ci-red', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
+/** The states an original waits in while its fix is on the way: the slot is free, and nothing but the fix moves it on. */
+export const FIX_WAIT = Object.freeze(['fix-pending', 'fix-open', 'fix-landed']);
+/** The states one fix link ({ n, build, branch, pr, state, … } in an original's `fixes`) passes through. */
+export const FIX_LINK_STATES = Object.freeze(['fix-pending', 'fix-open', 'ci-red', 'fix-landed']);
+/** From this fix attempt on the chain is said out loud (`needsLook`: a systems check banner item). It has no cap. */
+export const FIX_BANNER_AFTER = 3;
+/** The word a landing on top of a fix carries (`ci.by`), and the gate's verdict for it (gate-rules@1). */
+export const FIXED_BY_PR = 'fixed-by-pr';
 export const STATE_LABEL = Object.freeze({
   waiting: 'Waiting', 'merging-main': 'Merging main in', regenerating: 'Regenerating', checking: 'Checking', landing: 'Landing',
   landed: 'Landed', 'fix-filed': 'Fix filed', skipped: 'Skipped', paused: 'Paused',
+  'ci-red': 'CI red', 'fix-pending': 'Fix pending', 'fix-open': 'Fix PR open', 'fix-landed': 'Fix landed', 'landing-on-fix': 'Landing on the fix',
 });
 export const STATE_TONE = Object.freeze({
   waiting: 'muted', 'merging-main': 'info', regenerating: 'info', checking: 'info', landing: 'accent',
   landed: 'ok', 'fix-filed': 'danger', skipped: 'muted', paused: 'warn',
+  'ci-red': 'danger', 'fix-pending': 'warn', 'fix-open': 'info', 'fix-landed': 'ok', 'landing-on-fix': 'accent',
 });
 
 /** How one attempt ended. */
@@ -44,21 +67,25 @@ export const ATTEMPT_RESULTS = Object.freeze(['landed', 'retry', 'red', 'conflic
 
 /**
  * Events the runner and the hands (console, CLI, MCP, voice) send. `by` on a hand event says who (Brett, an agent).
- *   add            a finished build / PR joins at the back        { entry }
+ *   add            a finished build / PR joins at the back        { entry }   (an entry with `fixFor` is a fix build: it
+ *                  goes in right ahead of its original, which is fix-open from then on)
  *   start          the first waiting entry takes the slot          (the runner)
  *   merged-main    main merged into the branch                     { sha }
  *   conflict       merging main hit a code conflict → fix-filed    { files }
  *   regenerated    fixtures / locks regenerated, pushed            { head }
  *   check          a CI run on the head was seen                   { run } | { runs }  (classifyCheckRun decides)
+ *                  red on an original → fix-pending (a fix build off main; never a re-run on the branch); red on a fix
+ *                  entry → it leaves as ci-red and its original gets the next attempt; landing-on-fix reads only the
+ *                  checks that were red
  *   main-moved     main changed in code while it was checking      { mainSha }  → merging-main again
  *   land           CI green → merging the PR                       (the runner)
- *   landed         the PR is on main                               { sha }
+ *   landed         the PR is on main                               { sha }   (a fix entry: its original is fix-landed)
  *   land-rejected  GitHub refused the merge (main moved)           { why }  → merging-main again
  *   pause          by hand                                         { why, by }
  *   resume         by hand                                         { by }  → waiting
  *   skip           by hand, out of the line                        { why, by }
  *   move           by hand, to an index among the live entries     { to, by }  (0 = front; the in-flight entry stays ahead)
- *   rejoin         a fix landed on the branch                      { head }  fix-filed → waiting
+ *   rejoin         a conflict fix landed on the branch             { head }  fix-filed → waiting (never from a red CI)
  *   remove         the PR closed or the build was cancelled        { why }
  *   on / off       the whole line runs or holds                    { by }
  */
@@ -67,6 +94,7 @@ export const EVENTS = Object.freeze(['add', 'start', 'merged-main', 'conflict', 
 const HISTORY_MAX = 200;
 const ATTEMPTS_MAX = 30;
 const NOTE_MAX = 600;
+const FIXES_MAX = 100;
 const str = (v, n = 300) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const num = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
 const sha = (v) => (/^[0-9a-f]{7,64}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
@@ -95,8 +123,34 @@ export function normEntry(e, at = new Date().toISOString()) {
   if (e?.note) out.note = str(e.note, NOTE_MAX);
   if (e?.outcome && typeof e.outcome === 'object') out.outcome = { ...e.outcome };
   if (e?.hold) out.hold = str(e.hold, 200);
+  const fixFor = normFixFor(e?.fixFor);
+  if (fixFor) out.fixFor = fixFor;
+  if (Array.isArray(e?.fixes) && e.fixes.length) out.fixes = e.fixes.map(normFixLink).filter(Boolean).slice(-FIXES_MAX);
+  if (e?.needsLook === true) out.needsLook = true;
   return out;
 }
+
+/** `fixFor` on a fix entry: { entry, build, attempt, failedHead, failedChecks }, or null. */
+export function normFixFor(f) {
+  if (!f || typeof f !== 'object') return null;
+  const entry = str(f.entry, 100); const build = str(f.build, 80); const attempt = num(f.attempt);
+  if ((!entry && !build) || !attempt) return null;
+  return { entry, build, attempt, failedHead: sha(f.failedHead), failedChecks: list(f.failedChecks, 20) };
+}
+
+/** One fix link on an original: { n, build, branch, pr, state, at, failedHead, failedChecks, runUrl, sha? }, or null. */
+export function normFixLink(f) {
+  if (!f || typeof f !== 'object' || !num(f.n)) return null;
+  return {
+    n: f.n, build: str(f.build, 80), branch: str(f.branch, 200), pr: num(f.pr), state: FIX_LINK_STATES.includes(f.state) ? f.state : 'fix-pending', at: str(f.at, 40),
+    failedHead: sha(f.failedHead), failedChecks: list(f.failedChecks, 20), runUrl: str(f.runUrl, 300), ...(sha(f.sha) ? { sha: sha(f.sha) } : {}),
+  };
+}
+
+/** The newest fix link of an entry, or null. */
+export const lastFix = (e) => (Array.isArray(e?.fixes) && e.fixes.length ? e.fixes[e.fixes.length - 1] : null);
+/** Is this entry a fix build's (it carries `fixFor`)? */
+export const isFixEntry = (e) => !!e?.fixFor;
 
 const openAttempt = (e) => e.attempts.find((a) => !a.endedAt) || null;
 
@@ -177,7 +231,32 @@ export const findEntry = (line, id) => (line?.entries || []).find((e) => e.id ==
 export function next(line) {
   if (!line || line.on === false) return null;
   if (inFlight(line)) return null;
-  return (line.entries || []).find((e) => e.state === 'waiting' && !e.hold) || null;
+  return (line.entries || []).find((e) => (e.state === 'waiting' || e.state === 'fix-landed') && !e.hold) || null;
+}
+
+/**
+ * The runs `landing-on-fix` reads: only the checks that were red (the ones the fix was for), by name. A check named
+ * `android (timed_out)` in a failing list is the run `android`. Every other run on the merged head is left out: the
+ * failing cycle is not run again in full.
+ */
+export function scopedRuns(runs, failedChecks) {
+  const want = new Set(list(failedChecks, 20).map((n) => n.replace(/ \([a-z_]+\)$/, '')));
+  return (Array.isArray(runs) ? runs : []).filter((r) => want.has(str(r?.name, 160)));
+}
+
+/**
+ * May CI run on `head` of this entry (the rule of PR 1042: no CI re-run on a real failure without a fix)? → { ok, why }.
+ * Yes for a head with no red verdict on it yet. For an entry whose one run was red: only once its newest fix is on
+ * main, and never on the head that was red (the merged head is a new one). No hand, flag or event overrides it.
+ */
+export function mayCheck(e, head = '') {
+  const h = sha(head) || sha(e?.head);
+  const reds = (Array.isArray(e?.attempts) ? e.attempts : []).filter((a) => a.result === 'red');
+  const fix = lastFix(e);
+  if (!reds.length && !fix) return { ok: true, why: '' };
+  if (!fix || fix.state !== 'fix-landed') return { ok: false, why: `CI was red on ${(fix?.failedHead || reds.at(-1)?.head || '').slice(0, 8) || 'its head'}: no re-run without a landed fix${fix ? ` (fix attempt ${fix.n} is ${fix.state})` : ''}` };
+  if (h && (reds.some((a) => a.head === h) || (e.fixes || []).some((f) => f.failedHead === h))) return { ok: false, why: `CI was red on ${h.slice(0, 8)}: it is not run again on that head; main (with fix #${fix.pr || fix.n}) is merged in first` };
+  return { ok: true, why: '' };
 }
 
 /** The plain-words outcome of a red run, for the fix build, the PR comment and the alert. */
@@ -191,14 +270,26 @@ export function redReason(e, { failing = [], runUrl = '', onto = '' } = {}) {
  * The fix build the runner files for a red or conflicting entry: pure data, the host creates the build. One per
  * (entry, head): the id carries the head so a second red on the same head never files twice.
  */
-export function fixRequest(e, { why = '', files = [], failing = [], runUrl = '' } = {}) {
+export function fixRequest(e, { why = '', files = [], failing = [], runUrl = '', attempt = 0, onBranch = false } = {}) {
   const base = e.build || (e.pr ? `pr-${e.pr}` : e.id);
+  const slug = String(base).replace(/[^a-z0-9-]+/gi, '-').toLowerCase();
   const kind = files.length ? 'conflict' : 'ci';
   const text = why || (kind === 'conflict'
     ? `Merging main into ${e.branch || base} conflicts in code (${list(files, 4).join(', ')}). Resolve the conflicts, keep both sides' intent, push.`
     : redReason(e, { failing, runUrl }));
+  // red CI: the fix is its own build on its own branch off main, one per attempt (fix/<build>-<n>); it never touches e.branch.
+  // `id` names the request. The fix BUILD's id is not made here (build-id@1): the host asks the one maker with the words
+  // in `ask`, which usually gives this same name; the fix entry that joins the line carries the id the maker gave
+  // (`onBranch`: a kick-out migrated from merge-queue@1, filed on the branch before this rule; its record stays as it was)
+  if (kind === 'ci' && !onBranch) {
+    const n = num(attempt) || (lastFix(e)?.n || 0) + 1;
+    return {
+      id: `fix-${slug.slice(0, 34 - String(n).length)}-${n}`, title: `Fix CI: ${e.title || base}`.slice(0, 120), kind, for: e.id, pr: e.pr || 0,
+      ask: `Fix ${base} ${n}`.slice(0, 120), branch: `fix/${slug}-${n}`, base: 'main', attempt: n, head: e.head, text, failing: list(failing, 10), files: [], runUrl: str(runUrl, 300), priority: 'P0',
+    };
+  }
   return {
-    id: `fix-${String(base).replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}-${(e.head || 'nohead').slice(0, 7)}`.slice(0, 40),
+    id: `fix-${slug}-${(e.head || 'nohead').slice(0, 7)}`.slice(0, 40),
     title: `Fix landing: ${e.title || base}`.slice(0, 120), kind, for: e.id, pr: e.pr || 0, branch: e.branch, head: e.head,
     text, failing: list(failing, 10), files: list(files, 20), runUrl: str(runUrl, 300), priority: 'P1',
   };
@@ -226,6 +317,17 @@ export function transition(line, ev) {
     if (L.entries.some((x) => x.id === e.id)) return L; // already in the line
     const done = L.history.find((x) => x.id === e.id && x.state === 'landed' && x.head && x.head === e.head);
     if (done) return L; // this head already landed
+    if (e.fixFor) {
+      // a fix build: right ahead of its original (never ahead of the one in flight), and the original is fix-open
+      const k = L.entries.findIndex((x) => x.id === e.fixFor.entry || (e.fixFor.build && x.build === e.fixFor.build));
+      const orig = k >= 0 ? L.entries[k] : null;
+      if (!orig || !['fix-pending', 'fix-open'].includes(orig.state) || lastFix(orig)?.n !== e.fixFor.attempt) throw new Error(`${e.id}: no entry waits for fix attempt ${e.fixFor.attempt} of ${e.fixFor.entry || e.fixFor.build}`);
+      const fixes = orig.fixes.map((f) => (f.n === e.fixFor.attempt ? { ...f, build: e.build || f.build, branch: e.branch || f.branch, pr: e.pr || f.pr, state: 'fix-open', at } : f));
+      L.entries[k] = { ...orig, fixes, state: 'fix-open', since: at };
+      const fixEntry = { ...e, fixFor: { ...e.fixFor, entry: orig.id, build: orig.build || e.fixFor.build } };
+      L.entries.splice(k, 0, fixEntry);
+      return bump(L);
+    }
     L.entries.push(e);
     return bump(L);
   }
@@ -240,9 +342,50 @@ export function transition(line, ev) {
     e = setState(e, 'fix-filed', at, { outcome: { kind: fix.kind, text: fix.text, at, fix: fix.id, runUrl: fix.runUrl }, fix });
     return put(closeAttempt(e, at, extra.files?.length ? 'conflict' : 'red', { failing: list(extra.failing, 10), files: list(extra.files, 20), runUrl: str(extra.runUrl, 300), fix: fix.id }));
   };
+  /** `x` (an original) with the next fix attempt filed: link n + 1 (fix-pending) and the request the host files. Pure. */
+  const fileFix = (x, { failing = [], runUrl = '', failedHead = '', text = '' } = {}) => {
+    const n = (lastFix(x)?.n || 0) + 1;
+    const fix = fixRequest(x, { failing, runUrl, attempt: n, why: text });
+    const link = normFixLink({ n, build: fix.id, branch: fix.branch, pr: 0, state: 'fix-pending', at, failedHead: failedHead || x.head, failedChecks: failing, runUrl });
+    const out = { ...x, state: 'fix-pending', since: at, fixes: [...(x.fixes || []), link].slice(-FIXES_MAX), fix, outcome: { kind: 'ci', text: fix.text, at, fix: fix.id, runUrl: fix.runUrl } };
+    if (n >= FIX_BANNER_AFTER) out.needsLook = true;
+    return out;
+  };
+  /** Red CI on an original (in `checking` or `landing-on-fix`): the attempt closes red with step ci-red, the fix is filed off main. */
+  const redCi = ({ failing, runUrl }) => {
+    const failedHead = e.head;
+    e = closeAttempt(noteStep(e, 'ci-red'), at, 'red', { failing: list(failing, 10), files: [], runUrl: str(runUrl, 300) });
+    e = fileFix(e, { failing, runUrl, failedHead });
+    delete e.ci;
+    const a = e.attempts[e.attempts.length - 1];
+    return put({ ...e, attempts: e.attempts.map((x) => (x === a ? { ...x, fix: e.fix.id } : x)) });
+  };
+  /** A paused original stays paused while its fix moves: only what `resume` goes back to changes. */
+  const keepPause = (was, now) => (was.state === 'paused' ? { ...now, state: 'paused', since: was.since, pausedFrom: now.state, outcome: was.outcome } : now);
+  /** A fix entry taken out by hand (or its PR closed): the same attempt is pending again; nothing is skipped. */
+  const fixGone = (fx) => {
+    const [k, orig] = originalOf(fx);
+    if (!orig || lastFix(orig)?.n !== fx.fixFor.attempt || lastFix(orig).state !== 'fix-open') return;
+    L.entries[k] = keepPause(orig, { ...orig, state: 'fix-pending', since: at, fixes: orig.fixes.map((f) => (f.n === fx.fixFor.attempt ? { ...f, state: 'fix-pending', pr: 0, at } : f)) });
+  };
+  /** An entry that landed on a fix goes round again the same way: main in, the same checks read, never the full cycle. */
+  const againOnFix = (x) => setState({ ...x, attempts: [...x.attempts, { ...newAttempt(x, at, x.head), steps: [], onFix: lastFix(x)?.n || 0 }] }, 'landing-on-fix', at, { ci: { verdict: 'none', at } });
+  /** The original a fix entry is for, as [index, entry] ([-1, null] when it left the line). */
+  const originalOf = (fx) => { const k = L.entries.findIndex((x) => x.id === fx.fixFor?.entry); return [k, k >= 0 ? L.entries[k] : null]; };
 
   switch (type) {
     case 'start': {
+      if (e.state === 'fix-landed') {
+        // on top of its fix: the slot, a new attempt, main (with the fix) goes into the branch; never the full cycle
+        if (L.on === false) throw new Error('the line is off');
+        const busy = inFlight(L);
+        if (busy) throw new Error(`${busy.id} is already in flight; one at a time`);
+        if (e.hold) throw new Error(`${e.id} is held: ${e.hold}`);
+        const fix = lastFix(e);
+        e = { ...e, mainSha: sha(ev.mainSha) || L.mainSha, attempts: [...e.attempts, { ...newAttempt(e, at, e.head), steps: [], onFix: fix.n }] };
+        delete e.outcome; delete e.fix;
+        return put(setState(e, 'landing-on-fix', at, { ci: { verdict: 'none', at } }));
+      }
       if (e.state !== 'waiting') throw illegal(e, type);
       if (L.on === false) throw new Error('the line is off');
       const busy = inFlight(L);
@@ -254,6 +397,11 @@ export function transition(line, ev) {
       return put(setState(e, 'merging-main', at));
     }
     case 'merged-main': {
+      if (e.state === 'landing-on-fix') {
+        const head = sha(ev.sha) || e.head;
+        const a = openAttempt(e);
+        return put({ ...e, head, ci: { verdict: 'none', at }, attempts: e.attempts.map((x) => (x === a ? { ...x, mergeSha: head } : x)) });
+      }
       if (e.state !== 'merging-main') throw illegal(e, type);
       const head = sha(ev.sha) || e.head;
       e = { ...e, head };
@@ -261,7 +409,7 @@ export function transition(line, ev) {
       return put(setState(e, 'regenerating', at));
     }
     case 'conflict': {
-      if (!['merging-main', 'regenerating'].includes(e.state)) throw illegal(e, type);
+      if (!['merging-main', 'regenerating', 'landing-on-fix'].includes(e.state)) throw illegal(e, type);
       return red({ files: list(ev.files, 20) }, str(ev.why, NOTE_MAX));
     }
     case 'regenerated': {
@@ -270,12 +418,30 @@ export function transition(line, ev) {
       return put(setState(e, 'checking', at, { ci: { verdict: 'none', at } }));
     }
     case 'check': {
-      if (e.state !== 'checking') throw illegal(e, type);
-      const runs = Array.isArray(ev.runs) ? ev.runs : ev.run ? [ev.run] : [];
+      if (e.state !== 'checking' && e.state !== 'landing-on-fix') throw illegal(e, type);
+      const onFix = e.state === 'landing-on-fix' ? lastFix(e) : null;
+      const all = Array.isArray(ev.runs) ? ev.runs : ev.run ? [ev.run] : [];
+      // on top of a fix only the checks that were red are read, on the merged head (never the head that was red)
+      if (onFix && e.head === onFix.failedHead) throw new Error(`${e.id}: CI is not run again on ${e.head.slice(0, 8)}; main (with the fix) is merged in first`);
+      const runs = onFix ? scopedRuns(all, onFix.failedChecks) : all;
       const c = classifyCheckRuns(runs, { head: e.head });
       const runUrl = str(ev.runUrl || runs.find((r) => r?.html_url)?.html_url, 300);
-      if (c.verdict === 'red') return red({ failing: c.failing, runUrl });
-      if (c.verdict === 'green') { e = { ...e, ci: { verdict: 'green', at, runUrl } }; return put(setState(e, 'landing', at)); }
+      if (c.verdict === 'red' && isFixEntry(e)) {
+        // a fix whose one run is red leaves the line (ci-red); its original gets the next attempt, again off main
+        const [k, orig] = originalOf(e);
+        const gone = closeAttempt(setState(e, 'ci-red', at, { outcome: { kind: 'ci', text: redReason(e, { failing: c.failing, runUrl }), at, runUrl } }), at, 'red', { failing: list(c.failing, 10), files: [], runUrl });
+        if (orig && lastFix(orig)?.n === e.fixFor.attempt) {
+          const marked = { ...orig, fixes: orig.fixes.map((f) => (f.n === e.fixFor.attempt ? { ...f, state: 'ci-red', at, runUrl } : f)) };
+          const prev = marked.fixes.find((f) => f.n === e.fixFor.attempt);
+          L.entries[k] = keepPause(orig, fileFix(marked, { failing: prev?.failedChecks || e.fixFor.failedChecks, runUrl: prev?.runUrl || '', failedHead: prev?.failedHead || e.fixFor.failedHead, text: `Fix attempt ${e.fixFor.attempt} for ${orig.pr ? `#${orig.pr}` : orig.build || orig.id} was red (${list(c.failing, 4).join(', ') || 'checks failed'}): attempt ${e.fixFor.attempt + 1}, again off main.${runUrl ? ` Run: ${runUrl}` : ''}`.slice(0, NOTE_MAX) }));
+        }
+        return retire(gone);
+      }
+      if (c.verdict === 'red') return redCi({ failing: c.failing, runUrl });
+      if (c.verdict === 'green') {
+        e = { ...e, ci: { verdict: 'green', at, runUrl, ...(onFix ? { by: FIXED_BY_PR, fix: onFix.pr, checks: [...onFix.failedChecks] } : {}) } };
+        return put(setState(e, 'landing', at));
+      }
       if (c.verdict === 'retry') {
         const a = openAttempt(e);
         const retries = [...(a?.retries || []), { at, why: c.retry }].slice(-10);
@@ -285,8 +451,10 @@ export function transition(line, ev) {
       return put({ ...e, ci: { verdict: c.verdict, at, runUrl } }); // running | none: same state, no new `since`
     }
     case 'main-moved': {
-      if (!['checking', 'landing'].includes(e.state)) throw illegal(e, type);
+      if (!['checking', 'landing', 'landing-on-fix'].includes(e.state)) throw illegal(e, type);
+      const fixed = e.state === 'landing-on-fix' || e.ci?.by === FIXED_BY_PR;
       e = closeAttempt(e, at, 'retry', { why: `main moved to ${sha(ev.mainSha).slice(0, 8) || 'a new commit'} while it was ${e.state}` });
+      if (fixed) return put(againOnFix({ ...e, mainSha: sha(ev.mainSha) || e.mainSha }));
       e = { ...e, mainSha: sha(ev.mainSha) || e.mainSha, attempts: [...e.attempts, newAttempt(e, at, e.head)] };
       return put(setState(e, 'merging-main', at));
     }
@@ -298,12 +466,23 @@ export function transition(line, ev) {
     case 'landed': {
       if (e.state !== 'landing') throw illegal(e, type);
       const landedSha = sha(ev.sha);
-      e = setState(e, 'landed', at, { landedAt: at, landedSha, outcome: { kind: 'landed', text: `landed on main as ${landedSha.slice(0, 8) || 'a merge commit'}`, at } });
+      if (isFixEntry(e)) {
+        // the fix is on main: its original is fix-landed and takes the slot next
+        const [k, orig] = originalOf(e);
+        if (orig && lastFix(orig)?.n === e.fixFor.attempt) {
+          const o = { ...orig, state: 'fix-landed', since: at, fixes: orig.fixes.map((f) => (f.n === e.fixFor.attempt ? { ...f, state: 'fix-landed', at, pr: e.pr || f.pr, ...(landedSha ? { sha: landedSha } : {}) } : f)) };
+          delete o.fix; delete o.needsLook;
+          L.entries[k] = keepPause(orig, o);
+        }
+      }
+      e = setState(e, 'landed', at, { landedAt: at, landedSha, outcome: { kind: 'landed', text: `landed on main as ${landedSha.slice(0, 8) || 'a merge commit'}${e.ci?.by === FIXED_BY_PR ? ` on top of fix ${e.ci.fix ? `#${e.ci.fix}` : lastFix(e)?.build || ''}`.trimEnd() : ''}`, at } });
       return retire(closeAttempt(e, at, 'landed', { landedSha }));
     }
     case 'land-rejected': {
       if (e.state !== 'landing') throw illegal(e, type);
+      const fixed = e.ci?.by === FIXED_BY_PR;
       e = closeAttempt(e, at, 'retry', { why: str(ev.why, 300) || 'the merge was rejected' });
+      if (fixed) return put(againOnFix(e));
       e = { ...e, attempts: [...e.attempts, newAttempt(e, at, e.head)] };
       return put(setState(e, 'merging-main', at));
     }
@@ -315,22 +494,29 @@ export function transition(line, ev) {
     }
     case 'resume': {
       if (e.state !== 'paused') throw illegal(e, type);
+      // an entry paused while its fix was on the way goes back to where its newest fix stands, never to waiting
+      const fix = lastFix(e);
+      const back = fix && (FIX_WAIT.includes(e.pausedFrom) || e.pausedFrom === 'landing-on-fix') ? (fix.state === 'ci-red' ? 'fix-pending' : fix.state) : 'waiting';
       e = { ...e }; delete e.pausedFrom; delete e.outcome;
-      return put(setState(e, 'waiting', at));
+      return put(setState(e, back, at));
     }
     case 'skip': {
       if (!LIVE.includes(e.state)) throw illegal(e, type);
       const from = e.state;
+      if (isFixEntry(e)) fixGone(e);
       e = setState(e, 'skipped', at, { outcome: { kind: 'skipped', text: str(ev.why, NOTE_MAX) || 'skipped by hand', at, by: str(ev.by, 80) } });
       return retire(IN_FLIGHT.includes(from) ? closeAttempt(e, at, 'aborted', { why: `skipped while ${from}` }) : e);
     }
     case 'remove': {
       if (!LIVE.includes(e.state)) throw illegal(e, type);
       const from = e.state;
+      if (isFixEntry(e)) fixGone(e);
       e = setState(e, 'skipped', at, { outcome: { kind: 'removed', text: str(ev.why, NOTE_MAX) || 'its PR closed or its build was cancelled', at } });
       return retire(IN_FLIGHT.includes(from) ? closeAttempt(e, at, 'aborted', { why: str(ev.why, 300) || 'removed' }) : e);
     }
     case 'rejoin': {
+      // only a fix filed on the branch rejoins (a conflict, or a kick-out migrated from merge-queue@1): a red CI is
+      // fix-pending, and a push onto its branch never moves it on (no hand fix)
       if (e.state !== 'fix-filed') throw illegal(e, type);
       const head = sha(ev.head);
       if (!head || head === e.head) throw new Error(`${e.id}: a rejoin needs a new head`);
@@ -391,10 +577,18 @@ export function validateLine(line) {
     else if (e.attempts.filter((a) => !a.endedAt).length > 1) errors.push(`entry.attempts open ${e.id}`);
     else if (e.attempts.some((a, k) => a.n !== k + 1)) errors.push(`entry.attempts order ${e.id}`);
     else if (!IN_FLIGHT.includes(e?.state) && e.attempts.some((a) => !a.endedAt)) errors.push(`entry.attempts open while ${e.state} ${e.id}`);
+    // the fix-PR flow: a state of it needs its link, and the link says the same thing
+    const fix = lastFix(e);
+    if ((FIX_WAIT.includes(e?.state) || e?.state === 'landing-on-fix') && !fix) errors.push(`entry.fixes missing while ${e.state} ${e.id}`);
+    else if (FIX_WAIT.includes(e?.state) && fix.state !== e.state) errors.push(`entry.fixes ${fix.state} while ${e.state} ${e.id}`);
+    else if (e?.state === 'landing-on-fix' && fix.state !== 'fix-landed') errors.push(`entry.fixes ${fix.state} while landing-on-fix ${e.id}`);
+    if (Array.isArray(e?.fixes) && e.fixes.some((f, k) => f.n !== k + 1 || !FIX_LINK_STATES.includes(f.state))) errors.push(`entry.fixes order ${e.id}`);
+    if (e?.fixFor && e.fixes?.length) errors.push(`entry.fixFor with fixes ${e.id}`);
   }
   if (flying > 1) errors.push('one at a time');
   for (const h of Array.isArray(line?.history) ? line.history : (errors.push('history'), [])) {
     if (!TERMINAL.includes(h?.state)) errors.push(`history.state ${h?.id}`);
+    else if (h.state === 'ci-red' && !h.fixFor) errors.push(`history.state ci-red on an entry that is not a fix ${h?.id}`);
   }
   return { ok: !errors.length, errors };
 }
@@ -408,18 +602,22 @@ export function view(line) {
     state: e.state, label: STATE_LABEL[e.state], tone: STATE_TONE[e.state], since: e.since, attempts: e.attempts.length,
     retries: e.attempts.reduce((n, a) => n + (a.retries?.length || 0), 0),
     why: e.hold ? `not ready: ${e.hold}` : e.outcome?.text || e.ci?.why?.join('; ') || '', fix: e.fix?.id || '', runUrl: e.ci?.runUrl || e.outcome?.runUrl || '',
+    // the fix chain under an original (oldest attempt first), and the original a fix entry is for
+    ...(e.fixes?.length ? { fixes: e.fixes.map((f) => ({ n: f.n, build: f.build, branch: f.branch, pr: f.pr, state: f.state, label: STATE_LABEL[f.state], tone: STATE_TONE[f.state], at: f.at })), fixAttempt: lastFix(e).n } : {}),
+    ...(e.fixFor ? { fixFor: { entry: e.fixFor.entry, build: e.fixFor.build, attempt: e.fixFor.attempt } } : {}),
+    ...(e.needsLook ? { needsLook: true } : {}), ...(e.ci?.by ? { verdict: e.ci.by } : {}),
   }));
   const landed = (line?.history || []).filter((h) => h.state === 'landed');
-  return { on: line?.on !== false, mainSha: line?.mainSha || '', inFlight: inFlight(line)?.id || '', items, landed: landed.slice(-20).reverse(), skipped: (line?.history || []).filter((h) => h.state === 'skipped').slice(-20).reverse() };
+  return { on: line?.on !== false, mainSha: line?.mainSha || '', inFlight: inFlight(line)?.id || '', items, landed: landed.slice(-20).reverse(), skipped: (line?.history || []).filter((h) => h.state === 'skipped').slice(-20).reverse(), redFixes: (line?.history || []).filter((h) => h.state === 'ci-red').slice(-20).reverse() };
 }
 
 /** The banner chip: "Landing: N" with the colour of the worst state. */
 export function chip(line) {
   const live = liveEntries(line);
   const n = live.length;
-  const fixes = live.filter((e) => e.state === 'fix-filed').length;
+  const fixes = live.filter((e) => e.state === 'fix-filed' || FIX_WAIT.includes(e.state)).length;
   const flying = inFlight(line);
-  return { label: `Landing: ${n}`, count: n, inFlight: flying?.id || '', fixes, paused: line?.on === false, tone: line?.on === false ? 'warning' : fixes ? 'warning' : flying ? 'info' : n ? 'muted' : 'muted' };
+  return { label: `Landing: ${n}`, count: n, inFlight: flying?.id || '', fixes, needsLook: live.filter((e) => e.needsLook).map((e) => e.id), paused: line?.on === false, tone: line?.on === false ? 'warning' : fixes ? 'warning' : flying ? 'info' : n ? 'muted' : 'muted' };
 }
 
 // ------------------------------------------------------------------ migration from merge-queue@1
@@ -493,7 +691,7 @@ export function migrateMergeQueue(queue, control = {}, { at = new Date().toISOSt
       const conflict = /conflicts? (with main )?in code/i.test(why);
       const kAt = str(k.at, 40) || at;
       const head = sha(k.head) || e.head;
-      const fix = fixRequest({ ...e, head }, { why, failing: list(k.failing, 10), runUrl: str(k.runUrl, 300), files: conflict ? list(k.files, 20) : [] });
+      const fix = fixRequest({ ...e, head }, { why, failing: list(k.failing, 10), runUrl: str(k.runUrl, 300), files: conflict ? list(k.files, 20) : [], onBranch: true });
       e = {
         ...e, head, state: 'fix-filed', since: kAt,
         attempts: [{ $axf: ATTEMPT_FRAME, n: 1, startedAt: kAt, endedAt: kAt, head, steps: ['checking'], result: conflict ? 'conflict' : 'red', failing: list(k.failing, 10), files: conflict ? list(k.files, 20) : [], runUrl: str(k.runUrl, 300), fix: fix.id, note: 'kicked out of the merge queue' }],
@@ -541,7 +739,7 @@ export function migrateMergeQueue(queue, control = {}, { at = new Date().toISOSt
 
 /** The commands, declared once: the CLI, the REST routes, MCP (plugin-commands@1) and voice say the same words. */
 export const LINE_COMMANDS = Object.freeze([
-  { id: 'landing-list', method: 'GET', path: '/landing', cli: 'list', title: 'Landing line: the line', description: 'Every finished build / PR in the landing line in order: title, agent, state (waiting, merging main in, regenerating, checking, landing, fix filed, paused), attempts, why.', effect: 'read' },
+  { id: 'landing-list', method: 'GET', path: '/landing', cli: 'list', title: 'Landing line: the line', description: 'Every finished build / PR in the landing line in order: title, agent, state (waiting, merging main in, regenerating, checking, landing, fix filed, fix pending, fix PR open, fix landed, landing on the fix, paused), attempts, why, and under each build its fix PRs.', effect: 'read' },
   { id: 'landing-add', method: 'POST', path: '/landing/add', cli: 'add', title: 'Landing line: add', description: 'Put a PR (or a finished build) at the back of the landing line.', effect: 'write', input: { pr: 'PR number', build: 'build id (when there is no PR yet)' } },
   { id: 'landing-pause', method: 'POST', path: '/landing/pause', cli: 'pause', title: 'Landing line: pause one', description: 'Pause one entry: it keeps its place but is passed over until it is resumed.', effect: 'write', input: { pr: 'PR number or build id', why: 'optional reason' } },
   { id: 'landing-resume', method: 'POST', path: '/landing/resume', cli: 'resume', title: 'Landing line: resume one', description: 'Resume a paused entry: it waits in its place again.', effect: 'write', input: { pr: 'PR number or build id' } },

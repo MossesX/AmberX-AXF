@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as c from '../plan/builds-store-core.mjs';
 import * as m from '../plan/builds-merge-core.mjs';
+import { FIX_LINK_STATES } from '../core/fix-pr.mjs';
 
 let n = 0; const t = (name, fn) => { try { fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
 const at = '2026-10-31T10:00:00.000Z';
@@ -109,6 +110,57 @@ t('verifyNothingLost catches a lost step', () => {
   assert.ok(c.verifyNothingLost(sources, c.normalizeStore(broken)).some((x) => !x.ok));
 });
 t('steps get stable uids (same on a re-run)', () => { const again = c.migrate(sources, { now: at }).store; assert.deepEqual(again.builds.flatMap((b) => b.steps.map((s) => s.uid)), M.builds.flatMap((b) => b.steps.map((s) => s.uid))); });
+
+// ------------------------------------------------------------------ fix-pr@1: fixFor on a fix build, fixPrs[] on the original
+const fixFor = { build: 'shared', attempt: 2, failedHead: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', failedChecks: ['Framework checks', 'Console tests'] };
+const fixPrs = [{ build: 'fix-shared-1', pr: 1050, branch: 'fix/shared-1', attempt: 1, state: 'ci-red', at: '2026-11-30T17:00:00.000Z' }, { build: 'fix-shared-2', pr: 0, branch: 'fix/shared-2', attempt: 2, state: 'fix-pending', at: '2026-11-30T17:30:00.000Z' }];
+t('fix PRs: a store from before the fields loads unchanged (lossless migration: no key invented, nothing rewritten)', () => {
+  const before = JSON.parse(JSON.stringify(M));
+  const after = c.normalizeStore(JSON.parse(JSON.stringify(M)));
+  assert.ok(after.builds.every((b) => !('fixFor' in b) && !('fixPrs' in b)));
+  assert.deepEqual(c.diffStores(c.normalizeStore(before), after, at), []);
+  assert.ok(!('fixPrs' in c.normBuild({ id: 'f0', title: 'F0', fixPrs: [] })) && !('fixFor' in c.normBuild({ id: 'f0', title: 'F0', fixFor: {} })));
+  assert.ok(!('fixPrs' in c.normBuild({ id: 'f0', title: 'F0', fixPrs: [{ state: 'fix-open' }, { build: 'x' }] })), 'a link with no build or no attempt is not a link');
+});
+t('fix PRs: normBuild keeps fixFor and fixPrs in shape; normalizeStore and a JSON round trip lose nothing', () => {
+  const fix = c.normBuild({ id: 'fix-shared-2', title: 'Fix CI: Shared', status: 'queued', fixFor });
+  const orig = c.normBuild({ id: 'orig', title: 'Orig', status: 'failed', fixPrs: [...fixPrs].reverse() });
+  assert.deepEqual(fix.fixFor, fixFor);
+  assert.deepEqual(orig.fixPrs, fixPrs, 'oldest attempt first');
+  const s = c.normalizeStore({ ...M, builds: [...M.builds, fix, orig] });
+  const again = c.normalizeStore(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(again.builds.find((x) => x.id === 'fix-shared-2').fixFor, fixFor);
+  assert.deepEqual(again.builds.find((x) => x.id === 'orig').fixPrs, fixPrs);
+  assert.deepEqual(c.diffStores(s, again, at), [], 'reading it back changes nothing');
+  assert.deepEqual(c.validateStore(s).errors, []);
+});
+t('fix PRs: one link per attempt (the later copy wins), an unknown state reads as fix-pending, a # on the PR is dropped', () => {
+  const b = c.normBuild({ id: 'f1', title: 'F1', fixPrs: [{ ...fixPrs[0], state: 'fix-open' }, { ...fixPrs[0], pr: '#1051', state: 'fix-landed' }, { build: 'fix-f1-2', attempt: 2, state: 'exploded' }] });
+  assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.pr, l.state]), [[1, 1051, 'fix-landed'], [2, 0, 'fix-pending']]);
+});
+t('fix PRs: validateStore names a bad fixFor, an empty list, a bad link and a fix build that fixes itself', () => {
+  const bad = JSON.parse(JSON.stringify(M));
+  bad.builds[0].fixFor = { attempt: 1 }; bad.builds[1].fixPrs = []; bad.builds[2].fixPrs = [{ ...fixPrs[0], state: 'nope' }, { pr: 3 }];
+  bad.builds[3].fixFor = { ...fixFor, build: bad.builds[3].id };
+  const e = c.validateStore(bad).errors.map((x) => x.path);
+  assert.ok(e.some((p) => p.endsWith('.fixFor')), e.join(', ')); assert.ok(e.some((p) => p.endsWith('.fixPrs')));
+  assert.ok(e.some((p) => p.endsWith('.fixPrs[0].state'))); assert.ok(e.some((p) => p.endsWith('.fixPrs[1]'))); assert.ok(e.some((p) => p.endsWith('.fixFor.build')));
+});
+t('fix PRs: a link write changes the record (rev bump); the orchestrator projection → absorb and the store text keep both fields', () => {
+  const before = c.normalizeStore(JSON.parse(JSON.stringify(M))); const after = c.normalizeStore(JSON.parse(JSON.stringify(M)));
+  after.builds.find((x) => x.id === 'shared').fixPrs = fixPrs; after.builds.find((x) => x.id === 'odd').fixFor = fixFor;
+  const ch = c.diffStores(before, after, at); assert.deepEqual(ch.map((x) => x.id).sort(), ['odd', 'shared']);
+  const back = c.absorbOrchestrator(after, 'all', c.projectOrchestrator(after, 'all'), { now: at });
+  assert.deepEqual(back.builds.find((x) => x.id === 'shared').fixPrs, fixPrs); assert.deepEqual(back.builds.find((x) => x.id === 'odd').fixFor, fixFor);
+  const compact = c.normalizeStore(JSON.parse(JSON.stringify(c.compactStore(after))));
+  assert.deepEqual(compact.builds.find((x) => x.id === 'shared').fixPrs, fixPrs); assert.deepEqual(compact.builds.find((x) => x.id === 'odd').fixFor, fixFor);
+});
+t('fix PRs: the schema registry names both fields and the engine\'s states', () => {
+  const reg = JSON.parse(readFileSync(new URL('../schemas/builds.json', import.meta.url), 'utf8'));
+  assert.ok(reg.buildFields.includes('fixFor') && reg.buildFields.includes('fixPrs'));
+  assert.deepEqual(reg.fixPrs.states, [...FIX_LINK_STATES]);
+  assert.deepEqual(Object.keys(reg.fixPrs.fixFor.fields), Object.keys(fixFor)); assert.deepEqual(Object.keys(reg.fixPrs.fixPrs.fields), Object.keys(fixPrs[0]));
+});
 
 // ------------------------------------------------------------------ projections round-trip
 t('orchestrator projection → absorb is a no-op', () => { const back = c.absorbOrchestrator(M, 'all', c.projectOrchestrator(M, 'all'), { now: at }); assert.deepEqual(c.diffStores(M, back, at), []); });

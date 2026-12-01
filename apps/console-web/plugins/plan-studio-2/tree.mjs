@@ -30,6 +30,8 @@
  *                                                                 builds store; the orchestrator's splitting stage designs the build steps
  *   … build-status <item>                                         the build a plan was sent as, read from the builds store now: its number,
  *                                                                 state, status line, waiting reason, merge line and steps (unique id, model, status)
+ *   … fix-prs <item>                                              fix-pr@1: the fix PRs of the build a plan was sent as (its CI was red, the
+ *                                                                 fix goes out as its own PR off main): each attempt's fix build, PR and state
  *   … history <item>                                              the planning steps a send replaced (kept beside the tree)
  *   … restore-steps <item> [<entry id>]                           bring those planning steps back (not while it is locked)
  *   … sync                                                        bring the tree in line with the builds store now
@@ -158,7 +160,7 @@ const keep = (b, keys) => Object.fromEntries(keys.filter((k) => b[k] != null && 
  */
 const planRefFor = (b, planIds = null) => planRefOf(b) || (planIds?.has(b.id) ? b.id : '');
 const planIdsNow = () => { try { return new Set(load().items.map((i) => i.id)); } catch { return null; } };
-const slimBuild = (b, all = [], planIds = null) => ({ ...keep(b, ['number', 'title', 'split', 'clash', 'pr', 'prUrl', 'branch', 'shipped', 'source']), pipelineView: pipelineViewOf(b, all), id: b.id, flow: b.flow, planRef: planRefFor(b, planIds), status: b.status, deleted: !!b.deleted, failedFrom: b.failedFrom ?? '', attempt: b.attempt ?? 1, statusAt: b.statusAt ?? '', createdAt: b.createdAt ?? '', updatedAt: b.updatedAt ?? '', profiles: b.profiles ?? [], ...(b.emergency ? { emergency: true } : {}), ...(b.pipeline?.heldAt ? { pipeline: { heldAt: b.pipeline.heldAt } } : {}), steps: (b.steps ?? []).map(slimStep) });
+const slimBuild = (b, all = [], planIds = null) => ({ ...keep(b, ['number', 'title', 'split', 'clash', 'pr', 'prUrl', 'branch', 'shipped', 'source', 'fixPrs', 'fixFor']), ...(b.landing?.onFix ? { landing: { onFix: { attempt: b.landing.onFix.attempt } } } : {}), /* fixPrs, fixFor, landing.onFix: fix-pr@1 (red CI is fixed by its own PR) */ pipelineView: pipelineViewOf(b, all), id: b.id, flow: b.flow, planRef: planRefFor(b, planIds), status: b.status, deleted: !!b.deleted, failedFrom: b.failedFrom ?? '', attempt: b.attempt ?? 1, statusAt: b.statusAt ?? '', createdAt: b.createdAt ?? '', updatedAt: b.updatedAt ?? '', profiles: b.profiles ?? [], ...(b.emergency ? { emergency: true } : {}), ...(b.pipeline?.heldAt ? { pipeline: { heldAt: b.pipeline.heldAt } } : {}), steps: (b.steps ?? []).map(slimStep) });
 function readCache() { try { const c = JSON.parse(readFileSync(cacheFile(), 'utf8')); return Array.isArray(c?.builds) && Number.isFinite(Date.parse(c.at)) ? c : null; } catch { return null; } }
 function writeCache(builds) {
   try { const f = cacheFile(); mkdirSync(dirname(f), { recursive: true }); const tmp = `${f}.tmp-${process.pid}`; writeFileSync(tmp, `${JSON.stringify({ $axf: 'plan-sent-builds-cache@1', at: new Date().toISOString(), builds })}\n`); renameSync(tmp, f); handBack(f); } catch { /* a cache: the next read pays instead */ } // axf-data: not data (a cache derived from the builds store; deleting it loses nothing)
@@ -451,8 +453,21 @@ export function api(r, { by = '' } = {}) {
       const sent = live.sentBuilds(builds, it.id);
       const plan = { id: it.id, title: it.title, status: tc.byId(v, it.id)?.status ?? it.status };
       if (!sent.length) return { ok: true, plan, build: null, steps: [], say: `"${it.title}" has not been sent to build.` };
-      const d = live.buildDetail(sent[sent.length - 1]); const sum = live.buildSummary(d.build);
+      const d = live.buildDetail(sent[sent.length - 1], builds); const sum = live.buildSummary(d.build);
       return { ok: true, plan, ...d, earlier: sent.slice(0, -1).map((b) => ({ id: b.id, number: live.numberOf(b), status: b.status })), say: `"${it.title}" is build ${sum.name}: ${sum.label}, ${d.steps.filter((x) => x.done).length}/${d.steps.length} steps done.` };
+    }
+    case 'fix-prs': {
+      // fix-pr@1: the fix PRs of the build a plan was sent as (its CI was red: the fix goes out as its own PR off main
+      // and the build lands on top). Read from the builds store now; nothing of it is kept in the tree
+      const it = tc.resolve(s, r.id); if (!it) throw new tc.TreeError('not_found', `no item "${r.id}"`);
+      if (!builds) throw new tc.TreeError('validation', 'The builds store cannot be read right now.');
+      const sent = live.sentBuilds(builds, it.id);
+      const plan = { id: it.id, title: it.title };
+      if (!sent.length) return { ok: true, $axf: 'fix-prs@1', plan, build: '', state: '', label: '', count: 0, needsLook: false, fixPrs: [], say: `"${it.title}" has not been sent to build.` };
+      const b = sent[sent.length - 1]; const fix = live.fixOf(b, builds);
+      const chain = fix?.chain ?? [];
+      return { ok: true, $axf: 'fix-prs@1', plan, build: b.id, number: live.numberOf(b), status: b.status, state: fix?.state ?? '', label: fix?.label ?? '', count: chain.length, needsLook: fix?.needsLook === true, fixFor: fix?.fixFor ?? null, fixPrs: chain,
+        say: live.fixLine(it.title, fix) || `"${it.title}" (build ${live.numberOf(b) || b.id}) has no fix PR: its CI has not been red.` };
     }
     case 'target': {
       // the build (and step) an orchestrator action on this row is about: the server asks the orchestrator, never the page
@@ -564,6 +579,7 @@ export async function main(argv = process.argv.slice(2)) {
         return out(r, [`build ${sum.name} (${r.build.id}) · ${sum.label}${sum.split ? ` · ${sum.split}` : ''}`, sum.line, sum.waiting, sum.merge, ...(r.build.clash ? [`Clash: ${r.build.clash.reason}${r.build.clash.auto ? " (carrying on by itself)" : ""}`, ...r.build.clash.options.map((o) => `  option: ${o.label}${o.steps.map((x) => `\n    ${x.step || x.uid}: ${live.deferLine(x.waitsFor)}`).join('')}`)] : []),
           ...r.steps.map((x) => `  ${(x.uid || '-').padEnd(20)} ${x.id.padEnd(5)} ${(x.model || 'no model yet').padEnd(13)} ${x.label.padEnd(18)} ${x.title.slice(0, 80)}`)].filter(Boolean).join('\n'));
       }
+      case 'fix-prs': { const r = api({ op: 'fix-prs', id: a[0] }); return out(r, [r.say, ...r.fixPrs.map((l) => `  ${l.attempt}. ${l.build}${l.pr ? ` #${l.pr}` : ''} · ${l.branch} · ${l.label}`)].join('\n')); }
       case 'say': { const r = api({ op: 'say', text: a.join(' ') }); return out(r, r.say); }
       case 'shipped': { // <build> | <file.json> | -  [--item <item>]: a shipped-manifest@1 to the plan it was sent from
         const what = a[0] ?? '';
@@ -586,7 +602,7 @@ export async function main(argv = process.argv.slice(2)) {
       case 'restore-steps': { const r = api({ op: 'restore-steps', id: a[0], entry: a[1] }); return out(r, r.say); }
       case 'clear': { if (!flags.yes) throw new tc.TreeError('confirm', 'add --yes to clear everything'); return out(api({ op: 'clear', yes: true }), 'cleared'); }
       case 'api': { const raw = a[0] ?? readFileSync(0, 'utf8'); const r = api(JSON.parse(raw)); return console.log(JSON.stringify(r)); }
-      default: console.error('usage: tree.mjs tree|list|show|find|add|rename|edit|move|up|down|indent|outdent|duplicate|delete|undo|trash|link|unlink|collapse|expand|export|import|build|build-status|history|restore-steps|sync|say|shipped|shipped-show|shipped-log|check-shipped|clear|api|where'); process.exitCode = 2;
+      default: console.error('usage: tree.mjs tree|list|show|find|add|rename|edit|move|up|down|indent|outdent|duplicate|delete|undo|trash|link|unlink|collapse|expand|export|import|build|build-status|fix-prs|history|restore-steps|sync|say|shipped|shipped-show|shipped-log|check-shipped|clear|api|where'); process.exitCode = 2;
     }
   } catch (e) {
     const err = { ok: false, error: e.message, code: e.code ?? 'error' };

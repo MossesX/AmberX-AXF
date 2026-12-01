@@ -1,0 +1,22 @@
+{
+ "set": "fix-pr-chip",
+ "assetType": "badge",
+ "owner": "build-orchestrator",
+ "options": [
+  { "id": "chip", "label": "One chip: the newest fix attempt (what is built now)",
+    "notes": "The row shows one chip: Fix PR #1053 · attempt 2 · Fix PR open. The PR number is the link. Every attempt is on the card when the row is opened. Shortest row; the state is one glance.",
+    "shots": ["opt-chip--fix-pr-orchestrator-desktop.png", "opt-chip--fix-pr-orchestrator-phone.png"],
+    "data": { "icon": "branch", "label": "Fix PR", "tone": "warning", "shape": "pill", "fixPr": { "layout": "chip", "shows": "newest attempt: PR link, attempt number, state", "action": "build-orchestrator.fix-pr-layout:chip" },
+      "states": { "fix-pending": ["Fix pending", "warning"], "fix-open": ["Fix PR open", "accent"], "ci-red": ["CI red", "danger"], "fix-landed": ["Fix landed", "success"], "landing-on-fix": ["Landing on the fix", "accent"] } } },
+  { "id": "chain", "label": "The whole chain: one chip per fix attempt",
+    "notes": "The row shows every attempt, oldest first: Fix 1 #1051 · CI red, Fix 2 #1053 · Fix PR open. You see how many fix PRs were red without opening the row. Longer rows on the phone. The merge queue view always uses this one.",
+    "shots": ["opt-chain--fix-pr-orchestrator-desktop.png", "opt-chain--fix-pr-orchestrator-phone.png"],
+    "data": { "icon": "branch", "label": "Fix PR", "tone": "warning", "shape": "pill", "fixPr": { "layout": "chain", "shows": "every attempt as a chip: number, PR link, state", "action": "build-orchestrator.fix-pr-layout:chain" },
+      "states": { "fix-pending": ["Fix pending", "warning"], "fix-open": ["Fix PR open", "accent"], "ci-red": ["CI red", "danger"], "fix-landed": ["Fix landed", "success"], "landing-on-fix": ["Landing on the fix", "accent"] } } },
+  { "id": "dot", "label": "Quiet: a coloured dot and the attempt count",
+    "notes": "The row shows a dot in the state's colour, Fix 2/2, the PR link and the state in muted words. No chip border: quietest in a long table. The card still lists every attempt.",
+    "shots": ["opt-dot--fix-pr-orchestrator-desktop.png", "opt-dot--fix-pr-orchestrator-phone.png"],
+    "data": { "icon": "branch", "label": "Fix PR", "tone": "warning", "shape": "dot", "fixPr": { "layout": "dot", "shows": "a dot in the state's colour, attempt n of total, PR link, state", "action": "build-orchestrator.fix-pr-layout:dot" },
+      "states": { "fix-pending": ["Fix pending", "warning"], "fix-open": ["Fix PR open", "accent"], "ci-red": ["CI red", "danger"], "fix-landed": ["Fix landed", "success"], "landing-on-fix": ["Landing on the fix", "accent"] } } }
+ ]
+}

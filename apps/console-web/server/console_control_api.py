@@ -16,6 +16,7 @@ Server-side settings, plugin toggles, and search / targets / state of the static
 from __future__ import annotations
 
 import json
+import re
 import os
 import threading
 import time
@@ -208,6 +209,8 @@ def normalize(b: dict[str, Any]) -> dict[str, Any]:
         raise cc.ControlError("invalid", f"verb must be one of {', '.join(VERBS)}", field="verb")
     cmd: dict[str, Any] = {"$axf": cc.FRAME, "verb": verb}
     address = str(b.get("address") or "").strip()
+    # fix-pr@1: row:<build>/fix-pr:<n> is the deep link of a build's fix PR; its address is row:<build>/step:fix-pr-<n>
+    address = re.sub(r"(^|/)fix-pr:(\d+)$", r"\1step:fix-pr-\2", address, flags=re.I)
     if address:
         cmd["address"] = address
     elif verb in ("open", "press", "set", "focus", "plugin.enable", "plugin.disable"):

@@ -20,15 +20,16 @@ const cfg = (more = {}) => L.normConfig(more);
 
 test('L2-01: a PR merged by hand while a fix session "works on it" is seen on the next tick: recorded, landed, no retry', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  let red = true; const gh = github(r, () => (red ? 'failure' : 'success'));
+  // the build rules fail at the gate: the one failure that still gets a fix session on the PR branch (a red CI goes out as its own fix PR)
+  let rulesOk = false; const gh = github(r);
   const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
   let fixes = 0;
-  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0 }), fixSession: () => { fixes++; return { exit: 0, session: 'fixer' }; } });
+  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0 }), buildRules: () => ({ ok: rulesOk, failing: rulesOk ? [] : ['theme'], fixed: [] }), fixSession: () => { fixes++; return { exit: 0, session: 'fixer' }; } });
   await tick(opts); now.add(3); await tick(opts);
   let b = store.list[0];
   assert.equal(b.status, 'failed'); assert.equal(b.failure.retry, 'fix'); assert.ok(b.failure.fix.at, 'a fix session is on it'); assert.equal(fixes, 1);
   // Brett merges the PR himself; CI on that head is green by then
-  const pr = gh.mergeByHand(1); red = false; now.add(1);
+  const pr = gh.mergeByHand(1); rulesOk = true; now.add(1);
   const out = await tick(opts);
   b = store.list[0];
   assert.equal(b.status, 'landed', 'the build lands instead of waiting on the fix session for ever');
@@ -234,9 +235,9 @@ test('L2-02: failing rules → fix → timeout → fix with the log → timeout 
 
 test('L2-02: a fix session that does not start is retried on the next tick, and the status line says so', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  const gh = github(r); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
   let up = false; let tries = 0;
-  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, fixStartTries: 3 }), fixSession: () => { tries++; return up ? { exit: 0, session: 'fixer' } : { exit: 3, why: 'lenny: Quit · joey: Quit · 5 more can\'t either' }; } });
+  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, fixStartTries: 3 }), buildRules: () => ({ ok: false, failing: ['theme'], fixed: [], detail: 'FAIL a.test: expected 1' }), fixSession: () => { tries++; return up ? { exit: 0, session: 'fixer' } : { exit: 3, why: 'lenny: Quit · joey: Quit · 5 more can\'t either' }; } });
   await tick(opts); now.add(3);
   let out = await tick(opts);
   let b = store.list[0];
@@ -254,13 +255,13 @@ test('L2-02: a fix session that does not start is retried on the next tick, and 
 
 test('L2-02: a fix session that never starts costs an attempt after fixStartTries, and the ladder still ends', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
-  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, fixStartTries: 2, maxAttempts: 3 }), fixSession: () => ({ exit: 3, why: 'no account can take it' }) });
+  const gh = github(r); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, fixStartTries: 2, maxAttempts: 3 }), buildRules: () => ({ ok: false, failing: ['theme'], fixed: [], detail: 'FAIL a.test: expected 1' }), fixSession: () => ({ exit: 3, why: 'no account can take it' }) });
   for (let i = 0; i < 40 && !L.isHeld(store.list[0]); i++) { await tick(opts); now.add(31); }
   const b = store.list[0];
   assert.ok(L.isHeld(b), 'it stops'); assert.equal(b.failure.kind, 'fix-start'); assert.equal(b.failure.stopped, 'attempt 3 of 3');
   assert.match(b.failure.why, /did not start, 2 ticks running: no account can take it/);
-  assert.equal(b.failure.of.kind, 'ci-red', 'the report still names what was red');
+  assert.equal(b.failure.of.kind, 'rules', 'the report still names what failed');
 });
 
 // ------------------------------------------------------------------ L2-03: fix sessions on Fable, this branch only
@@ -526,27 +527,24 @@ test('L2-08: a clash between step 2 and step 3 is reported as those two, not "st
   assert.match(b.failure.why, /^claude\/b-s2 and claude\/b-s3 conflict in code \(shared\.txt\)/);
 });
 
-test('L2-08: red CI on a combined PR splits only after the fixes, and only when the failing log names one step\'s files', async () => {
+test('L2-08: red CI on a combined PR never splits it and never puts a fix on it: the fix goes out as its own PR, whatever the log names', async () => {
   const steps = { 'claude/b-s1': { 'src/a.mjs': 'a\n' }, 'claude/b-s2': { 'src/b.mjs': 'b\n' } };
-  const run = async (logText) => {
+  for (const logText of ['not ok 3 - src/b.mjs:1 expected b', 'not ok 3 - integration: the two halves disagree']) {
     const r = repo(steps);
     const gh = github(r, () => 'failure'); gh.logs[7] = logText;
     const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1'], ['s2', 'claude/b-s2']])], { now });
-    let fixes = 0;
-    const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, maxFixes: 1, maxAttempts: 10 }), fixSession: () => { fixes++; return { exit: 0, session: 'f' }; } });
+    let onBranch = 0; const opened = [];
+    const opts = base(r, gh, store, now, { cfg: cfg({ flakyReruns: 0, maxFixes: 1, maxAttempts: 10 }), fixSession: () => { onBranch++; return { exit: 0, session: 'f' }; }, fixPr: (job) => { opened.push(job); return { exit: 0, session: 'axf-fix-b-1--joey' }; } });
+    const head = () => sh(r.work, 'rev-parse', 'origin/lander/b');
     await tick(opts);
-    assert.equal(store.list[0].failure.retry, 'fix', 'first a fix on the PR as it is');
-    now.add(3); await tick(opts); assert.equal(fixes, 1);
-    // the fix pushes, CI is still red on the new head
-    sh(r.work, 'checkout', '-q', '--detach', 'origin/lander/b'); writeFileSync(join(r.work, 'try.txt'), 't\n'); sh(r.work, 'add', '-A'); sh(r.work, 'commit', '-q', '-m', 'try'); sh(r.work, 'push', '-q', 'origin', 'HEAD:lander/b'); sh(r.work, 'checkout', '-q', '--detach', 'origin/main');
-    now.add(1); await tick(opts);
-    return { b: store.list[0], gh, fixes };
-  };
-  const tied = await run('not ok 3 - src/b.mjs:1 expected b');
-  assert.equal(tied.b.failure.retry, 'split'); assert.equal(tied.b.failure.tiedStep, 's2');
-  const loose = await run('not ok 3 - integration: the two halves disagree');
-  assert.equal(loose.b.failure.retry, 'hold', 'steps that only work together are not split apart'); assert.equal(loose.b.failure.needsBrett, true);
-  assert.equal(loose.gh.prs.get(1).state, 'open', 'the PR stays whole');
+    const before = head();
+    for (let i = 0; i < 4; i++) { now.add(40); await tick(opts); }
+    const b = byId(store, 'b');
+    assert.equal(b.failure.retry, 'fix-pr'); assert.ok(!b.failure.needsBrett && !b.failure.tiedStep);
+    assert.equal(onBranch, 0, 'no fix session on the PR branch'); assert.equal(opened.length, 1); assert.equal(opened[0].branch, 'fix/b-1');
+    assert.equal(head(), before, 'nothing was pushed onto the PR branch');
+    assert.equal(gh.prs.get(1).state, 'open', 'the PR stays whole'); assert.ok(!b.landing.split);
+  }
 });
 
 // ------------------------------------------------------------------ L2-10: clean up after a landing

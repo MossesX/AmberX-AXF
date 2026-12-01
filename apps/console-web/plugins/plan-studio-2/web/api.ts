@@ -12,7 +12,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { pluginApi } from '@console/plugins';
 import * as tc from './tree-core.mjs';
 import type { Item, Link, State } from './tree-core.mjs';
-import type { HistoryRow, OrchAction } from './live-core.mjs';
+import type { FixLink, HistoryRow, OrchAction } from './live-core.mjs';
 
 export const FOLDER = 'plan-studio-2';
 export const VIEW = 'plan-studio-2';
@@ -113,6 +113,9 @@ export const sendToEmergency = (id: string, o: { buildId?: string; said?: string
 export const sayCommand = (text: string) => post('say', { text });
 /** One orchestrator action on a sent plan or step: the tap goes to the server, which asks the orchestrator. */
 export const orchestrate = (id: string, action: OrchAction) => post('orchestrate', { id, action });
+/** The fix PRs of the build a plan was sent as (fix-prs@1; GET fix-prs/<item>). */
+export interface PlanFixPrs { ok: boolean; build: string; state: string; label: string; count: number; needsLook: boolean; fixPrs: FixLink[]; say: string }
+export const fixPrsOf = (id: string) => api.call<PlanFixPrs>(`fix-prs/${encodeURIComponent(id)}`);
 export async function historyOf(id: string): Promise<HistoryRow[]> {
   const r = await api.call<{ ok: boolean; history?: HistoryRow[]; error?: string }>(`history/${encodeURIComponent(id)}`);
   if (!r.ok) throw new Error(r.error || 'no history');

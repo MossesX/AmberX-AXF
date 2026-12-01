@@ -28,6 +28,10 @@
  *   … retry <id> [strategy] [--why w] Retry by hand: the ladder starts over (a strategy given runs at once, never above the pin).
  *                                     A Pipeline 2.0 build: the build and its failed steps leave `failed` forward with
  *                                     their attempt counts reset (the one way on after a give-up; no strategy)
+ *   … fix-prs <id>                    fix-pr@1: a build's fix PRs (red CI is fixed by its own PR off main): each attempt's
+ *                                     fix build, PR, branch and state; for a fix build, the build it fixes. The same
+ *                                     record as GET /api/plugins/build-orchestrator/fix-prs/<id>, MCP
+ *                                     build-orchestrator_fix-prs and the voice action build.fixPrs
  *   … where                           where the builds are (the store, or the AXF_ORCH_FILE scratch file of a test)
  *   … tick [--build <id>]             Pipeline 2.0 layer 1 (the cron every minute, deploy/watchdog/cron.mjs): one
  *                                     dispatcher round, under the dispatcher's lock. Without --build: the full round
@@ -48,6 +52,7 @@ import { loadUpgradePolicy } from '../../../../framework/cli/upgrade-policy.mjs'
 import { readPolicy as readContextPolicy, rulesFor } from '../../../../framework/cli/headless-context.mjs';
 import { briefBudget } from '../../../../framework/core/headless-context.mjs';
 import * as BR from '../../../../framework/core/build-rules.mjs';
+import * as FX from '../../../../framework/core/fix-pr.mjs';
 
 /** The session's share of the build rules for one build (brief-blocks@1); null when the store can't be read. */
 function storeBlocks(b) { try { return BR.briefBlocks(BR.load().store, { id: b.id, title: b.title, text: b.detail || '' }); } catch { return null; } }
@@ -92,6 +97,24 @@ export function save(state, by = 'orchestrator') {
 export function resolveId(store, id) {
   if (!id || store.builds.some((x) => x.id === id)) return id;
   return store.builds.find((x) => x.alias === id)?.id ?? id;
+}
+
+/**
+ * A build's fix PRs (fix-prs@1; fix-pr@1: red CI is fixed by its own PR off main), read from the builds store, or null
+ * when the build is not there. An original answers with its chain; a fix build with the build it fixes and the chain
+ * it is part of. Read-only: the lander writes these records (deploy/lander/fix-pr.mjs).
+ */
+export function fixPrsOf(id, store = loadStore()) {
+  const real = resolveId(store, id);
+  const b = store.builds.find((x) => x.id === real && !x.deleted);
+  if (!b) return null;
+  const all = store.builds.filter((x) => !x.deleted);
+  const repoUrl = all.map((x) => /^(https?:\/\/[^\s]+?)\/pull\/\d+/.exec(String(x.pr || ''))?.[1]).find(Boolean) || process.env.AXF_REPO_URL || 'https://github.com/MossesX/AmberX-AXF';
+  const view = FX.fixPrsView(b, { builds: all, repoUrl });
+  const orig = view.fixFor ? all.find((x) => x.id === view.fixFor.build) || null : b;
+  const chain = orig && orig !== b ? FX.fixPrsView(orig, { builds: all, repoUrl }).fixPrs : view.fixPrs;
+  const onFix = !!(b.landing && typeof b.landing === 'object' && b.landing.onFix) && b.status !== 'failed';
+  return { ok: true, ...view, state: FX.fixFlowState(b, { onFix }), chain, original: orig ? orig.id : view.fixFor?.build || b.id, status: b.status };
 }
 
 const BUILD_ID_VIAS = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
@@ -244,6 +267,13 @@ async function main(argv) {
     const wi = rest.indexOf('--why'); const strategy = rest[1] && !rest[1].startsWith('--') ? rest[1] : '';
     const r = pl.retryBuild(real, { strategy, by: process.env.AXF_ACTOR || 'cli', why: wi >= 0 ? rest[wi + 1] || '' : '' });
     return out({ ok: true, ...r }, `${r.id}: ${r.status}${r.strategy ? ` (${r.strategy})` : ''}${r.launch ? ` · ${r.launch.action}` : ' · the next tick carries on'}`);
+  }
+  if (cmd === 'fix-prs') {
+    const id = rest.find((x) => !x.startsWith('--')); if (!id) throw new Error('fix-prs <build>');
+    const r = fixPrsOf(id);
+    if (!r) throw new Error(`no build "${id}"`);
+    return out(r, [`${r.build}: ${r.fixFor ? `fixes ${r.fixFor.build} (attempt ${r.fixFor.attempt})` : r.count ? r.label : 'no fix PRs'}${r.needsLook ? ' · the fix PRs before it were red, the chain goes on' : ''}`,
+      ...r.chain.map((l) => `  ${l.attempt}. ${l.build}${l.pr ? ` #${l.pr}` : ''} · ${l.branch} · ${l.label}${l.at ? ` · ${l.at}` : ''}`)].join('\n'));
   }
   if (cmd === 'list' || cmd === 'state') return out({ ok: true, state: s, upgradePolicy: upgradePolicy() }, s.builds.filter((b) => !b.hidden && b.status !== 'archived').map((b) => line(b, s.rules)).join('\n') || 'No builds.');
   if (cmd === 'next') {

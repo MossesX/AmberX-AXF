@@ -40,55 +40,51 @@ test('over the size cap: steps grouped in order into 2 PRs that land one at a ti
   assert.deepEqual(statuses(b), ['merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'landed']);
 });
 
-test('CI red: no re-run, straight to a fix session on the PR as it is, with the failing log; its push lands the ONE PR', async () => {
+test('CI red: no re-run and nothing on the PR branch: the fix goes out as its own PR off main (the whole flow: fix-pr.test.mjs)', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' }, 'claude/b-s2': { 'b.txt': 'b\n' } });
-  let red = true; const gh = github(r, () => (red ? 'failure' : 'success'));
+  const gh = github(r, () => 'failure');
   gh.logs[7] = 'FAIL tests: expected 1, got 2';
   const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1'], ['s2', 'claude/b-s2']], { attempt: 7 })], { now });
-  const fixes = [];
-  const fixSession = (job) => {
-    fixes.push(job);
-    sh(r.work, 'fetch', '-q', 'origin'); sh(r.work, 'checkout', '-q', '--detach', `origin/${job.branch}`);
-    writeFileSync(join(r.work, 'fix.txt'), 'fixed\n'); sh(r.work, 'add', '-A'); sh(r.work, 'commit', '-q', '-m', 'fix'); sh(r.work, 'push', '-q', 'origin', `HEAD:${job.branch}`);
-    sh(r.work, 'checkout', '-q', '--detach', 'origin/main'); red = false;
-    return { exit: 0, session: 'axf-lander-fix-pr1-1' };
-  };
-  const opts = base(r, gh, store, now, { fixSession });
+  const onBranch = []; const opened = [];
+  const opts = base(r, gh, store, now, { fixSession: (job) => { onBranch.push(job); return { exit: 0, session: 'fixer' }; }, fixPr: (job) => { opened.push(job); return { exit: 0, session: 'axf-fix-b-1--joey', model: 'fable' }; } });
   await tick(opts);
-  let b = store.list[0];
+  const b = store.list.find((x) => x.id === 'b');
   assert.equal(b.status, 'failed'); assert.equal(b.landing.attempt, 1, 'the landing run counts from 1, whatever the dispatcher counted'); assert.equal(b.attempt, 1, 'and the build shows the landing run\'s count while it lands');
-  assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.retry, 'fix', 'a real red is never re-run'); assert.equal(b.failure.infra, false);
+  assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.retry, 'fix-pr', 'a real red is never re-run'); assert.equal(b.failure.infra, false);
   assert.deepEqual(b.failure.runIds, [42]); assert.deepEqual(b.failure.jobIds, [7]); assert.equal(b.failure.log, 'FAIL tests: expected 1, got 2');
-  await tick(opts); // the fix session starts at once (and pushes, in the fake)
+  // the fix went out in the same tick: its own build, its own branch off main, the failing log in its session's job
+  assert.equal(opened.length, 1); assert.equal(opened[0].branch, 'fix/b-1'); assert.equal(opened[0].fix.id, 'fix-b-1'); assert.equal(opened[0].n, 1);
+  assert.equal(opened[0].log, 'FAIL tests: expected 1, got 2', 'the failing job\'s log tail goes to the fix session');
+  assert.deepEqual(b.fixPrs.map((l) => [l.build, l.branch, l.attempt, l.state]), [['fix-b-1', 'fix/b-1', 1, 'fix-pending']]);
+  assert.equal(b.failure.fix.session, 'axf-fix-b-1--joey'); assert.equal(b.failure.fix.build, 'fix-b-1'); assert.equal(b.failure.fix.model, 'fable');
+  assert.equal(sh(r.work, 'rev-parse', 'origin/fix/b-1'), sh(r.work, 'rev-parse', 'origin/main'), 'cut from main');
+  const head = sh(r.work, 'rev-parse', 'origin/lander/b');
+  for (let i = 0; i < 3; i++) { now.add(5); await tick(opts); }
+  assert.equal(onBranch.length, 0, 'no fix session on the PR branch'); assert.equal(opened.length, 1, 'one fix attempt on its way: not opened twice');
+  assert.equal(sh(r.work, 'rev-parse', 'origin/lander/b'), head, 'nothing was pushed onto the PR branch');
   assert.ok(!gh.calls.some((c) => /rerun-failed-jobs|dispatches/.test(c)), 'CI was not re-run on a real failure');
-  assert.equal(fixes.length, 1); assert.equal(fixes[0].branch, 'lander/b'); assert.equal(fixes[0].pr, 1); assert.equal(fixes[0].n, 1);
-  assert.equal(fixes[0].log, 'FAIL tests: expected 1, got 2', 'the failing job\'s log tail goes to the fix session');
-  b = store.list[0];
-  assert.equal(b.failure.fix.session, 'axf-lander-fix-pr1-1'); assert.equal(b.failure.fix.model, 'fable'); assert.deepEqual(b.landing.fixes, { pr: 1, n: 1 });
-  await tick(opts); // its push is a new head: CI green, merged
-  b = store.list[0];
-  assert.equal(b.status, 'landed');
-  assert.equal(gh.prs.size, 1, 'still one PR'); assert.deepEqual(b.landing.merged, [1]); assert.deepEqual(b.landing.closed ?? [], []);
-  assert.ok(onMain(r, 'a.txt') && onMain(r, 'b.txt') && onMain(r, 'fix.txt'));
+  assert.equal(gh.prs.size, 1, 'still one PR for the build');
 });
 
-test('CI red on an infra error with no test output: re-dispatched once on the head; red again: a fix session', async () => {
+test('CI red on an infra error with no test output: re-dispatched once on the head; red again: its own fix PR', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
   const gh = github(r, () => 'failure');
   gh.logs[7] = '##[error]The runner has received a shutdown signal.';
   const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
   const fixes = [];
-  const opts = base(r, gh, store, now, { fixSession: (job) => { fixes.push(job); return { exit: 0, session: 'fixer' }; } });
+  const opts = base(r, gh, store, now, { fixPr: (job) => { fixes.push(job); return { exit: 0, session: 'axf-fix-b-1--joey' }; } });
   await tick(opts);
   let b = store.list[0];
   assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.infra, true); assert.equal(b.failure.retry, 'rerun');
+  assert.equal(fixes.length, 0, 'an infra error is not a verdict: no fix PR for it');
   await tick(opts); // the re-dispatch goes at once
   assert.ok(gh.calls.includes('POST /actions/runs/42/rerun-failed-jobs'));
   b = store.list[0];
   assert.equal(b.status, 'running-ci'); assert.equal(b.landing.reruns.n, 1); assert.match(b.statusLog?.at(-1)?.why || b.note || '', /infra error|re-dispatch/);
   await tick(opts); // still red on the same head, still no test output: no second re-dispatch
   b = store.list[0];
-  assert.equal(b.landing.attempt, 2); assert.equal(b.failure.retry, 'fix', 'once per head');
+  assert.equal(b.landing.attempt, 2); assert.equal(b.failure.retry, 'fix-pr', 'once per head');
+  assert.equal(fixes.length, 1, 'red again on the same head: the fix goes out as its own PR'); assert.equal(fixes[0].branch, 'fix/b-1');
   now.add(L.backoffMinutes(2) + 1);
   await tick(opts);
   assert.equal(fixes.length, 1);
@@ -356,7 +352,9 @@ test('landing fallback: never asked to run while the regular path succeeds', asy
 
 test('landing fallback: fires right after the Nth failed try of the regular path, and the regular path then leaves the build alone', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  // a regular path that fails try after try: the build rules cannot run at the gate (red CI is not a failed try that
+  // climbs: it goes out as a fix PR and the build waits)
+  const gh = github(r); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
   let callsAtRun = -1;
   const fallback = fallbackStub(store, {
     reason: 'empty-lander-pr',
@@ -366,7 +364,7 @@ test('landing fallback: fires right after the Nth failed try of the regular path
       return { ok: true, landed: true, attempt: { n: 4, stage: 'landed', ok: true }, prNumber: 77 };
     },
   });
-  const opts = base(r, gh, store, now, { fallback });
+  const opts = base(r, gh, store, now, { fallback, buildRules: () => ({ error: 'the rules runner crashed', tail: 'boom' }) });
   let out;
   for (let i = 0; i < 30 && !fallback.runs.length; i++) { out = await tick(opts); if (!fallback.runs.length) now.add(120); }
   assert.equal(fallback.runs.length, 1, 'the fallback ran');
@@ -394,13 +392,13 @@ test('landing fallback: fires right after the Nth failed try of the regular path
 
 test('landing fallback: the lander PR is read once the tries are used up, and an empty one is the reason', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
-  const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
+  const gh = github(r); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
   const asked = []; const runs = [];
   const fallback = {
     shouldFallback(q) { asked.push(q); if (q.failedTries < 2) return { fallback: false, reason: 'regular-path-still-trying' }; return q.landerPr?.changedFiles === 0 ? { fallback: true, reason: 'empty-lander-pr' } : { fallback: false, reason: 'no-fallback-reason' }; },
     async runLanderFallback(q) { runs.push(q); store.write(q.build.id, { status: 'landed', failure: null }); return { ok: true, landed: true, attempt: null }; },
   };
-  const opts = base(r, gh, store, now, { fallback });
+  const opts = base(r, gh, store, now, { fallback, buildRules: () => ({ error: 'the rules runner crashed', tail: 'boom' }) });
   for (let i = 0; i < 30 && store.list[0].landing?.attempt !== 2; i++) { await tick(opts); now.add(120); }
   assert.equal(runs.length, 0, 'a PR with the steps in it is no reason');
   assert.ok(asked.every((q) => q.failedTries >= 2 || q.landerPr === undefined), 'the PR is not read while the regular path still tries');
@@ -476,13 +474,14 @@ test('landing fallback: a fallback that throws never crashes the tick', async ()
 });
 
 test('fix sessions that got CI green do not use up the budget of a later clash with main: the clash gets its own fix session', async () => {
-  // the planted-ci drill of Nov 30 2026: two fix sessions on a red CI, the second went green, the merge was refused,
-  // main's pull conflicted, and the lander stopped with "2 fix sessions did not get it through"
+  // the planted-ci drill of Nov 30 2026: two fix sessions on the PR branch, the second got it green, the merge was
+  // refused, main's pull conflicted, and the lander stopped with "2 fix sessions did not get it through". (Since
+  // fix-pr@1 a red CI goes out as its own fix PR; the fix sessions on the PR branch are the rules gate's, as here.)
   const r = repo({ 'claude/b-s1': { 'shared.txt': 'one\nTWO from the build\nthree\n' } });
-  const red = new Set(); const gh = github(r, (sha) => (red.has(sha) ? 'failure' : 'success'));
+  const gh = github(r);
   const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
-  const jobs = [];
-  const opts = base(r, gh, store, now, { fixSession: (job) => { jobs.push(job); return { exit: 0, session: `fixer-${job.n}` }; } });
+  const jobs = []; let bad = 2;
+  const opts = base(r, gh, store, now, { buildRules: () => (bad > 0 ? { ok: false, failing: ['theme'], fixed: [] } : { ok: true, failing: [], fixed: [] }), fixSession: (job) => { jobs.push(job); return { exit: 0, session: `fixer-${job.n}` }; } });
   const push = (file, text, msg) => {
     sh(r.work, 'fetch', '-q', 'origin'); sh(r.work, 'checkout', '-q', '--detach', 'origin/lander/b');
     writeFileSync(join(r.work, file), text); sh(r.work, 'add', '-A'); sh(r.work, 'commit', '-q', '-m', msg);
@@ -490,17 +489,16 @@ test('fix sessions that got CI green do not use up the budget of a later clash w
     return sh(r.work, 'rev-parse', 'HEAD');
   };
   const until = async (ok, n = 12) => { for (let i = 0; i < n && !ok(); i++) { now.add(L.backoffMinutes(5) + 1); await tick(opts); } };
-  // the PR head is red; so is the first fix's head
-  sh(r.work, 'fetch', '-q', 'origin'); red.add(sh(r.work, 'rev-parse', 'origin/claude/b-s1'));
+  // the build rules fail on the PR head; so they do on the first fix's head
   await tick(opts);
   await until(() => jobs.length === 1);
-  assert.equal(jobs[0].f.kind, 'ci-red');
-  red.add(push('fix1.txt', 'x\n', 'fix 1'));
+  assert.equal(jobs[0].f.kind, 'rules');
+  push('fix1.txt', 'x\n', 'fix 1'); bad = 1;
   await until(() => jobs.length === 2);
-  assert.equal(jobs[1].f.kind, 'ci-red'); assert.equal(jobs[1].n, 2);
-  // main changes the same line before the second fix goes green: the merge is refused and main's pull clashes
+  assert.equal(jobs[1].f.kind, 'rules'); assert.equal(jobs[1].n, 2);
+  // main changes the same line before the second fix gets it green: the merge is refused and main's pull clashes
   pushMain(r, { 'shared.txt': 'one\nTWO from main\nthree\n' }, 'main changes the same line');
-  push('fix2.txt', 'y\n', 'fix 2');
+  push('fix2.txt', 'y\n', 'fix 2'); bad = 0;
   await until(() => jobs.length === 3 || L.isHeld(store.list[0]));
   let b = store.list[0];
   assert.ok(!L.isHeld(b), `not stopped: ${b.failure?.stopped || ''}`);
