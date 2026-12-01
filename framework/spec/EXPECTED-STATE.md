@@ -213,6 +213,7 @@ FYI, with the command that puts it back). The last pass keeps what it found in `
 | `lander-keep-tmux` | drop-in `axf-lander.service.d/keep-tmux.conf` (`KillMode=process`): the end of a lander tick must not kill the tmux sessions it started | `axf_lander_install` (`framework/deploy/axf-deploy.sh`) |
 | `tmux-keepalive` | `tmux-keepalive.scope`: the always-on tmux server in its own scope, with the idle session `keepalive` | `deploy/tmux-keepalive/keepalive.sh` (`tmux-keepalive.service`) |
 | `tmux-keepalive-timer` | `tmux-keepalive.timer`: at boot and every 5 minutes, brings the server back | `axf_tmux_keepalive_install` |
+| `claude-loop` | `claude-loop.timer` and the session prefix `axf-claude-loop`: the overnight check-in belongs to no build on purpose; it is never judged by build ID and never stopped | `deploy/claude-loop/install.sh` |
 
 Both used to be hand patches on the VPS (Nov 30 2026). The deploy script installs them on every deploy, idempotently
 (`bash framework/deploy/test.sh` checks the files, the calls and a second run).

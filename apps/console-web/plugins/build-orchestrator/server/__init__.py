@@ -556,6 +556,11 @@ from . import expected_state as _expected_state  # noqa: E402
 
 router.include_router(_expected_state.router_for(brett_click))
 _expected_state.ensure_health(FOLDER)  # health@1 `expected-state-store`: red while the watchdog can't read the builds store (never silent)
+# The overnight check-in (claude-loop@1, deploy/claude-loop): its settings and its switch (server/checkin.py; the one
+# true source is the check-in's own settings file, through deploy/claude-loop/loop.mjs).
+from . import checkin as _checkin  # noqa: E402
+
+router.include_router(_checkin.router_for(brett_click))
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402

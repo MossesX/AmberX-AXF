@@ -2027,6 +2027,89 @@
           ]
         },
         "output": "{ kind, id, to, made: { id, record }, build }"
+      },
+      {
+        "id": "check-in-status",
+        "route": "GET /check-in",
+        "title": "Overnight check-in status",
+        "readOnly": true,
+        "description": "The overnight check-in (a headless Claude session that checks the pipeline every 30 minutes and repairs what it can; it never queues or starts a build): on or off, its interval, model and account, the timer's next run, whether one is running now and the last runs. Say 'is the overnight check-in on'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings: { checkinOn, everyMin, claudeModel, claudeAccount, timeLimitMin }, timer: { state, next, last }, session, lastRuns: [line], host }"
+      },
+      {
+        "id": "check-in-settings",
+        "route": "PUT /check-in/settings",
+        "title": "Change the overnight check-in's settings",
+        "description": "Saves the check-in's settings in their one true source (deploy/claude-loop/loop.mjs): checkinOn, everyMin (5-720 minutes between check-ins, applied to the timer), claudeModel (opus or fable), claudeAccount (a saved Claude account, or empty for the launcher's own pick), timeLimitMin (5-120). A bad value is refused and nothing is saved. Say 'run the check-in every hour' or 'put the check-in on Fable'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "checkinOn": {
+              "type": "boolean"
+            },
+            "everyMin": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 720,
+              "description": "minutes between check-ins"
+            },
+            "claudeModel": {
+              "type": "string",
+              "enum": [
+                "opus",
+                "fable"
+              ]
+            },
+            "claudeAccount": {
+              "type": "string",
+              "description": "a saved Claude account's name; empty = the launcher picks"
+            },
+            "timeLimitMin": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 120,
+              "description": "minutes before a check-in is ended by the next one"
+            }
+          }
+        },
+        "output": "{ settings, changed: [key], timer? }"
+      },
+      {
+        "id": "check-in-on",
+        "route": "POST /check-in/on",
+        "title": "Turn the overnight check-in on",
+        "description": "Turns the overnight check-in on: the next timer run starts one. Say 'turn the overnight check-in on'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings, changed }"
+      },
+      {
+        "id": "check-in-off",
+        "route": "POST /check-in/off",
+        "title": "Turn the overnight check-in off",
+        "description": "Turns the overnight check-in off: the timer keeps ticking and every run does nothing until it is turned on again. A check-in that is running now finishes. Say 'turn the overnight check-in off'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings, changed }"
+      },
+      {
+        "id": "check-in-run",
+        "route": "POST /check-in/run",
+        "title": "Run the overnight check-in now",
+        "description": "Starts one check-in now, whatever the switch says (nothing starts while one is still running). It checks the pipeline and repairs what it can; it never queues or starts a build. From the console the VPS starts it within a minute. Say 'run the check-in now'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ ok, requested, say }"
       }
     ]
   },

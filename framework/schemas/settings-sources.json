@@ -39,6 +39,96 @@
         "VPS limit",
         "Hard cap"
       ]
+    },
+    {
+      "id": "checkin.checkinOn",
+      "label": "Overnight check-in on",
+      "meaning": "Whether the overnight check-in runs: off, the timer still ticks and every run does nothing.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "checkinOn",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs on | off",
+        "Build orchestrator API: POST check-in/on, POST check-in/off, PUT check-in/settings {checkinOn}; check-in-on / check-in-off over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.everyMin",
+      "label": "Check-in every (minutes)",
+      "meaning": "Minutes between two overnight check-ins; loop.mjs apply puts it on claude-loop.timer.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "everyMin",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set everyMin=30",
+        "Build orchestrator API: PUT check-in/settings {everyMin}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.claudeModel",
+      "label": "Check-in model",
+      "meaning": "The model the overnight check-in runs on: opus or fable.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "claudeModel",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set claudeModel=opus",
+        "Build orchestrator API: PUT check-in/settings {claudeModel}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.claudeAccount",
+      "label": "Check-in Claude account",
+      "meaning": "The saved Claude account the overnight check-in runs on; empty lets the launcher's worker routing pick.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "claudeAccount",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set claudeAccount=<name>",
+        "Build orchestrator API: PUT check-in/settings {claudeAccount}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.timeLimitMin",
+      "label": "Check-in time limit (minutes)",
+      "meaning": "How long one overnight check-in may run before the next run ends it.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "timeLimitMin",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set timeLimitMin=25",
+        "Build orchestrator API: PUT check-in/settings {timeLimitMin}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
     }
   ],
   "distinct": [

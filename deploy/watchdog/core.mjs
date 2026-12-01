@@ -77,8 +77,8 @@ export const DEFAULTS = Object.freeze({
 });
 
 /** Same text the Claude worker router uses (deploy/claude-workers.mjs LIMIT_RE), plus "any usage limit". */
-/** Sessions the watchdog never touches (the Pipeline Autofixer's: expected-state's NEVER_TOUCH). */
-export const NEVER_TOUCH_SESSION = /pipeline-autofixer/i;
+/** Sessions the watchdog never touches: the Pipeline Autofixer's (expected-state's NEVER_TOUCH) and the overnight check-in's (axf-claude-loop--<agent>). */
+export const NEVER_TOUCH_SESSION = /pipeline-autofixer|^axf-claude-loop(--|-\d{6}|$)/i;
 /** A failed step whose last failure was only an account limit (pipeline2.mjs limitOnly; claude-headless / this rule's words). */
 export const limitOnly = (s) => / hit its usage limit$/.test((Array.isArray(s?.statusLog) ? s.statusLog : []).filter((l) => l.status === FAILED).pop()?.why || '');
 /** The switch records (account-switch@1) of one step: by build + step, or by its session (the job id). */

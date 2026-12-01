@@ -6,7 +6,7 @@
 # Started by claude-loop.timer (every 30 minutes; the interval is a setting, deploy/claude-loop/loop.mjs). One run:
 #   1. One at a time: a lock file (flock) for the launch, and a check-in session still alive in tmux means this run
 #      does nothing. A session older than the time limit (25 minutes) is ended first: it never piles up.
-#   2. Off = nothing runs (the `enabled` setting; --force runs once anyway: `loop.mjs run`).
+#   2. Off = nothing runs (the `checkinOn` setting; --force runs once anyway: `loop.mjs run`).
 #   3. The prompt is brief.md (this folder) with the memory file appended. The memory file and the log live OUTSIDE
 #      the checkout (~/hub/data/amberx-axf/claude-loop/), so a pull, a reset or a new worktree never loses them.
 #   4. The session starts headless through deploy/claude-headless.sh (tmux session axf-claude-loop--<agent>, its own
@@ -57,10 +57,10 @@ enabled=on model="${AXF_LOOP_MODEL:-}" account="${AXF_LOOP_ACCOUNT:-}" timeout_m
 if [[ -f "$HERE/loop.mjs" ]] && command -v node >/dev/null; then
   while IFS='=' read -r k v; do
     case "$k" in
-      enabled) enabled="$v" ;;
-      model) [[ -z "$model" ]] && model="$v" ;;
-      account) [[ -z "$account" ]] && account="$v" ;;
-      timeoutMin) [[ -z "$timeout_min" ]] && timeout_min="$v" ;;
+      checkinOn) enabled="$v" ;;
+      claudeModel) [[ -z "$model" ]] && model="$v" ;;
+      claudeAccount) [[ -z "$account" ]] && account="$v" ;;
+      timeLimitMin) [[ -z "$timeout_min" ]] && timeout_min="$v" ;;
     esac
   done < <(AXF_LOOP_DATA="$DATA" node "$HERE/loop.mjs" get --sh 2>/dev/null)
 fi

@@ -25,7 +25,7 @@ done
 grep -q "never put a build in the Queue" "$HERE/brief.md" && ok || fail "the brief says it never queues"
 grep -q "never start a build session" "$HERE/brief.md" && ok || fail "the brief says it never starts a build"
 # the check itself catches each of them
-for bad in 'node apps/console-web/plugins/build-orchestrator/pipeline.mjs queue my-build' 'orchestrator.mjs act queue x' 'curl -X POST $C/api/plugins/build-orchestrator/pipeline/queue' 'use pending_queue' 'node framework/cli/builds-store.mjs flow x pending' 'call vps.build_start'; do
+for bad in 'node plugins/orchestrator/pipeline.mjs queue my-build' 'orchestrator.mjs act queue x' 'curl -X POST $C/api/plugins/orchestrator/pipeline/queue' 'use pending_queue' 'node framework/cli/builds-store.mjs flow x pending' 'call vps.build_start'; do
   grep -qE "$QUEUE_RE" <<<"$bad" && ok || fail "the queue check misses: $bad"
 done
 # and never `claude -p` by hand: the launcher is the only way a session starts
@@ -47,7 +47,7 @@ case "\$1" in ls) cat "$T/tmux.sessions" 2>/dev/null;; kill-session) : > "$T/tmu
 EOF
 chmod +x "$T/bin/launcher" "$T/bin/tmux"
 : > "$T/tmux.sessions"; : > "$T/launch.args"
-run() { AXF_LOOP_REPO="$ROOT" AXF_LOOP_DATA="$DATA" AXF_LOOP_LAUNCHER="$T/bin/launcher" AXF_TMUX="$T/bin/tmux" AXF_CLAUDE_LOOP_SETTINGS="$T/settings.json" bash "$HERE/run.sh" "$@"; }
+run() { AXF_LOOP_REPO="$ROOT" AXF_LOOP_DATA="$DATA" AXF_LOOP_LAUNCHER="$T/bin/launcher" AXF_TMUX="$T/bin/tmux" AXF_LOOP_SHARED="$DATA" AXF_LOOP_HOST=0 bash "$HERE/run.sh" "$@"; }
 
 # ---- 2. one run
 OUT="$(run)"
@@ -95,12 +95,34 @@ grep -q -- "--priority low --account second -- --model claude-fable" "$T/launch.
 # ---- 3. the installer (dry run)
 SD="$T/systemd"; mkdir -p "$T/old"; echo "old memory" > "$T/old/memory.md"
 OUT="$(AXF_SYSTEMD_DIR="$SD" AXF_LOOP_DATA="$T/data2" AXF_LOOP_OLD="$T/old" bash "$HERE/install.sh" --dir /opt/axf --dry-run)"
-grep -q "^systemctl enable --now claude-loop.timer$" <<<"$OUT" && grep -q "^systemctl daemon-reload$" <<<"$OUT" && ok || fail "the installer enables the timer"
+grep -q "^systemctl enable --now claude-loop.timer claude-loop-apply.path$" <<<"$OUT" && grep -q "^systemctl daemon-reload$" <<<"$OUT" && ok || fail "the installer enables the timer"
 grep -q "^ExecStart=/usr/bin/env bash /opt/axf/deploy/claude-loop/run.sh$" "$SD/claude-loop.service" && ok || fail "the service runs run.sh from the checkout"
 grep -q "^KillMode=process$" "$SD/claude-loop.service" && ok || fail "the service leaves the tmux session alive"
 grep -q "^OnUnitActiveSec=30min$" "$SD/claude-loop.timer" && ok || fail "the timer runs every 30 minutes"
 ! grep -q "@DIR@" "$SD/claude-loop.service" "$SD/claude-loop.timer" && ok || fail "no @DIR@ left in the units"
 [ -f "$T/old/memory.md" ] && [ ! -e "$T/data2" ] && ok || fail "a dry run moves nothing"
 grep -q "would move $T/old into $T/data2" <<<"$OUT" && ok || fail "a dry run says what it would move"
+
+grep -q "^ExecStart=/usr/bin/env node /opt/axf/deploy/claude-loop/loop.mjs apply$" "$SD/claude-loop-apply.service" && grep -q "^PathChanged=.*/claude-loop/settings.json$" "$SD/claude-loop-apply.path" && ok || fail "settings and run requests from the console reach the host (apply path + service)"
+
+# ---- 4. the settings are read by run.sh (their one true source: loop.mjs)
+: > "$T/launch.args"; : > "$T/tmux.sessions"
+loop() { AXF_LOOP_DATA="$DATA" AXF_LOOP_SHARED="$DATA" AXF_LOOP_HOST=0 node "$HERE/loop.mjs" "$@"; }
+loop set model=fable account=worker2 timeLimitMin=10 --by test >/dev/null
+run >/dev/null
+grep -q -- "--priority low --account worker2 -- --model claude-fable" "$T/launch.args" && ok || fail "run.sh takes model and account from the settings: $(cat "$T/launch.args")"
+: > "$T/launch.args"
+echo "axf-claude-loop--joey $(( $(date +%s) - 660 ))" > "$T/tmux.sessions"
+run >/dev/null
+eq "$(wc -l < "$T/launch.args" | tr -d ' ')" 1 "the time limit setting (10 min) ends an 11 minute check-in"
+: > "$T/launch.args"; : > "$T/tmux.sessions"
+loop off --by test >/dev/null
+run >/dev/null
+eq "$(wc -l < "$T/launch.args" | tr -d ' ')" 0 "off: the timer's run starts nothing"
+grep -q "off: nothing started" "$DATA/loop.log" && ok || fail "the log says it is off"
+run --force >/dev/null
+eq "$(wc -l < "$T/launch.args" | tr -d ' ')" 1 "run now (--force) starts one even when off"
+loop on --by test >/dev/null
+! grep -nE "$QUEUE_RE" "$HERE/loop.mjs" && ok || fail "loop.mjs has a queue or launch command"
 
 echo "claude-loop self-test: $pass checks passed"

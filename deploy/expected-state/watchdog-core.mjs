@@ -40,7 +40,8 @@
  *   - the store: further than its tolerance from `expectedBuilds`, or from the previous pass's count, is a jump:
  *     flagged, never acted on;
  *   - expected infrastructure (EXPECTED_INFRA: the lander's keep-tmux drop-in, the always-on tmux server and its
- *     timer): listed as expected, never stopped, and flagged `infra-missing` when a pass finds one gone.
+ *     timer, the overnight check-in's timer and its session axf-claude-loop--<agent>): listed as expected, never
+ *     judged by build ID, never stopped, and flagged `infra-missing` when a pass finds one gone.
  * Kinds of thing to judge are open: a new one is one more block in `decide()` and one more `kind` of action.
  */
 import * as C from './expected-state-core.mjs';
@@ -72,6 +73,7 @@ export const isAutofixer = (kind, name) => { const n = String(name ?? ''); retur
  *   kind 'dropin'  a systemd drop-in file: <unit>.d/<file> containing `contains`
  *   kind 'unit'    a systemd unit that must be active (a scope, a service) or enabled (a timer: `enabled: true`)
  *   session        a tmux session the entry keeps alive: never judged, never stopped, whatever its name
+ *   sessionPrefix  the name its headless sessions start with (the launcher adds --<agent>): never judged either
  */
 export const EXPECTED_INFRA = Object.freeze([
   Object.freeze({ id: 'lander-keep-tmux', kind: 'dropin', unit: 'axf-lander.service', file: 'keep-tmux.conf', contains: 'KillMode=process',
@@ -80,10 +82,16 @@ export const EXPECTED_INFRA = Object.freeze([
     label: 'Always-on tmux server (tmux-keepalive.scope)', why: 'without it the first service to use tmux owns the server, and its cgroup kill takes every build session with it', fix: 'bash deploy/tmux-keepalive/keepalive.sh' }),
   Object.freeze({ id: 'tmux-keepalive-timer', kind: 'unit', unit: 'tmux-keepalive.timer', enabled: true,
     label: 'tmux keepalive timer (every 5 minutes)', why: 'it brings the always-on tmux server back after a reboot or a kill', fix: 'bash deploy/install-console.sh (axf_tmux_keepalive_install)' }),
+  // the overnight check-in (deploy/claude-loop): its timer is expected, and its headless session (axf-claude-loop--<agent>)
+  // belongs to no build on purpose: it is never judged by build ID and never stopped
+  Object.freeze({ id: 'claude-loop', kind: 'unit', unit: 'claude-loop.timer', enabled: true, sessionPrefix: 'axf-claude-loop',
+    label: 'Overnight check-in timer (claude-loop.timer)', why: 'without it nothing checks the pipeline between Brett\'s visits', fix: 'bash deploy/claude-loop/install.sh' }),
 ]);
 /** tmux sessions that are expected infrastructure: never judged, never stopped. */
 export const EXPECTED_SESSIONS = Object.freeze(EXPECTED_INFRA.map((e) => e.session).filter(Boolean));
-export const isExpectedSession = (name) => EXPECTED_SESSIONS.includes(String(name ?? ''));
+/** Session name prefixes of expected infrastructure: the name itself, or the launcher's --<agent> / -HHMMSS suffix on it. */
+export const EXPECTED_SESSION_PREFIXES = Object.freeze(EXPECTED_INFRA.map((e) => e.sessionPrefix).filter(Boolean));
+export const isExpectedSession = (name) => { const n = String(name ?? ''); return !!n && (EXPECTED_SESSIONS.includes(n) || EXPECTED_SESSION_PREFIXES.some((p) => n === p || (n.startsWith(p) && /^(--[A-Za-z0-9._-]+|-[0-9]{6})+$/.test(n.slice(p.length))))); };
 /**
  * Expected infrastructure against what a pass observed. `seen` = [{ id, present: true | false | null, detail }]
  * (null or no entry = could not be checked on this host: nothing is concluded). → infra-missing actions. Pure.
