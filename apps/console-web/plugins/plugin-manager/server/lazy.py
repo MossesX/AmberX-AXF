@@ -29,16 +29,16 @@ def _core_plugins() -> dict[str, str]:
 
 
 CORE = _core_plugins()
-DEFAULTS: dict[str, Any] = {
-    "$axf": "plugin-lazy@1",
-    "preloadCount": 5,
-    "pins": [],
-    "bannersFirst": True,
-    "order": [],
-    "idle": {"on": True, "count": 5},
-    "cache": {"size": 15, "offline": True, "offlineMb": 25},
-    "modes": {},
-}
+# The shipped config has one list, the shell's own (src/lazy-defaults.json, which lazyEngine.ts imports): read here, never
+# written out a second time.
+SHELL_DEFAULTS = PLUGINS_DIR.parent / "src" / "lazy-defaults.json"
+
+
+def _shell_defaults() -> dict[str, Any]:
+    return json.loads(SHELL_DEFAULTS.read_text())
+
+
+DEFAULTS: dict[str, Any] = _shell_defaults()
 
 
 def _int(v: Any, lo: int, hi: int, d: int) -> int:

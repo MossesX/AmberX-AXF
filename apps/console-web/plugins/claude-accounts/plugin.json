@@ -529,6 +529,7 @@
       "AXF_CLAUDE_ACCOUNTS_DATA_DIR"
     ],
     "mentions": [
+      "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
       "CLAUDE.md",
       "_claude/memory/STATUS.md",
       "deploy/claude-headless.sh",

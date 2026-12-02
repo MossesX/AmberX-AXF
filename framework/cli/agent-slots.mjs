@@ -285,6 +285,8 @@ export function withHard(sum, facts = {}) {
   } catch (e) { sum.hard = { error: String(e.message).slice(0, 200) }; }
   return sum;
 }
+/** The names of the settings stored here: DEFAULTS without the retired read aliases. The one list of them. */
+export const settingKeys = () => Object.keys(DEFAULTS).filter((k) => !(k in RETIRED_KEYS));
 export function saveSettings(patch) {
   const f = files(); mkdirSync(f.dir, { recursive: true });
   const merged = { ...readJson(f.settings, {}), ...patch };
@@ -811,6 +813,9 @@ async function cli(argv) {
     case 'up': return console.log(up(f._[0]) ? `moved ${f._[0]} up` : `${f._[0]} is already first`);
     case 'reprioritise': return console.log(`${reprioritise(f._[0], f._[1])} waiting entr(ies) of ${f._[0]} now ${f._[1]}`);
     case 'settings': return f.json ? json(loadSettings()) : console.log(JSON.stringify(loadSettings(), null, 2));
+    // the names of the settings this engine stores (retired read aliases left out): what a caller may save, asked here
+    // so no other module keeps its own copy of the list
+    case 'keys': return f.json ? json(settingKeys()) : console.log(settingKeys().join('\n'));
     case 'get': return console.log(String(loadSettings()[f._[0]] ?? ''));
     case 'set': {
       const patch = typeof f.json === 'string' ? JSON.parse(f.json) : Object.fromEntries(f._.map((kv) => kv.split('=')).map(([k, v]) => [k, v]));

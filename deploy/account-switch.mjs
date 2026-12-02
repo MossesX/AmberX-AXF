@@ -5,7 +5,9 @@
  * The decision is framework/core/account-switch.mjs (pure). This file gathers what it needs and records the answer:
  *   rosterFor(env, now)      the saved accounts as the picker reads them (subscription workers in their order, the
  *                            console's own account, then the API workers), with their models, limits and caps
- *   switchJob({...}, env)    marks the from-account out until its reset, picks, writes the record → { record, to | wait }
+ *   limitSeen({...}, env)    the ONE place an account is taken out for a credit or usage limit: every caller that sees a
+ *                            limit hands it here (the classifier reads it, the limit record keeps it)
+ *   switchJob({...}, env)    marks the from-account out until its reset (limitSeen), picks, writes the record → { record, to | wait }
  *   readSwitches(env)        every record of the log
  *   updateSwitch(id, fn)     change one record (a waiting job that resumed or was dropped)
  *   resumeWaiting(env, now)  the retry pass: every waiting job whose account is back resumes (the watchdog's every pass,
@@ -23,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import * as DF from '../framework/core/data-files.mjs';
 import { SCHEMA, WAIT_EXIT, WHYS, filterSwitches, normModel, normSwitchRecord, pickNextAccount, switchId, waitingByModel, waitingOf } from '../framework/core/account-switch.mjs';
-import { classify } from '../framework/core/claude-limit-detect.mjs';
+import { classify, limitModelOf } from '../framework/core/claude-limit-detect.mjs';
 import { editConfig, loadConfig, markLimit, moveClaim, status } from './claude-workers.mjs';
 import { NAME_RE } from './worker-routing.mjs';
 
@@ -127,7 +129,8 @@ export function rosterFor(env = process.env, now = Date.now(), s = status(env, n
   return [...s.accounts].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).map((a) => {
     const api = a.kind === 'api';
     const enabled = api ? a.role === 'api-worker' && a.hasKey !== false : a.role === 'worker' || (a.role === 'interactive' && cfg.interactiveTakesJobs);
-    const noUsage = !api && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '' } : null;
+    // no usage left in a window that is one model's own (seven_day_fable): that model's limit only
+    const noUsage = !api && a.usageLeft <= 0 ? { until: a.usage?.resetsAt || '', models: limitModelOf(a.usage?.window) ? [limitModelOf(a.usage?.window)] : [] } : null;
     const limited = a.limited ? { until: a.limited.until, models: a.limited.models ?? [] } : noUsage;
     return { name: a.name, kind: api ? 'api' : 'subscription', label: a.label || '', models: (api ? cfg.api[a.name]?.models : cfg.perAccount[a.name]?.models) ?? [], enabled, limited, capped: api && a.spend?.state === 'capped' };
   });
@@ -145,6 +148,25 @@ const untilMs = (v) => { if (!v) return 0; const n = /^\d+$/.test(String(v)) ? N
  *   exclude  accounts already tried in this job run        session  the tmux session whose worker claim moves along
  * → { record, to, kind } or { record, wait: { reason, retryAt, detail } }. Throws (code 2) on bad input.
  */
+/**
+ * The one place an account is taken out for a credit or usage limit (one credit checker, Dec 1 2026). Everything that
+ * sees a limit hands it here: the launcher's switch (switchJob below), the watchdogs, the pipeline's account sweep and
+ * `claude-workers.mjs limit`. It reads the text with the one classifier (framework/core/claude-limit-detect.mjs) and
+ * marks the account out until its reset in the one limit record (claude-workers markLimit), for the model the message
+ * names when it names one, else for every model. Text the classifier does not call a limit marks nothing (`why`
+ * given by the caller overrides: the caller saw the limit itself).
+ * → { marked, kind: credits | usage-limit | none, limit, model, detail }
+ */
+export function limitSeen({ account = '', text = '', why = '', until = '', by = '' } = {}, env = process.env, now = Date.now()) {
+  if (!NAME_RE.test(account)) throw bad(`not an account name: ${account || '(none)'}`);
+  const seen = classify(1, text, '', { now });
+  const kind = WHYS.includes(why) ? why : seen.kind !== 'none' ? seen.kind : 'none';
+  const detail = seen.kind !== 'none' ? seen.match : str(text).split('\n').filter(Boolean).pop() || '';
+  if (kind === 'none') return { marked: false, kind, limit: null, model: '', detail, by: str(by, 80) };
+  const limit = markLimit(account, { kind: 'usage', text: text || (kind === 'credits' ? 'out of credits' : ''), until: untilMs(until) || (seen.resetAt ? Date.parse(seen.resetAt) : 0), models: seen.model ? [seen.model] : [] }, env, now);
+  return { marked: true, kind, limit, model: seen.model || '', detail, by: str(by, 80) };
+}
+
 export function switchJob({ job = '', jobKind = 'build-step', build = '', step = '', from = '', model = '', why = '', text = '', until = '', exclude = [], session = '', by = 'launcher' } = {}, env = process.env, now = Date.now()) {
   if (!str(job).trim()) throw bad('switch <job>: the job id is required');
   const want = normModel(model);
@@ -152,13 +174,12 @@ export function switchJob({ job = '', jobKind = 'build-step', build = '', step =
   const s0 = status(env, now);
   const src = ['active', 'live', ''].includes(from) ? (s0.accounts.find((a) => a.active)?.name ?? '') : from;
   if (!NAME_RE.test(src)) throw bad(`--from: not an account name: ${from || '(none)'}`);
-  const seen = classify(1, text, '', { now });
-  const kind = WHYS.includes(why) ? why : seen.kind !== 'none' ? seen.kind : '';
+  // the from-account is out until its reset: for the model the message names, else for every model (limitSeen: the
+  // one place a limit is read and marked)
+  const out = limitSeen({ account: src, text, why, until, by }, env, now);
+  const kind = out.kind === 'none' ? '' : out.kind;
   if (!kind) throw bad(`--why is ${WHYS.join(' or ')} (the run's tail shows neither)`);
-  const detail = seen.kind !== 'none' ? seen.match : str(text).split('\n').filter(Boolean).pop() || '';
-
-  // the from-account is out until its reset: for the model the message names, else for every model
-  const limit = markLimit(src, { kind: 'usage', text: text || (kind === 'credits' ? 'out of credits' : ''), until: untilMs(until) || (seen.resetAt ? Date.parse(seen.resetAt) : 0), models: seen.model ? [seen.model] : [] }, env, now);
+  const { detail, limit } = out;
 
   const overflow = overflowOn(env);
   const tried = [...new Set([src, ...exclude.filter((n) => NAME_RE.test(n))])];

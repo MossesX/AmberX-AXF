@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+import settings_sources
+
 HERE = Path(__file__).resolve().parent
 APP = HERE.parent
 INVENTORY_FILE = APP / "src" / "control" / "inventory.json"
@@ -419,6 +421,11 @@ def set_server_setting(spec: dict[str, Any], value: Any, by: str) -> dict[str, A
     refuse_person_only(spec, value, current)
     v = validate_setting(spec, value, current)
     refuse_person_only(spec, v, current)
+    # settings-sources@1 (settings_sources.py): a retired read alias is never written again, and a spec that names its
+    # store may write only the keys that store owns
+    src = settings_sources.check_write(settings_sources.registry(), spec.get("key"), spec.get("store") or "")
+    if not src["ok"] and (src["code"] == "alias" or spec.get("store")):
+        raise ControlError("denied", src["why"], because="one true source")
     svc = _service(str(spec.get("service")))
     r = svc.set({spec["key"]: v}, by or "console-control")
     if not r.get("ok", True):

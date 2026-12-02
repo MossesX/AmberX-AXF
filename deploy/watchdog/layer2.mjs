@@ -7,7 +7,7 @@
  *   `building` step with no tmux session   → failed, then relaunched as attempt N+1 (through `ready`)
  *   `building` step whose log hit a limit  → (the launcher did not switch it) account-switch@1: switchJob, same model,
  *                                          the step fails as a limit pinned to the new account, or waits; else the
- *                                          old path: account marked out (deploy/claude-workers.mjs markLimit), session killed,
+ *                                          old path: account marked out (deploy/account-switch.mjs limitSeen), session killed,
  *                                            failed, relaunched on another account with usage left as attempt N+1
  *   hung `building` step (over budget, silent log) → session killed, failed, relaunched
  *   failed build / step                    → retried forward at the status it failed in, attempt N+1
@@ -159,7 +159,8 @@ function releaseLock(store, issue, env) {
 function kill(session, env) { if (!session || dry(env)) return; spawnSync('tmux', ['kill-session', '-t', `=${session}`], { timeout: 10000 }); }
 async function outAccount(name, text, env) {
   if (!name || dry(env)) return;
-  try { const { markLimit } = await import('../claude-workers.mjs'); markLimit(name, { kind: 'usage', text }, env); } catch { /* the relaunch still excludes it (tried) */ }
+  // the one credit checker (account-switch.mjs limitSeen): the watchdog saw the limit in the step's log itself
+  try { const { limitSeen } = await import('../account-switch.mjs'); limitSeen({ account: name, text, why: 'usage-limit', by: 'watchdog' }, env); } catch { /* the relaunch still excludes it (tried) */ }
 }
 
 /** The account-switch@1 records (accounts/switches). AXF_WATCHDOG2_SWITCHES = a JSON list (tests). */

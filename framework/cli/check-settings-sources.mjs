@@ -60,6 +60,18 @@ export function check(reg, a, screens = {}) {
     }
   }
   for (const d of a.sameWords) add('registered-twice', `"${d.items[0].label}" is the label of ${d.items.map((i) => `${i.key} (${i.file})`).join(' and ')}: two keys for one thing, or reword one`);
+  // scopes: each is one module's namespace and names a defaults table the audit finds; no two share a name or a table
+  const seenScope = new Map(); const seenTable = new Map();
+  for (const sc of reg.scopes ?? []) {
+    const where = sc.from ?? REGISTRY; const file = toPath(sc.declaredIn || sc.module || ''); const table = `${file} ${sc.decl ?? '*'}`;
+    if (!sc.scope || !sc.module || !sc.label || !sc.why) { add('scope', `a scope in ${where} lacks its scope, module, label or why: ${JSON.stringify(sc).slice(0, 120)}`); continue; }
+    if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(sc.scope)) add('scope', `scope "${sc.scope}" (${where}) is lower-case words joined by dots`);
+    if (seenScope.has(sc.scope)) add('scope', `scope "${sc.scope}" is declared twice (${seenScope.get(sc.scope)} and ${where}): a scope is one module's`);
+    if (seenTable.has(table)) add('scope', `${table} has two scopes (${seenTable.get(table)} and ${sc.scope})`);
+    seenScope.set(sc.scope, where); seenTable.set(table, sc.scope);
+    if (!a.stores.some((st) => st.file === file && (!sc.decl || st.decl === sc.decl))) add('scope', `scope "${sc.scope}" (${where}) names ${table}, which is not a defaults table the audit finds: a scope names a real store`);
+    if (sc.from && !String(toPath(sc.module)).startsWith(String(sc.from).split('/').slice(0, -1).join('/'))) add('scope', `scope "${sc.scope}" in ${sc.from} names a module outside its own plugin (${sc.module})`);
+  }
   const oneStore = reg.sameName?.oneStore ?? []; const different = reg.sameName?.differentSettings ?? {};
   for (const d of a.sameName) {
     if (different[d.key]) continue;

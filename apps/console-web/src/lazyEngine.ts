@@ -3,6 +3,7 @@
  * (banners first, then pins, then the most used), idle picks and least-recently-used eviction. No DOM, no React, so
  * tests run it directly (scripts/lazy-loader.test.mts). The loader (src/pluginLoader.tsx) applies it.
  */
+import lazyDefaults from './lazy-defaults.json';
 
 export type LazyMode = 'start' | 'open' | 'off';
 
@@ -24,16 +25,8 @@ export interface LazyConfig {
   modes: Record<string, LazyMode>;
 }
 
-export const LAZY_DEFAULTS: LazyConfig = {
-  $axf: 'plugin-lazy@1',
-  preloadCount: 5,
-  pins: [],
-  bannersFirst: true,
-  order: [],
-  idle: { on: true, count: 5 },
-  cache: { size: 15, offline: true, offlineMb: 25 },
-  modes: {},
-};
+/** The shipped config: lazy-defaults.json, the one list of the defaults. The server part reads the same file (plugin-manager lazy.py). */
+export const LAZY_DEFAULTS: LazyConfig = lazyDefaults as LazyConfig;
 
 /**
  * Core plugins can't be switched off. The value is their default mode: console commands keeps the stream that lets a

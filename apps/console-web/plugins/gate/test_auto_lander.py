@@ -85,7 +85,17 @@ ok(r.status_code == 200 and r.json()["settings"]["sizeCapLines"] == 2500 and r.j
 ok(c.get(f"{B}/settings").json()["settings"]["sizeCapLines"] == 2500, "settings read back")
 ok(c.post(f"{B}/settings", json={"key": "backoffBaseMin", "value": 3}).json()["settings"]["backoffBaseMin"] == 3, "{key, value} form")
 ok(c.post(f"{B}/settings", json={"bogus": 1}).status_code == 400, "unknown setting = 400")
-ok(c.post(f"{B}/settings", json={"key": "maxAttempts", "value": 3}).status_code == 400, "the old escalation limit is gone = 400")
+# every setting the lander has is reachable, validated, and saved in one go (Dec 1 2026)
+r = c.post(f"{B}/settings", json={"maxAttempts": 3, "maxFixes": 1, "ciTimeoutMin": 90, "fixTimeoutMin": 45, "flakyReruns": 0, "backoffFactor": 3, "backoffMaxMin": 60, "requiredChecks": ["Build engine sweep (Node)", "Web, Python"]})
+s2 = r.json().get("settings", {})
+ok(r.status_code == 200 and [s2.get(k) for k in ("maxAttempts", "maxFixes", "ciTimeoutMin", "fixTimeoutMin", "flakyReruns", "backoffFactor", "backoffMaxMin")] == [3, 1, 90, 45, 0, 3, 60], f"max attempts, max fixes, timeouts, flaky reruns and backoff are settings {r.text[:300]}")
+ok(s2.get("requiredChecks") == ["Build engine sweep (Node)", "Web, Python"], "required checks: a list, names with commas kept whole")
+before = c.get(f"{B}/settings").json()["settings"]
+for bad, why in (({"maxAttempts": 99}, "above the contract's ceiling"), ({"sizeCapLines": 10}, "below the smallest cap"), ({"ciTimeoutMin": "soon"}, "not a number"), ({"flakyReruns": 2}, "more than one rerun"), ({"mergeMethod": "yolo"}, "not a merge method"),
+                 ({"requiredChecks": "[broken"}, "not a list"), ({"backoffBaseMin": 100, "backoffMaxMin": 5}, "the longest wait below the first"), ({"sizeCapLines": 3000, "maxFixes": -1}, "one bad value in a patch")):
+    rr = c.post(f"{B}/settings", json=bad)
+    ok(rr.status_code == 400 and rr.json().get("message"), f"refused with a reason: {why} ({rr.status_code})")
+ok(c.get(f"{B}/settings").json()["settings"] == before, "a refused patch saved nothing, not even its good half")
 
 # ---- pause / resume / run / fix
 ok(c.post(f"{B}/pause", json={"by": "test"}).json()["paused"] is True, "pause")

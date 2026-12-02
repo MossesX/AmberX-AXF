@@ -1,6 +1,6 @@
 {
   "$axf": "settings-sources@1",
-  "readme": "One true source (Brett, Nov 21 2026): a console setting is stored under exactly one key. This registry lists every setting that once had a second copy: the one key it is stored under now, the one wording every screen uses, and the old keys, which stay readable (read aliases, so a store that still carries one keeps working) but are never written again. `node framework/cli/check-settings-sources.mjs` (CI) fails when an alias is stored or registered again, when a retired wording comes back in a screen, or when two registered settings share a label. A new setting that would repeat one of these jobs is added here as an alias of it, never as its own key. The audit behind it: `node framework/cli/settings-audit.mjs`. A plugin ships its own part as `settings-sources.json` in its folder (same shape; the check reads both), and names a file of a plugin as `plugin:<folder>/<file>`.",
+  "readme": "One true source (Brett, Nov 21 2026): a console setting is stored under exactly one key. This registry lists every setting that once had a second copy: the one key it is stored under now, the one wording every screen uses, and the old keys, which stay readable (read aliases, so a store that still carries one keeps working) but are never written again. `node framework/cli/check-settings-sources.mjs` (CI) fails when an alias is stored or registered again, when a retired wording comes back in a screen, or when two registered settings share a label. A new setting that would repeat one of these jobs is added here as an alias of it, never as its own key. The audit behind it: `node framework/cli/settings-audit.mjs`. A plugin ships its own part as `settings-sources.json` in its folder (same shape; the check reads both), and names a file of a plugin as `plugin:<folder>/<file>`. Scopes: a store whose settings are named with common words (enabled, intervalMin, on) is a namespace: outside its own file each key is `<scope>.<key>`, owned by the scope's module, and the bare word stays free for other stores' own settings. A scope is one module's; a second module that writes the same table out again is still a duplicate.",
   "sources": [
     {
       "id": "builds.atOnce",
@@ -39,6 +39,562 @@
         "VPS limit",
         "Hard cap"
       ]
+    },
+    {
+      "id": "checkin.checkinOn",
+      "label": "Overnight check-in on",
+      "meaning": "Whether the overnight check-in runs: off, the timer still ticks and every run does nothing.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "checkinOn",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs on | off",
+        "Build orchestrator API: POST check-in/on, POST check-in/off, PUT check-in/settings {checkinOn}; check-in-on / check-in-off over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.everyMin",
+      "label": "Check-in every (minutes)",
+      "meaning": "Minutes between two overnight check-ins; loop.mjs apply puts it on claude-loop.timer.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "everyMin",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set everyMin=30",
+        "Build orchestrator API: PUT check-in/settings {everyMin}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.claudeModel",
+      "label": "Check-in model",
+      "meaning": "The model the overnight check-in runs on: opus or fable.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "claudeModel",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set claudeModel=opus",
+        "Build orchestrator API: PUT check-in/settings {claudeModel}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.claudeAccount",
+      "label": "Check-in Claude account",
+      "meaning": "The saved Claude account the overnight check-in runs on; empty lets the launcher's worker routing pick.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "claudeAccount",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set claudeAccount=<name>",
+        "Build orchestrator API: PUT check-in/settings {claudeAccount}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "checkin.timeLimitMin",
+      "label": "Check-in time limit (minutes)",
+      "meaning": "How long one overnight check-in may run before the next run ends it.",
+      "store": {
+        "file": "<hub data>/claude-loop/settings.json",
+        "key": "timeLimitMin",
+        "module": "deploy/claude-loop/loop.mjs"
+      },
+      "edit": [
+        "node deploy/claude-loop/loop.mjs set timeLimitMin=25",
+        "Build orchestrator API: PUT check-in/settings {timeLimitMin}; check-in-settings over MCP and voice"
+      ],
+      "read": [
+        "node deploy/claude-loop/loop.mjs get --json",
+        "Build orchestrator API: GET check-in; check-in-status over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.sizeCapLines",
+      "label": "Lander: size cap (lines per PR)",
+      "meaning": "Lines changed one PR may carry before a build's steps are split into 2, 3 or more PRs.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "sizeCapLines",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set sizeCapLines=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.sizeCapLines",
+        "Gate plugin API: POST auto-lander/settings {sizeCapLines}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get sizeCapLines",
+        "console-control: state setting:lander.sizeCapLines",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.enabled",
+      "label": "Lander on",
+      "meaning": "Off: the timer still ticks and every tick does nothing.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "enabled",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set enabled=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.enabled",
+        "Gate plugin API: POST auto-lander/settings {enabled}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get enabled",
+        "console-control: state setting:lander.enabled",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.flakyReruns",
+      "label": "Lander: flaky reruns",
+      "meaning": "Re-dispatches per head of a red CI that is an infra error with no test output (0 or 1). A real failure is never re-run.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "flakyReruns",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set flakyReruns=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.flakyReruns",
+        "Gate plugin API: POST auto-lander/settings {flakyReruns}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get flakyReruns",
+        "console-control: state setting:lander.flakyReruns",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.maxAttempts",
+      "label": "Lander: max attempts",
+      "meaning": "Failures one landing run may have before it stops and waits for Brett.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "maxAttempts",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set maxAttempts=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.maxAttempts",
+        "Gate plugin API: POST auto-lander/settings {maxAttempts}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get maxAttempts",
+        "console-control: state setting:lander.maxAttempts",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.maxFixes",
+      "label": "Lander: max fixes",
+      "meaning": "Fix sessions one PR may get on its own branch.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "maxFixes",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set maxFixes=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.maxFixes",
+        "Gate plugin API: POST auto-lander/settings {maxFixes}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get maxFixes",
+        "console-control: state setting:lander.maxFixes",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.ciTimeoutMin",
+      "label": "Lander: cI timeout (minutes)",
+      "meaning": "CI still running after this long counts as a failure.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "ciTimeoutMin",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set ciTimeoutMin=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.ciTimeoutMin",
+        "Gate plugin API: POST auto-lander/settings {ciTimeoutMin}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get ciTimeoutMin",
+        "console-control: state setting:lander.ciTimeoutMin",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.fixTimeoutMin",
+      "label": "Lander: fix timeout (minutes)",
+      "meaning": "A fix session that pushed nothing within this long is a failed attempt.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "fixTimeoutMin",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set fixTimeoutMin=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.fixTimeoutMin",
+        "Gate plugin API: POST auto-lander/settings {fixTimeoutMin}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get fixTimeoutMin",
+        "console-control: state setting:lander.fixTimeoutMin",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.backoffBaseMin",
+      "label": "Lander: backoff: first wait (minutes)",
+      "meaning": "Minutes before the first retry.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "backoffBaseMin",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set backoffBaseMin=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.backoffBaseMin",
+        "Gate plugin API: POST auto-lander/settings {backoffBaseMin}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get backoffBaseMin",
+        "console-control: state setting:lander.backoffBaseMin",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.backoffFactor",
+      "label": "Lander: backoff: factor",
+      "meaning": "Each later wait is the one before times this.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "backoffFactor",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set backoffFactor=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.backoffFactor",
+        "Gate plugin API: POST auto-lander/settings {backoffFactor}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get backoffFactor",
+        "console-control: state setting:lander.backoffFactor",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.backoffMaxMin",
+      "label": "Lander: backoff: longest wait (minutes)",
+      "meaning": "No wait is longer than this.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "backoffMaxMin",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set backoffMaxMin=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.backoffMaxMin",
+        "Gate plugin API: POST auto-lander/settings {backoffMaxMin}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get backoffMaxMin",
+        "console-control: state setting:lander.backoffMaxMin",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.requiredChecks",
+      "label": "Lander: required checks",
+      "meaning": "Checks that must have reported on the head before CI counts as green.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "requiredChecks",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set requiredChecks=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.requiredChecks",
+        "Gate plugin API: POST auto-lander/settings {requiredChecks}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get requiredChecks",
+        "console-control: state setting:lander.requiredChecks",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.ciNoneKickMin",
+      "label": "Lander: start CI after (minutes)",
+      "meaning": "Minutes the lander waits on a head with no CI before it starts the run.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "ciNoneKickMin",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set ciNoneKickMin=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.ciNoneKickMin",
+        "Gate plugin API: POST auto-lander/settings {ciNoneKickMin}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get ciNoneKickMin",
+        "console-control: state setting:lander.ciNoneKickMin",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.notifyAfterAttempts",
+      "label": "Lander: tell me from attempt",
+      "meaning": "From this attempt on, every new attempt is posted.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "notifyAfterAttempts",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set notifyAfterAttempts=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.notifyAfterAttempts",
+        "Gate plugin API: POST auto-lander/settings {notifyAfterAttempts}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get notifyAfterAttempts",
+        "console-control: state setting:lander.notifyAfterAttempts",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.fixStartTries",
+      "label": "Lander: fix start tries",
+      "meaning": "Ticks in a row a fix session may fail to start before that counts as a failed attempt.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "fixStartTries",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set fixStartTries=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.fixStartTries",
+        "Gate plugin API: POST auto-lander/settings {fixStartTries}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get fixStartTries",
+        "console-control: state setting:lander.fixStartTries",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.cleanup",
+      "label": "Lander: clean up after landing",
+      "meaning": "Remove a landed build's merged step branches and their worktrees.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "cleanup",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set cleanup=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.cleanup",
+        "Gate plugin API: POST auto-lander/settings {cleanup}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get cleanup",
+        "console-control: state setting:lander.cleanup",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.workflow",
+      "label": "Lander: cI workflow file",
+      "meaning": "The workflow the lander starts and reads.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "workflow",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set workflow=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.workflow",
+        "Gate plugin API: POST auto-lander/settings {workflow}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get workflow",
+        "console-control: state setting:lander.workflow",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "lander.mergeMethod",
+      "label": "Lander: merge method",
+      "meaning": "How a green PR is merged.",
+      "store": {
+        "file": "<lander data dir>/config.json",
+        "key": "mergeMethod",
+        "scope": "lander",
+        "module": "deploy/lander/settings.mjs"
+      },
+      "edit": [
+        "node deploy/lander/settings.mjs set mergeMethod=<value>",
+        "Pipeline → Services → Lander card (the settings form); console-control: set setting:lander.mergeMethod",
+        "Gate plugin API: POST auto-lander/settings {mergeMethod}; auto-lander-settings-set over MCP and voice"
+      ],
+      "read": [
+        "node deploy/lander/settings.mjs get mergeMethod",
+        "console-control: state setting:lander.mergeMethod",
+        "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
+      ]
+    },
+    {
+      "id": "accounts.onOff",
+      "label": "Account on / off",
+      "meaning": "Whether a Claude account takes headless jobs and builds. A subscription account that is off is a stopped worker; an API account has its own switch.",
+      "store": {
+        "file": "<claude-accounts dir>/workers.json",
+        "key": "excluded",
+        "perItem": "api.<name>.enabled",
+        "module": "deploy/claude-workers.mjs"
+      },
+      "edit": [
+        "Claude accounts: the account's worker switch (Takes headless jobs) and the API account's on / off",
+        "node deploy/claude-workers.mjs worker on|off <name> · api on|off <name>",
+        "Claude accounts plugin API: POST routing/worker, POST routing/api (workers-routing over MCP and voice)"
+      ],
+      "read": [
+        "Build orchestrator: pipeline.mjs accounts and GET pipeline (each account's role and `usable`, read from the roster)",
+        "node deploy/claude-workers.mjs status --json (role, takesJobs, why)"
+      ],
+      "aliases": [
+        {
+          "key": "accounts.<name>.use",
+          "store": "<pipeline dir>/accounts.json",
+          "module": "plugin:build-orchestrator/pipeline.mjs",
+          "was": "Toggle use (switched off for the pipeline)",
+          "migration": "migrateSettings() in the orchestrator's pipeline.mjs: a `use: false` still on record becomes a stopped worker (or an API account switched off) and leaves accounts.json; a settings-migrated line in the pipeline log"
+        }
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "lander",
+      "module": "deploy/lander/settings.mjs",
+      "declaredIn": "deploy/lander/lander-core.mjs",
+      "decl": "DEFAULTS",
+      "label": "Lander",
+      "why": "The lander's own settings (enabled, maxAttempts, cleanup and the rest). Each is also a source above, set through deploy/lander/settings.mjs."
+    },
+    {
+      "scope": "expected-state",
+      "module": "deploy/expected-state/watchdog-core.mjs",
+      "decl": "DEFAULT_SETTINGS",
+      "label": "VPS watchdog",
+      "why": "The expected-state watchdog's settings file (enabled, dryRun, intervalMin, graceSec, notify, serverWatch, cleanup, diskPct, loadFactor)."
+    },
+    {
+      "scope": "watchdog-l2",
+      "module": "deploy/watchdog/core.mjs",
+      "decl": "DEFAULTS",
+      "label": "Pipeline watchdog (layer 2)",
+      "why": "The layer 2 watchdog's own switch, attempt cap and grace."
+    },
+    {
+      "scope": "reaper",
+      "module": "framework/cli/reaper.mjs",
+      "decl": "DEFAULTS",
+      "label": "Reaper",
+      "why": "The reaper's own switch, dry run and phone note."
+    },
+    {
+      "scope": "build-watchdog",
+      "module": "framework/core/build-watchdog.mjs",
+      "decl": "DEFAULTS",
+      "label": "Recovery watchdog",
+      "why": "build-watchdog@1: the recovery watchdog's switch, stale and grace minutes and retry cap. The orchestrator plugin's settings file is this store (its key list is made from this table)."
+    },
+    {
+      "scope": "auto-lander-policy",
+      "module": "framework/core/auto-lander.mjs",
+      "decl": "POLICY_DEFAULTS",
+      "label": "Auto-lander policy (the gate rule's settings)",
+      "why": "auto-lander-policy@1: the settings of the gate rule `auto-lander`, kept in the gate rule set. The lander that lands builds reads its own settings (scope lander), not these."
+    },
+    {
+      "scope": "retry-ladder",
+      "module": "framework/core/retry-ladder.mjs",
+      "decl": "DEFAULTS",
+      "label": "Retry ladder",
+      "why": "retry-ladder@1: how many attempts a failure kind gets."
+    },
+    {
+      "scope": "ci-skip",
+      "module": "framework/core/gate-rules.mjs",
+      "decl": "CI_SKIP_DEFAULTS",
+      "label": "CI skip rules",
+      "why": "gate-rules@1 ciSkip: the section's switch and rules, kept in the gate rule set. The lander makes its starting rules from this table."
+    },
+    {
+      "scope": "headless-context",
+      "module": "framework/core/headless-context.mjs",
+      "decl": "DEFAULTS",
+      "label": "Headless session context",
+      "why": "What a headless Claude session is given (its tools list)."
+    },
+    {
+      "scope": "host-services",
+      "module": "framework/core/host-services.mjs",
+      "decl": "DEFAULTS",
+      "label": "Host services",
+      "why": "host-services@1: the user the host's services run as."
+    },
+    {
+      "scope": "hubsync",
+      "module": "framework/libs/hubsync/core.ts",
+      "decl": "DEFAULTS",
+      "label": "Hub sync",
+      "why": "The axHub project a hub sync talks to."
     }
   ],
   "distinct": [
@@ -88,20 +644,6 @@
   "sameName": {
     "readme": "A key name the audit finds in more than one store passes only when listed here: `oneStore` = the folders hold one store between them (an allow-list or default table of the same file in another language), `differentSettings` = the same name on settings that are not the same thing. Anything else fails CI until one becomes the source and the other its alias (sources above), or the reason is written down here.",
     "oneStore": [
-      {
-        "stores": [
-          "plugin:agent-slots",
-          "framework/cli"
-        ],
-        "why": "The plugin server's allow-list for the engine's one settings file (<agent-slots dir>/settings.json)."
-      },
-      {
-        "stores": [
-          "plugin:plugin-manager",
-          "apps/console-web/src"
-        ],
-        "why": "The lazy-loading defaults of one document, in Python for the server and TypeScript for the shell."
-      },
       {
         "stores": [
           "plugin:build-orchestrator",

@@ -55,7 +55,7 @@
  *   … step-exit <build> <step> --exit n [--hit usage|auth] [--account a] [--session s]   a step's session ended
  *   … retry <build> [--why w] [--by who]   Brett's retry of a failed build: the attempt counts start again
  *   … clashes [--json]                     every build that carries a clash: the answer, who gave it, what waits, what is being fixed
- *   … act <build> <queue|hold|release|retry|rebuild|run-ci|land|cancel|run-all|defer> [--step s] [--why w] [--by who]
+ *   … act <build> <queue|hold|stop|release|retry|rebuild|run-ci|land|cancel|archive|run-all|defer> [--step s] [--why w] [--by who]
  *                                          one tap on a build or a step (the console, Plan Studio 2.0, MCP): actBuild below
  *
  * pipeline-status@1 (framework/core/pipeline-status.mjs; Brett, Nov 23 and 24 2026): the split writes its provenance
@@ -240,6 +240,8 @@ const SPLIT_MODEL = MODEL_IDS[modelKey('fable')] || 'fable';
 
 function splitAll(store, env, out, only = '') {
   for (const b of p2Builds(store).filter((x) => at(x, 'pending', 'splitting') && (!only || x.id === only))) {
+    // on hold: nothing of a held build moves, the split included, until it is released
+    if (P2.isHeld(b)) { out.waits.push({ id: b.id, why: 'on hold: release it to have it split' }); continue; }
     // build-id@1: nothing is split that the intake gate refuses (a build that reached here without passing the
     // dispatcher's gate pass is checked now, parked as Rejected and reported; it never runs without a person)
     try {
@@ -346,7 +348,7 @@ const allDeferred = (b, builds) => { const l = P2.liveSteps(b).filter((s) => !s.
 /* ------------------------------------------------------------------ one active build, then main into each step */
 
 /** On hold (Brett's Hold on a build that waits its turn): it keeps its place and is not activated until released. */
-export const isHeld = (b) => !!str(b?.pipeline?.heldAt, 40);
+export const isHeld = (b) => P2.isHeld(b);
 /** Waiting its turn: at `split`, or failed there with attempts left (a build that failed while it waited starts like any other). */
 export const waitsTurn = (b, max = P2.MAX_ATTEMPTS) => P2.WAITING.includes(b.status) || (b.status === P2.FAILED && P2.WAITING.includes(b.failedFrom) && !P2.gaveUp(b, max));
 /**
@@ -898,6 +900,8 @@ function ensureDraftPr(b, env, out) {
 /** One build past the line: main into its steps, ended sessions swept, steps out to its slot pool, build-complete. */
 function work(b0, env, out, { launch }) {
   let b = b0;
+  // stopped stays stopped: nothing of a held build is pulled, swept or launched until it is released
+  if (isHeld(b)) { out.waits.push({ id: b.id, why: 'on hold: release it to carry on' }); return; }
   // stopped at a budget cap (build-budget@1): nothing of it is pulled, swept or launched until the cap allows it again
   if (P2.isBudgetStopped(b)) { out.waits.push({ id: b.id, why: `stopped at its budget (${b.budgetStop.kind === 'build' ? 'per build' : 'daily'}: $${b.budgetStop.spentUsd} of $${b.budgetStop.capUsd}): it goes on by itself once the cap allows it` }); return; }
   // attempts used up: the contract refuses every move, so nothing is tried (the watchdog alerted; a retry resets it)
@@ -923,6 +927,7 @@ function work(b0, env, out, { launch }) {
 export function retryBuild(id, { by = process.env.AXF_ACTOR || 'console', why = '' } = {}) {
   const b = findBuildRow(id);
   if (!b || b.flow !== P2.FLOW) throw Object.assign(new Error(`${id} is not a Pipeline 2.0 build`), { code: 2 });
+  if (isHeld(b)) throw Object.assign(new Error(`${b.id} is on hold: release it first`), { code: 2 });
   const failedSteps = b.steps.filter((s) => s.status === P2.FAILED);
   if (b.status !== P2.FAILED && !failedSteps.length) throw Object.assign(new Error(`${b.id} is ${P2.labelOf(b.status, b.attempt)} with no failed step: nothing to retry`), { code: 2 });
   const reason = `Retry by ${by}${why ? `: ${why}` : ''}`;
@@ -945,7 +950,7 @@ export function retryBuild(id, { by = process.env.AXF_ACTOR || 'console', why = 
 /* ------------------------------------------------------------------ taps: one action on a build or a step */
 
 /** What a tap may ask for (the orchestrator's own menu, Plan Studio 2.0's, REST, MCP, the CLI). */
-export const BUILD_ACTIONS = Object.freeze(['queue', 'hold', 'release', 'retry', 'rebuild', 'run-ci', 'land', 'cancel', ...BC.ANSWERS]);
+export const BUILD_ACTIONS = Object.freeze(['queue', 'hold', 'stop', 'release', 'retry', 'rebuild', 'run-ci', 'land', 'cancel', 'archive', ...BC.ANSWERS]);
 /** Before the active place: not yet split, or split and waiting its turn. */
 const beforeTheLine = (b) => at(b, 'pending', 'splitting', 'split');
 const inLanding = (b) => at(b, ...P2.LANDING_GROUP);
@@ -974,13 +979,17 @@ function requestLanderTick(by, env = process.env) {
  *   queue    move it on: split it if it is not split yet, and give it the active place when it is next in line.
  *            Never refused for waiting: the answer says where it stands
  *   hold     a build still waiting its turn keeps its place and is skipped until released
- *   release  off hold; it takes its turn again
+ *   stop     a build that has started (active, being built, landing, or failed from there) is held where it is: it
+ *            gives up the active place, nothing more of it is sent, landed or retried, and it is never sent back to
+ *            wait its turn. A session already running ends on its own. Only a release or an archive moves it
+ *   release  off hold; it takes its turn again (a stopped build goes on where it was, once the active place is free)
  *   retry    a failed build and its failed steps leave `failed` forward where they failed; the attempt counts start again
  *   rebuild  a failed step is built again (through `ready`); a build that failed while landing has main pulled into its
  *            PR and is recompiled (`pr-pulling-main`); any other failed build is retried
  *   run-ci   a build that failed at CI (or after it) goes back to `running-ci`; one already there is checked now
  *   land     the lander takes a built build on its next pass; one that failed while landing is retried first
  *   cancel   out of the flow (archived), from any status; a session still running ends on its own and is not landed
+ *   archive  the same as cancel, by the name the screens use
  *   run-all  a clash answered by hand (build-clash@1; the pipeline answers run-all itself, so this only undoes a defer
  *            or puts a name on the answer): every step runs now; the build takes its turn
  *   defer    the other answer by hand: the clean steps run now, each clashing step that has not started waits for the
@@ -990,6 +999,7 @@ function requestLanderTick(by, env = process.env) {
 export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', why = '', step = '', env = process.env, pass = passFor, landerTick = requestLanderTick } = {}) {
   const refuse = (msg) => { throw Object.assign(new Error(msg), { code: 2 }); };
   if (!BUILD_ACTIONS.includes(action)) refuse(`action is one of ${BUILD_ACTIONS.join(', ')}`);
+  if (action === 'archive') action = 'cancel';
   const b = findBuildRow(id);
   if (!b || b.deleted) refuse(`no build "${id}"`);
   if (b.flow !== P2.FLOW) refuse(`${b.id} is not a Pipeline 2.0 build`);
@@ -1015,6 +1025,8 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
     const w = (r?.waits ?? []).find((x) => x.id === b.id && !x.step);
     return P2.holdsActive(cur) ? `${b.id} has the active place: ${now}.` : w ? `${b.id} is in line (${now}): ${w.why}.` : `${b.id}: ${now}.`;
   };
+  // stopped stays stopped: a held build takes only a release or a cancel (archive)
+  if (isHeld(b) && ['retry', 'rebuild', 'run-ci', 'land'].includes(action)) refuse(`${b.id} is on hold: release it first`);
   switch (action) {
     case 'run-all': case 'defer': {
       // by hand: the pipeline's own answer (run-all) may be replaced, a person's stands
@@ -1046,8 +1058,22 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
       setHold(true);
       return done(`${b.id} is on hold: it keeps its place and is skipped until released.`);
     }
+    case 'stop': {
+      if (isHeld(b)) refuse(`${b.id} is ${beforeTheLine(b) ? 'on hold' : 'stopped'} already`);
+      if (beforeTheLine(b)) refuse(`${b.id} is ${label}: it has not started, so there is nothing to stop (Hold keeps it waiting)`);
+      if (P2.isEmergency(b)) refuse(`${b.id} is an emergency build: it is never held (Archive ends it)`);
+      if (P2.isHand(b)) refuse(`${b.id} is a hand build: it runs beside the line and is never held (Archive ends it)`);
+      const running = b.steps.filter(inSlot).length;
+      flow(b.id, b.status, { by, action: 'pipeline2:stop', mutate: (rec) => {
+        rec.pipeline = { ...(rec.pipeline ?? {}), ...P2.stopHold({ at: nowIso(), by, why: why || `stopped by ${by}` }) };
+        rec.notes.push({ text: `Stopped at ${label} (${by})${why ? `: ${str(why, 200)}` : ''}. It is held where it is and gives up the active place; only a release or an archive moves it.${running ? ` ${running} step session${running === 1 ? '' : 's'} still running end on their own.` : ''}`, at: nowIso(), by });
+      } });
+      return done(`${b.id} is stopped at ${label}: it stays there until it is released or archived.`);
+    }
     case 'release': {
       if (!isHeld(b)) refuse(`${b.id} is not on hold`);
+      // a started build returns into the active place: only when no other build has it
+      if (P2.holdsActive(b) && !P2.besideLine(b)) { const other = P2.activeBuild(p2Builds(loadStore()).filter((x) => x.id !== b.id)).active; if (other) refuse(`${other.id} has the active place: release ${b.id} once that build has landed, or cancel it`); }
       setHold(false);
       return done(`Released. ${where(pass(b.id, env))}`);
     }
@@ -1101,6 +1127,8 @@ function advanceEmergency(env, out, { launch, build = '' }) {
   try { syncGrants(loadStore()); } catch (e) { logLine({ event: 'emergency-grants', error: str(e.message) }); }
   for (const e0 of P2.emergencyBuilds(p2Builds(loadStore()))) {
     if (build && e0.id !== build) continue;
+    // stopped stays stopped: a held emergency build is not activated or worked on until it is released
+    if (isHeld(e0)) { out.waits.push({ id: e0.id, why: 'on hold: release it to carry on' }); continue; }
     let e = e0;
     if (!P2.holdsActive(e)) {
       if (!move(e.id, 'pulling-main', { why: 'emergency build: skips the line' })) continue;

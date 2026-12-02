@@ -120,6 +120,8 @@ const MODEL_RES = [
 ];
 const modelWord = (w) => { const s = String(w || '').toLowerCase(); return s === 'fable' ? 'fable' : s ? 'opus' : ''; };
 const modelIn = (text) => { for (const re of MODEL_RES) { const m = re.exec(text); if (m) return modelWord(m[1]); } return ''; };
+/** The one model a limit text or a rate-limit window name is about (`seven_day_fable`, "your Fable limit"), else '' = the whole account. */
+export const limitModelOf = (text) => modelIn(String(text ?? ''));
 const clip = (s) => String(s).replace(/\x1b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim().slice(0, 300);
 
 /** The text of a content field: a string, or the text blocks of a content array. */

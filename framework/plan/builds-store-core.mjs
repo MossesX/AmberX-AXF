@@ -42,6 +42,8 @@
  *                                  when / where / who launched it, the brief, later addenda; merged, never overwritten
  *     fixFor                       fix-pr@1 (framework/core/fix-pr.mjs), on a fix build: { build, attempt, failedHead,
  *                                  failedChecks }: the build whose one CI run was red, and which attempt this fix is.
+ *     fixOnBranch                  the lander: { at, reason, files, head } when a red CI named only files that exist on
+ *                                  the build's branch and not on main, so the fix went on that branch (no fix PR)
  *     fixPrs                       fix-pr@1, on the original: [{ build, pr, branch, attempt, state, at }], oldest attempt
  *                                  first; state fix-pending | fix-open | ci-red | fix-landed. Both optional: absent on
  *                                  every build without a red CI run, so older records load unchanged (no migration).
@@ -270,6 +272,7 @@ export function normBuild(b, ctx = {}) {
   const priority = normPriority(o.priority) || (retired.includes('urgent') ? 'P0' : '');
   const origin = normOrigin(o.origin); // build-origin@1: what Brett said that started it (framework/core/build-origin.mjs)
   const recoveries = normRecoveries(o.recoveries); // build-watchdog@1: the watchdog's fixes (framework/core/build-watchdog.mjs)
+  const fixOnBranch = P2.normFixOnBranch(o.fixOnBranch); // the lander: a red CI on branch-only files is fixed on the build's own branch
   const fixFor = normFixFor(o.fixFor); const fixPrs = normFixPrs(o.fixPrs); // fix-pr@1: red CI is fixed by its own PR off main (framework/core/fix-pr.mjs)
   return {
     id,
@@ -310,6 +313,7 @@ export function normBuild(b, ctx = {}) {
     ...(recoveries.length ? { recoveries } : {}), // build-watchdog@1: optional, only once the watchdog has fixed the build
     ...(fixFor ? { fixFor } : {}), // fix-pr@1: on a fix build, the build whose red CI it fixes
     ...(fixPrs.length ? { fixPrs } : {}), // fix-pr@1: on the original, its fix PRs, oldest attempt first
+    ...(fixOnBranch ? { fixOnBranch } : {}), // why a red run got its fix on the build's own branch (no fix PR)
     steps,
     profiles,
     order,

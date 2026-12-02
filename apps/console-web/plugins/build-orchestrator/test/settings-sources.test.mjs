@@ -108,5 +108,40 @@ t('migration: a value only the pipeline has is moved over; a Claude copy that sa
   assert.deepEqual(read(settingsFile), {});
 });
 
+t('account on / off has one owner (Claude accounts): the pipeline keeps no switch, and an old one moves to the owner', () => {
+  wipe();
+  // nothing of the pipeline's own record switches an account off any more
+  const rows = [{ name: 'w1', role: 'worker', running: [] }, { name: 'w2', role: 'saved', running: [] }];
+  const v = Object.fromEntries(P.accountViews(rows, { w1: { use: false } }, { settings: P.normSettings({}) }).map((a) => [a.name, a]));
+  assert.equal(v.w1.usable, true, 'a `use: false` left in the pipeline\'s record is not read');
+  assert.equal(v.w2.usable, false, 'a stopped worker (the owner\'s off) is off'); assert.doesNotMatch(v.w2.why, /switched off for the pipeline/);
+  // an old switch on record moves to its owner: a stopped worker, or an API account switched off
+  write(accountsFile, { w1: { use: false, fable: true }, w3: { use: true }, 'key-api': { use: false } });
+  write(workersFile, { limits: { building: 2 }, api: { 'key-api': { label: 'API', enabled: true } } });
+  const lines = PL.migrateSettings();
+  const line = lines.find((l) => l.group === 'accounts.onOff');
+  assert.ok(line, 'the move is logged'); assert.deepEqual(line.dropped.use, { w1: false, w3: true, 'key-api': false });
+  const w = read(workersFile);
+  assert.ok(w.excluded.includes('w1') && !w.excluded.includes('w3'), 'the worker that was off is a stopped worker now');
+  assert.equal(w.api['key-api'].enabled, false, 'the API account that was off is switched off at its owner');
+  assert.deepEqual(read(accountsFile), { w1: { fable: true }, w3: {}, 'key-api': {} }, 'the pipeline\'s file keeps nothing of it');
+  assert.deepEqual(PL.migrateSettings().filter((l) => l.group === 'accounts.onOff'), [], 'it runs once');
+});
+
+t('the plugin keeps no second list of a setting it does not own: watchdog keys and expected-state keys come from their owners', async () => {
+  const W = await import('../../../../../framework/core/build-watchdog.mjs');
+  const S = await import('../watchdog/sessions.mjs');
+  assert.deepEqual([...S.SETTING_KEYS].sort(), [...new Set([...Object.keys(W.DEFAULTS), ...Object.keys(S.EXTRA_DEFAULTS)])].sort(), 'the recovery watchdog\'s keys are its two default tables');
+  for (const k of Object.keys(W.DEFAULTS)) assert.ok(S.SETTING_KEYS.includes(k), `${k} of build-watchdog@1 is settable`);
+  // the Expected state screen names the watchdog's settings; every name it has is one the watchdog's own file defines
+  const ES = await import('../../../../../deploy/expected-state/watchdog-core.mjs');
+  const web = readFileSync(new URL('../web/expectedStateApi.ts', import.meta.url), 'utf8');
+  const table = /export const SETTING_TITLE = \{([^}]*)\} as const;/.exec(web)?.[1] ?? '';
+  const named = [...table.matchAll(/(?:^|,)\s*([A-Za-z]+):\s*'/g)].map((m) => m[1]);
+  assert.ok(named.length >= 9, `the screen names the settings (${named.join(', ')})`);
+  for (const k of named) assert.ok(k in ES.DEFAULT_SETTINGS, `${k} is a setting of the expected-state watchdog`);
+  assert.doesNotMatch(web, /SETTING_KEYS = \[/, 'the screen keeps no list of its own');
+});
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`settings-sources (pipeline): ${n} passed`);

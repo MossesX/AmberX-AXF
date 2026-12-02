@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import tempfile
 from pathlib import Path
 
@@ -45,5 +46,8 @@ with tempfile.TemporaryDirectory() as d:
         ok("bad report refused")
     assert st.reset() == lz.DEFAULTS and not st.file.exists()
     ok("reset = defaults, file gone")
+    shipped = json.loads(lz.SHELL_DEFAULTS.read_text())
+    assert lz.DEFAULTS == shipped and shipped["$axf"] == "plugin-lazy@1" and lz.normalize({}) == shipped
+    ok("the defaults are the shell's own file (src/lazy-defaults.json): no second list here")
 
 print(f"{n} checks passed")

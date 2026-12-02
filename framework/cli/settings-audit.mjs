@@ -7,7 +7,7 @@
  *   - framework  settings declared for the framework settings registry (`{ key: '…', kind: … }` in web code)
  *   - store      module stores: the keys of a `DEFAULTS` / `SETTING_KEYS` literal in a plugin, CLI, deploy or core module
  * and flags
- *   (a) one key name kept in more than one store, and
+ *   (a) one key name kept in more than one store (a store with a scope in settings-sources is named `<scope>.<key>`), and
  *   (b) different keys whose wording says the same thing (same normalised label).
  * The curated verdicts (which of those are real duplicates and which key is the one source) live in
  * settings-sources.json; `framework/cli/check-settings-sources.mjs` holds CI to them.
@@ -19,6 +19,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scopeOf } from '../core/settings-sources.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PLUGINS_DIR = 'apps/console-web/plugins';
@@ -127,12 +128,13 @@ export function registry() {
 /** settings-sources@1: the framework's registry plus the part each plugin ships in its own folder (settings-sources.json). */
 export function loadSources(root = ROOT) {
   const base = JSON.parse(readFileSync(join(root, 'framework/schemas/settings-sources.json'), 'utf8'));
-  const reg = { ...base, sources: [...(base.sources ?? [])], distinct: [...(base.distinct ?? [])], sameName: { oneStore: [...(base.sameName?.oneStore ?? [])], differentSettings: { ...(base.sameName?.differentSettings ?? {}) } }, files: ['framework/schemas/settings-sources.json'] };
+  const reg = { ...base, sources: [...(base.sources ?? [])], scopes: [...(base.scopes ?? [])], distinct: [...(base.distinct ?? [])], sameName: { oneStore: [...(base.sameName?.oneStore ?? [])], differentSettings: { ...(base.sameName?.differentSettings ?? {}) } }, files: ['framework/schemas/settings-sources.json'] };
   for (const folder of pluginFolders()) {
     const f = `${PLUGINS}/${folder}/settings-sources.json`;
     if (!existsSync(join(root, f))) continue;
     const part = JSON.parse(readFileSync(join(root, f), 'utf8'));
     reg.sources.push(...(part.sources ?? []).map((x) => ({ ...x, from: f })));
+    reg.scopes.push(...(part.scopes ?? []).map((x) => ({ ...x, from: f })));
     reg.distinct.push(...(part.distinct ?? []));
     reg.sameName.oneStore.push(...(part.sameName?.oneStore ?? []));
     Object.assign(reg.sameName.differentSettings, part.sameName?.differentSettings ?? {});
@@ -153,8 +155,12 @@ export function audit() {
   const web = files.filter((f) => /\.tsx$/.test(f)).map((f) => [f, readFileSync(join(ROOT, f), 'utf8')]);
   /** Screens (tsx files) that name a key. Short names would match anything, so they need a word boundary and 6+ characters. */
   const screensOf = (key) => { const bare = key.split('.').pop(); if (bare.length < 6) return []; const re = new RegExp(`(^|[^A-Za-z0-9_])${key.replace(/[.$]/g, '\\$&')}([^A-Za-z0-9_]|$)`); return web.filter(([, s]) => re.test(s)).map(([f]) => f); };
+  // a scoped store (settings-sources `scopes`) is a namespace: outside its file its keys are `<scope>.<key>`, so a common
+  // word it uses (`enabled`, `on`) is not the same name as another store's setting
+  let sources = null; try { sources = loadSources(); } catch { sources = null; }
+  for (const s of stores) s.scope = sources ? scopeOf(sources, s.file, s.decl) : '';
   const byName = new Map();
-  for (const s of stores) for (const k of s.keys) { if (!byName.has(k)) byName.set(k, []); byName.get(k).push(s.file); }
+  for (const s of stores) for (const k of s.keys) { const name = s.scope ? `${s.scope}.${k}` : k; if (!byName.has(name)) byName.set(name, []); byName.get(name).push(s.file); }
   const sameName = [...byName].map(([key, where]) => ({ key, stores: [...new Set(where.map((w) => (w.startsWith(`${PLUGINS}/`) ? `plugin:${w.split('/')[3]}` : dirname(w))))] })).filter((x) => x.stores.length > 1);
   const byWords = new Map();
   for (const s of [...reg, ...frame]) { const w = wordKey(s.label); if (!w) continue; if (!byWords.has(w)) byWords.set(w, []); byWords.get(w).push({ key: s.key, label: s.label, file: s.file }); }

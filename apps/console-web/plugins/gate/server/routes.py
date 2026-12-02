@@ -419,7 +419,10 @@ async def build_rules_delete(rule_id: str, request: Request) -> JSONResponse:
 # send it commands through the same CLI the MCP tools (gate-auto-lander_*), `axf gate auto-lander …` and voice use.
 
 # the lander's settings (deploy/lander/lander-core.mjs DEFAULTS; the size cap is sizeCapLines)
-AL_SETTINGS = ("enabled", "sizeCapLines", "flakyReruns", "backoffBaseMin", "backoffFactor", "backoffMaxMin", "ciNoneKickMin", "ciTimeoutMin", "fixTimeoutMin", "notifyAfterAttempts", "workflow", "mergeMethod")
+# One true source: the lander's own settings file on the VPS, through deploy/lander/settings.mjs (validated there; a value
+# out of range is refused, never clamped). These are its keys, the size cap first.
+AL_SETTINGS = ("sizeCapLines", "enabled", "flakyReruns", "maxAttempts", "maxFixes", "ciTimeoutMin", "fixTimeoutMin", "backoffBaseMin", "backoffFactor", "backoffMaxMin", "requiredChecks",
+               "ciNoneKickMin", "notifyAfterAttempts", "fixStartTries", "cleanup", "workflow", "mergeMethod")
 
 
 def _al_answer(r: dict[str, Any]) -> JSONResponse:
@@ -481,7 +484,7 @@ async def auto_lander_resume(request: Request) -> JSONResponse:
 
 @router.get("/auto-lander/settings")
 async def auto_lander_settings_get() -> JSONResponse:
-    """The lander's settings: enabled, sizeCapLines (the one-PR size cap), flakyReruns, backoff, CI and fix timeouts, notifyAfterAttempts."""
+    """The lander's settings: sizeCapLines (the one-PR size cap), enabled, flakyReruns, maxAttempts, maxFixes, CI and fix timeouts, backoff, requiredChecks and the rest."""
     return _al_answer(await run_in_threadpool(al_run, ["settings"]))
 
 
@@ -495,13 +498,10 @@ async def auto_lander_settings_set(request: Request) -> JSONResponse:
     bad = [k for k in pairs if k not in AL_SETTINGS]
     if bad:
         return _al_answer({"ok": False, "code": "invalid", "message": f"unknown setting {bad[0]} ({', '.join(AL_SETTINGS)})"})
-    r: dict[str, Any] = {"ok": True}
-    for k, v in pairs.items():
-        val = ("on" if v else "off") if isinstance(v, bool) else str(v)
-        r = await run_in_threadpool(al_run, ["set", k, val, "--by", by])
-        if not r.get("ok"):
-            return _al_answer(r)
-    return _al_answer(r)
+    # one call: every value is checked before anything is saved, so a patch with one bad value changes nothing
+    def text(v: Any) -> str:
+        return ("on" if v else "off") if isinstance(v, bool) else json.dumps(v) if isinstance(v, (list, dict)) else str(v)
+    return _al_answer(await run_in_threadpool(al_run, ["set", *[f"{k}={text(v)}" for k, v in pairs.items()], "--by", by]))
 
 
 # ---------------------------------------------------------------------- the build cap (build-cap@1, build-cap.mjs)

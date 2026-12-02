@@ -21,6 +21,7 @@
  * first write that gives a build a Pipeline 2.0-only status). Builds made before it keep their builds@1 statuses.
  */
 import { FIX_STATE_LABEL, fixFlowState, lastFixPr, normFixFor, normFixPrs } from './fix-pr.mjs';
+import { limitHolds } from './account-switch.mjs';
 
 export const SCHEMA = 'pipeline-2@1';
 export const FLOW = 'pipeline-2';
@@ -50,6 +51,17 @@ export const RELAUNCH_FROM = Object.freeze(['ready', 'sending', 'building']);
 export const WAITING = Object.freeze(['split']);
 /** A build that failed while active still holds the one active place (its retry continues forward). */
 export const holdsActive = (b) => !!b && b.flow === FLOW && !b.deleted && (ACTIVE.includes(b.status) || (b.status === FAILED && ACTIVE.includes(b.failedFrom)));
+/**
+ * On hold (`pipeline.heldAt / heldBy / heldWhy`): Brett's Hold on a build that waits its turn, or a started build that
+ * was stopped (stopped-stays-stopped, below). Nothing splits, activates, launches, lands, retries or relaunches a held
+ * build; only a release or an archive moves it.
+ */
+export const isHeld = (b) => !!b && !!b.pipeline && typeof b.pipeline === 'object' && !!str(b.pipeline.heldAt, 40);
+/**
+ * Does the build take up the one active place right now? A held build that had it gives the place up while it is held
+ * (nothing of it runs, so the line moves on); it is released back only when the place is free (enforceStopped).
+ */
+export const holdsPlace = (b) => holdsActive(b) && !isHeld(b);
 /**
  * Emergency builds (Brett, Nov 20 2026): a build Brett sent to emergency from his signed-in console carries
  * `emergency: { at, by }`. It skips the line: it never waits for the active place and never holds it (so it runs beside
@@ -228,6 +240,16 @@ export function transition(rec, to, { at, by = 'pipeline', why = '', kind = 'bui
   return { ok: true, why: '', rec: r };
 }
 
+/**
+ * `fixOnBranch` on a build (the lander, Dec 1 2026): its red CI named only files that exist on the build's branch and
+ * not on main, so the fix went onto the build's own branch instead of a fix PR off main. → { at, reason, files, head }
+ * or null. Kept after the fix: it says why this build has no fix PR for that red run.
+ */
+export function normFixOnBranch(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x) || !str(x.reason)) return null;
+  return { at: str(x.at, 40), reason: str(x.reason, 400), files: (Array.isArray(x.files) ? x.files : []).map((f) => str(f, 300)).filter(Boolean).slice(0, 20), head: str(x.head, 64) };
+}
+
 /** One statusLog line, normalised. */
 export function normLogLine(l) {
   if (!l || typeof l !== 'object') return null;
@@ -343,7 +365,8 @@ export function normLandFailure(f) {
     ...(str(x.tiedStep) ? { tiedStep: str(x.tiedStep, 80) } : {}),
     ...(of && str(of.kind) ? { of: { kind: str(of.kind, 40), why: str(of.why, 600), ...part(of) } } : {}),
     ...(fs && count(fs.n) ? { fixStart: { n: count(fs.n), at: str(fs.at, 40), why: str(fs.why, 300) } } : {}),
-    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300), ...(str(fix.build) ? { build: str(fix.build, 80), branch: str(fix.branch, 200), launches: count(fix.launches) } : {}) } } : {}),
+    ...(fix ? { fix: { at: str(fix.at, 40), head: str(fix.head, 64), session: str(fix.session, 120), ...(count(fix.n) ? { n: count(fix.n) } : {}), ...(str(fix.model) ? { model: str(fix.model, 20) } : {}), ...(fix.queued === true ? { queued: true } : {}), exit: Number.isInteger(fix.exit) ? fix.exit : null, why: str(fix.why, 300), ...(str(fix.build) ? { build: str(fix.build, 80), branch: str(fix.branch, 200), launches: count(fix.launches) } : {}), ...(count(fix.dead) ? { dead: count(fix.dead) } : {}), ...(obj(fix.ended) && str(obj(fix.ended).at) ? { ended: { at: str(fix.ended.at, 40), session: str(fix.ended.session, 120), why: str(fix.ended.why, 200) } } : {}) } } : {}),
+    ...(str(x.session) ? { session: str(x.session, 120) } : {}),
   };
 }
 
@@ -383,7 +406,8 @@ function marked(prev, cur, flag) {
  * log line stamped. Pure. → { store, refused: [{ id, step?, from, to, why }] }
  *
  * Checked on each build: the status move (forward-only, the attempt ceiling unless the write is a marked reset, the
- * archive rule; an archived build never returns into the active place while another build holds it); its steps (once
+ * archive rule; an archived build never returns into the active place while another build holds it, and no build
+ * enters the active place while another holds it: emergency and hand builds run beside the line and are exempt); its steps (once
  * split none is removed or swapped for another uid unless the write is a marked re-split, past `split` none is added);
  * every step's status move. A step that arrives with no status keeps the one it had, and a new one enters at `pending`.
  *
@@ -402,7 +426,12 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     for (const k of ['failedFrom', 'archivedFrom']) if (!(k in t.rec)) delete out[k]; // cleared by the move: never left over from the writer's copy
     return out;
   };
-  const holder = (id) => (after?.builds ?? []).find((x) => x.id !== id && holdsActive(x) && !besideLine(x)) ?? null;
+  // one active build (no two builds active): the place is held by a build that had it before this write and still has
+  // it, or by the first build this write gave it to. Every writer's move into the place is checked here, against the
+  // store as it was read inside the store lock, so two activations that each saw a free place cannot both win.
+  const taken = new Set();
+  const holder = (id) => (after?.builds ?? []).find((x) => x.id !== id && holdsPlace(x) && !besideLine(x) && (taken.has(x.id) || holdsPlace(old.get(x.id)) || !old.has(x.id))) ?? null;
+  const takesPlace = (prev, b) => !holdsPlace(prev) && holdsPlace({ ...b, flow: FLOW }) && !besideLine(b);
   const builds = (after?.builds ?? []).map((b) => {
     const prev = old.get(b.id);
     if (!isP2(b) && !isP2(prev)) return b;
@@ -411,6 +440,8 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     if (prev && !sameStatus(prev, b)) {
       let c = checkTransition(prev, b.status, 'build', { reset: marked(prev, b, 'reset') });
       if (c.ok && c.unarchive && holdsActive({ ...b, flow: FLOW }) && !besideLine(b) && holder(b.id)) c = { ok: false, why: `${holder(b.id).id} holds the active place: an archived build returns into it only when no other build is active` };
+      else if (c.ok && !c.unarchive && takesPlace(prev, b) && holder(b.id)) c = { ok: false, taken: true, why: `${holder(b.id).id} holds the active place: one active build at a time, so this one stays where it is (${labelOf(prev.status, prev.attempt)})` };
+      if (c.ok && takesPlace(prev, b)) taken.add(b.id);
       if (!c.ok) { bad.push({ id: b.id, from: prev.status, to: b.status, why: c.why }); next = keep(prev, b, 'build'); }
       else if (b.statusAt === prev.statusAt || !b.statusAt) next = stamp(prev, b, 'build');
     } else if (!prev && b.status && !b.statusAt) next = stamp(null, b, 'build');
@@ -454,6 +485,62 @@ export function enforceFlow(before, after, { at, by = 'store', strict = true } =
     return stepsChanged ? { ...next, steps } : next;
   });
   return { store: { ...after, builds }, refused };
+}
+
+/* ------------------------------------------------------------------ stopped stays stopped */
+
+/**
+ * Stopped stays stopped (Brett, Dec 1 2026: three stopped builds were sent back to Pending and started again by
+ * themselves). A Pipeline 2.0 build that has started (reached the main pull: active, built, landing, or failed or
+ * archived from there) is never sent back to wait its turn. A write that asks for it (`flow <id> pending`,
+ * `set-status pending`, any writer that puts `pending`, `splitting` or `split` on it) is refused, and the build is
+ * held instead, where it is, with the hold fields every reader already knows (`pipeline.heldAt / heldBy / heldWhy`).
+ * No new status and no new list: a held build is skipped by the split, the activation, the dispatcher, the lander and
+ * the watchdogs (isHeld) until Brett releases it or it is archived.
+ */
+export const BEFORE_LINE = Object.freeze(BUILD_FLOW.slice(0, BUILD_FLOW.indexOf('pulling-main')));
+/** Has this Pipeline 2.0 build started (reached the main pull, wherever it is now)? Landed builds are done, not started. */
+export const hasStarted = (b) => !!b && b.flow === FLOW && !b.deleted && b.status !== 'landed' && reached(b, 'pulling-main');
+/** Would moving `b` to `to` send a started build back to wait its turn? (The move the guard answers with a hold.) */
+export const sendsBack = (b, to) => hasStarted(b) && !PARKED.includes(b.status) && BEFORE_LINE.includes(to);
+/** The hold fields for a stopped build. */
+export const stopHold = ({ at, by = 'store', why = '' } = {}) => ({ heldAt: str(at, 40) || new Date().toISOString(), heldBy: str(by, 80) || 'store', heldWhy: str(why, 300) });
+/**
+ * The store's guard for it (builds-store withStore runs it on every write, before enforceFlow). Pure.
+ * → { store, held: [{ id, from, to, why }], refused: [{ id, from, to, why }] }
+ *  - a write that sends a started build back (sendsBack) keeps nothing of itself on that build: the record stays as it
+ *    was, gains the hold (kept as it is when the build is held already) and one note saying who asked;
+ *  - a held started build stays held: a write that drops the hold is put back unless it is a release (`release: true`,
+ *    set by the release actions) or it archives the build; a release while another build has the active place is
+ *    refused too (the build would come back as a second active build).
+ */
+export function enforceStopped(before, after, { at, by = 'store', release = false } = {}) {
+  const old = new Map((before?.builds ?? []).map((b) => [b.id, b]));
+  const when = str(at, 40) || new Date().toISOString();
+  const who = str(by, 80) || 'store';
+  const held = []; const refused = [];
+  const withNote = (b, text) => { const notes = Array.isArray(b.notes) ? b.notes : []; return lastOf(notes)?.text === text ? b : { ...b, notes: [...notes, { text, at: when, by: 'store' }] }; };
+  const builds = (after?.builds ?? []).map((b) => {
+    const prev = old.get(b.id);
+    if (!prev || !hasStarted(prev) || b.deleted) return b;
+    if (sendsBack(prev, b.status)) {
+      const why = `a started build is never sent back to ${labelOf(b.status) === 'Pending' ? 'Pending' : b.status}: it is held where it is (${labelOf(prev.status, prev.attempt)}) until Brett releases it or it is archived`;
+      held.push({ id: b.id, from: prev.status, to: b.status, why });
+      const keepHold = isHeld(prev);
+      const pipeline = keepHold ? prev.pipeline : { ...(prev.pipeline ?? {}), ...stopHold({ at: when, by: who, why: `stopped: ${who} asked for ${b.status}` }) };
+      return withNote({ ...prev, pipeline }, `Store: refused ${prev.status} → ${b.status} (asked by ${who}): ${why}.`);
+    }
+    if (isHeld(prev) && !isHeld(b) && !PARKED.includes(b.status)) {
+      const other = holdsActive(prev) && !besideLine(prev) ? (after?.builds ?? []).find((x) => x.id !== b.id && holdsPlace(x) && !besideLine(x)) : null;
+      const why = !release ? 'a stopped build stays held: only a release or an archive moves it' : other ? `${other.id} has the active place: release it once that build has landed, or archive it` : '';
+      if (why) {
+        refused.push({ id: b.id, from: 'held', to: 'released', why });
+        return withNote({ ...prev }, `Store: refused a release by ${who}: ${why}.`);
+      }
+    }
+    return b;
+  });
+  return { store: held.length || refused.length ? { ...after, builds } : after, held, refused };
 }
 
 /* ------------------------------------------------------------------ the flow's pure decisions */
@@ -500,11 +587,13 @@ export const stepBudgetMinutes = (step) => 2 * (minutesHint(step) || STEP_MAX_MI
 /**
  * Accounts by usage left, then spread: the account for the next step is the one with usage left that has the fewest
  * steps of this build on it, then the most usage left, then the fewest running sessions, then by name. Accounts
- * marked out (limited until a reset), unusable or full are never picked. Pure → the account row or null.
+ * marked out (limited until a reset) for this step's model, unusable or full are never picked. Pure → the account row or null.
  *   accounts: [{ name, usable, limited, free, running, usageLeft (0..1, 1 when unknown), fable }]
  */
 export function pickAccount(accounts = [], { model = 'Opus', onBuild = {}, exclude = [], now = Date.now() } = {}) {
-  const out = (a) => a.limited && (!a.limited.until || Date.parse(a.limited.until) > now);
+  // model-scoped (Dec 1 2026): a limit that names its models holds back only those; a Fable-only limit leaves the
+  // account in the pick for Opus (`limited` = the whole account's or a scoped record, `limitedModels` = a scoped one)
+  const out = (a) => limitHolds(a.limited, model, now) || limitHolds(a.limitedModels, model, now);
   const ok = accounts.filter((a) => a && a.usable !== false && !out(a) && (a.free ?? 1) > 0 && !(exclude || []).includes(a.name) && (model !== 'Fable' || a.fable !== false) && (a.usageLeft ?? 1) > 0);
   ok.sort((a, b) => (onBuild[a.name] ?? 0) - (onBuild[b.name] ?? 0) || (b.usageLeft ?? 1) - (a.usageLeft ?? 1) || (a.running?.length ?? a.running ?? 0) - (b.running?.length ?? b.running ?? 0) || a.name.localeCompare(b.name));
   return ok[0] ?? null;
@@ -527,7 +616,7 @@ export function pinnedAccount(accounts = [], step = {}, { model = step?.model ||
  * (emergencyBuilds and handBuilds list them).
  */
 export function activeBuild(builds = []) {
-  const act = builds.filter((b) => holdsActive(b) && !besideLine(b)).sort((a, b) => String(a.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? a.statusAt).localeCompare(String(b.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? b.statusAt)));
+  const act = builds.filter((b) => holdsPlace(b) && !besideLine(b)).sort((a, b) => String(a.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? a.statusAt).localeCompare(String(b.statusLog?.find((l) => ACTIVE.includes(l.status))?.at ?? b.statusAt)));
   return { active: act[0] ?? null, others: act.slice(1) };
 }
 

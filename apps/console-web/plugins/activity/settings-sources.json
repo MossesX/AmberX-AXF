@@ -1,0 +1,13 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "Activity's part of settings-sources@1 (framework/schemas/settings-sources.json): the completion sound's settings are a namespace.",
+  "scopes": [
+    {
+      "scope": "activity.complete",
+      "module": "plugin:activity/server/complete.py",
+      "decl": "DEFAULTS",
+      "label": "Activity: completion sound",
+      "why": "What plays when a build or a session completes."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "The wake listener's part of settings-sources@1 (framework/schemas/settings-sources.json): its settings are a namespace.",
+  "scopes": [
+    {
+      "scope": "wake-listener",
+      "module": "plugin:wake-listener/core.mjs",
+      "decl": "DEFAULTS",
+      "label": "Wake listener",
+      "why": "The wake listener's own settings (its switch and the rest)."
+    }
+  ]
+}

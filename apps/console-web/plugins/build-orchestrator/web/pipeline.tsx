@@ -13,6 +13,9 @@ import { StepDeps } from './StepDeps';
 import type { FillStatus } from './fill';
 import { LoadMore, PAGE_SIZE, addPage, pageOf, pageQuery, readWindow, type Paged } from './paging';
 
+/** The screen that owns account on / off: the Claude accounts plugin's view (a real link to that plugin). */
+const ACCOUNTS_VIEW = 'claude-accounts'; // axf-plugin:claude-accounts
+
 /*
  * Nov 10 2026 (build retire-build-manager-the-orchestrator-is-the-onl): the orchestrator is the only place that browses
  * and manages builds. The build tabs are Pending, Queue, Active, Incomplete, Complete, Errors (tabOf() in
@@ -245,6 +248,7 @@ export function PipelineTab({ api, log, view, slotsLayout = 'chips', project = '
       {idle && <Note tone={idle.kind === 'stuck' || idle.kind === 'slots' ? 'warning' : 'info'}>{idle.reason}{(idle as { since?: string }).since ? ` (since ${fmtTime((idle as { since?: string }).since ?? '')})` : ''}</Note>}
       {s.plan.launches.length > 0 && <Note tone="success">Next tick starts {s.plan.launches.map((l) => `${l.id} on ${l.account} (${l.model}${l.phase ? `, ${l.phase}` : ''})`).join(', ')}.</Note>}
       {view === 'accounts' && <section className="fx-stack">
+        <p className="fx-small fx-muted">An account is switched on or off in Claude accounts, its one owner. Here: what the pipeline makes of each account. <Button size="sm" tone="quiet" icon="user" onClick={() => rt.navigate(ACCOUNTS_VIEW)}>Open Claude accounts</Button></p>
         <article className="pd-card pl-selfcheck" aria-label="Account health">
           <div className="pd-card__top">
             <h3 className="pd-card__title">Account health<span className="fx-muted fx-small">{s.health ? ` · ${ago(s.health.at)}` : ' · not run yet'}{s.settings.healthEveryMin ? ` · every ${s.settings.healthEveryMin} min` : ' · off'}</span></h3>
@@ -289,7 +293,6 @@ export function PipelineTab({ api, log, view, slotsLayout = 'chips', project = '
                   <Button size="sm" tone="neutral" icon="zap" disabled={busy === a.name} title={`Fable access is from the ${a.fableFrom}; tap to set it by hand (on, off) or back to auto`} onClick={() => act('pipeline/account', { name: a.name, fable: a.fableFrom === 'override' ? 'auto' : a.fable ? 'off' : 'on' }, `${a.name}: Fable ${a.fableFrom === 'override' ? 'auto' : a.fable ? 'off' : 'on'}`)}>Toggle Fable</Button>
                   <Button size="sm" tone="neutral" icon="minus" disabled={busy === a.name || a.parallel <= 1} onClick={() => act('pipeline/account', { name: a.name, parallel: a.parallel - 1 }, `${a.name}: ${a.parallel - 1} sessions at once`)}>Fewer sessions</Button>
                   <Button size="sm" tone="neutral" icon="plus" disabled={busy === a.name || a.parallel >= 20} onClick={() => act('pipeline/account', { name: a.name, parallel: a.parallel + 1 }, `${a.name}: ${a.parallel + 1} sessions at once`)}>More sessions</Button>
-                  <Button size="sm" tone="neutral" icon={a.why === 'switched off for the pipeline' ? 'check' : 'x'} disabled={busy === a.name} onClick={() => act('pipeline/account', { name: a.name, use: a.why === 'switched off for the pipeline' ? 'on' : 'off' }, `${a.name}: ${a.why === 'switched off for the pipeline' ? 'back in' : 'off'}`)}>Toggle use</Button>
                 </div>
               </article>
             ))}

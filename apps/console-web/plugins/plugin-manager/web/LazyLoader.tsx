@@ -126,7 +126,7 @@ export function LazyLoaderPanel() {
                   <td><Chip tone={STATE[r.state].tone}>{STATE[r.state].label}</Chip></td>
                   <td>
                     <Segmented size="sm" label={`How ${nameOf(r.folder)} loads`} value={r.mode} onChange={(m) => setMode(r.folder, m)}
-                      options={MODES.map((m) => ({ ...m, disabled: m.value === 'off' && !!CORE_PLUGINS[r.folder] }))} />
+                      options={MODES.map((m) => ({ ...m, title: `${nameOf(r.folder)}: ${m.title}`, disabled: m.value === 'off' && !!CORE_PLUGINS[r.folder] }))} />
                   </td>
                   <td><Switch label={`Always preload ${nameOf(r.folder)}`} hideLabel checked={pinned} disabled={r.mode === 'off'} onChange={(v) => togglePin(r.folder, v)} /></td>
                   <td className="axp-plugin-manager-lazy__num">{kb(r.bytes)}</td>

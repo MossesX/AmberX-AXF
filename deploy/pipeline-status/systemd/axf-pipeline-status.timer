@@ -1,0 +1,13 @@
+# axf-pipeline-status.timer — runs axf-pipeline-status.service every minute, so the snapshot the console shows is
+# never more than a minute old (a reader calls it stale after three). Installed with the service.
+[Unit]
+Description=AXF pipeline status every minute
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=axf-pipeline-status.service
+
+[Install]
+WantedBy=timers.target

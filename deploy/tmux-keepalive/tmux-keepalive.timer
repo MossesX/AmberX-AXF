@@ -1,0 +1,13 @@
+# tmux-keepalive.timer — runs tmux-keepalive.service at boot and every 5 minutes: a tmux server that was killed comes
+# back by itself. Installed with the service.
+[Unit]
+Description=AXF tmux keepalive: check every 5 minutes
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=tmux-keepalive.service
+
+[Install]
+WantedBy=timers.target

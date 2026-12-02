@@ -77,6 +77,23 @@ export function limitedFor(a, model, now) {
   return !Number.isFinite(until) || until > now;
 }
 
+/**
+ * Model-scoped limits (Dec 1 2026): does this limit record hold back a job on `model` at `now`? A limit that names its
+ * models (`models: ['fable']`) holds back only those; the account keeps running every other model and is never benched
+ * as a whole. A limit with no models is the whole account's. Shape-tolerant (the workers' record, a roster row's, the
+ * pipeline's): { until, models? } | null. Every account picker asks this one function.
+ */
+export function limitHolds(limited, model = '', now = Date.now()) {
+  const l = limited && typeof limited === 'object' ? limited : null;
+  if (!l) return false;
+  const only = models(l.models); const want = normModel(model);
+  if (only.length && want && !only.includes(want)) return false;
+  const until = ms(l.until);
+  return !Number.isFinite(until) || until > (Number.isFinite(now) ? now : Date.now());
+}
+/** Is the limit for some models only (the account as a whole still works)? */
+export const limitScoped = (limited) => !!limited && typeof limited === 'object' && models(limited.models).length > 0;
+
 /** One row per account, in roster order: usable for this job, or the first reason it is not. */
 export function considerAccounts(accounts, { model = '', exclude = [], overflow = false, now = 0 } = {}) {
   const want = normModel(model);

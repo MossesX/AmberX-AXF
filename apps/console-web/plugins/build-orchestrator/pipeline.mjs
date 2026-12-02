@@ -144,6 +144,8 @@ import { editConfig as editWorkersConfig, paths as workerPaths, reap as workersR
 import { childEnv, paths as loginPaths, release as releaseLogin, snapshot as snapshotLogin } from '../../../../deploy/claude-login.mjs';
 import * as SW from '../../../../deploy/account-switch.mjs';
 import { classify as classifyLimit } from '../../../../framework/core/claude-limit-detect.mjs';
+import { checkWrite as checkSettingWrite } from '../../../../framework/core/settings-sources.mjs';
+import { loadSources as loadSettingsSources } from '../../../../framework/cli/settings-audit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');
@@ -200,6 +202,9 @@ export function loadSettings(env = process.env) {
  * Save the pipeline's own keys. A key whose one source is elsewhere is never stored here: `parallelPerAccount` is saved
  * as claude-workers limits.building (the one key), `autoQueue` and `briefMaxBytes` are refused with where to set them.
  */
+const SETTINGS_STORE = 'plugin:build-orchestrator/pipeline.mjs';
+let sourcesReg = null;
+const sourcesRegistry = () => (sourcesReg ??= (() => { try { return loadSettingsSources(); } catch { return { sources: [] }; } })());
 export function saveSettings(patch, env = process.env) {
   const f = files(); const own = { ...(patch ?? {}) };
   if (own.parallelPerAccount !== undefined) {
@@ -208,6 +213,8 @@ export function saveSettings(patch, env = process.env) {
     delete own.parallelPerAccount;
   }
   for (const k of ['autoQueue', 'briefMaxBytes']) if (own[k] !== undefined) throw Object.assign(new Error(`${k} is not stored in the pipeline settings: set the ${P.ALIAS_KEYS[k]}`), { code: 2 });
+  // settings-sources@1 resolver: a key another store owns, or a retired alias, is never written here
+  for (const k of Object.keys(own)) { const w = checkSettingWrite(sourcesRegistry(), { key: k, store: SETTINGS_STORE }); if (!w.ok) throw Object.assign(new Error(w.why), { code: 2, reason: w.code }); }
   const cur = readJson(f.settings, {}) ?? {};
   const next = P.normSettings({ ...cur, ...own });
   // old keys still in the file stay until migrateSettings() has moved them (they are read aliases); nothing adds them
@@ -256,6 +263,21 @@ export function migrateSettings(env = process.env) {
     log({ group: 'builds.sessionsPerAccount', kept: pipelineWins ? 'pipeline (saved last)' : 'claude-workers (saved last)', savedAt: { pipeline: iso(pipeAt), workers: iso(workAt) },
       dropped: { parallelPerAccount: p, own: Object.fromEntries(ownPar.map(([n, v]) => [n, v.parallel])) }, changes, disagreed: changes.some((c) => c.from != null) });
     for (const [n] of ownPar) saveOwnAccount(n, { parallel: undefined });
+  }
+  // the pipeline's own account switch (`use: false`) is retired: on / off is owned by Claude accounts. A switch still
+  // on record moves to its owner (a stopped worker; an API account switched off) and leaves the pipeline's file
+  const ownOff = Object.entries(own).filter(([n, v]) => BP.accountName(n) && v && typeof v === 'object' && v.use !== undefined);
+  if (ownOff.length) {
+    const moved = [];
+    const stop = ownOff.filter(([, v]) => v.use === false).map(([n]) => n);
+    if (stop.length) editWorkersConfig((c) => {
+      for (const n of stop) {
+        if (c.api?.[n]) { if (c.api[n].enabled !== false) { c.api[n].enabled = false; moved.push({ key: `api.${n}.enabled`, to: false }); } continue; }
+        if (!c.excluded.includes(n)) { c.excluded = [...c.excluded, n]; moved.push({ key: 'excluded', add: n }); }
+      }
+    }, env);
+    log({ group: 'accounts.onOff', kept: 'claude-workers (the owner)', dropped: { use: Object.fromEntries(ownOff.map(([n, v]) => [n, v.use])) }, changes: moved, disagreed: moved.length > 0 });
+    for (const [n] of ownOff) saveOwnAccount(n, { use: undefined });
   }
   if (file) {
     const cs = claudeSettings(env); const next = { ...file }; let changed = false;
@@ -2568,6 +2590,9 @@ export function health({ env = process.env, by = 'dispatcher' } = {}) {
       // a skipped call keeps what the last sweep knew, marked as such
       const h = r.skipped ? { ...(prev ?? { signedIn: null, credits: null, fable: null }), at: prev?.at || nowIso(), error: r.error, skipped: true } : { ...P.healthOf(r), at: nowIso() };
       saveOwnAccount(name, { health: h, ...(typeof h.fable === 'boolean' && !r.skipped ? { probe: { fable: h.fable, at: h.at, error: h.fable ? '' : h.error } } : {}) });
+      // one credit checker: a credit or usage-limit answer is handed to account-switch (it reads the text itself, marks
+      // the limit record for the model the message names, and nothing when it is not a limit); the sweep benches nothing
+      if (!r.skipped && h.credits === false) { try { const seen = SW.limitSeen({ account: name, text: `${r.out || ''}\n${r.error || ''}`, by: 'health-sweep' }, env); logLine({ event: 'health-limit', account: name, kind: seen.kind, marked: seen.marked, model: seen.model, until: seen.limit?.until || '' }); } catch (e) { logLine({ event: 'health-limit-failed', account: name, error: str(e.message, 200) }); } }
       out.push({ name, kind: row?.kind === 'api' || /^api/.test(str(row?.role, 20)) ? 'api' : 'subscription', ...h });
       writeFileSync(files().healthLock, `${process.pid}\n`);
     }
@@ -2778,7 +2803,8 @@ async function main(argv) {
   if (cmd === 'account') {
     const patch = {};
     if (has('fable')) patch.fable = flag('fable') === 'auto' ? undefined : flag('fable') === 'on';
-    if (has('use')) patch.use = flag('use') !== 'off';
+    // on / off is owned by Claude accounts (claude-workers@1): the pipeline keeps no switch of its own
+    if (has('use')) throw Object.assign(new Error(`${rest[0]}: an account is switched on or off in Claude accounts, not here (node deploy/claude-workers.mjs worker on|off ${rest[0]}; an API account: api on|off ${rest[0]})`), { code: 2 });
     let building;
     if (has('parallel')) { // sessions per account is one stored key: this account's cap in claude-workers@1 (perAccount.<name>.building)
       if (!BP.accountName(rest[0])) throw Object.assign(new Error(`not an account name: ${rest[0]}`), { code: 2 });

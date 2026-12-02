@@ -29,7 +29,7 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 
 /**
  * One change to a build → { build, refused: [why] }. `ch` = { status, group, reset, attempt, failure (null clears), landing
- * (merged into), mergeLine (null clears), fixPrs (the whole list; null clears), pr, note, steps: [{ id, status, prNumber }] }. A backward move is refused (forward-only), the rest of
+ * (merged into), mergeLine (null clears), fixPrs (the whole list; null clears), fixOnBranch (null clears), pr, note, steps: [{ id, status, prNumber }] }. A backward move is refused (forward-only), the rest of
  * the change still applies.
  */
 export function applyChange(build, ch = {}, { at = new Date().toISOString(), by = 'lander' } = {}) {
@@ -63,6 +63,8 @@ export function applyChange(build, ch = {}, { at = new Date().toISOString(), by 
   }
   // fix-pr@1: the build's fix PRs, oldest attempt first (the whole list is written)
   if (ch.fixPrs !== undefined) { const links = normFixPrs(ch.fixPrs); if (links.length) b.fixPrs = links; else delete b.fixPrs; }
+  // a red run fixed on the build's own branch (branch-only files): why there is no fix PR for it
+  if (ch.fixOnBranch !== undefined) { if (ch.fixOnBranch) b.fixOnBranch = clone(ch.fixOnBranch); else delete b.fixOnBranch; }
   if (ch.mergedAt) b.mergedAt = str(ch.mergedAt, 40);
   if (ch.landed) b.landed = { ...(b.landed || {}), ...clone(ch.landed) };
   if (ch.note) b.notes = log(b.notes, { text: str(ch.note, 2000), at, by }, 500);

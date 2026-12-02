@@ -35,6 +35,7 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 | Thread | State | Branch | PR | Queued / next | Updated |
 | Fix builds open their draft PR on their own fix branch (`fix-builds-open-their-draft-pr-their-own`) | in-pr | `claude/fix-builds-open-their-draft-pr-their-own` |  |  | 2026-12-01 |
 | Watchdog switches accounts when credits run out (`watchdog-switches-accounts-when-credits`, Fable s1–s6, Opus s7–s18): a job whose Claude account runs out of credit or hits a usage limit moves to the next account with the SAME model (subscriptions first, API only with overflow on), or waits with one phone alert and resumes by itself; build steps (launcher), lander fixes, Autofixer, split call and the watchdog's account-limit rule + retry pass; Switches tab, health@1 banner, REST/MCP/CLI/voice; report `_claude/builds/reports/watchdog-switches-accounts-when-credits.md` | in-pr | `claude/watchdog-switches-accounts-when-credits` | #1052 | UI Review r-20261130-572e6f30 (3 layouts) | 2026-11-30 |
+| Pipeline tighten-up, all in one build (`pipeline-tighten-up-all-in-one-build`, B-3472, Fable s1–s39): stopped stays stopped and one active build held by the store; lander fix sessions checked, branch-only fixes, transient PR fetch; hand patches, the overnight check-in and the gate drill in the install scripts; GitHub token out of the update script; lander settings with one writer; the Pipeline screen (Map, Services, List, Activity) on one VPS snapshot with REST / MCP / CLI / voice; settings duplicates 35 → 0 (store scopes) | review | `claude/pipeline-tighten-up-all-in-one-build` | #1061 | Waits in UI Review (`r-20261202-5b711b66`): pick the Map design (dense grid, swimlane, flow diagram). After merge the deploy installs the new timers (pipeline status, gate drill, check-in, tmux keepalive) | 2026-12-02 |
 | Whole console drivable by voice (`whole-console-drivable-by-voice`) | review | `claude/whole-console-drivable-by-voice` | #1049 | All 21 steps done: UI driver on REST / MCP / CLI / voice, reach walker + CI ratchet (unlabeled 492 → 2, outranked 692 → 221, ambiguous 939 → 278), Autofixer e2e. Report `_claude/builds/reports/whole-console-drivable-by-voice.md`. Needs: merge, then console redeploy. | 2026-11-30 |
 | Lander CI fail fix goes out as its own PR (`lander-ci-fail-fix-goes-out-own-pr`) | in-pr | `claude/lander-ci-fail-fix-goes-out-own-pr` | ##1051 |  | 2026-11-30 |
 | One build ID made on the VPS (`one-build-id-made-on-the-vps`, Fable; Brett Nov 30 2026: "ONE id, called the build ID."): one maker on the VPS (`framework/core/build-id.mjs` + `framework/cli/build-id.mjs`, records in axf-data `build_ids`), every other id maker removed, plan and build share the id (`planRef` a read alias), status by id only, intake gate (Rejected with reason, phone alert, un-reject by Brett only), watchdog by build ID with no allowed list (20 minutes, unreadable store = alert), CI guard `check-build-id-makers`, install on landing | review (17 of 17 steps done, PR open, lands through the lander) | `claude/one-build-id-made-on-the-vps` | [#1047](https://github.com/MossesX/AmberX-AXF/pull/1047) | Report `_claude/builds/reports/one-build-id-made-on-the-vps.md` (API reach per feature, choices made, what is not in it). To carry on: nothing is left to build; if CI is red, fix forward on the branch. After it lands: `node framework/cli/builds-store.mjs migrate-build-id --dry` says "already stamped"; the VPS watchdog is still in dry run (Brett's switch). Checks: `node framework/spec/check-build-id.mjs`, `check-build-id-makers.mjs`, `check-builds-store.mjs`, `node apps/console-web/plugins/build-orchestrator/test/build-id-gate.test.mjs`, `node --test deploy/expected-state/*.test.mjs`, `python3 apps/console-web/plugins/build-orchestrator/server/test_rejected.py`. | 2026-11-30 | <!-- axf-plugin:build-orchestrator -->
@@ -851,169 +852,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 09:48 UTC · `autofix-canary-20261130-072537` note (all) · lander
-- 2026-11-30 09:56 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
-- 2026-11-30 10:04 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
-- 2026-11-30 10:08 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
-- 2026-11-30 10:26 UTC · `expected-state-watchdog-vps-only-what` → failed, note (all) · lander
-- 2026-11-30 10:34 UTC · `expected-state-watchdog-vps-only-what` note (all) · lander
-- 2026-11-30 10:38 UTC · `expected-state-watchdog-vps-only-what` → running-ci, note (all) · lander
-- 2026-11-30 11:07 UTC · `expected-state-watchdog-vps-only-what` → merging-main (all) · lander
-- 2026-11-30 11:07 UTC · `expected-state-watchdog-vps-only-what` → landed, merged, note (all) · lander
-- 2026-11-30 11:09 UTC · `expected-state-watchdog-vps-only-what` note (all) · orchestrator
-- 2026-11-30 11:13 UTC · `autofix-canary-20261130-072537` → merging-main (all) · lander
-- 2026-11-30 11:13 UTC · `autofix-canary-20261130-072537` → failed, note (all) · lander
-- 2026-11-30 11:17 UTC · `autofix-canary-20261130-072537` → pr-pulling-main, note (all) · lander
-- 2026-11-30 11:17 UTC · `autofix-canary-20261130-072537` → running-ci (all) · lander
-- 2026-11-30 11:18 UTC · `autofix-canary-20261130-072537` note (all) · lander
-- 2026-11-30 11:22 UTC · `autofix-canary-20261130-072537` note (all) · lander
-- 2026-11-30 11:50 UTC · `autofix-canary-20261130-072537` → merging-main (all) · lander
-- 2026-11-30 11:50 UTC · `autofix-canary-20261130-072537` → landed, merged, note (all) · lander
-- 2026-11-30 11:52 UTC · `autofix-canary-20261130-072537` note (all) · orchestrator
-- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` → merging-pr, note (all) · lander
-- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` PR 1042 (all) · lander
-- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` → pr-pulling-main (all) · lander
-- 2026-11-30 11:55 UTC · `lander-no-ci-rerun-real-failures` → running-ci (all) · lander
-- 2026-11-30 11:55 UTC · `autofix-canary-20261130-072537` → archived, note (all) · autofixer
-- 2026-11-30 11:56 UTC · `autofix-canary-20261130-115556` added (0 steps) (all) · autofixer
-- 2026-11-30 11:56 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
-- 2026-11-30 11:57 UTC · `autofix-canary-20261130-115556` → queued, note (all) · autofixer
-- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` → running, note (all) · pipeline
-- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` branch claude/autofix-canary-20261130-115556 (all) · pipeline
-- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
-- 2026-11-30 11:59 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
-- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
-- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` note (all) · pipeline
-- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
-- 2026-11-30 12:00 UTC · `autofix-canary-20261130-115556` → build-complete, note (all) · dispatcher
-- 2026-11-30 12:27 UTC · `lander-no-ci-rerun-real-failures` → merging-main (all) · lander
-- 2026-11-30 12:28 UTC · `lander-no-ci-rerun-real-failures` → landed, merged, note (all) · lander
-- 2026-11-30 12:28 UTC · `lander-no-ci-rerun-real-failures` note (all) · orchestrator
-- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` → merging-pr, note (all) · lander
-- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` PR 1044 (all) · lander
-- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` → pr-pulling-main (all) · lander
-- 2026-11-30 12:32 UTC · `autofix-canary-20261130-115556` → running-ci (all) · lander
-- 2026-11-30 12:33 UTC · `autofix-canary-20261130-115556` note (all) · lander
-- 2026-11-30 12:37 UTC · `autofix-canary-20261130-115556` note (all) · lander
-- 2026-11-30 13:07 UTC · `autofix-canary-20261130-115556` → merging-main (all) · lander
-- 2026-11-30 13:07 UTC · `autofix-canary-20261130-115556` → landed, merged, note (all) · lander
-- 2026-11-30 13:07 UTC · `autofix-canary-20261130-115556` note (all) · orchestrator
-- 2026-11-30 13:08 UTC · `autofix-canary-20261130-115556` → archived, note (all) · autofixer
-- 2026-11-30 13:10 UTC · `autofix-canary-drill-20261130-131036` added (0 steps) (all) · autofixer
-- 2026-11-30 13:11 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:11 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:11 UTC · `autofix-canary-drill-20261130-131036` → queued, note (all) · autofixer
-- 2026-11-30 13:12 UTC · `autofix-canary-drill-20261130-131036` → running, note (all) · pipeline
-- 2026-11-30 13:12 UTC · `autofix-canary-drill-20261130-131036` branch claude/autofix-canary-drill-20261130-131036 (all) · pipeline
-- 2026-11-30 13:12 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:12 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:23 UTC · `autofix-canary-drill-20261130-131036` → queued, note (all) · pipeline
-- 2026-11-30 13:23 UTC · `autofix-canary-drill-20261130-131036` → fixing, note (all) · pipeline
-- 2026-11-30 13:23 UTC · `autofix-canary-drill-20261130-131036` note (all) · pipeline
-- 2026-11-30 13:24 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:24 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:25 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:25 UTC · `autofix-canary-drill-20261130-131036` note (all) · orchestrator
-- 2026-11-30 13:27 UTC · `autofix-canary-drill-20261130-131036` → landing, note (all) · pipeline
-- 2026-11-30 13:27 UTC · `autofix-canary-drill-20261130-131036` note (all) · pipeline
-- 2026-11-30 13:27 UTC · `autofix-canary-drill-20261130-131036` → build-complete, note (all) · dispatcher
-- 2026-11-30 13:30 UTC · `autofix-canary-drill-20261130-131036` → merging-pr, note (all) · lander
-- 2026-11-30 13:30 UTC · `autofix-canary-drill-20261130-131036` PR 1045 (all) · lander
-- 2026-11-30 13:31 UTC · `autofix-canary-drill-20261130-131036` → pr-pulling-main (all) · lander
-- 2026-11-30 13:31 UTC · `autofix-canary-drill-20261130-131036` → running-ci (all) · lander
-- 2026-11-30 13:58 UTC · `one-build-id-made-on-the-vps` added (0 steps) (all) · claude
-- 2026-11-30 13:58 UTC · `one-build-id-made-on-the-vps` note (all) · orchestrator
-- 2026-11-30 13:59 UTC · `one-build-id-made-on-the-vps` → queued, note (all) · claude
-- 2026-11-30 14:01 UTC · `one-build-id-made-on-the-vps` → running, note (all) · pipeline
-- 2026-11-30 14:01 UTC · `one-build-id-made-on-the-vps` branch claude/one-build-id-made-on-the-vps (all) · pipeline
-- 2026-11-30 14:01 UTC · `one-build-id-made-on-the-vps` note (all) · orchestrator
-- 2026-11-30 14:01 UTC · `one-build-id-made-on-the-vps` note (all) · orchestrator
-- 2026-11-30 14:03 UTC · `autofix-canary-drill-20261130-131036` → failed, note (all) · lander
-- 2026-11-30 14:08 UTC · `autofix-canary-drill-20261130-131036` note (all) · lander
-- 2026-11-30 14:13 UTC · `autofix-canary-drill-20261130-131036` → running-ci, note (all) · lander
-- 2026-11-30 14:13 UTC · `autofix-canary-drill-20261130-131036` note (all) · lander
-- 2026-11-30 14:18 UTC · `autofix-canary-drill-20261130-131036` note (all) · lander
-- 2026-11-30 14:41 UTC · `autofix-canary-drill-20261130-131036` note (all) · lander
-- 2026-11-30 14:46 UTC · `autofix-canary-drill-20261130-131036` → failed, note (all) · lander
-- 2026-11-30 14:50 UTC · `autofix-canary-drill-20261130-131036` note (all) · lander
-- 2026-11-30 15:19 UTC · `one-build-id-made-on-the-vps` note (all) · orchestrator
-- 2026-11-30 15:19 UTC · `one-build-id-made-on-the-vps` → build-complete, note (all) · dispatcher
-- 2026-11-30 15:19 UTC · `one-build-id-made-on-the-vps` note (all) · orchestrator
-- 2026-11-30 15:28 UTC · `autofix-canary-drill-20261130-131036` → running-ci, note (all) · lander
-- 2026-11-30 15:57 UTC · `autofix-canary-drill-20261130-131036` → merging-main (all) · lander
-- 2026-11-30 15:57 UTC · `autofix-canary-drill-20261130-131036` → failed, note (all) · lander
-- 2026-11-30 16:06 UTC · `autofix-canary-drill-20261130-131036` → pr-pulling-main, note (all) · lander
-- 2026-11-30 16:06 UTC · `autofix-canary-drill-20261130-131036` → failed, note (all) · lander
-- 2026-11-30 16:07 UTC · `autofix-canary-drill-20261130-131036` note, removed (all) · autofixer
-- 2026-11-30 16:11 UTC · `one-build-id-made-on-the-vps` → merging-pr, note (all) · lander
-- 2026-11-30 16:11 UTC · `one-build-id-made-on-the-vps` → pr-pulling-main (all) · lander
-- 2026-11-30 16:12 UTC · `one-build-id-made-on-the-vps` → running-ci (all) · lander
-- 2026-11-30 16:33 UTC · `lander-ci-fail-fix-goes-out-own-pr` added (0 steps) (all) · claude
-- 2026-11-30 16:34 UTC · `lander-ci-fail-fix-goes-out-own-pr` → queued, note (all) · claude
-- 2026-11-30 16:35 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 16:36 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running, note (all) · pipeline
-- 2026-11-30 16:36 UTC · `lander-ci-fail-fix-goes-out-own-pr` branch claude/lander-ci-fail-fix-goes-out-own-pr (all) · pipeline
-- 2026-11-30 16:36 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 16:40 UTC · `one-build-id-made-on-the-vps` → failed, note (all) · lander
-- 2026-11-30 16:44 UTC · `whole-console-drivable-by-voice` added (0 steps) (all) · claude
-- 2026-11-30 16:45 UTC · `whole-console-drivable-by-voice` → queued, note (all) · claude
-- 2026-11-30 16:45 UTC · `one-build-id-made-on-the-vps` note (all) · lander
-- 2026-11-30 16:45 UTC · `whole-console-drivable-by-voice` note (all) · voice-claude
-- 2026-11-30 16:46 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 16:47 UTC · `whole-console-drivable-by-voice` → running, note (all) · pipeline
-- 2026-11-30 16:47 UTC · `whole-console-drivable-by-voice` branch claude/whole-console-drivable-by-voice (all) · pipeline
-- 2026-11-30 16:47 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 16:47 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 16:50 UTC · `one-build-id-made-on-the-vps` → running-ci, note (all) · lander
-- 2026-11-30 16:58 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 16:58 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 16:58 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
-- 2026-11-30 16:59 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
-- 2026-11-30 17:00 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
-- 2026-11-30 17:00 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · pipeline
-- 2026-11-30 17:13 UTC · `autofix-canary-drill-20261130-171330` added (0 steps) (all) · autofixer
-- 2026-11-30 17:14 UTC · `autofix-canary-drill-20261130-171330` note (all) · orchestrator
-- 2026-11-30 17:14 UTC · `autofix-canary-drill-20261130-171330` → queued, note (all) · autofixer
-- 2026-11-30 17:15 UTC · `autofix-canary-drill-20261130-171330` → running, note (all) · pipeline
-- 2026-11-30 17:16 UTC · `autofix-canary-drill-20261130-171330` branch claude/autofix-canary-drill-20261130-171330 (all) · pipeline
-- 2026-11-30 17:16 UTC · `autofix-canary-drill-20261130-171330` note (all) · orchestrator
-- 2026-11-30 17:16 UTC · `autofix-canary-drill-20261130-171330` note (all) · orchestrator
-- 2026-11-30 17:17 UTC · `autofix-canary-drill-20261130-171330` note (all) · pipeline
-- 2026-11-30 17:17 UTC · `autofix-canary-drill-20261130-171330` note (all) · orchestrator
-- 2026-11-30 17:17 UTC · `autofix-canary-drill-20261130-171330` note (all) · orchestrator
-- 2026-11-30 17:17 UTC · `autofix-canary-drill-20261130-171330` → build-complete, note (all) · dispatcher
-- 2026-11-30 17:21 UTC · `one-build-id-made-on-the-vps` → merging-main (all) · lander
-- 2026-11-30 17:21 UTC · `one-build-id-made-on-the-vps` → landed, merged, note (all) · lander
-- 2026-11-30 17:22 UTC · `one-build-id-made-on-the-vps` note (all) · orchestrator
-- 2026-11-30 17:27 UTC · `autofix-canary-drill-20261130-171330` → merging-pr, note (all) · lander
-- 2026-11-30 17:28 UTC · `autofix-canary-drill-20261130-171330` PR 1050 (all) · lander
-- 2026-11-30 17:28 UTC · `autofix-canary-drill-20261130-171330` → pr-pulling-main (all) · lander
-- 2026-11-30 17:28 UTC · `autofix-canary-drill-20261130-171330` → running-ci (all) · lander
-- 2026-11-30 18:00 UTC · `autofix-canary-drill-20261130-171330` → failed, note (all) · lander
-- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` → pending, note (all) · pipeline
-- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running, note (all) · orchestrator
-- 2026-11-30 18:04 UTC · `lander-ci-fail-fix-goes-out-own-pr` → fixing, note (all) · pipeline
-- 2026-11-30 18:06 UTC · `autofix-canary-drill-20261130-171330` note (all) · lander
-- 2026-11-30 18:06 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · pipeline
-- 2026-11-30 18:07 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 18:09 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 18:09 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 18:10 UTC · `lander-ci-fail-fix-goes-out-own-pr` → landing, note (all) · pipeline
-- 2026-11-30 18:10 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · pipeline
-- 2026-11-30 18:10 UTC · `lander-ci-fail-fix-goes-out-own-pr` → build-complete, note (all) · dispatcher
-- 2026-11-30 18:11 UTC · `autofix-canary-drill-20261130-171330` → running-ci, note (all) · lander
-- 2026-11-30 18:11 UTC · `autofix-canary-drill-20261130-171330` note (all) · lander
-- 2026-11-30 18:16 UTC · `autofix-canary-drill-20261130-171330` note (all) · lander
-- 2026-11-30 18:25 UTC · `whole-console-drivable-by-voice` → queued (all) · claude
-- 2026-11-30 18:26 UTC · `whole-console-drivable-by-voice` → running, note (all) · pipeline
-- 2026-11-30 18:27 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 18:27 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 18:32 UTC · `watchdog-switches-accounts-when-credits` added (0 steps) (all) · claude
-- 2026-11-30 18:32 UTC · `watchdog-switches-accounts-when-credits` → queued, note (all) · claude
-- 2026-11-30 18:33 UTC · `watchdog-switches-accounts-when-credits` note (all) · voice-claude
-- 2026-11-30 18:33 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 18:33 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
 - 2026-11-30 18:34 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
 - 2026-11-30 18:34 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
 - 2026-11-30 18:35 UTC · `whole-console-drivable-by-voice` → running, note (all) · pipeline
@@ -1251,6 +1089,169 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` → merging-main (all) · lander
 - 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
 - 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` → landed, merged, note (all) · lander
+- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
+- 2026-12-01 11:11 UTC · `fix-builds-open-their-draft-pr-their-own` → queued, note (all) · claude
+- 2026-12-01 11:12 UTC · `fix-builds-open-their-draft-pr-their-own` → running, note (all) · pipeline
+- 2026-12-01 11:12 UTC · `fix-builds-open-their-draft-pr-their-own` branch claude/fix-builds-open-their-draft-pr-their-own (all) · pipeline
+- 2026-12-01 11:12 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 11:13 UTC · `console-clear-stale-approval-dialog-flag` added (0 steps) (all) · claude
+- 2026-12-01 11:13 UTC · `console-clear-stale-approval-dialog-flag` → queued, note (all) · claude
+- 2026-12-01 11:14 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 11:14 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 11:14 UTC · `build-orchestrator-collapsible` added (0 steps) (all) · claude
+- 2026-12-01 11:14 UTC · `build-orchestrator-collapsible` → queued, note (all) · claude
+- 2026-12-01 11:17 UTC · `console-shows-approval-box-after` added (1 steps) (all) · claude
+- 2026-12-01 11:17 UTC · `console-shows-approval-box-after` → queued (all) · claude
+- 2026-12-01 11:18 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:18 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
+- 2026-12-01 11:18 UTC · `fix-builds-open-their-draft-pr-their-own` → queued, note (all) · pipeline
+- 2026-12-01 11:19 UTC · `share-search-library-grid-toolbar-word` added (0 steps) (all) · claude
+- 2026-12-01 11:19 UTC · `share-search-library-grid-toolbar-word` → queued, note (all) · claude
+- 2026-12-01 11:20 UTC · `console-shows-approval-box-after` → running, note (all) · pipeline
+- 2026-12-01 11:20 UTC · `console-shows-approval-box-after` branch claude/console-shows-approval-box-after (all) · pipeline
+- 2026-12-01 11:20 UTC · `console-shows-approval-box-after` note (all) · orchestrator
+- 2026-12-01 11:20 UTC · `share-search-library-grid-toolbar-word` note (all) · cli
+- 2026-12-01 11:20 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · pipeline
+- 2026-12-01 11:21 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` → running, note (all) · pipeline
+- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` branch claude/console-clear-stale-approval-dialog-flag (all) · pipeline
+- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:22 UTC · `build-orchestrator-collapsible` → running, note (all) · pipeline
+- 2026-12-01 11:22 UTC · `build-orchestrator-collapsible` branch claude/build-orchestrator-collapsible (all) · pipeline
+- 2026-12-01 11:22 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
+- 2026-12-01 11:23 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 11:23 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-01 11:23 UTC · `build-orchestrator-collapsible` → pending (all) · cli
+- 2026-12-01 11:23 UTC · `console-clear-stale-approval-dialog-flag` → pending (all) · cli
+- 2026-12-01 11:23 UTC · `console-shows-approval-box-after` → pending (all) · cli
+- 2026-12-01 11:23 UTC · `console-shows-approval-box-after` → archived, note (all) · cli
+- 2026-12-01 11:24 UTC · `share-search-library-grid-toolbar-word` note (all) · orchestrator
+- 2026-12-01 11:24 UTC · `one-build-time-split-across-all-slots` added (0 steps) (all) · claude
+- 2026-12-01 11:24 UTC · `fix-builds-open-their-draft-pr-their-own` → queued, note (all) · pipeline
+- 2026-12-01 11:24 UTC · `one-build-time-split-across-all-slots` → queued, note (all) · claude
+- 2026-12-01 11:24 UTC · `console-clear-stale-approval-dialog-flag` → splitting (all) · orchestrator
+- 2026-12-01 11:25 UTC · `console-clear-stale-approval-dialog-flag` → split (all) · orchestrator
+- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` → splitting (all) · orchestrator
+- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` → split (all) · orchestrator
+- 2026-12-01 11:25 UTC · `pending-banner-list-every-pending-build` → pending, note (all) · cli
+- 2026-12-01 11:25 UTC · `console-clear-stale-approval-dialog-flag` → pulling-main (all) · orchestrator
+- 2026-12-01 11:25 UTC · `toolbars-moved-to-side-become-vertical` → pending, note (all) · cli
+- 2026-12-01 11:25 UTC · `project-manager-plugin-lean-create` → pending, note (all) · cli
+- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
+- 2026-12-01 11:25 UTC · `project-manager-plugin-lean-fable-create` → pending, note (all) · cli
+- 2026-12-01 11:25 UTC · `console-clear-stale-approval-dialog-flag` PR 1058, note (all) · orchestrator
+- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` → pulling-main (all) · orchestrator
+- 2026-12-01 11:25 UTC · `one-store-plans-builds-one-table-build-2` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `toolbar-widgets-in-any-banner-style` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `plan-studio-collapse-all-expand-all` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `fable-check-can-plugins-marked-removal` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `build-orchestrator-collapsible` PR 1059, note (all) · orchestrator
+- 2026-12-01 11:26 UTC · `every-skin-ships-a-light-and-a-dark-colour-theme-studio-pro-executive-field` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `axhub-raise-per-project-memory-file-cap-from-500-to-750` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `grids-get-their-own-full-token-set` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `fast-stale-check-page-load-build-store` → pending, note (all) · cli
+- 2026-12-01 11:26 UTC · `fix-builds-open-their-draft-pr-their-own` → pending, note (all) · cli
+- 2026-12-01 11:27 UTC · `share-search-library-grid-toolbar-word` → pending, note (all) · cli
+- 2026-12-01 11:27 UTC · `console-clear-stale-approval-dialog-flag` → assigning-models (all) · orchestrator
+- 2026-12-01 11:27 UTC · `console-clear-stale-approval-dialog-flag` → ready, note (all) · orchestrator
+- 2026-12-01 11:28 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:28 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:28 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:29 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:29 UTC · `console-clear-stale-approval-dialog-flag` → sending (all) · orchestrator
+- 2026-12-01 11:30 UTC · `console-clear-stale-approval-dialog-flag` → building (all) · orchestrator
+- 2026-12-01 11:30 UTC · `build-orchestrator-collapsible` → assigning-models (all) · orchestrator
+- 2026-12-01 11:30 UTC · `build-orchestrator-collapsible` → ready, note (all) · orchestrator
+- 2026-12-01 11:31 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:31 UTC · `build-orchestrator-collapsible` → sending (all) · orchestrator
+- 2026-12-01 11:31 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:32 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
+- 2026-12-01 11:32 UTC · `build-orchestrator-collapsible` → building (all) · orchestrator
+- 2026-12-01 11:34 UTC · `one-build-time-split-across-all-slots` note (all) · orchestrator
+- 2026-12-01 11:37 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:37 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:39 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:39 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:40 UTC · `console-clear-stale-approval-dialog-flag` → build-complete (all) · headless
+- 2026-12-01 11:40 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
+- 2026-12-01 11:46 UTC · `console-clear-stale-approval-dialog-flag` → merging-pr, note (all) · lander
+- 2026-12-01 11:46 UTC · `console-clear-stale-approval-dialog-flag` → pr-pulling-main (all) · lander
+- 2026-12-01 11:46 UTC · `console-clear-stale-approval-dialog-flag` → running-ci (all) · lander
+- 2026-12-01 12:12 UTC · `one-build-time-split-across-all-slots` → pending, note (all) · cli
+- 2026-12-01 12:14 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
+- 2026-12-01 12:14 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
+- 2026-12-01 12:19 UTC · `build-orchestrator-collapsible` note (all) · cli
+- 2026-12-01 12:21 UTC · `console-clear-stale-approval-dialog-flag` → failed, note (all) · lander
+- 2026-12-01 12:21 UTC · `fix-console-clear-stale-approval-dialog` added (1 steps) (all) · lander
+- 2026-12-01 12:21 UTC · `console-clear-stale-approval-dialog-flag` note (all) · lander
+- 2026-12-01 12:22 UTC · `console-clear-stale-approval-dialog-flag` note (all) · lander
+- 2026-12-01 12:22 UTC · `fix-console-clear-stale-approval-dialog` PR 1060, note (all) · orchestrator
+- 2026-12-01 12:22 UTC · `fix-console-clear-stale-approval-dialog` note (all) · orchestrator
+- 2026-12-01 12:30 UTC · `close-side-doors-stopped-builds-go-to` added (0 steps) (all) · claude
+- 2026-12-01 12:30 UTC · `one-build-time-split-across-all-slots` note, removed (all) · cli
+- 2026-12-01 12:30 UTC · `close-side-doors-stopped-builds-go-to` note (all) · orchestrator
+- 2026-12-01 12:42 UTC · `watchdog-fix-systemd-claude-loop-service` added (1 steps) (all) · orchestrator
+- 2026-12-01 12:42 UTC · `watchdog-fix-unknown-started-claude-p` added (1 steps) (all) · orchestrator
+- 2026-12-01 12:52 UTC · `close-side-doors-stopped-builds-go-to` note (all) · claude
+- 2026-12-01 14:03 UTC · `pipeline-control-room-live-visual-map` added (0 steps) (all) · claude
+- 2026-12-01 14:04 UTC · `pipeline-control-room-live-visual-map` note (all) · orchestrator
+- 2026-12-01 14:12 UTC · `pipeline-tighten-up-all-in-one-build` added (0 steps) (all) · claude
+- 2026-12-01 14:13 UTC · `pipeline-control-room-live-visual-map` → archived, note (all) · cli
+- 2026-12-01 14:13 UTC · `close-side-doors-stopped-builds-go-to` → archived, note (all) · cli
+- 2026-12-01 14:14 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
+- 2026-12-01 14:15 UTC · `console-clear-stale-approval-dialog-flag` → archived, note (all) · cli
+- 2026-12-01 14:16 UTC · `fix-console-clear-stale-approval-dialog` → archived, note (all) · cli
+- 2026-12-01 14:16 UTC · `build-orchestrator-collapsible` → archived, note (all) · cli
+- 2026-12-01 21:58 UTC · `pipeline-tighten-up-all-in-one-build` → queued, note (all) · claude (Brett said run it, voice Dec 1)
+- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` → running, note (all) · pipeline
+- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` branch claude/pipeline-tighten-up-all-in-one-build (all) · pipeline
+- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
+- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
+- 2026-12-01 22:49 UTC · `watchdog-fix-unknown-started-axf` added (1 steps) (all) · orchestrator
+- 2026-12-01 22:51 UTC · `watchdog-fix-unknown-started-axf-2` added (1 steps) (all) · orchestrator
+- 2026-12-01 22:53 UTC · `watchdog-fix-unknown-started-axf-3` added (1 steps) (all) · orchestrator
+- 2026-12-01 22:55 UTC · `watchdog-fix-unknown-started-axf-4` added (1 steps) (all) · orchestrator
+- 2026-12-01 23:06 UTC · `watchdog-fix-unknown-started-axf-5` added (1 steps) (all) · orchestrator
+- 2026-12-01 23:08 UTC · `watchdog-fix-unknown-started-axf-6` added (1 steps) (all) · orchestrator
+- 2026-12-01 23:11 UTC · `watchdog-fix-systemd-claude-loop-2` added (1 steps) (all) · orchestrator
+- 2026-12-01 23:12 UTC · `watchdog-fix-unknown-started-claude-p-2` added (1 steps) (all) · orchestrator
+- 2026-12-02 01:50 UTC · `pipeline-tighten-up-all-in-one-build` PR #1061, note (all) · reconciler
+- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
+- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
+- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · pipeline
+- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` → build-complete, note (all) · dispatcher
+- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` → merging-pr, note (all) · lander
+- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` PR 1061 (all) · lander
+- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` → pr-pulling-main (all) · lander
+- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` → running-ci (all) · lander
+- 2026-12-02 02:37 UTC · `pipeline-tighten-up-all-in-one-build` → failed, note (all) · lander
+- 2026-12-02 02:37 UTC · `fix-pipeline-tighten-up-all-one-build-1` added (1 steps) (all) · lander
+- 2026-12-02 02:37 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
+- 2026-12-02 02:38 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
+- 2026-12-02 02:38 UTC · `fix-pipeline-tighten-up-all-one-build-1` PR 1062, note (all) · orchestrator
+- 2026-12-02 02:38 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
+- 2026-12-02 03:43 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
+- 2026-12-02 03:43 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
+- 2026-12-02 03:56 UTC · `fix-pipeline-tighten-up-all-one-build-1` s1 done (all) · orchestrator
+- 2026-12-02 03:56 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
+- 2026-12-02 04:00 UTC · `fix-pipeline-tighten-up-all-one-build-1` → build-complete (all) · headless
+- 2026-12-02 04:05 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
+- 2026-12-02 04:08 UTC · `fix-pipeline-tighten-up-all-one-build-1` → merging-pr, note (all) · lander
+- 2026-12-02 04:08 UTC · `fix-pipeline-tighten-up-all-one-build-1` PR 1062 (all) · lander
+- 2026-12-02 04:09 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
+- 2026-12-02 04:09 UTC · `fix-pipeline-tighten-up-all-one-build-1` → pr-pulling-main (all) · lander
+- 2026-12-02 04:09 UTC · `fix-pipeline-tighten-up-all-one-build-1` → running-ci (all) · lander
+- 2026-12-02 04:49 UTC · `fix-pipeline-tighten-up-all-one-build-1` → merging-main (all) · lander
+- 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` → landed, merged, note (all) · lander
+- 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · reconciler
+- 2026-12-02 04:50 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
+- 2026-12-02 04:51 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
+- 2026-12-02 04:56 UTC · `pipeline-tighten-up-all-in-one-build` → pr-pulling-main, note (all) · lander
+- 2026-12-02 04:57 UTC · `pipeline-tighten-up-all-in-one-build` → running-ci (all) · lander
+- 2026-12-02 05:32 UTC · `pipeline-tighten-up-all-in-one-build` → merging-main (all) · lander
+- 2026-12-02 05:32 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
+- 2026-12-02 05:33 UTC · `pipeline-tighten-up-all-in-one-build` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
@@ -1860,3 +1861,4 @@ One line per veto pass grant, change made under it, revoke, undo and end (Token 
 - 2026-11-21 UTC · `fable-rebuild-2-2-both-watchdogs-one` s1–s4 (Fable): one build watchdog (`watchdog.mjs`, build-watchdogs@1) hosting the session watch (#772), the row cleaner (#780) and a new stale-status watch (landing / fixing / merging pushed along the done-means-merged line); one cron `axf-build-watchdog`, one caught log, one settings map, one Watchdog panel, REST/MCP/CLI/voice `watchdogs`, systems check item; session watch still off on the VPS by a saved setting (all) · claude
 - 2026-11-25 UTC · `clash-fix-console-app-tabs-2` s1–s3 (Fable): clashes never block (the pipeline answers a clash itself, old unanswered records are answered on the next pass, a conflicting main pull goes to the step's own session, Run all / Defer by hand: buttons, REST `pipeline/clash-answer`, MCP, CLI, voice); console app tab strip (+ / tap / x, one WebView per tab, `native.tabs`, deep links `axf-console://tab/…`); not yet seen on a phone; report `_claude/builds/reports/clash-fix-console-app-tabs-2.md` · claude
 - 2026-11-30 UTC · `lander-ci-fail-fix-goes-out-own-pr` s1–s17 (Fable; s14's UI Review upload still owed): red CI is fixed by its own PR off main (Brett: "a fix session makes the fix as its own small PR … then the original build lands on top … never a hand fix, never a skip"). The lander opens a fix build per attempt (`fixFor` / `fixPrs[]`, ID from the one maker, branch `fix/<build>-<n>`), lands it by itself, then lands the original reading only the red checks (gate verdict `fixed-by-pr`); a red fix chains the next attempt, no cap; no CI re-run and no push on a red build's branch (PR 1042 guard `mayRunCi`). landing-line@1 states ci-red / fix-pending / fix-open / fix-landed / landing-on-fix; Fix PR chip in the orchestrator (3 looks as assets), Plan Studio 2.0 and the merge queue; REST / MCP / CLI / voice `fix-prs`, deep link `row:<build>/fix-pr:<n>`; `framework/cli/landing-line.mjs status`. Spec `framework/spec/LANDING-LINE.md`; report `_claude/builds/reports/lander-ci-fail-fix-goes-out-own-pr.md`.
+- 2026-12-02 UTC · `pipeline-tighten-up-all-in-one-build` s1–s39 (Fable), PR #1061: the store holds a started build that is sent back (stopped stays stopped) and refuses a second active build; the lander checks fix sessions, fixes branch-only failures on the branch and retries a failed PR fetch; keep-tmux drop-in, tmux keepalive, overnight check-in (`deploy/claude-loop`) and nightly gate drill (`deploy/gate-drill`, nine gates in a sandbox) are in the install scripts; one credit checker with model-scoped limits; the update script no longer carries the GitHub token; lander settings have one writer; `view:pipeline` (Map in three designs, Services with switches and settings, List, Activity) over `GET /api/pipeline/status|events|service|build`, MCP `pipeline_*`, `axf pipeline …` and voice; settings-sources resolver in JS and Python, store scopes, duplicates ratchet at zero. Waits in UI Review for the Map design. Report: `_claude/builds/reports/pipeline-tighten-up-all-in-one-build.md`.

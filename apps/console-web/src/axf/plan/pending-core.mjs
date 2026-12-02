@@ -22,7 +22,7 @@
  *              ticked off one by one (`done`, `doneAt`). `splitCheck` / `needsSplit` flag a big build without such steps.
  */
 import { normOrigin } from '../core/build-origin.mjs';
-import { isBuildId, shortBuildId, uniqueBuildId } from '../core/build-id.mjs';
+import { isBuildId } from '../core/build-id.mjs';
 
 export const STATUSES = ['pending', 'unsafe', 'broken', 'failed', 'complete'];
 export const STATUS_LABEL = { pending: 'Pending', unsafe: 'Unsafe', complete: 'Complete', failed: 'Failed', broken: 'Broken' };
@@ -156,7 +156,7 @@ export function normalize(raw, now = new Date().toISOString()) {
   const createdAt = iso(raw?.createdAt) || now;
   const builtAt = status === 'complete' ? iso(raw?.builtAt) || iso(raw?.updatedAt) || now : '';
   return {
-    id: str(raw?.id) || shortBuildId(str(raw?.title)),
+    id: str(raw?.id), // build-id@1: never made here; normalizeState drops an item without one
     title: str(raw?.title).trim() || 'Untitled build',
     detail: str(raw?.detail),
     model, status,
@@ -180,12 +180,16 @@ export function normalizeState(raw, now) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const seen = new Set();
   const items = [];
-  for (const r of Array.isArray(s.items) ? s.items : []) { const it = normalize(r, now); if (!seen.has(it.id)) { seen.add(it.id); items.push(it); } }
+  for (const r of Array.isArray(s.items) ? s.items : []) { const it = normalize(r, now); if (it.id && !seen.has(it.id)) { seen.add(it.id); items.push(it); } }
   return { $axf: 'pending@1', updatedAt: iso(s.updatedAt), artifact: str(s.artifact) || ARTIFACT_URL, items };
 }
 
-/** A new item's id (build-id@1: at most 40 characters, a suffix on a collision); the title is kept whole. */
-const uniqueId = (items, base) => uniqueBuildId(str(base), new Set(items.map((i) => i.id)));
+/*
+ * build-id@1 (framework/spec/BUILD-ID.md, Nov 30 2026): the pending list never makes a build ID. A parked build is a
+ * Plan Studio plan, so `add` takes the id the one maker on the VPS gave that plan and fails without one; the IO layer
+ * (framework/cli/pending.mjs actPending) asks the maker for the plan and its id when a caller has none.
+ */
+const needBuildId = (id, title) => { if (!isBuildId(str(id))) throw Object.assign(new Error(`"${title}" has no build ID. Build IDs are made on the VPS when the plan is created in Plan Studio: the pending list never makes one`), { code: 'no_build_id' }); return id; };
 const touch = (state, items, now) => ({ ...state, items, updatedAt: now });
 
 /**
@@ -209,7 +213,9 @@ export function apply(state, a, now = new Date().toISOString()) {
     case 'add': {
       const title = str(a.title).trim();
       if (!title) throw new Error('title is required');
-      const it0 = normalize({ ...a, id: isBuildId(a.id) && !s.items.some((x) => x.id === a.id) ? a.id : uniqueId(s.items, a.id || title), title, createdAt: now, updatedAt: now, status: 'pending', source: a.source || 'console' }, now);
+      const id = needBuildId(a.id, title);
+      if (s.items.some((x) => x.id === id)) throw new Error(`"${id}" is already on the pending list`);
+      const it0 = normalize({ ...a, id, title, createdAt: now, updatedAt: now, status: 'pending', source: a.source || 'console' }, now);
       const it = { ...setStatus(it0, a.status ?? 'pending'), updatedAt: now };
       return { state: touch(s, [...s.items, it], now), item: it, log: [`pending: added "${it.title}" (${it.id}, waits on ${it.model})`] };
     }

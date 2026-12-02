@@ -1,0 +1,236 @@
+{
+  "$axf": "console-control-settings@1",
+  "note": "Server-side settings a plugin puts on the console-control inventory (scripts/control-inventory.mjs appends them last). Here: the lander's settings (deploy/lander/settings.mjs SPEC; server/test_lander_settings.py holds the two lists together). Each one lives on the lander card of the Pipeline screen's Services view, so open / focus on its address lands there.",
+  "service": "axf.lander-settings@1",
+  "base": "view:pipeline/tab:pipeline.view=services/panel:service.lander",
+  "detail": "Pipeline › Services › Lander",
+  "keywords": [
+    "lander",
+    "auto-lander",
+    "landing",
+    "merge",
+    "pipeline",
+    "services"
+  ],
+  "settings": [
+    {
+      "key": "lander.sizeCapLines",
+      "label": "Lander: size cap (lines per PR)",
+      "kind": "number",
+      "min": 50,
+      "max": 10000000,
+      "description": "Lines changed one PR may carry before a build's steps are split into 2, 3 or more PRs.",
+      "keywords": [
+        "sizeCapLines",
+        "size cap",
+        "pr size",
+        "lines per pr",
+        "split"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.enabled",
+      "label": "Lander on",
+      "kind": "toggle",
+      "description": "Off: the timer still ticks and every tick does nothing.",
+      "keywords": [
+        "enabled"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.flakyReruns",
+      "label": "Lander: flaky reruns",
+      "kind": "number",
+      "min": 0,
+      "max": 1,
+      "description": "Re-dispatches per head of a red CI that is an infra error with no test output (0 or 1). A real failure is never re-run.",
+      "keywords": [
+        "flakyReruns",
+        "flaky",
+        "rerun"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.maxAttempts",
+      "label": "Lander: max attempts",
+      "kind": "number",
+      "min": 1,
+      "max": 5,
+      "description": "Failures one landing run may have before it stops and waits for Brett.",
+      "keywords": [
+        "maxAttempts",
+        "max attempts",
+        "attempts"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.maxFixes",
+      "label": "Lander: max fixes",
+      "kind": "number",
+      "min": 0,
+      "max": 10,
+      "description": "Fix sessions one PR may get on its own branch.",
+      "keywords": [
+        "maxFixes",
+        "max fixes",
+        "fix sessions"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.ciTimeoutMin",
+      "label": "Lander: cI timeout (minutes)",
+      "kind": "number",
+      "min": 5,
+      "max": 1440,
+      "description": "CI still running after this long counts as a failure.",
+      "keywords": [
+        "ciTimeoutMin",
+        "timeout"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.fixTimeoutMin",
+      "label": "Lander: fix timeout (minutes)",
+      "kind": "number",
+      "min": 5,
+      "max": 1440,
+      "description": "A fix session that pushed nothing within this long is a failed attempt.",
+      "keywords": [
+        "fixTimeoutMin",
+        "timeout"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.backoffBaseMin",
+      "label": "Lander: backoff: first wait (minutes)",
+      "kind": "number",
+      "min": 0,
+      "max": 600,
+      "description": "Minutes before the first retry.",
+      "keywords": [
+        "backoffBaseMin",
+        "backoff",
+        "retry wait"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.backoffFactor",
+      "label": "Lander: backoff: factor",
+      "kind": "number",
+      "min": 1,
+      "max": 10,
+      "description": "Each later wait is the one before times this.",
+      "keywords": [
+        "backoffFactor",
+        "backoff",
+        "retry wait"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.backoffMaxMin",
+      "label": "Lander: backoff: longest wait (minutes)",
+      "kind": "number",
+      "min": 0,
+      "max": 1440,
+      "description": "No wait is longer than this.",
+      "keywords": [
+        "backoffMaxMin",
+        "backoff",
+        "retry wait"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.requiredChecks",
+      "label": "Lander: required checks",
+      "kind": "text",
+      "description": "Checks that must have reported on the head before CI counts as green.",
+      "keywords": [
+        "requiredChecks",
+        "required checks",
+        "ci checks"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.ciNoneKickMin",
+      "label": "Lander: start CI after (minutes)",
+      "kind": "number",
+      "min": 0,
+      "max": 600,
+      "description": "Minutes the lander waits on a head with no CI before it starts the run.",
+      "keywords": [
+        "ciNoneKickMin"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.notifyAfterAttempts",
+      "label": "Lander: tell me from attempt",
+      "kind": "number",
+      "min": 1,
+      "max": 100,
+      "description": "From this attempt on, every new attempt is posted.",
+      "keywords": [
+        "notifyAfterAttempts"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.fixStartTries",
+      "label": "Lander: fix start tries",
+      "kind": "number",
+      "min": 1,
+      "max": 100,
+      "description": "Ticks in a row a fix session may fail to start before that counts as a failed attempt.",
+      "keywords": [
+        "fixStartTries"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.cleanup",
+      "label": "Lander: clean up after landing",
+      "kind": "toggle",
+      "description": "Remove a landed build's merged step branches and their worktrees.",
+      "keywords": [
+        "cleanup"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.workflow",
+      "label": "Lander: cI workflow file",
+      "kind": "text",
+      "description": "The workflow the lander starts and reads.",
+      "keywords": [
+        "workflow"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    },
+    {
+      "key": "lander.mergeMethod",
+      "label": "Lander: merge method",
+      "kind": "choice",
+      "options": [
+        "merge",
+        "squash",
+        "rebase"
+      ],
+      "description": "How a green PR is merged.",
+      "keywords": [
+        "mergeMethod"
+      ],
+      "store": "deploy/lander/settings.mjs"
+    }
+  ]
+}

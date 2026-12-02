@@ -1,4 +1,5 @@
 import type { AxfWebLibrary } from '@console/axf/react/library';
+import type { SettingSpec } from '@console/axf/core';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
 import { flashWhenReady, setPriorityHost, type PriorityHost } from '@console/axf/react';
@@ -25,6 +26,9 @@ import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
 import { LimitsPanel } from './limits';
 import { ES_VIEW, ExpectedStatePage, registerExpectedState } from './ExpectedState';
 import { WatchdogsPanel, loadWatchdogs, passLine, registerWatchdogs, runWatchdogs, statusLine } from './Watchdogs';
+import landerControl from '../control-settings.json';
+import { PIPELINE_VIEW, PipelinePage, registerPipeline } from './pipeline/PipelineView';
+import { MAP_DESIGNS, MAP_DESIGN_KEY, MAP_DESIGN_LABEL } from './pipeline/MapView';
 
 const ACTION_LABEL: Record<BuildAction, string> = { unqueue: 'Back to Pending', hold: 'Hold (stays in the Queue)', release: 'Release from hold', archive: 'Move to the Archive', unarchive: 'Bring back from the Archive', delete: 'Delete (kept in Deleted)', restore: 'Restore' };
 const ACTION_ICON: Record<BuildAction, string> = { unqueue: 'arrow-left', hold: 'pause', release: 'play', archive: 'package', unarchive: 'undo', delete: 'trash', restore: 'undo' };
@@ -104,6 +108,12 @@ setPriorityHost({
   set: async (builds, priority) => { await priorityApi.post('priority', { builds, priority }); },
 });
 
+/** One "open it there" row per lander setting (control-settings.json: the same list console-control indexes). */
+const LANDER_LINKS: SettingSpec[] = (landerControl.settings as { key: string; label: string; description?: string }[]).map((x) => ({
+  key: `build-orchestrator.open.${x.key}`, label: x.label, kind: 'action' as const, icon: 'chevron-right', target: 'pipeline.show:services:service.lander',
+  description: `${x.label}. ${x.description ?? ''} Lander card, Pipeline screen (Services).`.trim(),
+}));
+
 export const plugin: AxfWebLibrary = {
   id: 'ai.amberx.axf.console.build-orchestrator',
   label: 'Build orchestrator',
@@ -173,6 +183,7 @@ export const plugin: AxfWebLibrary = {
     registerWatchdogTargets(rt);
     registerWatchdogs(rt);
     registerExpectedState(rt);
+    registerPipeline(rt);
     rt.actions.register('build-orchestrator.open', ([arg]) => void open(arg ?? ''), { label: 'Open the Build orchestrator (a build or a tab)', effect: 'navigate' });
     rt.actions.register('build-orchestrator.focus', ([arg]) => void open(arg ?? ''), { label: 'Build orchestrator: bring a tab or a build forward', params: true, effect: 'navigate' });
     // the build watchdog (build-watchdogs@1) by its older action names: the same calls as watchdogs.status / watchdogs.run,
@@ -328,9 +339,10 @@ export const plugin: AxfWebLibrary = {
   },
   views: {
     'build-orchestrator': { title: 'Build orchestrator', icon: 'layers', keywords: ['orchestrator', 'builds', 'build manager', 'status', 'pending', 'splitting', 'pulling main', 'assigning models', 'ready', 'sending', 'building', 'build complete', 'merging', 'running ci', 'landed', 'failed', 'attempt', 'timer', 'account', 'slot', 'fable', 'opus', 'steps'], render: () => <OrchestratorPage /> },
+    [PIPELINE_VIEW]: { title: 'Pipeline', icon: 'layout', keywords: ['pipeline', 'map', 'stages', 'pending', 'queue', 'building', 'landing', 'landed', 'installed', 'slots', 'lanes', 'gates', 'services', 'lander', 'watchdog', 'check-in', 'gate drill', 'activity', 'held', 'stopped', 'failed', 'stuck'], render: () => <PipelinePage /> }, // axf-not-plugin:activity (the Pipeline screen's Activity view, a search word)
     [ES_VIEW]: { title: 'VPS watchdog', icon: 'shield', keywords: ['watchdog', 'expected state', 'vps', 'allowed', 'running', 'stopped', 'parked', 'killed', 'launcher', 'blocked', 'fix build', 'undo', 'unarchive', 'dry run'], render: () => <ExpectedStatePage /> },
   },
-  nav: { label: 'Builds', items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', view: 'build-orchestrator' }, { id: ES_VIEW, label: 'VPS watchdog', icon: 'shield', view: ES_VIEW }] },
+  nav: { label: 'Builds', items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', view: 'build-orchestrator' }, { id: PIPELINE_VIEW, label: 'Pipeline', icon: 'layout', view: PIPELINE_VIEW }, { id: ES_VIEW, label: 'VPS watchdog', icon: 'shield', view: ES_VIEW }] },
   // the read-only merge queue: the same table, filtered. The Merge queue view itself (view:merge-queue) belongs to the
   // merge-queue@2 plugin, which renders this slot when it is filled.
   slots: { 'builds.merge-queue': [{ id: 'build-orchestrator.merge-queue', order: 10, render: () => <StatusTable api={pipeApi} mode="queue" /> }],
@@ -340,6 +352,15 @@ export const plugin: AxfWebLibrary = {
   contextMenu: [{ id: 'build-orchestrator.pending', target: 'axf-pending-item', items: [{ id: 'build-orchestrator.open', label: 'Open in Build orchestrator', icon: 'layers', action: 'build-orchestrator.open' }] },
     { id: 'build-orchestrator.default', target: 'default', order: 91, items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', action: 'nav:build-orchestrator' }] }],
   settingsTabs: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', order: 90, parent: 'plugins' }],
+  // The lander's settings live on the lander card of the Pipeline screen (Services view). These rows make them findable
+  // from the Settings search ('lander', 'size cap'): each one opens that card. The values themselves have one true
+  // source (deploy/lander/settings.mjs) and are read and set there, or through console-control (setting:lander.<key>).
+  settings: [{ id: 'build-orchestrator.pipeline-map', label: 'Pipeline map', icon: 'layout', tab: 'build-orchestrator', order: 14,
+    description: 'How the Pipeline screen draws its map. The builds, gates and lanes are the same in every design.',
+    settings: [{ key: MAP_DESIGN_KEY, label: 'Draw the map as', kind: 'choice', default: 'grid', scope: 'app', options: MAP_DESIGNS.map((d) => ({ value: d, label: MAP_DESIGN_LABEL[d] })) }] },
+  { id: 'build-orchestrator.lander', label: 'Lander', icon: 'layers', tab: 'build-orchestrator', order: 15,
+    description: 'The lander lands finished builds one at a time. Its settings are on the lander card of the Pipeline screen (Services).',
+    settings: LANDER_LINKS }],
   settingsPanels: [
     { id: 'build-orchestrator.fill', tab: 'build-orchestrator', title: 'Fill every slot', icon: 'layers', order: 5, render: () => <FillSettingsPanel api={pipeApi} /> },
     { id: 'build-orchestrator.store-profiles', tab: 'build-orchestrator', title: 'Build store', icon: 'box', order: 8, render: () => <StoreProfilesPanel /> },

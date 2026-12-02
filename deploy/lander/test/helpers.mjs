@@ -1,7 +1,7 @@
 // Shared by the lander's end-to-end tests: real git (a bare origin and a working clone), a fake GitHub, a clock.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -14,8 +14,11 @@ const { makeBuildId } = await import('../../../framework/core/build-id.mjs');
 export const sh = (cwd, ...args) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8' }); if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
 
 /** A bare origin with main and one branch per step; a working clone the lander runs in. */
+/** Every scratch repo this process made: removed when it exits (thousands were left in /tmp before Dec 1 2026). */
+const scratch = [];
+process.on('exit', () => { for (const d of scratch) { try { rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } } });
 export function repo(steps) {
-  const dir = mkdtempSync(join(tmpdir(), 'lander-run-'));
+  const dir = mkdtempSync(join(tmpdir(), 'lander-run-')); scratch.push(dir);
   const origin = join(dir, 'origin.git'); const work = join(dir, 'work');
   sh(dir, 'init', '-q', '--bare', '-b', 'main', origin);
   sh(dir, 'clone', '-q', origin, work);
@@ -85,7 +88,7 @@ export const clock = (start = Date.parse('2026-11-19T12:00:00Z')) => { let t = s
 export const onMain = (r, f) => { sh(r.work, 'fetch', '-q', 'origin'); return spawnSync('git', ['cat-file', '-e', `origin/main:${f}`], { cwd: r.work }).status === 0; };
 export const statuses = (b) => (b.statusLog || []).map((x) => x.status);
 /** The tick's options: real git in the clone, the fakes, build rules that pass, a fix session that "starts". */
-export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixEnd: () => ({ ok: true }), fixId: fixIdFake(store), say: () => {}, ...more });
+export const base = (r, gh, store, now, more = {}) => ({ s: r.s, git: makeGit(r.work), gh, store, now, cfg: L.normConfig({}), buildRules: () => ({ ok: true, failing: [], fixed: [] }), fixSession: () => ({ exit: 0, session: 'fixer' }), fixPr: () => ({ exit: 0, session: 'axf-fix--joey' }), fixAlive: () => null, fixEnd: () => ({ ok: true }), fixId: fixIdFake(store), say: () => {}, ...more });
 
 /**
  * The one maker, asked the way the lander asks it (build-id@1): the pure maker over the ids the store holds. A test

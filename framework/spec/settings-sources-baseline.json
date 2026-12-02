@@ -1,0 +1,6 @@
+{
+ "$axf": "settings-sources-baseline@1",
+ "readme": "Setting key names defined in more than one store today (framework/cli/settings-audit.mjs sameName). A ratchet: check-settings-sources.mjs fails on a key that is not listed, on a listed key that gains a store, and on a count above `count`. It only goes down: `--write-baseline` after a duplicate got its one owner.",
+ "count": 0,
+ "keys": {}
+}

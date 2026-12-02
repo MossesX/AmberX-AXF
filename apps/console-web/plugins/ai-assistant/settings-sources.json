@@ -1,0 +1,13 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "The AI assistant's part of settings-sources@1 (framework/schemas/settings-sources.json): its chat mode settings are a namespace.",
+  "scopes": [
+    {
+      "scope": "ai-assistant.chat",
+      "module": "plugin:ai-assistant/server/chatmode.py",
+      "decl": "DEFAULTS",
+      "label": "AI assistant: chat mode",
+      "why": "The chat mode's own settings (its tools)."
+    }
+  ]
+}

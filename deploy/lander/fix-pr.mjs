@@ -108,6 +108,8 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
   // the fix build of this attempt, when it is there already: the link's, else an open record that names this attempt
   const standing = (live ? all.find((b) => b.id === live.build) : null)
     || all.find((b) => { const ff = F.normFixFor(b.fixFor); return ff && ff.build === orig.id && ff.attempt === n && b.status !== 'archived' && b.failure?.retry !== 'closed'; }) || null;
+  // an archived fix build is over: it is never opened (or started) again; the lander closes the attempt on the link
+  if (standing && (standing.status === 'archived' || standing.archived === true)) return { ok: false, archived: true, build: standing.id, attempt: n, why: `fix build ${standing.id} is archived: it is not started again` };
   const id = standing?.id || str(givenId, 80);
   if (!id) return { ok: false, needsId: true, title: F.fixBuildTitle(orig.id, n), attempt: n, why: `fix attempt ${n} needs a build ID from the maker (build-id@1)` };
   const branch = str(standing?.branch, 200) || live?.branch || F.fixBranchOfId(id);

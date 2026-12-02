@@ -190,6 +190,57 @@ axf_deploy_log() {
     "$_id" "$_t" "$_sha" "$_from" "$_at" "$_who" "$_host" "$_st" "$_ver" >> "$_f"
 }
 
+# ---------------------------------------------------------------------------------------------------- tokens in env files
+
+# axf_env_value FILE KEY → prints KEY's value from an env file (lines `KEY=value`, the value optionally in single or
+# double quotes; the last one wins). Prints nothing when FILE or KEY is not there. The file is read, never sourced.
+axf_env_value() {
+  [ -f "$1" ] || return 0
+  local _axf_line
+  _axf_line="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$2=" "$1" 2>/dev/null | tail -n1 || true)"
+  [ -n "$_axf_line" ] || return 0
+  _axf_line="${_axf_line#*=}"
+  _axf_line="${_axf_line%$'\r'}"
+  case "$_axf_line" in
+    \"*\") _axf_line="${_axf_line#\"}"; _axf_line="${_axf_line%\"}" ;;
+    \'*\') _axf_line="${_axf_line#\'}"; _axf_line="${_axf_line%\'}" ;;
+  esac
+  printf '%s' "$_axf_line"
+}
+
+# axf_token_env_file FILE KEY [VALUE] [HUB_ENV] [SAVED] → makes FILE a root-only (0600) env file holding KEY=<token>, so
+# no installed script has to carry the token in its own text. The token is, in this order: VALUE (given on the command
+# line), KEY's value in HUB_ENV (the hub's .env), SAVED (what an older install kept elsewhere), or what FILE already
+# holds. Prints where it came from: arg | hub | saved | kept | none. Never prints the token. With none, FILE is still
+# written (empty value) so the reader finds it.
+axf_token_env_file() {
+  local _axf_file="$1" _axf_key="$2" _axf_val="${3:-}" _axf_hub="${4:-}" _axf_saved="${5:-}" _axf_from=arg
+  if [ -z "$_axf_val" ] && [ -n "$_axf_hub" ]; then _axf_val="$(axf_env_value "$_axf_hub" "$_axf_key")"; _axf_from=hub; fi
+  if [ -z "$_axf_val" ]; then _axf_val="$_axf_saved"; _axf_from=saved; fi
+  if [ -z "$_axf_val" ]; then _axf_val="$(axf_env_value "$_axf_file" "$_axf_key")"; _axf_from=kept; fi
+  [ -n "$_axf_val" ] || _axf_from=none
+  mkdir -p "$(dirname "$_axf_file")"
+  (umask 077; printf '# Written by framework/deploy/axf-deploy.sh (axf_token_env_file). Root only (0600): read by the update script, never copied into it.\n%s=%s\n' "$_axf_key" "$_axf_val" > "$_axf_file.tmp")
+  chmod 600 "$_axf_file.tmp"
+  mv -f "$_axf_file.tmp" "$_axf_file"
+  printf '%s\n' "$_axf_from"
+}
+
+# axf_update_env_prelude FILE KEY… → prints the shell lines an update script runs to take KEY… from FILE into its
+# environment (use as AXF_UPDATE_PRELUDE). The file is read line by line, never sourced, and only when it is a regular
+# file no group or other user can read; a missing file is not an error (the installer then runs without the token).
+# The generated lines carry the file's path and the key names, never a value.
+axf_update_env_prelude() {
+  local _axf_file="$1" _axf_k; shift
+  printf '%s\n' "# Tokens are read from a root-only env file at run time; none is written in this script."
+  printf '%s\n' "_axf_env=\"$_axf_file\""
+  printf '%s\n' 'if [ -f "$_axf_env" ] && [ -z "$(find "$_axf_env" -maxdepth 0 -perm /077 2>/dev/null)" ]; then'
+  for _axf_k in "$@"; do
+    printf '%s\n' "  _axf_v=\"\$(grep -E '^$_axf_k=' \"\$_axf_env\" | tail -n1 | cut -d= -f2-)\"; [ -n \"\$_axf_v\" ] && export $_axf_k=\"\$_axf_v\""
+  done
+  printf '%s\n' 'elif [ -e "$_axf_env" ]; then echo "update: $_axf_env is readable by others: not read (chmod 600 it)" >&2; fi' 'unset _axf_v _axf_env'
+}
+
 # ---------------------------------------------------------------------------------------------------- auto-update
 
 # axf_update_script PATH DIR BRANCH LOG COMMAND [STATUS_FILE] [RERUN_MARKER…]
@@ -262,10 +313,45 @@ axf_systemd_unit() {
   printf '%s\n' "$_axf_to/$(basename "$_axf_src")"
 }
 
+# axf_systemd_dropin SRC UNIT DIR → installs the drop-in file SRC as $AXF_SYSTEMD_DIR/UNIT.d/<its name> with every @DIR@
+# replaced by DIR (0644). Prints the installed path. Idempotent (same bytes every time); reloads nothing.
+axf_systemd_dropin() {
+  local _axf_src="$1" _axf_unit="$2" _axf_dir="$3" _axf_to="${AXF_SYSTEMD_DIR:-/etc/systemd/system}/$2.d"
+  [ -f "$_axf_src" ] || { echo "axf_systemd_dropin: no drop-in file $_axf_src" >&2; return 1; }
+  mkdir -p "$_axf_to"
+  sed "s|@DIR@|$_axf_dir|g" "$_axf_src" > "$_axf_to/$(basename "$_axf_src")"
+  chmod 644 "$_axf_to/$(basename "$_axf_src")"
+  printf '%s\n' "$_axf_to/$(basename "$_axf_src")"
+}
+
+# axf_tmux_keepalive_install DIR [--dry-run] → the always-on tmux server (deploy/tmux-keepalive): installs
+# tmux-keepalive.{service,timer}, enables the timer and runs the service once, so tmux-keepalive.scope is up with its
+# idle `keepalive` session and no service's cgroup kill takes the build sessions with it. Idempotent: an active scope is
+# left alone (keepalive.sh). --dry-run (or AXF_DEPLOY_DRY=1) writes the units to $AXF_SYSTEMD_DIR and prints the
+# systemctl calls instead of running them.
+axf_tmux_keepalive_install() {
+  local _axf_dir="$1" _axf_dry="${AXF_DEPLOY_DRY:-}"
+  [ "${2:-}" = "--dry-run" ] && _axf_dry=1
+  [ -f "$_axf_dir/deploy/tmux-keepalive/keepalive.sh" ] || { echo "axf_tmux_keepalive_install: $_axf_dir has no deploy/tmux-keepalive" >&2; return 1; }
+  axf_systemd_unit "$_axf_dir/deploy/tmux-keepalive/tmux-keepalive.service" "$_axf_dir" >/dev/null
+  axf_systemd_unit "$_axf_dir/deploy/tmux-keepalive/tmux-keepalive.timer" "$_axf_dir" >/dev/null
+  if [ -n "$_axf_dry" ]; then
+    echo "systemctl daemon-reload"
+    echo "systemctl enable --now tmux-keepalive.timer"
+    echo "systemctl start tmux-keepalive.service"
+    return
+  fi
+  systemctl daemon-reload
+  systemctl enable --now tmux-keepalive.timer
+  systemctl start tmux-keepalive.service || echo "tmux keepalive: the service did not start (bash $_axf_dir/deploy/tmux-keepalive/keepalive.sh says why)" >&2
+}
+
 # axf_lander_install DIR [--dry-run] → the lander (lander@1, deploy/lander/run.mjs) as a systemd service + timer: checks
 # that the fix-PR parts are in the checkout (fix-pr.mjs, fix-brief.md: fix-pr@1; its fix sessions need no entry
 # anywhere: the VPS watchdog reads the builds store and a session belongs to its fix build's record), installs
-# deploy/systemd/axf-lander.{service,timer} from DIR, reloads systemd and enables the timer (every minute). The retired
+# deploy/systemd/axf-lander.{service,timer} from DIR with its drop-in axf-lander.service.d/keep-tmux.conf
+# (KillMode=process) and the always-on tmux keepalive (axf_tmux_keepalive_install), reloads systemd and enables the
+# timer (every minute). Idempotent: the same files and the same calls on every deploy. The retired
 # auto-lander@1 timer (axf-auto-lander) is stopped and its units removed, so a deploy never runs two landers.
 # --dry-run (or AXF_DEPLOY_DRY=1): writes the units to $AXF_SYSTEMD_DIR, runs one `run.mjs tick --dry-run` against
 # $AXF_LANDER_DIR (AXF_LANDER_ONLY=<build> limits it to one build) and prints the systemctl calls instead of running them.
@@ -281,6 +367,10 @@ axf_lander_install() {
   done
   axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.service" "$_axf_dir" >/dev/null
   axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.timer" "$_axf_dir" >/dev/null
+  # keep-tmux.conf (KillMode=process): the tick's cgroup kill must not take the tmux sessions it started (Nov 30 2026)
+  axf_systemd_dropin "$_axf_dir/deploy/systemd/axf-lander.service.d/keep-tmux.conf" axf-lander.service "$_axf_dir" >/dev/null
+  # the always-on tmux server in its own scope: the lander is never the first tmux user
+  axf_tmux_keepalive_install "$_axf_dir" ${_axf_dry:+--dry-run} || echo "tmux keepalive: not installed (see above)" >&2
   if [ -n "$_axf_dry" ]; then
     echo "systemctl disable --now axf-auto-lander.timer"
     echo "systemctl daemon-reload"

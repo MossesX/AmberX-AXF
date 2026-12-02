@@ -229,6 +229,35 @@ marked reset with its reason, like every other way past the ceiling.
     stale-row watchdog skip Pipeline 2.0 builds, and the builds@1 planner runs only while a builds@1 build is queued or
     building.
 
+## Stopped stays stopped (Dec 1 2026)
+
+A build that has started (reached `pulling-main`: active, built, landing, or failed or archived from there) is never
+sent back to wait its turn. `builds-store.mjs flow <id> pending`, `set-status <id> pending` and any write that puts
+`pending`, `splitting` or `split` on it are refused (exit 1), and the build is **held where it is** instead, with the
+existing `pipeline.heldAt / heldBy / heldWhy` fields and one note. No new status, list or screen.
+
+- The guard is `enforceStopped` in `framework/core/pipeline-status.mjs`, run by the store on every write before
+  `enforceFlow` (`hasStarted`, `sendsBack`, `isHeld`, `holdsPlace` are its helpers).
+- A held build is skipped by the split, the activation (`nextToActivate`), the dispatcher (`work`, the emergency
+  lane), the lander (`isLanding`) and the watchdog (`findIssues`). Retry, rebuild, run-ci and land are refused on it.
+- A held build gives up the active place while it is held (`holdsPlace`), so the line moves on.
+- Only a release (the `release` action; a write whose action ends in `:release` or carries `release: true`) or an
+  archive moves it. A plain write that drops the hold is put back. A release is refused while another build has the
+  active place.
+- By hand it is the `stop` action (`pipeline2.mjs act <build> stop`, the orchestrator's `POST /pipeline/act`, the
+  `pipeline-act` command, `axf pipeline act <build> stop --yes`, the Stop button on the Pipeline screen's build
+  detail): refused on a build that has not started (Hold is for those) and on emergency and hand builds. `archive` is
+  `cancel` by the screen's name. Over REST and MCP, `stop` and `archive` need `confirm: true`.
+
+## No two builds active (Dec 1 2026)
+
+The one-active-build rule is decided by the store, not by the caller's read. `enforceFlow` refuses any move that
+takes the active place (`split` or failed-while-waiting → `pulling-main`, or any skip ahead) while another build
+holds it, on every write, against the store as read inside the store lock. So the dispatcher tick, a retry and the
+restart of a build that failed while waiting can each have seen a free place: the first write wins, the other is
+refused and stays queued at `split`. Emergency and hand builds run beside the line and are exempt.
+`check-builds-store.mjs` runs two activations 25 s apart (`AXF_ACTIVATION_GAP_MS` shortens a local run).
+
 ## Orchestrator flow (status core)
 
 - `pending` → `splitting`, a build with no build steps (every build Plan Studio sends): Fable designs the build steps

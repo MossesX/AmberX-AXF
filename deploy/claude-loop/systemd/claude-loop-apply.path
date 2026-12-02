@@ -1,0 +1,12 @@
+# claude-loop-apply.path — starts claude-loop-apply.service when the check-in's settings or a run request change in
+# the shared hub data folder (the console's container writes them there). Installed with the service.
+[Unit]
+Description=AXF overnight check-in: watch settings and run requests
+
+[Path]
+PathChanged=/projects/amberx-axf/_data/claude-loop/settings.json
+PathExists=/projects/amberx-axf/_data/claude-loop/run-request.json
+Unit=claude-loop-apply.service
+
+[Install]
+WantedBy=multi-user.target

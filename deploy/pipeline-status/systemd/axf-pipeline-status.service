@@ -1,0 +1,17 @@
+# axf-pipeline-status.service — writes the pipeline status snapshot (pipeline-snapshot@1, deploy/pipeline-status/
+# status.mjs write) into the hub data folder the console reads: every build on its stage, the slot lanes, the active
+# build, the gates, what is held, stopped or failed. Read-only on the pipeline itself. Installed by
+# deploy/pipeline-status/install.sh; @DIR@ is the checkout (/opt/axf). Started every minute by axf-pipeline-status.timer.
+[Unit]
+Description=AXF pipeline status: write the snapshot the console reads
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=AXF_CONSOLE_ROOT=@DIR@
+WorkingDirectory=@DIR@
+ExecStart=/usr/bin/env node @DIR@/deploy/pipeline-status/status.mjs write --json
+StandardOutput=null
+StandardError=journal
+TimeoutStartSec=2min
+Nice=10
