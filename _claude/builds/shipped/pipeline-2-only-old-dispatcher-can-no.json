@@ -1,0 +1,164 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-pipeline-2-only-old-dispatcher-can-no",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-02T15:05:04Z",
+ "build": {
+  "id": "pipeline-2-only-old-dispatcher-can-no",
+  "title": "Pipeline 2 only: the old dispatcher can no longer launch a build",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Pipeline 2 is the only thing that may launch a build. Found Dec 2: builds filed with pipeline.mjs request (orchestrator act add) get no flow and run on the old builds@1 dispatcher in apps/console-web/plugins/build-orchestrator/pipeline.mjs tick(), which has no one-at-a-time lock (its plan showed 2 launches at once). Goal: every new or queued build is flow=pipeline-2; the old launch path refuses; a test proves it. A legacy build that is already running finishes; nothing else ever starts on the old path. Keep changes small. No new Android/Kotlin work (record deferred gaps in framework/spec/PORTING.md).",
+  "verbatim": false,
+  "at": "2026-12-02T00:00:00Z",
+  "source": "voice",
+  "by": "pipeline-2-only-old-dispatcher-can-no--s3",
+  "addenda": []
+ },
+ "brief": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s3\n\nBuild pipeline-2-only-old-dispatcher-can-no (Pipeline 2.0), step s3 of 4. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s3 (already cut from main) · branch claude/pipeline-2-only-old-dispatcher-can-no--s3.\n\n## Your step\nUpdate spec, expected-state and docs for 'Pipeline 2 only'; no code changes. In framework/spec/ find the build-orchestrator / pipeline spec and expected-state files and record: every new or queued build has flow \"pipeline-2\"; the builds@1 dispatcher tick() is retired as a launcher and refuses with reason \"legacy-dispatcher-retired\"; queued flowless builds are restamped to pipeline-2; a legacy build that is already running finishes and nothing else starts on the old path. In framework/spec/PORTING.md add the deferred gap: no Android/Kotlin work was done for this change, and what a port would need (flow stamp on filing, refusal in the legacy launcher). Update any docs page that describes pipeline.mjs request / orchestrator act add so it says builds run on Pipeline 2 only. Do not touch apps/console-web/plugins/build-orchestrator/README.md (another step owns it). Commit.\n\nFiles: framework/spec/PORTING.md, framework/spec/ (build orchestrator / pipeline spec and expected-state files), docs/. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Dec 2 2026 (voice): Pipeline 2 is the only thing that may launch a build. Found Dec 2: builds filed with pipeline.mjs request (orchestrator act add) get no flow and run on the old builds@1 dispatcher in apps/console-web/plugins/build-orchestrator/pipeline.mjs tick(), which has no one-at-a-time lock (its plan showed 2 launches at once). Goal: every new or queued build is flow=pipeline-2; the old launch path refuses; a test proves it. A legacy build that is already running finishes; nothing else ever starts on the old path. Keep changes small. No new Android/Kotlin work (record deferred gaps in framework/spec/PORTING.md).\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Make Pipeline 2 the only launcher, in apps/console-web/plugins/build-orchestrator/pipeline.mjs only. (a) The request / orchestrator 'act add' path stamps flow:\"pipeline-2\" on every build it files, overwriting a missing or different flow. (b) tick() in the old builds@1 dispatcher never launches anything: for a queued or new build whose flow is not \"pipeline-2\" it restamps flow:\"pipeline-2\" and leaves it queued for Pipeline 2; it does not spawn a session or worktree. (c) The old launch function itself refuses with a non-throwing result {ok:false, reason:\"legacy-dispatcher-retired\"} and one log line, so any other caller is also blocked. (d) A legacy build that is already running is left alone: tick() may still observe, finish and land it, but never starts another step or session for it beyond what completing needs. Keep the diff small, no new files, no Android/Kotlin work. Use the exact strings \"pipeline-2\" and \"legacy-dispatcher-retired\"; the test step asserts on them. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-02T06:38:31.215Z",
+   "doneAt": "2026-12-02T06:39:07.229Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Audit every other place that files or queues a build and make each stamp flow:\"pipeline-2\". Do NOT edit apps/console-web/plugins/build-orchestrator/pipeline.mjs (another step owns it). Look in the other files of apps/console-web/plugins/build-orchestrator/ (routes, store helpers, Plan Studio hand-off, fix-build or follow-up creators) and in apps/console-web/server/ for code that creates build records or calls the old dispatcher's launch directly. Where a record is created without a flow, set flow:\"pipeline-2\". Where something calls the old launch path directly, remove the call or route it to the Pipeline 2 entry point. If nothing needs changing, commit a short note of what was checked under a 'Pipeline 2 only' heading in apps/console-web/plugins/build-orchestrator/README.md. Keep changes minimal. Commit.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "",
+   "doneAt": "2026-12-02T06:33:55.959Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Update spec, expected-state and docs for 'Pipeline 2 only'; no code changes. In framework/spec/ find the build-orchestrator / pipeline spec and expected-state files and record: every new or queued build has flow \"pipeline-2\"; the builds@1 dispatcher tick() is retired as a launcher and refuses with reason \"legacy-dispatcher-retired\"; queued flowless builds are restamped to pipeline-2; a legacy build that is already running finishes and nothing else starts on the old path. In framework/spec/PORTING.md add the deferred gap: no Android/Kotlin work was done for this change, and what a port would need (flow stamp on filing, refusal in the legacy launcher). Update any docs page that describes pipeline.mjs request / orchestrator act add so it says builds run on Pipeline 2 only. Do not touch apps/console-web/plugins/build-orchestrator/README.md (another step owns it). Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-02T06:36:36.302Z",
+   "doneAt": "2026-12-02T06:38:31.215Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Tests and report. Add a new test file apps/console-web/plugins/build-orchestrator/tests/pipeline-2-only.test.mjs (follow the plugin's existing test location and runner if they differ) that proves the following contract, which the pipeline.mjs step implements in a parallel worktree: (1) a build filed through pipeline.mjs request / orchestrator act add gets flow \"pipeline-2\"; (2) with two queued builds that have no flow, the old dispatcher tick() launches nothing (stub or spy the launcher and assert zero spawns, never two at once) and both end up flow \"pipeline-2\" and still queued; (3) calling the old launch function directly returns {ok:false, reason:\"legacy-dispatcher-retired\"}; (4) a legacy build already marked running is not killed or relaunched by tick(). Add one gate drill case to the existing gate drill fixtures in the build-orchestrator plugin: a flowless build filed by 'act add' must be refused by the old path. Run the suite; these tests are expected to fail in this worktree until the branches merge, so write them against the contract and record the actual output honestly. Write _claude/builds/reports/pipeline-2-only-old-dispatcher-can-no.md: what changed, the contract strings, test results as actually run, the legacy running-build behaviour, and the deferred Android/Kotlin gap pointing to framework/spec/PORTING.md. Do not edit pipeline.mjs. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-02T06:33:55.959Z",
+   "doneAt": "2026-12-02T06:36:36.302Z",
+   "actualMin": 3,
+   "done": true
+  }
+ ],
+ "branch": "lander/pipeline-2-only-old-dispatcher-can-no",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1065,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1065"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-02T14:58:46.180Z",
+ "landedAt": "2026-12-02T14:58:46.180Z",
+ "files": [],
+ "areas": [],
+ "tests": [
+  {
+   "name": "a build filed through request / act add is a Pipeline 2.0 build ✗ pipeline.mjs request: filed-by-request has flow \"pipeline-2\": got \"\", want \"pipeline-2\" ✗ pipeline.mjs request --queue: filed-by-request-and-queued has flow \"pipeline-2\": got \"\", want \"pipeline-2\" ✗ orchestrator.mjs act add: filed-by-",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "two queued builds with no flow: the old dispatcher tick starts nothing ✓ planted: two builds in the Queue with no flow, two free worker accounts ✗ the launcher was never called (zero spawns): got [\"old-one\",\"old-two\"], want [] ✗ never two at once (2 launcher call(s) in one tick) ✗ the tick reports n",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "the old launch function, called directly, refuses ✓ launch() answers instead of throwing ✗ launch() answers { ok: false, reason: \"legacy-dispatcher-retired\" }: got {}, want {\"ok\":false,\"reason\":\"legacy-dispatcher-retired\"} ✗ the answer names no session ✗ the launcher was never called: got [\"direct\"]",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "a builds@1 build that is already running is left to finish ✓ planted: a running build with no flow and a live session ✓ it is still running after the tick ✓ the same session, account, run count and launch time: not relaunched ✓ the tick ended no run ✓ no failure recorded, no retry started ✓ the tick",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "the gate drill case: a flowless build filed by act add is refused by the old path ✓ the drill ran the gate legacy-launch ✗ CAUGHT: MISSED: the old dispatcher tick started drill-legacy-launch (1 launcher call(s)); filed with flow \"none\", planted with flow \"none\"; the build is now running ✗ the drill ",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "13 of 29 checks pass, 16 fail. Cases 1, 2, 3 and 5 fail; case 4 passes in full.",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "Case 2 is the Dec 2 fault reproduced on main: one tick called the launcher for old-one and old-two together.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "Every failing check is one the contract is meant to turn. None fails for a reason of the test's own (the planted state checks and the drill run itself pass).",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "No other suite was run by this step. No existing test file was changed.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  }
+ ],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "_claude/builds/reports/pipeline-2-only-old-dispatcher-can-no.md",
+ "open": [
+  "Not wired into CI or the nightly drill. `.github/workflows/android.yml` (where the plugin's tests are listed) and `deploy/gate-drill/drill.mjs` / its systemd unit are outside this step's files. Until someone adds the test line to the workflow and `AXF_GATE_DRILL_EXTRA` (or a `GATES` row) to the drill, both run only by hand.",
+  "\"Still queued\" is asserted literally (`status: \"queued\"`), as the brief states it. `queued` is not a pipeline-2@1 status (`BUILD_FLOW` starts `pending`, `splitting`, `split`). If the `pipeline.mjs` step moves the migrated builds to a Pipeline 2.0 status instead, those two checks in case 2 fail and the brief or the test needs a decision.",
+  "Zero launcher calls in case 2 covers every path in that tick, the Pipeline 2.0 pass included. If the merged code lets Pipeline 2.0 start one of the migrated builds in the same tick, the \"zero spawns\" check fails although the old path did nothing; the tick's own `launched` / `plan.launches` checks are the ones specific to the old path.",
+  "The drill case strips `flow` after `act add` to plant the Dec 2 state. If the merged store refuses to drop the flow, the case still passes as long as the tick starts nothing and the direct launch answers `legacy-dispatcher-retired`; its detail line says which flow it was planted with."
+ ]
+}

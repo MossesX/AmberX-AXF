@@ -853,30 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 03:30 UTC · `watchdog-switches-accounts-when-credits` note (all) · claude-overnight
-- 2026-12-01 03:30 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 03:30 UTC · `fix-builds-open-their-draft-pr-their-own` added (0 steps) (all) · orchestrator
-- 2026-12-01 03:31 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 03:33 UTC · `whole-console-drivable-by-voice` note (all) · lander
-- 2026-12-01 03:36 UTC · `fix-whole-console-drivable-by-voice-1` → pr-pulling-main (all) · lander
-- 2026-12-01 03:36 UTC · `fix-whole-console-drivable-by-voice-1` → running-ci (all) · lander
-- 2026-12-01 03:38 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 03:57 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-12-01 04:11 UTC · `fix-whole-console-drivable-by-voice-1` → merging-main (all) · lander
-- 2026-12-01 04:11 UTC · `fix-whole-console-drivable-by-voice-1` → landed, merged, note (all) · lander
-- 2026-12-01 04:11 UTC · `whole-console-drivable-by-voice` note (all) · lander
-- 2026-12-01 04:13 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 04:17 UTC · `whole-console-drivable-by-voice` → pr-pulling-main, note (all) · lander
-- 2026-12-01 04:17 UTC · `whole-console-drivable-by-voice` → running-ci (all) · lander
-- 2026-12-01 05:00 UTC · `whole-console-drivable-by-voice` → merging-main (all) · lander
-- 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` note (all) · lander
-- 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` → landed, merged, note (all) · lander
-- 2026-12-01 05:01 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-12-01 05:12 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-12-01 05:16 UTC · `watchdog-switches-accounts-when-credits` → running-ci, note (all) · lander
-- 2026-12-01 05:28 UTC · `re-bake-console-framework-copy-console` added (1 steps) (all) · claude-overnight
-- 2026-12-01 05:28 UTC · `re-bake-console-framework-copy-console` s1 done, → landing (all) · claude-overnight
-- 2026-12-01 05:28 UTC · `re-bake-console-framework-copy-console` branch claude/re-bake-console-framework-copy-console, PR #1055 (all) · builds-live
 - 2026-12-01 05:29 UTC · `re-bake-console-framework-copy-console` → build-complete, note (all) · dispatcher
 - 2026-12-01 05:55 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
 - 2026-12-01 05:55 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
@@ -1253,6 +1229,30 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 15:03 UTC · `pipeline-2-only-old-dispatcher-can-no` → merging-main (all) · lander
 - 2026-12-02 15:04 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
 - 2026-12-02 15:04 UTC · `pipeline-2-only-old-dispatcher-can-no` → landed, merged, note (all) · lander
+- 2026-12-02 15:05 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
+- 2026-12-02 15:55 UTC · `ci-run-only-what-changed-no-second-run` → queued, note (all) · claude-loop
+- 2026-12-02 15:56 UTC · `ci-run-only-what-changed-no-second-run` → pending, note (all) · dispatcher
+- 2026-12-02 15:56 UTC · `ci-run-only-what-changed-no-second-run` → splitting (all) · orchestrator
+- 2026-12-02 15:56 UTC · `ci-run-only-what-changed-no-second-run` → split (all) · orchestrator
+- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` → pulling-main (all) · orchestrator
+- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` branch lander/ci-run-only-what-changed-no-second-run, PR 1072, note (all) · orchestrator
+- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` → assigning-models (all) · orchestrator
+- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` → ready, note (all) · orchestrator
+- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 15:58 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 15:58 UTC · `ci-run-only-what-changed-no-second-run` → sending (all) · orchestrator
+- 2026-12-02 15:58 UTC · `ci-run-only-what-changed-no-second-run` → building (all) · orchestrator
+- 2026-12-02 15:59 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` → build-complete (all) · headless
+- 2026-12-02 16:14 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 16:20 UTC · `ci-run-only-what-changed-no-second-run` → merging-pr, note (all) · lander
+- 2026-12-02 16:21 UTC · `ci-run-only-what-changed-no-second-run` → pr-pulling-main (all) · lander
+- 2026-12-02 16:21 UTC · `ci-run-only-what-changed-no-second-run` → running-ci (all) · lander
+- 2026-12-02 17:02 UTC · `ci-run-only-what-changed-no-second-run` → merging-main (all) · lander
+- 2026-12-02 17:03 UTC · `ci-run-only-what-changed-no-second-run` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
