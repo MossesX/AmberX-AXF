@@ -1,0 +1,4 @@
+Build: big-pipeline-test-every-gate-constraint
+Step: s4 (file 4 of 7)
+Created (UTC): 2026-12-02T17:34:28Z
+This is a nothing file for the Pipeline 2.0 test; it exists only so the step has something to commit.
