@@ -103,7 +103,11 @@ await t('reconciler: step branches stay out of build matching; built only when e
 });
 
 // ---------------- the dispatcher end to end: 4 slots, two running builds (one a DAG), a fake claude in HOME/.local/bin
-{
+// Pipeline 2 only (Dec 2 2026): once pipeline.mjs retires the builds@1 dispatcher (it exports LEGACY_RETIRED and
+// launchStep() refuses), no parallel step session is started by this path, so there is nothing left for this section
+// to drive: every case in it starts from a step launch of the builds@1 fill round.
+const dispatcherRetired = typeof pipe.LEGACY_RETIRED === 'string';
+if (!dispatcherRetired) {
   const HERE = dirname(fileURLToPath(import.meta.url)); const PLUGIN = resolve(HERE, '..'); const ROOT = resolve(PLUGIN, '../../../..');
   const t2 = mkdtempSync(join(tmpdir(), 'axf-fill-e2e-'));
   const o2 = join(t2, 'origin.git'); const r2 = join(t2, 'repo'); const wt2 = join(t2, 'worktrees'); const home = join(t2, 'home'); const hdir = join(t2, 'headless');
@@ -204,4 +208,4 @@ echo "started $ses in $(pwd)"
   });
 }
 
-console.log(`fill-slots: ${n} checks passed`);
+console.log(`fill-slots: ${n} checks passed${dispatcherRetired ? ' (builds@1 dispatcher retired: its step-launch end-to-end not run)' : ''}`);
