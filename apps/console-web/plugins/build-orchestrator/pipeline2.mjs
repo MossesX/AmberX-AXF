@@ -91,6 +91,7 @@ import { syncGrants } from '../../../../framework/cli/emergency-builds.mjs';
 import * as triage from '../../../../framework/cli/model-triage.mjs';
 import * as GATE from '../../../../framework/cli/build-gate.mjs';
 import * as hand from '../../../../framework/cli/hand-build.mjs';
+import { fixBranchName, normFixFor } from '../../../../framework/core/fix-pr.mjs';
 import * as budget from '../../../../framework/cli/build-budget.mjs';
 import { readSwitches, waitingOf } from '../../../../deploy/account-switch.mjs';
 
@@ -770,7 +771,13 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
  * AXF_P2_DRAFT_PR=off turns it off; AXF_P2_DRAFT_PR_CMD (tests) is a command that prints { number, url } as JSON.
  */
 export const DRAFT_PR_RETRY_MS = 5 * 60e3;
-export const prBranch = (b) => `lander/${b.id}`;
+/**
+ * The branch a build's PR is on. A fix build (fix-pr@1): the fix branch itself, as its record has it (fix-branch@1:
+ * `fixBranchName` made it; its session pushes there and the lander opens the PR there), never a lander/… copy.
+ * Any other build: the lander's branch.
+ */
+export const isFixBuild = (b) => !!normFixFor(b?.fixFor);
+export const prBranch = (b) => (isFixBuild(b) ? str(b.branch, 200) || fixBranchName(b.id) : `lander/${b.id}`);
 const prTriesFile = () => join(PL.pipeDir(), 'draft-pr-tries.json');
 const readTries = () => { try { return JSON.parse(readFileSync(prTriesFile(), 'utf8')) ?? {}; } catch { return {}; } };
 
@@ -805,7 +812,14 @@ export function openDraftPr(b, env = process.env) {
   }
   if ((env.AXF_PIPELINE_WORKTREE_MODE || 'git') === 'mkdir') return null; // a test harness without git
   const { git, need, slug, api } = github(env);
-  if (!need(git('ls-remote', '--heads', 'origin', branch), `looking for ${branch}`)) {
+  const fix = isFixBuild(b);
+  if (fix) {
+    // a fix build's PR is on the branch its session pushes to: no start commit is ever put on it (the session's push
+    // would be refused), so the PR is opened once the fix is there. Until then there is no PR and nothing to show
+    if (!need(git('ls-remote', '--heads', 'origin', branch), `looking for ${branch}`)) return null;
+    need(git('fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main', `+refs/heads/${branch}:refs/remotes/origin/${branch}`), `fetching ${branch}`);
+    if (!(Number(need(git('rev-list', '--count', `origin/main..origin/${branch}`), `reading ${branch}`)) > 0)) return null;
+  } else if (!need(git('ls-remote', '--heads', 'origin', branch), `looking for ${branch}`)) {
     need(git('fetch', '-q', 'origin', 'main'), 'fetching main');
     const who = git('config', 'user.email').stdout?.trim() ? [] : ['-c', 'user.name=AXF orchestrator', '-c', 'user.email=orchestrator@axf.local'];
     const sha = need(git(...who, 'commit-tree', 'origin/main^{tree}', '-p', 'origin/main', '-m', `Build ${b.id}: started [skip ci]\n\nAn empty commit so the build has a draft PR from the start. The lander replaces it with the build's steps.`), 'the start commit');
@@ -814,7 +828,9 @@ export function openDraftPr(b, env = process.env) {
   const open = api('GET', `/repos/${slug}/pulls?state=open&head=${encodeURIComponent(`${slug.split('/')[0]}:${branch}`)}`);
   let pr = Array.isArray(open.data) && open.data[0] ? open.data[0] : null;
   if (!pr) {
-    const body = [`Build \`${b.id}\`${b.number ? ` (${b.number})` : ''}: opened by the orchestrator the moment the build started, so the builds store carries its PR from the start.`, '', 'Draft until the build is built: the lander puts the build\'s steps on this branch, runs CI once and merges it.'].join('\n');
+    const body = (fix
+      ? [`Fix build \`${b.id}\` for \`${normFixFor(b.fixFor).build}\` (attempt ${normFixFor(b.fixFor).attempt}): the fix's own PR, on the branch its session pushes to (\`${branch}\`).`, '', 'Draft until the fix session ends: the lander then runs CI once on this branch and merges it.']
+      : [`Build \`${b.id}\`${b.number ? ` (${b.number})` : ''}: opened by the orchestrator the moment the build started, so the builds store carries its PR from the start.`, '', 'Draft until the build is built: the lander puts the build\'s steps on this branch, runs CI once and merges it.']).join('\n');
     const make = (draft) => api('POST', `/repos/${slug}/pulls`, { title: str(b.title || b.id, 100), head: branch, base: 'main', body, draft });
     let made = make(true);
     if (made.code === 422 && /draft/i.test(JSON.stringify(made.data ?? ''))) made = make(false); // a repository without draft PRs

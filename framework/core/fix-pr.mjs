@@ -130,7 +130,8 @@ export function fixPrsView(b, { builds = [], repoUrl = '' } = {}) {
   const url = (pr) => (pr && repoUrl ? `${String(repoUrl).replace(/\/+$/, '')}/pull/${pr}` : '');
   const chain = normFixPrs(b?.fixPrs).map((l) => {
     const f = by.get(l.build); const pr = l.pr || int(f?.pr);
-    return { ...l, pr, n: l.attempt, label: FIX_STATE_LABEL[l.state], tone: FIX_STATE_TONE[l.state], title: str(f?.title, 300), url: url(pr), target: fixPrTarget(b?.id, l.attempt), address: fixPrAddress(b?.id, l.attempt) };
+    // the branch is the fix build's own (its record: what its session pushes to and its PR is on); the link's until then
+    return { ...l, branch: str(f?.branch, 200) || l.branch || fixBranchName(l.build), pr, n: l.attempt, label: FIX_STATE_LABEL[l.state], tone: FIX_STATE_TONE[l.state], title: str(f?.title, 300), url: url(pr), target: fixPrTarget(b?.id, l.attempt), address: fixPrAddress(b?.id, l.attempt) };
   });
   const last = chain.at(-1) || null;
   return {

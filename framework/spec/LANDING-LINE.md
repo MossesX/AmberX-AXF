@@ -57,7 +57,19 @@ The rules, in order:
    from `origin/main`, carrying only the fix for the failing checks. No feature work. Its build ID is not made by the
    lander (build-id@1, `BUILD-ID.md`): the lander asks the one maker on the VPS with the words `Fix <build> <n>`
    (`fixBuildTitle`), which usually answers `fix-<build>-<n>`; the branch is named after the id it got
-   (`fixBranchOfId`), and the fix build has its plan in Plan Studio like every build.
+   (`fixBranchName`, see "One branch per fix build"), and the fix build has its plan in Plan Studio like every build.
+   **One branch per fix build** (fix-branch@1, Dec 2 2026): the name has one maker, `fixBranchName(build, attempt)`
+   in `framework/core/fix-pr.mjs`, exported by `deploy/lander/fix-pr.mjs` (`fixBranchName(fixBuildId)` gives the same
+   branch from the fix build's own id; shell callers read it with `node deploy/lander/fix-pr.mjs branch <fix build>`
+   or `branch <build> --attempt <n>`). It is stored on the fix build's record (`branch`) when the build is opened, and
+   from then on the record is read, never named again. The three parties hold that one name:
+   - the opener cuts it from `origin/main` (`cutFixBranch`);
+   - the fix session's worktree is on it and pushes only to it (`deploy/claude-headless.sh` refuses a fix launch on any
+     other branch; `framework/cli/hand-build.mjs` pushes the record's branch at a clean end);
+   - the fix build's PR has it as its head: the lander (`run.mjs` `merging-pr`) and the orchestrator's draft PR
+     (`pipeline2.mjs` `prBranch`) open the PR on the fix branch itself, never on a `lander/…` copy, and no start commit
+     is ever put on it.
+   No other file builds a fix branch string; `check-landing-line.mjs` fails on one.
 3. The fix build lands by itself, ahead of its original in the line: one CI run, merged with its head pinned.
 4. A fix whose CI run is red is closed and the next fix attempt (`n + 1`) is opened the same way, again off main.
    The chain has no cap: it goes on until one is green. After 3 attempts a systems check banner item says so; the
@@ -187,6 +199,7 @@ These are the routes the pending builds `auto-lander-settings-log-placeholder` a
 | --- | --- | --- | --- | --- | --- |
 | The line (fix chain under each original) | `GET /api/plugins/merge-queue/landing` | `merge_queue_landing` (plugin-commands@1) | `node framework/cli/landing-line.mjs status`, `node deploy/lander/run.mjs line` | `merge-queue.landing` ("what is landing") | `view:merge-queue` | <!-- axf-plugin:merge-queue -->
 | A build's fix PRs | `GET /api/plugins/build-orchestrator/fix-prs/<build>` | `build_orchestrator_fix_prs` (read), `build_orchestrator_action_fix_prs` (opens it) | `orchestrator.mjs fix-prs <id>`, `axf build-orchestrator fix-prs --build <id>`, `node deploy/lander/fix-pr.mjs status <id>` | `build.fixPrs` ("fix PRs of …") | `row:<build>/fix-pr:<n>` | <!-- axf-plugin:build-orchestrator -->
+| A fix build's branch (fix-branch@1) | the `branch` of each attempt in `GET /api/plugins/build-orchestrator/fix-prs/<build>` | `build_orchestrator_fix_prs` (each attempt's `branch`) | `node deploy/lander/fix-pr.mjs branch <fix build>`, `… branch <build> --attempt <n>` (`--json`: `fix-branch@1`), `orchestrator.mjs fix-prs <id>` | `build.fixPrs` (reads the same record) | `row:<build>/fix-pr:<n>` | <!-- axf-plugin:build-orchestrator -->
 | A plan item's fix PRs | `GET /api/plugins/plan-studio-2/fix-prs/<item>` | `plan_studio_2_fix_prs` (read), `plan_studio_2_action_fix_prs` (opens it) | `tree.mjs fix-prs <item>`, `axf plan-studio-2 fix-prs --plan_id <item>` | `plan.fixPrs` ("fix PRs of the … plan") | `action:plan-studio-2.fix-prs:<item>` (the plan comes forward); each link carries the orchestrator's `row:<build>/fix-pr:<n>` | <!-- axf-plugin:plan-studio-2 -->
 
 Every transport answers with the same record (`fix-prs@1`: `{ build, fixFor, fixPrs, chain, state, label, needsLook }`).

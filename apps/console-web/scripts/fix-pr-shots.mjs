@@ -14,6 +14,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fixBranchName } from '../../../framework/core/fix-pr.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = process.env.FP_SHOTS_APP || join(HERE, '..');
@@ -36,7 +37,7 @@ const row = (id, title, status, steps, min, extra = {}) => {
   return { id, title, status, attempt: 0, flow: 'pipeline-2', emergency: false, emergencyBy: '', steps, done, total: steps.length, model: one('model'), account: one('account'), slot: one('slot'), prNumber: 0, pr: '', branch: `claude/${id}`, at: ago(min), by: 'lander', createdAt: ago(min + 95), updatedAt: ago(min), clash: null, fix: null, ...extra };
 };
 const TITLES = { 'skins-hot-swap': 'Skins: hot-swap tokens', 'help-coverage-gate': 'Help: coverage gate', 'voice-wake-word': 'Voice: wake word' };
-const link = (build, attempt, state, pr, label, tone) => ({ attempt, build: `fix-${build}-${attempt}`, pr, branch: `fix/${build}-${attempt}`, state, label, tone, url: pr ? `${REPO}/pull/${pr}` : '', title: `Fix CI: ${TITLES[build]} (attempt ${attempt})`, at: ago(40 - attempt * 12), target: `row:${build}/fix-pr:${attempt}`, address: `row:${build}/step:fix-pr-${attempt}` });
+const link = (build, attempt, state, pr, label, tone) => ({ attempt, build: `fix-${build}-${attempt}`, pr, branch: fixBranchName(build, attempt), state, label, tone, url: pr ? `${REPO}/pull/${pr}` : '', title: `Fix CI: ${TITLES[build]} (attempt ${attempt})`, at: ago(40 - attempt * 12), target: `row:${build}/fix-pr:${attempt}`, address: `row:${build}/step:fix-pr-${attempt}` });
 const CHAIN = [link('skins-hot-swap', 1, 'ci-red', 1051, 'CI red', 'danger'), link('skins-hot-swap', 2, 'fix-open', 1053, 'Fix PR open', 'info')];
 const ROWS = [
   row('skins-hot-swap', 'Skins: hot-swap tokens', 'failed', [

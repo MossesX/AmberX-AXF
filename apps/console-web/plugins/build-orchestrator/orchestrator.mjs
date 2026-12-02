@@ -102,7 +102,8 @@ export function resolveId(store, id) {
 /**
  * A build's fix PRs (fix-prs@1; fix-pr@1: red CI is fixed by its own PR off main), read from the builds store, or null
  * when the build is not there. An original answers with its chain; a fix build with the build it fixes and the chain
- * it is part of. Read-only: the lander writes these records (deploy/lander/fix-pr.mjs).
+ * it is part of. Read-only: the lander writes these records (deploy/lander/fix-pr.mjs). Each attempt's `branch` is the
+ * fix build's one branch (fix-branch@1, `fixBranchName`): where its session pushes and what its PR's head is.
  */
 export function fixPrsOf(id, store = loadStore()) {
   const real = resolveId(store, id);
