@@ -103,6 +103,20 @@ eq(readFileSync(join(tmp, 'pr-calls'), 'utf8').trim().split('\n'), ['alpha lande
 ok(r.prs.some((x) => x.id === 'alpha' && x.pr === 90210), 'the pass reports it');
 ok(A.notes.some((x) => /Draft PR #90210/.test(x.text)), 'a note says so');
 
+console.log('a fix build gets its draft PR on its own fix branch, the one its session pushes to');
+eq(F.prBranch({ id: 'alpha' }), 'lander/alpha', 'a build is on lander/<id>');
+eq(F.prBranch({ id: 'alpha', branch: 'claude/alpha' }), 'lander/alpha', 'a build with its own branch but no fixFor stays on lander/<id>');
+eq(F.prBranch({ id: 'fix-alpha-1', branch: 'fix/alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'fix/alpha-1', 'a fix build is on fix/<build>-<n>');
+eq(F.prBranch({ id: 'fix-alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'lander/fix-alpha-1', 'a fix build without a branch falls back to lander/<id>');
+ok(F.seedsStartCommit({ id: 'alpha' }), 'lander/<id> may get the empty start commit');
+ok(!F.seedsStartCommit({ id: 'fix-alpha-1', branch: 'fix/alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'a fix branch never gets one (the session push must stay a fast-forward)');
+{ const fb = { id: 'fix-alpha-1', title: 'Fix CI: alpha (attempt 1)', branch: 'fix/alpha-1', fixFor: { build: 'alpha', attempt: 1 } };
+  const before = readFileSync(join(tmp, 'pr-calls'), 'utf8');
+  eq(F.openDraftPr(fb), { number: 90210, url: 'https://github.example/pull/90210', branch: 'fix/alpha-1' }, 'openDraftPr opens it on the fix branch');
+  F.readyDraftPr({ ...fb, pr: '90210' });
+  eq(readFileSync(join(tmp, 'pr-calls'), 'utf8').slice(before.length).trim().split('\n'), ['fix-alpha-1 fix/alpha-1', 'ready 90210'], 'the PR command is asked for fix/alpha-1, not lander/fix-alpha-1');
+  writeFileSync(join(tmp, 'pr-calls'), before); }
+
 console.log('one splitter per build: a second pass never writes over the first');
 // beta's plan touches other files than alpha (which is still building)
 const design2 = join(tmp, 'design2.json');

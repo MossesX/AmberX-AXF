@@ -766,11 +766,18 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
  * yet, so the branch starts as one empty commit on main marked [skip ci]: CI is held until real commits arrive. The
  * lander later force-pushes the combined step branches to the same branch, so this PR is the one that lands. Once the
  * build is built the PR is taken out of draft (readyDraftPrs), since GitHub refuses to merge a draft.
+ * A fix build (`fixFor` set) is the exception: the lander has already cut its branch fix/<build>-<n> off main
+ * (deploy/lander/fix-pr.mjs) and the fix session pushes there, so its PR is on that branch, the one the lander's
+ * ownPr() looks at. A PR on lander/<id> would never receive the fix commits. That branch gets no empty start commit
+ * (the session's push must stay a fast-forward): until the first fix commit is pushed GitHub has nothing to open a PR
+ * from, and the PR is opened on a later try.
  * A failure never stops the build: it is logged and tried again after DRAFT_PR_RETRY_MS.
  * AXF_P2_DRAFT_PR=off turns it off; AXF_P2_DRAFT_PR_CMD (tests) is a command that prints { number, url } as JSON.
  */
 export const DRAFT_PR_RETRY_MS = 5 * 60e3;
-export const prBranch = (b) => `lander/${b.id}`;
+export const prBranch = (b) => (b?.fixFor?.build && str(b.branch, 200) && !/^lander\//.test(b.branch) ? str(b.branch, 200) : `lander/${b.id}`);
+/** Whether the orchestrator may seed the PR branch with an empty start commit: only on lander/<id>, never on a fix build's own branch. */
+export const seedsStartCommit = (b) => prBranch(b) === `lander/${b?.id}`;
 const prTriesFile = () => join(PL.pipeDir(), 'draft-pr-tries.json');
 const readTries = () => { try { return JSON.parse(readFileSync(prTriesFile(), 'utf8')) ?? {}; } catch { return {}; } };
 
@@ -806,6 +813,7 @@ export function openDraftPr(b, env = process.env) {
   if ((env.AXF_PIPELINE_WORKTREE_MODE || 'git') === 'mkdir') return null; // a test harness without git
   const { git, need, slug, api } = github(env);
   if (!need(git('ls-remote', '--heads', 'origin', branch), `looking for ${branch}`)) {
+    if (!seedsStartCommit(b)) throw new Error(`${branch} is not on GitHub yet: the lander cuts it and the fix session pushes to it; the PR is opened once it is there`);
     need(git('fetch', '-q', 'origin', 'main'), 'fetching main');
     const who = git('config', 'user.email').stdout?.trim() ? [] : ['-c', 'user.name=AXF orchestrator', '-c', 'user.email=orchestrator@axf.local'];
     const sha = need(git(...who, 'commit-tree', 'origin/main^{tree}', '-p', 'origin/main', '-m', `Build ${b.id}: started [skip ci]\n\nAn empty commit so the build has a draft PR from the start. The lander replaces it with the build's steps.`), 'the start commit');
@@ -818,6 +826,7 @@ export function openDraftPr(b, env = process.env) {
     const make = (draft) => api('POST', `/repos/${slug}/pulls`, { title: str(b.title || b.id, 100), head: branch, base: 'main', body, draft });
     let made = make(true);
     if (made.code === 422 && /draft/i.test(JSON.stringify(made.data ?? ''))) made = make(false); // a repository without draft PRs
+    if (made.code === 422 && /no commits between/i.test(JSON.stringify(made.data ?? ''))) throw new Error(`${branch} has no commits ahead of main yet: the PR is opened once the first one is pushed`);
     if (made.code !== 201) throw new Error(`opening the PR: GitHub ${made.code} ${str(made.data?.message, 200)}`);
     pr = made.data;
   }
