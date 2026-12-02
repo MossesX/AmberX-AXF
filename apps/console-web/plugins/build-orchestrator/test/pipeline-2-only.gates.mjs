@@ -32,10 +32,14 @@ export const RETIRED = 'legacy-dispatcher-retired';
 export function rig(dir) {
   const p = (...a) => join(dir, ...a);
   for (const d of ['pipeline', 'slots', 'headless', 'accounts', 'workers', 'worktrees', 'claude-home']) mkdirSync(p(d), { recursive: true });
+  // axf-data: not data (test helper: a fake saved login in the scratch host)
   for (const name of ['console', 'w-max', 'w-pro']) { mkdirSync(p('accounts', name), { recursive: true }); writeFileSync(p('accounts', name, '.credentials.json'), '{}'); }
   writeFileSync(p('accounts', '.active'), 'console\n');
+  // axf-data: not data (test helper: the fake accounts the scratch host has seen)
   writeFileSync(p('workers', 'seen.json'), JSON.stringify({ console: { email: 'c@x', plan: 'max' }, 'w-max': { email: 'max@x', plan: 'max' }, 'w-pro': { email: 'pro@x', plan: 'max' } }));
+  // axf-data: not data (test helper: the worker list of the scratch host)
   writeFileSync(p('workers', 'workers.json'), JSON.stringify({ workers: ['w-max', 'w-pro'] }));
+  // axf-data: not data (test helper: an empty Claude config for the scratch host)
   writeFileSync(p('claude-global.json'), '{}');
   const log = p('launches.log');
   // the spy: one line per start asked for, then the answer a real launcher gives

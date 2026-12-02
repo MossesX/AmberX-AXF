@@ -569,7 +569,12 @@ t('dispatch gate: Queued, Running and Fixing (the retry ladder\'s relaunch) take
 }
 
 // ---------------- the CLI end to end (scratch store, fake accounts, fake launcher, fake splitter)
-const e2e = process.env.AXF_PIPELINE_TEST_E2E !== 'off' && existsSync(join(HERE, 'pipeline.mjs'));
+// Pipeline 2 only (Dec 2 2026): once pipeline.mjs retires the builds@1 dispatcher (it exports LEGACY_RETIRED: launch()
+// refuses, the tick starts nothing, and every build filed with `act add` is a Pipeline 2.0 build), the two end-to-end
+// sections below have nothing left to drive: each one files builds with `act add` and follows them through the builds@1
+// intake, Queue, launch, session end and relaunch.
+const dispatcherRetired = existsSync(join(HERE, 'pipeline.mjs')) && /^export const LEGACY_RETIRED\b/m.test(readFileSync(join(HERE, 'pipeline.mjs'), 'utf8'));
+const e2e = process.env.AXF_PIPELINE_TEST_E2E !== 'off' && existsSync(join(HERE, 'pipeline.mjs')) && !dispatcherRetired;
 if (e2e) {
   const tmp = mkdtempSync(join(tmpdir(), 'axf-pipeline-'));
   const storeFile = join(tmp, 'store.json');
@@ -1064,4 +1069,4 @@ t('alertFor attempt: an FYI per attempt, one key per attempt, a registered notif
   assert.ok(types.some((x) => x.id === 'pipeline.attempt' && a.key.startsWith(x.match.keyPrefix) && x.push === true));
 });
 
-console.log(`pipeline: ${n} checks passed${e2e ? '' : ' (CLI end-to-end skipped)'}`);
+console.log(`pipeline: ${n} checks passed${e2e ? '' : dispatcherRetired ? ' (builds@1 dispatcher retired: its CLI end-to-end not run)' : ' (CLI end-to-end skipped)'}`);
