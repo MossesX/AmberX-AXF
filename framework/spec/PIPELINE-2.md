@@ -13,9 +13,36 @@ One source of truth: the builds store (builds@1, on Postgres via axf-data in cut
 
 ## Which builds
 
-A build is in the contract when `flow: "pipeline-2"`. Plan Studio's Send to orchestrator sets it; any write that gives a
-build a Pipeline 2.0-only status (`splitting` … `merging-main`) sets it too. Builds made before keep their builds@1
-statuses (`queued`, `running`, …) and the old dispatcher path; nothing migrates them.
+A build is in the contract when `flow: "pipeline-2"`. Every way of filing a build sets it (Plan Studio's Send to
+orchestrator, `pipeline.mjs request`, the orchestrator's `act add`); any write that gives a build a Pipeline 2.0-only
+status (`splitting` … `merging-main`) sets it too. Every new or queued build is in the contract: see Pipeline 2 only
+below. The only builds left outside it are builds@1 builds that were already running when the old dispatcher was
+retired; they finish on their builds@1 statuses and nothing joins them.
+
+## Pipeline 2 only (Dec 2 2026)
+
+Brett, Dec 2 2026: Pipeline 2.0 is the only thing that may launch a build. Found the same day: a build filed with
+`pipeline.mjs request` (the orchestrator's `act add`) got no `flow` and ran on the builds@1 dispatcher
+(`pipeline.mjs tick()`), which has no one-at-a-time lock; its plan showed two launches at once.
+
+- **Filing.** Every new build is written with `flow: "pipeline-2"` and status `pending`, whoever files it: Plan Studio,
+  `pipeline.mjs request`, the orchestrator's `act add`, REST, MCP. No surface files a build without a flow.
+- **The old launcher refuses.** The builds@1 dispatcher's `tick()` is retired as a launcher. Its `launch()` and
+  `launchStep()` start no session, worktree, claim or dispatch token: each returns
+  `{ ok: false, reason: "legacy-dispatcher-retired" }` without throwing and writes one log line with that event name.
+  A relaunch or fix session the old path would have started is refused the same way and the build is escalated to a
+  person once, with a note.
+- **Queued flowless builds are restamped.** On each tick a build with no `flow` that waits to be started is given
+  `flow: "pipeline-2"` and left to Pipeline 2.0 (`restampForPipeline2`, journal action `pipeline:restamp`, log event
+  `restamped`). Two kinds are taken: a build at `queued` (it enters the flow at `pending` with one status-log line and
+  one note; steps already done become `completed`), and a build at `pending` with no steps yet. A flowless `pending`
+  build that is already split stays parked until it is queued. Hidden and deleted rows are left alone.
+- **A running legacy build finishes.** A builds@1 build that is already running, waiting, being fixed or landing is not
+  restamped or stopped: its live sessions are watched to their end and it is landed. It gets no further session: the
+  step launches its plan would hold are dropped (listed as `retired` with the reason). Nothing else ever starts on the
+  old path.
+- **Proof.** The orchestrator's `test/pipeline-2-only.test.mjs` (the contract) and
+  `pipeline-2-only.gates.mjs` (the gate drill case).
 
 ## What Plan Studio sends (plan-build@1)
 
@@ -226,8 +253,9 @@ marked reset with its reason, like every other way past the ceiling.
     orchestrator tick) and watched only by `deploy/watchdog` (layers 2 and 3), which imports this contract and has no
     status lists, budgets for waiting, or forward-only rules of its own. A build waiting at `split` is never stuck while
     any build holds the active place (`holdsActive`: a failed one holds it too). The builds@1 recovery watchdog and
-    stale-row watchdog skip Pipeline 2.0 builds, and the builds@1 planner runs only while a builds@1 build is queued or
-    building.
+    stale-row watchdog skip Pipeline 2.0 builds, and the builds@1 planner runs only while a builds@1 build is still
+    building. Since Dec 2 2026 that planner launches nothing (Pipeline 2 only, above): it only watches a builds@1 build
+    that was already running to its end.
 
 ## Stopped stays stopped (Dec 1 2026)
 
