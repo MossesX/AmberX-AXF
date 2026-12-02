@@ -9,9 +9,14 @@
  * stuck, failed, held or stopped says so with a badge, a tone from the theme and how long it has been that way. Each
  * chip is deep-linkable as `row:<build>` (full address `view:pipeline/grid:pipeline.map/row:<build>`): `focus` scrolls
  * to it and flashes it, `open` opens its detail, `state` answers the chip.
+ *
+ * Under the stages, the Building lanes: one lane per agent slot with the build and step working in it, its model, its
+ * account and how long it has been running. The time ticks every second while the data is live; on stale data it is
+ * the time the last snapshot saw, marked as such. Each lane is a target, `view:pipeline/panel:lane.<n>`.
  */
-import { Button, Chip, Icon, PriorityTag, useControlTargets } from '@console/axf/react';
-import { ageText, type BuildChip, type Snapshot, type Stage } from './api';
+import { Button, Chip, Icon, ModelBadge, PriorityTag, useControlTargets } from '@console/axf/react';
+import { ageText, runningText, type BuildChip, type Lane, type Slots, type Snapshot, type Stage } from './api';
+import { useNow } from './usePipelineStatus';
 import { PIPELINE_VIEW } from './intent';
 
 /** The control address of the map's builds (a grid in console-control's terms) and of one build chip. */
@@ -26,6 +31,10 @@ export function chipTrouble(b: BuildChip): { word: string; tone: 'danger' | 'war
   if (b.flags.stuck) return { word: 'Stuck', tone: 'warning' };
   return null;
 }
+
+/** The control address of one slot lane. */
+export const laneAddress = (slot: number) => `view:${PIPELINE_VIEW}/panel:lane.${slot}`;
+export const laneElementId = (slot: number) => `axp-pipeline-lane-${slot}`;
 
 /** The control address of one stage column. */
 export const stageAddress = (id: string) => `view:${PIPELINE_VIEW}/panel:stage.${id}`;
@@ -60,6 +69,7 @@ export function MapView({ s, live, focus, onOpen }: MapProps) {
       <ol className="axp-pipeline-map__stages" aria-label="Pipeline stages, left to right">
         {s.stages.map((st, i) => <StageColumn key={st.id} stage={st} index={i} total={s.stages.length} live={live} focus={focus} onOpen={onOpen} />)}
       </ol>
+      <Lanes slots={s.slots} live={live} onOpen={onOpen} />
     </div>
   );
 }
@@ -90,8 +100,11 @@ export function BuildChipView({ b, live, focused = false, onOpen }: { b: BuildCh
   const age = ageText(b.ageSec);
   const cls = ['axp-pipeline-chip', `tone-${live ? b.tone : 'muted'}`, active ? 'is-active' : '', trouble ? `is-${trouble.word.toLowerCase().replace(/ /g, '-')}` : '', focused ? 'is-focused' : ''].filter(Boolean).join(' ');
   const said = [b.title, b.label, trouble ? `${trouble.word}${age ? ` for ${age}` : ''}` : age ? `for ${age}` : '', active ? 'the active build' : '', b.why ?? ''].filter(Boolean).join(', ');
+  // the look (tone, border, tint) is the wrapper's; the framework Button inside keeps the app's own button style and is
+  // only laid out by its class
   return (
-    <Button id={chipElementId(b.id)} tone="quiet" className={cls} data-build={b.id} data-axf-target={chipAddress(b.id)} aria-label={said} title={b.why || b.title} onClick={() => onOpen?.({ kind: 'build', id: b.id })}>
+    <div id={chipElementId(b.id)} className={cls} data-build={b.id} data-axf-target={chipAddress(b.id)}>
+    <Button tone="quiet" className="axp-pipeline-chip__btn" aria-label={said} title={b.why || b.title} onClick={() => onOpen?.({ kind: 'build', id: b.id })}>
       <span className="axp-pipeline-chip__top">
         {b.number && <span className="axp-pipeline-chip__number">{b.number}</span>}
         <PriorityTag build={b.id} />
@@ -109,5 +122,54 @@ export function BuildChipView({ b, live, focused = false, onOpen }: { b: BuildCh
       </span>
       {trouble && b.why && <span className="axp-pipeline-chip__why">{b.why}</span>}
     </Button>
+    </div>
+  );
+}
+
+/**
+ * The Building lanes: one lane per agent slot. A busy lane shows the build, its step, the model, the account and the
+ * running time; a free one says so. The clock ticks here, once a second, and only while the data is live.
+ */
+export function Lanes({ slots, live, onOpen }: { slots: Slots | null; live: boolean; onOpen?: MapProps['onOpen'] }) {
+  const now = useNow(1000);
+  const lanes = slots?.lanes ?? [];
+  useControlTargets(lanes.map((l) => ({
+    address: laneAddress(l.slot), kind: 'panel' as const, label: `Slot ${l.slot}${l.build ? `: ${l.title || l.build}` : ' (free)'}`, detail: l.state === 'busy' ? `Building lane · ${l.step ? `step ${l.step} · ` : ''}${l.model || 'model ?'} · ${l.account || 'account ?'}` : 'Building lane · free',
+    keywords: ['pipeline', 'slot', 'lane', 'building', String(l.slot), l.build, l.step, l.model, l.account].filter(Boolean), element: () => document.getElementById(laneElementId(l.slot)),
+    get: () => l.build, state: () => ({ slot: l.slot, state: l.state, build: l.build, step: l.step, model: l.model, account: l.account, session: l.session, startedAt: l.startedAt, runningSec: live && l.startedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(l.startedAt)) / 1000)) : l.runningSec, live }),
+    open: () => { document.getElementById(laneElementId(l.slot))?.scrollIntoView({ block: 'nearest' }); if (l.build) onOpen?.({ kind: 'lane', id: String(l.slot) }); },
+  })), lanes.map((l) => `${l.slot}:${l.build}:${l.step}`).join('|'));
+  if (!slots) return <p className="fx-muted axp-pipeline-lanes__none">The agent slots could not be read on the VPS.</p>;
+  return (
+    <section className="axp-pipeline-lanes" aria-label={`Building lanes: ${slots.used} of ${slots.cap} slots busy`}>
+      <header className="axp-pipeline-lanes__head">
+        <h2 className="axp-pipeline-lanes__title">Building lanes</h2>
+        <span className="axp-pipeline-lanes__count">{slots.used} of {slots.cap} slots busy{slots.queued ? ` · ${slots.queued} waiting for a slot` : ''}</span>
+      </header>
+      <ol className="axp-pipeline-lanes__list">
+        {lanes.map((l) => <LaneRow key={l.slot} lane={l} live={live} now={now} onOpen={onOpen} />)}
+      </ol>
+    </section>
+  );
+}
+
+function LaneRow({ lane: l, live, now, onOpen }: { lane: Lane; live: boolean; now: number; onOpen?: MapProps['onOpen'] }) {
+  if (l.state !== 'busy') {
+    return <li id={laneElementId(l.slot)} className="axp-pipeline-lane is-free" data-axf-target={laneAddress(l.slot)} aria-label={`Slot ${l.slot}: free`}><span className="axp-pipeline-lane__slot">Slot {l.slot}</span><span className="axp-pipeline-lane__free">Free</span></li>;
+  }
+  // live: counted from when it started, ticking; not live: what the last snapshot saw, said as past
+  const time = live ? runningText(l.startedAt, now) : ageText(l.runningSec);
+  const said = `Slot ${l.slot}: ${l.title || l.build}${l.step ? `, step ${l.step}` : ''}${l.model ? `, ${l.model}` : ''}${l.account ? `, account ${l.account}` : ''}${time ? `, ${live ? 'running' : 'was running'} ${time}` : ''}`;
+  return (
+    <li id={laneElementId(l.slot)} className={`axp-pipeline-lane is-busy${live ? ' is-live' : ''}`} data-axf-target={laneAddress(l.slot)} data-build={l.build}>
+      <Button tone="quiet" className="axp-pipeline-lane__row" aria-label={said} title={l.stepText || l.title} onClick={() => onOpen?.({ kind: 'lane', id: String(l.slot) })}>
+        <span className="axp-pipeline-lane__slot">Slot {l.slot}</span>
+        <span className="axp-pipeline-lane__build">{l.number && <span className="axp-pipeline-chip__number">{l.number}</span>}<span className="axp-pipeline-lane__title">{l.title || l.build}</span></span>
+        <span className="axp-pipeline-lane__step">{l.step ? `Step ${l.step}` : 'No step'}</span>
+        <span className="axp-pipeline-lane__model">{l.model ? <ModelBadge model={l.model} /> : <span className="axp-pipeline-lane__unknown">model ?</span>}</span>
+        <span className="axp-pipeline-lane__account"><Icon name="user" size={12} />{l.account || '?'}</span>
+        <span className="axp-pipeline-lane__time" aria-live="off"><Icon name="clock" size={12} />{time || '?'}{!live && time ? ' (last seen)' : ''}</span>
+      </Button>
+    </li>
   );
 }
