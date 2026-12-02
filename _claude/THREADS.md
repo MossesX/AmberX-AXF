@@ -853,26 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 01:56 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 02:07 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 02:07 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 02:12 UTC · `fix-ci-pr-1052-own-branch-claude` → running, note (all) · pipeline
-- 2026-12-01 02:12 UTC · `fix-ci-pr-1052-own-branch-claude` branch claude/fix-ci-pr-1052-own-branch-claude (all) · pipeline
-- 2026-12-01 02:13 UTC · `fix-ci-pr-1052-own-branch-claude` note (all) · orchestrator
-- 2026-12-01 02:13 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
-- 2026-12-01 02:13 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
-- 2026-12-01 02:16 UTC · `fix-ci-pr-1052-own-branch-claude` → build-complete, note (all) · dispatcher
-- 2026-12-01 02:16 UTC · `fix-ci-pr-1052-own-branch-claude` note (all) · orchestrator
-- 2026-12-01 02:16 UTC · `fix-ci-pr-1052-own-branch-claude` note (all) · orchestrator
-- 2026-12-01 02:21 UTC · `fix-ci-pr-1052-own-branch-claude` → merging-pr, note (all) · lander
-- 2026-12-01 02:21 UTC · `fix-ci-pr-1052-own-branch-claude` → failed, note (all) · lander
-- 2026-12-01 02:26 UTC · `fix-ci-pr-1052-own-branch-claude` → merging-pr, note (all) · lander
-- 2026-12-01 02:26 UTC · `fix-ci-pr-1052-own-branch-claude` → failed, note (all) · lander
-- 2026-12-01 02:31 UTC · `fix-ci-pr-1052-own-branch-claude` → merging-pr, note (all) · lander
-- 2026-12-01 02:31 UTC · `fix-ci-pr-1052-own-branch-claude` → failed, note (all) · lander
-- 2026-12-01 02:37 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 02:38 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 02:41 UTC · `fix-ci-pr-1052-own-branch-claude` → archived (all) · cli
 - 2026-12-01 02:41 UTC · `fix-watchdog-switches-accounts-when` → archived (all) · cli
 - 2026-12-01 03:09 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
 - 2026-12-01 03:10 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
@@ -1253,6 +1233,26 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 11:59 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → running-ci (all) · lander
 - 2026-12-02 12:41 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → merging-main (all) · lander
 - 2026-12-02 12:41 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → landed, merged, note (all) · lander
+- 2026-12-02 12:41 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 12:41 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` note (all) · orchestrator
+- 2026-12-02 12:49 UTC · `pipeline-2-only-old-dispatcher-can-no` → pr-pulling-main, note (all) · lander
+- 2026-12-02 12:49 UTC · `pipeline-2-only-old-dispatcher-can-no` → running-ci (all) · lander
+- 2026-12-02 13:27 UTC · `pipeline-2-only-old-dispatcher-can-no` → failed, note (all) · lander
+- 2026-12-02 13:27 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` added (1 steps) (all) · lander
+- 2026-12-02 13:27 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 13:28 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 13:29 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
+- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
+- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` s1 done (all) · headless
+- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → build-complete, note (all) · headless
+- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
+- 2026-12-02 13:33 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → merging-pr, note (all) · lander
+- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` PR 1071 (all) · lander
+- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → pr-pulling-main (all) · lander
+- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → running-ci (all) · lander
+- 2026-12-02 14:16 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → merging-main (all) · lander
+- 2026-12-02 14:16 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
