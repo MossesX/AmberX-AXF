@@ -1,0 +1,22 @@
+{
+ "$axf": "asset@1",
+ "type": "settings",
+ "id": "pipeline-map-swimlane",
+ "name": "pipeline-map: Swimlane",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "A lane per stage, top to bottom, the chips side by side in their lane. Nothing scrolls sideways, on a phone either; it is taller.",
+ "tags": [
+  "ui-choice",
+  "choice-set:pipeline-map",
+  "choice-option:swimlane"
+ ],
+ "data": {
+  "view": "swimlane",
+  "settingKey": "pipeline.mapDesign",
+  "appliesTo": [
+   "pipeline.map"
+  ],
+  "builtFor": "plugin:build-orchestrator"
+ }
+}

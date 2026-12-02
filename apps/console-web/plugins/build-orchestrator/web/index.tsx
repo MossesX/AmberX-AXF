@@ -28,6 +28,7 @@ import { ES_VIEW, ExpectedStatePage, registerExpectedState } from './ExpectedSta
 import { WatchdogsPanel, loadWatchdogs, passLine, registerWatchdogs, runWatchdogs, statusLine } from './Watchdogs';
 import landerControl from '../control-settings.json';
 import { PIPELINE_VIEW, PipelinePage, registerPipeline } from './pipeline/PipelineView';
+import { MAP_DESIGNS, MAP_DESIGN_KEY, MAP_DESIGN_LABEL } from './pipeline/MapView';
 
 const ACTION_LABEL: Record<BuildAction, string> = { unqueue: 'Back to Pending', hold: 'Hold (stays in the Queue)', release: 'Release from hold', archive: 'Move to the Archive', unarchive: 'Bring back from the Archive', delete: 'Delete (kept in Deleted)', restore: 'Restore' };
 const ACTION_ICON: Record<BuildAction, string> = { unqueue: 'arrow-left', hold: 'pause', release: 'play', archive: 'package', unarchive: 'undo', delete: 'trash', restore: 'undo' };
@@ -354,7 +355,10 @@ export const plugin: AxfWebLibrary = {
   // The lander's settings live on the lander card of the Pipeline screen (Services view). These rows make them findable
   // from the Settings search ('lander', 'size cap'): each one opens that card. The values themselves have one true
   // source (deploy/lander/settings.mjs) and are read and set there, or through console-control (setting:lander.<key>).
-  settings: [{ id: 'build-orchestrator.lander', label: 'Lander', icon: 'layers', tab: 'build-orchestrator', order: 15,
+  settings: [{ id: 'build-orchestrator.pipeline-map', label: 'Pipeline map', icon: 'layout', tab: 'build-orchestrator', order: 14,
+    description: 'How the Pipeline screen draws its map. The builds, gates and lanes are the same in every design.',
+    settings: [{ key: MAP_DESIGN_KEY, label: 'Draw the map as', kind: 'choice', default: 'grid', scope: 'app', options: MAP_DESIGNS.map((d) => ({ value: d, label: MAP_DESIGN_LABEL[d] })) }] },
+  { id: 'build-orchestrator.lander', label: 'Lander', icon: 'layers', tab: 'build-orchestrator', order: 15,
     description: 'The lander lands finished builds one at a time. Its settings are on the lander card of the Pipeline screen (Services).',
     settings: LANDER_LINKS }],
   settingsPanels: [

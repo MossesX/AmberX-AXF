@@ -163,3 +163,39 @@
   .axp-pipeline-event__text { grid-column: 1 / -1 }
   .axp-pipeline-event__from { display: none }
 }
+
+/* ---- Map designs (pipeline.mapDesign). grid = the rules above. ---- */
+
+/* swimlane: a lane per stage, top to bottom; the chips sit side by side in their lane */
+.axp-pipeline-map--swimlane .axp-pipeline-map__stages { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); overflow-x: visible; scroll-snap-type: none; gap: var(--fx-dens-gap-lg); padding: 0 }
+.axp-pipeline-map--swimlane .axp-pipeline-stage { display: grid; grid-template-columns: calc(var(--fx-font-size) * 9) minmax(0, 1fr); align-items: start; gap: var(--fx-dens-gap-2xl) }
+.axp-pipeline-map--swimlane .axp-pipeline-stage__builds { flex-direction: row; flex-wrap: wrap; gap: var(--fx-dens-gap-lg) }
+.axp-pipeline-map--swimlane .axp-pipeline-stage__build { flex: 0 1 calc(var(--fx-font-size) * 14) }
+.axp-pipeline-map--swimlane .axp-pipeline-stage__none { align-self: center }
+@container axp-pipeline (max-width: 620px) {
+  .axp-pipeline-map--swimlane .axp-pipeline-stage { grid-template-columns: minmax(0, 1fr); gap: var(--fx-dens-gap-lg) }
+  .axp-pipeline-map--swimlane .axp-pipeline-stage__build { flex: 1 1 100% }
+  .axp-pipeline-map--swimlane .axp-pipeline-stage.is-empty .axp-pipeline-stage__builds { display: none }
+}
+
+/* flow: the stages as nodes joined by arrows; each gate sits on the arrow it guards */
+.axp-pipeline-flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--fx-dens-gap-lg); list-style: none; margin: 0; padding: 0; min-width: 0 }
+.axp-pipeline-map--flow .axp-pipeline-stage { flex: 1 1 calc(var(--fx-font-size) * 11); max-width: calc(var(--fx-font-size) * 20); scroll-snap-align: none }
+.axp-pipeline-map--flow .axp-pipeline-stage__count { font-size: var(--fx-type-root-xl) }
+.axp-pipeline-map--flow .axp-pipeline-chip__why { display: none }
+.axp-pipeline-flow__link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fx-dens-gap-md); min-width: calc(var(--fx-font-size) * 2); color: var(--fx-muted) }
+.axp-pipeline-flow__link.is-holding { color: var(--fx-warning) }
+.axp-pipeline-flow__arrow { display: inline-flex }
+.axp-pipeline-flow__gate { --gate-c: var(--fx-muted); display: block; min-width: 0; border: var(--fx-border-w) solid var(--fx-border); border-inline-start: calc(var(--fx-border-w) * 3) solid var(--gate-c); border-radius: var(--fx-radius-md); background: var(--fx-surface) }
+.axp-pipeline-flow__gate.is-ok { --gate-c: var(--fx-success) }
+.axp-pipeline-flow__gate.is-holding { --gate-c: var(--fx-warning); background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent) }
+.axp-pipeline-flow__gate.is-stale { --gate-c: var(--fx-muted) }
+.axp-pipeline-flow__gate-btn { display: flex; width: 100%; height: auto; text-align: start; white-space: normal }
+.axp-pipeline-flow__gate-btn > span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0 }
+.axp-pipeline-flow__gate-name { max-width: calc(var(--fx-font-size) * 8) }
+@container axp-pipeline (max-width: 620px) {
+  .axp-pipeline-flow { flex-direction: column; flex-wrap: nowrap }
+  .axp-pipeline-map--flow .axp-pipeline-stage { flex: 0 0 auto; max-width: none }
+  .axp-pipeline-flow__link { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; padding-inline-start: var(--fx-dens-gap-2xl) }
+  .axp-pipeline-flow__arrow { transform: rotate(90deg) }
+}

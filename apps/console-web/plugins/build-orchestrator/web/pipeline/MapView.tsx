@@ -17,8 +17,15 @@
  * Between the two, the gates: the checkpoints a build passes (build ID gate, one active build, stopped stays stopped,
  * main hold, model triage, CI gate, fix PR, merge), in order, each with its state (clear, holding something back, or
  * not readable) and the last time it tripped: when, which build, why. Each is a target, `view:pipeline/panel:gate.<id>`.
+ *
+ * Three designs draw the same map (the setting `pipeline.mapDesign`; UI Review options in assets/settings):
+ *   grid      dense grid: a column per stage, the chips stacked in it (sideways with snap on a phone)
+ *   swimlane  a lane per stage, top to bottom, the chips side by side in it (no sideways scroll)
+ *   flow      a flow diagram: the stages as nodes joined by arrows, each gate drawn on the arrow it guards
+ * Every address above is the same in all three.
  */
-import { Button, Chip, Icon, ModelBadge, PriorityTag, useControlTargets } from '@console/axf/react';
+import { Fragment, useEffect, useState } from 'react';
+import { Button, Chip, Icon, ModelBadge, PriorityTag, useControlTargets, useRuntime } from '@console/axf/react';
 import { ageText, runningText, type BuildChip, type Gate, type Lane, type Slots, type Snapshot, type Stage } from './api';
 import { useNow } from './usePipelineStatus';
 import { PIPELINE_VIEW } from './intent';
@@ -52,6 +59,20 @@ export const laneElementId = (slot: number) => `axp-pipeline-lane-${slot}`;
 export const stageAddress = (id: string) => `view:${PIPELINE_VIEW}/panel:stage.${id}`;
 export const stageElementId = (id: string) => `axp-pipeline-stage-${id}`;
 
+/** How the map is drawn: the setting `pipeline.mapDesign` (Settings › Plugins › Build orchestrator › Pipeline map). */
+export const MAP_DESIGN_KEY = 'pipeline.mapDesign';
+export const MAP_DESIGNS = ['grid', 'swimlane', 'flow'] as const;
+export type MapDesign = (typeof MAP_DESIGNS)[number];
+export const MAP_DESIGN_LABEL: Record<MapDesign, string> = { grid: 'Dense grid', swimlane: 'Swimlane', flow: 'Flow diagram' };
+export function useMapDesign(): MapDesign {
+  const rt = useRuntime();
+  const [v, setV] = useState<unknown>(() => rt.settings.get(MAP_DESIGN_KEY));
+  useEffect(() => rt.settings.onChange(MAP_DESIGN_KEY, (x) => setV(x)), [rt]);
+  return (MAP_DESIGNS as readonly string[]).includes(String(v)) ? (v as MapDesign) : 'grid';
+}
+/** The stage a gate guards the way out of (the flow diagram draws the gate on the arrow leaving that stage). */
+export const GATE_AFTER: Record<string, string> = { 'build-id': 'pending', 'active-place': 'queued', 'main-hold': 'queued', 'model-triage': 'preparing', stopped: 'building', ci: 'landing', 'fix-pr': 'landing', merge: 'landing' };
+
 export interface MapProps { s: Snapshot; live: boolean; focus: string; onOpen?: (what: { kind: 'stage' | 'build' | 'lane' | 'gate'; id: string }) => void }
 
 export function MapView({ s, live, focus, onOpen }: MapProps) {
@@ -81,14 +102,63 @@ export function MapView({ s, live, focus, onOpen }: MapProps) {
       element: () => document.getElementById(chipElementId(b.id)), invoke: () => { onOpen?.({ kind: 'build', id: b.id }); return { build: b.id, detail: 'open' }; }, open: () => onOpen?.({ kind: 'build', id: b.id }),
     })),
   ], chips.map((b) => `${b.id}:${b.status}:${b.stage}`).join('|'));
+  const design = useMapDesign();
   return (
-    <div className="axp-pipeline-map">
-      <ol className="axp-pipeline-map__stages" aria-label="Pipeline stages, left to right">
-        {s.stages.map((st, i) => <StageColumn key={st.id} stage={st} index={i} total={s.stages.length} live={live} focus={focus} onOpen={onOpen} />)}
-      </ol>
-      <Gates gates={s.gates} live={live} onOpen={onOpen} />
+    <div className={`axp-pipeline-map axp-pipeline-map--${design}`} data-map-design={design}>
+      {design === 'flow' ? <FlowLine s={s} live={live} focus={focus} onOpen={onOpen} /> : (
+        <ol className="axp-pipeline-map__stages" aria-label={design === 'swimlane' ? 'Pipeline stages, top to bottom' : 'Pipeline stages, left to right'}>
+          {s.stages.map((st, i) => <StageColumn key={st.id} stage={st} index={i} total={s.stages.length} live={live} focus={focus} onOpen={onOpen} />)}
+        </ol>
+      )}
+      {design !== 'flow' && <Gates gates={s.gates} live={live} onOpen={onOpen} />}
       <Lanes slots={s.slots} live={live} onOpen={onOpen} />
     </div>
+  );
+}
+
+/**
+ * The flow diagram: the stages as nodes in a line, an arrow from each to the next, and on that arrow the gates a build
+ * passes on its way out of the stage. A gate that is holding something back is toned and names what it holds.
+ */
+function FlowLine({ s, live, focus, onOpen }: MapProps) {
+  useGateTargets(s.gates, live, onOpen);
+  const stageIds = new Set(s.stages.map((st) => st.id));
+  const loose = s.gates.filter((g) => !GATE_AFTER[g.id] || !stageIds.has(GATE_AFTER[g.id]!));
+  return (
+    <>
+      <ol className="axp-pipeline-flow" aria-label="Pipeline flow: the stages in order, with the gates between them">
+        {s.stages.map((st, i) => {
+          const gates = s.gates.filter((g) => GATE_AFTER[g.id] === st.id);
+          const next = s.stages[i + 1];
+          return (
+            <Fragment key={st.id}>
+              <StageColumn stage={st} index={i} total={s.stages.length} live={live} focus={focus} onOpen={onOpen} />
+              {next && (
+                <li className={`axp-pipeline-flow__link${gates.some((g) => g.state === 'holding') && live ? ' is-holding' : ''}`} aria-label={`From ${st.label} to ${next.label}${gates.length ? `, past ${gates.map((g) => g.label).join(', ')}` : ''}`}>
+                  <span className="axp-pipeline-flow__arrow" aria-hidden="true"><Icon name="arrow-right" size={16} /></span>
+                  {gates.map((g) => <GatePill key={g.id} g={g} live={live} onOpen={onOpen} />)}
+                </li>
+              )}
+            </Fragment>
+          );
+        })}
+      </ol>
+      {loose.length > 0 && <ol className="axp-pipeline-gates__list">{loose.map((g) => <GateCard key={g.id} g={g} live={live} onOpen={onOpen} />)}</ol>}
+    </>
+  );
+}
+
+/** A gate on the flow line: its name and state in one small button (its detail opens like the gate cards). */
+function GatePill({ g, live, onOpen }: { g: Gate; live: boolean; onOpen?: MapProps['onOpen'] }) {
+  const st = GATE_STATE[g.state];
+  const said = `${g.label}: ${st.word}${g.holding?.length ? ` (${g.holding.join(', ')})` : ''}`;
+  return (
+    <span id={gateElementId(g.id)} className={`axp-pipeline-flow__gate is-${g.state}${live ? '' : ' is-stale'}`} data-gate={g.id} data-axf-target={gateAddress(g.id)}>
+      <Button tone="quiet" size="sm" icon="shield" className="axp-pipeline-flow__gate-btn" aria-label={said} title={`${said}. ${g.about}`} onClick={() => onOpen?.({ kind: 'gate', id: g.id })}>
+        <span className="axp-pipeline-flow__gate-name">{g.label}</span>
+        {g.state !== 'ok' && <Chip tone={live ? st.tone : undefined}>{st.word}{g.holding?.length ? ` ${g.holding.length}` : ''}</Chip>}
+      </Button>
+    </span>
   );
 }
 
@@ -198,13 +268,16 @@ function LaneRow({ lane: l, live, now, onOpen }: { lane: Lane; live: boolean; no
  * The gates, in the order a build passes them. Holding = it is stopping something right now (the builds are named);
  * the last trip says when it last stopped something, which build and why.
  */
-export function Gates({ gates, live, onOpen }: { gates: Gate[]; live: boolean; onOpen?: MapProps['onOpen'] }) {
+function useGateTargets(gates: Gate[], live: boolean, onOpen?: MapProps['onOpen']): void {
   useControlTargets(gates.map((g) => ({
     address: gateAddress(g.id), kind: 'panel' as const, label: `${g.label} (gate)`, detail: `Pipeline gate · ${GATE_STATE[g.state].word}${g.holding?.length ? `: ${g.holding.join(', ')}` : ''}`,
     keywords: ['pipeline', 'gate', 'checkpoint', g.id, g.label, g.state], element: () => document.getElementById(gateElementId(g.id)),
     get: () => g.state, state: () => ({ gate: g.id, label: g.label, state: g.state, holding: g.holding ?? [], lastTrip: g.lastTrip, lastTripAgeSec: g.lastTripAgeSec, about: g.about, live }),
     open: () => { document.getElementById(gateElementId(g.id))?.scrollIntoView({ block: 'nearest', inline: 'center' }); onOpen?.({ kind: 'gate', id: g.id }); },
   })), gates.map((g) => `${g.id}:${g.state}:${g.lastTrip?.at ?? ''}`).join('|'));
+}
+export function Gates({ gates, live, onOpen }: { gates: Gate[]; live: boolean; onOpen?: MapProps['onOpen'] }) {
+  useGateTargets(gates, live, onOpen);
   const holding = gates.filter((g) => g.state === 'holding').length;
   return (
     <section className="axp-pipeline-gates" aria-label={`Gates: ${holding ? `${holding} holding something back` : 'nothing is being held back'}`}>
