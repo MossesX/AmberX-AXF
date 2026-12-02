@@ -158,15 +158,21 @@ test('a fix session that pushes again after its PR is open reaches the PR: the h
   const store = await makeStore({ repo: ROOT });
   const push = (branch, f) => { sh(r.work, 'fetch', '-q', 'origin'); sh(r.work, 'checkout', '-q', '--detach', `origin/${branch}`); writeFileSync(join(r.work, f), `${f}\n`); sh(r.work, 'add', '-A'); sh(r.work, 'commit', '-q', '-m', `fix: ${f}`); sh(r.work, 'push', '-q', 'origin', `HEAD:${branch}`); const h = sh(r.work, 'rev-parse', 'HEAD'); sh(r.work, 'checkout', '-q', '--detach', 'origin/main'); return h; };
   let fixId = '';
-  const fixPr = (job) => { fixId = job.fix.id; push(job.branch, 'fix-1.txt'); S.setFlowStatus(fixId, 'completed', { step: 's1', by: 'headless', why: 'session ended cleanly' }); S.setFlowStatus(fixId, 'build-complete', { by: 'headless', why: 'the hand session ended cleanly' }); return { exit: 0, session: `axf-${job.fix.id}--e2e`, model: 'fable' }; };
+  // a fix build opened before fix-branch@1: the orchestrator's draft PR sits on a lander copy that holds a start commit
+  const oldCopy = async (id) => { sh(r.work, 'push', '-q', 'origin', `origin/main:refs/heads/lander/${id}`); return (await gh('POST', '/repos/o/r/pulls', { title: 'draft', head: `lander/${id}`, base: 'main', body: '' })).number; };
+  let oldPr = 0;
+  const fixPr = async (job) => { fixId = job.fix.id; oldPr = await oldCopy(fixId); push(job.branch, 'fix-1.txt'); S.setFlowStatus(fixId, 'completed', { step: 's1', by: 'headless', why: 'session ended cleanly' }); S.setFlowStatus(fixId, 'build-complete', { by: 'headless', why: 'the hand session ended cleanly' }); return { exit: 0, session: `axf-${job.fix.id}--e2e`, model: 'fable' }; };
   const opts = base(r, gh, store, now, { fixPr });
-  const open = () => [...gh.prs.values()].find((p) => p.state === 'open' && p.head.ref !== 'lander/c');
+  const open = () => [...gh.prs.values()].find((p) => p.state === 'open' && p.head.ref !== 'lander/c' && p.number !== oldPr);
   for (let i = 0; i < 12 && !open(); i++) { const o = await tick(opts); assert.equal(o.error, ''); now.add(2); }
   const pr = open(); const branch = FP.fixBranchName('c', 1);
   assert.ok(pr, 'the fix PR is open'); assert.equal(pr.head.ref, branch);
   const second = push(branch, 'fix-2.txt');
   assert.equal(headOf(r, pr.head.ref), second, 'the second push is the PR\'s head: nothing sits between the session and its PR');
   assert.equal(rec(fixId).branch, pr.head.ref);
+  // the PR on the old copy is closed and the copy is gone: one PR per fix build
+  assert.equal(gh.prs.get(oldPr).state, 'closed', 'the PR on the lander copy was closed'); assert.equal(Number(rec(fixId).pr), pr.number);
+  assert.equal(sh(r.work, 'ls-remote', '--heads', 'origin', `lander/${fixId}`), '', 'the lander copy of the fix branch is deleted');
 });
 
 test('the launcher starts a fix build\'s session only on the fix build\'s branch', () => {

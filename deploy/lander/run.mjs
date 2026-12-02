@@ -742,6 +742,22 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       git(['fetch', '-q', s.remote, `+refs/heads/${br}:refs/remotes/${s.remote}/${br}`], { timeout: 180000 });
       return git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${br}`]).code ? '' : br;
     };
+    /**
+     * A fix build opened before fix-branch@1 may still have a PR on a lander copy of its branch (the draft the
+     * orchestrator opened on `copy`, holding only a start commit): that PR is closed and the copy deleted, so the fix
+     * build has one PR, on the branch its session pushes to. Best effort; a failure is logged and nothing else changes.
+     */
+    const retireFixCopy = async (copy, fixHead) => {
+      if (!copy || copy === fixHead || !L.isLanderBranch(copy)) return;
+      try {
+        const open = await gh('GET', `/repos/${s.slug}/pulls?state=open&head=${encodeURIComponent(`${s.slug.split('/')[0]}:${copy}`)}`);
+        for (const p of (Array.isArray(open) ? open : []).filter((x) => Number(x?.number))) {
+          await gh('PATCH', `/repos/${s.slug}/pulls/${p.number}`, { state: 'closed' });
+          act(`PR #${p.number} was on ${copy}, a copy the fix session never pushed to: closed; the fix build's PR is on ${fixHead}`);
+        }
+        if (!git(['ls-remote', '--exit-code', '--heads', s.remote, copy], { timeout: 90000 }).code) git(['push', '-q', s.remote, '--delete', copy], { timeout: 90000 });
+      } catch (e) { log(L.say(b, `the old PR on ${copy} was not closed: ${str(e.message, 200)}`)); }
+    };
     const ownPr = async (steps) => {
       const br = L.ownBranch(b, steps);
       if (!br || br === s.base || L.isLanderBranch(br)) return null;
@@ -798,6 +814,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         // is the PR's head, never a lander/… copy of it, so whatever the session pushes is what CI reads and what merges
         const fixHead = fixPrHead(steps);
         if (FP.isFixBuild(b) && !fixHead) return fail('infra', { why: `the fix branch ${FP.branchOf({ store: fixStore, build: b.id }).branch} is not on ${s.remote}: its PR is opened on that branch and no other` });
+        if (fixHead && !dry) await retireFixCopy(branch, fixHead);
         if (fixHead) { branch = fixHead; act(`fix build: its PR is opened on its own branch ${branch} (${steps.reduce((t, x) => t + sizes[x.id], 0)} lines), the one its session pushes to`); }
         else {
           act(`merging ${steps.length} step branch(es) into ${branch} (${steps.reduce((t, x) => t + sizes[x.id], 0)} lines; cap ${cfg.sizeCapLines}; ${groups.length} PR(s) left)`);
