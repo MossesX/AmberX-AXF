@@ -27,6 +27,9 @@ export const FIXED_BY_PR = 'fixed-by-pr';
 export const FIX_RULE_SAID = 'a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.';
 export const FIX_RULE_AT = '2026-11-30';
 
+/** What every fix build's branch starts with (only `fixBranchName` puts a name after it). */
+export const FIX_BRANCH_PREFIX = 'fix/';
+
 const LINKS_MAX = 200;
 const CHECKS_MAX = 20;
 const str = (v, n = 300) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
@@ -42,10 +45,25 @@ export const fixBuildTitle = (build, n) => `Fix ${str(build, 80)} ${int(n) || 1}
 /** Does `id` read like a fix build's (the maker's id for those words starts with `fix-`)? A hint, never a test of what a build is: `fixFor` is. */
 export const isFixBuildId = (id) => /^fix-[a-z0-9]/.test(String(id || ''));
 /**
- * The branch of a fix build, from the id the maker gave it: `fix/<build>-<n>` for `fix-<build>-<n>` (the branch and
- * the build name each other), `fix/<id>` for any other id. Cut from main by the lander.
+ * The branch of a fix build: the ONE maker of that name (fix-branch@1). Nothing else builds the string; the opener
+ * cuts this branch from main and stores it on the fix build's record (`branch`), the fix session works and pushes
+ * there, and the lander opens the PR with this branch as its head, so all three hold the same name.
+ *   fixBranchName(build, attempt)   the original build and the attempt number → `fix/<build>-<n>`
+ *   fixBranchName(fixBuildId)       the fix build's own id, as the maker gave it → `fix/<build>-<n>` for
+ *                                   `fix-<build>-<n>` (the branch and the build name each other), `fix/<id>` otherwise
+ * Pure. '' when there is no build. A record that already carries a branch is read, never named again.
  */
-export const fixBranchOfId = (id) => (isFixBuildId(id) ? String(id).replace(/^fix-/, 'fix/') : id ? `fix/${String(id)}` : '');
+export function fixBranchName(build, attempt) {
+  const id = String(build ?? '').trim();
+  if (!id) return '';
+  const n = int(attempt);
+  if (n) return `${FIX_BRANCH_PREFIX}${id}-${n}`;
+  return `${FIX_BRANCH_PREFIX}${isFixBuildId(id) ? id.replace(/^fix-/, '') : id}`;
+}
+/** The older name of `fixBranchName(id)`: kept for callers that still import it; it makes no name of its own. */
+export const fixBranchOfId = (id) => fixBranchName(id);
+/** Is `branch` a fix build's branch (by its name: a hint; the record's `fixFor` is what makes a build a fix build)? */
+export const isFixBranch = (branch) => String(branch ?? '').startsWith(FIX_BRANCH_PREFIX) && String(branch).length > FIX_BRANCH_PREFIX.length;
 
 /**
  * A fix attempt's place in the console (console-control@1). The address is `row:<build>/step:fix-pr-<n>`: a row of the
@@ -114,7 +132,8 @@ export function fixPrsView(b, { builds = [], repoUrl = '' } = {}) {
   const url = (pr) => (pr && repoUrl ? `${String(repoUrl).replace(/\/+$/, '')}/pull/${pr}` : '');
   const chain = normFixPrs(b?.fixPrs).map((l) => {
     const f = by.get(l.build); const pr = l.pr || int(f?.pr);
-    return { ...l, pr, n: l.attempt, label: FIX_STATE_LABEL[l.state], tone: FIX_STATE_TONE[l.state], title: str(f?.title, 300), url: url(pr), target: fixPrTarget(b?.id, l.attempt), address: fixPrAddress(b?.id, l.attempt) };
+    // the branch is the fix build's own (its record: what its session pushes to and its PR is on); the link's until then
+    return { ...l, branch: str(f?.branch, 200) || l.branch || fixBranchName(l.build), pr, n: l.attempt, label: FIX_STATE_LABEL[l.state], tone: FIX_STATE_TONE[l.state], title: str(f?.title, 300), url: url(pr), target: fixPrTarget(b?.id, l.attempt), address: fixPrAddress(b?.id, l.attempt) };
   });
   const last = chain.at(-1) || null;
   return {

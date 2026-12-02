@@ -28,6 +28,7 @@
  * A cancelled, superseded or stale CI run is never a verdict: a result is only success (green) or failure / timed_out
  * (red). Everything else re-runs on the same head and is logged as a retry on the attempt, never as a failure.
  */
+import { fixBranchName } from './fix-pr.mjs';
 
 export const LINE_FRAME = 'landing-line@1';
 export const ENTRY_FRAME = 'landing-entry@1';
@@ -285,7 +286,7 @@ export function fixRequest(e, { why = '', files = [], failing = [], runUrl = '',
     const n = num(attempt) || (lastFix(e)?.n || 0) + 1;
     return {
       id: `fix-${slug.slice(0, 34 - String(n).length)}-${n}`, title: `Fix CI: ${e.title || base}`.slice(0, 120), kind, for: e.id, pr: e.pr || 0,
-      ask: `Fix ${base} ${n}`.slice(0, 120), branch: `fix/${slug}-${n}`, base: 'main', attempt: n, head: e.head, text, failing: list(failing, 10), files: [], runUrl: str(runUrl, 300), priority: 'P0',
+      ask: `Fix ${base} ${n}`.slice(0, 120), branch: fixBranchName(slug, n), base: 'main', attempt: n, head: e.head, text, failing: list(failing, 10), files: [], runUrl: str(runUrl, 300), priority: 'P0',
     };
   }
   return {

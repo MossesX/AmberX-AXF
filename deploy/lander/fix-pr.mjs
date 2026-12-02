@@ -9,7 +9,7 @@
  * This file is the lander's side of it (run.mjs calls it; nothing here merges anything):
  *   open     from a red CI verdict on a build: the fix build's record in the builds store (`fixFor` set, priority Urgent,
  *            `said` = Brett's rule, a hand build so the dispatcher never starts it and the lander lands it), the branch
- *            fix/<build>-<n> cut from origin/main on GitHub, and the link on the original's `fixPrs[]`. The fix
+ *            fix/<build>-<n> (`fixBranchName`) cut from origin/main on GitHub, and the link on the original's `fixPrs[]`. The fix
  *            build's ID is never made here (build-id@1): `id` is the one the lander asked the maker on the VPS for,
  *            with the words `fixBuildTitle` (usually fix-<build>-<n>). Once per
  *            attempt: a second call for the same attempt changes nothing. The session is started by `launch` (the
@@ -19,7 +19,12 @@
  *   status   one build's fix PRs (fix-prs@1: the same record REST, MCP, the CLI and voice answer with)
  *   list     every build with a fix chain, the open ones first
  *
+ *   branch   the branch of a fix build: the one name the opener cuts, the fix session pushes to and the lander opens the
+ *            PR on (`fixBranchName`, fix-branch@1). The record's own `branch` when the fix build is filed, else the name.
+ *
  *   node deploy/lander/fix-pr.mjs status <build> [--json]
+ *   node deploy/lander/fix-pr.mjs branch <fix build> [--json]            the fix build's branch (its record's)
+ *   node deploy/lander/fix-pr.mjs branch <build> --attempt <n> [--json]  the branch of fix attempt n of <build>
  *   node deploy/lander/fix-pr.mjs list [--open] [--json]
  * Contract: framework/spec/LANDING-LINE.md ("Red CI: the fix goes out as its own PR"); records: framework/core/fix-pr.mjs.
  */
@@ -38,6 +43,32 @@ const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ?
 const nowIso = () => new Date().toISOString();
 const REPO_URL = (slug) => (slug ? `https://github.com/${slug}` : '');
 
+/**
+ * The branch of a fix build (fix-branch@1): the one maker, `framework/core/fix-pr.mjs`, exported here for the lander
+ * and its shell callers (`fix-pr.mjs branch`). Pure, no I/O. `fixBranchName(build, attempt)` → `fix/<build>-<n>`;
+ * `fixBranchName(fixBuildId)` → the same branch from the fix build's own id.
+ */
+export const fixBranchName = F.fixBranchName;
+/**
+ * The branch of a fix build as the store has it: the record's own `branch` (filed by `open`), else the link's on the
+ * original, else the name. `attempt` set = `build` is the original; else `build` is the fix build. Reads only.
+ * → { ok, build (the fix build's id, '' when not filed), branch, from: 'record' | 'link' | 'name' }
+ */
+export function branchOf({ store = null, build = '', attempt = 0 } = {}) {
+  const id = str(build, 80); const n = Number(attempt) || 0;
+  let all = []; try { all = store ? store.read() : []; } catch { all = []; }
+  if (n) {
+    const link = F.normFixPrs(all.find((b) => b.id === id)?.fixPrs).find((l) => l.attempt === n) || null;
+    const rec = (link && all.find((b) => b.id === link.build)) || all.find((b) => { const ff = F.normFixFor(b.fixFor); return ff && ff.build === id && ff.attempt === n && b.status !== 'archived'; }) || null;
+    if (str(rec?.branch, 200)) return { ok: true, build: rec.id, branch: str(rec.branch, 200), from: 'record' };
+    if (link?.branch) return { ok: true, build: link.build, branch: link.branch, from: 'link' };
+    return { ok: !!id, build: '', branch: fixBranchName(id, n), from: 'name' };
+  }
+  const rec = all.find((b) => b.id === id) || null;
+  if (rec && isFixBuild(rec) && str(rec.branch, 200)) return { ok: true, build: rec.id, branch: str(rec.branch, 200), from: 'record' };
+  return { ok: !!id, build: rec && isFixBuild(rec) ? rec.id : '', branch: fixBranchName(id), from: 'name' };
+}
+
 /** The original a build's fix chain belongs to: the build itself, or the build a fix build is for. */
 export const originalId = (b) => F.normFixFor(b?.fixFor)?.build || str(b?.id, 80);
 /** Is this build a fix build (it carries `fixFor`)? */
@@ -49,7 +80,7 @@ export const isFixBuild = (b) => !!F.normFixFor(b?.fixFor);
  *   orig = the original build, id = the fix build's ID (from the maker), n = the attempt, head = the head whose CI run
  *   was red, failing = the red checks, why = the failure in one line, pr = the original's PR
  */
-export function fixBuildRecord(orig, { id, branch = F.fixBranchOfId(id), n, head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander' } = {}) {
+export function fixBuildRecord(orig, { id, branch = fixBranchName(id), n, head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander' } = {}) {
   const title = `Fix CI: ${str(orig.title || orig.id, 240)} (attempt ${n})`;
   const fixFor = F.normFixFor({ build: orig.id, attempt: n, failedHead: head, failedChecks: failing });
   const detail = [
@@ -112,7 +143,7 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
   if (standing && (standing.status === 'archived' || standing.archived === true)) return { ok: false, archived: true, build: standing.id, attempt: n, why: `fix build ${standing.id} is archived: it is not started again` };
   const id = standing?.id || str(givenId, 80);
   if (!id) return { ok: false, needsId: true, title: F.fixBuildTitle(orig.id, n), attempt: n, why: `fix attempt ${n} needs a build ID from the maker (build-id@1)` };
-  const branch = str(standing?.branch, 200) || live?.branch || F.fixBranchOfId(id);
+  const branch = str(standing?.branch, 200) || live?.branch || fixBranchName(id);
   if (dry) return { ok: true, build: id, branch, attempt: n, created: !live, link: live || F.normFixPr({ build: id, pr: 0, branch, attempt: n, state: 'fix-pending', at }), dry: true };
   const cut = cutFixBranch({ git, remote: s.remote, base: s.base, branch });
   if (!cut.ok) return { ok: false, build: id, branch, attempt: n, why: cut.why };
@@ -197,6 +228,17 @@ export async function main(argv) {
   const [cmd = 'list', ...rest] = argv;
   const json = rest.includes('--json');
   const print = (o, text) => console.log(json ? JSON.stringify(o) : text);
+  if (cmd === 'branch') {
+    // shell callers (the launcher, a session) read the same value Node callers do; the store is asked first, and a
+    // host without one still gets the name
+    const id = rest.find((x, i) => !x.startsWith('--') && rest[i - 1] !== '--attempt');
+    const at = rest.indexOf('--attempt'); const n = at >= 0 ? Number(rest[at + 1]) : 0;
+    if (!id || (at >= 0 && !(Number.isInteger(n) && n > 0))) { console.error('usage: fix-pr.mjs branch <fix build> [--json] | branch <build> --attempt <n> [--json]'); process.exitCode = 2; return; }
+    let st = null;
+    try { const { makeStore } = await import('./store.mjs'); const { settings } = await import('./run.mjs'); st = await makeStore({ repo: settings().repo }); } catch { st = null; }
+    const r = branchOf({ store: st, build: id, attempt: n });
+    return print({ $axf: 'fix-branch@1', ...r }, r.branch);
+  }
   const { makeStore } = await import('./store.mjs');
   const { settings } = await import('./run.mjs');
   const s = settings();
@@ -215,8 +257,9 @@ export async function main(argv) {
     const rows = list({ store, slug: s.slug, open: rest.includes('--open') });
     return print({ ok: true, $axf: 'fix-prs-list@1', builds: rows }, rows.map((r) => `${r.build} · ${r.label}${r.needsLook ? ' · needs a look' : ''}`).join('\n') || 'no build has a fix PR');
   }
-  console.error('usage: fix-pr.mjs status <build> [--json] | list [--open] [--json]');
+  console.error('usage: fix-pr.mjs status <build> [--json] | list [--open] [--json] | branch <fix build> | branch <build> --attempt <n>');
   process.exitCode = 2;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
+// not awaited: main imports run.mjs, which imports this module; a top-level await here would wait on itself (exit 13)
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch((e) => { console.error(e?.message || String(e)); process.exitCode = 1; });

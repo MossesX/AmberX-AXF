@@ -115,7 +115,7 @@ test('a green fix lands by itself, ahead of the builds that have not started; th
   assert.ok(onTop(b.landing.lastMerge.head), 'merged at the head main was merged into');
   assert.ok(onMain(x.r, 'b.txt') && onMain(x.r, 'fix.txt') && onMain(x.r, 'c.txt'));
   assert.equal(gh.prs.size, 3, 'one PR for the build, one for the fix, one for the build behind');
-  assert.equal(gh.prs.get(1).head.ref, 'lander/b'); assert.equal(gh.prs.get(2).head.ref, 'lander/fix-b-1');
+  assert.equal(gh.prs.get(1).head.ref, 'lander/b'); assert.equal(gh.prs.get(2).head.ref, FP.fixBranchName('b', 1), 'the fix PR is on the branch its session pushes to, not a lander copy');
   assert.ok(b.notes.some((n) => /merged on top of fix PR #2 \(fixed-by-pr: tests green on/.test(n.text)), 'the merge note says how it landed');
   assert.ok(b.notes.some((n) => /Only the checks that were red are read \(tests\); the failing cycle is not run again in full/.test(n.text)));
   assert.ok(!gh.calls.some((c) => /rerun-failed-jobs/.test(c)), 'no failed job was ever re-run');
@@ -341,7 +341,7 @@ test('no skip: the CI skip gate is never asked for a fix build or for a build wi
   // the gate itself refuses both, whatever its rules say
   const gate = C.makeCiSkip({ s: r2.r.s, evaluate: () => ({ verdict: 'skip', rule: 'docs-only', reasons: ['docs'] }), settings: { enabled: true, rules: {} }, dir: join(r2.r.dir, 'skips') });
   const git = makeGit(r2.r.work);
-  const d1 = await gate.decide({ git, b: byId(r2.store, 'fix-b-1'), pr: 2, branch: 'lander/fix-b-1', head: 'a'.repeat(40), ci: 'failure', at: r2.now() });
+  const d1 = await gate.decide({ git, b: byId(r2.store, 'fix-b-1'), pr: 2, branch: FP.fixBranchName('b', 1), head: 'a'.repeat(40), ci: 'failure', at: r2.now() });
   const d2 = await gate.decide({ git, b: byId(r2.store, 'b'), pr: 1, branch: 'lander/b', head: 'b'.repeat(40), ci: 'failure', at: r2.now() });
   assert.equal(d1.verdict, 'no'); assert.equal(d1.go, false); assert.match(d1.reasons[0], /A fix build never skips CI/);
   assert.equal(d2.verdict, 'no'); assert.equal(d2.go, false); assert.match(d2.reasons[0], /no CI skip for a build with a fix PR/);
@@ -488,7 +488,8 @@ test('the fix brief: only the failing checks, on the fix branch off main, no fea
   assert.equal(F.fixBuildTitle('help-coverage', 2), 'Fix help-coverage 2');
   assert.equal(makeBuildId({ title: F.fixBuildTitle('help-coverage', 2), taken: new Set(), via: 'cli', by: 'lander' }).id, 'fix-help-coverage-2', 'the maker turns the words into fix-<build>-<n>');
   assert.ok(makeBuildId({ title: F.fixBuildTitle('x'.repeat(40), 12), taken: new Set(), via: 'cli', by: 'lander' }).id.length <= 40, 'whatever the build, the id fits build-id@1');
-  assert.equal(F.fixBranchOfId('fix-help-coverage-2'), 'fix/help-coverage-2'); assert.equal(F.fixBranchOfId('some-other-id'), 'fix/some-other-id'); assert.equal(F.fixBranchOfId(''), '');
+  assert.equal(F.fixBranchName('fix-help-coverage-2'), 'fix/help-coverage-2'); assert.equal(F.fixBranchName('some-other-id'), 'fix/some-other-id'); assert.equal(F.fixBranchName(''), '');
+  assert.equal(F.fixBranchName('help-coverage', 2), 'fix/help-coverage-2', 'the original and the attempt give the same branch'); assert.equal(FP.fixBranchName, F.fixBranchName, 'the lander exports the one maker');
   assert.match(FS.fixPrWorktree('fix-help-coverage-2', { AXF_PIPELINE_WORKTREES: '/w' }), /^\/w\/fix-help-coverage-2$/);
 });
 

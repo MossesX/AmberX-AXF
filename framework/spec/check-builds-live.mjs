@@ -292,7 +292,10 @@ async function main() {
   const fStore = () => JSON.parse(readFileSync(join(F, STORE_REL), 'utf8'));
   const before14 = mainCount();
   r = run(E, LIVE, ['pull'], landEnv); check(r.status === 0, `pull into e: ${r.stdout}${r.stderr}`);
-  r = run(E, ORCH, ['act', JSON.stringify({ action: 'add', id: 'w', title: 'Build w', steps: [{ id: 's1', text: 'one', model: 'Opus' }, { id: 's2', text: 'two', model: 'Opus' }] })], landEnv);
+  // w is a builds@1 record, written straight into the store: `act add` makes every new build a Pipeline 2.0 build
+  // (Pipeline 2 only, Dec 2 2026), whose status only its own flow moves, so `link --sha --ci` (the builds@1 landing
+  // this section publishes on) would never land it
+  r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { withStore } from ${JSON.stringify(join(ROOT, 'framework/cli/builds-store.mjs'))}; const now = new Date().toISOString(); withStore((s) => { s.builds.push({ id: 'w', title: 'Build w', status: 'pending', createdAt: now, updatedAt: now, steps: [{ id: 's1', text: 'one', model: 'Opus' }, { id: 's2', text: 'two', model: 'Opus' }] }); return s; }, { by: 'check', action: 'add', note: 'w' });`], { cwd: ROOT, encoding: 'utf8', env: envFor(E, landEnv) });
   check(r.status === 0, `add w (landed mode): ${r.stderr}`);
   r = run(E, ORCH, ['act', 'step', 'w', 's1', 'done'], landEnv); check(r.status === 0, `tick w s1 (landed mode): ${r.stderr}`);
   r = run(E, ORCH, ['act', 'note', 'w', 'a note while it runs'], landEnv); check(r.status === 0, `note w (landed mode): ${r.stderr}`);
