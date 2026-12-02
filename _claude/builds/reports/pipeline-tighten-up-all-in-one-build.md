@@ -96,6 +96,13 @@ plugin lifecycle scan read as other plugins' names.
 
 Not run here: the launcher tests (see above) and the Gradle and Playwright suites that CI runs.
 
+**The reach walker fails on this VPS and I could not tell from here whether CI will agree.** `check-console-reach
+--require` reported 552 ambiguous names against a baseline of 293, and 48 screens that did not open against 47. None
+of the findings is on the Pipeline screen or its settings (its only one is the app menu's "Axhub", which every screen
+has). 250 are on the Pending list and 93 on the plugin manager's settings, both filled from this VPS's own data at
+build time. I did not run the walker on main here to compare (22 minutes a run), so the cause is my reading, not a
+measurement. CI's run is the one that counts; if it is red there, that is the next thing to fix.
+
 ## Seen on the VPS, not part of this build
 
 - `framework/spec/check-build-hook.mjs` runs out of memory on this VPS, on main as well as on this branch.
