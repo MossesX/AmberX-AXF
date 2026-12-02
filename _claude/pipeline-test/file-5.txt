@@ -1,0 +1,4 @@
+Build: big-pipeline-test-every-gate-constraint
+Step: s5 (file 5 of 7)
+Written (UTC): 2026-12-02T17:45:06Z
+This is a nothing file for the Pipeline 2.0 pipeline test.
