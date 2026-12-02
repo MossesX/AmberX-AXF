@@ -101,6 +101,12 @@ node deploy/expected-state/expected-state.mjs reset --why "…" --confirm       
 session's name, else `user@host`. Exit codes: 0 ok, 1 failed, 2 usage or invalid, 3 not allowed / refused. `check`
 exits 0 when allowed and 3 when not, so a launcher can gate on it.
 
+Since Dec 2 2026 the launcher of a build is Pipeline 2.0 only (PIPELINE-2.md → Pipeline 2 only): the builds@1
+dispatcher (`pipeline.mjs tick`) launches nothing and refuses with `legacy-dispatcher-retired`, so it writes no
+`launch` line of its own. The expected state of the builds store follows: every new or queued build has
+`flow: "pipeline-2"`; a build with no flow is expected only while it is a builds@1 build that was already running,
+until it finishes. A `--source dispatcher` line now always comes from the Pipeline 2.0 dispatcher (`pipeline2.mjs`).
+
 The rule is build rule `expected-state-first` (in every build brief and every interactive session, build-rules@1) and
 a line in `CLAUDE.md`.
 

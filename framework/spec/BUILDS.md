@@ -68,6 +68,9 @@ length limit; it is shown everywhere a build is named.
 - Every id maker uses it: `pipeline.mjs request`, the orchestrator's `add` / `import`, a harvest, the Pending list and
   Plan Studio. Adding the same title (or id) again is still refused by the orchestrator; two titles that only meet once
   shortened get a suffix.
+- Every one of them files the build with `flow: "pipeline-2"` (Dec 2 2026, PIPELINE-2.md → Pipeline 2 only): builds
+  run on Pipeline 2.0 only. A queued build found without a flow is restamped to it; the builds@1 dispatcher launches
+  nothing (`legacy-dispatcher-retired`).
 - Builds made before this rule keep their ids (their branches and PRs are not renamed) and get an `alias` that is a
   valid build name: the tick sets it for builds that may still run or land; `pipeline.mjs aliases [--apply] [--all]`
   lists or sets it for any. `pipeline.mjs land-alias <id|alias|folder>` is the landing path: it links
