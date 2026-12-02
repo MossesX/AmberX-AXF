@@ -1,0 +1,4 @@
+Build: big-pipeline-test-every-gate-constraint
+Step: s1 (1 of 7)
+Created (UTC): 2026-12-02T17:32:19Z
+This is a nothing file written only to exercise the Pipeline 2.0 test build.
