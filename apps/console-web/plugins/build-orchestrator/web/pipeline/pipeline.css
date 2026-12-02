@@ -21,5 +21,26 @@
 .axp-pipeline-stage__count { font-size: var(--fx-type-root-md); color: var(--fx-text) }
 .axp-pipeline-stage.is-empty .axp-pipeline-stage__count { color: var(--fx-muted) }
 .axp-pipeline-stage__builds { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); list-style: none; margin: 0; padding: 0; min-width: 0 }
-.axp-pipeline-stage__build { font-size: var(--fx-type-root-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.axp-pipeline-stage__build { min-width: 0 }
 .axp-pipeline-stage__none { font-size: var(--fx-type-root-xs); color: var(--fx-muted) }
+
+/* ---- Map: one build = one chip. --chip-c is its tone (a theme colour); every other value is a token too ---- */
+.axp-pipeline-chip { --chip-c: var(--fx-muted); display: flex; flex-direction: column; align-items: stretch; gap: var(--fx-dens-gap-2xs); width: 100%; min-width: 0; height: auto; padding: var(--fx-dens-gap-sm); text-align: start; white-space: normal; border: var(--fx-border-w) solid var(--fx-border); border-inline-start: calc(var(--fx-border-w) * 3) solid var(--chip-c); border-radius: var(--fx-radius-md); background: var(--fx-surface); color: var(--fx-text) }
+.axp-pipeline-chip.tone-muted { --chip-c: var(--fx-muted) }
+.axp-pipeline-chip.tone-info { --chip-c: var(--fx-info) }
+.axp-pipeline-chip.tone-accent { --chip-c: var(--fx-accent) }
+.axp-pipeline-chip.tone-warning { --chip-c: var(--fx-warning) }
+.axp-pipeline-chip.tone-success { --chip-c: var(--fx-success) }
+.axp-pipeline-chip.tone-danger { --chip-c: var(--fx-danger) }
+/* the active build: filled with a tint of the accent and outlined, so it is the first thing seen */
+.axp-pipeline-chip.is-active { border-color: var(--fx-accent); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent) }
+.axp-pipeline-chip.is-failed { background: color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 100%), transparent) }
+.axp-pipeline-chip.is-stopped, .axp-pipeline-chip.is-on-hold, .axp-pipeline-chip.is-stuck { background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent) }
+.axp-pipeline-chip.is-focused { outline: calc(var(--fx-border-w) * 2) solid var(--fx-accent); outline-offset: var(--fx-border-w) }
+.axp-pipeline-chip__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs); min-width: 0 }
+.axp-pipeline-chip__number { font-size: var(--fx-type-root-xs); color: var(--fx-muted) }
+.axp-pipeline-chip__title { font-size: var(--fx-type-root-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.axp-pipeline-chip__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); font-size: var(--fx-type-root-xs); color: var(--fx-muted) }
+.axp-pipeline-chip__status { color: var(--chip-c) }
+.axp-pipeline-chip__age { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-2xs) }
+.axp-pipeline-chip__why { font-size: var(--fx-type-root-xs); color: var(--fx-muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
