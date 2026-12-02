@@ -1,0 +1,82 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-pipeline-2-only-old-dispatcher-can-3",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-02T14:18:26Z",
+ "build": {
+  "id": "fix-pipeline-2-only-old-dispatcher-can-3",
+  "title": "Fix CI: Pipeline 2 only: the old dispatcher can no longer launch a build (attempt 3)",
+  "profile": "all",
+  "category": "",
+  "priority": "P0",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.",
+  "verbatim": true,
+  "at": "2026-11-30T00:00:00Z",
+  "source": "voice",
+  "by": "fix-pipeline-2-only-old-dispatcher-can-3",
+  "addenda": []
+ },
+ "brief": "# Fix CI: Pipeline 2 only: the old dispatcher can no longer launch a build (fix attempt 3)\n\nFix build `fix-pipeline-2-only-old-dispatcher-can-3` for build `pipeline-2-only-old-dispatcher-can-no` (PR #1065). You run headless on Fable; nobody is watching.\n\nBrett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.\"\n\n## What failed\n\nBuild `pipeline-2-only-old-dispatcher-can-no` ran CI once and it was red on `a881b343e40e4ebba709247b463b3702dd59ded6`.\n\nFailing checks:\n- Build engine sweep (Node)\n\nCI is red on a881b343e (Build engine sweep (Node)) on top of fix PR #1070\n\n## Earlier fix attempts (do not repeat them)\n- Attempt 1: `fix-pipeline-2-only-old-dispatcher-can` (PR #1067) on `fix/pipeline-2-only-old-dispatcher-can`: landed, and the build was still red on top of it.\n- Attempt 2: `fix-pipeline-2-only-old-dispatcher-can-2` (PR #1070) on `fix/pipeline-2-only-old-dispatcher-can-2`: landed, and the build was still red on top of it.\n\n## Where you work\n\n- Branch: `fix/pipeline-2-only-old-dispatcher-can-3`, cut from `main`. Worktree: `/root/axf-builds/fix-pipeline-2-only-old-dispatcher-can-3`. This is the fix's own branch and the head of its own small PR: the lander opens the PR on exactly this branch, so only what is pushed to `fix/pipeline-2-only-old-dispatcher-can-3` reaches CI and the merge.\n- Push only to `fix/pipeline-2-only-old-dispatcher-can-3`. Never create, rename or push another branch for the fix (no `lander/…`, no `claude/…`, no second `fix/…`). `node deploy/lander/fix-pr.mjs branch fix-pipeline-2-only-old-dispatcher-can-3` prints the branch if you need to check it.\n- Never commit to, push to or check out `lander/pipeline-2-only-old-dispatcher-can-no`, `claude/pipeline-2-only-old-dispatcher-can-no--s1`, `claude/pipeline-2-only-old-dispatcher-can-no--s2`, `claude/pipeline-2-only-old-dispatcher-can-no--s3` (the build's own branch). The lander pushes nothing onto it either.\n- The failed head is there to read, never to merge: `git fetch origin a881b343e40e4ebba709247b463b3702dd59ded6`, then `git diff origin/main...a881b343e40e4ebba709247b463b3702dd59ded6 --stat` shows what the build changes, and `git show a881b343e40e4ebba709247b463b3702dd59ded6:<path>` shows a file as the build has it.\n\n## What to do\n\n1. Reproduce the failing checks. Read the log below first; run the same check locally, against the failed head when the failure needs the build's code (a scratch worktree: `git worktree add --detach ../fix-pipeline-2-only-old-dispatcher-can-3-repro a881b343e40e4ebba709247b463b3702dd59ded6`, remove it when done).\n2. Fix only what makes those checks red. Commit the fix on `fix/pipeline-2-only-old-dispatcher-can-3`.\n   - Where the cause is in code `main` already has (a shared module, a check, a fixture, a generated file, a test that is wrong), fix it there.\n   - Where the cause is in a file only the build has, or that the build changed, take that file from the failed head (`git checkout a881b343e40e4ebba709247b463b3702dd59ded6 -- <path>`), fix it, and commit it whole. When the build lands on top, the lander takes your version of every file this PR changed.\n3. Make sure the fix stands by itself: the checks that were red pass on `fix/pipeline-2-only-old-dispatcher-can-3` as it is, because this PR gets one CI run of its own and must be green on it. Run them, and the checks of every file you touched.\n4. Push: `git push origin HEAD:fix/pipeline-2-only-old-dispatcher-can-3` (that branch and no other). Then end the session: the launcher hands the build to the lander.\n\n## Rules\n\n- Only the fix. No feature work, no refactors, no unrelated changes, no version bumps, no new steps.\n- Only the failing checks above. Another check that is red on `main` is not yours: leave it and say so in your last message.\n- Never open, merge or close a PR. Never push to `main`. Never force-push. The lander opens this branch's PR, runs CI on it once and merges it; then it merges `main` into `pipeline-2-only-old-dispatcher-can-no` and lands it on top, reading only the checks above.\n- Never skip, disable, loosen or delete a failing check or test to get it green, unless the test itself is what is wrong; then say exactly why in the commit message.\n- If this attempt's CI run is red, the lander closes this PR and opens the next attempt from `main`. There is no fix by hand and no skip.\n- One session, no sub-agents. Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- If you cannot find a fix, push nothing and end the session; say what you found in your last message. The lander starts the attempt again.\n\n## The failing log (tail)\n\n```\nnt-voice: clean\n2026-12-02T13:24:22.7084950Z ✓ ai-assistant: clean\n2026-12-02T13:24:23.1517246Z ✓ ai-keys: clean\n2026-12-02T13:24:23.5643044Z ✓ alerts-bell: clean\n2026-12-02T13:24:24.0077269Z ✓ amberx-listeners: clean\n2026-12-02T13:24:24.4335544Z ✓ approvals-banner: clean\n2026-12-02T13:24:24.8629874Z ✓ axhub-account: clean\n2026-12-02T13:24:25.2979626Z ✓ axhub-approvals: clean\n2026-12-02T13:24:25.7313250Z ✓ axhub-apps: clean\n2026-12-02T13:24:26.1714808Z ✓ axhub-handoff: clean\n2026-12-02T13:24:26.6106487Z ✓ axhub-users: clean\n2026-12-02T13:24:27.0474956Z ✓ brand-library: clean\n2026-12-02T13:24:27.4865274Z ✗ build-orchestrator:\n2026-12-02T13:24:27.4865998Z   stale reference framework/spec/PIPELINE-2.md:44: - **Proof.** `apps/console-web/plugins/build-orchestrator/test/pipeline-2-only.test.mjs` (the contract) and\n2026-12-02T13:24:27.4976509Z ##[error]Process completed with exit code 1.\n2026-12-02T13:24:27.5056383Z Post job cleanup.\n2026-12-02T13:24:27.5667493Z [command]/usr/bin/git version\n2026-12-02T13:24:27.5707363Z git version 2.56.1\n2026-12-02T13:24:27.5735891Z Temporarily overriding HOME='/home/runner/work/_temp/d47d8e9e-f537-451b-8ddb-0744dbed61e4' before making global git config changes\n2026-12-02T13:24:27.5736684Z Adding repository directory to the temporary git global config as a safe directory\n2026-12-02T13:24:27.5740232Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AmberX-AXF/AmberX-AXF\n2026-12-02T13:24:27.5780166Z [command]/usr/bin/git config --local --name-only --get-regexp core\\.sshCommand\n2026-12-02T13:24:27.5814300Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'core\\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\"\n2026-12-02T13:24:27.6089845Z [command]/usr/bin/git config --local --name-only --get-regexp http\\.https\\:\\/\\/github\\.com\\/\\.extraheader\n2026-12-02T13:24:27.6098001Z http.https://github.com/.extraheader\n2026-12-02T13:24:27.6107694Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader\n2026-12-02T13:24:27.6143184Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'http\\.https\\:\\/\\/github\\.com\\/\\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\"\n2026-12-02T13:24:27.6378396Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\\.gitdir:\n2026-12-02T13:24:27.6422778Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url\n2026-12-02T13:24:27.6781577Z Cleaning up orphan processes\n2026-12-02T13:24:27.7057085Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/\n```\n\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-pipeline-2-only-old-dispatcher-can-3--lenny",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-02T13:28:23.164Z",
+   "endedAt": "2026-12-02T13:32:13.651Z",
+   "exit": 0,
+   "costUsd": 0.7822
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix the red checks of pipeline-2-only-old-dispatcher-can-no",
+   "model": "Fable",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "2026-12-02T13:28:23.164Z",
+   "doneAt": "2026-12-02T13:32:28.302Z",
+   "actualMin": 4,
+   "done": true
+  }
+ ],
+ "branch": "fix/pipeline-2-only-old-dispatcher-can-3",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1071,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1071"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-02T14:11:56.080Z",
+ "landedAt": "2026-12-02T14:11:56.080Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0.7822,
+  "estimated": false,
+  "tokens": {
+   "input": 26,
+   "output": 535,
+   "cacheRead": 374259,
+   "cacheWrite": 32556
+  }
+ },
+ "report": "",
+ "open": []
+}

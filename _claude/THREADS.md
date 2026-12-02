@@ -853,13 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 02:41 UTC · `fix-watchdog-switches-accounts-when` → archived (all) · cli
-- 2026-12-01 03:09 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 03:10 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 03:28 UTC · `fix-whole-console-drivable-by-voice-1` s1 done (all) · orchestrator
-- 2026-12-01 03:29 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
-- 2026-12-01 03:29 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · claude-overnight
-- 2026-12-01 03:29 UTC · `fix-whole-console-drivable-by-voice-1` → merging-pr, note (all) · claude-overnight
 - 2026-12-01 03:30 UTC · `watchdog-switches-accounts-when-credits` note (all) · claude-overnight
 - 2026-12-01 03:30 UTC · `fix-whole-console-drivable-by-voice-1` note (all) · orchestrator
 - 2026-12-01 03:30 UTC · `fix-builds-open-their-draft-pr-their-own` added (0 steps) (all) · orchestrator
@@ -1253,6 +1246,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → running-ci (all) · lander
 - 2026-12-02 14:16 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → merging-main (all) · lander
 - 2026-12-02 14:16 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → landed, merged, note (all) · lander
+- 2026-12-02 14:16 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 14:18 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
+- 2026-12-02 14:24 UTC · `pipeline-2-only-old-dispatcher-can-no` → pr-pulling-main, note (all) · lander
+- 2026-12-02 14:25 UTC · `pipeline-2-only-old-dispatcher-can-no` → running-ci (all) · lander
+- 2026-12-02 15:03 UTC · `pipeline-2-only-old-dispatcher-can-no` → merging-main (all) · lander
+- 2026-12-02 15:04 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 15:04 UTC · `pipeline-2-only-old-dispatcher-can-no` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
