@@ -4,9 +4,12 @@ name: Build and publish site
 # The VPS (set up once with deploy/install.sh) pulls that branch every 2 minutes,
 # so no server credentials are stored in GitHub.
 
+# Run only what changed (build rule ci-only-what-changed): a push to main that touches neither the site (apps/demo) nor
+# the framework it is validated and built with publishes nothing. workflow_dispatch still publishes on demand.
 on:
   push:
     branches: [main]
+    paths: ['apps/demo/**', 'framework/**', '.github/workflows/deploy.yml']
   workflow_dispatch:
 
 concurrency:

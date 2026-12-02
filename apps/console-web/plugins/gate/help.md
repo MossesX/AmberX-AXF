@@ -29,4 +29,6 @@ Every rule change and lander action: who, when, what it was before and after, an
 - Voice: "open the gate", "turn off the UI Review rule", "can 705 land", "pause the lander", "land 705 now".
 
 ## Settings
-Settings → Plugins → VPS Configuration: how often the open tab refreshes, how many History entries are kept, which tab it opens on.
+Settings → Plugins → VPS Configuration: how often the open tab refreshes, how many History entries are kept, which tab it opens on, and **Run CI on main after a merge**.
+
+**Run CI on main after a merge** is off by default: a build is tested once, on its branch with the latest main pulled in, and lands one at a time, so main does not run CI a second time. Switch it on and every merge runs the checks of the parts it touched again on main. The switch is the committed file `framework/schemas/ci-scope.json` on main (the CI workflow reads it); saving publishes it there with one commit and History logs it. Also `axf gate settings set runOnMainAfterMerge on|off`, MCP `gate_settings_set`, voice `gate.setting:runOnMainAfterMerge:on`.

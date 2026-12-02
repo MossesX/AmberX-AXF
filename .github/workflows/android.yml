@@ -21,6 +21,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read          # ci-scope reads whether the merged code already has a green run (main pushes)
   issues: write
   pull-requests: write
   packages: write
@@ -30,37 +31,62 @@ env:
   AXF_BUILD_PROFILE: all
 
 jobs:
-  # What this change needs (framework/cli/ci-scope.mjs): path filters per job, and nothing again on main when the queue
-  # already ran CI on the same code.
-  scope:
+  # Run only what changed (build rule ci-only-what-changed, framework/cli/ci-scope.mjs). The change is compared with
+  # where it left main (a build's branch, a queue branch) or with the commit before the push (main), and every changed
+  # path is mapped to a part: android, web, console, server, framework, docs-only. Each heavy job below runs only on
+  # its own parts.
+  # No second run on main after a merge: on a push to main ci-scope reads runOnMainAfterMerge from
+  # framework/schemas/ci-scope.json (the VPS Configuration setting "Run CI on main after a merge", default off). Off:
+  # every part is false and nothing below runs, as long as the merged code already has a green run of this workflow
+  # (the lander's run on the build's branch with the latest main pulled in). Code with no green run on record (a CI
+  # skip, a push by hand) still runs the jobs of its parts, so main-hold@1 gets a real answer. On: main runs its parts again.
+  ci-scope:
     name: CI scope (what changed)
     runs-on: ubuntu-24.04   # pinned: ubuntu-latest rolls to 26.04, where Playwright 1.56 has no chromium (theme-swap)
     outputs:
       mode: ${{ steps.s.outputs.mode }}
+      cheap: ${{ steps.s.outputs.cheap }}
       light: ${{ steps.s.outputs.light }}
-      engine: ${{ steps.s.outputs.engine }}
+      android: ${{ steps.s.outputs.android }}
+      web: ${{ steps.s.outputs.web }}
       console: ${{ steps.s.outputs.console }}
+      server: ${{ steps.s.outputs.server }}
+      framework: ${{ steps.s.outputs.framework }}
+      docs-only: ${{ steps.s.outputs.docs-only }}
       molly: ${{ steps.s.outputs.molly }}
       walkthrough: ${{ steps.s.outputs.walkthrough }}
-      android: ${{ steps.s.outputs.android }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0 }   # the whole history: the merge base with main, the commit before the push, the merged branch heads
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - id: s
         env:
           GH_TOKEN: ${{ github.token }}
-          AXF_MERGE_QUEUE: ${{ vars.AXF_MERGE_QUEUE }}
-        run: node framework/cli/ci-scope.mjs gha --event "${{ github.event_name }}" --ref "${{ github.ref_name }}" --before "${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+        run: node framework/cli/ci-scope.mjs parts --event "${{ github.event_name }}" --ref "${{ github.ref_name }}" --before "${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+
+  # Always on, and light (Node only, no install): the framework's own data, the tracker and the CI scope rules. Runs on
+  # every change, docs-only ones too; skipped only when a push to main runs nothing at all (mode main-skip).
+  cheap:
+    name: Always-on cheap checks (validate, tracker, CI scope)
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.cheap == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node framework/cli/axf.mjs validate --framework
+      - run: node framework/cli/tracker.mjs --check
+      - run: node framework/spec/check-ci-scope.mjs                 # ci-scope@1: the path → part map on sample file lists, the modes, runOnMainAfterMerge read and write, this workflow's wiring
 
   # Never runs since the `pull_request` trigger went (a PR starts no run, so ci-scope never answers light). It stays
   # because main's ruleset names it as a required check (deploy/branch-protection.mjs REQUIRED_CHECKS): reported as
   # skipped on every run, it keeps that rule satisfied.
   light:
     name: Light PR checks (full run happens once, in the merge queue)
-    needs: scope
-    if: ${{ needs.scope.outputs.light == 'true' }}
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.light == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -74,8 +100,9 @@ jobs:
 
   engine:
     name: Build engine sweep (Node)
-    needs: scope
-    if: ${{ needs.scope.outputs.engine == 'true' }}
+    needs: ci-scope
+    # the sweep checks every code part (framework tools and specs, deploy scripts, plugin tests, asset conformance of web and Kotlin UI)
+    if: ${{ needs.ci-scope.outputs.framework == 'true' || needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.android == 'true' }}
     runs-on: ubuntu-24.04
     env:
       AXF_BUILD_PROFILE: all   # the sweep checks the base profile's data whatever profile Brett has saved
@@ -277,8 +304,6 @@ jobs:
         run: node apps/console-web/plugins/amberx-listeners/test.mjs  # axf-plugin:amberx-listeners
       - name: Notes & tasks plugin (notes-tasks@1 schema — one item type nested to any depth, 10+ and 1 000 levels; amberx-notes@1 and first-design documents stay valid)  # axf-plugin:notes-tasks
         run: node apps/console-web/plugins/notes-tasks/test.mjs  # axf-plugin:notes-tasks
-      - name: CI scope — path filters per job, light PR checks while the merge queue is on, main skips what the queue already ran
-        run: node framework/spec/check-ci-scope.mjs
       - name: Deploy helpers (framework/deploy) — bash -n, shellcheck, self-test; installers that source them
         run: |
           set -e
@@ -311,8 +336,8 @@ jobs:
 
   console:
     name: Web Dev Console (React/TS) + Python API
-    needs: scope
-    if: ${{ needs.scope.outputs.console == 'true' }}
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -332,18 +357,19 @@ jobs:
           (cd ../.. && node framework/cli/settings-iface.mjs defaults --write)
           npm ci && npm run build
       - name: molly — re-bake the framework into it and build it
-        if: ${{ needs.scope.outputs.molly == 'true' }}
+        if: ${{ needs.ci-scope.outputs.molly == 'true' }}
         working-directory: apps/molly
         run: |
           rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
           npm install --no-audit --no-fund --silent && npm run build
       - name: walkthrough-studio — re-bake the framework into it and build it
-        if: ${{ needs.scope.outputs.walkthrough == 'true' }}
+        if: ${{ needs.ci-scope.outputs.walkthrough == 'true' }}
         working-directory: apps/walkthrough-studio
         run: |
           rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done
           npm install --no-audit --no-fund --silent && npm run build
       - name: Theme swap — every colour and transparency follows the active colour and style themes
+        if: ${{ needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.framework == 'true' }}   # a Python-only change draws nothing new
         working-directory: apps/console-web
         run: |
           npm i --no-save --no-audit --no-fund playwright@1.56.0
@@ -581,8 +607,8 @@ jobs:
   android:
     name: Gradle — framework modules, kernel tests, console APK
     runs-on: ubuntu-24.04
-    needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.android == 'true' }}
+    needs: ci-scope
+    if: ${{ !cancelled() && needs.ci-scope.outputs.android == 'true' }}
     env:
       # Every app's versionCode = this run number, so each catalog build installs over the previous one.
       AXF_BUILD_NUMBER: ${{ github.run_number }}
@@ -730,8 +756,8 @@ jobs:
   # was cancelled, comment the green commit on the open issue and close it; the next red main run opens a new one.
   close-ci-errors:
     name: Close the CI build errors issue (main is green)
-    needs: [scope, engine, console, android]
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    needs: [ci-scope, cheap, engine, console, android]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-scope.outputs.mode != 'main-skip' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:

@@ -47,7 +47,12 @@ export const SETTINGS = Object.freeze({
   refreshSec: { type: 'integer', min: 5, max: 600, default: 30, title: 'Refresh every (seconds)' },
   historySize: { type: 'integer', min: 50, max: history.HISTORY_MAX, default: history.HISTORY_DEFAULT, title: 'History size (entries kept)' },
   defaultTab: { type: 'enum', values: ['rules', 'build-rules', 'auto-lander', 'build-cap', 'model-triage', 'approvals', 'passes', 'history'], default: 'rules', title: 'Tab it opens on' },
+  // One true source: the committed switch framework/schemas/ci-scope.json on main (the CI workflow reads it through
+  // framework/cli/ci-scope.mjs). Never stored in the plugin's data folder: the store reads main and publishes to it.
+  runOnMainAfterMerge: { type: 'boolean', default: false, title: 'Run CI on main after a merge', source: 'framework/schemas/ci-scope.json' },
 });
+/** Settings kept outside the plugin's settings.json: key → how the store reads and writes them. */
+const EXTERNAL = Object.freeze({ runOnMainAfterMerge: { get: (store) => store.ciRunOnMain(), set: (store, v, who) => store.setCiRunOnMain(v, who) } });
 
 const fail = (code, message, extra = {}) => ({ ok: false, code, message, ...extra });
 const by = (i) => (typeof i.by === 'string' && i.by.trim() ? i.by.trim().slice(0, 80) : 'console');
@@ -57,13 +62,14 @@ const boolOf = (v) => (typeof v === 'boolean' ? v : v === 'true' || v === 'on' ?
 /** Settings with defaults filled in. */
 export function settingsOf(store) {
   const raw = store.settings(); const out = {};
-  for (const [k, d] of Object.entries(SETTINGS)) out[k] = validSetting(k, raw[k]) ? raw[k] : d.default;
+  for (const [k, d] of Object.entries(SETTINGS)) out[k] = EXTERNAL[k] ? EXTERNAL[k].get(store) === true : validSetting(k, raw[k]) ? raw[k] : d.default;
   return out;
 }
 function validSetting(k, v) {
   const d = SETTINGS[k]; if (!d) return false;
   if (d.type === 'integer') return Number.isInteger(v) && v >= d.min && v <= d.max;
   if (d.type === 'enum') return d.values.includes(v);
+  if (d.type === 'boolean') return typeof v === 'boolean';
   return false;
 }
 
@@ -168,11 +174,18 @@ export function createGate(opts = {}) {
       const cur = settingsOf(store);
       for (const [k, v0] of Object.entries(patch)) {
         if (!(k in SETTINGS)) return fail('invalid', `no setting ${k} (${Object.keys(SETTINGS).join(', ')})`);
-        const v = SETTINGS[k].type === 'integer' && typeof v0 === 'string' ? Number(v0) : v0;
-        if (!validSetting(k, v)) return fail('invalid', SETTINGS[k].type === 'integer' ? `${k} is a whole number ${SETTINGS[k].min} to ${SETTINGS[k].max}` : `${k} is one of ${SETTINGS[k].values.join(', ')}`);
+        const v = SETTINGS[k].type === 'integer' && typeof v0 === 'string' ? Number(v0) : SETTINGS[k].type === 'boolean' ? boolOf(v0) : v0;
+        if (!validSetting(k, v)) return fail('invalid', SETTINGS[k].type === 'integer' ? `${k} is a whole number ${SETTINGS[k].min} to ${SETTINGS[k].max}` : SETTINGS[k].type === 'boolean' ? `${k} is on or off` : `${k} is one of ${SETTINGS[k].values.join(', ')}`);
         cur[k] = v;
       }
-      store.writeSettings(cur);
+      // everything is checked before anything is saved; a setting with its own source goes there, never into settings.json
+      const before = settingsOf(store);
+      for (const k of Object.keys(patch).filter((x) => EXTERNAL[x] && before[x] !== cur[x])) {
+        const r = EXTERNAL[k].set(store, cur[k], by(i));
+        if (!r.ok) return fail('unavailable', `${SETTINGS[k].title} was not changed: ${r.error}`);
+        history.record(store, { kind: 'rule', action: 'setting', id: k, by: by(i), before: { [k]: before[k] }, after: { [k]: cur[k] }, reason: i.reason || '' });
+      }
+      store.writeSettings(Object.fromEntries(Object.entries(cur).filter(([k]) => !EXTERNAL[k])));
       return { ok: true, settings: settingsOf(store), schema: SETTINGS };
     },
   };
@@ -240,7 +253,7 @@ const USAGE = [
   'axf gate history [--kind rule|lander] [--since <date>] [--pr <n>] [--rule <id>] [--action <a>] [--limit <n>]',
   'axf gate lander status | waiting [--rule r] [--state s] | runs [--limit n] [--result r]',
   'axf gate lander mode [on|off] | land-now <pr> [--confirm <token>] | pause [--why "…"] | resume',
-  'axf gate settings [get] | settings set <key> <value>',
+  'axf gate settings [get] | settings set <key> <value>   (refreshSec, historySize, defaultTab, runOnMainAfterMerge on|off)',
   'axf gate build-cap [status] | build-cap set stepsInParallel <n>',
   'axf gate model-triage [status] | rule <id> on|off|model <m>|set <key> <value> | defaults … | gate on|off | reset | decide --text "…" | decisions | history',
   'axf gate approvals [status] | approvals add <service> <match> <allow|veto|confirm|deny|hold> [seconds] | edit <service> <n> <field> <value> | remove <service> <n> | move <service> <n> <to> | clear-own <service> [on|off] | default | discard [service]',
@@ -352,7 +365,7 @@ export function textOf(op, r) {
     case 'build_rules_runs': return r.runs.map((x) => `${x.at} ${x.result.padEnd(7)} ${x.id} ${x.build} ${x.phase}`).join('\n') || 'no runs yet';
     case 'build_rules_run': return `${r.pass ? 'ok' : 'FAIL'} ${r.phase} ${r.build}${r.dryRun ? ' (dry run)' : ''}: ${Object.entries(r.counts).map(([k, v]) => `${v} ${k}`).join(', ')}\n${r.runs.map((x) => `  ${x.result.padEnd(7)} ${x.id}: ${String(x.detail).split('\n')[0].slice(0, 140)}`).join('\n')}`;
     case 'build_rules_brief': return r.text || 'no session rules for this build';
-    case 'settings_get': case 'settings_set': return Object.entries(r.settings).map(([k, v]) => `${k.padEnd(12)} ${v}`).join('\n');
+    case 'settings_get': case 'settings_set': return Object.entries(r.settings).map(([k, v]) => `${k.padEnd(20)} ${typeof v === 'boolean' ? (v ? 'on' : 'off') : v}`).join('\n');
     default: return JSON.stringify(r);
   }
 }

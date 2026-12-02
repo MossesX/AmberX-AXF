@@ -43,6 +43,7 @@
  *                               add a library to an app: interactive wizard asks for the required parameters,
  *                               then writes manifest + gradle + App.kt + a generated <Name>Setup.kt
  *   axf host <list|status|restart|start|stop|run|action|mode|rollback|logs|settings> …   the console's host services
+ *   axf ci-scope parts <file>… | parts --range <a>..<b> | flag [get] | flag set <on|off> [--publish]   which CI parts a change touches, and the switch runOnMainAfterMerge (same as node framework/cli/ci-scope.mjs)
  *                               (framework/cli/host-services.mjs: the host API socket, else loopback, else the console REST)
  *   axf control <op> <target> …  control@1 (framework/spec/CONTROL.md): tokens, AmberX items/lists, plans, builds
  *   axf token <set> <op> …       axf token layout set navWidth 200 · axf token theme reset accent · axf token slots set color-theme <id>
@@ -276,6 +277,13 @@ try {
       // Host services (host-service@1): delegates to framework/cli/host-services.mjs (list, status, restart, mode, rollback, logs…).
       const { spawnSync } = await import('node:child_process');
       const r = spawnSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/host-services.mjs'), ...process.argv.slice(3)], { stdio: 'inherit' });
+      process.exitCode = r.status ?? 1;
+      break;
+    }
+    case 'ci-scope': {
+      // CI scope (ci-scope@1): delegates to framework/cli/ci-scope.mjs (parts of a change, the runOnMainAfterMerge switch).
+      const { spawnSync } = await import('node:child_process');
+      const r = spawnSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/ci-scope.mjs'), ...process.argv.slice(3)], { stdio: 'inherit' });
       process.exitCode = r.status ?? 1;
       break;
     }

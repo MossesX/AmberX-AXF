@@ -17,6 +17,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as gate from '../../../../framework/core/gate-rules.mjs';
+import { readFlagLive } from '../../../../framework/cli/ci-scope.mjs';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const FOLDER = 'gate';
@@ -132,6 +133,20 @@ export function createStore(opts = {}) {
     // ---------------------------------------------------------------- the plugin's own settings
     settings() { return readJson(f('settings.json'), {}) || {}; },
     writeSettings(v) { writeJson(f('settings.json'), { $axf: 'gate-settings@1', ...v }); return store.settings(); },
+
+    // ---------------------------------------------------------------- the CI switch (framework/schemas/ci-scope.json on main)
+    /** Run CI on main after a merge: what main's committed switch says (AXF_CI_SCOPE_FILE: that file instead). */
+    ciRunOnMain() { return readFlagLive({ root }); },
+    /**
+     * Change the switch through framework/cli/ci-scope.mjs: one [skip ci] commit on main that changes only that file
+     * (the workflow reads main). With AXF_CI_SCOPE_FILE (tests, a scratch console) the file is written, nothing pushed.
+     */
+    setCiRunOnMain(value, who = 'console') {
+      const args = [join(root, 'framework/cli/ci-scope.mjs'), 'flag', 'set', value ? 'on' : 'off', ...(env('AXF_CI_SCOPE_FILE') ? [] : ['--publish', '--by', who])];
+      const r = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout: 120000 });
+      let out = null; try { out = JSON.parse(String(r.stdout || '').trim().split('\n').pop()); } catch { /* no answer */ }
+      return out?.ok ? { ok: true, value: out.value === true, sha: out.sha || '' } : { ok: false, error: out?.error || String(r.stderr || r.error?.message || 'framework/cli/ci-scope.mjs gave no answer').trim().slice(-300) };
+    },
 
     // ---------------------------------------------------------------- confirm tokens (two-step destructive presses)
     /** A one-time token for `op` on `key`, good for five minutes. */

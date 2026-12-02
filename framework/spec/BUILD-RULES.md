@@ -102,6 +102,24 @@ say build it and then it fails and you don't say anything and we find out days l
 (`VPS_RULES` in `build-rules-migrate.mjs`), so the seed carries it and a fresh store starts with it. Its settings are the
 retry-policy@1 defaults until build-rule@1 grows a settings field. Contract: `DONE-MEANS-MERGED.md`.
 
+### `ci-only-what-changed` (Dec 2 2026, build `ci-run-only-what-changed-no-second-run`)
+
+CI runs only the jobs of the parts a change touched, and main does not run CI a second time after a merge. A VPS rule
+(`doer: vps`, `phase: gate`): no session does anything for it, the workflow does.
+
+| What | How | Where |
+| --- | --- | --- |
+| parts | every changed path maps to a part: `android`, `web`, `console`, `server`, `framework`, or none (docs and status data: `docs-only`). The shared framework, schemas, fixtures, CI itself and any path nothing lists count as every part | `PART_RULES` in `framework/cli/ci-scope.mjs`; `node framework/cli/ci-scope.mjs parts <file>…` answers for any list |
+| jobs | the `ci-scope` job runs first (`ci-scope.mjs parts`, against where the branch left main, or the commit before a push) and writes one output per part; Gradle (kernel tests, framework modules, every APK) runs only on `android`; the console job on `console`, `web` or `server` (theme swap only on `web` or `framework`, Molly and Walkthrough Studio only on their own folder); the Node sweep on any code part; a docs-only change runs the always-on cheap checks and nothing else | `.github/workflows/android.yml` |
+| always on | `axf validate --framework`, `tracker --check`, `check-ci-scope.mjs`: Node only, no install | job `cheap` |
+| no second run on main | on a push to main `ci-scope` reads `runOnMainAfterMerge` from `framework/schemas/ci-scope.json`. Off (the default): every part is false and nothing runs, as long as the merged code already has a green run of the workflow (the lander's one run on the build's branch with the latest main pulled in). Code with no green run on record (a CI skip, a push by hand) still runs the jobs of its parts, so main-hold@1 keeps getting a real answer. On: main runs the jobs of the touched parts again. A `workflow_dispatch` on main always runs everything | `partsOutputs`, `mergeTested` in `framework/cli/ci-scope.mjs` |
+| the switch | Settings → Plugins → the gate plugin's sub-tab, checkbox **Run CI on main after a merge** (default off); the same value over REST, MCP, the CLI and voice (the gate plugin's `settings` / `settings-set` commands, key `runOnMainAfterMerge`). Its one source is the committed file on main: a change is one `[skip ci]` commit that touches only that file, pushed the way builds-live pushes status commits, and logged in the gate's History. Nothing is kept in the plugin's data folder | `publishFlag` / `readFlagLive` in `framework/cli/ci-scope.mjs`; `axf ci-scope flag [get] \| flag set <on\|off> [--publish]` |
+
+`check: node framework/spec/check-ci-scope.mjs` (in CI's always-on cheap checks): sample file lists (Kotlin only, console
+TSX only, `_claude` and docs only, a schema change), every mode, the switch read, written and published against a
+scratch repository, and the workflow's wiring (every heavy job waits on `ci-scope` and reads only its parts; no Gradle
+outside the `android` job).
+
 ## Store, path and history
 
 The store lives in one folder behind one function, `storeDir()` in the engine: `AXF_BUILD_RULES_DIR` when set, else

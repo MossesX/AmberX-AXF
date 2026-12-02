@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +42,9 @@ function seed() {
 const FAKE = join(TMP, 'fake-land.mjs');
 writeFileSync(FAKE, `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(CALLS)}, JSON.stringify(process.argv.slice(2)) + '\\n');\nconsole.log(JSON.stringify({ ok: true }));\n`);
 const calls = () => { try { return readFileSync(CALLS, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
-const ENV = { AXF_GATE_DIR: GATE, AXF_GATE_LANDER_DIR: LAND, AXF_GATE_LANDER_CLI: FAKE, AXF_GATE_NOW: NOW };
+// the CI switch (runOnMainAfterMerge) is read and written in a scratch file here: nothing is published to main
+const CI_FLAG = join(TMP, 'ci-scope.json');
+const ENV = { AXF_GATE_DIR: GATE, AXF_GATE_LANDER_DIR: LAND, AXF_GATE_LANDER_CLI: FAKE, AXF_GATE_NOW: NOW, AXF_CI_SCOPE_FILE: CI_FLAG };
 Object.assign(process.env, ENV);
 
 const { createStore } = await import('./gate-store.mjs');
@@ -161,9 +163,31 @@ try {
     assert.equal(g.run('check_pr', { snapshot: { number: 9, ci: 'success' } }).pass, true);
   });
   t('settings: defaults, validation, saved', () => {
-    assert.deepEqual(g.run('settings_get').settings, { refreshSec: 30, historySize: 2000, defaultTab: 'rules' });
+    assert.deepEqual(g.run('settings_get').settings, { refreshSec: 30, historySize: 2000, defaultTab: 'rules', runOnMainAfterMerge: false });
     assert.equal(g.run('settings_set', { settings: { refreshSec: 2 } }).code, 'invalid');
     assert.equal(g.run('settings_set', { refreshSec: '60' }).settings.refreshSec, 60);
+  });
+  t('Run CI on main after a merge: off by default, kept in the committed CI switch (never in settings.json), logged, same from the CLI', () => {
+    const flag = () => JSON.parse(readFileSync(CI_FLAG, 'utf8')).runOnMainAfterMerge;
+    assert.equal(g.run('settings_get').schema.runOnMainAfterMerge.default, false);
+    assert.equal(g.run('settings_set', { settings: { runOnMainAfterMerge: 'maybe' } }).code, 'invalid');
+    assert.equal(existsSync(CI_FLAG), false, 'a refused value writes nothing');
+    const on = g.run('settings_set', { settings: { runOnMainAfterMerge: true }, by: 'test' });
+    assert.equal(on.ok, true); assert.equal(on.settings.runOnMainAfterMerge, true); assert.equal(flag(), true);
+    assert.equal(g.run('settings_get').settings.runOnMainAfterMerge, true);
+    assert.equal('runOnMainAfterMerge' in JSON.parse(readFileSync(join(GATE, 'settings.json'), 'utf8')), false, 'one source: not stored in the plugin data');
+    const h = g.run('history', {}).items[0];
+    assert.equal(h.action, 'setting'); assert.equal(h.id, 'runOnMainAfterMerge'); assert.deepEqual(h.before, { runOnMainAfterMerge: false }); assert.deepEqual(h.after, { runOnMainAfterMerge: true });
+    // another setting saved on its own leaves the switch alone; the same value again logs nothing
+    const count = g.run('history', {}).items.length;
+    assert.equal(g.run('settings_set', { refreshSec: 45 }).settings.runOnMainAfterMerge, true);
+    g.run('settings_set', { settings: { runOnMainAfterMerge: true } });
+    assert.equal(g.run('history', {}).items.length, count);
+    // the CLI, with the words voice and MCP send ("off"), reaches the same file
+    const r = spawnSync(process.execPath, [join(HERE, 'gate.mjs'), 'settings', 'set', 'runOnMainAfterMerge', 'off', '--json'], { encoding: 'utf8', env: { ...process.env, ...ENV } });
+    assert.equal(JSON.parse(r.stdout).settings.runOnMainAfterMerge, false); assert.equal(flag(), false);
+    assert.equal(g.run('settings_get').settings.runOnMainAfterMerge, false);
+    rmSync(CI_FLAG, { force: true });
   });
 
   // ---------------------------------------------------------------- CLI vs API (REST / MCP) parity
@@ -199,6 +223,8 @@ try {
     same(['lander', 'pause', '--why', 'parity', '--by', 'parity'], 'lander_pause');
     same(['settings'], 'settings_get');
     same(['settings', 'set', 'defaultTab', 'history'], 'settings_set');
+    same(['settings', 'set', 'runOnMainAfterMerge', 'on'], 'settings_set');
+    rmSync(CI_FLAG, { force: true });
   });
   t('build cap: the three numbers side by side, the note when they disagree, ranges, owner-only keys', async () => {
     const C = await import('./build-cap.mjs');
