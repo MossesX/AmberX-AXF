@@ -16,7 +16,7 @@ Every route runs the plugin's one Node implementation (gate.mjs api <op>), so th
   GET  lander/mode · POST lander/mode {mergeQueue}   the one Merge queue on/off switch (takes effect at once)
   POST lander/land-now {pr, confirm?}   two-step: puts the PR at the head of the line in the current mode
   POST lander/pause {why?} · POST lander/resume
-  GET  settings · PUT settings {refreshSec?, historySize?, defaultTab?}
+  GET  settings · PUT settings {refreshSec?, historySize?, defaultTab?, runOnMainAfterMerge?}
   GET  build-cap                        build-cap@1: hard cap, emergency slots, stepsInParallel, what runs now, the note
   POST build-cap {stepsInParallel?, maxBuilds?, emergencySlots?}   maxBuilds / emergencySlots: Brett's signed-in console only
   GET  model-triage                     model-triage@1: the VPS gate that assigns each step's model: rules, defaults, last decisions
@@ -684,13 +684,13 @@ async def approval_rules_stage(request: Request) -> JSONResponse:
 
 @router.get("/settings")
 async def settings_get() -> JSONResponse:
-    """The plugin's settings: refreshSec, historySize, defaultTab."""
+    """The plugin's settings: refreshSec, historySize, defaultTab, and runOnMainAfterMerge (run CI on main after a merge; the committed switch framework/schemas/ci-scope.json on main)."""
     return await _read("settings_get", {})
 
 
 @router.put("/settings")
 async def settings_set(request: Request) -> JSONResponse:
-    """Change the plugin's settings (refreshSec 5-600, historySize 50-20000, defaultTab rules|build-rules|auto-lander|build-cap|model-triage|approvals|passes|history)."""
+    """Change the plugin's settings (refreshSec 5-600, historySize 50-20000, defaultTab rules|build-rules|auto-lander|build-cap|model-triage|approvals|passes|history, runOnMainAfterMerge true|false: published to main as framework/schemas/ci-scope.json, which the CI workflow reads)."""
     return await _write("settings_set", request)
 
 

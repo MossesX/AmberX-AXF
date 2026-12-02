@@ -30,7 +30,7 @@ export function GateAlias({ tab, passTab }: { tab?: GateTab; passTab?: PassTab }
   useEffect(() => { rt.navigate('gate'); if (tab) showTab(tab); if (passTab) showPassTab(passTab); }, [rt, tab, passTab]);
   return null;
 }
-const DEFAULTS: GateSettings = { refreshSec: 30, historySize: 2000, defaultTab: 'rules' };
+const DEFAULTS: GateSettings = { refreshSec: 30, historySize: 2000, defaultTab: 'rules', runOnMainAfterMerge: false };
 
 export function GateView() {
   const [settings, setSettings] = useState<GateSettings>(DEFAULTS);

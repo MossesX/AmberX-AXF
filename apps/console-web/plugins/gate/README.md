@@ -53,6 +53,7 @@ Plugins → Gate: the size cap and retry timing), `test_auto_lander.py`. MCP `ga
 
 ## Lifecycle (plugin-lifecycle@1)
 Data: `.axf-console/plugins/gate/` (`rules.json`, `history.jsonl`, `lander.json`, `confirms.json`, `settings.json`).
+One setting lives elsewhere: `runOnMainAfterMerge` (Settings → Plugins → VPS Configuration, "Run CI on main after a merge", default off) is the committed CI switch `framework/schemas/ci-scope.json` on main, read by `.github/workflows/android.yml` through `framework/cli/ci-scope.mjs`. The plugin reads main's copy and publishes a change with one `[skip ci]` commit (`ci-scope.mjs flag set on|off --publish`); it keeps no copy. `AXF_CI_SCOPE_FILE` points both at a scratch file (tests).
 The lander's host files (`.axf-console/lander/`: heartbeat, pause switch, GitHub cache, local settings) belong to the
 VPS service and stay on uninstall; every build status lives in the builds store. `systemctl disable --now
 axf-lander.timer` stops it.

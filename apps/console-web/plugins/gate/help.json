@@ -21,12 +21,12 @@
       {
         "target": "gate",
         "title": "VPS Configuration settings",
-        "text": "This plugin's settings under Settings → Plugins: how often the open tab refreshes, how much History keeps, and which tab it opens on."
+        "text": "This plugin's settings under Settings → Plugins: how often the open tab refreshes, how much History keeps, which tab it opens on, and whether CI runs again on main after a merge."
       },
       {
         "target": "vps-configuration",
         "title": "VPS Configuration settings",
-        "text": "This plugin's settings under Settings → Plugins: how often the open tab refreshes, how much History keeps, and which tab it opens on."
+        "text": "This plugin's settings under Settings → Plugins: how often the open tab refreshes, how much History keeps, which tab it opens on, and whether CI runs again on main after a merge."
       },
       {
         "target": "rules",
@@ -142,6 +142,12 @@
         "target": "refresh-every-seconds",
         "title": "Refresh every (seconds)",
         "text": "How often the open VPS Configuration tab asks the lander again (5 to 600)."
+      },
+      {
+        "target": "run-ci-on-main-after-a-merge",
+        "title": "Run CI on main after a merge",
+        "text": "Off (the default): a build is tested once, on its branch with the latest main pulled in, and main does not run CI again after the merge. On: every merge runs the checks of the parts it touched again on main. Saved to main as framework/schemas/ci-scope.json, which the CI workflow reads.",
+        "kind": "toggle"
       },
       {
         "target": "history-size-entries-kept",

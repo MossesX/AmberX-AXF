@@ -1,31 +1,40 @@
 #!/usr/bin/env node
 /**
- * CI scope (build merge-queue, Brett Nov 4 2026: "We're paying to do these CI checks twice."). Decides, from the files a
- * change touches, which CI jobs and app builds it needs, and whether a push to main is code the merge queue already
- * tested. Plain Node, no install, no model calls. `.github/workflows/android.yml`'s `scope` job runs it first and every
- * other job reads its outputs.
+ * CI scope (build rule ci-only-what-changed; Brett Nov 4 2026: "We're paying to do these CI checks twice."). Decides,
+ * from the files a change touches, which parts of the repo it touched and so which CI jobs it needs, and whether a push
+ * to main is code CI already tested before the merge. Plain Node, no install, no model calls.
+ * `.github/workflows/android.yml`'s `ci-scope` job runs it first and every other job reads its outputs.
  *
- *   node framework/cli/ci-scope.mjs files <file>…                    the scope of these paths (JSON)
- *   node framework/cli/ci-scope.mjs gha --event <e> --ref <r> [--before <sha>]   GitHub Actions outputs (key=value lines)
- *   node framework/cli/ci-scope.mjs light [--run]                     the light PR checks for this change (or run them)
+ *   node framework/cli/ci-scope.mjs parts --event <e> --ref <r> [--before <sha>]   GitHub Actions outputs (key=value lines)
+ *   node framework/cli/ci-scope.mjs parts --range <a>..<b> | parts <file>…          dry run: the parts of a range or of these paths (JSON)
+ *   node framework/cli/ci-scope.mjs flag [get] | flag set <on|off> [--publish]      the committed switch runOnMainAfterMerge
+ *   node framework/cli/ci-scope.mjs files <file>…                                   the light-check scope of these paths (JSON)
+ *   node framework/cli/ci-scope.mjs light [--run]                                   the light checks for this change (or run them)
  *
  * When the workflow runs at all (Brett, Nov 28 2026): a push to main or a queue branch, or a workflow_dispatch. It has
  * no pull_request trigger: a finished build or step starts no CI. The lander starts the one run on a build's branch
  * (workflow_dispatch) after it pulled the latest main in, right before the merge.
  *
- * Three modes:
- *   full   a queue branch (queue/batch, or queue/pr-<n> in stack mode) or a workflow_dispatch (the lander's run on a
- *          build's branch): every job the change touches (path filters below), nothing else;
- *   light  a pull_request event while the merge queue is on (repo variable AXF_MERGE_QUEUE=on). The workflow no longer
- *          sends that event, so this mode is not reached from CI; `light --run` still runs the cheap checks by hand
- *          (framework validators, the console type-check, the touched plugins' own tests);
- *   main   a push to main: when the merge queue already ran CI green on the same code (a queue/batch or queue/pr-* commit whose files
- *          match main's outside _claude/), nothing runs again except the Android publish when Android changed.
+ * Parts (one workflow output each): android, web, console, server, framework, docs-only. PART_RULES below is the path →
+ * part map; a path nothing lists counts as every part (an unknown path is never skipped).
+ *
+ * Modes:
+ *   full           a build's branch (workflow_dispatch) or a queue branch: the jobs of the parts the change touches;
+ *   everything     a workflow_dispatch on main: every part, whatever changed;
+ *   main-skip      a push to main while runOnMainAfterMerge is off (framework/schemas/ci-scope.json, the default) and
+ *                  the merged code already has a green run of this workflow: nothing runs again;
+ *   main-untested  a push to main while the switch is off, but no green run is on record for this code (a CI skip, a
+ *                  push by hand): the jobs of the touched parts run, so main-hold@1 still gets a real answer;
+ *   main           a push to main while the switch is on: the jobs of the touched parts run again.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '../..');
 
 export const SCOPE_FRAME = 'ci-scope@1';
 /** The jobs (and app builds inside the console job) a change can need. */
@@ -84,6 +93,176 @@ export function touchedPlugins(files) {
   return [...out].sort();
 }
 
+// ------------------------------------------------------------------ parts (what the workflow's jobs read)
+
+/** The parts of the repo a change can touch; one workflow output each. `docs-only` is true when nothing else is. */
+export const PARTS = Object.freeze(['android', 'web', 'console', 'server', 'framework', 'docs-only']);
+export const CODE_PARTS = Object.freeze(PARTS.filter((p) => p !== 'docs-only'));
+/** The app builds inside the console job that have their own switch. */
+export const WEB_APPS = Object.freeze({ molly: /^apps\/molly\//, walkthrough: /^apps\/walkthrough-studio\// });
+
+/**
+ * Path → parts, first match wins ('all' = every code part, [] = docs). Anything not listed is 'all'.
+ *   android    Kotlin, Gradle and the Android apps: the Gradle job (kernel tests, framework modules, every APK);
+ *   web        web front-end code: the console job (console build, theme swap, the TS checks; Molly and Walkthrough
+ *              Studio build only when their own folder or the shared framework changed);
+ *   console    the console app and what it bakes or checks: the console job;
+ *   server     Python: the console job (API, MCP, plugin self-tests);
+ *   framework  framework tools, specs, deploy scripts, services: the Node sweep;
+ *   docs-only  every changed file is docs or status data: no heavy job.
+ */
+export const PART_RULES = Object.freeze([
+  // CI itself, the shared framework every app bakes and the fixtures both ports must match: everything
+  { re: /^\.github\//, parts: 'all' },
+  { re: /^framework\/(core|react|ui|schemas|libs|assets)\//, parts: 'all' },
+  { re: /^framework\/spec\/fixtures\//, parts: 'all' },
+  { re: /^framework\/android\//, parts: ['android'] },
+  { re: /^framework\/python\//, parts: ['server', 'framework'] },
+  { re: /^framework\//, parts: ['framework', 'console'] },
+  { re: /^apps\/console-web\/(server\/|plugins\/[^/]+\/server\/|.*\.py$|.*requirements[^/]*\.txt$)/, parts: ['console', 'server'] },
+  { re: /^apps\/console-web\//, parts: ['console', 'web'] },
+  { re: /^apps\/(molly|walkthrough-studio)\//, parts: ['web'] },
+  { re: /^apps\/(console|console-droid|voicevault|axhub-android|phone-connect)\//, parts: ['android'] },
+  { re: /^apps\/demo\//, parts: ['framework'] },          // validated by the sweep; deploy.yml builds and publishes it
+  { re: /^(deploy|services)\//, parts: ['framework', 'console'] },
+  { re: /^(tracker\.json|project\.manifest\.json|\.mcp\.json)$/, parts: ['framework'] },
+  // docs and status data: nothing heavy (the always-on cheap checks still read the tracker and the framework data)
+  { re: /^_claude\//, parts: [] },
+  { re: /^docs\//, parts: [] },
+  { re: /^[^/]+\.md$/, parts: [] },
+  { re: /^\.(gitignore|gitattributes|axf-queue\.log)$/, parts: [] },
+]);
+/** Kotlin and Gradle files are Android wherever they live (templates, boilerplates, generators' samples). */
+const ANDROID_FILE = /\.(kt|kts)$|(^|\/)(gradlew(\.bat)?|gradle\.properties|[^/]+\.gradle|gradle\/.*)$/;
+
+/** The code parts one path belongs to: a list, or 'all'. */
+export function partsOf(path) {
+  const p = clean(path);
+  const r = PART_RULES.find((x) => x.re.test(p));
+  if (!r || r.parts === 'all') return 'all';
+  return ANDROID_FILE.test(p) && !r.parts.includes('android') ? [...r.parts, 'android'] : r.parts;
+}
+
+/** The parts of a change: { android, web, console, server, framework, 'docs-only', molly, walkthrough, files, why }. */
+export function partsFor(files) {
+  const out = Object.fromEntries(PARTS.map((k) => [k, false]));
+  const why = {};
+  const list = (files || []).map(clean).filter(Boolean);
+  for (const f of list) {
+    const n = partsOf(f);
+    for (const k of n === 'all' ? CODE_PARTS : n) { if (!out[k]) why[k] = f; out[k] = true; }
+  }
+  out['docs-only'] = list.length > 0 && CODE_PARTS.every((k) => !out[k]);
+  const apps = Object.fromEntries(Object.entries(WEB_APPS).map(([k, re]) => [k, list.some((f) => re.test(f) || partsOf(f) === 'all')]));
+  return { ...out, ...apps, files: list.length, why };
+}
+
+/**
+ * The outputs for the workflow: mode, cheap (the always-on cheap checks run), light (kept false: no pull_request
+ * trigger), one true/false per part, and the two app builds.
+ *   event: push | workflow_dispatch; ref: the branch; files: what the change touches (['*'] = no base: everything);
+ *   runOnMain: the committed switch runOnMainAfterMerge; tested: (main pushes) this code already has a green run.
+ */
+export function partsOutputs({ event, ref, files = [], runOnMain = false, tested = false }) {
+  const everything = { ...Object.fromEntries(CODE_PARTS.map((k) => [k, true])), 'docs-only': false, molly: true, walkthrough: true };
+  const nothing = { ...Object.fromEntries(PARTS.map((k) => [k, false])), molly: false, walkthrough: false };
+  const touched = files[0] === '*' ? everything : partsFor(files);
+  let mode = 'full'; let on = touched;
+  if (event === 'workflow_dispatch' && ref === 'main') { mode = 'everything'; on = everything; }
+  else if (event === 'push' && ref === 'main') {
+    if (runOnMain) mode = 'main';
+    else if (tested) { mode = 'main-skip'; on = nothing; }
+    else mode = 'main-untested';
+  }
+  return { mode, cheap: mode !== 'main-skip', light: false, ...Object.fromEntries([...PARTS, ...Object.keys(WEB_APPS)].map((k) => [k, !!on[k]])) };
+}
+
+// ------------------------------------------------------------------ the committed switch (runOnMainAfterMerge)
+
+export const FLAG_REL = 'framework/schemas/ci-scope.json';
+export const FLAG_KEY = 'runOnMainAfterMerge';
+const FLAG_DOC = Object.freeze({
+  $axf: SCOPE_FRAME,
+  description: 'CI scope switches the workflow reads (framework/cli/ci-scope.mjs). runOnMainAfterMerge: run CI again on main after a merge. Off (the default): a build\'s branch is tested once with the latest main pulled in and lands one at a time, so main is not tested a second time. Changed from the console setting "Run CI on main after a merge" (the same over REST, MCP, the CLI and voice) or with `node framework/cli/ci-scope.mjs flag set on|off --publish`.',
+  [FLAG_KEY]: false,
+});
+const flagFile = (file) => file || process.env.AXF_CI_SCOPE_FILE || join(ROOT, FLAG_REL);
+const flagFrom = (text) => { try { return JSON.parse(text)?.[FLAG_KEY] === true; } catch { return false; } };
+
+/** The switch as the file says: true only when the file holds runOnMainAfterMerge: true (missing or unreadable = off). */
+export function readFlag(file) {
+  try { return flagFrom(readFileSync(flagFile(file), 'utf8')); } catch { return false; }
+}
+
+/** The file's text with the switch set (every other key kept). */
+export function flagText(value, current = '') {
+  let doc = null; try { doc = JSON.parse(current); } catch { /* a fresh file */ }
+  return `${JSON.stringify({ ...FLAG_DOC, ...(doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : {}), [FLAG_KEY]: value === true }, null, 2)}\n`;
+}
+
+/** Write the switch to the file (the working tree; tests and hand edits). */
+export function writeFlag(value, file) {
+  const f = flagFile(file); let cur = ''; try { cur = readFileSync(f, 'utf8'); } catch { /* new */ }
+  mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, flagText(value, cur));
+  return readFlag(f);
+}
+
+/**
+ * The switch as main has it, from this checkout's copy of main (refs/remotes/<remote>/main; no fetch), else the file.
+ * This is what the console shows: the workflow reads main, and publishFlag moves that ref with its own push.
+ */
+export function readFlagLive({ root = ROOT, remote = 'origin', file } = {}) {
+  if (file || process.env.AXF_CI_SCOPE_FILE) return readFlag(file);
+  const r = spawnSync('git', ['show', `refs/remotes/${remote}/main:${FLAG_REL}`], { cwd: root, encoding: 'utf8' });
+  return r.status === 0 ? flagFrom(r.stdout) : readFlag(join(root, FLAG_REL));
+}
+
+/**
+ * Put the switch on main: one commit that changes only framework/schemas/ci-scope.json, built on the latest main
+ * without touching the working tree, pushed the way builds-live pushes status commits (its push target on a protected
+ * main; never forced; main moved = fetch and try again). The commit says [skip ci]: flipping the switch starts no run.
+ */
+export async function publishFlag(value, { root = ROOT, remote = 'origin', by = 'console', attempts = 4 } = {}) {
+  const gh = await import('./github.mjs');
+  const run = (args, o = {}) => { const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 60000, ...o, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(o.env || {}) } }); return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: gh.scrub((r.stderr || '').trim() || (r.error ? String(r.error.message) : '')) }; };
+  const live = await import('./builds-live.mjs');
+  // this checkout pushes like builds-live does (its switch, its push target, the GitHub token for an https remote);
+  // another root (tests: a scratch repo) pushes plainly
+  const own = root === ROOT;
+  if (own && !live.liveOn()) return { ok: false, error: 'publishing to main is off here (builds-live is off: a test or scratch store, or AXF_BUILDS_LIVE=0)' };
+  const to = own ? live.pushTarget() : null;
+  let auth = {};
+  if (own && !run(['config', '--get', 'credential.helper']).out && /github\.com/.test(run(['remote', 'get-url', remote]).out)) {
+    try { auth = gh.gitAuthEnv(gh.githubToken()); } catch { /* no token: git answers */ }
+  }
+  const ref = `refs/remotes/${remote}/main`;
+  let last = '';
+  for (let i = 0; i < attempts; i++) {
+    const f = run(['fetch', '-q', remote, `+refs/heads/main:${ref}`], { env: auth });
+    if (f.code) return { ok: false, error: `fetch main: ${f.err.slice(-300)}` };
+    const base = run(['rev-parse', ref]).out;
+    const cur = run(['show', `${base}:${FLAG_REL}`]);
+    if (cur.code === 0 && flagFrom(cur.out) === (value === true)) return { ok: true, value: value === true, sha: '', unchanged: true };
+    const blob = run(['hash-object', '-w', '--stdin'], { input: flagText(value, cur.code === 0 ? cur.out : '') });
+    const index = join(tmpdir(), `axf-ci-scope-${process.pid}-${Date.now()}.index`);
+    const env = { GIT_INDEX_FILE: index, GIT_AUTHOR_NAME: 'axf ci-scope', GIT_AUTHOR_EMAIL: 'axf@localhost', GIT_COMMITTER_NAME: 'axf ci-scope', GIT_COMMITTER_EMAIL: 'axf@localhost' };
+    try {
+      const steps = [run(['read-tree', base], { env }), run(['update-index', '--add', '--cacheinfo', `100644,${blob.out},${FLAG_REL}`], { env })];
+      const tree = run(['write-tree'], { env });
+      const bad = [blob, ...steps, tree].find((x) => x.code);
+      if (bad) return { ok: false, error: `commit: ${bad.err.slice(-300)}` };
+      const msg = `CI scope: run CI on main after a merge ${value === true ? 'on' : 'off'} [skip ci]\n\nSet by ${String(by).slice(0, 80)} (runOnMainAfterMerge, framework/cli/ci-scope.mjs).`;
+      const commit = run(['commit-tree', tree.out, '-p', base, '-m', msg], { env });
+      if (commit.code) return { ok: false, error: `commit: ${commit.err.slice(-300)}` };
+      const p = run(['push', '-q', to?.url ?? remote, `${commit.out}:refs/heads/main`], { env: to?.key ? { GIT_SSH_COMMAND: `ssh -i "${to.key}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new` } : auth });
+      if (p.code === 0) { run(['update-ref', ref, commit.out]); return { ok: true, value: value === true, sha: commit.out }; }
+      last = p.err;
+      if (!live.pushRetryable(p.err)) return { ok: false, error: `push to main refused: ${p.err.slice(-300)}` };
+    } finally { rmSync(index, { force: true }); }
+  }
+  return { ok: false, error: `main kept moving: gave up after ${attempts} tries (${last.slice(-200)})` };
+}
+
 /**
  * The light PR checks, as shell commands. Always the cheap framework validators; the console type-check when the
  * console or the framework it bakes changed; each touched plugin's own tests (test.py, test.mjs, test.mts,
@@ -115,26 +294,8 @@ export function lightCommands(files, { exists = () => false, list = () => [] } =
   return cmds;
 }
 
-/**
- * The outputs for the workflow: mode + one true/false per key + light + tested.
- *   event: pull_request | push | workflow_dispatch …; ref: the branch; queueOn: repo variable AXF_MERGE_QUEUE == 'on';
- *   files: what the change touches; tested: (main pushes) the merge queue already ran CI green on this code.
- */
-export function outputs({ event, ref, queueOn = false, files = [], tested = false }) {
-  const s = scopeFor(files);
-  const off = Object.fromEntries(KEYS.map((k) => [k, false]));
-  let mode = 'full'; let jobs = s; let light = false;
-  if (event === 'pull_request' && queueOn) { mode = 'light'; jobs = off; light = true; }
-  else if (event === 'push' && ref === 'main' && tested) { mode = 'main-tested'; jobs = { ...off, android: s.android }; }
-  else if (event === 'push' && ref === 'main') mode = 'main';
-  else if (event === 'workflow_dispatch' && ref === 'main') { mode = 'full'; jobs = ALL; }
-  return { mode, light, tested: !!tested, ...Object.fromEntries(KEYS.map((k) => [k, !!jobs[k]])) };
-}
-
 // ------------------------------------------------------------------ IO (CI only)
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(HERE, '../..');
 const git = (args) => { const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }); return { code: r.status ?? 1, out: (r.stdout || '').trim() }; };
 const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -162,17 +323,38 @@ export function queueIsOn(env = process.env, file = '.github/merge-queue.json') 
   try { return JSON.parse(readFileSync(file, 'utf8'))?.on === true; } catch { return false; }
 }
 
-export async function queueTested({ repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN, workflow = process.env.GITHUB_WORKFLOW } = {}) {
+/** Does this commit have a green run of this workflow (GitHub API, the job's own token; needs actions: read)? */
+async function greenRun(sha, { repo, token, workflow }) {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/actions/runs?head_sha=${sha}&per_page=30`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' } });
+    const runs = (await r.json())?.workflow_runs || [];
+    return runs.some((x) => x.name === workflow && x.conclusion === 'success');
+  } catch { return false; }
+}
+
+/**
+ * Which commits could hold the CI run of the code a main push brought in: the merged branch heads (every parent of a
+ * merge commit but the first, for each commit of the push) and the queue branches. Pure over what git answers.
+ */
+export function testedCandidates({ parents = [], queueRefs = [] } = {}) {
+  return [...new Set([...parents.flatMap((p) => p.slice(1)), ...queueRefs])].filter(Boolean);
+}
+
+/**
+ * Has CI already run green on the code this main push brought in? True when one candidate (the merged build branch's
+ * head, a queue branch) holds the same files as HEAD outside _claude/ and has a successful run of this workflow.
+ * Anything that cannot be read counts as not tested: main then runs its own CI.
+ */
+export async function mergeTested({ before = '', repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN, workflow = process.env.GITHUB_WORKFLOW } = {}) {
   git(['fetch', '-q', 'origin', '+refs/heads/queue/*:refs/remotes/origin/queue/*']);
-  const refs = lines(git(['for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/queue/']).out);
-  for (const sha of refs) {
-    if (!sameCode(lines(git(['diff', '--name-only', sha, 'HEAD']).out))) continue;
-    if (!repo || !token) return { tested: false, why: 'no token to read the queue run' };
-    try {
-      const r = await fetch(`https://api.github.com/repos/${repo}/actions/runs?head_sha=${sha}&per_page=20`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' } });
-      const runs = (await r.json())?.workflow_runs || [];
-      if (runs.some((x) => x.name === workflow && x.event === 'push' && x.conclusion === 'success')) return { tested: true, sha };
-    } catch { /* not tested, then */ }
+  const queueRefs = lines(git(['for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/queue/']).out);
+  const range = before && !/^0+$/.test(before) && git(['cat-file', '-e', `${before}^{commit}`]).code === 0 ? `${before}..HEAD` : 'HEAD~1..HEAD';
+  const parents = lines(git(['log', '--first-parent', '--format=%P', range]).out).map((l) => l.split(/\s+/));
+  for (const sha of testedCandidates({ parents, queueRefs })) {
+    const d = git(['diff', '--name-only', sha, 'HEAD']);
+    if (d.code || !sameCode(lines(d.out))) continue;
+    if (!repo || !token) return { tested: false, why: 'no token to read the run' };
+    if (await greenRun(sha, { repo, token, workflow })) return { tested: true, sha };
   }
   return { tested: false };
 }
@@ -181,17 +363,37 @@ async function main(argv) {
   const opt = (n, d = '') => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] ?? d : d; };
   const [cmd = 'help', ...rest] = argv;
   if (cmd === 'files') return console.log(JSON.stringify(scopeFor(rest)));
-  if (cmd === 'gha') {
-    const event = opt('event'); const ref = opt('ref');
-    // no base to compare with (main itself, a brand-new history): treat it as touching everything
-    const files = changedFiles({ event, ref, before: opt('before') }) || ['*'];
-    const queueOn = queueIsOn();
-    const tested = event === 'push' && ref === 'main' && files[0] !== '*' ? (await queueTested()).tested : false;
-    const o = outputs({ event, ref, queueOn, files, tested });
-    for (const [k, v] of Object.entries(o)) console.log(`${k}=${v}`);
-    const s = scopeFor(files);
-    console.error(`ci-scope: ${o.mode}; ${files[0] === '*' ? 'no base: everything' : `${files.length} file(s)`}; runs ${KEYS.filter((k) => o[k]).join(', ') || 'nothing heavy'}${o.light ? ' + light checks' : ''}`);
-    for (const [k, f] of Object.entries(s.why)) console.error(`  ${k}: ${f}`);
+  if (cmd === 'parts') {
+    const say = (o, why, files) => {
+      const on = [...PARTS, ...Object.keys(WEB_APPS)].filter((k) => o[k]);
+      console.error(`ci-scope: ${o.mode ?? 'dry run'}; ${files[0] === '*' ? 'no base: everything' : `${files.length} file(s)`}; parts ${on.join(', ') || 'none'}`);
+      for (const [k, f] of Object.entries(why)) console.error(`  ${k}: ${f}`);
+    };
+    if (opt('event')) {
+      const event = opt('event'); const ref = opt('ref'); const before = opt('before');
+      // no base to compare with (main itself, a brand-new history): treat it as touching everything
+      const files = changedFiles({ event, ref, before }) || ['*'];
+      const onMain = event === 'push' && ref === 'main';
+      const runOnMain = readFlag();
+      const tested = onMain && !runOnMain ? (await mergeTested({ before })).tested : false;
+      const o = partsOutputs({ event, ref, files, runOnMain, tested });
+      for (const [k, v] of Object.entries(o)) console.log(`${k}=${v}`);
+      if (onMain) console.error(`ci-scope: ${FLAG_KEY} is ${runOnMain ? 'on' : 'off'}${runOnMain ? '' : `; this code ${tested ? 'already has a green run' : 'has no green run on record'}`}`);
+      return say(o, files[0] === '*' ? {} : partsFor(files).why, files);
+    }
+    const files = opt('range') ? lines(git(['diff', '--name-only', ...opt('range').split('..')]).out) : rest.filter((x) => !x.startsWith('--'));
+    const o = partsFor(files);
+    console.log(JSON.stringify(o));
+    return say(o, o.why, files);
+  }
+  if (cmd === 'flag') {
+    const [sub = 'get', v = ''] = rest;
+    if (sub === 'get') return console.log(JSON.stringify({ ok: true, [FLAG_KEY]: argv.includes('--file') ? readFlag() : readFlagLive(), file: FLAG_REL }));
+    const value = /^(on|true|1|yes)$/i.test(v) ? true : /^(off|false|0|no)$/i.test(v) ? false : null;
+    if (sub !== 'set' || value === null) { console.error('usage: ci-scope.mjs flag [get] [--file] | flag set <on|off> [--publish]'); process.exitCode = 2; return; }
+    const r = argv.includes('--publish') ? await publishFlag(value, { by: opt('by', 'cli') }) : { ok: true, value: writeFlag(value) };
+    console.log(JSON.stringify({ ...r, [FLAG_KEY]: r.ok ? r.value : undefined, file: FLAG_REL }));
+    if (!r.ok) process.exitCode = 1;
     return;
   }
   if (cmd === 'light') {
@@ -205,7 +407,7 @@ async function main(argv) {
     }
     return;
   }
-  console.log('usage: ci-scope.mjs files <file>… | gha --event <e> --ref <r> [--before <sha>] | light [--run]');
+  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] | flag set <on|off> [--publish] | files <file>… | light [--run]');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

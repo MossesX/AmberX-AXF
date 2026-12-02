@@ -23,6 +23,7 @@ FAKE.write_text("console.log(JSON.stringify({ ok: true }));\n")
 (LAND / "config.json").write_text(json.dumps({"mergeQueue": True, "autoLand": False, "landWaitUi": True, "queueMode": "stack"}))
 (LAND / "merge-queue.json").write_text(json.dumps({"items": [{"pr": 702, "title": "Help gate", "branch": "claude/help-gate", "state": "waiting", "why": "its screenshots are waiting in UI Review."}], "waiting": [], "merged": []}))
 os.environ.update(AXF_GATE_DIR=str(TMP / "gate"), AXF_GATE_LANDER_DIR=str(LAND), AXF_GATE_LANDER_CLI=str(FAKE))
+os.environ.update(AXF_CI_SCOPE_FILE=str(TMP / "ci-scope.json"))  # the CI switch (runOnMainAfterMerge): a scratch file, nothing is published to main
 os.environ.update(AXHUB_URL="http://127.0.0.1:9", AXHUB_TOKEN="test-token")  # approval rules: no hub answers here
 os.environ.update(AXF_MODEL_TRIAGE_DIR=str(TMP / "model-triage"), AXF_CLAUDE_SETTINGS_FILE=str(TMP / "no-claude-settings.json"))  # model triage: a scratch rule store
 os.environ.pop("AXF_FABLE_UPGRADE_APPROVAL", None)
@@ -84,6 +85,13 @@ try:
     ok(c.get(f"{B}/settings").json()["settings"]["refreshSec"] == 30, "GET settings")
     ok(c.put(f"{B}/settings", json={"refreshSec": 3}).status_code == 400, "PUT settings validates")
     ok(c.put(f"{B}/settings", json={"defaultTab": "history"}).json()["settings"]["defaultTab"] == "history", "PUT settings")
+    # Run CI on main after a merge: off by default, REST writes the committed CI switch's file, a bad value is refused
+    ok(c.get(f"{B}/settings").json()["settings"]["runOnMainAfterMerge"] is False, "GET settings: runOnMainAfterMerge is off by default")
+    ok(c.put(f"{B}/settings", json={"runOnMainAfterMerge": "sometimes"}).status_code == 400, "PUT settings refuses a non on/off value")
+    ok(c.put(f"{B}/settings", json={"runOnMainAfterMerge": True}).json()["settings"]["runOnMainAfterMerge"] is True, "PUT settings switches runOnMainAfterMerge on")
+    ok(json.loads((TMP / "ci-scope.json").read_text())["runOnMainAfterMerge"] is True, "the switch is in the CI scope file ci-scope.mjs reads")
+    ok(c.get(f"{B}/settings").json()["settings"]["runOnMainAfterMerge"] is True, "GET settings reads it back")
+    ok(c.put(f"{B}/settings", json={"runOnMainAfterMerge": False}).json()["settings"]["runOnMainAfterMerge"] is False, "PUT settings switches it off again")
 
     # the build cap: every value is checked and the owner-only keys refused before anything runs or is saved
     ok(c.post(f"{B}/build-cap", json={"nope": 1}).status_code == 400, "POST build-cap needs a known key")

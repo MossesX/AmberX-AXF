@@ -497,13 +497,13 @@
         "route": "GET /settings",
         "title": "Gate: plugin settings",
         "readOnly": true,
-        "description": "The plugin's settings: refreshSec, historySize, defaultTab."
+        "description": "The plugin's settings: refreshSec, historySize, defaultTab, and runOnMainAfterMerge (Run CI on main after a merge: the committed switch framework/schemas/ci-scope.json on main that the CI workflow reads; off by default)."
       },
       {
         "id": "settings-set",
         "route": "PUT /settings",
         "title": "Gate: change plugin settings",
-        "description": "Change the plugin's settings: refreshSec (5-600), historySize (50-20000), defaultTab (rules, build-rules, auto-lander, build-cap, model-triage, approvals, passes, history)."
+        "description": "Change the plugin's settings: refreshSec (5-600), historySize (50-20000), defaultTab (rules, build-rules, auto-lander, build-cap, model-triage, approvals, passes, history), runOnMainAfterMerge (true or false: run CI again on main after a merge; published to main as framework/schemas/ci-scope.json with one [skip ci] commit, logged in History)."
       },
       {
         "id": "build-rules-list",

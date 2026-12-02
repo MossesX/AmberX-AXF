@@ -1,6 +1,6 @@
 {
   "$axf": "gate-settings-schema@1",
-  "description": "The gate plugin's own settings (Settings \u2192 Plugins \u2192 VPS Configuration). Stored in the data folder (settings.json there); read and written through GET/PUT /api/plugins/gate/settings, MCP gate_settings / gate_settings_set, axf gate settings, voice gate.setting:<key>:<value>. Generated from gate.mjs SETTINGS.",
+  "description": "The gate plugin's own settings (Settings \u2192 Plugins \u2192 VPS Configuration). Stored in the data folder (settings.json there), except runOnMainAfterMerge: its one source is the committed CI switch framework/schemas/ci-scope.json on main, which the CI workflow reads; read and written through GET/PUT /api/plugins/gate/settings, MCP gate_settings / gate_settings_set, axf gate settings, voice gate.setting:<key>:<value>. Generated from gate.mjs SETTINGS.",
   "settings": {
     "refreshSec": {
       "type": "integer",
@@ -30,6 +30,12 @@
       ],
       "default": "rules",
       "title": "Tab it opens on"
+    },
+    "runOnMainAfterMerge": {
+      "type": "boolean",
+      "default": false,
+      "title": "Run CI on main after a merge",
+      "source": "framework/schemas/ci-scope.json"
     }
   }
 }

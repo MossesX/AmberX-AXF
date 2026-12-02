@@ -15,6 +15,8 @@ const KEYS: { key: keyof GateSettings; label: string; parse: (v: unknown) => unk
   { key: 'refreshSec', label: 'Gate: refresh every (seconds)', parse: (v) => Number(v) },
   { key: 'historySize', label: 'Gate: history size', parse: (v) => Number(v) },
   { key: 'defaultTab', label: 'Gate: tab it opens on', parse: (v) => (isTab(v) ? v : String(v)) },
+  // the committed CI switch (framework/schemas/ci-scope.json on main): the workflow reads it on every push to main
+  { key: 'runOnMainAfterMerge', label: 'Gate: run CI on main after a merge', parse: (v) => v === true || v === 'on' || v === 'true' || v === '1' },
 ];
 
 // the lander's settings (deploy/lander/run.mjs, POST auto-lander/settings): the same call as MCP, CLI and voice
@@ -58,6 +60,6 @@ export function registerSettingTargets(rt: AxfRuntime): void {
   rt.actions.register('gate.setting', ([key = '', value = '']) => {
     const k = KEYS.find((x) => x.key === key);
     if (!k) { rt.toast(`Gate settings are ${KEYS.map((x) => x.key).join(', ')}.`, 'warning', 'VPS Configuration'); return; }
-    void saveSettings({ [k.key]: k.parse(value) } as Partial<GateSettings>).then((s) => rt.toast(`${k.label}: ${String(s[k.key])}.`, 'success', 'VPS Configuration'), (e: Error) => rt.toast(e.message, 'danger', 'Gate'));
+    void saveSettings({ [k.key]: k.parse(value) } as Partial<GateSettings>).then((s) => rt.toast(`${k.label}: ${typeof s[k.key] === 'boolean' ? (s[k.key] ? 'on' : 'off') : String(s[k.key])}.`, 'success', 'VPS Configuration'), (e: Error) => rt.toast(e.message, 'danger', 'Gate'));
   }, { label: 'Change a VPS Configuration setting', params: true, effect: 'write' });
 }
