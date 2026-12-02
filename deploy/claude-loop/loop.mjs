@@ -102,7 +102,7 @@ export function save(patch, { by = 'cli', env = process.env, at = new Date().toI
   for (const [k, v] of Object.entries(patch ?? {})) { const val = validate(k, v); if (val !== cur[k]) { next[k] = val; changed.push(k); } }
   if (changed.length) {
     writeJson(p.settings, { $axf: SCHEMA, ...next, updatedAt: at, updatedBy: String(by).slice(0, 80) });
-    try { appendFileSync(p.history, `${JSON.stringify({ at, by: String(by).slice(0, 80), changed: Object.fromEntries(changed.map((k) => [k, { from: cur[k], to: next[k] }])) })}\n`); } catch { /* the history is a convenience */ }
+    try { appendFileSync(p.history, `${JSON.stringify({ at, by: String(by).slice(0, 80), changed: Object.fromEntries(changed.map((k) => [k, { from: cur[k], to: next[k] }])) })}\n`); } catch { /* the history is a convenience */ } // axf-data: not data (a host-local journal of setting changes beside the settings file)
   }
   return { settings: next, changed };
 }

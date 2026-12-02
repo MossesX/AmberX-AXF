@@ -116,15 +116,15 @@ t('account on / off has one owner (Claude accounts): the pipeline keeps no switc
   assert.equal(v.w1.usable, true, 'a `use: false` left in the pipeline\'s record is not read');
   assert.equal(v.w2.usable, false, 'a stopped worker (the owner\'s off) is off'); assert.doesNotMatch(v.w2.why, /switched off for the pipeline/);
   // an old switch on record moves to its owner: a stopped worker, or an API account switched off
-  write(accountsFile, { w1: { use: false, fable: true }, w3: { use: true }, 'hulu-api': { use: false } });
-  write(workersFile, { limits: { building: 2 }, api: { 'hulu-api': { label: 'API', enabled: true } } });
+  write(accountsFile, { w1: { use: false, fable: true }, w3: { use: true }, 'key-api': { use: false } });
+  write(workersFile, { limits: { building: 2 }, api: { 'key-api': { label: 'API', enabled: true } } });
   const lines = PL.migrateSettings();
   const line = lines.find((l) => l.group === 'accounts.onOff');
-  assert.ok(line, 'the move is logged'); assert.deepEqual(line.dropped.use, { w1: false, w3: true, 'hulu-api': false });
+  assert.ok(line, 'the move is logged'); assert.deepEqual(line.dropped.use, { w1: false, w3: true, 'key-api': false });
   const w = read(workersFile);
   assert.ok(w.excluded.includes('w1') && !w.excluded.includes('w3'), 'the worker that was off is a stopped worker now');
-  assert.equal(w.api['hulu-api'].enabled, false, 'the API account that was off is switched off at its owner');
-  assert.deepEqual(read(accountsFile), { w1: { fable: true }, w3: {}, 'hulu-api': {} }, 'the pipeline\'s file keeps nothing of it');
+  assert.equal(w.api['key-api'].enabled, false, 'the API account that was off is switched off at its owner');
+  assert.deepEqual(read(accountsFile), { w1: { fable: true }, w3: {}, 'key-api': {} }, 'the pipeline\'s file keeps nothing of it');
   assert.deepEqual(PL.migrateSettings().filter((l) => l.group === 'accounts.onOff'), [], 'it runs once');
 });
 

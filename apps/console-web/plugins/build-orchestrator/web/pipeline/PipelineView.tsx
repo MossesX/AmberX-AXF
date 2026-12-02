@@ -94,12 +94,12 @@ export function StaleNote({ data }: { data: PipelineData }) {
   );
 }
 
-/** The one-line summary under the title: counts, the active build, how fresh the data is. */
-function Eyebrow({ s, data }: { s: Snapshot | null; data: PipelineData }) {
-  if (!s) return <p className="fx-eyebrow">Pipeline</p>;
+/** The live line under the title: counts, the slots, how fresh the data is. */
+function LiveLine({ s, data }: { s: Snapshot | null; data: PipelineData }) {
+  if (!s) return null;
   const busy = s.slots ? `${s.slots.used}/${s.slots.cap} slots busy` : '';
   const live = data.live ? `live · updated ${clockText(s.generatedAt)}` : `last data ${clockText(s.generatedAt)}`;
-  return <p className="fx-eyebrow">{[`${s.counts.builds ?? 0} builds on the map`, busy, live].filter(Boolean).join(' · ')}</p>;
+  return <p className="fx-small fx-muted" aria-live="polite">{[`${s.counts.builds ?? 0} builds on the map`, busy, live].filter(Boolean).join(' · ')}</p>;
 }
 
 export function PipelinePage() {
@@ -143,9 +143,10 @@ export function PipelinePage() {
     <div className={`fx-stack fx-stack--lg axp-pipeline${data.live ? ' is-live' : ' is-stale'}`} data-axf-target={`view:${PIPELINE_VIEW}`} data-pipeline-view={view} aria-busy={data.loading}>
       <header className="fx-pagehead">
         <div>
-          <Eyebrow s={s} data={data} />
+          <p className="fx-eyebrow">Builds</p>
           <h1>Pipeline</h1>
           <p className="fx-muted">{VIEW_ABOUT[view]}.</p>
+          <LiveLine s={s} data={data} />
         </div>
       </header>
       <PageToolbar view={PIPELINE_VIEW} label="Pipeline: view switch and settings" className="axp-pipeline__bar" />

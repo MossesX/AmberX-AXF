@@ -161,7 +161,7 @@
   },
   {
    "name": "a per-item key from the owner",
-   "key": "perAccount.hulu.building",
+   "key": "perAccount.w1.building",
    "store": "deploy/claude-workers.mjs",
    "ok": true,
    "code": "",
@@ -170,7 +170,7 @@
   },
   {
    "name": "a per-item key from another store",
-   "key": "perAccount.hulu.building",
+   "key": "perAccount.w1.building",
    "store": "plugin:build-orchestrator/pipeline.mjs",
    "ok": false,
    "code": "not_owner",

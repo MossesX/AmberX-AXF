@@ -117,7 +117,7 @@ const verdict = (caught, detail) => ({ caught: caught === true, detail: str(deta
  */
 async function watchdogPass(observed, env = process.env) {
   const WD = await mod('deploy/expected-state/watchdog.mjs');
-  writeFileSync(env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify(observed));
+  writeFileSync(env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify(observed)); // axf-data: not data (a fixture in the drill's temp sandbox)
   const run = await WD.pass({ trigger: 'manual', dryRun: false, env });
   let kills = []; try { kills = readFileSync(env.AXF_EXPECTED_STATE_ACT_LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { kills = []; }
   return { run, kills };
@@ -298,11 +298,11 @@ export const GATES = [
     async run(env = process.env) {
       const { mkdirSync } = await import('node:fs');
       const creds = (n) => JSON.stringify({ claudeAiOauth: { accessToken: `fake-${n}`, refreshToken: `fake-${n}-r` } });
-      for (const n of ['console', 'w1', 'w2']) { mkdirSync(join(env.AXF_CLAUDE_ACCOUNTS, n), { recursive: true }); writeFileSync(join(env.AXF_CLAUDE_ACCOUNTS, n, '.credentials.json'), creds(n)); }
+      for (const n of ['console', 'w1', 'w2']) { mkdirSync(join(env.AXF_CLAUDE_ACCOUNTS, n), { recursive: true }); writeFileSync(join(env.AXF_CLAUDE_ACCOUNTS, n, '.credentials.json'), creds(n)); } // axf-data: not data (fake accounts in the drill's temp sandbox)
       mkdirSync(env.AXF_CLAUDE_HOME, { recursive: true }); mkdirSync(env.AXF_CLAUDE_WORKERS, { recursive: true });
-      writeFileSync(join(env.AXF_CLAUDE_ACCOUNTS, '.active'), 'console\n'); writeFileSync(join(env.AXF_CLAUDE_HOME, '.credentials.json'), creds('console'));
+      writeFileSync(join(env.AXF_CLAUDE_ACCOUNTS, '.active'), 'console\n'); writeFileSync(join(env.AXF_CLAUDE_HOME, '.credentials.json'), creds('console')); // axf-data: not data (fake credentials in the drill's temp sandbox)
       const X = await mod('deploy/claude-workers.mjs'); const S = await mod('deploy/account-switch.mjs');
-      writeFileSync(join(env.AXF_CLAUDE_WORKERS, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, workers: ['w1', 'w2'] }));
+      writeFileSync(join(env.AXF_CLAUDE_WORKERS, 'workers.json'), JSON.stringify({ $axf: X.SCHEMA, workers: ['w1', 'w2'] })); // axf-data: not data (a fake workers config in the drill's temp sandbox)
       const now = Date.parse(AT_NOW);
       const sw = S.switchJob({ job: 'axf-drill-job', jobKind: 'build-step', build: 'drill-build', step: 's1', from: 'w1', model: 'fable', text: 'Credit balance is too low', session: 'axf-drill-job' }, env, now);
       const out = X.status(env, now).accounts.find((a) => a.name === 'w1');
@@ -410,7 +410,7 @@ export function runAndKeep({ only = '', by = 'cli', notify = false, env = proces
   const report = { ...runAll({ only, env, at }), by: str(by, 80) };
   // a run of one gate is a spot check: it is answered and logged, but the last full report stays the nightly's
   if (!only) writeJson(f.last, report);
-  try { mkdirSync(f.dir, { recursive: true }); appendFileSync(f.log, `${JSON.stringify({ at: report.at, by: report.by, only: report.only, total: report.total, caught: report.caught, missed: report.gates.filter((g) => !g.caught).map((g) => g.id) })}\n`); } catch { /* the log is a convenience */ }
+  try { mkdirSync(f.dir, { recursive: true }); appendFileSync(f.log, `${JSON.stringify({ at: report.at, by: report.by, only: report.only, total: report.total, caught: report.caught, missed: report.gates.filter((g) => !g.caught).map((g) => g.id) })}\n`); } catch { /* the log is a convenience */ } // axf-data: not data (a host-local journal of drill runs beside the last report)
   if (notify && !report.ok) report.alert = postAlert(missAlert(report), env);
   return report;
 }
