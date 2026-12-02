@@ -264,3 +264,14 @@ watchdog),
 `python3 …/server/test_watchdogs.py` (the routes), `node …/test/watchdog.test.mjs` (the row cleaner), `bash
 …/test-watchdog-e2e.sh` (a fake claude started through the dispatcher and claude-headless.sh, killed, recovered and
 relaunched; needs tmux), `node framework/spec/check-build-watchdog.mjs`, `node framework/spec/check-build-pipeline.mjs`, `node framework/spec/check-builds-store.mjs`.
+
+## Pipeline 2 only
+
+Since Dec 2 2026 only Pipeline 2.0 (pipeline2.mjs) launches builds. Every path that files a build ends in
+`web/orchestrator-core.mjs` `apply()` (`add`, `import`), which now stamps `flow: 'pipeline-2'` on the new record: the
+console's `POST /pipeline/request`, `pipeline.mjs request`, `orchestrator.mjs act add`, the MCP tools, Plan Studio's
+send and the un-reject re-add all go through it. The watchdog (`watchdog/sessions.mjs`) no longer counts queued builds@1
+builds as fill work (`queueWork()` is empty), so it never ticks the old dispatcher to start one. Checked with no change
+needed: `server/__init__.py` routes (they call `pipeline.mjs` / `orchestrator.mjs` / `pipeline2.mjs`, never a launch of
+their own), `apps/console-web/server/` (no build records made there), `groups.mjs` (queue goes through `pipeline.mjs
+queue`, which hands a Pipeline 2.0 build to its flow). The old launch path itself refusing is in `pipeline.mjs`.
