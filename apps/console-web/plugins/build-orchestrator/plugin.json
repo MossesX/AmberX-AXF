@@ -54,6 +54,7 @@
       "deploy/claude-headless.sh",
       "deploy/install-console.sh",
       "framework/spec/PORTING.md",
+      "apps/console-web/scripts/pipeline-shots.mjs",
       "framework/cli/pipeline-cli.mjs",
       "framework/spec/check-pipeline-cli.mjs",
       "framework/spec/check-builds-live.mjs",

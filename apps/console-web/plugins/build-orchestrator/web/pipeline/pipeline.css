@@ -8,8 +8,6 @@
 .axp-pipeline__stale-why { color: var(--fx-muted) }
 .axp-pipeline.is-stale .axp-pipeline__body { opacity: var(--fx-opacity-muted) }
 
-.axp-pipeline__summary { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl) }
-.axp-pipeline__counts { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-lg); list-style: none; margin: 0; padding: 0 }
 
 /* ---- Map: the stages, left to right ---- */
 .axp-pipeline-map { min-width: 0 }
@@ -130,3 +128,27 @@
 .axp-pipeline-service__actions { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-lg) }
 .axp-pipeline-service__form { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0 }
 .axp-pipeline-service__where { margin: 0; font-size: var(--fx-type-root-sm); overflow-wrap: anywhere }
+
+/* ---- List: every build in one grid ---- */
+.axp-pipeline-list { min-width: 0; overflow-x: auto }
+.axp-pipeline-list__title { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.axp-pipeline-list__status { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0 }
+
+/* ---- Activity: the live feed ---- */
+.axp-pipeline-activity { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0 }
+.axp-pipeline-activity__bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fx-dens-gap-xl) }
+.axp-pipeline-activity__pick { flex: 1 1 calc(var(--fx-font-size) * 12); min-width: 0; max-width: calc(var(--fx-font-size) * 24) }
+.axp-pipeline-activity__buttons { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-lg); margin-inline-start: auto }
+.axp-pipeline-activity__feed { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; min-width: 0; border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-lg); background: var(--fx-surface) }
+.axp-pipeline-event { display: grid; grid-template-columns: max-content calc(var(--fx-font-size) * 6) minmax(0, 1fr) max-content; align-items: baseline; gap: var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-lg) var(--fx-dens-gap-2xl); min-width: 0; font-size: var(--fx-type-root-sm) }
+.axp-pipeline-event + .axp-pipeline-event { border-top: var(--fx-border-w) solid var(--fx-border) }
+.axp-pipeline-event__at { color: var(--fx-muted); font-variant-numeric: tabular-nums; white-space: nowrap }
+.axp-pipeline-event__who { min-width: 0; overflow: hidden }
+.axp-pipeline-event__text { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-lg); min-width: 0; overflow-wrap: anywhere }
+.axp-pipeline-event__build { min-width: 0; height: auto; text-align: start }
+.axp-pipeline-event__from { color: var(--fx-muted); font-size: var(--fx-type-root-xs); white-space: nowrap }
+@container axp-pipeline (max-width: 620px) {
+  .axp-pipeline-event { grid-template-columns: max-content minmax(0, 1fr); row-gap: var(--fx-dens-gap-md) }
+  .axp-pipeline-event__text { grid-column: 1 / -1 }
+  .axp-pipeline-event__from { display: none }
+}

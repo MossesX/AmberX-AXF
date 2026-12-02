@@ -26,7 +26,7 @@ export interface Service {
   settings: { cli: string; address: string; rest: string } | null; log: { source: string; lines: string[] }; extra: Record<string, unknown>;
 }
 export interface Snapshot {
-  $axf: 'pipeline-snapshot@1'; generatedAt: string; host: string; stages: Stage[]; counts: Record<string, number>;
+  $axf: 'pipeline-snapshot@1'; generatedAt: string; host: string; repo?: string; stages: Stage[]; counts: Record<string, number>;
   active: { id: string; number: string; title: string; status: string; label: string; since: string; ageSec: number | null } | null; breach: string[];
   slots: Slots | null; gates: Gate[]; attention: { held: AttentionRow[]; stopped: AttentionRow[]; failed: AttentionRow[]; stuck: AttentionRow[] };
   services: Service[] | null; missing: string[];

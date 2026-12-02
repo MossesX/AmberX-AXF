@@ -184,7 +184,7 @@ export function snapshotOf({ builds = [], slots = null, facts = {}, now = Date.n
   };
   const lanes = slots ? lanesOf(slots, all, now) : null;
   return {
-    $axf: SCHEMA, generatedAt: new Date(now).toISOString(), host: str(facts.host, 80),
+    $axf: SCHEMA, generatedAt: new Date(now).toISOString(), host: str(facts.host, 80), repo: str(facts.repo, 120),
     stages,
     counts: { builds: chips.length, ...Object.fromEntries(stages.map((s) => [s.id, s.count])), olderLanded, archived: all.filter((b) => b.status === 'archived').length, rejected: all.filter((b) => b.status === 'rejected').length,
       held: attention.held.length, stopped: attention.stopped.length, failed: attention.failed.length, stuck: attention.stuck.length },

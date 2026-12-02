@@ -70,9 +70,12 @@ export function installedCheck(env = process.env) {
   };
 }
 
+/** The GitHub repository PR links point at (owner/name). */
+const repoSlug = (env) => env.AXF_LAND_REPO_SLUG || 'MossesX/AmberX-AXF';
+
 /** Everything the snapshot is made of, each part read on its own: one that fails is named in `missing`. */
 export async function gather(env = process.env, now = Date.now()) {
-  const missing = []; const facts = { host: hostname(), missing };
+  const missing = []; const facts = { host: hostname(), repo: repoSlug(env), missing };
   const tryPart = async (what, fn, fallback) => { try { return await fn(); } catch (e) { missing.push(`${what}: ${str(e?.message || e, 160)}`); return fallback; } };
   const builds = await tryPart('the builds store', async () => (await mod('framework/cli/builds-store.mjs')).loadStore().builds ?? [], []);
   const slots = await tryPart('the agent slots', async () => (await mod('framework/cli/agent-slots.mjs')).status(), null);
@@ -110,7 +113,7 @@ export async function buildNow(id, env = process.env, now = Date.now()) {
   const P2 = await mod('framework/core/pipeline-status.mjs');
   let active = ''; try { active = P2.activeBuild(BS.loadStore().builds).active?.id ?? ''; } catch { active = ''; }
   let installed = null; try { installed = ['landed', 'complete'].includes(b.status) ? installedCheck(env)(b) : null; } catch { installed = null; }
-  return { ok: true, generatedAt: new Date(now).toISOString(), build: C.buildDetail(b, { now, installed, active, log: buildLog(b.id, env), repo: env.AXF_LAND_REPO_SLUG || 'MossesX/AmberX-AXF' }) };
+  return { ok: true, generatedAt: new Date(now).toISOString(), build: C.buildDetail(b, { now, installed, active, log: buildLog(b.id, env), repo: repoSlug(env) }) };
 }
 
 /** The snapshot now. */

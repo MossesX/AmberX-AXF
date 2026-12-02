@@ -20,12 +20,14 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { AxfRuntime } from '@console/axf/core';
-import { Chip, Note, PageToolbar, controlRegistry, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
-import { BUILD_ACTIONS, actOnBuild, ageText, clockText, type Snapshot } from './api';
+import { Note, PageToolbar, controlRegistry, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { BUILD_ACTIONS, actOnBuild, clockText, type Snapshot } from './api';
 import { PIPELINE_VIEW, PIPELINE_VIEWS, parsePipelineArg, pipelineIntent, type PipelineViewId } from './intent';
 import { DetailDrawer, DRAWER_ID, type DetailTarget } from './DetailDrawer';
 import { MapView } from './MapView';
 import { ServicesView } from './ServicesView';
+import { ListView } from './ListView';
+import { ActivityView } from './ActivityView';
 import { usePipelineStatus, type PipelineData } from './usePipelineStatus';
 import './pipeline.css';
 
@@ -159,17 +161,10 @@ export function PipelinePage() {
   );
 }
 
-/** The body of the picked view. Each view is its own file; one not built yet says what it will show. */
+/** The body of the picked view. Each view is its own file. */
 function ViewBody({ view, s, data, focus, onOpen }: { view: PipelineViewId; s: Snapshot; data: PipelineData; focus: string; onOpen: (t: DetailTarget) => void }) {
-  if (view === 'map') return <MapView s={s} live={data.live} focus={focus} onOpen={onOpen} />;
   if (view === 'services') return <ServicesView s={s} live={data.live} focus={focus} onActed={data.reload} />;
-  return (
-    <div className="axp-pipeline__summary">
-      <p className="fx-muted">{VIEW_LABEL[view]}: {VIEW_ABOUT[view].toLowerCase()}.</p>
-      <ul className="axp-pipeline__counts" aria-label="Builds per stage">
-        {s.stages.map((st) => <li key={st.id}><Chip tone={st.count ? 'accent' : undefined}>{st.label} {st.count}</Chip></li>)}
-      </ul>
-      {s.active && <p>Active: <strong>{s.active.title}</strong> · {s.active.label}{data.live ? ` for ${ageText(s.active.ageSec)}` : ''}</p>}
-    </div>
-  );
+  if (view === 'list') return <ListView s={s} live={data.live} focus={focus} onOpen={onOpen} />;
+  if (view === 'activity') return <ActivityView s={s} focus={focus} onOpen={onOpen} />;
+  return <MapView s={s} live={data.live} focus={focus} onOpen={onOpen} />;
 }
