@@ -86,6 +86,10 @@
  * Studio) never take this path: every tick runs pipeline2.mjs advance() (split, one active build, main into each step's
  * worktree, models, steps to free slots, retries as attempt N + 1), and `exit … --step s` ends one step. While a Pipeline 2.0
  * build is active, nothing here launches. Launch failures are never benched (the old 3-per-hour wait is gone).
+ * Pipeline 2.0 is the only launcher (Brett, Dec 2 2026): the builds@1 dispatcher here starts nothing. request() files
+ * every build as `flow: pipeline-2`; the tick restamps a builds@1 build that is queued, or new and not yet split, and
+ * leaves it to Pipeline 2.0 (restampForPipeline2); launch() and launchStep() refuse with { ok: false, reason:
+ * 'legacy-dispatcher-retired' }. A builds@1 build already running is watched to its end and landed, nothing more.
  * One way to start builds (Brett, Nov 9 2026: "It has to be the orchestrator"): the tick is the only caller of the
  * launcher for a build. It issues a one-build dispatch token (framework/cli/dispatch-gate.mjs) and passes it in
  * AXF_DISPATCH_TOKEN; claude-headless.sh refuses a build launch without one.
@@ -132,7 +136,6 @@ import { activeProfile } from '../../../../framework/cli/persist.mjs';
 import { activeProject, readProjects } from '../../../../framework/cli/projects.mjs';
 import { loadUpgradePolicy, settingsFile as claudeSettingsFile } from '../../../../framework/cli/upgrade-policy.mjs';
 import * as slots from '../../../../framework/cli/agent-slots.mjs';
-import { issue as issueDispatch } from '../../../../framework/cli/dispatch-gate.mjs';
 import * as lock from '../../../../framework/cli/build-lock.mjs';
 import * as modelTriage from '../../../../framework/cli/model-triage.mjs';
 import { shipLanded } from '../../../../framework/cli/shipped.mjs';
@@ -151,10 +154,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');
 export const SCHEMA_STATE = 'pipeline-state@1';
 const MAX_SPLITS_PER_TICK = 3;
-/** Launch failures are counted for the alert only: there is no bench (pipeline-2@1, Nov 19 2026: a build benched after 3 failed launches in an hour sat there silently). */
-const LAUNCH_FAILS_SHOWN = 3;
 const GONE_GRACE_MS = 10 * 60e3;
-const CLAUDE_ARGS = ['--permission-mode', 'acceptEdits', '--allowedTools', 'Bash', 'Edit', 'Write', 'MultiEdit', 'Read', 'Grep', 'Glob'];
 const nowIso = () => new Date().toISOString();
 const str = (v, max = 400) => (typeof v === 'string' ? v.slice(0, max) : v == null ? '' : String(v).slice(0, max));
 const readJson = (f, d = null) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
@@ -315,6 +315,12 @@ const profile = () => activeProfile().id;
 const live = (store) => store.builds.filter((b) => !b.deleted);
 /** The builds@1 dispatcher's builds: Pipeline 2.0 builds (flow pipeline-2) run on pipeline2.mjs, never on this path. */
 const legacyLive = (store) => live(store).filter((b) => b.flow !== P2.FLOW);
+/**
+ * Pipeline 2.0 is the only launcher (Brett, Dec 2 2026): the builds@1 dispatcher starts nothing any more. This is the
+ * reason its launch functions refuse with, and the event name of their log line.
+ */
+export const LEGACY_RETIRED = 'legacy-dispatcher-retired';
+const retiredLaunch = (b, step = '') => { logLine({ event: LEGACY_RETIRED, build: str(b?.id, 200), ...(step ? { step } : {}) }); return { ok: false, reason: LEGACY_RETIRED }; };
 /** Is the builds@1 dispatcher at work: a builds@1 build queued, building or being fixed? Pending ones alone are nobody's work yet. */
 export const legacyActive = (store) => legacyLive(store).some((b) => !b.hidden && ['queued', 'running', 'waiting', 'fixing'].includes(b.status));
 /**
@@ -1002,43 +1008,12 @@ export function stepBriefFor(b, stepId, rules, { account = '', model = '' } = {}
   ].filter((l) => l !== '').join('\n').replace(/\n(## )/g, '\n\n$1');
 }
 
-/** Start one headless session for a queued build on an account. */
-export function launch(b, { account, model, kind = '', phase = '', retry = '' }, { rules, env = process.env, launcher = env.AXF_PIPELINE_LAUNCHER || join(REPO_ROOT, 'deploy', 'claude-headless.sh') } = {}) {
-  // vps-reaper@1: ghosts (finished sessions still running, dead slots, leftover servers) go before anything starts
-  reapFirstSync('launch', { env });
-  const { dir } = ensureWorktree(b.id, env);
-  // the dispatch gate (build-lock@1): never a second session on a build or its worktree. Throws code 'live' (not a
-  // launch failure) while a tmux session, a claude pid or a fresh lock says the build is still running.
-  lock.acquire(b.id, { dir, account, by: 'dispatcher', env: lockEnv(env) });
-  // the VPS's own 'before' rules (Build rules tab): run beside the launch, results in History
-  runBuildRules(b.id, 'before', { env });
-  const briefFile = join(dir, '.axf-brief.md');
-  const fit = fitBriefFor(b, rules, { account, model, kind, retry, maxBytes: loadSettings(env).briefMaxBytes });
-  if (fit.trimmed.length) {
-    const why = `Launch brief trimmed to ${fit.bytes} bytes (cap ${fit.maxBytes}, builds.briefMaxBytes): ${fit.trimmed.join(', ')}.`;
-    logLine({ event: 'brief-trimmed', build: b.id, bytes: fit.bytes, cap: fit.maxBytes, trimmed: fit.trimmed });
-    process.stderr.write(`pipeline: ${b.id}: ${why}\n`);
-    try { updateBuild(b.id, (r) => { if (r) { r.notes.push({ text: why, at: nowIso() }); r.updatedAt = nowIso(); } }, { by: 'pipeline', action: 'pipeline:brief-trimmed', note: b.id }); } catch { /* the note is best effort */ }
-  }
-  writeFileSync(briefFile, `${fit.text}\n`);
-  // the one way in: a dispatch token for this build only, spent by the launcher when the session starts
-  const token = issueDispatch(b.id, { account, model, env });
-  const key = modelKey(model) || 'opus';
-  const args = ['--name', b.id, '--account', account, '--brief', '.axf-brief.md', '--log', `${b.id}.log`, '--', '--model', MODEL_IDS[key], ...CLAUDE_ARGS];
-  const e = { ...env, AXF_DISPATCH_TOKEN: token, AXF_SURFACE: 'pipeline', AXF_MODEL: key, AXF_BUILD_ID: b.id, AXF_BUILD_PHASE: str(phase, 80), AXF_CLAUDE_ACCOUNT: account, AXF_PRIORITY: slots.levelFor ? (['P0', 'P1', 'P2', 'P3'].includes(effectivePriority(b)) ? { P0: 'urgent', P1: 'high', P2: 'normal', P3: 'low' }[effectivePriority(b)] : 'normal') : 'normal' };
-  let r;
-  try { r = spawnSync('bash', [launcher, ...args], { cwd: dir, encoding: 'utf8', timeout: 180e3, env: e }); }
-  catch (err) { lock.release(b.id, { dir }); throw err; }
-  const text = `${r.stdout || ''}\n${r.stderr || ''}`;
-  const session = /started (axf-\S+) in/.exec(text)?.[1] ?? /queued at position \d+ \((hl-[a-z0-9-]+)/.exec(text)?.[1] ?? '';
-  const slot = /\((hl-[a-z0-9-]+)/.exec(text)?.[1] ?? '';
-  if (r.status !== 0 || (!session && !/queued at position|queued for look approval/.test(text))) {
-    lock.release(b.id, { dir });
-    throw new Error(`launcher exit ${r.status}: ${str(text.trim().split('\n').filter(Boolean).pop() || 'no output', 300)}`);
-  }
-  lock.beat(b.id, { dir, session });
-  return { dir, session, slot, queuedInSlots: /queued at position/.test(text), lookWait: /queued for look approval/.test(text), out: text.trim().slice(-600) };
-}
+/**
+ * Retired (Dec 2 2026): the builds@1 dispatcher no longer starts a session or a worktree. Every caller gets the same
+ * refusal, without a throw, and one log line; Pipeline 2.0 (pipeline2.mjs) is the only launcher.
+ * → { ok: false, reason: 'legacy-dispatcher-retired' }
+ */
+export function launch(b) { return retiredLaunch(b); }
 
 // ------------------------------------------------------------------ session ends
 
@@ -1318,38 +1293,13 @@ export function fillInputs({ store, state, env = process.env, settings = loadSet
 }
 
 /**
- * Start one parallel step session (a planFill `step` launch): claim the step on the build (builds-live carries it to
+ * Retired (Dec 2 2026, see launch()): refuses like launch(), nothing is claimed or started. It used to
+ * start one parallel step session (a planFill `step` launch): claim the step on the build (builds-live carries it to
  * main at once), make its step worktree off the build branch, write the step-scoped brief and start
  * `claude-headless.sh --step` there, which books its own agent slot and passes the per-step model gate. A launch that
  * fails gives the claim back. → { runId, session, slot, dir, branch }
  */
-export function launchStep(b, item, { rules, env = process.env, launcher = env.AXF_PIPELINE_LAUNCHER || join(REPO_ROOT, 'deploy', 'claude-headless.sh') } = {}) {
-  const runId = `step-${str(b.id, 40)}-${item.step}-${Date.now().toString(36)}`;
-  let claimed = null;
-  updateBuild(b.id, (rec) => {
-    if (!rec) { claimed = { ok: false, why: `no build ${b.id}` }; return; }
-    claimed = BP.claimStep(rec, item.step, { runId, account: item.account, branch: item.branch, model: item.model });
-    if (claimed.ok) Object.assign(rec, claimed.build);
-  }, { by: 'dispatcher', action: 'pipeline:step-claim', note: `${b.id}/${item.step}` });
-  if (!claimed?.ok) throw new Error(`claim refused: ${claimed?.why ?? 'unknown'}`);
-  const release = (why) => updateBuild(b.id, (rec) => { const r = rec && BP.releaseStep(rec, item.step, { runId, note: why }); if (r?.ok) Object.assign(rec, r.build); }, { by: 'dispatcher', action: 'pipeline:step-release', note: `${b.id}/${item.step}` });
-  try {
-    const fresh = readBuild(b.id);
-    const w = ensureStepWorktree(fresh, item.step, env);
-    writeFileSync(join(w.dir, '.axf-brief.md'), `${stepBriefFor(fresh, item.step, rules, { account: item.account, model: item.model })}\n`);
-    const token = issueDispatch(b.id, { account: item.account, model: item.model, env });
-    const key = modelKey(item.model) || 'opus';
-    const args = ['--name', b.id, '--step', item.step, '--account', item.account, '--brief', '.axf-brief.md', '--log', `${b.id}--${item.step}.log`, '--', '--model', MODEL_IDS[key], ...CLAUDE_ARGS];
-    const e = { ...env, AXF_DISPATCH_TOKEN: token, AXF_SURFACE: 'pipeline', AXF_MODEL: key, AXF_BUILD_ID: b.id, AXF_STEP_ID: item.step, AXF_STEP_BRIEF: 'off', AXF_CLAUDE_ACCOUNT: item.account };
-    const r = spawnSync('bash', [launcher, ...args], { cwd: w.dir, encoding: 'utf8', timeout: 180e3, env: e });
-    const text = `${r.stdout || ''}\n${r.stderr || ''}`;
-    const session = /started (axf-\S+) in/.exec(text)?.[1] ?? '';
-    const slot = /\((hl-[a-z0-9-]+)/.exec(text)?.[1] ?? '';
-    if (r.status !== 0 || (!session && !/queued at position/.test(text))) throw new Error(`launcher exit ${r.status}: ${str(text.trim().split('\n').filter(Boolean).pop() || 'no output', 300)}`);
-    if (slot) updateBuild(b.id, (rec) => { const st = rec?.steps.find((x) => x.id === item.step); if (st?.claim?.runId === runId) st.claim.slot = slot; }, { by: 'dispatcher', action: 'pipeline:step-slot', note: `${b.id}/${item.step}` });
-    return { runId, session, slot, dir: w.dir, branch: w.branch, queuedInSlots: /queued at position/.test(text) };
-  } catch (err) { release(`launch failed: ${str(err.message, 200)}`); throw err; }
-}
+export function launchStep(b, item) { return retiredLaunch(b, str(item?.step, 80)); }
 
 /**
  * Step sessions that ended (an end event, or tmux gone past the grace period): a ticked step is merged back
@@ -1568,6 +1518,12 @@ export function retryFixing({ env = process.env, accounts = [], settings = loadS
       try { r = launch(b, { account: o.account, model, kind: o.kind, phase: b.pipeline?.phase || '', retry }, { rules, env }); used = o; break; }
       catch (e) { lastErr = e; if (e.code === 'live') break; }
     }
+    // the retired launcher starts no fix session: the build goes to Brett once (escalated) instead of waiting unseen
+    if (r?.ok === false) {
+      updateBuild(b.id, (rec) => { if (rec) { rec.notes.push({ text: `No relaunch: the builds@1 dispatcher is retired (${r.reason}). Pipeline 2.0 is the only launcher; this build needs a person.`, at }); rec.updatedAt = at; } }, { by: 'pipeline', action: 'pipeline:retired', note: b.id });
+      out.push({ id: b.id, action: 'escalated', why: r.reason, ...escalateBuild(b.id, f, { at, policy, alert }) });
+      continue;
+    }
     if (!r) {
       out.push({ id: b.id, action: lastErr?.code === 'live' ? 'wait' : 'failed', why: str(lastErr?.message || 'no account accepted the relaunch', 300) });
       logLine({ event: 'retry-launch-failed', build: b.id, strategy: d.strategy, error: str(lastErr?.message, 300) });
@@ -1693,21 +1649,10 @@ export function fillRound({ state, env = process.env, alert = () => {}, rules, l
   plan.waits.push(...P.clashWaits(inputs.running, now));
   const launched = []; const failed = [];
   state.stepRuns = state.stepRuns && typeof state.stepRuns === 'object' ? state.stepRuns : {};
-  for (const item of plan.launches.filter((l) => l.kind === 'step')) {
-    const b = readBuild(item.id);
-    try {
-      const r = launchStep(b, item, { rules, env });
-      const k = runKey(item.id, item.step); state.stepRuns[k] = (state.stepRuns[k] ?? 0) + 1;
-      stepRecs(state)[r.runId] = { id: item.id, step: item.step, session: r.session, slot: r.slot, account: item.account, model: item.model, dir: r.dir, branch: r.branch, launchedAt: nowIso(), runs: state.stepRuns[k] };
-      updateBuild(item.id, (rec) => { if (rec) { rec.notes.push({ text: `${item.step}: started in parallel on ${item.account} (${item.model}), ${r.session || 'queued in agent slots'}, worktree ${r.dir}, branch ${r.branch} (run ${state.stepRuns[k]} of ${P.STEP_MAX_RUNS})`, at: nowIso() }); rec.updatedAt = nowIso(); } }, { by: 'dispatcher', action: 'pipeline:step-launch', note: `${item.id}/${item.step}` });
-      launched.push({ ...item, session: r.session, slot: r.slot, dir: r.dir, runId: r.runId });
-      logLine({ event: 'step-launched', build: item.id, step: item.step, account: item.account, model: item.model, session: r.session, dir: r.dir });
-      crewSay('dispatcher', 'start', `Started ${item.id} ${item.step} in parallel on ${item.account}, ${item.model}.`, { ref: item.id });
-    } catch (e) {
-      failed.push({ id: item.id, step: item.step, error: e.message });
-      logLine({ event: 'step-launch-failed', build: item.id, step: item.step, account: item.account, error: str(e.message, 300) });
-    }
-  }
+  // retired (Dec 2 2026): a builds@1 build that is still running gets no further step session. Its sessions are
+  // watched to their end above and it is finished and landed below; the step launches of the plan are dropped
+  plan.retired = plan.launches.filter((l) => l.kind === 'step').map((l) => ({ id: l.id, step: l.step, why: LEGACY_RETIRED }));
+  plan.launches = plan.launches.filter((l) => l.kind !== 'step');
   requeueAfterParallel({ now });
   const autoQueued = fill.autoQueuePending ? autoQueuePending({ state, env, alert, fill, launchedNow: launchedNow + launched.length, now }) : [];
   return { launched, failed, plan, ended, settings: fill, autoQueued };
@@ -1816,6 +1761,40 @@ export function handLandingToLander() {
 }
 
 /** The kinds of session end the headless wrapper reports (claude-headless.sh → pipeline.mjs exit --kind). */
+/**
+ * Pipeline 2.0 is the only launcher (Brett, Dec 2 2026): every builds@1 build that waits to be started is restamped
+ * `flow: pipeline-2` and left for Pipeline 2.0; nothing is spawned here. Two kinds are taken: a build in the Queue (it
+ * enters the flow at `pending`, the status Pipeline 2.0 takes its next build from, steps already done kept), and a new
+ * build nothing has split yet (Pending, no steps). A Pending build that is already split stays parked as it was (it
+ * waited for a person before; queueing it brings it here). Hidden and deleted rows are nobody's. A build that is
+ * running, waiting, being fixed or landing is not touched: it finishes where it is. → [{ id, from }]
+ */
+export function restampForPipeline2({ by = 'dispatcher' } = {}) {
+  const takes = (b) => !!b && !b.deleted && !b.hidden && b.flow !== P2.FLOW && (b.status === 'queued' || (b.status === 'pending' && !(b.steps?.length ?? 0)));
+  const out = [];
+  for (const b of rowsByStatus(['pending', 'queued']).builds) {
+    if (!takes(b)) continue;
+    const at = nowIso(); let from = '';
+    try {
+      updateBuild(b.id, (rec) => {
+        if (!takes(rec)) return;
+        from = rec.status; rec.flow = P2.FLOW;
+        if (from === 'queued') {
+          rec.status = 'pending'; rec.statusAt = at; rec.statusBy = by;
+          rec.statusLog = [...(Array.isArray(rec.statusLog) ? rec.statusLog : []), { status: 'pending', at, by, why: 'builds@1 Queue build: handed to Pipeline 2.0' }].slice(-50);
+          for (const s of rec.steps ?? []) if (s.done && !s.skip) s.status = 'completed';
+          rec.notes.push({ text: 'The builds@1 dispatcher is retired: this Queue build is now a Pipeline 2.0 build (flow pipeline-2) and waits its turn there.', at });
+        }
+        rec.updatedAt = at;
+      }, { by, action: 'pipeline:restamp', note: b.id });
+    } catch (e) { logLine({ event: 'restamp-failed', build: b.id, error: str(e?.message, 300) }); continue; }
+    if (!from) continue;
+    logLine({ event: 'restamped', build: b.id, flow: P2.FLOW, from });
+    out.push({ id: b.id, from });
+  }
+  return out;
+}
+
 export const EXIT_KINDS = ['phase-done', 'crash', 'stopped'];
 /** The dispatcher's lock: the cron tick holds it (deploy/install-console.sh: flock -n /run/axf-pipeline.lock). */
 export const pipelineLock = (env = process.env) => env.AXF_PIPELINE_LOCK || '/run/axf-pipeline.lock';
@@ -2232,6 +2211,10 @@ export function tick({ env = process.env } = {}) {
   // (a scratch store, AXF_BUILDS_STORE, is stamped only by the run that asks for it: the gate has no off switch, it
   // starts with the stamp)
   try { if ((!env.AXF_BUILDS_STORE || env.AXF_BUILD_ID_MIGRATE === '1') && !storeCore.buildIdSince(loadStore())) { const m = migrateBuildIdNow('dispatcher'); logLine({ event: 'migrate-build-id', ...m.report }); } } catch (e) { logLine({ event: 'migrate-build-id-failed', error: str(e.message, 300) }); }
+  // Pipeline 2.0 is the only launcher: a builds@1 build that waits to be started (queued, or new and not yet split) is
+  // restamped flow pipeline-2 before the intake reads the store, and left for the Pipeline 2.0 pass below
+  let restamped = [];
+  try { restamped = restampForPipeline2(); } catch (e) { logLine({ event: 'restamp-failed', error: str(e?.message, 300) }); }
   const inta = intake({ alert });
   try { assignAliases({ by: 'pipeline' }); } catch (e) { logLine({ event: 'alias-failed', error: str(e.message, 300) }); }
   const ended = checkEnds({ alert, env });
@@ -2262,6 +2245,10 @@ export function tick({ env = process.env } = {}) {
   // build-budget@1: one alert per pass that stopped something (the stops themselves are on the builds' records)
   if (p2?.budget?.alert) { const a = { ...P.alertFor('budget', { id: p2.budget.stopped.map((x) => x.id).join(',').slice(0, 200) }), ...p2.budget.alert }; consoleApi('POST', '/api/alerts', a); sent.push({ key: a.key, kind: 'budget', at: nowIso(), title: a.title }); }
   const plan = P.plan({ builds: runnable(store), accounts, slots: sl, settings, rules });
+  // retired: this dispatcher launches nothing. A launch the builds@1 plan still holds (a build the restamp above could
+  // not write) waits for the next tick's restamp
+  for (const l of plan.launches) plan.waits.push({ id: l.id, why: `${LEGACY_RETIRED}: Pipeline 2.0 is the only launcher` });
+  plan.launches = [];
   // one active build at a time (Brett, Nov 19 2026): while a Pipeline 2.0 build is active nothing else starts (a start
   // pulls main into its worktree); builds@1 builds already running carry on
   { const act = P2.activeBuild(rowsByStatus(OPEN_STATUSES).builds).active;
@@ -2299,55 +2286,7 @@ export function tick({ env = process.env } = {}) {
     if (!state.mainHold) crewSay('dispatcher', 'blocked', `Main is red after a CI skip: nothing new starts until it is green again.${holdReason ? ` ${holdReason}` : ''}`, { dedupeMin: 360 });
   }
   const launched = []; const failed = [];
-  const hourAgo = Date.now() - 3600e3;
-  for (const first of plan.launches) {
-    const fails = (state.launchFails[first.id] ?? []).filter((t) => Date.parse(t) > hourAgo);
-    const b = live(store).find((x) => x.id === first.id);
-    // the final pick: the plan's account first, then every other account that may take it (subscriptions, then API),
-    // moving on until one accepts the launch
-    const options = [first, ...P.routeOptions(b, accounts, first.model, settings).filter((o) => o.account !== first.account).map((o) => ({ ...first, ...o }))].slice(0, MAX_PICK_TRIES);
-    const tried = []; const reasons = [];
-    let l = first; let r = null; let lastErr = null;
-    for (const o of options) {
-      l = o;
-      try { r = launch(b, l, { rules, env }); break; }
-      catch (e) {
-        if (e.code === 'live') { lastErr = e; break; } // the build itself is busy: no other account may take it either
-        lastErr = e; tried.push(l.account); reasons.push({ account: l.account, error: str(e.message, 300) }); logLine({ event: 'launch-refused', build: b.id, account: l.account, error: str(e.message, 300) });
-      }
-    }
-    if (!r && lastErr?.code === 'live') {
-      const lv = lastErr.liveness ?? {};
-      plan.waits.push({ id: b.id, why: str(lastErr.message, 300) });
-      logLine({ event: 'launch-gated', build: b.id, sessions: lv.sessions ?? [], pids: lv.pids ?? [], lock: lv.lockFresh ? lv.lock?.session || 'launching' : '' });
-      // a Queued build with a live tmux session was released too early: put it back to running on that session
-      if (b.status === 'queued' && lv.sessions?.[0]) setPipeline(b.id, { session: lv.sessions[0] }, { status: 'running', note: `Dispatch gate: ${b.id} still has ${lv.sessions[0]} alive: not launched again, tracking that session.`, action: 'pipeline:adopt' });
-      continue;
-    }
-    try {
-      if (!r) throw lastErr ?? new Error('no account accepted the launch');
-      const runs = (b.pipeline?.runs ?? 0) + 1;
-      const moved = tried.length ? ` after ${tried.join(', ')} refused` : '';
-      setPipeline(b.id, { account: l.account, session: r.session, slot: r.slot, model: l.model, phase: l.phase || '', launchedAt: nowIso(), dispatchedAt: nowIso(), pickedAt: nowIso(), tried, runs, note: r.queuedInSlots ? 'in the agent-slots queue (starts when the VPS cap frees)' : r.lookWait ? 'waiting for the predicted look approval in UI Review' : '' },
-        { status: 'running', note: `Started run ${runs} on ${l.account}${moved}${l.kind === 'api' ? ` (API key, ${l.rule === 'override' ? 'this build is set to API' : 'subscriptions first, then API'})` : ''} (${l.model}${l.phase ? `, ${l.phase}` : ''}): ${r.session || 'queued in agent slots'}.`, action: 'pipeline:launch' });
-      if (!b.branch) updateBuild(b.id, (rec) => { if (rec && !rec.branch) rec.branch = `claude/${b.id}`; }, { by: 'pipeline', action: 'pipeline:branch', note: b.id });
-      alert('launched', { id: b.id, title: b.title, account: l.account, model: l.model, phase: l.phase, session: r.session });
-      launched.push({ ...l, session: r.session, dir: r.dir });
-      logLine({ event: 'launched', build: b.id, account: l.account, kind: l.kind || 'subscription', rule: l.rule || '', model: l.model, session: r.session });
-      crewSay('dispatcher', 'start', `Started ${b.id} on ${l.account}${moved}${l.kind === 'api' ? ' (API key)' : ''}, ${l.model}${l.phase ? ` ${l.phase}` : ''}${r.queuedInSlots ? ', waiting for a free slot' : ''}.`, { ref: b.id });
-      delete state.launchFails[l.id];
-    } catch (e) {
-      state.launchFails[l.id] = [...fails, nowIso()];
-      failed.push({ id: l.id, error: e.message, tried });
-      setPipeline(l.id, { note: `launch failed: ${str(e.message, 300)}`, tried }, { note: `Launch failed on ${tried.join(', ') || l.account}: ${str(e.message, 500)}`, action: 'pipeline:launch-failed' });
-      logLine({ event: 'launch-failed', build: l.id, account: l.account, tried, error: e.message });
-      crewSay('dispatcher', 'failed', `Couldn't start ${l.id} on ${tried.join(', ') || l.account}: ${str(e.message, 160)}`, { ref: l.id });
-      // the phone hears every failed start at once, with the exact reason per account tried
-      alert('launch-failed', { id: l.id, title: b.title, account: l.account, error: e.message, reasons: reasons.length ? reasons : [{ account: l.account, error: str(e.message, 300) }],
-        tries: state.launchFails[l.id].filter((t) => Date.parse(t) > hourAgo).length, maxTries: LAUNCH_FAILS_SHOWN });
-    }
-  }
-  // fill every slot: parallel steps of running builds into the slots still free (BUILD-PARALLEL)
+  // builds@1 builds still running: their step sessions are watched to the end, nothing new is started
   let fill = { launched: [], failed: [], plan: null, ended: [], settings: null };
   try { fill = fillRound({ state, env, alert, rules, launchedNow: launched.length }); } catch (e) { logLine({ event: 'fill-failed', error: str(e.message, 300) }); }
   // idle: nothing running while work waits. Recorded at once; the phone hears about it after idleAfterMin, once per idle spell.
@@ -2391,7 +2330,7 @@ export function tick({ env = process.env } = {}) {
   for (const fn of TICK_HOOKS) {
     try { fn({ state: next, plan, launched, ended, failed, env }); } catch (e) { logLine({ event: 'hook-failed', error: str(e.message, 300) }); }
   }
-  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2, exits };
+  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, restamped, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2, exits };
 }
 
 const MAX_PICK_TRIES = 4;
@@ -2462,7 +2401,8 @@ export function request({ id: planId = '', title, detail = '', said = '', priori
   // the id names the folder, the branch claude/<id> and the tmux session; the title is the display name, kept whole
   const id = orchAct({ action: 'add', ...(planId ? { id: planId } : {}), title: t, detail: str(detail, 8000), ...(said ? { said: str(said, 6000) } : {}), source: str(source || by, 60), via: via || (/claude|session|agent/i.test(`${by} ${source}`) ? 'claude' : 'cli') }, by).build.id;
   const p = normPriority(priority);
-  if (p || route) updateBuild(id, (rec) => { if (rec) { if (p) rec.priority = p; if (route) rec.pipeline = BP.normPipeline({ ...(rec.pipeline ?? {}), route }) ?? undefined; rec.updatedAt = nowIso(); } }, { by, action: 'pipeline:request', note: id });
+  // Pipeline 2.0 is the only launcher: every build filed here is flow pipeline-2, whatever the add gave it
+  updateBuild(id, (rec) => { if (rec) { rec.flow = P2.FLOW; if (p) rec.priority = p; if (route) rec.pipeline = BP.normPipeline({ ...(rec.pipeline ?? {}), route }) ?? undefined; rec.updatedAt = nowIso(); } }, { by, action: 'pipeline:request', note: id });
   logLine({ event: 'requested', build: id, by, queue: !!toQueue, route });
   return toQueue ? queue(id, { by }) : readBuild(id);
 }
