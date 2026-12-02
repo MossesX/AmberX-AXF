@@ -61,6 +61,24 @@ a container can read it.
 (`/projects/amberx-axf/_data/pipeline-status/snapshot.json`). `deploy/pipeline-status/install.sh` installs it (the
 console deploy calls it) and the expected-state watchdog lists the timer as expected. It is read-only on the pipeline.
 
+## The service switch
+
+`service-act.mjs` turns a pipeline service on or off, or runs it now. The Services view's buttons, REST
+(`POST /api/pipeline/service/<id>` with `{ action: on | off | run, confirm? }`), the MCP tool `pipeline_service_act`,
+the CLI (`axf pipeline service <id> on|off|run [--yes]`) and voice all end there.
+
+- The lander and the overnight check-in are switched by their own settings (`enabled`, `checkinOn`); `on` for the
+  lander also lifts a pause.
+- A timer: `systemctl enable --now` / `disable --now` on its `.timer`; run = `systemctl start --no-block` on its service.
+- A cron job: its job lines in `/etc/cron.d/<name>` are commented out (`#off# `) or put back; run = its own command.
+- Only the pipeline's own units and cron jobs (`axf-*`, `claude-loop`, `tmux-keepalive`) are ever switched.
+- Off needs `confirm: true` (`--yes`).
+- The console's container has no systemd: a timer or cron switch is filed as a request in the hub data folder and the
+  host does it within seconds (`axf-pipeline-service-request.path`), then rewrites the snapshot. A request the host
+  never picks up is named in the snapshot's `missing` after two minutes.
+- Every switch is one line in `service-actions.jsonl` beside the snapshot. The VPS watchdog reads it: a timer it
+  flags as missing says who turned it off.
+
 ## Tests
 
-`node --test deploy/pipeline-status/status.test.mjs` · `node --test deploy/pipeline-status/services.test.mjs` · `node --test deploy/pipeline-status/events.test.mjs` · `python apps/console-web/server/test_pipeline_status.py`
+`node --test deploy/pipeline-status/status.test.mjs` · `node --test deploy/pipeline-status/service-act.test.mjs` · `node --test deploy/pipeline-status/services.test.mjs` · `node --test deploy/pipeline-status/events.test.mjs` · `python apps/console-web/server/test_pipeline_status.py`

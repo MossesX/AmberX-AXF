@@ -437,6 +437,15 @@ to `framework/core/pipeline-status.mjs` (a started build sent back to pending is
 the active place). Checked in `framework/spec/check-builds-store.mjs`. **Kotlin twin deferred** with the rest of the
 pipeline-2@1 contract: no Android surface writes build statuses.
 
+## Deferred: the Pipeline screen and the service switch (Dec 2 2026)
+
+Build pipeline-tighten-up-all-in-one-build adds the console's Pipeline screen (`view:pipeline`: map, services, list,
+activity) over pipeline-snapshot@1 and pipeline-events@1 (`deploy/pipeline-status`), the build actions `stop` and
+`archive` on `POST /pipeline/act`, and the service switch (`deploy/pipeline-status/service-act.mjs`,
+`POST /api/pipeline/service/<id>`). All of it is web and VPS code read over REST. **Kotlin twin deferred**: an
+Android surface would read the same REST routes (`GET /api/pipeline/status | events | service | build/<id>`) and
+needs no logic of its own; nothing here is a framework contract with a fixture to answer.
+
 ## Deferred: pipeline-status@1 view and build-clash@1 (Nov 24 2026)
 
 Hand build psync-a-core-2 (pipeline sync, part A) adds two pure reference engines: `pipelineView` / `pipelineContext` /

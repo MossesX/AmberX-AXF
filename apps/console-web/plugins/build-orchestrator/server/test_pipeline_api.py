@@ -85,9 +85,13 @@ def main() -> None:
 
     # every plugin route has its command; the three MCP tool names are declared; every command carries a voice phrase
     plugin = json.loads((HERE.parent / "plugin.json").read_text())
-    cmds = {x["route"]: x for x in plugin["commands"]["items"] if x["route"].startswith("GET /pipeline-")}
+    every = {x["route"]: x for x in plugin["commands"]["items"] if "/pipeline-" in x["route"]}
+    cmds = {k: v for k, v in every.items() if k.startswith("GET ")}
     routes = {f"{next(iter(r.methods))} {r.path}" for r in mod.router_for().routes}
-    check(set(cmds) == routes and len(routes) == 5, f"every route has its plugin command ({sorted(routes)})")
+    check(set(every) == routes and len(routes) == 6, f"every route has its plugin command ({sorted(routes)})")
+    sw = every["POST /pipeline-service/{service}"]
+    check(sw.get("tool") == "pipeline_service_act" and sw.get("destructive") is True and sw["input"]["properties"]["action"]["enum"] == ["on", "off", "run"] and "confirm" in sw["input"]["properties"] and "Say '" in sw["description"],
+          "the service switch is the MCP tool pipeline_service_act: on, off, run, with confirm and a voice phrase")
     tools = {x.get("tool") for x in cmds.values()}
     check({"pipeline_status", "pipeline_events", "pipeline_service", "pipeline_build"} <= tools, "the MCP tools pipeline_status, pipeline_events, pipeline_service and pipeline_build are declared")
     check(all(x.get("readOnly") is True and "Say '" in x["description"] for x in cmds.values()), "every one is read-only and carries a voice phrase")
@@ -115,6 +119,18 @@ def main() -> None:
                          cwd=ROOT, capture_output=True, text=True, timeout=60)
     act_path, cli_actions, cli_confirm = json.loads(out.stdout.strip())
     check(act_path == f"{P}/pipeline/act" and set(cli_actions) <= set(enum) and "queue" not in cli_actions and cli_confirm == ["stop", "archive"], "axf pipeline act posts to the same route, without queue")
+
+    # the switch: the plugin route (MCP, voice) answers what REST answers, and the CLI posts to the REST route
+    os.environ.update({"AXF_PIPELINE_STATUS_HOST": "0", "AXF_SYSTEMD_DIR": str(TMP / "sd"), "AXF_CRON_DIR": str(TMP / "cron")})
+    a_rest = c.post("/api/pipeline/service/gate-drill", json={"action": "run"})
+    a_cmd = c.post(f"{P}/pipeline-service/gate-drill", json={"action": "run"})
+    same = lambda d: {k: v for k, v in d.items() if k != "requested"}  # noqa: E731
+    check(a_cmd.status_code == 200 and same(a_cmd.json()) == same(a_rest.json()) and a_cmd.json()["requested"], "pipeline_service_act answers what POST /api/pipeline/service/<id> answers")
+    check(c.post(f"{P}/pipeline-service/gate-drill", json={"action": "off"}).status_code == 400 and c.post(f"{P}/pipeline-service/nope", json={"action": "on"}).status_code == 404, "off without confirm is a 400 and an unknown service a 404 there too")
+    out = subprocess.run(["node", "--input-type=module", "-e", "import { requestOf } from './framework/cli/pipeline-cli.mjs'; const r = requestOf('service', { id: 'gate-drill', action: 'off', yes: true }); console.log(JSON.stringify([r.method, r.path, r.body]))"],
+                         cwd=ROOT, capture_output=True, text=True, timeout=60)
+    check(json.loads(out.stdout.strip()) == ["POST", "/api/pipeline/service/gate-drill", {"action": "off", "confirm": True}] and "/api/pipeline/service/{service}" in {r.path for r in PS.router_for(lambda: None).routes if "POST" in r.methods},
+          "axf pipeline service <id> on|off|run posts to the route REST serves")
     print(f"pipeline status API parity: {n} checks passed")
 
 

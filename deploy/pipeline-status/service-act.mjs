@@ -33,7 +33,7 @@ import { dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { KNOWN, OURS, parseCron } from './services.mjs';
-import { statusDir } from './status.mjs';
+import { recentSwitches, switchFiles } from './paths.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SELF), '..', '..');
@@ -44,7 +44,7 @@ export const CONFIRM_ACTIONS = Object.freeze(['off']);
 export const OFF_MARK = '#off# ';
 
 export class ActError extends Error { constructor(m, code = 'invalid') { super(m); this.code = code; } }
-const paths = (env = process.env) => { const d = statusDir(env); return { dir: d, requests: join(d, 'service-requests'), log: join(d, 'service-actions.jsonl') }; };
+const paths = switchFiles;
 const systemdDir = (env) => env.AXF_SYSTEMD_DIR || '/etc/systemd/system';
 const cronDir = (env) => env.AXF_CRON_DIR || '/etc/cron.d';
 
@@ -85,9 +85,7 @@ function record(entry, env) {
   try { mkdirSync(p.dir, { recursive: true }); appendFileSync(p.log, `${JSON.stringify(entry)}\n`); } catch { /* the switch still happened */ }
 }
 /** The last switches, oldest first (the activity feed and the tests read this). */
-export function recent(env = process.env, n = 50) {
-  try { return readFileSync(paths(env).log, 'utf8').split('\n').filter(Boolean).slice(-n).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; }
-}
+export const recent = recentSwitches;
 
 const node = (rel, args, env, timeout = 60e3) => {
   const r = spawnSync(process.execPath, [join(ROOT, rel), ...args, '--json'], { encoding: 'utf8', timeout, env });

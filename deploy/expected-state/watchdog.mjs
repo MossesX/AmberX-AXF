@@ -39,6 +39,8 @@
  * pins the clock, AXF_PIPELINE_CONSOLE=off sends no FYI (AXF_WATCHDOG_NOTIFY_LOG=<file> records it).
  * Exit codes: 0 ok · 1 failed · 2 usage · 3 refused.
  */
+import { lastSwitch } from '../pipeline-status/paths.mjs';
+import { KNOWN as KNOWN_SERVICES } from '../pipeline-status/services.mjs';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -112,6 +114,15 @@ export async function storeApi(env = process.env) {
  * A drop-in is read from the systemd folder ($AXF_SYSTEMD_DIR, default /etc/systemd/system); a unit is asked of
  * systemctl ($AXF_SYSTEMCTL names another binary). null = could not be checked (no systemd here): nothing is concluded.
  */
+/** " (turned off by <who> at <when> …)" when the last switch of that timer on the Services view was off, else ''. */
+function switchedOff(unit, env) {
+  try {
+    const name = String(unit).replace(/\.timer$/, '');
+    const last = lastSwitch(KNOWN_SERVICES.find((k) => k.unit === name)?.id ?? name, env);
+    return last?.action === 'off' ? `: turned off by ${String(last.by || 'somebody').slice(0, 60)} at ${String(last.at).slice(0, 16).replace('T', ' ')} UTC on Pipeline > Services (Turn on puts it back)` : '';
+  } catch { return ''; }
+}
+
 export function observeInfra(env = process.env, expected = W.EXPECTED_INFRA) {
   const sd = env.AXF_SYSTEMD_DIR || '/etc/systemd/system'; const sc = env.AXF_SYSTEMCTL || 'systemctl';
   const hasSystemd = !!env.AXF_SYSTEMD_DIR || existsSync(sd);
@@ -126,7 +137,9 @@ export function observeInfra(env = process.env, expected = W.EXPECTED_INFRA) {
       const r = sh(sc, [e.enabled ? 'is-enabled' : 'is-active', e.unit]);
       if (r.error) return { id: e.id, present: null, detail: 'systemctl could not be run' };
       const word = String(r.stdout || '').trim().split('\n')[0] || 'unknown';
-      return { id: e.id, present: r.status === 0, detail: `${e.unit} is ${word}` };
+      // a timer somebody turned off on the Services view is still flagged, and the flag says who did it and how it comes back
+      const off = r.status !== 0 && e.enabled ? switchedOff(e.unit, env) : '';
+      return { id: e.id, present: r.status === 0, detail: `${e.unit} is ${word}${off}` };
     } catch (err) { return { id: e.id, present: null, detail: String(err?.message ?? err).slice(0, 200) }; }
   });
 }

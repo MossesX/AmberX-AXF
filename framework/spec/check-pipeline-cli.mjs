@@ -121,4 +121,19 @@ await t('axf pipeline act: the drawer actions, POSTed to the orchestrator route;
   const ref = await run(['act', 'one', 'hold'], { fetch: refusedFetch }); assert.equal(ref.code, 1); assert.match(ref.out, /refused: one is on hold already/);
 });
 
+await t('axf pipeline service <id> on|off|run: the switch, POSTed to the REST route; off needs --yes', async () => {
+  assert.deepEqual(CLI.requestOf('service', { id: 'gate-drill', action: 'run' }), { method: 'POST', path: '/api/pipeline/service/gate-drill', query: {}, body: { action: 'run' } });
+  assert.deepEqual(CLI.requestOf('service', { id: 'lander', action: 'off', yes: true }).body, { action: 'off', confirm: true });
+  assert.throws(() => CLI.requestOf('service', { id: 'lander', action: 'off' }), /say --yes/);
+  assert.throws(() => CLI.requestOf('service', { id: 'lander', action: 'restart' }), /usage: axf pipeline service <id> on\|off\|run/);
+  const calls = [];
+  const fetch = async (url, init = {}) => { calls.push({ path: new URL(url).pathname, method: init.method, body: JSON.parse(init.body) }); return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, id: 'gate-drill', action: 'run', requested: '2026-12-01T12:00:00.000Z', say: 'Asked the VPS to run Gate drill now: it does so within seconds.' }) }; };
+  const r = await run(['service', 'gate-drill', 'run'], { fetch });
+  assert.equal(r.code, 0); assert.match(r.out, /^Asked the VPS to run Gate drill now/);
+  assert.deepEqual(calls, [{ path: '/api/pipeline/service/gate-drill', method: 'POST', body: { action: 'run' } }]);
+  const no = await run(['service', 'lander', 'off'], { fetch }); assert.equal(no.code, 2); assert.equal(calls.length, 1, 'nothing is sent without --yes');
+  const refuse = async () => ({ ok: false, status: 404, text: async () => JSON.stringify({ detail: 'no pipeline service "nope"' }) });
+  const bad = await run(['service', 'nope', 'on'], { fetch: refuse }); assert.equal(bad.code, 1); assert.match(bad.out, /no pipeline service "nope"/);
+});
+
 console.log(`pipeline-cli: ${n} checks passed`);

@@ -300,6 +300,15 @@ test('expected infrastructure: observeInfra reads the drop-in from the systemd f
   assert.deepEqual(by(all), { 'lander-keep-tmux': true, 'tmux-keepalive': true, 'tmux-keepalive-timer': true, 'claude-loop': true, 'gate-drill': true, 'pipeline-status': true });
   assert.match(all.find((x) => x.id === 'tmux-keepalive').detail, /tmux-keepalive\.scope is active/);
   assert.deepEqual(W.decideInfra(all), []);
+  // a timer turned off on the Pipeline screen's Services view is still flagged, and the flag says who did it
+  const st = join(dir, 'status'); mkdirSync(st, { recursive: true });
+  writeFileSync(join(st, 'service-actions.jsonl'), `${JSON.stringify({ at: '2026-12-01T22:10:00.000Z', id: 'gate-drill', action: 'on', by: 'cli' })}\n${JSON.stringify({ at: '2026-12-01T23:05:00.000Z', id: 'gate-drill', action: 'off', by: 'console:brett' })}\n${JSON.stringify({ at: '2026-12-01T23:06:00.000Z', id: 'gate-drill', action: 'run', by: 'cli' })}\n`);
+  writeFileSync(state, 'is-active tmux-keepalive.scope\nis-enabled tmux-keepalive.timer\nis-enabled claude-loop.timer\nis-enabled axf-pipeline-status.timer\n');
+  const offNow = observeInfra({ ...env, AXF_PIPELINE_STATUS_DIR: st });
+  assert.equal(by(offNow)['gate-drill'], false);
+  assert.match(offNow.find((x) => x.id === 'gate-drill').detail, /axf-gate-drill\.timer is disabled: turned off by console:brett at 2026-12-01 23:05 UTC on Pipeline > Services \(Turn on puts it back\)/);
+  assert.match(W.decideInfra(offNow)[0].why, /turned off by console:brett/);
+  assert.doesNotMatch(observeInfra({ ...env, AXF_PIPELINE_STATUS_DIR: join(dir, 'none') }).find((x) => x.id === 'gate-drill').detail, /turned off/);
   // no systemctl on this host: the units cannot be checked, and nothing is concluded
   assert.equal(by(observeInfra({ ...env, AXF_SYSTEMCTL: join(dir, 'no-such-binary') }))['tmux-keepalive'], null);
 });

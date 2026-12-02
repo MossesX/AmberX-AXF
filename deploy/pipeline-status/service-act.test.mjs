@@ -110,6 +110,20 @@ test('the console\'s container files a request; the host does it and records it'
   assert.match(A.recent(c.env).at(-1).failed, /no pipeline service "ssh"/);
 });
 
+test('a request the host never picks up is said on the snapshot, not left silent', async () => {
+  const c = host({ isHost: false });
+  const P = await import('./paths.mjs'); const ST = await import('./status.mjs');
+  await A.act('gate-drill', 'run', { env: c.env });
+  assert.deepEqual(P.waitingSwitches(c.env), [], 'a fresh request is not late');
+  const later = Date.now() + 5 * 60e3;
+  assert.equal(P.waitingSwitches(c.env, later).length, 1);
+  assert.match(P.waitingSwitchesNote(c.env, later), /^1 service switch asked for on the console has not been done: the VPS is not picking them up \(axf-pipeline-service-request\.path/);
+  const s = await ST.snapshot(c.env, later);
+  assert.ok(s.missing.some((m) => /service switch asked for/.test(m)), 'the snapshot carries it in missing');
+  await A.runRequests({ ...c.env, AXF_PIPELINE_STATUS_HOST: '1' });
+  assert.equal(P.waitingSwitchesNote(c.env, later), '');
+});
+
 test('the CLI: <id> on|off|run, --yes for off, exit 2 for a refusal', () => {
   const h = host();
   const cli = (...a) => { const r = spawnSync(process.execPath, [CLI, ...a], { env: h.env, encoding: 'utf8', timeout: 60e3 }); return { code: r.status, out: r.stdout.trim(), err: r.stderr }; };

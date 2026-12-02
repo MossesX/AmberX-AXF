@@ -2262,6 +2262,40 @@
           ]
         },
         "output": "{ service: { id, label, state, enabled, schedule, lastRun, nextRun, settings, log, extra }, generatedAt, fresh }"
+      },
+      {
+        "id": "pipeline-service-act",
+        "route": "POST /pipeline-service/{service}",
+        "title": "Turn a pipeline service on or off, or run it now",
+        "destructive": true,
+        "tool": "pipeline_service_act",
+        "description": "A pipeline service's switch, the same as the Turn on / Turn off / Run now buttons on Pipeline > Services, REST POST /api/pipeline/service/<id> and `axf pipeline service <id> on|off|run`. on / off: the lander and the overnight check-in by their own setting, a timer is enabled or disabled, a cron job's line is put back or commented out. run: one run now. Off needs confirm: true. From the console the VPS does a timer or cron switch within seconds (the answer says `requested`). Say 'turn the lander off', 'turn the overnight check-in on' or 'run the gate drill now'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "string",
+              "description": "the service's id (pipeline-services lists them)"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "on",
+                "off",
+                "run"
+              ]
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true for off"
+            }
+          },
+          "required": [
+            "service",
+            "action"
+          ]
+        },
+        "output": "{ id, action, say, requested? }"
       }
     ]
   },

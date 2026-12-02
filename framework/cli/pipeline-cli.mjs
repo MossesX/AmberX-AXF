@@ -5,6 +5,7 @@
  *   axf pipeline events [--since <cursor>] [--limit n] [--build id] [--service s] [--json]
  *                                                     what happened (GET /api/pipeline/events)
  *   axf pipeline service [<id>] [--json]              every service, or one by id (GET /api/pipeline/service[/<id>])
+ *   axf pipeline service <id> on|off|run [--yes]      its switch (POST /api/pipeline/service/<id>; off needs --yes)
  *   axf pipeline build <id> [--json]                  one build in detail (GET /api/pipeline/build/<id>)
  *   axf pipeline act <build> <hold|stop|release|retry|archive> [--why "…"] [--yes] [--json]
  *                                                     the Pipeline screen's drawer actions (the orchestrator's
@@ -26,6 +27,9 @@ const ACT_CLI = join(ROOT, 'apps', 'console-web', 'plugins', ORCH, 'pipeline2.mj
 /** The drawer's actions (deploy/pipeline-status/core.mjs BUILD_ACTIONS). Queueing is not one: that stays Brett's own tap. */
 export const ACTIONS = Object.freeze(['hold', 'stop', 'release', 'retry', 'archive']);
 export const CONFIRM_ACTIONS = Object.freeze(['stop', 'archive']);
+const SWITCH_CLI = join(ROOT, 'deploy', 'pipeline-status', 'service-act.mjs');
+/** A service's switch (deploy/pipeline-status/service-act.mjs). Off stops something the pipeline runs on: it needs --yes. */
+export const SERVICE_ACTIONS = Object.freeze(['on', 'off', 'run']);
 const str = (v, n = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
 export const SUBCOMMANDS = Object.freeze(['status', 'events', 'service', 'build', 'act']);
 
@@ -38,6 +42,11 @@ export function requestOf(cmd, { id = '', since = '', limit = '', build = '', se
   }
   if (cmd === 'status') return { path: '/api/pipeline/status', query: {} };
   if (cmd === 'events') return { path: '/api/pipeline/events', query: { ...(since ? { since } : {}), ...(limit ? { limit } : {}), ...(build ? { build } : {}), ...(service ? { service } : {}) } };
+  if (cmd === 'service' && action) {
+    if (!id || !SERVICE_ACTIONS.includes(action)) throw new Error(`usage: axf pipeline service <id> ${SERVICE_ACTIONS.join('|')} [--yes]`);
+    if (action === 'off' && !yes) throw new Error('turning a service off stops something the pipeline runs on: say --yes to go ahead');
+    return { method: 'POST', path: `/api/pipeline/service/${encodeURIComponent(id)}`, query: {}, body: { action, ...(action === 'off' ? { confirm: true } : {}) } };
+  }
   if (cmd === 'service') return { path: `/api/pipeline/service${id ? `/${encodeURIComponent(id)}` : ''}`, query: {} };
   if (cmd === 'build' && id) return { path: `/api/pipeline/build/${encodeURIComponent(id)}`, query: {} };
   throw new Error(`usage: axf pipeline ${SUBCOMMANDS.join('|')} …`);
@@ -64,6 +73,11 @@ export function askLocal(cmd, o = {}) {
     if (!body) return { status: 0, body: { ok: false, why: str((r.stderr || r.error?.message || 'no answer').trim().split('\n').pop(), 300) } };
     return { status: body.ok === false ? 400 : 200, body: body.ok === false ? { ok: false, why: str(body.error || body.why, 400) } : { ok: true, ...body } };
   }
+  if (cmd === 'service' && o.action) {
+    const r = spawnSync(process.execPath, [SWITCH_CLI, String(o.id || ''), String(o.action), '--by', process.env.AXF_ACTOR || 'cli', ...(o.yes ? ['--yes'] : []), '--json'], { encoding: 'utf8', timeout: 360e3 });
+    let body = null; try { body = JSON.parse(str(r.stdout, 5e6).trim().split('\n').pop() || 'null'); } catch { body = null; }
+    return body ? { status: body.ok ? 200 : 400, body } : { status: 0, body: { ok: false, why: str((r.stderr || r.error?.message || 'no answer').trim().split('\n').pop(), 300) } };
+  }
   const args = cmd === 'status' ? [] : cmd === 'build' ? ['build', String(o.id || '')] : cmd === 'events' ? ['events', ...['since', 'limit', 'build', 'service'].flatMap((k) => (o[k] ? [`--${k}`, String(o[k])] : []))] : ['services'];
   const r = spawnSync(process.execPath, [STATUS_CLI, ...args, '--json'], { encoding: 'utf8', timeout: 120e3 });
   let body = null; try { body = JSON.parse(str(r.stdout, 5e7).trim().split('\n').pop() || 'null'); } catch { body = null; }
@@ -88,6 +102,7 @@ export function serviceText(s) {
 export async function textOf(cmd, body) {
   if (cmd === 'act') return body?.say || (body?.ok === false || !body?.id ? `refused: ${body?.why || body?.detail || body?.error || 'no answer'}` : `${body.id}: ${body.label}`);
   if (!body?.ok) return `failed: ${body?.why || body?.detail || 'no answer'}`;
+  if (body.say && body.action) return body.say;
   if (cmd === 'status') {
     const { summaryLines } = await import('../../deploy/pipeline-status/core.mjs');
     return `${body.fresh === false ? `STALE: the VPS last wrote this ${mins(body.ageSec)} ago\n` : ''}${summaryLines(body.snapshot).join('\n')}`;

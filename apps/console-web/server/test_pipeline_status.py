@@ -114,6 +114,34 @@ def main() -> None:
     check([(e["source"], e["build"], e["kind"]) for e in more["events"]] == [("lander", "two", "fix")], "then exactly the new event")
     check(all(e["service"] == "lander" for e in c.get("/api/pipeline/events", params={"service": "lander"}).json()["events"]) and len(c.get("/api/pipeline/events", params={"limit": 1}).json()["events"]) == 1, "service and limit narrow it")
     check(TestClient(app).get("/api/pipeline/events").status_code == 401, "the feed is behind the console's auth too")
+
+    # a service's switch: POST /api/pipeline/service/<id> { action: on | off | run, confirm? }
+    sd, cron = TMP / "systemd", TMP / "cron.d"
+    sd.mkdir(exist_ok=True)
+    cron.mkdir(exist_ok=True)
+    (sd / "axf-gate-drill.timer").write_text("[Timer]\n")
+    (cron / "axf-reaper").write_text("*/10 * * * * root node reaper.mjs >> /var/log/axf-reaper.log 2>&1\n")
+    fake = TMP / "systemctl"
+    fake.write_text(f"#!/bin/sh\necho \"$*\" >> {TMP / 'systemctl.calls'}\nexit 0\n")
+    fake.chmod(0o755)
+    os.environ.update({"AXF_SYSTEMD_DIR": str(sd), "AXF_CRON_DIR": str(cron), "AXF_SYSTEMCTL": str(fake), "AXF_PIPELINE_STATUS_HOST": "0", "AXF_SERVICE_ACT_SPAWN": "off",
+                       "AXF_LANDER_DIR": str(TMP / "lander"), "AXF_LOOP_DATA": str(TMP / "loop"), "AXF_LOOP_SHARED": str(TMP / "loop"), "AXF_LOOP_HOST": "0"})
+    post = lambda sid, **body: c.post(f"/api/pipeline/service/{sid}", json=body)  # noqa: E731
+    asked = post("gate-drill", action="run")
+    check(asked.status_code == 200 and asked.json()["requested"] and "Asked the VPS to run Gate drill now" in asked.json()["say"] and len(list((TMP / "status" / "service-requests").glob("*.json"))) == 1,
+          "from the console's container a timer's switch is a request the host does")
+    check(not (TMP / "systemctl.calls").exists(), "and nothing is run in the container")
+    no = post("reaper", action="off")
+    check(no.status_code == 400 and "confirm" in no.json()["detail"], "off without confirm: true is refused")
+    check(post("reaper", action="off", confirm=True).status_code == 200, "off with confirm goes through")
+    check(post("ssh", action="on").status_code == 404 and post("gate-drill", action="explode").status_code == 400 and post("bad id!", action="on").status_code == 400, "a unit that is not the pipeline's is a 404; a bad action or id a 400")
+    lander_off = post("lander", action="off", confirm=True)
+    check(lander_off.status_code == 200 and "requested" not in lander_off.json() and json.loads((TMP / "lander" / "config.json").read_text())["enabled"] is False, "the lander's switch is its own enabled setting, saved at once")
+    os.environ["AXF_PIPELINE_STATUS_HOST"] = "1"
+    done = post("gate-drill", action="on")
+    check(done.status_code == 200 and "requested" not in done.json() and (TMP / "systemctl.calls").read_text().strip().endswith("enable --now axf-gate-drill.timer"), "on the host the switch is done there and then")
+    os.environ["AXF_PIPELINE_STATUS_HOST"] = "0"
+    check(TestClient(app).post("/api/pipeline/service/gate-drill", json={"action": "on"}).status_code == 401, "the switch is behind the console's auth")
     print(f"pipeline status (REST): {n} checks passed")
 
 

@@ -37,17 +37,13 @@ import * as S from './services.mjs';
 import * as E from './events.mjs';
 
 export { SCHEMA, STAGES, freshness, snapshotOf, summaryLines } from './core.mjs';
+import { statusDir, waitingSwitchesNote } from './paths.mjs';
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SELF), '..', '..');
 const mod = (rel) => import(pathToFileURL(join(ROOT, rel)).href);
 const str = (v, n = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
 
-/** Where the kept snapshot lives: the hub data folder the host and the console's container share. */
-export function statusDir(env = process.env) {
-  if (env.AXF_PIPELINE_STATUS_DIR) return resolve(env.AXF_PIPELINE_STATUS_DIR);
-  const projects = env.AXHUB_PROJECTS_DIR || '/projects';
-  return existsSync(join(projects, 'amberx-axf', '_data')) ? join(projects, 'amberx-axf', '_data', 'pipeline-status') : join(env.HOME || homedir(), '.axf', 'pipeline-status');
-}
+export { statusDir };
 export const snapshotFile = (env = process.env) => join(statusDir(env), 'snapshot.json');
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 // axf-data: not data (a derived, host-local picture of the pipeline, rewritten every minute; the builds store is the data)
@@ -120,7 +116,12 @@ export async function buildNow(id, env = process.env, now = Date.now()) {
 /** The snapshot now. */
 export async function snapshot(env = process.env, now = Date.now()) {
   const g = await gather(env, now);
-  return C.snapshotOf({ ...g, now });
+  return withWaitingSwitches(C.snapshotOf({ ...g, now }), env, now);
+}
+/** A switch the console asked for that the host never did is said on the snapshot (its `missing`), not left silent. */
+function withWaitingSwitches(s, env, now) {
+  const note = waitingSwitchesNote(env, now);
+  return note && !s.missing.includes(note) ? { ...s, missing: [...s.missing.filter((m) => !/service switch(es)? asked for/.test(m)), note] } : s;
 }
 
 /** Make the snapshot and keep it (the host's timer). → the snapshot */
@@ -139,7 +140,7 @@ export async function writeSnapshot(env = process.env, now = Date.now()) {
 export function lastSnapshot(env = process.env, now = Date.now()) {
   const s = readJson(snapshotFile(env));
   if (!s || s.$axf !== C.SCHEMA) return { ok: false, why: `no pipeline status has been written yet (${snapshotFile(env)}): the VPS writes one every minute (axf-pipeline-status.timer)`, source: 'host-file' };
-  return { ok: true, snapshot: s, ...C.freshness(s, now), source: 'host-file' };
+  return { ok: true, snapshot: withWaitingSwitches(s, env, now), ...C.freshness(s, now), source: 'host-file' };
 }
 
 async function main(argv) {
