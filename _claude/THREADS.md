@@ -853,16 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 22:36 UTC · `watchdog-switches-accounts-when-credits` → running-ci, note (all) · lander
-- 2026-11-30 23:19 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
-- 2026-11-30 23:19 UTC · `fix-watchdog-switches-accounts-when` added (1 steps) (all) · lander
-- 2026-11-30 23:19 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-11-30 23:20 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-11-30 23:20 UTC · `fix-watchdog-switches-accounts-when` PR 1053, note (all) · orchestrator
-- 2026-11-30 23:20 UTC · `fix-watchdog-switches-accounts-when` note (all) · lander
-- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` → merging-pr, note (all) · lander
-- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` PR 1049 (all) · lander
 - 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` → pr-pulling-main (all) · lander
 - 2026-11-30 23:27 UTC · `whole-console-drivable-by-voice` → running-ci (all) · lander
 - 2026-11-30 23:39 UTC · `fix-watchdog-switches-accounts-when` note (all) · claude
@@ -1253,6 +1243,16 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 09:27 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
 - 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → merging-main (all) · lander
 - 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → landed, merged, note (all) · lander
+- 2026-12-02 09:29 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
+- 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
+- 2026-12-02 09:33 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 09:36 UTC · `fix-sessions-push-to-their-pr-s-own` → pr-pulling-main, note (all) · lander
+- 2026-12-02 09:37 UTC · `fix-sessions-push-to-their-pr-s-own` → running-ci (all) · lander
+- 2026-12-02 10:03 UTC · `fix-sessions-push-to-their-pr-s-own` → merging-pr, note (all) · lander
+- 2026-12-02 10:06 UTC · `watchdog-fix-unknown-started-axf-8` added (1 steps) (all) · orchestrator
+- 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` merged, note (all) · reconciler
+- 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
+- 2026-12-02 10:17 UTC · `fix-sessions-push-to-their-pr-s-own` → landed, note (all) · lander
 
 ## Token passes (log)
 
