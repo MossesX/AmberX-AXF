@@ -851,14 +851,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 18:26 UTC · `whole-console-drivable-by-voice` → running, note (all) · pipeline
-- 2026-11-30 18:27 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 18:27 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 18:32 UTC · `watchdog-switches-accounts-when-credits` added (0 steps) (all) · claude
-- 2026-11-30 18:32 UTC · `watchdog-switches-accounts-when-credits` → queued, note (all) · claude
-- 2026-11-30 18:33 UTC · `watchdog-switches-accounts-when-credits` note (all) · voice-claude
-- 2026-11-30 18:33 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 18:33 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
 - 2026-11-30 18:34 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
 - 2026-11-30 18:34 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
 - 2026-11-30 18:35 UTC · `whole-console-drivable-by-voice` → running, note (all) · pipeline
@@ -1251,6 +1243,14 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 04:09 UTC · `fix-pipeline-tighten-up-all-one-build-1` → running-ci (all) · lander
 - 2026-12-02 04:49 UTC · `fix-pipeline-tighten-up-all-one-build-1` → merging-main (all) · lander
 - 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` → landed, merged, note (all) · lander
+- 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · reconciler
+- 2026-12-02 04:50 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
+- 2026-12-02 04:51 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
+- 2026-12-02 04:56 UTC · `pipeline-tighten-up-all-in-one-build` → pr-pulling-main, note (all) · lander
+- 2026-12-02 04:57 UTC · `pipeline-tighten-up-all-in-one-build` → running-ci (all) · lander
+- 2026-12-02 05:32 UTC · `pipeline-tighten-up-all-in-one-build` → merging-main (all) · lander
+- 2026-12-02 05:32 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
+- 2026-12-02 05:33 UTC · `pipeline-tighten-up-all-in-one-build` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
