@@ -41,7 +41,7 @@ Brett, Dec 2 2026: Pipeline 2.0 is the only thing that may launch a build. Found
   restamped or stopped: its live sessions are watched to their end and it is landed. It gets no further session: the
   step launches its plan would hold are dropped (listed as `retired` with the reason). Nothing else ever starts on the
   old path.
-- **Proof.** `apps/console-web/plugins/build-orchestrator/test/pipeline-2-only.test.mjs` (the contract) and
+- **Proof.** The orchestrator's `test/pipeline-2-only.test.mjs` (the contract) and
   `pipeline-2-only.gates.mjs` (the gate drill case).
 
 ## What Plan Studio sends (plan-build@1)
