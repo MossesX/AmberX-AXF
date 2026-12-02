@@ -264,6 +264,21 @@ export function migrateSettings(env = process.env) {
       dropped: { parallelPerAccount: p, own: Object.fromEntries(ownPar.map(([n, v]) => [n, v.parallel])) }, changes, disagreed: changes.some((c) => c.from != null) });
     for (const [n] of ownPar) saveOwnAccount(n, { parallel: undefined });
   }
+  // the pipeline's own account switch (`use: false`) is retired: on / off is owned by Claude accounts. A switch still
+  // on record moves to its owner (a stopped worker; an API account switched off) and leaves the pipeline's file
+  const ownOff = Object.entries(own).filter(([n, v]) => BP.accountName(n) && v && typeof v === 'object' && v.use !== undefined);
+  if (ownOff.length) {
+    const moved = [];
+    const stop = ownOff.filter(([, v]) => v.use === false).map(([n]) => n);
+    if (stop.length) editWorkersConfig((c) => {
+      for (const n of stop) {
+        if (c.api?.[n]) { if (c.api[n].enabled !== false) { c.api[n].enabled = false; moved.push({ key: `api.${n}.enabled`, to: false }); } continue; }
+        if (!c.excluded.includes(n)) { c.excluded = [...c.excluded, n]; moved.push({ key: 'excluded', add: n }); }
+      }
+    }, env);
+    log({ group: 'accounts.onOff', kept: 'claude-workers (the owner)', dropped: { use: Object.fromEntries(ownOff.map(([n, v]) => [n, v.use])) }, changes: moved, disagreed: moved.length > 0 });
+    for (const [n] of ownOff) saveOwnAccount(n, { use: undefined });
+  }
   if (file) {
     const cs = claudeSettings(env); const next = { ...file }; let changed = false;
     if (hasPar) { delete next.parallelPerAccount; changed = true; }
@@ -2788,7 +2803,8 @@ async function main(argv) {
   if (cmd === 'account') {
     const patch = {};
     if (has('fable')) patch.fable = flag('fable') === 'auto' ? undefined : flag('fable') === 'on';
-    if (has('use')) patch.use = flag('use') !== 'off';
+    // on / off is owned by Claude accounts (claude-workers@1): the pipeline keeps no switch of its own
+    if (has('use')) throw Object.assign(new Error(`${rest[0]}: an account is switched on or off in Claude accounts, not here (node deploy/claude-workers.mjs worker on|off ${rest[0]}; an API account: api on|off ${rest[0]})`), { code: 2 });
     let building;
     if (has('parallel')) { // sessions per account is one stored key: this account's cap in claude-workers@1 (perAccount.<name>.building)
       if (!BP.accountName(rest[0])) throw Object.assign(new Error(`not an account name: ${rest[0]}`), { code: 2 });

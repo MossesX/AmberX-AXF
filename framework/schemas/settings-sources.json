@@ -486,6 +486,35 @@
         "console-control: state setting:lander.mergeMethod",
         "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
       ]
+    },
+    {
+      "id": "accounts.onOff",
+      "label": "Account on / off",
+      "meaning": "Whether a Claude account takes headless jobs and builds. A subscription account that is off is a stopped worker; an API account has its own switch.",
+      "store": {
+        "file": "<claude-accounts dir>/workers.json",
+        "key": "excluded",
+        "perItem": "api.<name>.enabled",
+        "module": "deploy/claude-workers.mjs"
+      },
+      "edit": [
+        "Claude accounts: the account's worker switch (Takes headless jobs) and the API account's on / off",
+        "node deploy/claude-workers.mjs worker on|off <name> · api on|off <name>",
+        "Claude accounts plugin API: POST routing/worker, POST routing/api (workers-routing over MCP and voice)"
+      ],
+      "read": [
+        "Build orchestrator: pipeline.mjs accounts and GET pipeline (each account's role and `usable`, read from the roster)",
+        "node deploy/claude-workers.mjs status --json (role, takesJobs, why)"
+      ],
+      "aliases": [
+        {
+          "key": "accounts.<name>.use",
+          "store": "<pipeline dir>/accounts.json",
+          "module": "plugin:build-orchestrator/pipeline.mjs",
+          "was": "Toggle use (switched off for the pipeline)",
+          "migration": "migrateSettings() in the orchestrator's pipeline.mjs: a `use: false` still on record becomes a stopped worker (or an API account switched off) and leaves accounts.json; a settings-migrated line in the pipeline log"
+        }
+      ]
     }
   ],
   "distinct": [

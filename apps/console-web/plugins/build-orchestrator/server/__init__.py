@@ -1075,8 +1075,9 @@ async def pipeline_split(request: Request) -> dict[str, Any]:
 
 @router.post("/pipeline/account")
 async def pipeline_account(request: Request) -> dict[str, Any]:
-    """{name, fable?: on|off|auto, parallel?: n, use?: on|off}: the pipeline's own record of a Claude account (never a credential).
-    `parallel` is the account's Sessions per account: saved as its one key, claude-workers perAccount.<name>.building."""
+    """{name, fable?: on|off|auto, parallel?: n}: the pipeline's own record of a Claude account (never a credential).
+    `parallel` is the account's Sessions per account: saved as its one key, claude-workers perAccount.<name>.building.
+    An account is switched on or off in Claude accounts, its one owner: `use` is refused here."""
     body = await _json_body(request)
     name = str(body.get("name") or "").strip()
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,31}$", name):
@@ -1086,8 +1087,8 @@ async def pipeline_account(request: Request) -> dict[str, Any]:
         args += ["--fable", str(body["fable"])]
     if isinstance(body.get("parallel"), int) and 1 <= body["parallel"] <= 20:
         args += ["--parallel", str(body["parallel"])]
-    if body.get("use") in ("on", "off"):
-        args += ["--use", str(body["use"])]
+    if "use" in body:
+        raise HTTPException(400, "an account is switched on or off in Claude accounts (its one owner), not through the orchestrator")
     if len(args) == 2:
         raise HTTPException(400, "nothing to change")
     return _pipeline(*args)

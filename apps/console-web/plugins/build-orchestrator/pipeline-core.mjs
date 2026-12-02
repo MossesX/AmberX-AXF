@@ -141,7 +141,6 @@ export function accountView(row, own = {}, { settings = normSettings(), anyWorke
   const ownParallel = Number.isInteger(o.parallel) && o.parallel > 0 ? Math.min(12, o.parallel) : null;
   const parallel = rowParallel ?? ownParallel ?? settings.parallelPerAccount;
   const apiKey = row?.kind === 'api' || role === 'api-key' || role === 'api-worker' || role === 'api-off' || plan === 'api';
-  const off = o.use === false;
   // the sweep decides sign-in only. Credits and usage limits have one checker (deploy/account-switch.mjs limitSeen →
   // the workers' limit record, `row.limited`, model-scoped): the sweep hands what it sees there and benches nothing itself
   const sick = health && health.signedIn === false ? { kind: 'auth', reason: 'cannot sign in (health check)', until: '' } : null;
@@ -152,14 +151,15 @@ export function accountView(row, own = {}, { settings = normSettings(), anyWorke
   const limited = scoped ? null : anyLimit;
   // subscriptions only: an API account never takes a build by itself, only through routeFor() (override or overflow)
   // one build account (claude-workers@1 buildAccount, build one-account-picker): it alone takes builds, whatever its role
-  // or the pipeline's own on/off says; every other account, API ones too, is off for builds
+  // says; every other account, API ones too, is off for builds
   const picked = !!pick && str(row?.name, 40) === pick && !apiKey;
-  const usable = pick ? picked && !limited : !off && !apiKey && !limited && (role === 'worker' || (!anyWorker && settings.useConsoleAccount && (role === 'interactive' || role === 'saved')));
+  // on / off is not the pipeline's: an account is switched in Claude accounts (claude-workers@1: a stopped worker has the
+  // role `saved`, an API account its own `enabled`), and the roster's role is all that is read here
+  const usable = pick ? picked && !limited : !apiKey && !limited && (role === 'worker' || (!anyWorker && settings.useConsoleAccount && (role === 'interactive' || role === 'saved')));
   let why = '';
   if (pick && !picked) why = `off for builds: ${pick} takes every build`;
   else if (picked && limited) why = `${limited.reason === 'auth' ? 'login expired' : limited.reason || 'limited'}${limited.until ? ` until ${str(limited.until, 40).slice(0, 16).replace('T', ' ')}` : ''}`;
   else if (picked) why = '';
-  else if (off) why = 'switched off for the pipeline';
   else if (limited) why = `${limited.reason === 'auth' ? 'login expired' : limited.reason || 'limited'}${limited.until ? ` until ${str(limited.until, 40).slice(0, 16).replace('T', ' ')}` : ''}`;
   else if (apiKey) why = 'API key (billed per token): takes a build only when routed there';
   else if (!usable) why = anyWorker ? 'not a worker (workers take every headless job)' : 'console account use is off';
@@ -181,8 +181,7 @@ export function apiState(row, own = {}, settings = normSettings(), { limited = n
   const name = str(row?.name, 40);
   const spend = row?.spend && typeof row.spend === 'object' ? row.spend : null;
   let why = '';
-  if (own?.use === false) why = 'switched off for the pipeline';
-  else if (settings.apiAccounts.length && !settings.apiAccounts.includes(name)) why = 'not in the pipeline\'s API account list';
+  if (settings.apiAccounts.length && !settings.apiAccounts.includes(name)) why = 'not in the pipeline\'s API account list';
   else if (row?.hasKey === false) why = `no API key saved (Terminal → VPS host → claude-account savekey ${name})`;
   else if (row?.role === 'api-off') why = row?.why || 'not set up as an API worker (Claude accounts → Job routing → API accounts)';
   else if (limited) why = `${limited.reason === 'auth' ? 'key rejected' : limited.reason || 'limited'}${limited.until ? ` until ${str(limited.until, 40).slice(0, 16).replace('T', ' ')}` : ''}`;
