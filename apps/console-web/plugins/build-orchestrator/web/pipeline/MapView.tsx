@@ -13,9 +13,13 @@
  * Under the stages, the Building lanes: one lane per agent slot with the build and step working in it, its model, its
  * account and how long it has been running. The time ticks every second while the data is live; on stale data it is
  * the time the last snapshot saw, marked as such. Each lane is a target, `view:pipeline/panel:lane.<n>`.
+ *
+ * Between the two, the gates: the checkpoints a build passes (build ID gate, one active build, stopped stays stopped,
+ * main hold, model triage, CI gate, fix PR, merge), in order, each with its state (clear, holding something back, or
+ * not readable) and the last time it tripped: when, which build, why. Each is a target, `view:pipeline/panel:gate.<id>`.
  */
 import { Button, Chip, Icon, ModelBadge, PriorityTag, useControlTargets } from '@console/axf/react';
-import { ageText, runningText, type BuildChip, type Lane, type Slots, type Snapshot, type Stage } from './api';
+import { ageText, runningText, type BuildChip, type Gate, type Lane, type Slots, type Snapshot, type Stage } from './api';
 import { useNow } from './usePipelineStatus';
 import { PIPELINE_VIEW } from './intent';
 
@@ -31,6 +35,14 @@ export function chipTrouble(b: BuildChip): { word: string; tone: 'danger' | 'war
   if (b.flags.stuck) return { word: 'Stuck', tone: 'warning' };
   return null;
 }
+
+/** The control address of one gate. */
+export const gateAddress = (id: string) => `view:${PIPELINE_VIEW}/panel:gate.${id}`;
+export const gateElementId = (id: string) => `axp-pipeline-gate-${id}`;
+/** A gate's state in words, and the tone that goes with it. */
+export const GATE_STATE: Record<Gate['state'], { word: string; tone?: 'success' | 'warning' | 'danger' }> = {
+  ok: { word: 'Clear', tone: 'success' }, holding: { word: 'Holding', tone: 'warning' }, off: { word: 'Off' }, unknown: { word: 'Not readable' },
+};
 
 /** The control address of one slot lane. */
 export const laneAddress = (slot: number) => `view:${PIPELINE_VIEW}/panel:lane.${slot}`;
@@ -69,6 +81,7 @@ export function MapView({ s, live, focus, onOpen }: MapProps) {
       <ol className="axp-pipeline-map__stages" aria-label="Pipeline stages, left to right">
         {s.stages.map((st, i) => <StageColumn key={st.id} stage={st} index={i} total={s.stages.length} live={live} focus={focus} onOpen={onOpen} />)}
       </ol>
+      <Gates gates={s.gates} live={live} onOpen={onOpen} />
       <Lanes slots={s.slots} live={live} onOpen={onOpen} />
     </div>
   );
@@ -169,6 +182,48 @@ function LaneRow({ lane: l, live, now, onOpen }: { lane: Lane; live: boolean; no
         <span className="axp-pipeline-lane__model">{l.model ? <ModelBadge model={l.model} /> : <span className="axp-pipeline-lane__unknown">model ?</span>}</span>
         <span className="axp-pipeline-lane__account"><Icon name="user" size={12} />{l.account || '?'}</span>
         <span className="axp-pipeline-lane__time" aria-live="off"><Icon name="clock" size={12} />{time || '?'}{!live && time ? ' (last seen)' : ''}</span>
+      </Button>
+    </li>
+  );
+}
+
+/**
+ * The gates, in the order a build passes them. Holding = it is stopping something right now (the builds are named);
+ * the last trip says when it last stopped something, which build and why.
+ */
+export function Gates({ gates, live, onOpen }: { gates: Gate[]; live: boolean; onOpen?: MapProps['onOpen'] }) {
+  useControlTargets(gates.map((g) => ({
+    address: gateAddress(g.id), kind: 'panel' as const, label: `${g.label} (gate)`, detail: `Pipeline gate · ${GATE_STATE[g.state].word}${g.holding?.length ? `: ${g.holding.join(', ')}` : ''}`,
+    keywords: ['pipeline', 'gate', 'checkpoint', g.id, g.label, g.state], element: () => document.getElementById(gateElementId(g.id)),
+    get: () => g.state, state: () => ({ gate: g.id, label: g.label, state: g.state, holding: g.holding ?? [], lastTrip: g.lastTrip, lastTripAgeSec: g.lastTripAgeSec, about: g.about, live }),
+    open: () => { document.getElementById(gateElementId(g.id))?.scrollIntoView({ block: 'nearest', inline: 'center' }); onOpen?.({ kind: 'gate', id: g.id }); },
+  })), gates.map((g) => `${g.id}:${g.state}:${g.lastTrip?.at ?? ''}`).join('|'));
+  const holding = gates.filter((g) => g.state === 'holding').length;
+  return (
+    <section className="axp-pipeline-gates" aria-label={`Gates: ${holding ? `${holding} holding something back` : 'nothing is being held back'}`}>
+      <header className="axp-pipeline-lanes__head">
+        <h2 className="axp-pipeline-lanes__title">Gates</h2>
+        <span className="axp-pipeline-lanes__count">{holding ? `${holding} holding something back` : 'Nothing is being held back'}</span>
+      </header>
+      <ol className="axp-pipeline-gates__list">
+        {gates.map((g) => <GateCard key={g.id} g={g} live={live} onOpen={onOpen} />)}
+      </ol>
+    </section>
+  );
+}
+
+function GateCard({ g, live, onOpen }: { g: Gate; live: boolean; onOpen?: MapProps['onOpen'] }) {
+  const st = GATE_STATE[g.state];
+  const trip = g.lastTrip;
+  const tripAge = trip ? ageText(g.lastTripAgeSec) : '';
+  const said = `${g.label}: ${st.word}${g.holding?.length ? ` (${g.holding.join(', ')})` : ''}. ${trip ? `Last trip ${tripAge ? `${tripAge} ago` : ''}${trip.build ? `, ${trip.build}` : ''}: ${trip.why}` : 'It has not tripped.'}`;
+  return (
+    <li id={gateElementId(g.id)} className={`axp-pipeline-gate is-${g.state}${live ? '' : ' is-stale'}`} data-gate={g.id} data-axf-target={gateAddress(g.id)}>
+      <Button tone="quiet" className="axp-pipeline-gate__btn" aria-label={said} title={g.about} onClick={() => onOpen?.({ kind: 'gate', id: g.id })}>
+        <span className="axp-pipeline-gate__top"><span className="axp-pipeline-gate__name">{g.label}</span><Chip tone={live ? st.tone : undefined}>{st.word}</Chip></span>
+        {g.holding && g.holding.length > 0 && <span className="axp-pipeline-gate__holding">{g.holding.slice(0, 3).join(', ')}{g.holding.length > 3 ? ` +${g.holding.length - 3}` : ''}</span>}
+        <span className="axp-pipeline-gate__trip">{trip ? <><Icon name="clock" size={12} />{tripAge ? `${tripAge} ago` : 'last trip'}{trip.build ? ` · ${trip.build}` : ''}</> : 'No trip on record'}</span>
+        {trip && <span className="axp-pipeline-gate__why">{trip.why}</span>}
       </Button>
     </li>
   );
