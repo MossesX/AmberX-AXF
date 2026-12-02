@@ -38,6 +38,8 @@ export interface EventsAnswer { ok: boolean; events: PipelineEvent[]; cursor: st
 /** One build in detail (GET /api/pipeline/build/<id>): the chip plus history, steps, notes, session, PR link, log tail. */
 export interface BuildDetail extends Omit<BuildChip, 'steps'> {
   steps: { done: number; total: number }; prUrl: string; branch: string; sessions: string[];
+  /** the actions that fit the build where it is (deploy/pipeline-status/core.mjs actionsFor) */
+  actions: BuildActionId[];
   history: { status: string; label: string; at: string; by: string; why: string }[];
   stepList: { id: string; text: string; status: string; done: boolean; model: string; account: string; session: string }[];
   notes: { at: string; by: string; text: string }[];
@@ -45,6 +47,17 @@ export interface BuildDetail extends Omit<BuildChip, 'steps'> {
   fixOnBranch: { reason: string; files: string[] } | null;
   log: { source: string; lines: string[] };
 }
+
+/** The drawer's actions (the orchestrator's POST /pipeline/act; the MCP command pipeline-act; `axf pipeline act`). Queueing is not one. */
+export type BuildActionId = 'hold' | 'stop' | 'release' | 'retry' | 'archive';
+export const BUILD_ACTIONS: { id: BuildActionId; label: string; icon: string; about: string; confirm: boolean }[] = [
+  { id: 'hold', label: 'Hold', icon: 'pause', about: 'It keeps its place in the line and is skipped until released.', confirm: false },
+  { id: 'stop', label: 'Stop', icon: 'lock', about: 'It is held where it is and gives up the active place. Only a release or an archive moves it.', confirm: true },
+  { id: 'release', label: 'Release', icon: 'play', about: 'Off hold: it takes its turn again, or goes on where it was stopped.', confirm: false },
+  { id: 'retry', label: 'Retry', icon: 'refresh', about: 'It leaves failed forward from where it failed; the attempt counts start again.', confirm: false },
+  { id: 'archive', label: 'Archive', icon: 'package', about: 'Out of the flow for good. A session still running ends on its own and nothing of it is landed.', confirm: true },
+];
+export interface ActAnswer { id: string; action: string; status: string; label: string; held: boolean; say: string }
 
 export const pipelineApi = pluginApi(FOLDER, 'Pipeline', { unavailable: 'The build orchestrator is switched off or its server part is not running.' });
 /** The whole pipeline in one snapshot (the same answer as GET /api/pipeline/status). */
@@ -85,3 +98,9 @@ export function runningText(iso: string | undefined, now: number): string {
   const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
+
+/** One drawer action on a build. The VPS decides; one that does not fit is refused with the reason (the error's message). */
+export const actOnBuild = (id: string, action: BuildActionId, why = '') => {
+  const confirm = BUILD_ACTIONS.find((a) => a.id === action)?.confirm === true;
+  return pipelineApi.post<ActAnswer>('pipeline/act', { id, action, ...(why ? { why } : {}), ...(confirm ? { confirm: true } : {}) });
+};

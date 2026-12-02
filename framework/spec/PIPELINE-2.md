@@ -244,6 +244,10 @@ existing `pipeline.heldAt / heldBy / heldWhy` fields and one note. No new status
 - Only a release (the `release` action; a write whose action ends in `:release` or carries `release: true`) or an
   archive moves it. A plain write that drops the hold is put back. A release is refused while another build has the
   active place.
+- By hand it is the `stop` action (`pipeline2.mjs act <build> stop`, the orchestrator's `POST /pipeline/act`, the
+  `pipeline-act` command, `axf pipeline act <build> stop --yes`, the Stop button on the Pipeline screen's build
+  detail): refused on a build that has not started (Hold is for those) and on emergency and hand builds. `archive` is
+  `cancel` by the screen's name. Over REST and MCP, `stop` and `archive` need `confirm: true`.
 
 ## No two builds active (Dec 1 2026)
 

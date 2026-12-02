@@ -54,6 +54,8 @@
       "deploy/claude-headless.sh",
       "deploy/install-console.sh",
       "framework/spec/PORTING.md",
+      "framework/cli/pipeline-cli.mjs",
+      "framework/spec/check-pipeline-cli.mjs",
       "framework/spec/check-builds-live.mjs",
       "framework/spec/check-builds-rows.mjs",
       "framework/cli/agent-slots.mjs",
@@ -519,7 +521,7 @@
         "id": "pipeline-act",
         "route": "POST /pipeline/act",
         "title": "One action on a Pipeline 2.0 build or step",
-        "description": "queue (move it on: split it and give it the active place when it is next), hold / release (a waiting build keeps its place and is skipped), retry (failed parts leave failed forward), rebuild (a failed step is built again; a build that failed while landing is recompiled), run-ci, land (the lander takes it now) or cancel (archived). run-all / defer answer a clash by hand (see pipeline-clash-answer). The VPS decides; an action that does not fit where the build is gets refused with the reason. Say 'retry the plan studio build'.",
+        "description": "queue (move it on: split it and give it the active place when it is next), hold / release (a waiting build keeps its place and is skipped), stop (a build that has started is held where it is and gives up the active place; only a release or an archive moves it), retry (failed parts leave failed forward), rebuild (a failed step is built again; a build that failed while landing is recompiled), run-ci, land (the lander takes it now) or cancel (archived; archive is the same action by the screen's name). run-all / defer answer a clash by hand (see pipeline-clash-answer). The VPS decides; an action that does not fit where the build is gets refused with the reason. Say 'retry the plan studio build', 'stop the plan studio build', 'release the plan studio build' or 'archive the plan studio build'. The same from a shell: axf pipeline act <build> <action>.",
         "input": {
           "type": "object",
           "properties": {
@@ -532,12 +534,14 @@
               "enum": [
                 "queue",
                 "hold",
+                "stop",
                 "release",
                 "retry",
                 "rebuild",
                 "run-ci",
                 "land",
                 "cancel",
+                "archive",
                 "run-all",
                 "defer"
               ]
@@ -549,6 +553,10 @@
             "why": {
               "type": "string",
               "description": "The reason, kept on the build"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true for stop and archive"
             }
           },
           "required": [

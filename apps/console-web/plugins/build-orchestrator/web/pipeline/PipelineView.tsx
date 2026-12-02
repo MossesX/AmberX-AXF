@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AxfRuntime } from '@console/axf/core';
 import { Chip, Note, PageToolbar, controlRegistry, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
-import { ageText, clockText, type Snapshot } from './api';
+import { BUILD_ACTIONS, actOnBuild, ageText, clockText, type Snapshot } from './api';
 import { PIPELINE_VIEW, PIPELINE_VIEWS, parsePipelineArg, pipelineIntent, type PipelineViewId } from './intent';
 import { DetailDrawer, DRAWER_ID, type DetailTarget } from './DetailDrawer';
 import { MapView } from './MapView';
@@ -63,6 +63,13 @@ export function registerPipeline(rt: AxfRuntime): void {
   // pipeline.detail:<build>: the map with that build's detail drawer open (the deep link row:<build>/detail)
   rt.actions.register('pipeline.detail', ([build = '']) => { const b = decodeURIComponent(build).trim(); if (!b) { rt.toast('Say which build, for example pipeline.detail:my-build.', 'warning', T); return; } open('map', `row:${b}/detail`); },
     { label: 'Pipeline: open a build\'s detail (status history, session, PR, log tail)', params: true, effect: 'navigate' });
+  // pipeline.act:<action>:<build>: the drawer's actions that do not ask first (hold, release, retry). Stop and archive
+  // are pressed (their buttons ask) or sent through the pipeline-act command with confirm.
+  rt.actions.register('pipeline.act', ([action = '', ...rest]) => {
+    const a = BUILD_ACTIONS.find((x) => x.id === action && !x.confirm); const b = rest.map((x) => decodeURIComponent(x)).join(':').trim();
+    if (!a || !b) { rt.toast('Say hold, release or retry and a build, for example pipeline.act:retry:my-build. Stop and archive ask first: press them on the build\'s detail.', 'warning', T); return; }
+    void actOnBuild(b, a.id, 'voice / console action').then((r) => rt.toast(r.say || `${b}: ${r.label}`, 'success', T), (e: unknown) => rt.toast(e instanceof Error ? e.message : String(e), 'warning', T));
+  }, { label: 'Pipeline: hold, release or retry a build', params: true, effect: 'write' });
   const reg = controlRegistry(rt);
   reg.register({ address: VIEW_ROW, kind: 'tab', label: 'Pipeline views', detail: T, keywords: ['pipeline', 'map', 'services', 'list', 'activity', ...PIPELINE_VIEWS], open: () => open(),
     get: () => current, set: (v: unknown) => { if (isView(v)) open(v); return current; } });
@@ -145,7 +152,7 @@ export function PipelinePage() {
         <section className="axp-pipeline__body" aria-label={`Pipeline: ${VIEW_LABEL[view]}`} data-focus={focus || undefined} aria-controls={detail ? DRAWER_ID : undefined}>
           {!s ? (data.loading ? <p className="fx-muted">Reading the pipeline…</p> : null) : <ViewBody view={view} s={s} data={data} focus={focus} onOpen={setDetail} />}
         </section>
-        {detail && s && <DetailDrawer target={detail} s={s} live={data.live} onClose={() => setDetail(null)} onOpen={setDetail} />}
+        {detail && s && <DetailDrawer target={detail} s={s} live={data.live} onClose={() => setDetail(null)} onOpen={setDetail} onActed={data.reload} />}
       </div>
     </div>
   );

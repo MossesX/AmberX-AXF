@@ -55,7 +55,7 @@
  *   … step-exit <build> <step> --exit n [--hit usage|auth] [--account a] [--session s]   a step's session ended
  *   … retry <build> [--why w] [--by who]   Brett's retry of a failed build: the attempt counts start again
  *   … clashes [--json]                     every build that carries a clash: the answer, who gave it, what waits, what is being fixed
- *   … act <build> <queue|hold|release|retry|rebuild|run-ci|land|cancel|run-all|defer> [--step s] [--why w] [--by who]
+ *   … act <build> <queue|hold|stop|release|retry|rebuild|run-ci|land|cancel|archive|run-all|defer> [--step s] [--why w] [--by who]
  *                                          one tap on a build or a step (the console, Plan Studio 2.0, MCP): actBuild below
  *
  * pipeline-status@1 (framework/core/pipeline-status.mjs; Brett, Nov 23 and 24 2026): the split writes its provenance
@@ -941,7 +941,7 @@ export function retryBuild(id, { by = process.env.AXF_ACTOR || 'console', why = 
 /* ------------------------------------------------------------------ taps: one action on a build or a step */
 
 /** What a tap may ask for (the orchestrator's own menu, Plan Studio 2.0's, REST, MCP, the CLI). */
-export const BUILD_ACTIONS = Object.freeze(['queue', 'hold', 'release', 'retry', 'rebuild', 'run-ci', 'land', 'cancel', ...BC.ANSWERS]);
+export const BUILD_ACTIONS = Object.freeze(['queue', 'hold', 'stop', 'release', 'retry', 'rebuild', 'run-ci', 'land', 'cancel', 'archive', ...BC.ANSWERS]);
 /** Before the active place: not yet split, or split and waiting its turn. */
 const beforeTheLine = (b) => at(b, 'pending', 'splitting', 'split');
 const inLanding = (b) => at(b, ...P2.LANDING_GROUP);
@@ -970,13 +970,17 @@ function requestLanderTick(by, env = process.env) {
  *   queue    move it on: split it if it is not split yet, and give it the active place when it is next in line.
  *            Never refused for waiting: the answer says where it stands
  *   hold     a build still waiting its turn keeps its place and is skipped until released
- *   release  off hold; it takes its turn again
+ *   stop     a build that has started (active, being built, landing, or failed from there) is held where it is: it
+ *            gives up the active place, nothing more of it is sent, landed or retried, and it is never sent back to
+ *            wait its turn. A session already running ends on its own. Only a release or an archive moves it
+ *   release  off hold; it takes its turn again (a stopped build goes on where it was, once the active place is free)
  *   retry    a failed build and its failed steps leave `failed` forward where they failed; the attempt counts start again
  *   rebuild  a failed step is built again (through `ready`); a build that failed while landing has main pulled into its
  *            PR and is recompiled (`pr-pulling-main`); any other failed build is retried
  *   run-ci   a build that failed at CI (or after it) goes back to `running-ci`; one already there is checked now
  *   land     the lander takes a built build on its next pass; one that failed while landing is retried first
  *   cancel   out of the flow (archived), from any status; a session still running ends on its own and is not landed
+ *   archive  the same as cancel, by the name the screens use
  *   run-all  a clash answered by hand (build-clash@1; the pipeline answers run-all itself, so this only undoes a defer
  *            or puts a name on the answer): every step runs now; the build takes its turn
  *   defer    the other answer by hand: the clean steps run now, each clashing step that has not started waits for the
@@ -986,6 +990,7 @@ function requestLanderTick(by, env = process.env) {
 export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', why = '', step = '', env = process.env, pass = passFor, landerTick = requestLanderTick } = {}) {
   const refuse = (msg) => { throw Object.assign(new Error(msg), { code: 2 }); };
   if (!BUILD_ACTIONS.includes(action)) refuse(`action is one of ${BUILD_ACTIONS.join(', ')}`);
+  if (action === 'archive') action = 'cancel';
   const b = findBuildRow(id);
   if (!b || b.deleted) refuse(`no build "${id}"`);
   if (b.flow !== P2.FLOW) refuse(`${b.id} is not a Pipeline 2.0 build`);
@@ -1043,6 +1048,18 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
       if (!beforeTheLine(b)) refuse(`${b.id} is ${label}: only a build still waiting its turn is put on hold (Cancel stops one that is being built)`);
       setHold(true);
       return done(`${b.id} is on hold: it keeps its place and is skipped until released.`);
+    }
+    case 'stop': {
+      if (isHeld(b)) refuse(`${b.id} is ${beforeTheLine(b) ? 'on hold' : 'stopped'} already`);
+      if (beforeTheLine(b)) refuse(`${b.id} is ${label}: it has not started, so there is nothing to stop (Hold keeps it waiting)`);
+      if (P2.isEmergency(b)) refuse(`${b.id} is an emergency build: it is never held (Archive ends it)`);
+      if (P2.isHand(b)) refuse(`${b.id} is a hand build: it runs beside the line and is never held (Archive ends it)`);
+      const running = b.steps.filter(inSlot).length;
+      flow(b.id, b.status, { by, action: 'pipeline2:stop', mutate: (rec) => {
+        rec.pipeline = { ...(rec.pipeline ?? {}), ...P2.stopHold({ at: nowIso(), by, why: why || `stopped by ${by}` }) };
+        rec.notes.push({ text: `Stopped at ${label} (${by})${why ? `: ${str(why, 200)}` : ''}. It is held where it is and gives up the active place; only a release or an archive moves it.${running ? ` ${running} step session${running === 1 ? '' : 's'} still running end on their own.` : ''}`, at: nowIso(), by });
+      } });
+      return done(`${b.id} is stopped at ${label}: it stays there until it is released or archived.`);
     }
     case 'release': {
       if (!isHeld(b)) refuse(`${b.id} is not on hold`);

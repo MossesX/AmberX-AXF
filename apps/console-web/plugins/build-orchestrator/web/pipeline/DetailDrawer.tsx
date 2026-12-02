@@ -9,12 +9,16 @@
  *   a stage                                            what the stage means and the builds on it
  * A build's detail is read from GET /api/pipeline/build/<id> (the same answer as the MCP tool pipeline_build and
  * `axf pipeline build <id>`) and re-read while the drawer is open and the data is live.
+ * Under a build's state sit its actions: Hold, Stop, Release, Retry, Archive, only the ones that fit where the build
+ * is (the detail's `actions`). Each is the orchestrator's POST /pipeline/act (MCP command pipeline-act, `axf pipeline
+ * act <build> <action>`, voice "stop the … build"); Stop and Archive ask first. Queueing is not here: it stays Brett's
+ * own tap on the Builds screen. Their addresses: view:pipeline/button:pipeline-act-<action> (the open build).
  * Deep link: `row:<build>/detail`, i.e. view:pipeline/grid:pipeline.map/row:<build>/button:detail, or the action
  * pipeline.detail:<build>.
  */
-import { useEffect, useState } from 'react';
-import { Button, Chip, IconButton, ModelBadge, Note, Section, safeHref } from '@console/axf/react';
-import { ageText, clockText, loadBuild, type BuildDetail, type Gate, type Snapshot } from './api';
+import { useCallback, useEffect, useState } from 'react';
+import { Button, Chip, IconButton, ModelBadge, Note, Section, safeHref, useRuntime } from '@console/axf/react';
+import { BUILD_ACTIONS, actOnBuild, ageText, clockText, loadBuild, type BuildActionId, type BuildDetail, type Gate, type Snapshot } from './api';
 import { GATE_STATE, chipTrouble } from './MapView';
 import { POLL_MS } from './usePipelineStatus';
 
@@ -29,7 +33,7 @@ export function detailTitle(t: DetailTarget, s: Snapshot): string {
   return s.stages.flatMap((st) => st.builds).find((b) => b.id === build)?.title ?? build ?? t.id;
 }
 
-export function DetailDrawer({ target, s, live, onClose, onOpen }: { target: DetailTarget; s: Snapshot; live: boolean; onClose: () => void; onOpen: (t: DetailTarget) => void }) {
+export function DetailDrawer({ target, s, live, onClose, onOpen, onActed }: { target: DetailTarget; s: Snapshot; live: boolean; onClose: () => void; onOpen: (t: DetailTarget) => void; onActed?: () => void }) {
   const lane = target.kind === 'lane' ? s.slots?.lanes.find((l) => String(l.slot) === target.id) ?? null : null;
   const buildId = target.kind === 'build' ? target.id : lane?.build ?? '';
   return (
@@ -43,7 +47,7 @@ export function DetailDrawer({ target, s, live, onClose, onOpen }: { target: Det
       </header>
       <div className="axp-pipeline-drawer__body">
         {lane && <p className="fx-muted">Slot {lane.slot}{lane.step ? ` · step ${lane.step}` : ''}{lane.account ? ` · account ${lane.account}` : ''}{lane.stepText ? `: ${lane.stepText}` : ''}</p>}
-        {buildId ? <BuildDetailView id={buildId} live={live} />
+        {buildId ? <BuildDetailView id={buildId} live={live} onActed={onActed} />
           : target.kind === 'gate' ? <GateDetail g={s.gates.find((g) => g.id === target.id) ?? null} s={s} onOpen={onOpen} />
             : target.kind === 'stage' ? <StageDetail s={s} id={target.id} onOpen={onOpen} />
               : <p className="fx-muted">This slot is free.</p>}
@@ -53,17 +57,27 @@ export function DetailDrawer({ target, s, live, onClose, onOpen }: { target: Det
 }
 
 /** A build, read live while the drawer is open. The last answer stays while a re-read is under way or fails. */
-function BuildDetailView({ id, live }: { id: string; live: boolean }) {
+function BuildDetailView({ id, live, onActed }: { id: string; live: boolean; onActed?: () => void }) {
+  const rt = useRuntime();
   const [b, setB] = useState<BuildDetail | null>(null);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState<BuildActionId | ''>('');
+  const [again, setAgain] = useState(0);
+  useEffect(() => { setB(null); setError(''); setBusy(''); }, [id]);
   useEffect(() => {
     let off = false;
-    setB(null); setError('');
     const read = () => { void loadBuild(id).then((r) => { if (!off) { setB(r.build); setError(''); } }, (e: unknown) => { if (!off) setError(e instanceof Error ? e.message : String(e)); }); };
     read();
     const timer = live ? window.setInterval(() => { if (document.visibilityState === 'visible') read(); }, POLL_MS * 2) : 0;
     return () => { off = true; if (timer) window.clearInterval(timer); };
-  }, [id, live]);
+  }, [id, live, again]);
+  const act = useCallback((action: BuildActionId) => {
+    setBusy(action);
+    void actOnBuild(id, action, 'from the Pipeline screen').then(
+      (r) => { rt.toast(r.say || `${id}: ${r.label}`, 'success', 'Pipeline'); setAgain((n) => n + 1); onActed?.(); },
+      (e: unknown) => { rt.toast(e instanceof Error ? e.message : String(e), 'warning', 'Pipeline'); setAgain((n) => n + 1); },
+    ).finally(() => setBusy(''));
+  }, [id, rt, onActed]);
   if (!b) return error ? <Note tone="warning">{error}</Note> : <p className="fx-muted">Reading {id}…</p>;
   const trouble = chipTrouble(b);
   const age = ageText(b.ageSec);
@@ -78,6 +92,7 @@ function BuildDetailView({ id, live }: { id: string; live: boolean }) {
         {b.flags.emergency && <Chip tone="danger">Emergency</Chip>}
         <span className="fx-muted">{[b.number, age ? `for ${age}` : '', `${b.steps.done}/${b.steps.total} steps`, b.priority].filter(Boolean).join(' · ')}</span>
       </p>
+      <BuildActions b={b} busy={busy} onAct={act} />
       {b.why && <Note tone={b.flags.failed ? 'danger' : 'warning'}>{b.why}{b.heldBy ? ` (held by ${b.heldBy})` : ''}</Note>}
       {b.fixOnBranch && <Note tone="info">The fix went on this build's own branch: {b.fixOnBranch.reason}</Note>}
       <dl className="axp-pipeline-detail__facts">
@@ -120,6 +135,20 @@ function BuildDetailView({ id, live }: { id: string; live: boolean }) {
         {b.log.lines.length ? <pre className="axp-pipeline-detail__log" tabIndex={0} aria-label={`The last lines of ${b.id}'s session log`}>{b.log.lines.join('\n')}</pre>
           : <p className="fx-muted">No session log can be read for this build here.</p>}
       </Section>
+    </div>
+  );
+}
+
+/** The actions that fit this build, as buttons. Stop and Archive ask first; one in flight locks the row. */
+function BuildActions({ b, busy, onAct }: { b: BuildDetail; busy: BuildActionId | ''; onAct: (a: BuildActionId) => void }) {
+  const fit = BUILD_ACTIONS.filter((a) => (b.actions ?? []).includes(a.id));
+  if (!fit.length) return null;
+  return (
+    <div className="axp-pipeline-detail__actions" role="group" aria-label={`Actions on ${b.title}`}>
+      {fit.map((a) => (
+        <Button key={a.id} id={`pipeline-act-${a.id}`} size="sm" icon={a.icon} tone={a.id === 'archive' ? 'danger' : a.id === 'retry' || a.id === 'release' ? 'primary' : 'neutral'} title={a.about}
+          confirm={a.confirm ? `${a.label} ${b.title}? ${a.about}` : undefined} busy={busy === a.id} disabled={!!busy && busy !== a.id} onClick={() => onAct(a.id)}>{a.label}</Button>
+      ))}
     </div>
   );
 }

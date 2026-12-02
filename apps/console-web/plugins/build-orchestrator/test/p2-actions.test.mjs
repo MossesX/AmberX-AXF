@@ -119,5 +119,20 @@ ok(/not on hold/.test(refused(() => act('second', 'release'))), 'release needs a
 ok(/action is one of/.test(refused(() => act('second', 'explode'))) && /no build/.test(refused(() => act('nope', 'queue'))) && /not a Pipeline 2.0 build/.test(refused(() => act('old-style', 'queue'))), 'unknown actions and builds are refused');
 ok(get('second').notes.some((x) => /On hold \(Brett\): not yet/.test(x.text)) && get('first').notes.some((x) => /Cancelled from Merging into main \(Brett\): changed my mind/.test(x.text)), 'every tap leaves a note on the build with who and why');
 
+console.log('stop holds a started build where it is; archive is cancel by the screen\'s name');
+sendPlan('waits', ['Wait here'], '2026-11-20T12:00:00.000Z');
+F.advance();
+ok(/nothing to stop \(Hold keeps it waiting\)/.test(refused(() => act('waits', 'stop'))), 'a build still waiting its turn is held, not stopped');
+r = act('second', 'stop', { why: 'wrong plan' });
+eq([r.held, r.status === get('second').status, P2.holdsPlace(get('second'))], [true, true, false], 'stop: held at the status it had, and the active place is given up');
+ok(get('second').notes.some((x) => /^Stopped at .* \(Brett\): wrong plan\. It is held where it is/.test(x.text)), 'the stop leaves a note with who and why');
+ok(/stopped already/.test(refused(() => act('second', 'stop'))) && /on hold: release it first/.test(refused(() => act('second', 'retry'))), 'a stopped build takes no second stop and no retry');
+F.advance();
+ok(P2.holdsActive(get('waits')) && P2.isHeld(get('second')), 'the line moves on: the next build takes the active place, the stopped one stays held');
+ok(/waits has the active place/.test(refused(() => act('second', 'release'))), 'the stopped build is not released into a taken place');
+r = act('second', 'archive', { why: 'not needed' });
+eq([r.action, r.status], ['cancel', 'archived'], 'archive is the cancel action: out of the flow from where it was');
+ok(F.BUILD_ACTIONS.includes('stop') && F.BUILD_ACTIONS.includes('archive'), 'both are in the action list REST, MCP and the CLI offer');
+
 console.log(failed ? `\n${failed} of ${n} checks FAILED` : `\np2-actions: ${n} checks passed`);
 process.exit(failed ? 1 : 0);

@@ -199,6 +199,30 @@ export function snapshotOf({ builds = [], slots = null, facts = {}, now = Date.n
   };
 }
 
+/** What each drawer action is called and whether the press asks first. One list: the screen, REST, MCP, the CLI and voice name them alike. */
+export const BUILD_ACTIONS = Object.freeze([
+  { id: 'hold', label: 'Hold', about: 'It keeps its place in the line and is skipped until released.', confirm: false },
+  { id: 'stop', label: 'Stop', about: 'It is held where it is and gives up the active place. Only a release or an archive moves it.', confirm: true },
+  { id: 'release', label: 'Release', about: 'Off hold: it takes its turn again, or goes on where it was stopped.', confirm: false },
+  { id: 'retry', label: 'Retry', about: 'It leaves failed forward from where it failed; the attempt counts start again.', confirm: false },
+  { id: 'archive', label: 'Archive', about: 'Out of the flow for good. A session still running ends on its own and nothing of it is landed.', confirm: true },
+]);
+const WAITING = ['pending', 'splitting', 'split'];
+/**
+ * The actions that fit a build where it is now (the ids of BUILD_ACTIONS, in that order). The orchestrator decides
+ * again when one is pressed (pipeline2.mjs actBuild) and refuses with the reason; this only keeps buttons that cannot
+ * work off the screen. Queueing is not here: that stays Brett's own tap on the Builds screen. Pure.
+ */
+export function actionsFor(b) {
+  if (!b || b.deleted || b.flow !== P2.FLOW || b.status === P2.EXIT || b.status === 'landed') return [];
+  if (P2.isHeld(b)) return ['release', 'archive'];
+  const out = [];
+  if (WAITING.includes(b.status)) { if (!P2.besideLine(b)) out.push('hold'); } else if (!P2.besideLine(b)) out.push('stop');
+  if (b.status === P2.FAILED) out.push('retry');
+  out.push('archive');
+  return out;
+}
+
 /**
  * One build in detail (the screen's drawer, and `status.mjs build <id>`): what the chip says, plus its status history
  * (newest last), its steps, its last notes, its session and its PR. `log` (the tail of its session log) and `repo`
@@ -213,6 +237,7 @@ export function buildDetail(b, { now = Date.now(), installed = null, active = ''
     prUrl: prNum && repo ? `https://github.com/${repo}/pull/${prNum}` : '',
     branch: str(b.branch || list(b.steps).find((s) => s?.branch)?.branch, 200),
     sessions,
+    actions: actionsFor(b),
     history: list(b.statusLog).filter((l) => l && l.status).slice(-30).map((l) => ({ status: str(l.status, 40), label: P2.isStatus(l.status, 'build') ? P2.labelOf(l.status, l.attempt) : str(l.status, 40), at: str(l.at, 40), by: str(l.by, 80), why: str(l.why || l.note, 300) })),
     stepList: list(b.steps).filter((s) => s && !s.skip).map((s) => ({ id: str(s.id, 20), text: str(s.text, 160), status: str(s.status, 40) || (s.done ? 'completed' : 'pending'), done: s.done === true || ['completed', 'in-pr'].includes(s.status), model: str(s.model, 20), account: str(s.account, 40), session: str(s.tmux, 120) })),
     notes: list(b.notes).filter((n) => n && n.text).slice(-8).map((n) => ({ at: str(n.at, 40), by: str(n.by, 80), text: str(n.text, 500) })),

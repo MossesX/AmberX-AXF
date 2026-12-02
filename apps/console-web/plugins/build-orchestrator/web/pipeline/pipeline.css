@@ -110,3 +110,4 @@
 .axp-pipeline-detail__step-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .axp-pipeline-detail__why { color: var(--fx-muted); overflow-wrap: anywhere }
 .axp-pipeline-detail__log { margin: 0; padding: var(--fx-dens-gap-sm); max-height: calc(var(--fx-font-size) * 18); overflow: auto; font-size: var(--fx-type-root-xs); white-space: pre-wrap; overflow-wrap: anywhere; border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-sm) }
+.axp-pipeline-detail__actions { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) }

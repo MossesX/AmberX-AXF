@@ -102,6 +102,19 @@ def main() -> None:
     check("/api/pipeline/build/{build}" in rest_routes, "the build detail has its REST route")
     check(paths == ["/api/pipeline/status", "/api/pipeline/events", "/api/pipeline/service", "/api/pipeline/service/lander"] and {"/api/pipeline/status", "/api/pipeline/events", "/api/pipeline/service", "/api/pipeline/service/{service}"} <= rest_routes,
           "axf pipeline status | events | service ask for the routes REST serves")
+
+    # the drawer's actions: the build detail says which fit; one command (REST, MCP, voice) and one CLI verb run them
+    check(b_cmd.json()["build"]["actions"] == ["stop", "archive"], "the build detail says which actions fit the build where it is")
+    act = next(x for x in plugin["commands"]["items"] if x["id"] == "pipeline-act")
+    enum = act["input"]["properties"]["action"]["enum"]
+    check({"hold", "stop", "release", "retry", "archive"} <= set(enum) and "confirm" in act["input"]["properties"], "pipeline-act offers hold, stop, release, retry and archive, with confirm")
+    check(all(f"'{w} the " in act["description"] for w in ("stop", "release", "archive", "retry")), "and carries a voice phrase for each")
+    src = (HERE / "__init__.py").read_text()
+    check('CONFIRM_ACTIONS = ("stop", "archive")' in src and "in CONFIRM_ACTIONS and body.get(\"confirm\") is not True" in src, "the route refuses stop and archive without confirm: true")
+    out = subprocess.run(["node", "--input-type=module", "-e", "import { requestOf, ACTIONS, CONFIRM_ACTIONS } from './framework/cli/pipeline-cli.mjs'; console.log(JSON.stringify([requestOf('act', { id: 'par', action: 'hold' }).path, ACTIONS, CONFIRM_ACTIONS]))"],
+                         cwd=ROOT, capture_output=True, text=True, timeout=60)
+    act_path, cli_actions, cli_confirm = json.loads(out.stdout.strip())
+    check(act_path == f"{P}/pipeline/act" and set(cli_actions) <= set(enum) and "queue" not in cli_actions and cli_confirm == ["stop", "archive"], "axf pipeline act posts to the same route, without queue")
     print(f"pipeline status API parity: {n} checks passed")
 
 

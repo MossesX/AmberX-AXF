@@ -140,6 +140,22 @@ test('one build in detail: what the chip says, plus its status history, steps, n
   assert.deepEqual([bare.prUrl, bare.history, bare.stepList, bare.sessions, bare.log.lines, bare.failure], ['', [], [], [], [], null]);
 });
 
+test('the actions that fit a build where it is: hold before the line, stop once started, release when held, retry when failed', () => {
+  const b = (o) => ({ id: 'x', flow: 'pipeline-2', steps: [], ...o });
+  assert.deepEqual(C.actionsFor(b({ status: 'pending' })), ['hold', 'archive']);
+  assert.deepEqual(C.actionsFor(b({ status: 'split' })), ['hold', 'archive']);
+  assert.deepEqual(C.actionsFor(b({ status: 'building' })), ['stop', 'archive']);
+  assert.deepEqual(C.actionsFor(b({ status: 'running-ci' })), ['stop', 'archive']);
+  assert.deepEqual(C.actionsFor(b({ status: 'failed', failedFrom: 'running-ci' })), ['stop', 'retry', 'archive']);
+  assert.deepEqual(C.actionsFor(b({ status: 'building', pipeline: { heldAt: ago(5), heldBy: 'Brett' } })), ['release', 'archive'], 'held or stopped: only a release or an archive');
+  assert.deepEqual(C.actionsFor(b({ status: 'building', emergency: { at: ago(5) } })), ['archive'], 'an emergency build is never held');
+  assert.deepEqual(C.actionsFor(b({ status: 'pending', hand: { at: ago(5) } })), ['archive']);
+  for (const gone of [b({ status: 'archived' }), b({ status: 'landed' }), b({ status: 'building', deleted: true }), { id: 'old', status: 'building' }, null]) assert.deepEqual(C.actionsFor(gone), []);
+  assert.ok(!C.actionsFor(b({ status: 'pending' })).includes('queue'), 'queueing is never offered');
+  assert.deepEqual(C.BUILD_ACTIONS.filter((a) => a.confirm).map((a) => a.id), ['stop', 'archive'], 'the destructive ones ask first');
+  assert.deepEqual(C.buildDetail(b({ status: 'building', title: 'X' }), { now: NOW }).actions, ['stop', 'archive']);
+});
+
 // ------------------------------------------------------------------ the CLI against a temp store
 
 function scene() {
