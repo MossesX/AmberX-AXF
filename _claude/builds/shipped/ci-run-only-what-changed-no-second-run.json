@@ -1,0 +1,113 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-ci-run-only-what-changed-no-second-run",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-02T17:03:49Z",
+ "build": {
+  "id": "ci-run-only-what-changed-no-second-run",
+  "title": "CI: run only what changed, no second run on main after merge (Gate setting to switch it)",
+  "profile": "all",
+  "category": "",
+  "priority": "P1",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Make that a rule in, in a settings to disable that.",
+  "verbatim": true,
+  "at": "2026-11-17T18:43:16.825Z",
+  "source": "",
+  "by": "ci-run-only-what-changed-no-second-run--s1",
+  "addenda": []
+ },
+ "brief": "# CI: run only what changed, no second run on main after merge (Gate setting to switch it): step s1\n\nBuild ci-run-only-what-changed-no-second-run (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/ci-run-only-what-changed-no-second-run--s1 (already cut from main) · branch claude/ci-run-only-what-changed-no-second-run--s1.\n\n## Your step\n- Read the current CI setup and write down the plan: look at .github/workflows/android.yml (jobs, triggers, any existing ci-scope job, the AmberX Capacitor APK job, push-to-main triggers), the Gate plugin's settings and build-rules store (apps/console-web/plugins/gate/, framework/spec/BUILD-RULES.md), and how the gate settings are stored. Write the path → job map (Android/Kotlin/Gradle, console-web, framework core/react/ui, server/Python, docs-only, _claude-only) to _claude/builds/reports/ci-run-only-what-changed-no-second-run.md as a draft.\n- Workflow, part 3: remove the AmberX Capacitor APK job, its artifact upload and anything that needs it, and note the removal in the draft report.\n- Add a ci-scope test: framework/spec/check-ci-scope.mjs, with sample file lists (Kotlin only → Android jobs; console TSX only → web jobs, no Gradle; _claude/docs only → no heavy jobs; schema change → everything) and the runOnMainAfterMerge flag read and write.\n- Wire check-ci-scope.mjs into CI's always-on cheap checks, and validate the workflow YAML (actionlint if present, otherwise a YAML parse with a sample-paths dry run of ci-scope against the last few main commits).\n- Workflow, part 1: add or replace the `ci-scope` job in .github/workflows/android.yml. It checks out with enough history, runs `node framework/cli/ci-scope.mjs parts` against the PR base (or the before SHA on a push) and writes one output per part (android, web, console, server, framework, docs-only).\n- Workflow, part 2: make each heavy job depend on ci-scope with an `if:` on its part. Gradle kernel tests, assembleDebug/publishToMavenLocal and the console APK run only when android=true; the web and console builds, theme-swap and check scripts run only on their own parts. Keep the always-on cheap checks (validate, tracker --check) light.\n- Workflow, part 4: no second run on main after a merge. On a `push` to main, ci-scope reads runOnMainAfterMerge from framework/schemas/ci-scope.json and, when it is false, sets every\n\nFiles: .github/workflows/android.yml, apps/console-web/plugins/gate/, framework/spec/BUILD-RULES.md, _claude/builds/reports/ci-run-only-what-changed-no-second-run.md, framework/spec/check-ci-scope.mjs, .github/workflows/deploy.yml, framework/spec/check-gate-rules.mjs, apps/console-web/plugins/gate/server/, apps/console-web/plugins/gate/plugin.json, apps/console-web/plugins/gate/web/, apps/console-web/plugins/gate/help/, framework/cli/axf.mjs, framework/cli/ci-scope.mjs, framework/schemas/ci-scope.json, apps/console-web/plugins/gate/test.py, framework/cli/check-console-control.mjs, _claude/THREADS.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nImplement VPS rule ci-only-what-changed in .github/workflows/android.yml: ci-scope runs only jobs for touched parts; Android/Gradle/console APK only on Android/Kotlin/Gradle changes; drop the AmberX Capacitor APK job; main does not re-run CI after a merge (PR already tested with latest main, lands one at a time). Add a Gate setting (Settings > Plugins > Gate, checkbox) 'Run CI on main after a merge' default OFF, that the workflow honors (read via ci-scope from the gate settings / a committed config), same over REST/MCP/CLI/voice. Tests.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-ci-run-only-what-changed-no-second-run--s1--sully",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-02T15:58:52.042Z",
+   "endedAt": "2026-12-02T16:13:08.018Z",
+   "exit": 0,
+   "costUsd": 6.5154
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "- Read the current CI setup and write down the plan: look at .github/workflows/android.yml (jobs, triggers, any existing ci-scope job, the AmberX Capacitor APK job, push-to-main triggers), the Gate plugin's settings and build-rules store (apps/console-web/plugins/gate/, framework/spec/BUILD-RULES.md), and how the gate settings are stored. Write the path → job map (Android/Kotlin/Gradle, console-web, framework core/react/ui, server/Python, docs-only, _claude-only) to _claude/builds/reports/ci-run-only-what-changed-no-second-run.md as a draft.\n- Workflow, part 3: remove the AmberX Capacitor APK job, its artifact upload and anything that needs it, and note the removal in the draft report.\n- Add a ci-scope test: framework/spec/check-ci-scope.mjs, with sample file lists (Kotlin only → Android jobs; console TSX only → web jobs, no Gradle; _claude/docs only → no heavy jobs; schema change → everything) and the runOnMainAfterMerge flag read and write.\n- Wire check-ci-scope.mjs into CI's always-on cheap checks, and validate the workflow YAML (actionlint if present, otherwise a YAML parse with a sample-paths dry run of ci-scope against the last few main commits).\n- Workflow, part 1: add or replace the `ci-scope` job in .github/workflows/android.yml. It checks out with enough history, runs `node framework/cli/ci-scope.mjs parts` against the PR base (or the before SHA on a push) and writes one output per part (android, web, console, server, framework, docs-only).\n- Workflow, part 2: make each heavy job depend on ci-scope with an `if:` on its part. Gradle kernel tests, assembleDebug/publishToMavenLocal and the console APK run only when android=true; the web and console builds, theme-swap and check scripts run only on their own parts. Keep the always-on cheap checks (validate, tracker --check) light.\n- Workflow, part 4: no second run on main after a merge. On a `push` to main, ci-scope reads runOnMainAfterMerge from framework/schemas/ci-scope.json and, when it is false, sets every",
+   "model": "Fable",
+   "estimate": "123 min",
+   "estimateMin": 123,
+   "startedAt": "2026-12-02T15:58:52.042Z",
+   "doneAt": "2026-12-02T16:12:38.478Z",
+   "actualMin": 14,
+   "done": true
+  }
+ ],
+ "branch": "claude/ci-run-only-what-changed-no-second-run--s1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1072,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1072"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-02T16:57:44.001Z",
+ "landedAt": "2026-12-02T16:57:44.001Z",
+ "files": [],
+ "areas": [],
+ "tests": [
+  {
+   "name": "node framework/spec/check-ci-scope.mjs (23 checks, in CI's always-on cheap checks): Kotlin only → android; console TSX only → web + console, no Gradle; _claude and docs only → docs-only; schema change → everything; every mode; the switch read, written, set from the CLI and published to a scratch rep",
+   "command": "node framework/spec/check-ci-scope.mjs",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "node apps/console-web/plugins/gate/test.mjs (27 checks): the setting is off by default, validated, written to the CI switch file and never to settings.json, logged in History, same from the CLI as from the op.",
+   "command": "node apps/console-web/plugins/gate/test.mjs",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "python3 apps/console-web/plugins/gate/server/test_routes.py (72 checks): the same over REST.",
+   "command": "python3 apps/console-web/plugins/gate/server/test_routes.py",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "Workflow validation: actionlint is not installed here, so both workflows were parsed as YAML and ci-scope was run dry against the last six main commits (three docs-only, three web / console / framework).",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "Also run green: axf validate --framework, tracker --check, both settings-sources checks, console-control, help coverage, plugin settings, gate rules, gate build rules, theme, controls, toolbars, plugin commands, plugin screens, glossary, build rules, tracking files, branch protection, the lander tes",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  }
+ ],
+ "uiReview": [],
+ "cost": {
+  "usd": 6.5154,
+  "estimated": false,
+  "tokens": {
+   "input": 84,
+   "output": 1158,
+   "cacheRead": 5040006,
+   "cacheWrite": 171246
+  }
+ },
+ "report": "_claude/builds/reports/ci-run-only-what-changed-no-second-run.md",
+ "open": []
+}

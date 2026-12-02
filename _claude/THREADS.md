@@ -853,63 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 05:29 UTC · `re-bake-console-framework-copy-console` → build-complete, note (all) · dispatcher
-- 2026-12-01 05:55 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
-- 2026-12-01 05:55 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-12-01 06:01 UTC · `re-bake-console-framework-copy-console` → merging-pr, note (all) · lander
-- 2026-12-01 06:01 UTC · `re-bake-console-framework-copy-console` PR 1055 (all) · lander
-- 2026-12-01 06:01 UTC · `re-bake-console-framework-copy-console` → pr-pulling-main (all) · lander
-- 2026-12-01 06:02 UTC · `re-bake-console-framework-copy-console` → running-ci (all) · lander
-- 2026-12-01 06:39 UTC · `fix-ci-pr-1052-own-branch-lander-test` added (1 steps) (all) · claude
-- 2026-12-01 06:40 UTC · `fix-ci-pr-1052-own-branch-lander-test` → queued (all) · claude
-- 2026-12-01 06:41 UTC · `re-bake-console-framework-copy-console` → merging-main (all) · lander
-- 2026-12-01 06:41 UTC · `re-bake-console-framework-copy-console` → landed, merged, note (all) · lander
-- 2026-12-01 06:42 UTC · `fix-ci-pr-1052-own-branch-lander-test` → running, note (all) · pipeline
-- 2026-12-01 06:42 UTC · `fix-ci-pr-1052-own-branch-lander-test` branch claude/fix-ci-pr-1052-own-branch-lander-test (all) · pipeline
-- 2026-12-01 06:42 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
-- 2026-12-01 06:42 UTC · `re-bake-console-framework-copy-console` note (all) · orchestrator
-- 2026-12-01 06:47 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
-- 2026-12-01 06:48 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
-- 2026-12-01 06:48 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · pipeline
-- 2026-12-01 06:48 UTC · `fix-ci-pr-1052-own-branch-lander-test` → build-complete, note (all) · dispatcher
-- 2026-12-01 06:53 UTC · `fix-ci-pr-1052-own-branch-lander-test` → merging-pr, note (all) · lander
-- 2026-12-01 06:53 UTC · `fix-ci-pr-1052-own-branch-lander-test` → failed, note (all) · lander
-- 2026-12-01 06:58 UTC · `fix-ci-pr-1052-own-branch-lander-test` → merging-pr, note (all) · lander
-- 2026-12-01 06:58 UTC · `fix-ci-pr-1052-own-branch-lander-test` → failed, note (all) · lander
-- 2026-12-01 07:00 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
-- 2026-12-01 07:00 UTC · `fix-ci-pr-1052-own-branch-lander-test` note (all) · orchestrator
-- 2026-12-01 07:00 UTC · `fix-ci-pr-1052-own-branch-lander-test` → archived (all) · orchestrator
-- 2026-12-01 07:11 UTC · `watchdog-switches-accounts-when-credits` note (all) · claude
-- 2026-12-01 07:33 UTC · `fix-watchdog-switches-accounts-when` note (all) · lander
-- 2026-12-01 07:33 UTC · `fix-watchdog-switches-accounts-when` s1 done, → failed (all) · cli
-- 2026-12-01 07:33 UTC · `fix-watchdog-switches-accounts-when` → merging-pr (all) · cli
-- 2026-12-01 07:34 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
-- 2026-12-01 07:34 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-12-01 07:37 UTC · `fix-watchdog-switches-accounts-when` PR 1056 (all) · lander
-- 2026-12-01 07:37 UTC · `fix-watchdog-switches-accounts-when` → pr-pulling-main (all) · lander
-- 2026-12-01 07:37 UTC · `fix-watchdog-switches-accounts-when` → running-ci (all) · lander
-- 2026-12-01 07:38 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
-- 2026-12-01 08:20 UTC · `fix-watchdog-switches-accounts-when` → merging-main (all) · lander
-- 2026-12-01 08:21 UTC · `fix-watchdog-switches-accounts-when` → landed, merged, note (all) · lander
-- 2026-12-01 08:21 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-12-01 08:22 UTC · `fix-watchdog-switches-accounts-when` note (all) · orchestrator
-- 2026-12-01 08:27 UTC · `watchdog-switches-accounts-when-credits` → pr-pulling-main, note (all) · lander
-- 2026-12-01 08:27 UTC · `watchdog-switches-accounts-when-credits` → running-ci (all) · lander
-- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` → merging-main (all) · lander
-- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` → landed, merged, note (all) · lander
-- 2026-12-01 09:05 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
-- 2026-12-01 11:11 UTC · `fix-builds-open-their-draft-pr-their-own` → queued, note (all) · claude
-- 2026-12-01 11:12 UTC · `fix-builds-open-their-draft-pr-their-own` → running, note (all) · pipeline
-- 2026-12-01 11:12 UTC · `fix-builds-open-their-draft-pr-their-own` branch claude/fix-builds-open-their-draft-pr-their-own (all) · pipeline
-- 2026-12-01 11:12 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 11:13 UTC · `console-clear-stale-approval-dialog-flag` added (0 steps) (all) · claude
-- 2026-12-01 11:13 UTC · `console-clear-stale-approval-dialog-flag` → queued, note (all) · claude
-- 2026-12-01 11:14 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 11:14 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 11:14 UTC · `build-orchestrator-collapsible` added (0 steps) (all) · claude
-- 2026-12-01 11:14 UTC · `build-orchestrator-collapsible` → queued, note (all) · claude
-- 2026-12-01 11:17 UTC · `console-shows-approval-box-after` added (1 steps) (all) · claude
 - 2026-12-01 11:17 UTC · `console-shows-approval-box-after` → queued (all) · claude
 - 2026-12-01 11:18 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
 - 2026-12-01 11:18 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
@@ -1253,6 +1196,63 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 16:21 UTC · `ci-run-only-what-changed-no-second-run` → running-ci (all) · lander
 - 2026-12-02 17:02 UTC · `ci-run-only-what-changed-no-second-run` → merging-main (all) · lander
 - 2026-12-02 17:03 UTC · `ci-run-only-what-changed-no-second-run` → landed, merged, note (all) · lander
+- 2026-12-02 17:03 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
+- 2026-12-02 17:26 UTC · `big-pipeline-test-every-gate-constraint` added (0 steps) (all) · plan-studio-2
+- 2026-12-02 17:27 UTC · `big-pipeline-test-every-gate-constraint` → splitting (all) · orchestrator
+- 2026-12-02 17:27 UTC · `big-pipeline-test-every-gate-constraint` → split, note (all) · orchestrator
+- 2026-12-02 17:27 UTC · `big-pipeline-test-every-gate-constraint` → pulling-main (all) · orchestrator
+- 2026-12-02 17:28 UTC · `big-pipeline-test-every-gate-constraint` branch lander/big-pipeline-test-every-gate-constraint, PR 1073, note (all) · orchestrator
+- 2026-12-02 17:29 UTC · `big-pipeline-test-every-gate-constraint` → assigning-models (all) · orchestrator
+- 2026-12-02 17:29 UTC · `big-pipeline-test-every-gate-constraint` → ready, note (all) · orchestrator
+- 2026-12-02 17:30 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:30 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:30 UTC · `big-pipeline-test-every-gate-constraint` → sending (all) · orchestrator
+- 2026-12-02 17:31 UTC · `big-pipeline-test-every-gate-constraint` → building (all) · orchestrator
+- 2026-12-02 17:33 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:33 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:34 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:35 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:38 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:38 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` s2 undone (all) · orchestrator
+- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` s3 undone (all) · orchestrator
+- 2026-12-02 17:40 UTC · `big-pipeline-test-every-gate-constraint` note (all) · watchdog
+- 2026-12-02 17:41 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:41 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:41 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` s2 done (all) · headless
+- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` s4 done (all) · headless
+- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s1 undone (all) · orchestrator
+- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s6 undone (all) · orchestrator
+- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s7 undone (all) · orchestrator
+- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s1 done (all) · headless
+- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:44 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:44 UTC · `big-pipeline-test-every-gate-constraint` s7 done (all) · headless
+- 2026-12-02 17:44 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:45 UTC · `big-pipeline-test-every-gate-constraint` s6 done, note (all) · watchdog
+- 2026-12-02 17:45 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:48 UTC · `big-pipeline-test-every-gate-constraint` → build-complete (all) · headless
+- 2026-12-02 17:48 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-02 17:52 UTC · `big-pipeline-test-every-gate-constraint` → merging-pr, note (all) · lander
+- 2026-12-02 17:53 UTC · `big-pipeline-test-every-gate-constraint` → pr-pulling-main (all) · lander
+- 2026-12-02 17:53 UTC · `big-pipeline-test-every-gate-constraint` → running-ci (all) · lander
+- 2026-12-02 18:35 UTC · `big-pipeline-test-every-gate-constraint` note (all) · lander
+- 2026-12-02 18:35 UTC · `big-pipeline-test-every-gate-constraint` → failed, note (all) · lander
+- 2026-12-02 18:44 UTC · `big-pipeline-test-every-gate-constraint` note (all) · lander
+- 2026-12-02 18:52 UTC · `big-pipeline-test-every-gate-constraint` → running-ci, note (all) · lander
+- 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` → merging-main (all) · lander
+- 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
