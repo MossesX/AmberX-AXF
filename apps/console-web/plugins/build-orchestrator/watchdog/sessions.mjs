@@ -64,7 +64,6 @@ import * as buildLock from '../../../../../framework/cli/build-lock.mjs';
 import { hitOf, markLimit, release as workersRelease, route as workersRoute, status as workersStatus } from '../../../../../deploy/claude-workers.mjs';
 import { limitSeen } from '../../../../../deploy/account-switch.mjs';
 import { endRun, makeConsole, pipeDir, pipelineLock, queue as pipelineQueue, requestSelfCheck, setPipeline, slotsNow, tick, worktreeOf } from '../pipeline.mjs';
-import * as BP from '../../../../../framework/core/build-pipeline.mjs';
 import * as oneCron from './cron.mjs';
 import { withStore } from '../../../../../framework/cli/builds-store.mjs';
 
@@ -294,8 +293,12 @@ export const retriesOf = (b) => W.attemptOf(b) - 1;
 // ------------------------------------------------------------------ keep every slot filled
 
 const FILL_ROUNDS = 3;
-/** Queue work the dispatcher may start: queued, not on hold, steps left. */
-export const queueWork = (store) => store.builds.filter((b) => b.flow !== 'pipeline-2' && b.status === 'queued' && !b.deleted && !b.hidden && !BP.isHeld(b) && !W.isMarkedRunning(b) && BP.openSteps(b).length);
+/**
+ * Queue work the old builds@1 dispatcher may start: none. Pipeline 2 only (Dec 2 2026): the old launch path refuses every
+ * build, so a queued builds@1 build is never work to fill a slot with (it would only raise a false idle-slots alert).
+ * Pipeline 2.0 builds fill their slots through their own flow (pipeline2.mjs advance), not through this watchdog.
+ */
+export const queueWork = () => [];
 
 /**
  * One dispatcher tick: in-process when this process already holds the dispatcher's lock (AXF_PIPELINE_LOCKED=1, tests),

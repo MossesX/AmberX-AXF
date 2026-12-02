@@ -437,6 +437,23 @@ to `framework/core/pipeline-status.mjs` (a started build sent back to pending is
 the active place). Checked in `framework/spec/check-builds-store.mjs`. **Kotlin twin deferred** with the rest of the
 pipeline-2@1 contract: no Android surface writes build statuses.
 
+## Deferred: Pipeline 2 only (Dec 2 2026)
+
+Build pipeline-2-only-old-dispatcher-can-no makes Pipeline 2.0 the only launcher (spec: `framework/spec/PIPELINE-2.md`
+→ Pipeline 2 only). Web and VPS code only, all inside the build orchestrator: every filing path stamps
+`flow: "pipeline-2"`, the builds@1 dispatcher's `launch()` / `launchStep()` refuse with
+`{ ok: false, reason: "legacy-dispatcher-retired" }`, and its tick restamps queued flowless builds
+(`restampForPipeline2`). No reference engine in `framework/core` changed and no fixture was regenerated.
+**No Android or Kotlin work was done for this change; the twin is deferred** (Android port on hold): no Android
+surface files or launches builds today. A port that ever does would need:
+
+1. **Flow stamp on filing**: any Android path that creates a build record writes `flow: "pipeline-2"` and status
+   `pending`, never a flowless record.
+2. **Refusal in the legacy launcher**: any Android code that can start a build session outside Pipeline 2.0 returns
+   `{ ok: false, reason: "legacy-dispatcher-retired" }` and starts nothing; a build already running is left to finish.
+
+The orchestrator's `pipeline-2-only.test.mjs` cases are the ones such a port would replay.
+
 ## Deferred: the Pipeline screen and the service switch (Dec 2 2026)
 
 Build pipeline-tighten-up-all-in-one-build adds the console's Pipeline screen (`view:pipeline`: map, services, list,

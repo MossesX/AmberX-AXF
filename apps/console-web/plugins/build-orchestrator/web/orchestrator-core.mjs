@@ -355,7 +355,8 @@ export function apply(state, change) {
       if (taken.has(id)) throw new Error(`"${id}" is already on the list`);
       // origin = what Brett said that started it (build-origin@1); `said` is the shortcut for his verbatim words
       const origin = c.said !== undefined ? { ...(c.origin ?? {}), said: c.said, at: c.origin?.at || now() } : c.origin;
-      b = normBuild({ ...c, id, origin, status: 'pending', createdAt: now() }); s.builds.push(b); log.push(`added ${id} (${b.steps.length} steps)${b.origin?.said ? ', with what Brett said' : ''}`); break;
+      // Pipeline 2 only (Dec 2 2026): every new build is a Pipeline 2.0 build; the old builds@1 dispatcher never launches one
+      b = normBuild({ ...c, id, origin, status: 'pending', flow: 'pipeline-2', createdAt: now() }); s.builds.push(b); log.push(`added ${id} (${b.steps.length} steps)${b.origin?.said ? ', with what Brett said' : ''}`); break;
     }
     case 'import': { // from a pending@1 item: its sub prompts become steps on the item's model
       const it = c.item ?? {};
@@ -365,7 +366,7 @@ export function apply(state, change) {
       // build-id@1: the pending item carries the id its plan was given; the build keeps it
       const id = needBuildId(c.id || it.id, `the pending item "${str(it.title, 80).trim() || str(it.id, 80)}"`);
       const model = MODELS.includes(it.model) ? it.model : 'Opus';
-      b = normBuild({ id, title: it.title, detail: it.detail, source: 'pending', pendingId: it.id, steps: (it.subPrompts ?? []).map((p) => ({ text: p.text, estimate: p.estimate, model, done: p.done, doneAt: p.doneAt })) });
+      b = normBuild({ id, title: it.title, detail: it.detail, source: 'pending', pendingId: it.id, flow: 'pipeline-2', steps: (it.subPrompts ?? []).map((p) => ({ text: p.text, estimate: p.estimate, model, done: p.done, doneAt: p.doneAt })) });
       s.builds.push(b); log.push(`imported pending ${it.id} as ${id}`); break;
     }
     case 'update': { b = find(); if (Array.isArray(c.steps)) for (const ns of c.steps) { const old = b.steps.find((x) => x.id === ns?.id); if (old && !old.done && ns?.model && modelRank(ns.model) > modelRank(old.model)) needApprover(c, `raising ${b.id} ${old.id} from ${old.model} to ${ns.model}`); } for (const k of ['title', 'detail', 'branch', 'pr', 'mergedAt', 'category']) if (typeof c[k] === 'string') b[k] = str(c[k], k === 'detail' ? 8000 : k === 'category' ? 60 : 300); if (Array.isArray(c.steps)) b.steps = c.steps.map(normStep); log.push(`updated ${b.id}`); break; }

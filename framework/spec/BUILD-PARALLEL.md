@@ -11,6 +11,11 @@ Checks: `node framework/spec/check-build-pipeline-fill.mjs` replays `fixtures/bu
 regenerates the expected outputs); `node framework/spec/check-builds-store.mjs` covers the store side.
 No Kotlin or Python twin: the planner runs only in the VPS dispatcher (see PORTING.md, deferred).
 
+Retired as a launcher (Dec 2 2026, PIPELINE-2.md → Pipeline 2 only): the builds@1 dispatcher starts no step session any
+more. `launchStep()` refuses with `legacy-dispatcher-retired` and the plan's step launches are dropped (`plan.retired`).
+The rules below still describe the data on a builds@1 record and how a build that was already running finishes;
+Pipeline 2.0 dispatches every new or queued build.
+
 ## 1. Step dependencies (`after`)
 
 A builds@1 step may carry `after: [stepId]`, the steps of the same build that must be settled (done or skipped) before it
