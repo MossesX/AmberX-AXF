@@ -1,62 +1,6 @@
 {
  "$axf": "settings-sources-baseline@1",
  "readme": "Setting key names defined in more than one store today (framework/cli/settings-audit.mjs sameName). A ratchet: check-settings-sources.mjs fails on a key that is not listed, on a listed key that gains a store, and on a count above `count`. It only goes down: `--write-baseline` after a duplicate got its one owner.",
- "count": 12,
- "keys": {
-  "cleanup": [
-   "deploy/expected-state",
-   "deploy/lander"
-  ],
-  "dryRun": [
-   "deploy/expected-state",
-   "framework/cli"
-  ],
-  "enabled": [
-   "deploy/expected-state",
-   "deploy/lander",
-   "deploy/watchdog",
-   "framework/cli",
-   "framework/core",
-   "plugin:approvals-banner",
-   "plugin:voice-notes"
-  ],
-  "graceMin": [
-   "deploy/watchdog",
-   "framework/core"
-  ],
-  "intervalMin": [
-   "deploy/expected-state",
-   "plugin:build-orchestrator",
-   "plugin:chat-viewer"
-  ],
-  "maxAttempts": [
-   "deploy/lander",
-   "deploy/watchdog",
-   "framework/core"
-  ],
-  "notify": [
-   "deploy/expected-state",
-   "framework/cli"
-  ],
-  "on": [
-   "plugin:approvals-banner",
-   "plugin:wake-listener"
-  ],
-  "project": [
-   "framework/libs/hubsync",
-   "plugin:output-recorder"
-  ],
-  "sound": [
-   "plugin:activity",
-   "plugin:approvals-banner"
-  ],
-  "tools": [
-   "framework/core",
-   "plugin:ai-assistant"
-  ],
-  "user": [
-   "framework/core",
-   "plugin:console-terminal"
-  ]
- }
+ "count": 0,
+ "keys": {}
 }

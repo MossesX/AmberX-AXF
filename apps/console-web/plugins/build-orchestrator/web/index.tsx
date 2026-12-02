@@ -339,7 +339,7 @@ export const plugin: AxfWebLibrary = {
   },
   views: {
     'build-orchestrator': { title: 'Build orchestrator', icon: 'layers', keywords: ['orchestrator', 'builds', 'build manager', 'status', 'pending', 'splitting', 'pulling main', 'assigning models', 'ready', 'sending', 'building', 'build complete', 'merging', 'running ci', 'landed', 'failed', 'attempt', 'timer', 'account', 'slot', 'fable', 'opus', 'steps'], render: () => <OrchestratorPage /> },
-    [PIPELINE_VIEW]: { title: 'Pipeline', icon: 'layout', keywords: ['pipeline', 'map', 'stages', 'pending', 'queue', 'building', 'landing', 'landed', 'installed', 'slots', 'lanes', 'gates', 'services', 'lander', 'watchdog', 'check-in', 'gate drill', 'activity', 'held', 'stopped', 'failed', 'stuck'], render: () => <PipelinePage /> },
+    [PIPELINE_VIEW]: { title: 'Pipeline', icon: 'layout', keywords: ['pipeline', 'map', 'stages', 'pending', 'queue', 'building', 'landing', 'landed', 'installed', 'slots', 'lanes', 'gates', 'services', 'lander', 'watchdog', 'check-in', 'gate drill', 'activity', 'held', 'stopped', 'failed', 'stuck'], render: () => <PipelinePage /> }, // axf-not-plugin:activity (the Pipeline screen's Activity view, a search word)
     [ES_VIEW]: { title: 'VPS watchdog', icon: 'shield', keywords: ['watchdog', 'expected state', 'vps', 'allowed', 'running', 'stopped', 'parked', 'killed', 'launcher', 'blocked', 'fix build', 'undo', 'unarchive', 'dry run'], render: () => <ExpectedStatePage /> },
   },
   nav: { label: 'Builds', items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', view: 'build-orchestrator' }, { id: PIPELINE_VIEW, label: 'Pipeline', icon: 'layout', view: PIPELINE_VIEW }, { id: ES_VIEW, label: 'VPS watchdog', icon: 'shield', view: ES_VIEW }] },

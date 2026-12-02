@@ -108,7 +108,7 @@ test('state, last run and result, next run', async () => {
 test('a settings pointer and a log tail for each', async () => {
   const h = host(UNITS, { crons: CRONS, logs: LOGS });
   const by = Object.fromEntries((await S.servicesNow(h.env, NOW)).map((s) => [s.id, s]));
-  assert.deepEqual(by.lander.settings, { cli: 'node deploy/lander/settings.mjs get', address: 'view:pipeline/tab:pipeline.view=services/panel:service.lander', rest: 'GET /api/plugins/gate/auto-lander/settings' });
+  assert.deepEqual(by.lander.settings, { cli: 'node deploy/lander/settings.mjs get', address: 'view:pipeline/tab:pipeline.view=services/panel:service.lander', rest: 'GET /api/plugins/build-orchestrator/lander-settings' }); // axf-plugin:build-orchestrator
   assert.equal(by['check-in'].settings.cli, 'node deploy/claude-loop/loop.mjs get'); assert.equal(by['check-in'].settings.address, 'view:pipeline/tab:pipeline.view=services/panel:service.check-in');
   assert.match(by['gate-drill'].settings.cli, /drill\.mjs last/); assert.match(by['orchestrator-tick'].settings.cli, /pipeline\.mjs settings/); assert.equal(by['expected-state-watchdog'].settings.address, 'view:expected-state');
   assert.equal(by['axf-something-new'].settings, null, 'a service nobody listed has no settings pointer');

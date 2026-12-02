@@ -1,0 +1,13 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "The console terminal's part of settings-sources@1 (framework/schemas/settings-sources.json): its settings are a namespace.",
+  "scopes": [
+    {
+      "scope": "console-terminal",
+      "module": "plugin:console-terminal/server/store.py",
+      "decl": "DEFAULTS",
+      "label": "Console terminal",
+      "why": "The terminal's own settings (the user it signs in as)."
+    }
+  ]
+}

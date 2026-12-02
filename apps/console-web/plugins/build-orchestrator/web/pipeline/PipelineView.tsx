@@ -74,7 +74,7 @@ export function registerPipeline(rt: AxfRuntime): void {
     void actOnBuild(b, a.id, 'voice / console action').then((r) => rt.toast(r.say || `${b}: ${r.label}`, 'success', T), (e: unknown) => rt.toast(e instanceof Error ? e.message : String(e), 'warning', T));
   }, { label: 'Pipeline: hold, release or retry a build', params: true, effect: 'write' });
   const reg = controlRegistry(rt);
-  reg.register({ address: VIEW_ROW, kind: 'tab', label: 'Pipeline views', detail: T, keywords: ['pipeline', 'map', 'services', 'list', 'activity', ...PIPELINE_VIEWS], open: () => open(),
+  reg.register({ address: VIEW_ROW, kind: 'tab', label: 'Pipeline views', detail: T, keywords: ['pipeline', 'map', 'services', 'list', 'activity', ...PIPELINE_VIEWS], open: () => open(), // axf-not-plugin:activity
     get: () => current, set: (v: unknown) => { if (isView(v)) open(v); return current; } });
   for (const v of PIPELINE_VIEWS) {
     reg.register({ address: viewAddress(v), kind: 'tab', label: `Pipeline: ${VIEW_LABEL[v]}`, detail: VIEW_ABOUT[v], keywords: ['pipeline', v, VIEW_LABEL[v]], open: () => open(v), invoke: () => { open(v); return v; }, get: () => current === v });
@@ -129,14 +129,14 @@ export function PipelinePage() {
   const s = data.snapshot;
   const servicesBad = (s?.services ?? []).filter((x) => x.state === 'failed' || (x.known && x.state === 'missing')).length;
   usePublishPageState(PIPELINE_VIEW, {
-    view, onMap: view === 'map', onServices: view === 'services', onList: view === 'list', onActivity: view === 'activity',
+    view, onMap: view === 'map', onServices: view === 'services', onList: view === 'list', onActivity: view === 'activity', // axf-not-plugin:activity
     live: data.live, servicesBad: servicesBad ? String(servicesBad) : '', builds: s?.counts.builds ?? 0, active: s?.active?.id ?? '',
   });
   useToolbarHandlers(PIPELINE_VIEW, {
     'pipeline.view-map': () => { setView('map'); return { view: 'map' }; },
     'pipeline.view-services': () => { setView('services'); return { view: 'services' }; },
     'pipeline.view-list': () => { setView('list'); return { view: 'list' }; },
-    'pipeline.view-activity': () => { setView('activity'); return { view: 'activity' }; },
+    'pipeline.view-activity': () => { setView('activity'); return { view: 'activity' }; }, // axf-not-plugin:activity
     'pipeline.settings': () => { rt.dispatch('settings.open:build-orchestrator'); return { opened: 'settings' }; },
   });
   return (
@@ -165,6 +165,6 @@ export function PipelinePage() {
 function ViewBody({ view, s, data, focus, onOpen }: { view: PipelineViewId; s: Snapshot; data: PipelineData; focus: string; onOpen: (t: DetailTarget) => void }) {
   if (view === 'services') return <ServicesView s={s} live={data.live} focus={focus} onActed={data.reload} />;
   if (view === 'list') return <ListView s={s} live={data.live} focus={focus} onOpen={onOpen} />;
-  if (view === 'activity') return <ActivityView s={s} focus={focus} onOpen={onOpen} />;
+  if (view === 'activity') return <ActivityView s={s} focus={focus} onOpen={onOpen} />; // axf-not-plugin:activity
   return <MapView s={s} live={data.live} focus={focus} onOpen={onOpen} />;
 }

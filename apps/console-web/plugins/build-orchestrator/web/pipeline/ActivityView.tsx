@@ -81,9 +81,9 @@ export function ActivityView({ s, focus, onOpen }: { s: Snapshot; focus: string;
   }, [s, events, service]);
   const titleOf = useMemo(() => { const m = new Map(s.stages.flatMap((st) => st.builds.map((b) => [b.id, b.title] as const))); return (id: string) => m.get(id) ?? id; }, [s]);
   useControlTargets([
-    { address: `${base}/setting:pipeline.activity.build`, kind: 'setting' as const, label: 'Activity: only this build', detail: 'Pipeline › Activity', keywords: ['pipeline', 'activity', 'filter', 'build'], get: () => build, set: (v: unknown) => { setBuild(String(v ?? '')); return String(v ?? ''); } },
-    { address: `${base}/setting:pipeline.activity.service`, kind: 'setting' as const, label: 'Activity: only this service', detail: 'Pipeline › Activity', keywords: ['pipeline', 'activity', 'filter', 'service'], get: () => service, set: (v: unknown) => { setService(String(v ?? '')); return String(v ?? ''); } },
-    { address: `${base}/panel:activity`, kind: 'panel' as const, label: 'Pipeline activity feed', detail: `${events.length} event${events.length === 1 ? '' : 's'}`, keywords: ['pipeline', 'activity', 'events', 'feed', 'log'],
+    { address: `${base}/setting:pipeline.activity.build`, kind: 'setting' as const, label: 'Activity: only this build', detail: 'Pipeline › Activity', keywords: ['pipeline', 'activity', 'filter', 'build'], get: () => build, set: (v: unknown) => { setBuild(String(v ?? '')); return String(v ?? ''); } }, // axf-not-plugin:activity
+    { address: `${base}/setting:pipeline.activity.service`, kind: 'setting' as const, label: 'Activity: only this service', detail: 'Pipeline › Activity', keywords: ['pipeline', 'activity', 'filter', 'service'], get: () => service, set: (v: unknown) => { setService(String(v ?? '')); return String(v ?? ''); } }, // axf-not-plugin:activity
+    { address: `${base}/panel:activity`, kind: 'panel' as const, label: 'Pipeline activity feed', detail: `${events.length} event${events.length === 1 ? '' : 's'}`, keywords: ['pipeline', 'activity', 'events', 'feed', 'log'], // axf-not-plugin:activity
       element: () => document.getElementById('axp-pipeline-activity'), get: () => events.length, state: () => ({ events: events.length, paused, build, service, newest: events[0]?.at ?? '' }) },
   ], `${build}|${service}|${paused}|${events.length}`);
 

@@ -4,9 +4,9 @@
  * link, a command); the screen takes it once when it opens and listens while it is open. In memory only: nothing is
  * stored.
  */
-export type PipelineViewId = 'map' | 'services' | 'list' | 'activity';
+export type PipelineViewId = 'map' | 'services' | 'list' | 'activity'; // axf-not-plugin:activity
 export const PIPELINE_VIEW = 'pipeline';
-export const PIPELINE_VIEWS: readonly PipelineViewId[] = ['map', 'services', 'list', 'activity'];
+export const PIPELINE_VIEWS: readonly PipelineViewId[] = ['map', 'services', 'list', 'activity']; // axf-not-plugin:activity
 export interface PipelineIntent { view?: PipelineViewId; focus?: string }
 
 let wanted: PipelineIntent | null = null;

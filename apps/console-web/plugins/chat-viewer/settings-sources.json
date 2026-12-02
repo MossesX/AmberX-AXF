@@ -1,0 +1,13 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "The chat viewer's part of settings-sources@1 (framework/schemas/settings-sources.json): its settings are a namespace.",
+  "scopes": [
+    {
+      "scope": "chat-viewer",
+      "module": "plugin:chat-viewer/server/__init__.py",
+      "decl": "DEFAULTS",
+      "label": "Chat viewer",
+      "why": "The chat viewer's own settings (how often it reads)."
+    }
+  ]
+}

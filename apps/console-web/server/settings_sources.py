@@ -95,7 +95,28 @@ def owner_of(reg: Any, key: Any, store: Any = "") -> dict[str, Any] | None:
             for a in s.get("aliases") or []:
                 if a.get("key") == k:
                     return {"source": s, "alias": a}
+    # a scoped store owns every `<scope>.<key>` no source names one by one
+    for sc in scopes_of(reg):
+        scope = _s(sc.get("scope"))
+        if k.startswith(f"{scope}.") and len(k) > len(scope) + 1:
+            return {"source": {"id": f"scope:{scope}", "label": _s(sc.get("label")) or scope,
+                               "store": {"file": _s(sc.get("file")), "key": k[len(scope) + 1:], "scope": scope, "module": sc.get("module")}}, "alias": None}
     return None
+
+
+def scopes_of(reg: Any) -> list[dict[str, Any]]:
+    """The registry's scopes, the usable ones: each names its scope and the module that owns it."""
+    sc = reg.get("scopes") if isinstance(reg, dict) else None
+    return [x for x in sc if isinstance(x, dict) and _s(x.get("scope")) and _s(x.get("module"))] if isinstance(sc, list) else []
+
+
+def scope_of(reg: Any, file: Any, decl: str = "") -> str:
+    """The scope a defaults table belongs to (`file` declares it, `decl` is its name), or '' for an unscoped store."""
+    f = store_ref(file)
+    for x in scopes_of(reg):
+        if same_store(x.get("declaredIn") or x.get("module"), f) and (not x.get("decl") or x.get("decl") == decl):
+            return _s(x.get("scope"))
+    return ""
 
 
 def _owner_view(s: dict[str, Any]) -> dict[str, str]:
@@ -148,13 +169,14 @@ def registry_files(root: Path = ROOT) -> list[Path]:
 
 
 def load_registry(root: Path = ROOT) -> dict[str, Any]:
-    reg: dict[str, Any] = {"$axf": SCHEMA, "sources": [], "files": []}
+    reg: dict[str, Any] = {"$axf": SCHEMA, "sources": [], "scopes": [], "files": []}
     for f in registry_files(root):
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         reg["sources"] += [s for s in doc.get("sources") or [] if isinstance(s, dict)]
+        reg["scopes"] += [s for s in doc.get("scopes") or [] if isinstance(s, dict)]
         reg["files"].append(str(f.relative_to(root)))
     return reg
 

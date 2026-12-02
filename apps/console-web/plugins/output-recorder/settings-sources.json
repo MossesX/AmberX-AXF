@@ -1,0 +1,13 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "The output recorder's part of settings-sources@1 (framework/schemas/settings-sources.json): its settings are a namespace.",
+  "scopes": [
+    {
+      "scope": "output-recorder",
+      "module": "plugin:output-recorder/web/core.ts",
+      "decl": "DEFAULTS",
+      "label": "Output recorder",
+      "why": "The recorder's own settings (the project it files under)."
+    }
+  ]
+}

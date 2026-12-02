@@ -59,10 +59,78 @@ name stays free for other stores' own settings. The lander's settings are regist
 
 ## The duplicates ratchet
 
-`framework/spec/settings-sources-baseline.json` lists every setting key name defined in more than one store today
-(35 on Dec 1 2026). `node framework/spec/check-settings-sources.mjs` fails on a key that is not listed, on a listed
-key that gains a store, and on a count above the baseline. `--write-baseline` lowers it after a duplicate got its
-one owner; it refuses to raise it.
+`framework/spec/settings-sources-baseline.json` lists every setting key name defined in more than one store today:
+35 on Dec 1 2026, none since Dec 2 2026. `node framework/spec/check-settings-sources.mjs` fails on a key that is not
+listed, on a listed key that gains a store, and on a count above the baseline. `--write-baseline` lowers it after a
+duplicate got its one owner; it refuses to raise it. With the baseline at zero, any key name written out in two stores
+fails CI.
+
+## Scopes: a store is a namespace (Dec 2 2026)
+
+Many stores name their settings with common words: seven different stores have their own `enabled`. Those are not one
+setting kept twice, they are seven settings. A store that uses such words declares a **scope** in the registry
+(`scopes[]` in `framework/schemas/settings-sources.json`, or in a plugin's own `settings-sources.json` for a plugin's
+store):
+
+```json
+{ "scope": "reaper", "module": "framework/cli/reaper.mjs", "decl": "DEFAULTS", "label": "Reaper", "why": "…" }
+```
+
+- Outside its own file every key of that store is `<scope>.<key>` (`reaper.enabled`). That is the name the audit
+  counts and the name the resolver owns: `checkWrite` refuses a write to `reaper.enabled` from any other store, in the
+  JS resolver and the Python twin alike (`ownerOf`, `scopeOf` / `owner_of`, `scope_of`; the shared fixture replays both).
+- `module` is the owner, the only writer. `declaredIn` names the file that holds the defaults table when it is not the
+  writer (the lander: written by `deploy/lander/settings.mjs`, declared in `deploy/lander/lander-core.mjs`). `decl`
+  names the table when the file has more than one.
+- A scope is one module's. The check fails a scope declared twice, a table with two scopes, a scope that names no
+  real defaults table, and a plugin part that scopes a module outside its own plugin.
+- A scope does not hide a real duplicate: a second module that writes the same table out again is unscoped, shares the
+  bare names with nothing else only if it is alone, and fails as before.
+
+## Every duplicate found, and what was done (Dec 2 2026)
+
+The audit found 35 key names in more than one store. Twenty-three were one store written out twice; each now has one
+list and the other side reads it. Twelve were different settings that share a word; each store got its scope.
+
+One store written out twice, now one list:
+
+| Keys | Was in | The one owner now | How the other reads it |
+|---|---|---|---|
+| `maxHeavy` `minFreeGb` `closeFinishedAfterSec` `pollSec` `priorityRules` `guardWarnTrips` `swapWarnMb` `swapWarnMin` | `framework/cli/agent-slots.mjs` and the agent-slots plugin server | `framework/cli/agent-slots.mjs` `DEFAULTS` | the plugin server asks the engine (`agent-slots.mjs keys`) |
+| `rules` (and the CI skip `enabled`) | `framework/core/gate-rules.mjs` and `deploy/lander/ci-skip.mjs` | gate-rules@1 `CI_SKIP_DEFAULTS` | the lander makes its starting rules from that table |
+| `apiOverflow` | the orchestrator's pipeline settings and the planner in `framework/core/build-pipeline.mjs` | the orchestrator's pipeline settings | the planner takes it from its caller |
+| `preloadCount` `pins` `bannersFirst` `order` `idle` `cache` `modes` | `apps/console-web/src/lazyEngine.ts` and the plugin-manager server | `apps/console-web/src/lazy-defaults.json` | the shell imports it, the server reads the same file |
+| `staleMin` `maxRetries` (and the recovery watchdog's `enabled`, `graceMin`) | `framework/core/build-watchdog.mjs` and the orchestrator's `watchdog/sessions.mjs` | build-watchdog@1 `DEFAULTS` | the plugin's key list is made from that table and its own extras |
+| `diskPct` `graceSec` `loadFactor` `serverWatch` (and the VPS watchdog's `enabled`, `dryRun`, `intervalMin`, `notify`, `cleanup`) | `deploy/expected-state/watchdog-core.mjs` and the Expected state screen | `deploy/expected-state/watchdog-core.mjs` `DEFAULT_SETTINGS` | the screen keeps titles only; its keys come from that table of titles and a test holds each to the owner |
+
+A setting kept by two parts of the product, now one owner:
+
+| Setting | Was | The one owner now |
+|---|---|---|
+| Account on / off | the orchestrator's own switch (`use` on its account record, Toggle use, `POST /pipeline/account {use}`, `pipeline.mjs account --use`) beside Claude accounts | Claude accounts (claude-workers: a stopped worker, an API account's `enabled`). The orchestrator's button, API field and CLI flag are gone; an old `use: false` moves to the owner (source `accounts.onOff`) |
+
+Different settings that shared a word, now each under its store's scope:
+
+| Word | Stores (scope) |
+|---|---|
+| `enabled` | `lander`, `expected-state`, `watchdog-l2`, `reaper`, `build-watchdog`, `auto-lander-policy`, `ci-skip`, `approvals.alarm`, `voice-notes` |
+| `maxAttempts` | `lander`, `watchdog-l2`, `auto-lander-policy`, `retry-ladder` |
+| `cleanup` | `lander`, `expected-state` |
+| `dryRun`, `notify` | `expected-state`, `reaper` |
+| `graceMin` | `watchdog-l2`, `build-watchdog` |
+| `intervalMin` | `expected-state`, `recovery-watchdog`, `chat-viewer` |
+| `on` | `approvals.overlay`, `wake-listener` |
+| `sound` | `approvals.notice`, `activity.complete` |
+| `project` | `hubsync`, `output-recorder` |
+| `tools` | `headless-context`, `ai-assistant.chat` |
+| `user` | `host-services`, `console-terminal` |
+
+Not found: a model default kept in two stores (the audit finds none; the model a step runs on is decided by model
+triage alone).
+
+Still two things on purpose: the lander's own settings (scope `lander`) and auto-lander-policy@1, the settings of the
+gate rule `auto-lander` in the gate rule set. The lander that lands builds reads only the first. The second is the
+older contract's rule settings and is not read by it; retiring that rule's settings is its own change.
 
 ## Tools
 

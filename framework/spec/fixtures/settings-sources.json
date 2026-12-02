@@ -73,6 +73,26 @@
      "module": "deploy/lander/settings.mjs"
     }
    }
+  ],
+  "scopes": [
+   {
+    "scope": "reaper",
+    "module": "framework/cli/reaper.mjs",
+    "label": "Reaper"
+   },
+   {
+    "scope": "approvals.overlay",
+    "module": "plugin:approvals-banner/web/overlay.ts",
+    "decl": "OVERLAY_DEFAULTS",
+    "label": "Approvals overlay"
+   },
+   {
+    "scope": "lander",
+    "module": "deploy/lander/settings.mjs",
+    "declaredIn": "deploy/lander/lander-core.mjs",
+    "decl": "DEFAULTS",
+    "label": "Lander"
+   }
   ]
  },
  "cases": [
@@ -219,6 +239,60 @@
    "code": "",
    "known": false,
    "owner": ""
+  },
+  {
+   "name": "a scoped store owns <scope>.<key>",
+   "key": "reaper.enabled",
+   "store": "framework/cli/reaper.mjs",
+   "ok": true,
+   "code": "",
+   "known": true,
+   "owner": "scope:reaper"
+  },
+  {
+   "name": "another store may not write a scoped key",
+   "key": "reaper.enabled",
+   "store": "plugin:other/store.mjs",
+   "ok": false,
+   "code": "not_owner",
+   "known": true,
+   "owner": "scope:reaper"
+  },
+  {
+   "name": "a scope with a dot in its name",
+   "key": "approvals.overlay.on",
+   "store": "plugin:approvals-banner/web/overlay.ts",
+   "ok": true,
+   "code": "",
+   "known": true,
+   "owner": "scope:approvals.overlay"
+  },
+  {
+   "name": "the scope's name alone is no key",
+   "key": "reaper.",
+   "store": "plugin:other/store.mjs",
+   "ok": true,
+   "code": "",
+   "known": false,
+   "owner": ""
+  },
+  {
+   "name": "a source named one by one wins over its scope",
+   "key": "lander.enabled",
+   "store": "plugin:other/store.mjs",
+   "ok": false,
+   "code": "not_owner",
+   "known": true,
+   "owner": "lander.enabled"
+  },
+  {
+   "name": "a scoped key no source names is owned by the scope's module",
+   "key": "lander.cleanup",
+   "store": "deploy/lander/settings.mjs",
+   "ok": true,
+   "code": "",
+   "known": true,
+   "owner": "scope:lander"
   }
  ],
  "resolve": [
@@ -249,6 +323,38 @@
    "to": "lander.enabled",
    "module": "deploy/lander/settings.mjs",
    "alias": false
+  }
+ ],
+ "scopeOf": [
+  {
+   "file": "framework/cli/reaper.mjs",
+   "decl": "DEFAULTS",
+   "scope": "reaper"
+  },
+  {
+   "file": "apps/console-web/plugins/approvals-banner/web/overlay.ts",
+   "decl": "OVERLAY_DEFAULTS",
+   "scope": "approvals.overlay"
+  },
+  {
+   "file": "apps/console-web/plugins/approvals-banner/web/overlay.ts",
+   "decl": "OTHER",
+   "scope": ""
+  },
+  {
+   "file": "deploy/lander/lander-core.mjs",
+   "decl": "DEFAULTS",
+   "scope": "lander"
+  },
+  {
+   "file": "deploy/lander/settings.mjs",
+   "decl": "DEFAULTS",
+   "scope": ""
+  },
+  {
+   "file": "framework/cli/other.mjs",
+   "decl": "DEFAULTS",
+   "scope": ""
   }
  ]
 }

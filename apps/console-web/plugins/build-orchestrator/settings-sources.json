@@ -110,5 +110,14 @@
       ],
       "retiredWording": []
     }
+  ],
+  "scopes": [
+    {
+      "scope": "recovery-watchdog",
+      "module": "plugin:build-orchestrator/watchdog/sessions.mjs",
+      "decl": "EXTRA_DEFAULTS",
+      "label": "Recovery watchdog (the orchestrator's own settings)",
+      "why": "The settings the orchestrator adds to build-watchdog@1 in the same file: how often it checks, the cooldown after a recovery, retry on another account, the FYI and fill-slots."
+    }
   ]
 }

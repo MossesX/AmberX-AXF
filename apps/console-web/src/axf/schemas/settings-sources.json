@@ -1,6 +1,6 @@
 {
   "$axf": "settings-sources@1",
-  "readme": "One true source (Brett, Nov 21 2026): a console setting is stored under exactly one key. This registry lists every setting that once had a second copy: the one key it is stored under now, the one wording every screen uses, and the old keys, which stay readable (read aliases, so a store that still carries one keeps working) but are never written again. `node framework/cli/check-settings-sources.mjs` (CI) fails when an alias is stored or registered again, when a retired wording comes back in a screen, or when two registered settings share a label. A new setting that would repeat one of these jobs is added here as an alias of it, never as its own key. The audit behind it: `node framework/cli/settings-audit.mjs`. A plugin ships its own part as `settings-sources.json` in its folder (same shape; the check reads both), and names a file of a plugin as `plugin:<folder>/<file>`.",
+  "readme": "One true source (Brett, Nov 21 2026): a console setting is stored under exactly one key. This registry lists every setting that once had a second copy: the one key it is stored under now, the one wording every screen uses, and the old keys, which stay readable (read aliases, so a store that still carries one keeps working) but are never written again. `node framework/cli/check-settings-sources.mjs` (CI) fails when an alias is stored or registered again, when a retired wording comes back in a screen, or when two registered settings share a label. A new setting that would repeat one of these jobs is added here as an alias of it, never as its own key. The audit behind it: `node framework/cli/settings-audit.mjs`. A plugin ships its own part as `settings-sources.json` in its folder (same shape; the check reads both), and names a file of a plugin as `plugin:<folder>/<file>`. Scopes: a store whose settings are named with common words (enabled, intervalMin, on) is a namespace: outside its own file each key is `<scope>.<key>`, owned by the scope's module, and the bare word stays free for other stores' own settings. A scope is one module's; a second module that writes the same table out again is still a duplicate.",
   "sources": [
     {
       "id": "builds.atOnce",
@@ -486,6 +486,115 @@
         "console-control: state setting:lander.mergeMethod",
         "Gate plugin API: GET auto-lander/settings; auto-lander-settings over MCP and voice"
       ]
+    },
+    {
+      "id": "accounts.onOff",
+      "label": "Account on / off",
+      "meaning": "Whether a Claude account takes headless jobs and builds. A subscription account that is off is a stopped worker; an API account has its own switch.",
+      "store": {
+        "file": "<claude-accounts dir>/workers.json",
+        "key": "excluded",
+        "perItem": "api.<name>.enabled",
+        "module": "deploy/claude-workers.mjs"
+      },
+      "edit": [
+        "Claude accounts: the account's worker switch (Takes headless jobs) and the API account's on / off",
+        "node deploy/claude-workers.mjs worker on|off <name> · api on|off <name>",
+        "Claude accounts plugin API: POST routing/worker, POST routing/api (workers-routing over MCP and voice)"
+      ],
+      "read": [
+        "Build orchestrator: pipeline.mjs accounts and GET pipeline (each account's role and `usable`, read from the roster)",
+        "node deploy/claude-workers.mjs status --json (role, takesJobs, why)"
+      ],
+      "aliases": [
+        {
+          "key": "accounts.<name>.use",
+          "store": "<pipeline dir>/accounts.json",
+          "module": "plugin:build-orchestrator/pipeline.mjs",
+          "was": "Toggle use (switched off for the pipeline)",
+          "migration": "migrateSettings() in the orchestrator's pipeline.mjs: a `use: false` still on record becomes a stopped worker (or an API account switched off) and leaves accounts.json; a settings-migrated line in the pipeline log"
+        }
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "lander",
+      "module": "deploy/lander/settings.mjs",
+      "declaredIn": "deploy/lander/lander-core.mjs",
+      "decl": "DEFAULTS",
+      "label": "Lander",
+      "why": "The lander's own settings (enabled, maxAttempts, cleanup and the rest). Each is also a source above, set through deploy/lander/settings.mjs."
+    },
+    {
+      "scope": "expected-state",
+      "module": "deploy/expected-state/watchdog-core.mjs",
+      "decl": "DEFAULT_SETTINGS",
+      "label": "VPS watchdog",
+      "why": "The expected-state watchdog's settings file (enabled, dryRun, intervalMin, graceSec, notify, serverWatch, cleanup, diskPct, loadFactor)."
+    },
+    {
+      "scope": "watchdog-l2",
+      "module": "deploy/watchdog/core.mjs",
+      "decl": "DEFAULTS",
+      "label": "Pipeline watchdog (layer 2)",
+      "why": "The layer 2 watchdog's own switch, attempt cap and grace."
+    },
+    {
+      "scope": "reaper",
+      "module": "framework/cli/reaper.mjs",
+      "decl": "DEFAULTS",
+      "label": "Reaper",
+      "why": "The reaper's own switch, dry run and phone note."
+    },
+    {
+      "scope": "build-watchdog",
+      "module": "framework/core/build-watchdog.mjs",
+      "decl": "DEFAULTS",
+      "label": "Recovery watchdog",
+      "why": "build-watchdog@1: the recovery watchdog's switch, stale and grace minutes and retry cap. The orchestrator plugin's settings file is this store (its key list is made from this table)."
+    },
+    {
+      "scope": "auto-lander-policy",
+      "module": "framework/core/auto-lander.mjs",
+      "decl": "POLICY_DEFAULTS",
+      "label": "Auto-lander policy (the gate rule's settings)",
+      "why": "auto-lander-policy@1: the settings of the gate rule `auto-lander`, kept in the gate rule set. The lander that lands builds reads its own settings (scope lander), not these."
+    },
+    {
+      "scope": "retry-ladder",
+      "module": "framework/core/retry-ladder.mjs",
+      "decl": "DEFAULTS",
+      "label": "Retry ladder",
+      "why": "retry-ladder@1: how many attempts a failure kind gets."
+    },
+    {
+      "scope": "ci-skip",
+      "module": "framework/core/gate-rules.mjs",
+      "decl": "CI_SKIP_DEFAULTS",
+      "label": "CI skip rules",
+      "why": "gate-rules@1 ciSkip: the section's switch and rules, kept in the gate rule set. The lander makes its starting rules from this table."
+    },
+    {
+      "scope": "headless-context",
+      "module": "framework/core/headless-context.mjs",
+      "decl": "DEFAULTS",
+      "label": "Headless session context",
+      "why": "What a headless Claude session is given (its tools list)."
+    },
+    {
+      "scope": "host-services",
+      "module": "framework/core/host-services.mjs",
+      "decl": "DEFAULTS",
+      "label": "Host services",
+      "why": "host-services@1: the user the host's services run as."
+    },
+    {
+      "scope": "hubsync",
+      "module": "framework/libs/hubsync/core.ts",
+      "decl": "DEFAULTS",
+      "label": "Hub sync",
+      "why": "The axHub project a hub sync talks to."
     }
   ],
   "distinct": [
@@ -535,20 +644,6 @@
   "sameName": {
     "readme": "A key name the audit finds in more than one store passes only when listed here: `oneStore` = the folders hold one store between them (an allow-list or default table of the same file in another language), `differentSettings` = the same name on settings that are not the same thing. Anything else fails CI until one becomes the source and the other its alias (sources above), or the reason is written down here.",
     "oneStore": [
-      {
-        "stores": [
-          "plugin:agent-slots",
-          "framework/cli"
-        ],
-        "why": "The plugin server's allow-list for the engine's one settings file (<agent-slots dir>/settings.json)."
-      },
-      {
-        "stores": [
-          "plugin:plugin-manager",
-          "apps/console-web/src"
-        ],
-        "why": "The lazy-loading defaults of one document, in Python for the server and TypeScript for the shell."
-      },
       {
         "stores": [
           "plugin:build-orchestrator",

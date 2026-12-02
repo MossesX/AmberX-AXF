@@ -29,6 +29,12 @@ def test_fixture_cases() -> None:
         assert got == want, f'{c["name"]}: {got} != {want}'
 
 
+def test_fixture_scopes() -> None:
+    assert len(FIXTURE["scopeOf"]) >= 4
+    for c in FIXTURE["scopeOf"]:
+        assert SS.scope_of(FIXTURE["registry"], c["file"], c["decl"]) == c["scope"], c
+
+
 def test_fixture_resolve() -> None:
     for c in FIXTURE["resolve"]:
         r = SS.resolve_key(REG, c["key"], c["store"])

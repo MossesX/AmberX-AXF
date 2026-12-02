@@ -34,7 +34,7 @@ const CARD = (id) => `view:pipeline/tab:pipeline.view=services/panel:service.${i
  */
 export const KNOWN = Object.freeze([
   { id: 'lander', label: 'Lander', unit: 'axf-lander', log: 'axf-lander.log', about: 'Lands finished builds one at a time: one PR, main pulled in, CI once, merge.',
-    settings: { cli: 'node deploy/lander/settings.mjs get', address: CARD('lander'), rest: 'GET /api/plugins/gate/auto-lander/settings' } },
+    settings: { cli: 'node deploy/lander/settings.mjs get', address: CARD('lander'), rest: 'GET /api/plugins/build-orchestrator/lander-settings' } }, // axf-plugin:build-orchestrator
   { id: 'orchestrator-tick', label: 'Orchestrator tick', cron: 'axf-orchestrator-tick', log: 'axf-orchestrator-tick.log', about: 'The dispatcher: splits builds, gives one the active place, sends steps to slots.',
     settings: { cli: 'node apps/console-web/plugins/build-orchestrator/pipeline.mjs settings', address: 'view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=build-orchestrator', rest: 'GET /api/plugins/build-orchestrator/pipeline/settings' } }, // axf-plugin:build-orchestrator
   { id: 'expected-state-watchdog', label: 'VPS watchdog', unit: 'axf-expected-state-watchdog', about: 'Stops sessions and claude processes that belong to no open build; flags missing infrastructure.',

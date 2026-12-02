@@ -22,12 +22,12 @@ import { BUILD_ACTIONS, actOnBuild, ageText, clockText, loadBuild, type BuildAct
 import { GATE_STATE, chipTrouble } from './MapView';
 import { POLL_MS } from './usePipelineStatus';
 
-export type DetailTarget = { kind: 'build' | 'lane' | 'gate' | 'stage'; id: string };
+export type DetailTarget = { kind: 'build' | 'lane' | 'checkpoint' | 'stage'; id: string };
 export const DRAWER_ID = 'axp-pipeline-drawer';
 
 /** What a target is called in the drawer's title. */
 export function detailTitle(t: DetailTarget, s: Snapshot): string {
-  if (t.kind === 'gate') return s.gates.find((g) => g.id === t.id)?.label ?? t.id;
+  if (t.kind === 'checkpoint') return s.gates.find((g) => g.id === t.id)?.label ?? t.id;
   if (t.kind === 'stage') return s.stages.find((st) => st.id === t.id)?.label ?? t.id;
   const build = t.kind === 'lane' ? s.slots?.lanes.find((l) => String(l.slot) === t.id)?.build ?? '' : t.id;
   return s.stages.flatMap((st) => st.builds).find((b) => b.id === build)?.title ?? build ?? t.id;
@@ -40,7 +40,7 @@ export function DetailDrawer({ target, s, live, onClose, onOpen, onActed }: { ta
     <aside id={DRAWER_ID} className="axp-pipeline-drawer" aria-label={`Detail: ${detailTitle(target, s)}`} data-detail-kind={target.kind} data-detail-id={target.id}>
       <header className="axp-pipeline-drawer__head">
         <div className="axp-pipeline-drawer__title">
-          <p className="fx-eyebrow">{target.kind === 'lane' ? `Slot ${target.id}` : target.kind === 'gate' ? 'Gate' : target.kind === 'stage' ? 'Stage' : 'Build'}</p>
+          <p className="fx-eyebrow">{target.kind === 'lane' ? `Slot ${target.id}` : target.kind === 'checkpoint' ? 'Gate' : target.kind === 'stage' ? 'Stage' : 'Build'}</p>
           <h2>{detailTitle(target, s)}</h2>
         </div>
         <IconButton icon="x" label="Close the detail" onClick={onClose} />
@@ -48,7 +48,7 @@ export function DetailDrawer({ target, s, live, onClose, onOpen, onActed }: { ta
       <div className="axp-pipeline-drawer__body">
         {lane && <p className="fx-muted">Slot {lane.slot}{lane.step ? ` · step ${lane.step}` : ''}{lane.account ? ` · account ${lane.account}` : ''}{lane.stepText ? `: ${lane.stepText}` : ''}</p>}
         {buildId ? <BuildDetailView id={buildId} live={live} onActed={onActed} />
-          : target.kind === 'gate' ? <GateDetail g={s.gates.find((g) => g.id === target.id) ?? null} s={s} onOpen={onOpen} />
+          : target.kind === 'checkpoint' ? <GateDetail g={s.gates.find((g) => g.id === target.id) ?? null} s={s} onOpen={onOpen} />
             : target.kind === 'stage' ? <StageDetail s={s} id={target.id} onOpen={onOpen} />
               : <p className="fx-muted">This slot is free.</p>}
       </div>

@@ -11,6 +11,11 @@
  *   guardWrite(reg, { key, store })  → the same, throwing SettingsSourceError on a refusal
  *   resolveKey(reg, key, { store })  → the one key to read and write instead: { key, module, file, alias }
  *
+ * Scopes (`reg.scopes[] { scope, module, declaredIn?, decl?, label }`): a store whose settings are named with common
+ * words (`enabled`, `intervalMin`, `on`) is a namespace. Outside its own file each of its keys is `<scope>.<key>`,
+ * owned by `module`; the bare name stays every other store's to use for a setting of its own. `scopeOf(reg, file, decl)`
+ * answers the scope a defaults table belongs to (the audit names its keys by it).
+ *
  * `store` is the writer's module reference as the registry spells it (`framework/cli/build-limit.mjs`,
  * `plugin:build-orchestrator/pipeline.mjs`; a repo path under apps/console-web/plugins/ is the same thing).
  * Codes: '' (allowed), 'not_owner' (the key has an owner and it is another store), 'alias' (the key is a retired
@@ -54,7 +59,22 @@ export function ownerOf(reg, key, { store = '' } = {}) {
     if (al) return { source: s, alias: al };
   }
   if (store && distinctName(k)) for (const s of sources) { const al = (s.aliases ?? []).find((a) => a.key === k); if (al) return { source: s, alias: al }; }
+  // a scoped store owns every `<scope>.<key>` no source names one by one
+  const sc = scopesOf(reg).find((x) => k.startsWith(`${x.scope}.`) && k.length > x.scope.length + 1);
+  if (sc) return { source: { id: `scope:${sc.scope}`, label: str(sc.label) || sc.scope, store: { file: str(sc.file), key: k.slice(sc.scope.length + 1), scope: sc.scope, module: sc.module } }, alias: null };
   return null;
+}
+
+/** The registry's scopes, the usable ones: each names its scope and the module that owns it. */
+export const scopesOf = (reg) => (Array.isArray(reg?.scopes) ? reg.scopes : []).filter((x) => x && typeof x === 'object' && str(x.scope) && str(x.module));
+/**
+ * The scope a defaults table belongs to: `file` = the module that declares it (a repo path or a `plugin:` reference),
+ * `decl` = the table's name. A scope with no `decl` covers every table of its file. '' = not a scoped store.
+ */
+export function scopeOf(reg, file, decl = '') {
+  const f = storeRef(file);
+  const hit = scopesOf(reg).find((x) => sameStore(x.declaredIn || x.module, f) && (!x.decl || x.decl === decl));
+  return hit ? str(hit.scope) : '';
 }
 
 const ownerView = (s) => ({ id: str(s.id), label: str(s.label), key: ownedKey(s), module: storeRef(s.store?.module), file: str(s.store?.file) });

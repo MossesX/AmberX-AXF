@@ -73,7 +73,7 @@ export function useMapDesign(): MapDesign {
 /** The stage a gate guards the way out of (the flow diagram draws the gate on the arrow leaving that stage). */
 export const GATE_AFTER: Record<string, string> = { 'build-id': 'pending', 'active-place': 'queued', 'main-hold': 'queued', 'model-triage': 'preparing', stopped: 'building', ci: 'landing', 'fix-pr': 'landing', merge: 'landing' };
 
-export interface MapProps { s: Snapshot; live: boolean; focus: string; onOpen?: (what: { kind: 'stage' | 'build' | 'lane' | 'gate'; id: string }) => void }
+export interface MapProps { s: Snapshot; live: boolean; focus: string; onOpen?: (what: { kind: 'stage' | 'build' | 'lane' | 'checkpoint'; id: string }) => void }
 
 export function MapView({ s, live, focus, onOpen }: MapProps) {
   // one control target per stage: its count and builds are its state; opening it scrolls the column into view
@@ -154,7 +154,7 @@ function GatePill({ g, live, onOpen }: { g: Gate; live: boolean; onOpen?: MapPro
   const said = `${g.label}: ${st.word}${g.holding?.length ? ` (${g.holding.join(', ')})` : ''}`;
   return (
     <span id={gateElementId(g.id)} className={`axp-pipeline-flow__gate is-${g.state}${live ? '' : ' is-stale'}`} data-gate={g.id} data-axf-target={gateAddress(g.id)}>
-      <Button tone="quiet" size="sm" icon="shield" className="axp-pipeline-flow__gate-btn" aria-label={said} title={`${said}. ${g.about}`} onClick={() => onOpen?.({ kind: 'gate', id: g.id })}>
+      <Button tone="quiet" size="sm" icon="shield" className="axp-pipeline-flow__gate-btn" aria-label={said} title={`${said}. ${g.about}`} onClick={() => onOpen?.({ kind: 'checkpoint', id: g.id })}>
         <span className="axp-pipeline-flow__gate-name">{g.label}</span>
         {g.state !== 'ok' && <Chip tone={live ? st.tone : undefined}>{st.word}{g.holding?.length ? ` ${g.holding.length}` : ''}</Chip>}
       </Button>
@@ -271,9 +271,9 @@ function LaneRow({ lane: l, live, now, onOpen }: { lane: Lane; live: boolean; no
 function useGateTargets(gates: Gate[], live: boolean, onOpen?: MapProps['onOpen']): void {
   useControlTargets(gates.map((g) => ({
     address: gateAddress(g.id), kind: 'panel' as const, label: `${g.label} (gate)`, detail: `Pipeline gate · ${GATE_STATE[g.state].word}${g.holding?.length ? `: ${g.holding.join(', ')}` : ''}`,
-    keywords: ['pipeline', 'gate', 'checkpoint', g.id, g.label, g.state], element: () => document.getElementById(gateElementId(g.id)),
+    keywords: ['pipeline', 'checkpoint', g.id, g.label, g.state], element: () => document.getElementById(gateElementId(g.id)),
     get: () => g.state, state: () => ({ gate: g.id, label: g.label, state: g.state, holding: g.holding ?? [], lastTrip: g.lastTrip, lastTripAgeSec: g.lastTripAgeSec, about: g.about, live }),
-    open: () => { document.getElementById(gateElementId(g.id))?.scrollIntoView({ block: 'nearest', inline: 'center' }); onOpen?.({ kind: 'gate', id: g.id }); },
+    open: () => { document.getElementById(gateElementId(g.id))?.scrollIntoView({ block: 'nearest', inline: 'center' }); onOpen?.({ kind: 'checkpoint', id: g.id }); },
   })), gates.map((g) => `${g.id}:${g.state}:${g.lastTrip?.at ?? ''}`).join('|'));
 }
 export function Gates({ gates, live, onOpen }: { gates: Gate[]; live: boolean; onOpen?: MapProps['onOpen'] }) {
@@ -299,7 +299,7 @@ function GateCard({ g, live, onOpen }: { g: Gate; live: boolean; onOpen?: MapPro
   const said = `${g.label}: ${st.word}${g.holding?.length ? ` (${g.holding.join(', ')})` : ''}. ${trip ? `Last trip ${tripAge ? `${tripAge} ago` : ''}${trip.build ? `, ${trip.build}` : ''}: ${trip.why}` : 'It has not tripped.'}`;
   return (
     <li id={gateElementId(g.id)} className={`axp-pipeline-gate is-${g.state}${live ? '' : ' is-stale'}`} data-gate={g.id} data-axf-target={gateAddress(g.id)}>
-      <Button tone="quiet" className="axp-pipeline-gate__btn" aria-label={said} title={g.about} onClick={() => onOpen?.({ kind: 'gate', id: g.id })}>
+      <Button tone="quiet" className="axp-pipeline-gate__btn" aria-label={said} title={g.about} onClick={() => onOpen?.({ kind: 'checkpoint', id: g.id })}>
         <span className="axp-pipeline-gate__top"><span className="axp-pipeline-gate__name">{g.label}</span><Chip tone={live ? st.tone : undefined}>{st.word}</Chip></span>
         {g.holding && g.holding.length > 0 && <span className="axp-pipeline-gate__holding">{g.holding.slice(0, 3).join(', ')}{g.holding.length > 3 ? ` +${g.holding.length - 3}` : ''}</span>}
         <span className="axp-pipeline-gate__trip">{trip ? <><Icon name="clock" size={12} />{tripAge ? `${tripAge} ago` : 'last trip'}{trip.build ? ` · ${trip.build}` : ''}</> : 'No trip on record'}</span>

@@ -61,6 +61,7 @@ for (const c of fx.cases) {
   const r = SS.checkWrite(fx.registry, { key: c.key, store: c.store });
   ok(r.ok === c.ok && r.code === c.code && r.known === c.known && (r.owner?.id ?? '') === c.owner, `resolver: ${c.name} (${JSON.stringify({ ok: r.ok, code: r.code, known: r.known, owner: r.owner?.id ?? '' })})`);
 }
+for (const c of fx.scopeOf ?? []) ok(SS.scopeOf(fx.registry, c.file, c.decl) === c.scope, `resolver: the table ${c.decl} of ${c.file} is ${c.scope ? `scope ${c.scope}` : 'not scoped'}`);
 for (const c of fx.resolve) { const r = SS.resolveKey(fx.registry, c.key, { store: c.store }); ok(r.key === c.to && r.module === c.module && r.alias === c.alias, `resolver: ${c.key} resolves to ${c.to}`); }
 { let e = null; try { SS.guardWrite(fx.registry, { key: 'maxBuilds', store: 'plugin:agent-slots/server/routes.py' }); } catch (x) { e = x; }
   ok(e instanceof SS.SettingsSourceError && e.code === 'not_owner' && /framework\/cli\/build-limit\.mjs/.test(e.message), 'guardWrite throws on a write from a store that is not the owner, naming the owner'); }
@@ -70,6 +71,18 @@ for (const s of reg.sources) {
   ok(SS.checkWrite(reg, { key: SS.ownedKey(s), store: 'plugin:nobody/store.py' }).code === 'not_owner', `the real registry: ${s.id} is refused from another store`);
   if (s.store.scope) ok(SS.checkWrite(reg, { key: s.store.key, store: 'plugin:nobody/store.py' }).known === false || reg.sources.some((o) => !o.store.scope && o.store.key === s.store.key), `the real registry: the bare name ${s.store.key} of scoped ${s.id} stays free for other stores`);
   for (const al of s.aliases ?? []) ok(SS.checkWrite(reg, { key: al.key, store: al.module }).code === 'alias', `the real registry: alias ${al.key} is never written again`);
+}
+
+// ------------------------------------------------------------------ scopes: a store's namespace, one module each
+ok((reg.scopes ?? []).length >= 10 && reg.scopes.some((x) => x.scope === 'lander' && x.declaredIn === 'deploy/lander/lander-core.mjs'), 'the registry carries the scopes, the framework\'s and the parts plugins ship');
+ok(a.stores.some((st) => st.file === 'deploy/lander/lander-core.mjs' && st.scope === 'lander') && a.stores.some((st) => st.file === 'framework/cli/agent-slots.mjs' && !st.scope), 'the audit names a scoped store\'s keys by its scope and leaves the others bare');
+ok(!a.sameName.some((d) => d.key === 'enabled') && !a.sameName.some((d) => /\.enabled$/.test(d.key)), 'two stores\' own `enabled` are two settings, each under its scope');
+{ const twice = { ...reg, scopes: [...reg.scopes, { ...reg.scopes[0], module: 'framework/cli/other.mjs' }] }; ok(rules(check(twice, a)).includes('scope'), 'a scope declared twice fails'); }
+{ const ghost = { ...reg, scopes: [...reg.scopes, { scope: 'ghost', module: 'framework/cli/no-such.mjs', label: 'Ghost', why: 'x' }] }; ok(rules(check(ghost, a)).includes('scope'), 'a scope that names no real defaults table fails'); }
+{ const bare = { ...reg, scopes: [...reg.scopes, { scope: 'half', module: 'framework/cli/reaper.mjs' }] }; ok(rules(check(bare, a)).includes('scope'), 'a scope without a label and a reason fails'); }
+{ // a second module that writes a scoped table out again is still a duplicate: scoping one of them does not hide it
+  const b = clone(a); b.sameName.push({ key: 'maxHeavy', stores: ['plugin:agent-slots', 'framework/cli'] });
+  ok(rules(check({ ...reg, sameName: { oneStore: [], differentSettings: {} } }, b)).includes('same-name'), 'a table written out a second time still fails');
 }
 
 // ------------------------------------------------------------------ the ratchet: a key in two stores, counts only go down
@@ -96,8 +109,10 @@ if (baseline) {
   const first = Object.keys(now.keys)[0];
   if (first) ok(SS.ratchet({ keys: { ...now.keys, [first]: [...now.keys[first], 'plugin:third'] }, count: now.count }, baseline).findings.some((f) => f.rule === 'grew'), 'a listed duplicate that gains a store fails');
   ok(SS.ratchet(now, { ...baseline, count: now.count - 1 }).findings.some((f) => f.rule === 'count'), 'a count above the baseline fails');
-  const fewer = { keys: Object.fromEntries(Object.entries(now.keys).slice(1)), count: Math.max(0, now.count - 1) };
-  ok(SS.ratchet(fewer, baseline).ok && SS.ratchet(fewer, baseline).lowered, 'fewer duplicates pass and may lower the baseline');
+  // with no duplicate left today, the lowering is shown against a baseline that still lists one
+  const fewer = now.count ? { keys: Object.fromEntries(Object.entries(now.keys).slice(1)), count: now.count - 1 } : now;
+  const listed = now.count ? baseline : { keys: { goneKey: ['plugin:one', 'plugin:two'] }, count: 1 };
+  ok(SS.ratchet(fewer, listed).ok && SS.ratchet(fewer, listed).lowered, 'fewer duplicates pass and may lower the baseline');
 }
 
 console.log(`settings-sources: ${n - failed}/${n} checks passed`);
