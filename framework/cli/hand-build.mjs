@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import * as P2 from '../core/pipeline-status.mjs';
 import * as core from '../plan/builds-store-core.mjs';
 import { modelKey } from '../core/model-policy.mjs';
-import { fixBranchName, isFixBuildId } from '../core/fix-pr.mjs';
+import { fixBranchName, isFixBuildId, normFixFor } from '../core/fix-pr.mjs';
 import { activeProfile } from './persist.mjs';
 import { loadStore, setFlowStatus, withStore } from './builds-store.mjs';
 import { crewSay } from './crew-say.mjs';
@@ -91,6 +91,16 @@ function pushBranch(dir, branch, env = process.env) {
 }
 
 /**
+ * The branch of a fix build, read from its record. → { known (the store has it as a fix build), branch }. A build the
+ * store does not know yet answers with the name its id gives (`fixBranchName`), '' when the id is not a fix build's.
+ */
+export function fixBranchOf(id) {
+  let rec = null; try { rec = core.findBuild(loadStore(), id); } catch { rec = null; }
+  if (rec && normFixFor(rec.fixFor) && str(rec.branch, 200)) return { known: true, branch: str(rec.branch, 200) };
+  return { known: false, branch: !rec && isFixBuildId(id) ? fixBranchName(id) : '' };
+}
+
+/**
  * Is this launch a hand build: a session named <id> in a checkout on the branch claude/<id> (the worktree
  * vps.build_start and the console's launch cut for it)? → { ok, why, id, branch }. Walkthroughs, UI shot jobs, chats
  * and test launches run on main or on a branch that is not their own.
@@ -100,8 +110,12 @@ export function eligible({ name = '', dir = '', env = process.env } = {}) {
   if (!ID_RE.test(id)) return { ok: false, why: `"${id}" is not a build id` };
   if (!dir || !existsSync(dir)) return { ok: false, why: 'no worktree folder' };
   const branch = branchOf(dir, env);
-  // a fix build (fix-pr@1: the lander's fix for a red CI) works on fix/<build>-<n>, the branch its id names
-  if (branch !== `claude/${id}` && !(isFixBuildId(id) && branch === fixBranchName(id))) return { ok: false, why: `branch ${branch || '(none)'} is not this session's build branch (claude/${id})` };
+  // a fix build (fix-pr@1: the lander's fix for a red CI) works on the ONE branch its record carries (fix-branch@1: the
+  // lander named it with fixBranchName, cut it, and opens the PR on it). The record is read; the name is made again
+  // only when the store has no record of the build yet
+  const fix = fixBranchOf(id);
+  if (fix.known && branch !== fix.branch) return { ok: false, why: `fix build ${id} works on ${fix.branch} (its PR's branch); this worktree is on ${branch || 'no branch'}` };
+  if (branch !== `claude/${id}` && !(fix.branch && branch === fix.branch)) return { ok: false, why: `branch ${branch || '(none)'} is not this session's build branch (claude/${id})` };
   return { ok: true, why: '', id, branch };
 }
 
@@ -178,14 +192,16 @@ export function exit({ name = '', session = '', exit: code = 0, kind = '', by = 
     setFlowStatus(id, P2.EXIT, { by, why: 'ended with nothing to land', mutate: note(`Hand build ended cleanly with no commit on ${s.branch || 'its branch'} that main lacks: archived, nothing to land.`) });
     return { ok: true, id, status: P2.EXIT, why: 'nothing to land' };
   }
-  if (!pushBranch(dir, s.branch || b.branch, env)) {
-    const why = `${s.branch || b.branch} could not be pushed`;
+  // a fix build pushes to the branch on its record, the one its PR is on (fix-branch@1); any other hand build to its own
+  const target = (normFixFor(b.fixFor) && str(b.branch, 200)) || s.branch || b.branch;
+  if (!pushBranch(dir, target, env)) {
+    const why = `${target} could not be pushed`;
     setFlowStatus(id, P2.FAILED, { step: STEP, by, why });
     setFlowStatus(id, P2.FAILED, { by, why, mutate: note(`Hand build ended cleanly but ${why}: the lander merges from GitHub. Push the branch and start it again, or push it and run \`node framework/cli/hand-build.mjs exit --name ${id} --exit 0\`.`) });
     return { ok: true, id, status: P2.FAILED, why };
   }
   setFlowStatus(id, 'completed', { step: STEP, by, why: 'session ended cleanly' });
-  setFlowStatus(id, 'build-complete', { by, why: 'the hand session ended cleanly', mutate: note(`Hand build finished (${ahead} commit${ahead === 1 ? '' : 's'} on ${s.branch || b.branch}). Over to the lander.`) });
+  setFlowStatus(id, 'build-complete', { by, why: 'the hand session ended cleanly', mutate: note(`Hand build finished (${ahead} commit${ahead === 1 ? '' : 's'} on ${target}). Over to the lander.`) });
   say('done', `${id}: the hand build finished. Over to the lander.`, id);
   return { ok: true, id, status: 'build-complete', why: '' };
 }
