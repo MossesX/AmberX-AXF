@@ -69,7 +69,8 @@ The rules, in order:
    - the fix build's PR has it as its head: the lander (`run.mjs` `merging-pr`) and the orchestrator's draft PR
      (`pipeline2.mjs` `prBranch`) open the PR on the fix branch itself, never on a `lander/…` copy, and no start commit
      is ever put on it.
-   No other file builds a fix branch string; `check-landing-line.mjs` fails on one.
+   No other file builds a fix branch string; `check-landing-line.mjs` fails on one. End to end:
+   `deploy/lander/test/fix-branch.test.mjs` (CI runs it with the lander's tests, `node --test 'deploy/lander/test/*.test.mjs'`).
 3. The fix build lands by itself, ahead of its original in the line: one CI run, merged with its head pinned.
 4. A fix whose CI run is red is closed and the next fix attempt (`n + 1`) is opened the same way, again off main.
    The chain has no cap: it goes on until one is green. After 3 attempts a systems check banner item says so; the
