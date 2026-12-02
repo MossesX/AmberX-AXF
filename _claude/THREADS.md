@@ -853,11 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` → pr-pulling-main (all) · lander
-- 2026-11-30 23:27 UTC · `whole-console-drivable-by-voice` → running-ci (all) · lander
-- 2026-11-30 23:39 UTC · `fix-watchdog-switches-accounts-when` note (all) · claude
-- 2026-11-30 23:42 UTC · `fix-watchdog-switches-accounts-when` note (all) · cli
-- 2026-11-30 23:59 UTC · `whole-console-drivable-by-voice` → failed, note (all) · lander
 - 2026-11-30 23:59 UTC · `fix-whole-console-drivable-by-voice-1` added (1 steps) (all) · lander
 - 2026-11-30 23:59 UTC · `whole-console-drivable-by-voice` note (all) · lander
 - 2026-12-01 00:00 UTC · `whole-console-drivable-by-voice` note (all) · lander
@@ -1253,6 +1248,11 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` merged, note (all) · reconciler
 - 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
 - 2026-12-02 10:17 UTC · `fix-sessions-push-to-their-pr-s-own` → landed, note (all) · lander
+- 2026-12-02 10:24 UTC · `fix-pipeline-2-only-old-dispatcher-can` → merging-pr, note (all) · lander
+- 2026-12-02 10:25 UTC · `fix-pipeline-2-only-old-dispatcher-can` → pr-pulling-main (all) · lander
+- 2026-12-02 10:25 UTC · `fix-pipeline-2-only-old-dispatcher-can` → running-ci (all) · lander
+- 2026-12-02 11:07 UTC · `fix-pipeline-2-only-old-dispatcher-can` → merging-main (all) · lander
+- 2026-12-02 11:08 UTC · `fix-pipeline-2-only-old-dispatcher-can` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
