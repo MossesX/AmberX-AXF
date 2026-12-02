@@ -263,6 +263,13 @@
         "text": "Shows “Tap again to delete”. Part of Voice notes.",
         "kind": "button",
         "draft": true
+      },
+      {
+        "target": "view:voice-notes",
+        "title": "Voice notes",
+        "text": "Sets up a voice-activated notes pusher and shows the notes it saved.",
+        "kind": "screen",
+        "draft": true
       }
     ],
     "intros": []
