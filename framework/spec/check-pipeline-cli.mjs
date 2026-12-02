@@ -44,7 +44,8 @@ await t('each subcommand asks the route REST serves', () => {
   assert.deepEqual(CLI.requestOf('events'), { path: '/api/pipeline/events', query: {} });
   assert.deepEqual(CLI.requestOf('service'), { path: '/api/pipeline/service', query: {} });
   assert.deepEqual(CLI.requestOf('service', { id: 'check-in' }), { path: '/api/pipeline/service/check-in', query: {} });
-  assert.throws(() => CLI.requestOf('queue'), /usage: axf pipeline status\|events\|service/);
+  assert.deepEqual(CLI.requestOf('build', { id: 'my-build' }), { path: '/api/pipeline/build/my-build', query: {} });
+  assert.throws(() => CLI.requestOf('queue'), /usage: axf pipeline status\|events\|service\|build/);
 });
 
 await t('axf pipeline status: GET /api/pipeline/status with the token; plain lines or the answer as JSON', async () => {
@@ -82,7 +83,7 @@ await t('the console away, or a subcommand it does not have: said, never a stack
   const gone = await run(['status'], { fetch: async () => { throw new Error('ECONNREFUSED'); } });
   assert.equal(gone.code, 1); assert.match(gone.out, /^failed: could not reach https:\/\/console\.test\/api\/pipeline\/status: ECONNREFUSED$/);
   const bad = await run(['queue'], consoleFake());
-  assert.equal(bad.code, 2); assert.match(bad.err, /usage: axf pipeline status\|events\|service/);
+  assert.equal(bad.code, 2); assert.match(bad.err, /usage: axf pipeline status\|events\|service\|build/);
   const noToken = consoleFake(); await run(['status'], noToken, { AXF_CONSOLE_URL: 'https://console.test' });
   assert.equal(noToken.calls[0].auth, '', 'no token, no header');
 });

@@ -69,6 +69,13 @@ def main() -> None:
     by_unit = c.get(f"{P}/pipeline-service/axf-lander").json()
     check(by_unit["service"]["id"] == "lander", "a service is found by its unit name too")
 
+    b_rest = c.get("/api/pipeline/build/par")
+    b_cmd = c.get(f"{P}/pipeline-build/par")
+    strip_at = lambda d: {k: v for k, v in d.items() if k != "generatedAt"} | {"build": {k: v for k, v in d["build"].items() if k != "ageSec"}}  # noqa: E731
+    check(b_cmd.status_code == 200 and strip_at(b_cmd.json()) == strip_at(b_rest.json()) and b_cmd.json()["build"]["id"] == "par" and "history" in b_cmd.json()["build"] and "log" in b_cmd.json()["build"],
+          "pipeline_build answers what GET /api/pipeline/build/<id> answers: history, steps, session, PR and log tail")
+    check(c.get(f"{P}/pipeline-build/nope").status_code == 404 and c.get("/api/pipeline/build/nope").status_code == 404 and c.get("/api/pipeline/build/bad%20id!").status_code == 400, "an id nobody has is a 404; a bad id a 400")
+
     ev_rest = c.get("/api/pipeline/events", params={"limit": 5}).json()
     ev_cmd = c.get(f"{P}/pipeline-events", params={"limit": 5}).json()
     strip = lambda e: {k: v for k, v in e.items() if k != "generatedAt"}  # noqa: E731
@@ -80,9 +87,9 @@ def main() -> None:
     plugin = json.loads((HERE.parent / "plugin.json").read_text())
     cmds = {x["route"]: x for x in plugin["commands"]["items"] if x["route"].startswith("GET /pipeline-")}
     routes = {f"{next(iter(r.methods))} {r.path}" for r in mod.router_for().routes}
-    check(set(cmds) == routes and len(routes) == 4, f"every route has its plugin command ({sorted(routes)})")
+    check(set(cmds) == routes and len(routes) == 5, f"every route has its plugin command ({sorted(routes)})")
     tools = {x.get("tool") for x in cmds.values()}
-    check({"pipeline_status", "pipeline_events", "pipeline_service"} <= tools, "the MCP tools pipeline_status, pipeline_events and pipeline_service are declared")
+    check({"pipeline_status", "pipeline_events", "pipeline_service", "pipeline_build"} <= tools, "the MCP tools pipeline_status, pipeline_events, pipeline_service and pipeline_build are declared")
     check(all(x.get("readOnly") is True and "Say '" in x["description"] for x in cmds.values()), "every one is read-only and carries a voice phrase")
     check(cmds["GET /pipeline-service/{service}"]["input"]["required"] == ["service"] and set(cmds["GET /pipeline-events"]["input"]["properties"]) == {"since", "limit", "build", "service"}, "the commands take the route's own inputs")
 
@@ -92,6 +99,7 @@ def main() -> None:
                          cwd=ROOT, capture_output=True, text=True, timeout=60)
     paths = json.loads(out.stdout.strip())
     rest_routes = {r.path for r in PS.router_for(lambda: None).routes}
+    check("/api/pipeline/build/{build}" in rest_routes, "the build detail has its REST route")
     check(paths == ["/api/pipeline/status", "/api/pipeline/events", "/api/pipeline/service", "/api/pipeline/service/lander"] and {"/api/pipeline/status", "/api/pipeline/events", "/api/pipeline/service", "/api/pipeline/service/{service}"} <= rest_routes,
           "axf pipeline status | events | service ask for the routes REST serves")
     print(f"pipeline status API parity: {n} checks passed")

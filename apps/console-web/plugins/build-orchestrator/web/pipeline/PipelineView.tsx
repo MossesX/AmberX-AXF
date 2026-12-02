@@ -15,13 +15,15 @@
  * Reached without the UI: REST GET /api/pipeline/status · /events · /service; MCP pipeline_status / pipeline_events /
  * pipeline_service; CLI `axf pipeline status|events|service`; voice ("how is the pipeline"). Deep links:
  * view:pipeline, view:pipeline/tab:pipeline.view=map|services|list|activity (also spelled view:pipeline/view=<id>),
- * action pipeline.show[:<view>[:<card or build>]].
+ * action pipeline.show[:<view>[:<card or build>]]. A build's detail drawer: row:<build>/detail (the control address
+ * view:pipeline/grid:pipeline.map/row:<build>/button:detail), or the action pipeline.detail:<build>.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { AxfRuntime } from '@console/axf/core';
 import { Chip, Note, PageToolbar, controlRegistry, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { ageText, clockText, type Snapshot } from './api';
 import { PIPELINE_VIEW, PIPELINE_VIEWS, parsePipelineArg, pipelineIntent, type PipelineViewId } from './intent';
+import { DetailDrawer, DRAWER_ID, type DetailTarget } from './DetailDrawer';
 import { MapView } from './MapView';
 import { usePipelineStatus, type PipelineData } from './usePipelineStatus';
 import './pipeline.css';
@@ -58,6 +60,9 @@ export function registerPipeline(rt: AxfRuntime): void {
     const want = parsePipelineArg(arg);
     open(want.view, want.focus ?? '');
   }, { label: 'Open the Pipeline screen (map, services, list or activity)', params: true, effect: 'navigate' });
+  // pipeline.detail:<build>: the map with that build's detail drawer open (the deep link row:<build>/detail)
+  rt.actions.register('pipeline.detail', ([build = '']) => { const b = decodeURIComponent(build).trim(); if (!b) { rt.toast('Say which build, for example pipeline.detail:my-build.', 'warning', T); return; } open('map', `row:${b}/detail`); },
+    { label: 'Pipeline: open a build\'s detail (status history, session, PR, log tail)', params: true, effect: 'navigate' });
   const reg = controlRegistry(rt);
   reg.register({ address: VIEW_ROW, kind: 'tab', label: 'Pipeline views', detail: T, keywords: ['pipeline', 'map', 'services', 'list', 'activity', ...PIPELINE_VIEWS], open: () => open(),
     get: () => current, set: (v: unknown) => { if (isView(v)) open(v); return current; } });
@@ -92,16 +97,25 @@ export function PipelinePage() {
   const data = usePipelineStatus();
   const [view, setViewState] = useState<PipelineViewId>(() => pipelineIntent.take()?.view ?? current);
   const [focus, setFocus] = useState('');
+  const [detail, setDetail] = useState<DetailTarget | null>(null);
+  // what an "open it there" asks for: `row:<build>/detail` (or `<build>/detail`) opens the drawer, anything else is brought into view
+  const applyFocus = useCallback((f: string) => {
+    const m = /^(?:row:)?(.+)\/detail$/.exec(f);
+    if (m) { setDetail({ kind: 'build', id: m[1]! }); setFocus(m[1]!); } else setFocus(f.replace(/^row:/, ''));
+  }, []);
   const setView = useCallback((v: PipelineViewId) => { showPipelineView(v); setViewState(v); }, []);
   // the view switch from outside (an action, a control target) and a pending "open it there" intent
   useEffect(() => {
     current = view;
     const onView = () => setViewState(current);
     listeners.add(onView);
-    const applyIntent = () => { const w = pipelineIntent.take(); if (!w) return; if (w.view) setView(w.view); if (w.focus) setFocus(w.focus); };
+    const applyIntent = () => { const w = pipelineIntent.take(); if (!w) return; if (w.view) setView(w.view); if (w.focus) applyFocus(w.focus); };
+    applyIntent();
     const off = pipelineIntent.subscribe(applyIntent);
     return () => { listeners.delete(onView); off(); };
-  }, [view, setView]);
+  }, [view, setView, applyFocus]);
+  // the drawer follows the keyboard: Escape closes it
+  useEffect(() => { if (!detail) return; const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDetail(null); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [detail]);
   const s = data.snapshot;
   const servicesBad = (s?.services ?? []).filter((x) => x.state === 'failed' || (x.known && x.state === 'missing')).length;
   usePublishPageState(PIPELINE_VIEW, {
@@ -127,16 +141,19 @@ export function PipelinePage() {
       <PageToolbar view={PIPELINE_VIEW} label="Pipeline: view switch and settings" className="axp-pipeline__bar" />
       <StaleNote data={data} />
       {s && s.missing.length > 0 && <Note tone="warning">Could not be read on the VPS: {s.missing.join('; ')}.</Note>}
-      <section className="axp-pipeline__body" aria-label={`Pipeline: ${VIEW_LABEL[view]}`} data-focus={focus || undefined}>
-        {!s ? (data.loading ? <p className="fx-muted">Reading the pipeline…</p> : null) : <ViewBody view={view} s={s} data={data} focus={focus} />}
-      </section>
+      <div className={`axp-pipeline__main${detail && s ? ' has-drawer' : ''}`}>
+        <section className="axp-pipeline__body" aria-label={`Pipeline: ${VIEW_LABEL[view]}`} data-focus={focus || undefined} aria-controls={detail ? DRAWER_ID : undefined}>
+          {!s ? (data.loading ? <p className="fx-muted">Reading the pipeline…</p> : null) : <ViewBody view={view} s={s} data={data} focus={focus} onOpen={setDetail} />}
+        </section>
+        {detail && s && <DetailDrawer target={detail} s={s} live={data.live} onClose={() => setDetail(null)} onOpen={setDetail} />}
+      </div>
     </div>
   );
 }
 
 /** The body of the picked view. Each view is its own file; one not built yet says what it will show. */
-function ViewBody({ view, s, data, focus }: { view: PipelineViewId; s: Snapshot; data: PipelineData; focus: string }) {
-  if (view === 'map') return <MapView s={s} live={data.live} focus={focus} />;
+function ViewBody({ view, s, data, focus, onOpen }: { view: PipelineViewId; s: Snapshot; data: PipelineData; focus: string; onOpen: (t: DetailTarget) => void }) {
+  if (view === 'map') return <MapView s={s} live={data.live} focus={focus} onOpen={onOpen} />;
   return (
     <div className="axp-pipeline__summary">
       <p className="fx-muted">{VIEW_LABEL[view]}: {VIEW_ABOUT[view].toLowerCase()}.</p>

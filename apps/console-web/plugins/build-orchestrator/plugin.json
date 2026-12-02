@@ -2202,6 +2202,27 @@
         "output": "{ events: [{ id, at, source, service, build, kind, text, by }], cursor, generatedAt, sources }"
       },
       {
+        "id": "pipeline-build",
+        "route": "GET /pipeline-build/{build}",
+        "title": "One build in the pipeline",
+        "readOnly": true,
+        "tool": "pipeline_build",
+        "description": "One build in detail: where it is and for how long, its status history (who moved it and why), its steps with model and account, its last notes, its session, its PR link and the tail of its session log. What the Pipeline screen's detail drawer shows. The same answer as GET /api/pipeline/build/<id> and `axf pipeline build <id>`. Say 'what happened to <build>' or 'show the log of <build>'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "the build's id"
+            }
+          },
+          "required": [
+            "build"
+          ]
+        },
+        "output": "{ build: { id, number, title, status, label, stage, flags, why, pr, prUrl, session, sessions, steps: { done, total }, stepList: [{ id, text, status, done, model, account }], history: [{ status, label, at, by, why }], notes, failure, log: { source, lines } }, generatedAt }"
+      },
+      {
         "id": "pipeline-services",
         "route": "GET /pipeline-service",
         "title": "Pipeline services",

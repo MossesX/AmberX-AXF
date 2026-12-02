@@ -7,6 +7,7 @@ commands pipeline-snapshot / pipeline-events / pipeline-service (MCP tools `pipe
 
   GET /pipeline-status               the snapshot: stages, slot lanes, the active build, gates, held / stopped / failed
   GET /pipeline-events               the activity feed (?since=<cursor> &limit= &build= &service=)
+  GET /pipeline-build/{build}        one build in detail: status history, steps, notes, session, PR link, log tail
   GET /pipeline-service              every service: state, last run and result, next run, settings pointer, log tail
   GET /pipeline-service/{service}    one service by id
 """
@@ -36,6 +37,14 @@ def router_for() -> APIRouter:
         out = PS.read_events(since, limit, build, service, source)
         if not out.get("ok"):
             raise HTTPException(503, out.get("why") or "the pipeline's activity feed could not be read")
+        return out
+
+    @r.get("/pipeline-build/{build}")
+    def pipeline_build(build: str) -> dict[str, Any]:
+        """One build in detail: status history, steps, notes, session, PR link and its log tail."""
+        out = PS.read_build(build)
+        if not out.get("ok"):
+            raise HTTPException({"not_found": 404, "invalid": 400}.get(str(out.get("code")), 503), out.get("why") or "the build could not be read")
         return out
 
     def services(service: str = "") -> dict[str, Any]:

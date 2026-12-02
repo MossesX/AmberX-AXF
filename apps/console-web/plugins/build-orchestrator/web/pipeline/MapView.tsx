@@ -75,6 +75,11 @@ export function MapView({ s, live, focus, onOpen }: MapProps) {
       open: () => { document.getElementById(chipElementId(b.id))?.scrollIntoView({ block: 'nearest', inline: 'center' }); onOpen?.({ kind: 'build', id: b.id }); },
       expand: () => onOpen?.({ kind: 'build', id: b.id }),
     })),
+    // row:<build>/detail: the chip's detail drawer as a button under the row
+    ...chips.map((b) => ({
+      address: `${chipAddress(b.id)}/button:detail`, kind: 'button' as const, label: `Detail of ${b.title}`, detail: 'Status history, session, PR link and log tail', keywords: [b.id, 'detail', 'drawer', 'history', 'log'],
+      element: () => document.getElementById(chipElementId(b.id)), invoke: () => { onOpen?.({ kind: 'build', id: b.id }); return { build: b.id, detail: 'open' }; }, open: () => onOpen?.({ kind: 'build', id: b.id }),
+    })),
   ], chips.map((b) => `${b.id}:${b.status}:${b.stage}`).join('|'));
   return (
     <div className="axp-pipeline-map">
@@ -92,8 +97,10 @@ function StageColumn({ stage, index, total, live, focus, onOpen }: { stage: Stag
   return (
     <li id={stageElementId(stage.id)} className={`axp-pipeline-stage${empty ? ' is-empty' : ''}`} data-stage={stage.id} data-axf-target={stageAddress(stage.id)} aria-label={`${stage.label}: ${stage.count} build${stage.count === 1 ? '' : 's'} (stage ${index + 1} of ${total})`}>
       <header className="axp-pipeline-stage__head" title={stage.about}>
-        <h2 className="axp-pipeline-stage__name">{stage.label}</h2>
-        <span className="axp-pipeline-stage__count" aria-hidden="true">{stage.count}</span>
+        <Button tone="quiet" className="axp-pipeline-stage__open" aria-label={`${stage.label}: ${stage.count} build${stage.count === 1 ? '' : 's'}. Open the stage's detail.`} onClick={() => onOpen?.({ kind: 'stage', id: stage.id })}>
+          <span className="axp-pipeline-stage__name">{stage.label}</span>
+          <span className="axp-pipeline-stage__count" aria-hidden="true">{stage.count}</span>
+        </Button>
       </header>
       <ul className="axp-pipeline-stage__builds" aria-label={`Builds at ${stage.label}`}>
         {stage.builds.map((b) => <li key={b.id} className="axp-pipeline-stage__build"><BuildChipView b={b} live={live} focused={focus === b.id || focus === `row:${b.id}`} onOpen={onOpen} /></li>)}

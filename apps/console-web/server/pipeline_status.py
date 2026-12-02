@@ -5,6 +5,8 @@ the agent slot lanes, the active build, every gate with its state and last trip,
 for how long, and `generatedAt` so a reader can tell fresh from stale.
 
     GET /api/pipeline/status      → { ok, snapshot: pipeline-snapshot@1, fresh, ageSec, maxAgeSec, source }
+    GET /api/pipeline/build/<id>  → { ok, build, generatedAt }: one build in detail (status history, steps, notes,
+                                    session, PR link, the tail of its session log); 404 for an id nobody has
     GET /api/pipeline/service     → { ok, services, generatedAt, fresh } (the services section of the same snapshot)
     GET /api/pipeline/service/<id>  → { ok, service, generatedAt, fresh } (404 for an id nobody has)
     GET /api/pipeline/events      → { ok, events, cursor, generatedAt, sources } (pipeline-events@1): the activity feed
@@ -114,6 +116,18 @@ def read_services(service: str = "") -> dict[str, Any]:
     return {"ok": True, "service": hit, **meta}
 
 
+def read_build(build: str) -> dict[str, Any]:
+    """One build in detail → { ok, build, generatedAt } (status history, steps, notes, session, PR link, log tail), or
+    { ok: False, code: not_found | invalid | unavailable, why }."""
+    b = str(build or "")
+    if not b or len(b) > 200 or not all(ch.isalnum() or ch in "-_." for ch in b):
+        return {"ok": False, "code": "invalid", "why": "bad build id"}
+    out = run("build", b, timeout=60)
+    if not out:
+        return {"ok": False, "code": "unavailable", "why": "the build could not be read"}
+    return out
+
+
 def router_for(auth: Callable[..., Any]) -> APIRouter:
     r = APIRouter(dependencies=[Depends(auth)])
 
@@ -139,6 +153,14 @@ def router_for(auth: Callable[..., Any]) -> APIRouter:
         out = read_services(service)
         if not out.get("ok"):
             raise HTTPException(404 if out.get("code") == "not_found" else 503, out.get("why") or "the services could not be read")
+        return out
+
+    @r.get("/api/pipeline/build/{build}")
+    def pipeline_build(build: str) -> dict[str, Any]:
+        """One build in detail: status history, steps, last notes, session, PR link and the tail of its session log."""
+        out = read_build(build)
+        if not out.get("ok"):
+            raise HTTPException({"not_found": 404, "invalid": 400}.get(str(out.get("code")), 503), out.get("why") or "the build could not be read")
         return out
 
     @r.get("/api/pipeline/service")

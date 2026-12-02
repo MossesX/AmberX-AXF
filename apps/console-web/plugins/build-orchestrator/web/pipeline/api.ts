@@ -35,9 +35,22 @@ export interface StatusAnswer { ok: boolean; snapshot: Snapshot; fresh: boolean;
 export interface PipelineEvent { id: string; at: string; source: 'builds' | 'lander' | 'watchdog'; service: string; build: string; kind: string; text: string; by: string }
 export interface EventsAnswer { ok: boolean; events: PipelineEvent[]; cursor: string; generatedAt: string; sources: Record<string, string> }
 
+/** One build in detail (GET /api/pipeline/build/<id>): the chip plus history, steps, notes, session, PR link, log tail. */
+export interface BuildDetail extends Omit<BuildChip, 'steps'> {
+  steps: { done: number; total: number }; prUrl: string; branch: string; sessions: string[];
+  history: { status: string; label: string; at: string; by: string; why: string }[];
+  stepList: { id: string; text: string; status: string; done: boolean; model: string; account: string; session: string }[];
+  notes: { at: string; by: string; text: string }[];
+  failure: { kind: string; why: string; at: string; retry: string; notBefore: string } | null;
+  fixOnBranch: { reason: string; files: string[] } | null;
+  log: { source: string; lines: string[] };
+}
+
 export const pipelineApi = pluginApi(FOLDER, 'Pipeline', { unavailable: 'The build orchestrator is switched off or its server part is not running.' });
 /** The whole pipeline in one snapshot (the same answer as GET /api/pipeline/status). */
 export const loadStatus = () => pipelineApi.call<StatusAnswer>('pipeline-status');
+/** One build in detail (the same answer as GET /api/pipeline/build/<id>). */
+export const loadBuild = (id: string) => pipelineApi.call<{ ok: boolean; build: BuildDetail; generatedAt: string }>(`pipeline-build/${encodeURIComponent(id)}`);
 /** What happened since `cursor` ('' = the newest), optionally for one build or one service. */
 export const loadEvents = (cursor = '', q: { build?: string; service?: string; limit?: number } = {}) => {
   const p = new URLSearchParams();

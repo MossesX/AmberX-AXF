@@ -199,6 +199,29 @@ export function snapshotOf({ builds = [], slots = null, facts = {}, now = Date.n
   };
 }
 
+/**
+ * One build in detail (the screen's drawer, and `status.mjs build <id>`): what the chip says, plus its status history
+ * (newest last), its steps, its last notes, its session and its PR. `log` (the tail of its session log) and `repo`
+ * (owner/name, for the PR link) are handed in by the IO side. Pure.
+ */
+export function buildDetail(b, { now = Date.now(), installed = null, active = '', log = null, repo = '' } = {}) {
+  const chip = chipOf(b, { now, installed, active });
+  const prNum = /(\d+)/.exec(chip.pr)?.[1] ?? '';
+  const sessions = [...new Set([b.pipeline?.session, b.pipeline?.lastRun?.session, ...list(b.steps).map((s) => s?.tmux)].filter((x) => typeof x === 'string' && x))];
+  return {
+    ...chip,
+    prUrl: prNum && repo ? `https://github.com/${repo}/pull/${prNum}` : '',
+    branch: str(b.branch || list(b.steps).find((s) => s?.branch)?.branch, 200),
+    sessions,
+    history: list(b.statusLog).filter((l) => l && l.status).slice(-30).map((l) => ({ status: str(l.status, 40), label: P2.isStatus(l.status, 'build') ? P2.labelOf(l.status, l.attempt) : str(l.status, 40), at: str(l.at, 40), by: str(l.by, 80), why: str(l.why || l.note, 300) })),
+    stepList: list(b.steps).filter((s) => s && !s.skip).map((s) => ({ id: str(s.id, 20), text: str(s.text, 160), status: str(s.status, 40) || (s.done ? 'completed' : 'pending'), done: s.done === true || ['completed', 'in-pr'].includes(s.status), model: str(s.model, 20), account: str(s.account, 40), session: str(s.tmux, 120) })),
+    notes: list(b.notes).filter((n) => n && n.text).slice(-8).map((n) => ({ at: str(n.at, 40), by: str(n.by, 80), text: str(n.text, 500) })),
+    failure: b.failure && typeof b.failure === 'object' ? { kind: str(b.failure.kind, 40), why: str(b.failure.why, 400), at: str(b.failure.at, 40), retry: str(b.failure.retry, 40), notBefore: str(b.failure.notBefore, 40) } : null,
+    fixOnBranch: b.fixOnBranch?.reason ? { reason: str(b.fixOnBranch.reason, 400), files: list(b.fixOnBranch.files).slice(0, 10) } : null,
+    log: log && Array.isArray(log.lines) ? { source: str(log.source, 300), lines: log.lines.slice(-60).map((l) => str(l, 400)) } : { source: '', lines: [] },
+  };
+}
+
 /** Is a snapshot too old to show as live? → { fresh, ageSec }. `maxAgeSec`: three of the host's one-minute writes. */
 export function freshness(snapshot, now = Date.now(), maxAgeSec = 180) {
   const age = ageSec(snapshot?.generatedAt, now);

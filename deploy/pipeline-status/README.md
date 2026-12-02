@@ -25,12 +25,15 @@ for 72 hours; older ones are only counted. Waiting in Pending or in the Queue is
 
 ### One endpoint, four ways in
 
-| | The snapshot | The activity feed | The services |
-|---|---|---|---|
-| REST | `GET /api/pipeline/status` | `GET /api/pipeline/events?since=` | `GET /api/pipeline/service[/<id>]` |
-| MCP | `pipeline_status` | `pipeline_events` | `pipeline_service` |
-| CLI | `axf pipeline status` | `axf pipeline events [--since c]` | `axf pipeline service [<id>]` |
-| Voice (AmberX) | "how is the pipeline" | "what happened in the pipeline" | "is the lander running" |
+| | The snapshot | The activity feed | The services | One build |
+|---|---|---|---|---|
+| REST | `GET /api/pipeline/status` | `GET /api/pipeline/events?since=` | `GET /api/pipeline/service[/<id>]` | `GET /api/pipeline/build/<id>` |
+| MCP | `pipeline_status` | `pipeline_events` | `pipeline_service` | `pipeline_build` |
+| CLI | `axf pipeline status` | `axf pipeline events [--since c]` | `axf pipeline service [<id>]` | `axf pipeline build <id>` |
+| Voice (AmberX) | "how is the pipeline" | "what happened in the pipeline" | "is the lander running" | "what happened to <build>" |
+
+One build in detail is its status history, steps, notes, session, PR link and the tail of its session log: what
+the Pipeline screen's detail drawer shows.
 
 The MCP tools and the voice phrases are plugin commands of the build orchestrator (`pipeline-snapshot`,
 `pipeline-events`, `pipeline-service`); their routes call the very reader the REST routes call. The CLI asks the

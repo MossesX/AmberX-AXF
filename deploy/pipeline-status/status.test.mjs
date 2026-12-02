@@ -124,6 +124,22 @@ test('freshness: a snapshot older than three minutes is stale; the summary says 
   assert.match(text, /Gates holding: Stopped stays stopped \(stopped\); CI gate \(red-ci\); Fix PR \(fix-red-ci-1\)/); assert.match(text, /Stopped: stopped \(7 h\)/);
 });
 
+test('one build in detail: what the chip says, plus its status history, steps, notes, session, PR link and log tail', () => {
+  const b = { ...BUILDS.find((x) => x.id === 'red-ci'), pr: '#77', branch: 'claude/red-ci', number: 'B-0077',
+    statusLog: [{ status: 'building', at: ago(200), by: 'orchestrator', why: 's1 is in a slot' }, { status: 'running-ci', at: ago(60), by: 'lander' }, { status: 'failed', at: ago(45), by: 'lander', attempt: 2, why: 'CI is red on abc123 (tests)' }],
+    steps: [step('s1', { status: 'in-pr', done: true, tmux: 'axf-red-ci--s1--joey', account: 'w1' }), step('s2', { status: 'failed', model: 'Fable' }), step('s3', { skip: true })],
+    notes: [{ text: 'Lander: failed in running-ci, attempt 2.', at: ago(45), by: 'lander' }], pipeline: { session: 'axf-red-ci--joey' }, fixOnBranch: { reason: 'every failing file exists only on this branch', files: ['src/a/b.mjs'] } };
+  const d = C.buildDetail(b, { now: NOW, repo: 'MossesX/AmberX-AXF', log: { source: '/root/axf-builds/red-ci/red-ci.log', lines: Array.from({ length: 80 }, (_, i) => `line ${i + 1}`) } });
+  assert.deepEqual([d.id, d.number, d.stage, d.label, d.flags.failed, d.pr, d.prUrl, d.branch], ['red-ci', 'B-0077', 'landing', 'failed, attempt 2', true, '#77', 'https://github.com/MossesX/AmberX-AXF/pull/77', 'claude/red-ci']);
+  assert.deepEqual(d.history.map((h) => [h.status, h.label, h.by]), [['building', 'Building', 'orchestrator'], ['running-ci', 'Running CI', 'lander'], ['failed', 'failed, attempt 2', 'lander']]); assert.equal(d.history.at(-1).why, 'CI is red on abc123 (tests)');
+  assert.deepEqual(d.steps, { done: 1, total: 2 }); assert.deepEqual(d.stepList.map((s) => [s.id, s.status, s.done, s.model, s.account]), [['s1', 'in-pr', true, 'Opus', 'w1'], ['s2', 'failed', false, 'Fable', '']]);
+  assert.deepEqual(d.sessions, ['axf-red-ci--joey', 'axf-red-ci--s1--joey']); assert.equal(d.notes.length, 1); assert.deepEqual([d.failure.kind, d.failure.retry], ['ci-red', 'fix-pr']);
+  assert.equal(d.fixOnBranch.reason, 'every failing file exists only on this branch');
+  assert.equal(d.log.lines.length, 60, 'the last 60 lines'); assert.equal(d.log.lines.at(-1), 'line 80');
+  const bare = C.buildDetail({ id: 'plain', title: 'Plain', status: 'pending', steps: [] }, { now: NOW });
+  assert.deepEqual([bare.prUrl, bare.history, bare.stepList, bare.sessions, bare.log.lines, bare.failure], ['', [], [], [], [], null]);
+});
+
 // ------------------------------------------------------------------ the CLI against a temp store
 
 function scene() {
@@ -185,6 +201,23 @@ test('write keeps the snapshot for the console; last answers it with its age, fr
   writeFileSync(file, JSON.stringify({ ...kept, generatedAt: new Date(Date.now() - 600e3).toISOString() }));
   const stale = JSON.parse(x.cli('last', '--json').out);
   assert.deepEqual([stale.ok, stale.fresh], [true, false]); assert.ok(stale.ageSec >= 600); assert.match(x.cli('last').out, /^STALE \(6\d\d s old\)/);
+});
+
+test('status.mjs build <id>: the build read from the store, with the tail of its session log; an id nobody has is exit 1', () => {
+  const x = scene();
+  const wt = join(x.dir, 'worktrees'); mkdirSync(join(wt, 'st-active'), { recursive: true });
+  writeFileSync(join(wt, 'st-active', 'st-active.log'), '# agent joey\n\x1b[32m▸ Bash: npm test\x1b[0m\n  ↳ 12 passed\n');
+  const env = { ...x.env, AXF_PIPELINE_WORKTREES: wt };
+  const cli = (...a) => { const r = spawnSync(process.execPath, [fileURLToPath(new URL('./status.mjs', import.meta.url)), ...a], { env, encoding: 'utf8', timeout: 120e3 }); return { code: r.status, out: r.stdout }; };
+  const r = cli('build', 'st-active', '--json');
+  assert.equal(r.code, 0); const d = JSON.parse(r.out.trim().split('\n').pop());
+  assert.equal(d.ok, true); assert.deepEqual([d.build.id, d.build.status, d.build.stage, d.build.flags.active], ['st-active', 'pulling-main', 'preparing', true]);
+  assert.deepEqual(d.build.history.map((h) => h.status), ['pending', 'split', 'pulling-main'].filter((s) => d.build.history.some((h) => h.status === s))); assert.equal(d.build.history.at(-1).status, 'pulling-main'); assert.equal(d.build.history.at(-1).by, 'orchestrator');
+  assert.deepEqual(d.build.log.lines, ['# agent joey', '▸ Bash: npm test', '  ↳ 12 passed'], 'the log tail, colour codes stripped'); assert.match(d.build.log.source, /st-active\.log$/);
+  const stopped = JSON.parse(cli('build', 'st-stopped', '--json').out.trim().split('\n').pop()).build;
+  assert.deepEqual([stopped.flags.stopped, stopped.flags.held, stopped.heldBy], [true, true, 'reconciler']); assert.match(stopped.why, /stopped/); assert.deepEqual(stopped.log.lines, []);
+  assert.match(cli('build', 'st-active').out, /^B-\d+ Build st-active \(st-active\)\nPulling in main · preparing/);
+  const none = cli('build', 'nope', '--json'); assert.equal(none.code, 1); assert.equal(JSON.parse(none.out).code, 'not_found');
 });
 
 test('a part that cannot be read is named, and the rest is still answered', () => {

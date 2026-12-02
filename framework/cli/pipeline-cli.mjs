@@ -5,6 +5,7 @@
  *   axf pipeline events [--since <cursor>] [--limit n] [--build id] [--service s] [--json]
  *                                                     what happened (GET /api/pipeline/events)
  *   axf pipeline service [<id>] [--json]              every service, or one by id (GET /api/pipeline/service[/<id>])
+ *   axf pipeline build <id> [--json]                  one build in detail (GET /api/pipeline/build/<id>)
  *
  * It calls the console (AXF_CONSOLE_URL, default https://console.amberxai.com; AXF_TOKEN). On the VPS itself, with no
  * token at hand, `--local` (or AXF_PIPELINE_LOCAL=1) reads the same snapshot straight from deploy/pipeline-status,
@@ -17,13 +18,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STATUS_CLI = join(ROOT, 'deploy', 'pipeline-status', 'status.mjs');
 const str = (v, n = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
-export const SUBCOMMANDS = Object.freeze(['status', 'events', 'service']);
+export const SUBCOMMANDS = Object.freeze(['status', 'events', 'service', 'build']);
 
 /** The REST path and query of a subcommand: one place, so the CLI cannot ask anything REST does not answer. */
 export function requestOf(cmd, { id = '', since = '', limit = '', build = '', service = '' } = {}) {
   if (cmd === 'status') return { path: '/api/pipeline/status', query: {} };
   if (cmd === 'events') return { path: '/api/pipeline/events', query: { ...(since ? { since } : {}), ...(limit ? { limit } : {}), ...(build ? { build } : {}), ...(service ? { service } : {}) } };
   if (cmd === 'service') return { path: `/api/pipeline/service${id ? `/${encodeURIComponent(id)}` : ''}`, query: {} };
+  if (cmd === 'build' && id) return { path: `/api/pipeline/build/${encodeURIComponent(id)}`, query: {} };
   throw new Error(`usage: axf pipeline ${SUBCOMMANDS.join('|')} …`);
 }
 
@@ -42,7 +44,7 @@ export async function ask(req, { base = process.env.AXF_CONSOLE_URL || 'https://
 
 /** The same answer without the console: deploy/pipeline-status/status.mjs, which is what the console's route runs. */
 export function askLocal(cmd, o = {}) {
-  const args = cmd === 'status' ? [] : cmd === 'events' ? ['events', ...['since', 'limit', 'build', 'service'].flatMap((k) => (o[k] ? [`--${k}`, String(o[k])] : []))] : ['services'];
+  const args = cmd === 'status' ? [] : cmd === 'build' ? ['build', String(o.id || '')] : cmd === 'events' ? ['events', ...['since', 'limit', 'build', 'service'].flatMap((k) => (o[k] ? [`--${k}`, String(o[k])] : []))] : ['services'];
   const r = spawnSync(process.execPath, [STATUS_CLI, ...args, '--json'], { encoding: 'utf8', timeout: 120e3 });
   let body = null; try { body = JSON.parse(str(r.stdout, 5e7).trim().split('\n').pop() || 'null'); } catch { body = null; }
   if (!body) return { status: 0, body: { ok: false, why: str((r.stderr || r.error?.message || 'no answer').trim().split('\n').pop(), 300) } };
@@ -73,6 +75,7 @@ export async function textOf(cmd, body) {
     const { eventLines } = await import('../../deploy/pipeline-status/events.mjs');
     return `${eventLines(body.events).join('\n') || 'nothing happened'}\n(cursor ${body.cursor})`;
   }
+  if (body.build) { const b = body.build; return [`${b.number ? `${b.number} ` : ''}${b.title} (${b.id})`, `${b.label} · ${b.stage}${b.pr ? ` · ${b.pr}` : ''}${b.session ? ` · ${b.session}` : ''}`, ...(b.why ? [b.why] : []), ...(b.prUrl ? [b.prUrl] : []), 'History:', ...(b.history ?? []).slice(-8).map((h) => `  ${str(h.at, 16).replace('T', ' ')}  ${h.label}  ${h.by}${h.why ? `  ${h.why}` : ''}`), ...((b.log?.lines ?? []).length ? ['Log:', ...b.log.lines.slice(-8).map((l) => `  ${l}`)] : [])].join('\n'); }
   if (body.service) return serviceText(body.service);
   return (body.services ?? []).map((s) => `${str(s.label, 28).padEnd(28)} ${str(s.state, 8).padEnd(8)}${s.lastRun ? ` last ${when(s.lastRun.at)} ${s.lastRun.result}` : ' never ran'}${s.nextRun ? ` · next ${when(s.nextRun)}` : ''}`).join('\n');
 }
