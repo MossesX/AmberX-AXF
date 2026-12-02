@@ -15,7 +15,8 @@ Failing checks:
 {{earlier}}
 ## Where you work
 
-- Branch: `{{branch}}`, cut from `{{base}}`. Worktree: `{{worktree}}`. This is the fix's own branch: it becomes its own small PR.
+- Branch: `{{branch}}`, cut from `{{base}}`. Worktree: `{{worktree}}`. This is the fix's own branch and the head of its own small PR: the lander opens the PR on exactly this branch, so only what is pushed to `{{branch}}` reaches CI and the merge.
+- Push only to `{{branch}}`. Never create, rename or push another branch for the fix (no `lander/…`, no `claude/…`, no second `fix/…`). `node deploy/lander/fix-pr.mjs branch {{fixBuild}}` prints the branch if you need to check it.
 - Never commit to, push to or check out `{{originalBranch}}` (the build's own branch). The lander pushes nothing onto it either.
 - The failed head is there to read, never to merge: `git fetch {{remote}} {{failedHead}}`, then `git diff {{remote}}/{{base}}...{{failedHead}} --stat` shows what the build changes, and `git show {{failedHead}}:<path>` shows a file as the build has it.
 
@@ -26,7 +27,7 @@ Failing checks:
    - Where the cause is in code `{{base}}` already has (a shared module, a check, a fixture, a generated file, a test that is wrong), fix it there.
    - Where the cause is in a file only the build has, or that the build changed, take that file from the failed head (`git checkout {{failedHead}} -- <path>`), fix it, and commit it whole. When the build lands on top, the lander takes your version of every file this PR changed.
 3. Make sure the fix stands by itself: the checks that were red pass on `{{branch}}` as it is, because this PR gets one CI run of its own and must be green on it. Run them, and the checks of every file you touched.
-4. Push: `git push {{remote}} HEAD:{{branch}}`. Then end the session.
+4. Push: `git push {{remote}} HEAD:{{branch}}` (that branch and no other). Then end the session: the launcher hands the build to the lander.
 
 ## Rules
 

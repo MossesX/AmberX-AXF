@@ -33,6 +33,7 @@ for Brett's go), `blocked` (needs Brett), `failed`, `stopped` (cut off: out of c
 ## Active
 
 | Thread | State | Branch | PR | Queued / next | Updated |
+| Fix sessions push to their PR's own branch (`fix-sessions-push-to-their-pr-s-own`, Fable s1-s7): a fix build has one branch (`fixBranchName`, fix-branch@1); the opener cuts it, the fix session pushes to it and the lander and the orchestrator open the PR on it (was a `lander/fix-…` copy the session never pushed to); fix sessions now run the hand-build hooks, so a pushed fix goes to the lander by itself; `fix-pr.mjs branch`, guard in `check-landing-line.mjs`, e2e `deploy/lander/test/fix-branch.test.mjs` | review | `claude/fix-sessions-push-to-their-pr-s-own` | [#1064](https://github.com/MossesX/AmberX-AXF/pull/1064) | All 7 steps done; lander tests 229/229. Report `_claude/builds/reports/fix-sessions-push-to-their-pr-s-own.md`. Needs: merge; the lander picks the change up on its next deploy. | 2026-12-02 |
 | Fix builds open their draft PR on their own fix branch (`fix-builds-open-their-draft-pr-their-own`, Opus s1–s2, Fable s3): a fix build's PR is opened on `fix/<build>-<n>`, the branch its session pushes to and the lander's ownPr() reads, never on `lander/<id>`; that branch gets no empty start commit. p2-sync 87/87, p2-flow 56/56, p2-actions 41, p2-status-contract 53/53. Report `_claude/builds/reports/fix-builds-open-their-draft-pr-their-own.md` | in-pr | `claude/fix-builds-open-their-draft-pr-their-own` | #1057 | All steps ticked: the lander merges it. Live check: the next fix build's draft PR has head `fix/<build>-<n>` | 2026-12-02 |
 | Watchdog switches accounts when credits run out (`watchdog-switches-accounts-when-credits`, Fable s1–s6, Opus s7–s18): a job whose Claude account runs out of credit or hits a usage limit moves to the next account with the SAME model (subscriptions first, API only with overflow on), or waits with one phone alert and resumes by itself; build steps (launcher), lander fixes, Autofixer, split call and the watchdog's account-limit rule + retry pass; Switches tab, health@1 banner, REST/MCP/CLI/voice; report `_claude/builds/reports/watchdog-switches-accounts-when-credits.md` | in-pr | `claude/watchdog-switches-accounts-when-credits` | #1052 | UI Review r-20261130-572e6f30 (3 layouts) | 2026-11-30 |
 | Pipeline tighten-up, all in one build (`pipeline-tighten-up-all-in-one-build`, B-3472, Fable s1–s39): stopped stays stopped and one active build held by the store; lander fix sessions checked, branch-only fixes, transient PR fetch; hand patches, the overnight check-in and the gate drill in the install scripts; GitHub token out of the update script; lander settings with one writer; the Pipeline screen (Map, Services, List, Activity) on one VPS snapshot with REST / MCP / CLI / voice; settings duplicates 35 → 0 (store scopes) | review | `claude/pipeline-tighten-up-all-in-one-build` | #1061 | Waits in UI Review (`r-20261202-5b711b66`): pick the Map design (dense grid, swimlane, flow diagram). After merge the deploy installs the new timers (pipeline status, gate drill, check-in, tmux keepalive) | 2026-12-02 |
@@ -852,64 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-11-30 19:24 UTC · `watchdog-switches-accounts-when-credits` → fixing, note (all) · pipeline
-- 2026-11-30 19:24 UTC · `watchdog-switches-accounts-when-credits` → escalated, note (all) · pipeline
-- 2026-11-30 19:25 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
-- 2026-11-30 19:31 UTC · `whole-console-drivable-by-voice` → queued (all) · claude
-- 2026-11-30 19:31 UTC · `watchdog-switches-accounts-when-credits` → queued (all) · claude
-- 2026-11-30 19:34 UTC · `watchdog-switches-accounts-when-credits` → fixing, note (all) · cli
-- 2026-11-30 19:34 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · cli
-- 2026-11-30 19:35 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
-- 2026-11-30 19:35 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 19:36 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 19:36 UTC · `watchdog-switches-accounts-when-credits` note (all) · pipeline
-- 2026-11-30 19:36 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
-- 2026-11-30 19:39 UTC · `watchdog-switches-accounts-when-credits` note (all) · claude
-- 2026-11-30 20:27 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
-- 2026-11-30 20:30 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
-- 2026-11-30 20:30 UTC · `watchdog-switches-accounts-when-credits` note (all) · orchestrator
-- 2026-11-30 20:32 UTC · `watchdog-switches-accounts-when-credits` → landing, note (all) · pipeline
-- 2026-11-30 20:32 UTC · `watchdog-switches-accounts-when-credits` note (all) · pipeline
-- 2026-11-30 20:32 UTC · `watchdog-switches-accounts-when-credits` → build-complete, note (all) · dispatcher
-- 2026-11-30 20:33 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
-- 2026-11-30 20:38 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci, note (all) · lander
-- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` → queued, note (all) · pipeline
-- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` → running, note (all) · orchestrator
-- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
-- 2026-11-30 20:40 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 20:41 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
-- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` → pending, note (all) · pipeline
-- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` → fixing, note (all) · pipeline
-- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
-- 2026-11-30 20:43 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 21:06 UTC · `lander-ci-fail-fix-goes-out-own-pr` → failed, note (all) · lander
-- 2026-11-30 21:12 UTC · `watchdog-switches-accounts-when-credits` → merging-pr, note (all) · lander
-- 2026-11-30 21:12 UTC · `watchdog-switches-accounts-when-credits` PR 1052 (all) · lander
-- 2026-11-30 21:12 UTC · `watchdog-switches-accounts-when-credits` → pr-pulling-main (all) · lander
-- 2026-11-30 21:13 UTC · `watchdog-switches-accounts-when-credits` → running-ci (all) · lander
-- 2026-11-30 21:30 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
-- 2026-11-30 21:36 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci, note (all) · lander
-- 2026-11-30 21:36 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-11-30 21:42 UTC · `lander-ci-fail-fix-goes-out-own-pr` → failed, note (all) · lander
-- 2026-11-30 21:47 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · lander
-- 2026-11-30 21:48 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 21:48 UTC · `whole-console-drivable-by-voice` note (all) · orchestrator
-- 2026-11-30 21:49 UTC · `whole-console-drivable-by-voice` → landing, note (all) · pipeline
-- 2026-11-30 21:49 UTC · `whole-console-drivable-by-voice` note (all) · pipeline
-- 2026-11-30 21:49 UTC · `whole-console-drivable-by-voice` → build-complete, note (all) · dispatcher
-- 2026-11-30 21:53 UTC · `lander-ci-fail-fix-goes-out-own-pr` → running-ci, note (all) · lander
-- 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` → merging-main (all) · lander
-- 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` → landed, merged, note (all) · lander
-- 2026-11-30 22:31 UTC · `lander-ci-fail-fix-goes-out-own-pr` note (all) · orchestrator
-- 2026-11-30 22:36 UTC · `watchdog-switches-accounts-when-credits` → running-ci, note (all) · lander
-- 2026-11-30 23:19 UTC · `watchdog-switches-accounts-when-credits` → failed, note (all) · lander
-- 2026-11-30 23:19 UTC · `fix-watchdog-switches-accounts-when` added (1 steps) (all) · lander
-- 2026-11-30 23:19 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-11-30 23:20 UTC · `watchdog-switches-accounts-when-credits` note (all) · lander
-- 2026-11-30 23:20 UTC · `fix-watchdog-switches-accounts-when` PR 1053, note (all) · orchestrator
-- 2026-11-30 23:20 UTC · `fix-watchdog-switches-accounts-when` note (all) · lander
-- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` → merging-pr, note (all) · lander
-- 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` PR 1049 (all) · lander
 - 2026-11-30 23:26 UTC · `whole-console-drivable-by-voice` → pr-pulling-main (all) · lander
 - 2026-11-30 23:27 UTC · `whole-console-drivable-by-voice` → running-ci (all) · lander
 - 2026-11-30 23:39 UTC · `fix-watchdog-switches-accounts-when` note (all) · claude
@@ -1252,6 +1195,64 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 06:39 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
 - 2026-12-02 06:41 UTC · `fix-builds-open-their-draft-pr-their-own` → merging-main (all) · lander
 - 2026-12-02 06:41 UTC · `fix-builds-open-their-draft-pr-their-own` → landed, merged, note (all) · lander
+- 2026-12-02 06:41 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
+- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` → merging-pr, note (all) · lander
+- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` PR 1064 (all) · lander
+- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` → pr-pulling-main (all) · lander
+- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` → failed, note (all) · lander
+- 2026-12-02 06:55 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
+- 2026-12-02 07:01 UTC · `fix-sessions-push-to-their-pr-s-own` → running-ci, note (all) · lander
+- 2026-12-02 07:27 UTC · `watchdog-fix-unknown-started-axf-7` added (1 steps) (all) · orchestrator
+- 2026-12-02 07:45 UTC · `fix-sessions-push-to-their-pr-s-own` → failed, note (all) · lander
+- 2026-12-02 07:45 UTC · `fix-fix-sessions-push-to-their-pr-s-own` added (1 steps) (all) · lander
+- 2026-12-02 07:45 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
+- 2026-12-02 07:46 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
+- 2026-12-02 07:46 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
+- 2026-12-02 07:52 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
+- 2026-12-02 07:52 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
+- 2026-12-02 07:53 UTC · `pipeline-2-only-old-dispatcher-can-no` → merging-pr, note (all) · lander
+- 2026-12-02 07:53 UTC · `pipeline-2-only-old-dispatcher-can-no` → pr-pulling-main (all) · lander
+- 2026-12-02 07:54 UTC · `pipeline-2-only-old-dispatcher-can-no` → running-ci (all) · lander
+- 2026-12-02 07:56 UTC · `fix-fix-sessions-push-to-their-pr-s-own` s1 done (all) · orchestrator
+- 2026-12-02 07:56 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → build-complete (all) · headless
+- 2026-12-02 07:57 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
+- 2026-12-02 08:33 UTC · `pipeline-2-only-old-dispatcher-can-no` → failed, note (all) · lander
+- 2026-12-02 08:33 UTC · `fix-pipeline-2-only-old-dispatcher-can` added (1 steps) (all) · lander
+- 2026-12-02 08:33 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 08:34 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 08:34 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 08:37 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 08:37 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 08:40 UTC · `fix-pipeline-2-only-old-dispatcher-can` PR 1067, note (all) · orchestrator
+- 2026-12-02 08:41 UTC · `fix-pipeline-2-only-old-dispatcher-can` → failed, note (all) · lander
+- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → merging-pr, note (all) · lander
+- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` PR 1068 (all) · lander
+- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → pr-pulling-main (all) · lander
+- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → running-ci (all) · lander
+- 2026-12-02 08:43 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 08:43 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 08:51 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 08:51 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 08:55 UTC · `fix-pipeline-2-only-old-dispatcher-can` s1 done (all) · orchestrator
+- 2026-12-02 09:04 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 09:05 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 09:23 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 09:23 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 09:26 UTC · `fix-pipeline-2-only-old-dispatcher-can` → building, note (all) · claude-loop
+- 2026-12-02 09:26 UTC · `fix-pipeline-2-only-old-dispatcher-can` → build-complete (all) · headless
+- 2026-12-02 09:27 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
+- 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → merging-main (all) · lander
+- 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → landed, merged, note (all) · lander
+- 2026-12-02 09:29 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
+- 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
+- 2026-12-02 09:33 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
+- 2026-12-02 09:36 UTC · `fix-sessions-push-to-their-pr-s-own` → pr-pulling-main, note (all) · lander
+- 2026-12-02 09:37 UTC · `fix-sessions-push-to-their-pr-s-own` → running-ci (all) · lander
+- 2026-12-02 10:03 UTC · `fix-sessions-push-to-their-pr-s-own` → merging-pr, note (all) · lander
+- 2026-12-02 10:06 UTC · `watchdog-fix-unknown-started-axf-8` added (1 steps) (all) · orchestrator
+- 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` merged, note (all) · reconciler
+- 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
+- 2026-12-02 10:17 UTC · `fix-sessions-push-to-their-pr-s-own` → landed, note (all) · lander
 
 ## Token passes (log)
 

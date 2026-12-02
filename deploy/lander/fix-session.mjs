@@ -221,8 +221,10 @@ export function defaultFixPrSession(s, { env = process.env, launcher = env.AXF_L
     writeFileSync(brief, `${fixPrBrief({ orig, fixId, branch, n, head, failing, why, log, pr, base: s.base, remote: s.remote, worktree: dir, model: m.key, links: orig.fixPrs || [], originalBranch: [...new Set([orig.branch, ...(orig.steps || []).map((x) => x?.branch), `lander/${orig.id}`].filter(Boolean))].slice(0, 6).join('`, `') })}\n`);
     const args = ['--name', fixId, '--brief', brief, '--log', `${fixId}.log`, '--priority', 'urgent', '--', '--model', MODEL_IDS[m.key], ...CLAUDE_ARGS];
     // a hand build's launch: no build id, step or dispatch token of the lander's goes with it (the launcher files and
-    // ends the record by the session's name). AXF_MODEL_TRIAGED: the gate already answered for this launch
-    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'land-build', AXF_ACTOR: 'lander' };
+    // ends the record by the session's name). AXF_MODEL_TRIAGED: the gate already answered for this launch.
+    // AXF_FIX_BUILD / AXF_FIX_BRANCH (fix-branch@1): the launcher checks the worktree is on the fix build's one branch
+    // (the record's, the PR's head) and runs the hand-build hooks for it, so a clean end pushes there and nowhere else
+    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'land-build', AXF_ACTOR: 'lander', AXF_FIX_BUILD: fixId, AXF_FIX_BRANCH: branch };
     for (const k of ['AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_DISPATCH_TOKEN', 'AXF_AGENT_BOOKED', 'AXF_SESSION']) delete e[k];
     const r = spawnSync('bash', [launcher, ...args], { cwd: dir, encoding: 'utf8', timeout: 180e3, env: e });
     const out = `${r.stdout || ''}\n${r.stderr || ''}`;

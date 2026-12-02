@@ -107,7 +107,8 @@ console.log('a fix build gets its draft PR on its own fix branch, the one its se
 eq(F.prBranch({ id: 'alpha' }), 'lander/alpha', 'a build is on lander/<id>');
 eq(F.prBranch({ id: 'alpha', branch: 'claude/alpha' }), 'lander/alpha', 'a build with its own branch but no fixFor stays on lander/<id>');
 eq(F.prBranch({ id: 'fix-alpha-1', branch: 'fix/alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'fix/alpha-1', 'a fix build is on fix/<build>-<n>');
-eq(F.prBranch({ id: 'fix-alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'lander/fix-alpha-1', 'a fix build without a branch falls back to lander/<id>');
+eq(F.prBranch({ id: 'fix-alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'fix/alpha-1', 'a fix build without a branch is on the branch its id names, never a lander/<id> copy');
+ok(!F.seedsStartCommit({ id: 'fix-alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'nor does a fix build without a branch get a start commit');
 ok(F.seedsStartCommit({ id: 'alpha' }), 'lander/<id> may get the empty start commit');
 ok(!F.seedsStartCommit({ id: 'fix-alpha-1', branch: 'fix/alpha-1', fixFor: { build: 'alpha', attempt: 1 } }), 'a fix branch never gets one (the session push must stay a fast-forward)');
 { const fb = { id: 'fix-alpha-1', title: 'Fix CI: alpha (attempt 1)', branch: 'fix/alpha-1', fixFor: { build: 'alpha', attempt: 1 } };

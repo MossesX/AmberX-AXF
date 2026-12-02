@@ -8,9 +8,11 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../core/landing-line.mjs';
+import { fixBranchName, isFixBranch, FIX_BRANCH_PREFIX } from '../core/fix-pr.mjs';
 import { clashBounceStep } from '../../apps/console-web/plugins/build-orchestrator/pipeline-core.mjs'; // land-clash bounce: the dispatcher's side of a conflict (axf-plugin:build-orchestrator)
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -310,7 +312,7 @@ t('checking: a cancelled run keeps the entry checking, logs a retry on the attem
 // The fix-PR scenario every port replays (fixtures/landing-line-fix-pr.json): 701 goes red, fix attempt 1 goes red too,
 // fix attempt 2 lands, 701 lands on top with only the red checks read; 702 lands in between (the line moves on).
 const H1 = sha('b', 1);
-const fixEntry = (n, pr) => ({ pr, build: `fix-b701-${n}`, branch: `fix/b701-${n}`, title: 'Fix CI: Build 701', head: sha('d', n), fixFor: { entry: 'pr-701', build: 'b701', attempt: n, failedHead: H1, failedChecks: ['android', 'conformance'] } });
+const fixEntry = (n, pr) => ({ pr, build: `fix-b701-${n}`, branch: fixBranchName('b701', n), title: 'Fix CI: Build 701', head: sha('d', n), fixFor: { entry: 'pr-701', build: 'b701', attempt: n, failedHead: H1, failedChecks: ['android', 'conformance'] } });
 const FIX_EVENTS = [
   { type: 'start', id: 'pr-701', at: T(1), mainSha: sha('f', 1) },
   { type: 'merged-main', id: 'pr-701', at: T(2), sha: sha('a', 1) },
@@ -637,6 +639,46 @@ t('commands: every hand action the line offers is declared once, with a REST pat
   const ids = L.LINE_COMMANDS.map((c) => c.id);
   assert.deepEqual(ids, ['landing-list', 'landing-add', 'landing-pause', 'landing-resume', 'landing-skip', 'landing-move', 'landing-move-up', 'landing-on']);
   for (const c of L.LINE_COMMANDS) { assert.ok(c.path.startsWith('/landing') && c.cli && c.title && c.description && ['read', 'write'].includes(c.effect), c.id); }
+});
+
+// ------------------------------------------------------------------ fix-branch@1: one maker of a fix build's branch
+
+/**
+ * Where a fix branch name could be made: the lander, the launcher, the framework's engines and CLIs, the orchestrator,
+ * the console's build server and scripts. Tests pin the literal on purpose; baked framework copies (src/axf) follow the
+ * framework at the next re-bake. A line that carries `fix-branch@1: not a branch` (a route, a label) is left alone.
+ */
+const FIX_BRANCH_SCOPE = ['deploy', 'framework/core', 'framework/cli', 'framework/plan', 'framework/spec', 'apps/console-web/plugins/build-orchestrator', 'apps/console-web/server', 'apps/console-web/scripts']; // the orchestrator is in the guard's scope (axf-plugin:build-orchestrator)
+const FIX_BRANCH_MAKERS = ['framework/core/fix-pr.mjs', 'deploy/lander/fix-pr.mjs'];
+/** A fix branch literal: a lander copy of a fix branch, or the fix prefix with a name put after it in code or shell. */
+const FIX_BRANCH_LITERALS = [/(^|[^\w./-])lander\/fix-/, /['"`]fix\/\$\{/, /['"`]fix\/['"`]\s*\+/, /(^|[^\w./-])fix\/\$[A-Za-z_{(]/];
+export function fixBranchLiterals(files, read) {
+  const out = [];
+  for (const f of files) {
+    if (!/\.(mjs|js|cjs|ts|tsx|sh|py)$/.test(f) || FIX_BRANCH_MAKERS.includes(f) || f === 'framework/spec/check-landing-line.mjs') continue;
+    if (/(^|\/)(test|tests|fixtures|node_modules)\//.test(f) || /(\.test\.|(^|\/)test[.-][^/]*$)/.test(f) || f.includes('/src/axf/')) continue;
+    let text = ''; try { text = read(f); } catch { continue; }
+    text.split('\n').forEach((line, i) => { if (!line.includes('fix-branch@1: not a branch') && FIX_BRANCH_LITERALS.some((re) => re.test(line))) out.push(`${f}:${i + 1}  ${line.trim().slice(0, 140)}`); });
+  }
+  return out;
+}
+t('fix-branch@1: fixBranchName is the one maker of a fix build\'s branch, from the original and the attempt or from the fix build\'s id', () => {
+  assert.equal(fixBranchName('skins', 2), `${FIX_BRANCH_PREFIX}skins-2`); assert.equal(fixBranchName('fix-skins-2'), fixBranchName('skins', 2));
+  assert.equal(fixBranchName('other-id'), `${FIX_BRANCH_PREFIX}other-id`); assert.equal(fixBranchName(''), ''); assert.equal(fixBranchName(null, 1), '');
+  assert.ok(isFixBranch(fixBranchName('skins', 1)) && !isFixBranch('lander/skins') && !isFixBranch(FIX_BRANCH_PREFIX));
+  // the line's own fix request names its branch with it
+  assert.equal(L.fixRequest({ id: 'pr-9', pr: 9, build: 'skins', head: sha('a', 1), branch: 'claude/skins' }, { failing: ['tests'], attempt: 3 }).branch, fixBranchName('skins', 3));
+});
+t('fix-branch@1: the guard finds a fix branch literal and leaves routes, comments on other branches and the makers alone', () => {
+  const src = { 'deploy/x.mjs': 'const br = `fix/${build}-${n}`;', 'deploy/y.sh': 'git push origin "HEAD:fix/$name"', 'deploy/z.mjs': "const head = 'lander/fix-' + id;", 'deploy/q.mjs': "const br = 'fix/' + id;",
+    'deploy/ok.mjs': "const a = `lander/${id}`; const url = `/api/fix/${id}`; // fix/<build>-<n>", 'deploy/route.mjs': 'call(`fix/${id}`); // fix-branch@1: not a branch', 'deploy/lander/fix-pr.mjs': 'export const x = `fix/${id}`;', 'deploy/lander/test/a.test.mjs': "'lander/fix-b-1'" };
+  assert.deepEqual(fixBranchLiterals(Object.keys(src), (f) => src[f]).map((x) => x.split(':')[0]), ['deploy/x.mjs', 'deploy/y.sh', 'deploy/z.mjs', 'deploy/q.mjs']);
+});
+t('fix-branch@1: no file but fix-pr.mjs builds a fix branch string (opener, session and lander read one name)', () => {
+  const ls = spawnSync('git', ['ls-files', '--', ...FIX_BRANCH_SCOPE], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(ls.status, 0, 'git ls-files');
+  const found = fixBranchLiterals(ls.stdout.split('\n').filter(Boolean), (f) => readFileSync(join(ROOT, f), 'utf8'));
+  assert.deepEqual(found, [], `a fix branch name is built outside fix-pr.mjs (use fixBranchName, or the branch on the fix build's record):\n${found.join('\n')}`);
 });
 
 console.log(`check-landing-line: ${n} checks passed`);

@@ -72,6 +72,7 @@
       "deploy/test/claude-headless-brief.test.sh",
       "framework/spec/LIVE-DEMO.md",
       "framework/spec/check-landing-line.mjs",
+      "deploy/lander/test/fix-branch.test.mjs",
       "deploy/watchdog/cron.mjs",
       "deploy/watchdog/layer2.mjs",
       "apps/console-web/scripts/status-table-shots.mjs",

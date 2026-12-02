@@ -251,7 +251,7 @@ export function rulesOnBranch({ s, git, b, branch, buildRules }) {
 
 // ------------------------------------------------------------------ one tick
 
-/** The PR branch of the group in flight (or the next one): lander/<build>[-k], k = PRs opened so far + 1. */
+/** The PR branch of the group in flight (or the next one): lander/<build>[-k], k = PRs opened so far + 1. A fix build's PR is never on it: its head is the fix branch itself (`fixPrHead`, fix-branch@1). */
 const branchFor = (b, opened) => L.groupBranch(b.id, opened);
 const openedCount = (b) => { const l = L.landingOf(b); return l.merged.length + l.closed.length; };
 /** What a new head starts without: the CI and rules records of the old one. */
@@ -731,6 +731,33 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
      * draft opened when the build started). → the PR, or null (several branches, no open PR on it, GitHub not
      * answering: the lander then makes its own). A draft is marked ready first; one that can't be is left alone.
      */
+    /**
+     * The head of a fix build's PR (fix-branch@1): the fix build's own branch, as its record has it (`fixBranchName`
+     * made it when the build was opened), when that branch is on the remote. '' for any other build.
+     */
+    const fixPrHead = (steps) => {
+      if (!FP.isFixBuild(b)) return '';
+      const br = L.ownBranch(b, steps) || FP.branchOf({ store: fixStore, build: b.id }).branch;
+      if (!br || br === s.base || L.isLanderBranch(br)) return '';
+      git(['fetch', '-q', s.remote, `+refs/heads/${br}:refs/remotes/${s.remote}/${br}`], { timeout: 180000 });
+      return git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${br}`]).code ? '' : br;
+    };
+    /**
+     * A fix build opened before fix-branch@1 may still have a PR on a lander copy of its branch (the draft the
+     * orchestrator opened on `copy`, holding only a start commit): that PR is closed and the copy deleted, so the fix
+     * build has one PR, on the branch its session pushes to. Best effort; a failure is logged and nothing else changes.
+     */
+    const retireFixCopy = async (copy, fixHead) => {
+      if (!copy || copy === fixHead || !L.isLanderBranch(copy)) return;
+      try {
+        const open = await gh('GET', `/repos/${s.slug}/pulls?state=open&head=${encodeURIComponent(`${s.slug.split('/')[0]}:${copy}`)}`);
+        for (const p of (Array.isArray(open) ? open : []).filter((x) => Number(x?.number))) {
+          await gh('PATCH', `/repos/${s.slug}/pulls/${p.number}`, { state: 'closed' });
+          act(`PR #${p.number} was on ${copy}, a copy the fix session never pushed to: closed; the fix build's PR is on ${fixHead}`);
+        }
+        if (!git(['ls-remote', '--exit-code', '--heads', s.remote, copy], { timeout: 90000 }).code) git(['push', '-q', s.remote, '--delete', copy], { timeout: 90000 });
+      } catch (e) { log(L.say(b, `the old PR on ${copy} was not closed: ${str(e.message, 200)}`)); }
+    };
     const ownPr = async (steps) => {
       const br = L.ownBranch(b, steps);
       if (!br || br === s.base || L.isLanderBranch(br)) return null;
@@ -768,7 +795,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const split = L.landingOf(b).split;
         const groups = L.groupSteps(g.waiting, sizes, cfg.sizeCapLines, { split, branchOf });
         const steps = groups[0];
-        const k = openedCount(b) + 1; const branch = branchFor(b, k);
+        const k = openedCount(b) + 1; let branch = branchFor(b, k);
         const total = openedCount(b) + groups.length;
         // a landing run starts at build-complete with its own attempt count: what the dispatcher counted before is not the lander's
         const fresh = b.status === 'build-complete' ? { landing: { attempt: 0, fixes: null, ...NEW_HEAD } } : {};
@@ -783,17 +810,25 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           act(`PR #${n} is the build's own (${str(own.head?.ref, 200)}): taken as it is, no second PR`);
           return 'pr-pulling-main';
         }
-        act(`merging ${steps.length} step branch(es) into ${branch} (${steps.reduce((t, x) => t + sizes[x.id], 0)} lines; cap ${cfg.sizeCapLines}; ${groups.length} PR(s) left)`);
-        const c = G.combineSteps({ s, git, branch, branches: steps.map(branchOf), dry, log });
-        if (c.conflicts) return fail('clash-steps', { why: `${c.between.join(' and ')} conflict in code (${c.conflicts.slice(0, 4).join(', ')})`, groupSize: steps.length });
-        if (!c.ok) return fail('infra', { why: c.error });
+        // a fix build's PR is on the fix branch itself (fix-branch@1): the branch the opener cut and its session pushes to
+        // is the PR's head, never a lander/… copy of it, so whatever the session pushes is what CI reads and what merges
+        const fixHead = fixPrHead(steps);
+        if (FP.isFixBuild(b) && !fixHead) return fail('infra', { why: `the fix branch ${FP.branchOf({ store: fixStore, build: b.id }).branch} is not on ${s.remote}: its PR is opened on that branch and no other` });
+        if (fixHead && !dry) await retireFixCopy(branch, fixHead);
+        if (fixHead) { branch = fixHead; act(`fix build: its PR is opened on its own branch ${branch} (${steps.reduce((t, x) => t + sizes[x.id], 0)} lines), the one its session pushes to`); }
+        else {
+          act(`merging ${steps.length} step branch(es) into ${branch} (${steps.reduce((t, x) => t + sizes[x.id], 0)} lines; cap ${cfg.sizeCapLines}; ${groups.length} PR(s) left)`);
+          const c = G.combineSteps({ s, git, branch, branches: steps.map(branchOf), dry, log });
+          if (c.conflicts) return fail('clash-steps', { why: `${c.between.join(' and ')} conflict in code (${c.conflicts.slice(0, 4).join(', ')})`, groupSize: steps.length });
+          if (!c.ok) return fail('infra', { why: c.error });
+        }
         let pr = null;
         try {
           const open = await gh('GET', `/repos/${s.slug}/pulls?state=open&head=${encodeURIComponent(`${s.slug.split('/')[0]}:${branch}`)}`);
           pr = Array.isArray(open) && open[0] ? open[0] : null;
           if (!pr && !dry) {
             const title = `${str(b.title || b.id, 100)}${total > 1 ? ` (part ${k} of ${total})` : ''}`;
-            const body = [`Build \`${b.id}\`: ${steps.length} step(s) in one PR, opened by the lander (deploy/lander/run.mjs). It pulls main, runs CI once and merges by itself.`, '', ...steps.map((x) => `- ${x.id}: ${str(x.title || x.text, 120)} (\`${branchOf(x)}\`)`)].join('\n');
+            const body = [fixHead ? `Fix build \`${b.id}\` for \`${FP.originalId(b)}\`: the fix's own PR, on the branch its session pushes to (\`${branch}\`), opened by the lander (deploy/lander/run.mjs). It runs CI once and merges by itself.` : `Build \`${b.id}\`: ${steps.length} step(s) in one PR, opened by the lander (deploy/lander/run.mjs). It pulls main, runs CI once and merges by itself.`, '', ...steps.map((x) => `- ${x.id}: ${str(x.title || x.text, 120)} (\`${branchOf(x)}\`)`)].join('\n');
             pr = await gh('POST', `/repos/${s.slug}/pulls`, { title, head: branch, base: s.base, body });
           }
         } catch (e) { return fail('infra', { why: `opening the PR: ${e.message}` }); }
