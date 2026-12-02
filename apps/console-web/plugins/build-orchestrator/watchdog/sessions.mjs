@@ -101,7 +101,9 @@ export function normSettings(raw = {}) {
 }
 export const settingsFile = (env = process.env) => join(pipeDir(env), 'build-watchdog-settings.json');
 /** The keys Settings → Plugins → Build orchestrator → Watchdog edits (and `set`, PUT watchdog/settings, MCP, voice). */
-export const SETTING_KEYS = ['enabled', 'intervalMin', 'staleMin', 'graceMin', 'maxRetries', 'retryOtherAccount', 'fyi', 'cooldownMin', 'fillSlots'];
+// the settings this file stores: build-watchdog@1's own (framework/core/build-watchdog.mjs DEFAULTS, the one list of
+// them) and the ones added here (EXTRA_DEFAULTS). Made from the two tables, so no name is written out again
+export const SETTING_KEYS = Object.freeze([...new Set([...Object.keys(W.DEFAULTS), ...Object.keys(EXTRA_DEFAULTS)])]);
 /** Save a patch of SETTING_KEYS (unknown keys are refused), normalized; returns the saved settings. */
 export function saveSettings(patch = {}, { by = process.env.AXF_ACTOR || 'cli', env = process.env } = {}) {
   const bad = Object.keys(patch).filter((k) => !SETTING_KEYS.includes(k));

@@ -128,5 +128,20 @@ t('account on / off has one owner (Claude accounts): the pipeline keeps no switc
   assert.deepEqual(PL.migrateSettings().filter((l) => l.group === 'accounts.onOff'), [], 'it runs once');
 });
 
+t('the plugin keeps no second list of a setting it does not own: watchdog keys and expected-state keys come from their owners', async () => {
+  const W = await import('../../../../../framework/core/build-watchdog.mjs');
+  const S = await import('../watchdog/sessions.mjs');
+  assert.deepEqual([...S.SETTING_KEYS].sort(), [...new Set([...Object.keys(W.DEFAULTS), ...Object.keys(S.EXTRA_DEFAULTS)])].sort(), 'the recovery watchdog\'s keys are its two default tables');
+  for (const k of Object.keys(W.DEFAULTS)) assert.ok(S.SETTING_KEYS.includes(k), `${k} of build-watchdog@1 is settable`);
+  // the Expected state screen names the watchdog's settings; every name it has is one the watchdog's own file defines
+  const ES = await import('../../../../../deploy/expected-state/watchdog-core.mjs');
+  const web = readFileSync(new URL('../web/expectedStateApi.ts', import.meta.url), 'utf8');
+  const table = /export const SETTING_TITLE = \{([^}]*)\} as const;/.exec(web)?.[1] ?? '';
+  const named = [...table.matchAll(/(?:^|,)\s*([A-Za-z]+):\s*'/g)].map((m) => m[1]);
+  assert.ok(named.length >= 9, `the screen names the settings (${named.join(', ')})`);
+  for (const k of named) assert.ok(k in ES.DEFAULT_SETTINGS, `${k} is a setting of the expected-state watchdog`);
+  assert.doesNotMatch(web, /SETTING_KEYS = \[/, 'the screen keeps no list of its own');
+});
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`settings-sources (pipeline): ${n} passed`);

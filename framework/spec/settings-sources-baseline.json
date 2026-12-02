@@ -1,29 +1,15 @@
 {
  "$axf": "settings-sources-baseline@1",
  "readme": "Setting key names defined in more than one store today (framework/cli/settings-audit.mjs sameName). A ratchet: check-settings-sources.mjs fails on a key that is not listed, on a listed key that gains a store, and on a count above `count`. It only goes down: `--write-baseline` after a duplicate got its one owner.",
- "count": 25,
+ "count": 12,
  "keys": {
-  "bannersFirst": [
-   "apps/console-web/src",
-   "plugin:plugin-manager"
-  ],
-  "cache": [
-   "apps/console-web/src",
-   "plugin:plugin-manager"
-  ],
   "cleanup": [
    "deploy/expected-state",
-   "deploy/lander",
-   "plugin:build-orchestrator"
-  ],
-  "diskPct": [
-   "deploy/expected-state",
-   "plugin:build-orchestrator"
+   "deploy/lander"
   ],
   "dryRun": [
    "deploy/expected-state",
-   "framework/cli",
-   "plugin:build-orchestrator"
+   "framework/cli"
   ],
   "enabled": [
    "deploy/expected-state",
@@ -32,80 +18,37 @@
    "framework/cli",
    "framework/core",
    "plugin:approvals-banner",
-   "plugin:build-orchestrator",
    "plugin:voice-notes"
   ],
   "graceMin": [
    "deploy/watchdog",
-   "framework/core",
-   "plugin:build-orchestrator"
-  ],
-  "graceSec": [
-   "deploy/expected-state",
-   "plugin:build-orchestrator"
-  ],
-  "idle": [
-   "apps/console-web/src",
-   "plugin:plugin-manager"
+   "framework/core"
   ],
   "intervalMin": [
    "deploy/expected-state",
    "plugin:build-orchestrator",
    "plugin:chat-viewer"
   ],
-  "loadFactor": [
-   "deploy/expected-state",
-   "plugin:build-orchestrator"
-  ],
   "maxAttempts": [
    "deploy/lander",
    "deploy/watchdog",
    "framework/core"
   ],
-  "maxRetries": [
-   "framework/core",
-   "plugin:build-orchestrator"
-  ],
-  "modes": [
-   "apps/console-web/src",
-   "plugin:plugin-manager"
-  ],
   "notify": [
    "deploy/expected-state",
-   "framework/cli",
-   "plugin:build-orchestrator"
+   "framework/cli"
   ],
   "on": [
    "plugin:approvals-banner",
    "plugin:wake-listener"
   ],
-  "order": [
-   "apps/console-web/src",
-   "plugin:plugin-manager"
-  ],
-  "pins": [
-   "apps/console-web/src",
-   "plugin:plugin-manager"
-  ],
-  "preloadCount": [
-   "apps/console-web/src",
-   "plugin:plugin-manager"
-  ],
   "project": [
    "framework/libs/hubsync",
    "plugin:output-recorder"
   ],
-  "serverWatch": [
-   "deploy/expected-state",
-   "plugin:build-orchestrator"
-  ],
   "sound": [
    "plugin:activity",
    "plugin:approvals-banner"
-  ],
-  "staleMin": [
-   "framework/core",
-   "plugin:build-orchestrator"
   ],
   "tools": [
    "framework/core",
