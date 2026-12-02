@@ -132,6 +132,14 @@ try {
   await t('idle slots with Queue work trigger a tick; an idle spell nothing fixes is recorded as idle-slots', () => {
     fresh();
     const q = { ...build('waiting'), status: 'queued', pipeline: { queuedAt: ago(5) } };
+    // Pipeline 2 only (Dec 2 2026): once the builds@1 dispatcher is retired, a queued builds@1 build is no fill work
+    // (queueWork answers none), so the watchdog never ticks the dispatcher for it and records no idle spell
+    if (!W.queueWork({ builds: [q] }).length) {
+      const r = W.fillSlots({ slotsOf: () => ({ free: 2 }), storeOf: () => ({ builds: [q] }), tickOf: () => { throw new Error('no tick: a queued builds@1 build is not fill work'); } });
+      assert.equal(r.rounds, 0); assert.deepEqual(r.launched, []); assert.equal(r.idle, null);
+      assert.ok(!existsSync(join(dirs.pipe, 'selfcheck-request.json')), 'no dispatcher self-check is asked for');
+      return;
+    }
     const ticks = [];
     const launched = W.fillSlots({ slotsOf: () => ({ free: 2 }), storeOf: () => ({ builds: [q] }), tickOf: () => { ticks.push(1); return { ran: true, launched: ticks.length === 1 ? ['waiting'] : [] }; } });
     assert.ok(ticks.length >= 1); assert.deepEqual(launched.launched, ['waiting']); assert.equal(launched.idle, null);
