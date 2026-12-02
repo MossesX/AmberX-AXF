@@ -722,13 +722,14 @@ export const FILL_DEFAULTS = Object.freeze({
   maxLaunchesPerRound: 12,
   /** Split Pending builds that clash with nothing running are queued and launched by the planner (the Claude setting builds.autoQueuePending). */
   autoQueuePending: false,
-  /** Subscriptions first, then API accounts when every subscription account is full or out. */
-  apiOverflow: true,
   /** Optional budget for API launches this round: { capUsd, spentUsd, perLaunchUsd }; null = no cap here (the account's own caps still hold). */
   budget: null,
 });
 export const FILL_KINDS = ['step', 'build', 'pending'];
-const normFill = (s) => ({ ...FILL_DEFAULTS, ...(s && typeof s === 'object' ? s : {}), budget: s?.budget && typeof s.budget === 'object' ? s.budget : null });
+// API overflow (subscriptions first, then API accounts when every subscription account is full or out) is the
+// pipeline's setting, not the planner's: its one default lives with its owner (the orchestrator's pipeline settings) and
+// the caller passes it in. A caller that passes none gets it on, as the owner ships it.
+const normFill = (s) => ({ ...FILL_DEFAULTS, ...(s && typeof s === 'object' ? s : {}), apiOverflow: s?.apiOverflow !== false, budget: s?.budget && typeof s.budget === 'object' ? s.budget : null });
 const list = (v) => (Array.isArray(v) ? v : []);
 const prioRank = (p) => { const n = parseInt(String(p ?? '').replace(/^P/, ''), 10); return Number.isInteger(n) ? n : 2; };
 

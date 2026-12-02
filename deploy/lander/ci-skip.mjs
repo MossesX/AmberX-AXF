@@ -34,7 +34,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as DF from '../../framework/core/data-files.mjs';
 import * as L from './lander-core.mjs';
-import { FIXED_BY_PR, fixedByPr } from '../../framework/core/gate-rules.mjs';
+import { CI_SKIP_DEFAULTS, FIXED_BY_PR, fixedByPr } from '../../framework/core/gate-rules.mjs';
 import { lastFixPr } from '../../framework/core/fix-pr.mjs';
 
 export const RECORD_FRAME = 'ci-skip-record@1';
@@ -42,8 +42,13 @@ export const RECORD_FRAME = 'ci-skip-record@1';
 export const ASK_STATE = 'ci-skip-ask';
 /** The state of a build whose landing skips CI. */
 export const SKIP_STATE = 'ci-skip';
-/** The starting rules, as the gate rule set carries them: both on, both decided case by case. */
-export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, rules: Object.freeze({ 'docs-only': Object.freeze({ on: true, decide: 'ask' }), 'last-step-only-failure': Object.freeze({ on: true, decide: 'ask' }) }) });
+/**
+ * The starting rules, as the gate rule set carries them: each on, each decided as the rule set's own defaults say.
+ * Made from gate-rules@1 CI_SKIP_DEFAULTS (framework/core/gate-rules.mjs), the one list of them: the lander declares
+ * no rule and no default of its own.
+ */
+const startingRules = (d) => Object.freeze({ enabled: d.enabled, rules: Object.freeze(Object.fromEntries(Object.entries(d.rules).map(([id, r]) => [id, Object.freeze({ on: true, decide: r.decide })]))) });
+export const DEFAULT_SETTINGS = startingRules(CI_SKIP_DEFAULTS);
 
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n));
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});

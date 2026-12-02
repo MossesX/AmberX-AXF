@@ -1,12 +1,8 @@
 {
  "$axf": "settings-sources-baseline@1",
  "readme": "Setting key names defined in more than one store today (framework/cli/settings-audit.mjs sameName). A ratchet: check-settings-sources.mjs fails on a key that is not listed, on a listed key that gains a store, and on a count above `count`. It only goes down: `--write-baseline` after a duplicate got its one owner.",
- "count": 35,
+ "count": 25,
  "keys": {
-  "apiOverflow": [
-   "framework/core",
-   "plugin:build-orchestrator"
-  ],
   "bannersFirst": [
    "apps/console-web/src",
    "plugin:plugin-manager"
@@ -19,10 +15,6 @@
    "deploy/expected-state",
    "deploy/lander",
    "plugin:build-orchestrator"
-  ],
-  "closeFinishedAfterSec": [
-   "framework/cli",
-   "plugin:agent-slots"
   ],
   "diskPct": [
    "deploy/expected-state",
@@ -52,10 +44,6 @@
    "deploy/expected-state",
    "plugin:build-orchestrator"
   ],
-  "guardWarnTrips": [
-   "framework/cli",
-   "plugin:agent-slots"
-  ],
   "idle": [
    "apps/console-web/src",
    "plugin:plugin-manager"
@@ -74,17 +62,9 @@
    "deploy/watchdog",
    "framework/core"
   ],
-  "maxHeavy": [
-   "framework/cli",
-   "plugin:agent-slots"
-  ],
   "maxRetries": [
    "framework/core",
    "plugin:build-orchestrator"
-  ],
-  "minFreeGb": [
-   "framework/cli",
-   "plugin:agent-slots"
   ],
   "modes": [
    "apps/console-web/src",
@@ -107,25 +87,13 @@
    "apps/console-web/src",
    "plugin:plugin-manager"
   ],
-  "pollSec": [
-   "framework/cli",
-   "plugin:agent-slots"
-  ],
   "preloadCount": [
    "apps/console-web/src",
    "plugin:plugin-manager"
   ],
-  "priorityRules": [
-   "framework/cli",
-   "plugin:agent-slots"
-  ],
   "project": [
    "framework/libs/hubsync",
    "plugin:output-recorder"
-  ],
-  "rules": [
-   "deploy/lander",
-   "framework/core"
   ],
   "serverWatch": [
    "deploy/expected-state",
@@ -138,14 +106,6 @@
   "staleMin": [
    "framework/core",
    "plugin:build-orchestrator"
-  ],
-  "swapWarnMb": [
-   "framework/cli",
-   "plugin:agent-slots"
-  ],
-  "swapWarnMin": [
-   "framework/cli",
-   "plugin:agent-slots"
   ],
   "tools": [
    "framework/core",
