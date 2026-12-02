@@ -108,17 +108,25 @@ jobs:
       - run: node framework/cli/crew-say.mjs check                 # crew-sections@1: every section that posts in the group chat has an owner on the crew (registry, events, literal ids)
       - run: node framework/spec/check-agent-slots.mjs              # agent-slots@1: cap, queue order, priority, auto-start, finished sessions closed, memory guard, hot reload, heavy lock, claude-headless.sh end to end
       - run: node framework/spec/check-build-limit.mjs              # build-limit@1: hard limit counts what really runs, N+1 refused (claude-headless.sh end to end), Brett-only set, docker/slice caps, only Queued builds take slots
-      - run: node framework/spec/check-settings-sources.mjs         # settings-sources@1: one stored key and one wording per setting; the CI check fails on an alias registered or stored again, a key name in two stores, a screen keeping its own copy
+      - run: node framework/spec/check-pipeline-cli.mjs             # `axf pipeline status|events|service`: asks the console for the routes REST serves, with the token; --local reads the same snapshot without it
+      - run: node framework/spec/check-settings-sources.mjs         # settings-sources@1: one stored key and one wording per setting; the CI check fails on an alias registered or stored again, a key name in two stores, a screen keeping its own copy; the resolver refuses a write from a store that is not the owner; duplicates ratchet (settings-sources-baseline.json) only goes down
       - run: node framework/spec/check-build-lock.mjs               # build-lock@1: one live session per build: tmux axf-<id>*, claude pids in the worktree, a heartbeat lock that expires; double dispatch refused
       - run: node framework/spec/check-watchdog-keep-landed.mjs     # watchdog-keep-landed@1: a build whose step branches are all in main is marked landed with the merging PR; the verdict is pure, the git side runs on a throwaway repo
       - run: node framework/spec/check-reaper.mjs                   # vps-reaper@1: finished claude -p killed and handed to the lander, working builds never touched, dead tmux / ghost slots / ownerless heavy locks / leftover test servers / stale temp folders cleared, every kill logged + noted + one FYI
       - run: node deploy/claude-token-save.test.mjs                 # rotated Claude tokens: saved back at once to every store of that login, never to another account
       - run: node deploy/claude-shared-login.test.mjs               # two builds on one Claude account: a forced renewal in one, the other keeps working
       - run: node deploy/claude-login-notify.test.mjs               # every Claude sign-in verified and every token refresh confirmed saved: one phone alert each, never a token
+      - run: node deploy/model-scoped-limits.test.mjs               # model-scoped limits: a simulated Fable-only limit moves Fable to another account, Opus stays, the account is never benched as a whole (router, switch, pipeline candidates, Pipeline 2.0 picker, launcher)
       - run: node deploy/claude-workers.test.mjs                    # worker accounts: routing, limits, failover, cost per account
       - run: node --test 'deploy/watchdog/*.test.mjs'              # pipeline-watchdog@2: stuck statuses, dead tmux, usage limits → failed + retried forward on another account; layer 3 heals and alerts once; schedules retire the old crons
       - run: node --test deploy/expected-state/expected-state.test.mjs   # expected-state@1: no allowed list (one build ID): check answers from the builds store, the list commands are retired, store / reset / history
       - run: AXF_PIPELINE_CONSOLE=off node --test deploy/expected-state/cause.test.mjs   # expected-state-cause@1: what launched each stop (dispatcher under cron, lander, units, sessions, statusBy), blocks + the launch gate, one Fable fix build per block, repeat offenders escalated, clear
+      - run: node --test deploy/gate-drill/drill.test.mjs               # gate-drill@1: every pipeline gate run against a sandbox (never the live store) and reported caught or missed; a gate that stops nothing or throws is a miss; the service: last report, one alert only on a miss (declared in notify.json), run requests from the console, the installer
+      - run: node --test deploy/pipeline-status/service-act.test.mjs    # a pipeline service's switch (on, off, run now): only the pipeline's own units, off needs confirm, the console's container files a request the host does
+      - run: node --test deploy/pipeline-status/services.test.mjs       # the services section of the pipeline status: the lander, watchdogs, orchestrator tick, check-in, gate drill and every axf timer and cron job with state, last run and result, next run, a settings pointer and a log tail (fake systemctl / journalctl)
+      - run: node --test deploy/pipeline-status/events.test.mjs         # pipeline-events@1: the activity feed from the builds journal, the lander log and the watchdog log; the since cursor gives only what happened since; idle ticks and repeated findings are not events
+      - run: node --test deploy/pipeline-status/status.test.mjs         # pipeline-snapshot@1: stages Pending through Installed, slot lanes, the active build, gates with state and last trip, held / stopped / failed with age, freshness; the CLI against a temp store
+      - run: node --test deploy/claude-loop/loop.test.mjs               # claude-loop@1: the overnight check-in's settings (one true source, validated, short names never stored), the interval onto the timer, run requests from the console, never touched by the watchdogs
       - run: AXF_PIPELINE_CONSOLE=off node --test deploy/expected-state/watchdog.test.mjs   # expected-state-watchdog@1: sessions / claude -p / active builds against the file, kill + park (archivedFrom, restore), grace, store jump flagged, the Pipeline Autofixer never touched, interval 5-20, dry run, FYI, units
       - run: node deploy/account-switch.test.mjs                    # account-switch@1 on the host: claude-workers.mjs switch benches the from-account, picks the same model (subscriptions first, API only with overflow), writes one record, exit 6 = wait
       - run: node deploy/worker-routing.test.mjs                    # workers-api-routing: routing rules, per-account limits and queues, API spend caps, who may raise a cap
@@ -278,6 +286,9 @@ jobs:
           pip install --quiet shellcheck-py==0.10.0.1
           shellcheck -x framework/deploy/*.sh
           bash framework/deploy/test.sh
+          for f in deploy/claude-loop/*.sh deploy/tmux-keepalive/keepalive.sh deploy/gate-drill/install.sh deploy/pipeline-status/install.sh; do bash -n "$f"; done
+          shellcheck deploy/claude-loop/run.sh deploy/claude-loop/test.sh deploy/tmux-keepalive/keepalive.sh
+          bash deploy/claude-loop/test.sh   # the overnight check-in: never queues or starts a build, memory outside the checkout, one at a time, headless through claude-headless.sh
       - name: Agent add-ons — every *.addon.json / addons/<id>/addon.json passes validateAddon (framework/core/agents.ts)
         run: npx -y tsx framework/spec/check-addons.mts
       - name: Plugin lifecycle — plugins that follow plugin-lifecycle@1 have install/uninstall scripts and no stale references
@@ -457,6 +468,8 @@ jobs:
             npx -y tsx framework/spec/check-web-client.mts             # SSE reader, API client library, typed catalog models (fixture + real files)
             npx -y tsx framework/spec/check-watch-live.mts             # watch-live@1: focus params, asset hot swap (no reload), registry, targets, focus file, Vite plugin
             python apps/console-web/server/test_alerts.py
+            python apps/console-web/server/test_pipeline_status.py         # GET /api/pipeline/status: live on the host, the VPS's last snapshot in the container (fresh or stale), the console's own before one is written, behind auth; GET /api/pipeline/events: the activity feed with its since cursor
+            python apps/console-web/server/test_settings_sources.py        # settings-sources@1 resolver (Python twin): a write from a store that is not the key's owner is refused; same fixture as the JS resolver
             python apps/console-web/server/test_build_id.py                # build-id@1: POST/GET /api/build-id run the one maker in Node; Python makes no id
             python apps/console-web/server/test_wall_users.py
             python apps/console-web/server/test_hub_pages.py
@@ -484,6 +497,10 @@ jobs:
             python apps/console-web/plugins/build-orchestrator/server/test_rejected.py   # build-id@1: rejected builds list; un-reject is 403 for the console token, agents and sessions  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/plan-studio-2/server/test_orchestrate.py  # sent plans through the server: 409 while locked, the orchestrator's steps listed, its actions through axf.build-dispatch@1, cancel unlocks  # axf-plugin:plan-studio-2
             python apps/console-web/plugins/build-orchestrator/server/test_watchdogs.py  # build-watchdogs@1 routes: status, one flat settings map (bad keys and values 400), Run asks the host, the systems check item  # axf-plugin:build-orchestrator
+            python apps/console-web/plugins/build-orchestrator/server/test_gate_drill.py  # the gate drill's routes: last report, gate list, run (a request from the console, a sandbox run on the host); every route has its plugin command (MCP, voice); the miss alert is declared  # axf-plugin:build-orchestrator
+            python apps/console-web/plugins/build-orchestrator/server/test_lander_settings.py  # the lander's settings on console-control: the declared list is the lander's own, appended last in the inventory, found by 'lander' / 'size cap', read and set through the lander's one writer, bad values refused  # axf-plugin:build-orchestrator
+            python apps/console-web/plugins/build-orchestrator/server/test_pipeline_api.py  # status API parity: the MCP tools pipeline_status / pipeline_events / pipeline_service (plugin commands, with voice phrases) answer exactly what GET /api/pipeline/* answers; the CLI asks the same routes  # axf-plugin:build-orchestrator
+            python apps/console-web/plugins/build-orchestrator/server/test_checkin.py  # the overnight check-in's routes: status, settings patch (validated, 400 on a bad value), on / off, run now; every route has its plugin command (MCP, voice)  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/build-orchestrator/server/test_expected_state.py  # expected-state@1 routes: the seed before a file exists, launch / allow / finish / store / reset through the real CLI, who + why + the request word for word, 400 / 404 / 409 refusals  # axf-plugin:build-orchestrator
             python apps/console-web/plugins/gate/test_auto_lander.py   # server auto-lander: gate REST routes, MCP parity with the CLI, systems-check item  # axf-plugin:gate
           } 2>&1 | tee /tmp/web-tests.log

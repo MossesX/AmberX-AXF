@@ -144,6 +144,13 @@
       ],
       "today": "/projects/amberx-axf/_data/ci-skip"
     },
+    "accounts": {
+      "label": "Claude account switch log",
+      "kinds": [
+        "record"
+      ],
+      "today": "/projects/amberx-axf/_data/accounts"
+    },
     "_meta": {
       "label": "Store state",
       "kinds": [

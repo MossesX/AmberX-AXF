@@ -121,5 +121,37 @@ eq([sent().length, typeOf(sent()[1]), sent()[1].meta.model, sent()[1].meta.waiti
 S.switchJob({ job: 'axf-n', from: 'w2', model: 'fable', why: 'usage-limit', text: WEEKLY, exclude: ['w1', 'w2', 'console'] }, nenv, now);
 eq(sent().length, 2, 'waiting again sends nothing new');
 
+console.log('one credit checker: limitSeen');
+clear(); config({ workers: ['w2', 'w1'] });
+// everything that sees a limit hands it here: the classifier reads the text, the limit record keeps it
+let seen = S.limitSeen({ account: 'w2', text: WEEKLY, by: 'watchdog' }, env, now);
+eq([seen.marked, seen.kind, seen.limit.until, seen.by], [true, 'usage-limit', '2026-12-01T03:00:00.000Z', 'watchdog'], 'a usage limit marks the account out until the reset the message gives');
+eq(X.status(env, now).accounts.find((a) => a.name === 'w2').limited?.until, '2026-12-01T03:00:00.000Z', 'the limit record (the one store) has it');
+clear();
+seen = S.limitSeen({ account: 'w1', text: 'Credit balance is too low' }, env, now);
+eq([seen.marked, seen.kind], [true, 'credits'], 'out of credit is marked the same way');
+clear();
+seen = S.limitSeen({ account: 'w1', text: 'the build printed: check the usage limit docs\nAll tests passed' }, env, now);
+eq([seen.marked, seen.kind, seen.limit], [false, 'none', null], 'words the classifier does not call a limit mark nothing');
+ok(!X.status(env, now).accounts.find((a) => a.name === 'w1').limited, 'and the account keeps working');
+seen = S.limitSeen({ account: 'w1', text: 'session log ended', why: 'usage-limit', by: 'recovery-watchdog' }, env, now);
+eq([seen.marked, seen.kind], [true, 'usage-limit'], 'a caller that saw the limit itself says so (why)');
+let threw = ''; try { S.limitSeen({ account: 'not a name', text: WEEKLY }, env, now); } catch (e) { threw = e.message; }
+ok(/not an account name/.test(threw), 'a bad account name is refused');
+// switchJob marks through the same entry: the record a switch leaves is the record limitSeen leaves
+clear();
+const viaSwitch = S.switchJob({ job: 'axf-one', from: 'w2', model: 'opus', why: 'usage-limit', text: WEEKLY }, env, now).record.resetAt;
+const limA = JSON.parse(readFileSync(join(W, 'worker-state.json'), 'utf8')).limits.w2;
+clear();
+const limB = S.limitSeen({ account: 'w2', text: WEEKLY, why: 'usage-limit' }, env, now).limit;
+eq([viaSwitch, limA.until, limA.reason], [limB.until, limB.until, limB.reason], 'a switch and a direct hand-in leave the same limit');
+// the CLI's `limit --kind usage` goes through it too; a dead login stays the workers' own record
+clear();
+writeFileSync(join(tmp, 'run.log'), `${WEEKLY}\n`);
+c = cli('limit', 'w1', '--kind', 'usage', '--log', join(tmp, 'run.log'));
+ok(c.code === 0 && /^w1 out until /.test(c.out), `claude-workers.mjs limit --kind usage marks through limitSeen (${c.out || c.err})`);
+c = cli('limit', 'w2', '--kind', 'auth', '--log', join(tmp, 'run.log'));
+eq(JSON.parse(readFileSync(join(W, 'worker-state.json'), 'utf8')).limits.w2.kind, 'auth', 'a dead login is marked the workers\' way');
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\naccount-switch (host): ${passed} checks passed`);

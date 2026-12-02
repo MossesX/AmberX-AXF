@@ -449,7 +449,8 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # one with usage, and the one build account that is out starts nothing (the dispatcher retries on another account).
   no_account=""
   if [[ -n "$account" && "$account" != active && "$account" != live && -f "$WORKERS_JS" ]] && command -v node >/dev/null; then
-    if out_line="$(node "$WORKERS_JS" out "$account" 2>/dev/null)"; then
+    # model-scoped: out for THIS run's model? A limit for another model only (a Fable limit, an Opus run) is not out
+    if out_line="$(node "$WORKERS_JS" out "$account" ${model:+--model "$model"} 2>/dev/null)"; then
       if [[ -n "$build_pick" && "$account" == "$build_pick" ]]; then no_account="the one build account $account is $out_line"
       else build_note "Asked for $account, but it is $out_line: picking another account with usage left"; tried_workers="$account"; account=""; fi
     else on_worker=1 tried_workers="$account"   # an asked-for worker that hits a limit moves to the next worker too
@@ -459,7 +460,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     wait_for_worker "$tried_workers"
     if [[ -n "$worker" ]]; then on_worker=1 account="$worker" tried_workers="${tried_workers:+$tried_workers,}$worker"
       [[ "$worker_kind" == api ]] && build_note "Routed to API account $worker (billed per token) by a routing rule"
-    elif [[ -n "$build_pick" ]] && ! node "$WORKERS_JS" out "$build_pick" >/dev/null 2>&1; then account="$build_pick"
+    elif [[ -n "$build_pick" ]] && ! node "$WORKERS_JS" out "$build_pick" ${model:+--model "$model"} >/dev/null 2>&1; then account="$build_pick"
       build_note "The one build account $build_pick can't take more now (its queue is full): this run uses it anyway"
     elif [[ -n "$build_pick" ]]; then no_account="the one build account $build_pick is out"
     elif [[ -n "$tried_workers" ]]; then no_account="every Claude account is out or full (asked for ${tried_workers%%,*})"
@@ -492,8 +493,9 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # Several Claude accounts: when the run stops because its account ran out of credit or hit a usage limit, it moves to
   # the next saved account that has the SAME model and carries on (account-switch@1, framework/spec/ACCOUNT-SWITCH.md;
   # `claude-workers.mjs switch`), at most once per saved account. No account with the model left: the run parks as
-  # waiting-for-account and the watchdog's retry pass resumes it. AXF_ACCOUNT_SWITCH=off (or a run without its own
-  # login) keeps the older path below: the next worker, or AI keys switching the shared login (AXF_ACCOUNT_SWITCHES, 3).
+  # waiting-for-account and the watchdog's retry pass resumes it. AXF_ACCOUNT_SWITCH=off = no switching at all: the
+  # older "next worker on a usage limit" path is gone (one credit checker, Dec 1 2026). Only a dead login still moves a
+  # worker's run to the next worker, or AI keys switches the shared login (AXF_ACCOUNT_SWITCHES, 3).
   # the hard limit, right before claude starts: wait for a place whatever the queue says (never N+1 at once)
   # (exit 3 = still full after a day: not started; any other failure is a broken gate: say so and start, the enforcer still counts)
   gate_ok=1 st=0
@@ -552,8 +554,11 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
       if [[ "${AXF_ACCOUNT_SWITCH:-on}" != off ]]; then
         lim_kind="$(node "$WORKERS_JS" classify --exit "$st" --log "$log" ${raw:+--raw "$raw"} 2>/dev/null | grep -xE 'credits|usage-limit' | head -1)"
       fi
-      # a dead login (and a limit with the switch path off) is marked out the old way; `switch` marks a limit itself
-      [[ -n "$hit" && -z "$lim_kind" ]] && limit_line="$(node "$WORKERS_JS" limit "$login_account" --kind "$hit" --log "$log" ${raw:+--raw "$raw"} 2>&1)"
+      # one credit checker (Dec 1 2026): a credit or usage limit is read by the classifier above and marked by `switch`
+      # only. Words in the log that the classifier does not call a limit bench nobody, and with the switch path off no
+      # usage limit is marked here either. A dead login is not a credit matter: it is marked out the workers' way.
+      [[ "$hit" == usage && -z "$lim_kind" ]] && hit=""
+      [[ "$hit" == auth && -z "$lim_kind" ]] && limit_line="$(node "$WORKERS_JS" limit "$login_account" --kind auth --log "$log" ${raw:+--raw "$raw"} 2>&1)"
     fi
     if [[ -n "$lim_kind" ]]; then
       # Account switch on a limit (framework/spec/ACCOUNT-SWITCH.md): the run moves to the next account that has the

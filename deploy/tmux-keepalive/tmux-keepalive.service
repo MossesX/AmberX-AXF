@@ -1,0 +1,16 @@
+# tmux-keepalive.service — makes sure the always-on tmux server runs in its own scope (tmux-keepalive.scope) with one
+# idle session, so no service's cgroup kill ever takes the build sessions with it (deploy/tmux-keepalive/keepalive.sh).
+# Installed by axf_tmux_keepalive_install (framework/deploy/axf-deploy.sh), called from deploy/install-console.sh;
+# @DIR@ is the checkout (/opt/axf). KillMode=process: the scope it starts must outlive this oneshot.
+[Unit]
+Description=AXF tmux keepalive: the always-on tmux server in its own scope
+After=multi-user.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/usr/bin/env bash @DIR@/deploy/tmux-keepalive/keepalive.sh
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

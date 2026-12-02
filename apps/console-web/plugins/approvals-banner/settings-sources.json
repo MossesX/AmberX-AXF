@@ -1,0 +1,27 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "The approvals banner's part of settings-sources@1 (framework/schemas/settings-sources.json): its three small stores are namespaces, so their common words (enabled, on, sound) are this plugin's alone.",
+  "scopes": [
+    {
+      "scope": "approvals.alarm",
+      "module": "plugin:approvals-banner/web/alarm.ts",
+      "decl": "ALARM_DEFAULTS",
+      "label": "Approvals alarm",
+      "why": "The alarm that rings for a waiting approval: its switch and sound."
+    },
+    {
+      "scope": "approvals.notice",
+      "module": "plugin:approvals-banner/web/alarm.ts",
+      "decl": "NOTICE_DEFAULTS",
+      "label": "Approvals notice",
+      "why": "The one-off notice for a new approval."
+    },
+    {
+      "scope": "approvals.overlay",
+      "module": "plugin:approvals-banner/web/overlay.ts",
+      "decl": "OVERLAY_DEFAULTS",
+      "label": "Approvals overlay",
+      "why": "The overlay shown over other apps while an approval waits."
+    }
+  ]
+}

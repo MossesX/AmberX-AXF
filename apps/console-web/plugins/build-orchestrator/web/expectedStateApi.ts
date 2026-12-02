@@ -23,9 +23,14 @@ export type GuardRun = { at: string; lines?: string[]; findings: { kind: string;
 export type Block = { id: string; launcher: { key: string; kind?: string; name?: string }; thing: string; count: number; refused?: number; firstAt: string; lastAt: string; fix?: { build: string; at: string }; cleared?: { at: string; by: string; why: string } };
 export type Status = { settings: Settings; last: Pass | null; parked: Record<string, { from: string; at: string; why: string }>; blocks: Block[] };
 
-export const SETTING_KEYS = ['enabled', 'dryRun', 'intervalMin', 'graceSec', 'notify', 'serverWatch', 'cleanup', 'diskPct', 'loadFactor'] as const;
-export type SettingKey = (typeof SETTING_KEYS)[number];
-export const SETTING_TITLE: Record<SettingKey, string> = { enabled: 'Watchdog on', dryRun: 'Dry run (decide and tell, stop nothing)', intervalMin: 'Check every (minutes, 5 to 20)', graceSec: 'Grace for a new session (seconds)', notify: 'FYI to the phone', serverWatch: 'Watch the server (disk, load, console)', cleanup: 'Clean up and stop the cause by itself', diskPct: 'Disk use that starts a cleanup (%)', loadFactor: 'Load is high above cores ×' };
+/**
+ * What the screen calls each watchdog setting. The settings themselves have one owner, the watchdog's own file
+ * (deploy/expected-state/watchdog-core.mjs DEFAULT_SETTINGS): this table only names them, and the screen's key list is
+ * made from it (the watchdog's tests hold the two together).
+ */
+export const SETTING_TITLE = { enabled: 'Watchdog on', dryRun: 'Dry run (decide and tell, stop nothing)', intervalMin: 'Check every (minutes, 5 to 20)', graceSec: 'Grace for a new session (seconds)', notify: 'FYI to the phone', serverWatch: 'Watch the server (disk, load, console)', cleanup: 'Clean up and stop the cause by itself', diskPct: 'Disk use that starts a cleanup (%)', loadFactor: 'Load is high above cores ×' } as const;
+export type SettingKey = keyof typeof SETTING_TITLE;
+export const SETTING_KEYS = Object.keys(SETTING_TITLE) as SettingKey[];
 const NUMBER_KEYS: readonly string[] = ['intervalMin', 'graceSec', 'diskPct', 'loadFactor'];
 export const isSettingKey = (k: string): k is SettingKey => (SETTING_KEYS as readonly string[]).includes(k);
 const truthy = (v: unknown) => v === true || ['on', 'true', '1', 'yes'].includes(String(v).toLowerCase());

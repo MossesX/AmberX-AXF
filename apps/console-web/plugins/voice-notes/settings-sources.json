@@ -1,0 +1,13 @@
+{
+  "$axf": "settings-sources@1",
+  "readme": "Voice notes' part of settings-sources@1 (framework/schemas/settings-sources.json): its settings are a namespace.",
+  "scopes": [
+    {
+      "scope": "voice-notes",
+      "module": "plugin:voice-notes/web/core.ts",
+      "decl": "DEFAULT_SETTINGS",
+      "label": "Voice notes",
+      "why": "Voice notes' own settings (its switch, triggers and lists)."
+    }
+  ]
+}

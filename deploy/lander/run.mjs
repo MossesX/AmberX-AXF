@@ -95,7 +95,8 @@ import { fileURLToPath } from 'node:url';
 import * as L from './lander-core.mjs';
 import * as G from './git.mjs';
 import { makeStore, memoryStore } from './store.mjs';
-import { FIX_MODEL, defaultFixEnd, defaultFixId, defaultFixPrSession, defaultFixSession, fixPrWorktree, fixWorktree } from './fix-session.mjs';
+import * as LS from './settings.mjs';
+import { FIX_ALIVE_GRACE_MS, FIX_MODEL, defaultFixAlive, defaultFixEnd, defaultFixId, defaultFixPrSession, defaultFixSession, fixPrWorktree, fixWorktree } from './fix-session.mjs';
 // account-switch@1: read through the module namespace so the lander still loads where fix-session.mjs has no fixLimitState yet
 import * as FS from './fix-session.mjs';
 import * as FP from './fix-pr.mjs';
@@ -282,7 +283,7 @@ export function defaultCodeRefresh(s) {
   };
 }
 
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixAlive = defaultFixAlive(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -416,6 +417,15 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     }
     return seen.includes('running') || seen.includes('missing') ? 'running' : seen.includes('failure') ? 'failure' : seen.includes('unknown') ? 'unknown' : 'none';
   };
+  /** Does the red run on `head` name only files main does not have? (L.fixPlace over the files at that head.) */
+  const branchOnlyFix = (head, text) => {
+    try {
+      const tree = git(['ls-tree', '-r', '--name-only', head]);
+      if (tree.code !== 0) return { branchOnly: false, reason: '', files: [] };
+      const named = L.failingFiles(text, tree.out.split('\n').filter(Boolean));
+      return L.fixPlace(named, (f) => git(['cat-file', '-e', `refs/remotes/${s.remote}/${s.base}:${f}`]).code === 0);
+    } catch (e) { log(`fix place: ${str(e.message, 200)}`); return { branchOnly: false, reason: '', files: [] }; }
+  };
   /** The branch of each PR this tick has seen (a PR's own head ref: the lander's lander/… branch, or the build's own). */
   const branchByPr = new Map();
 
@@ -447,11 +457,38 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const n = live ? live.attempt : F.nextFixAttempt(b);
     const fixB = live ? known.get(live.build) || null : null;
     const started = Number(fr.fix?.n) === n && fr.fix?.build ? fr.fix : null;
-    if (live && fixB && started?.session && ['sending', 'building'].includes(fixB.status)) return said(`fix attempt ${n} (${live.build}, ${started.session}) works on ${live.branch}`);
+    // never relaunch an archived fix build (Dec 1 2026): archived means over (cancelled by hand, or its session ended
+    // with nothing to land). Its attempt closes on the link, and the next attempt goes out as a new build off main
+    // after the backoff; nothing is ever started again under the archived build's name
+    if (live && fixB && (fixB.status === 'archived' || fixB.archived === true)) {
+      const cur = known.get(b.id) || b;
+      const next = plusMin(L.fixBackoffMinutes(n + 1, cfg));
+      const { fix: _over, ...rest } = cur.failure || {};
+      put(b.id, { fixPrs: F.withFixPr(F.normFixPrs(cur.fixPrs), { ...live, state: 'ci-red', at }), failure: { ...rest, notBefore: next }, note: `Lander: fix attempt ${n} (${live.build}) was archived: it is not started again. Fix attempt ${n + 1} goes out off ${s.base} as its own build.` });
+      try { fixEnd({ git, id: fixB.id, why: `lander: fix build ${fixB.id} was archived` }); } catch (e) { log(L.say(b, `fix end: ${str(e.message, 200)}`)); }
+      tell(`fix attempt ${n} (${live.build}) was archived: not started again; attempt ${n + 1} goes out at ${next}`);
+      return said(`fix attempt ${n} (${live.build}) was archived: attempt ${n + 1} goes out at ${next} (backoff)`);
+    }
+    // every pass: is the fix build's session really there? A record that says "building" is not proof. A session gone
+    // from tmux is marked ended (on the fix build and on this build's fix record) and started again once, at once; it
+    // never counts as busy. One that is there is never given a second session.
+    let diedNow = false;
+    if (live && fixB && started?.session && ['sending', 'building'].includes(fixB.status)) {
+      const young = Date.parse(at) - Date.parse(started.at || at) < FIX_ALIVE_GRACE_MS;
+      let up = null; try { up = young || (started.queued && fixB.status !== 'building') ? null : await fixAlive(started.session, live.build); } catch (e) { log(L.say(b, `tmux: ${str(e.message, 200)}`)); }
+      if (up !== false) return said(`fix attempt ${n} (${live.build}, ${started.session}) works on ${live.branch}`);
+      const why = `its session ${started.session} is gone from tmux`;
+      put(fixB.id, { status: 'failed', failure: { kind: 'session-dead', status: fixB.status, why, at, retry: 'relaunch', session: started.session }, note: `Lander: ${why}: marked ended.` });
+      const dead = Math.max(0, Number(started.dead) || 0) + 1;
+      const cur = known.get(b.id) || b;
+      put(b.id, { failure: { ...cur.failure, fix: { ...started, session: '', dead, ended: { at, session: started.session, why: 'tmux session gone' } } } });
+      tell(`fix attempt ${n} (${live.build}): ${why}; marked ended${dead === 1 ? ', started again now' : ', started again after the backoff'}`);
+      diedNow = dead === 1;
+    }
     // the next attempt after a red one, or the same attempt started again (its session never started, crashed, or ended
     // with nothing to land): after the backoff on the record (`lander retry <build>` makes it due now)
     const launches = Math.max(0, Number(started?.launches) || 0);
-    if (fr.notBefore && Date.parse(at) < Date.parse(fr.notBefore)) return said(`fix attempt ${n} ${launches ? 'is started again' : 'goes out'} at ${fr.notBefore} (backoff)`);
+    if (!diedNow && fr.notBefore && Date.parse(at) < Date.parse(fr.notBefore)) return said(`fix attempt ${n} ${launches ? 'is started again' : 'goes out'} at ${fr.notBefore} (backoff)`);
     const text = fr.log || (fr.jobIds?.length ? await logOf(fr.jobIds) : '');
     const ask = { store: fixStore, git, s, build: b.id, head: fr.head, failing: fr.failing || [], why: fr.why, pr: fr.pr, at, log };
     let o = FP.open(ask);
@@ -464,6 +501,10 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     }
     if (!o.ok) { tell(`fix attempt ${n} was not opened: ${o.why} (again on the next tick)`); return said(`fix attempt ${n} was not opened: ${o.why}`); }
     if (o.created) tell(`CI red: fix attempt ${n} goes out as its own PR (${o.build}, ${o.branch} off ${s.base}); nothing is pushed onto this build's branch`);
+    // never a duplicate: a session of this fix build that is alive in tmux is the one at work, whatever the record says
+    { let up = null; try { up = await fixAlive(str(started?.session, 120), o.build); } catch { up = null; }
+      if (up === true) return said(`fix attempt ${n} (${o.build}) has a live session in tmux: no second one is started`); }
+    const deadCount = Math.max(0, Number((known.get(b.id) || b).failure?.fix?.dead) || 0);
     let job;
     try { job = (await fixPr({ git, orig: known.get(b.id) || b, fix: known.get(o.build) || o.record, branch: o.branch, n, head: fr.head, failing: fr.failing || [], pr: fr.pr, why: fr.why, log: text, at })) || {}; }
     catch (e) { job = { exit: 1, why: str(e.message, 200) }; }
@@ -472,7 +513,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const cur = known.get(b.id) || b;
     put(b.id, {
       // notBefore: when this attempt is started again, should its session be gone by then without a fix
-      failure: { ...cur.failure, notBefore: plusMin(L.backoffMinutes(launches + 1, cfg)), fix: { at, head: str(fr.head, 64), session: ok ? str(job.session, 120) : '', n, model: job.model || FIX_MODEL, build: o.build, branch: o.branch, launches: launches + 1, ...(job.queued ? { queued: true } : {}), ...(ok ? {} : { why }) } },
+      failure: { ...cur.failure, notBefore: plusMin(L.backoffMinutes(launches + 1, cfg)), fix: { at, head: str(fr.head, 64), session: ok ? str(job.session, 120) : '', n, model: job.model || FIX_MODEL, build: o.build, branch: o.branch, launches: launches + 1, ...(deadCount ? { dead: deadCount } : {}), ...(job.queued ? { queued: true } : {}), ...(ok ? {} : { why }) } },
       ...(ok && !launches ? { note: `Lander: fix attempt ${n} started (${o.build}${job.session ? `, ${job.session}` : ''}, ${job.model || FIX_MODEL}) on ${o.branch}.` } : {}),
     });
     if (ok) tell(`fix attempt ${n} ${job.queued ? 'waits for a slot' : launches ? 'started again' : 'started'} (${o.build}${job.session ? `, ${job.session}` : ''}, ${job.model || FIX_MODEL})`);
@@ -881,6 +922,17 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           const text = dry ? '' : await logOf(ci.jobIds);
           const infra = L.ciInfra(ci, text);
           const ctx = { why: `CI is red on ${head.slice(0, 9)} (${ci.failing.slice(0, 3).join(', ') || 'checks failed'})${infra ? ': an infra error with no test output' : onFix ? ` on top of fix PR #${onFix.pr}` : ''}`, head, pr: g.inFlight.pr, failing: ci.failing, runIds: ci.runIds, jobIds: ci.jobIds, infra, ...(text ? { log: text } : {}) };
+          // where the fix goes: when every file the failing log names exists only on this build's branch (not on
+          // main), a fix PR off main could not touch them: the fix goes on the build's own branch (recorded as
+          // fixOnBranch with its reason). A fix build never gets one: red, it is closed and the next attempt goes out
+          if (!infra && text && !L.isFixBuild(b)) {
+            const place = branchOnlyFix(head, text);
+            if (place.branchOnly) {
+              ctx.branchOnly = place;
+              write({ fixOnBranch: { at, reason: place.reason, files: place.files, head }, note: `Lander: CI is red on ${head.slice(0, 9)}: ${place.reason}. No fix PR is opened for it.` });
+              act(`fix on its own branch: ${place.reason}`);
+            }
+          }
           return fail('ci-red', ctx);
         }
         // nothing red, nothing running, but a required check has not reported on this head: not green yet
@@ -937,7 +989,9 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         if (dry) { out.waiting = `would merge PR #${g.inFlight.pr} at ${git(['rev-parse', `${s.remote}/${branch}`]).out.slice(0, 9)}`; return 'stop'; }
         // right before the merge, never on what the tick fetched minutes ago (the build rules alone may run 20 minutes)
         const stale = G.fetchFresh({ s, git, branch });
-        if (stale) return fail('infra', { why: `the PR head could not be read again right before the merge (${stale}): nothing merges blind`, pr: g.inFlight.pr });
+        // a PR fetch that failed is transient (the remote, the network): nothing merges blind, no failure is recorded
+        // and no attempt is used; the next pass fetches again
+        if (stale) { act(`PR fetch failed right before the merge of #${g.inFlight.pr} (${stale}): tried again on the next pass`); out.waiting = `PR fetch failed (${stale}): tried again on the next pass`; return 'stop'; }
         const head = git(['rev-parse', `${s.remote}/${branch}`]).out;
         const pr = await prOf(g.inFlight.pr);
         let mergeSha = '';
@@ -1380,11 +1434,15 @@ export async function main(argv) {
     return print({ ok: true, build: id, row, status: b.status, attempt: n, needsBrett: L.isHeld(b), failure: b.failure || null, statusLog: b.statusLog || [], landing: L.landingOf(b) }, `${id}: ${b.status}${n ? ` (landing attempt ${n})` : ''}${L.isHeld(b) ? ` · stopped, needs Brett: ${b.failure?.stopped || ''}` : ''}\n${(b.statusLog || []).map((x) => `  ${x.at} ${x.status} by ${x.by}${x.why || x.note ? ` · ${x.why || x.note}` : ''}`).join('\n')}`);
   }
   if (cmd === 'set') {
-    const [k, v] = rest.filter((x) => !x.startsWith('--') && x !== flag('--by'));
-    if (!k || !(k in L.DEFAULTS) || v === undefined) { process.exitCode = 2; return print({ ok: false, error: `set <${Object.keys(L.DEFAULTS).join('|')}> <value>` }, `usage: set <key> <value>; keys: ${Object.keys(L.DEFAULTS).join(', ')}`); }
-    const cur = G.readJson(files(s).config, {}) || {};
-    G.writeJson(files(s).config, { ...cur, [k]: v, updatedAt: nowIso(), updatedBy: flag('--by') || 'cli' });
-    return print({ ok: true, key: k, value: readConfig(s)[k], settings: readConfig(s) }, `${k} = ${readConfig(s)[k]}`);
+    // the lander's settings have one writer: deploy/lander/settings.mjs (validated; a refused value saves nothing).
+    // `set key value` (the older form) and `set key=value…` both go through it
+    const args = rest.filter((x) => !x.startsWith('--') && x !== flag('--by'));
+    try {
+      if (!args.length) throw new LS.SettingError(`set key=value…; keys: ${LS.KEYS.join(', ')}`);
+      const r = LS.save(LS.parsePairs(args), { by: flag('--by') || 'cli', e: { ...process.env, AXF_LANDER_DIR: s.dataDir } });
+      const k = Object.keys(LS.parsePairs(args))[0];
+      return print({ ok: true, key: k, value: readConfig(s)[k], changed: r.changed, settings: readConfig(s) }, r.changed.length ? r.changed.map((x) => `${x} = ${readConfig(s)[x]}`).join('\n') : 'nothing to change');
+    } catch (e) { process.exitCode = 2; return print({ ok: false, code: 'invalid', error: e.message, key: e.key || '' }, `refused: ${e.message}`); }
   }
   if (cmd === 'config' || cmd === 'settings') { const c = readConfig(s); return print({ ok: true, settings: c }, Object.entries(c).map(([k, v]) => `${k} = ${v}`).join('\n')); }
   if (cmd === 'pause' || cmd === 'resume') {

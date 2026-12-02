@@ -247,7 +247,7 @@ test('the chain at its third attempt shows on the lander status (the systems che
   assert.ok(!L.isHeld(b));
 });
 
-test('a fix session that does not start, or ends with nothing to land, is started again for the same attempt after the backoff: never a new attempt, never a stop', async () => {
+test('a fix session that does not start is started again for the same attempt after the backoff: never a new attempt, never a stop', async () => {
   const r = repo({ 'claude/b': { 'b.txt': 'b\n' } });
   const gh = github(r, ciBy(new Set([headOf(r, 'claude/b')]))); gh.logs[7] = 'FAIL tests';
   const now = clock(); const store = memoryStore([one('b', 'claude/b')], { now });
@@ -256,8 +256,7 @@ test('a fix session that does not start, or ends with nothing to land, is starte
   const fixPr = (job) => {
     jobs.push(job.n);
     if (mode === 'no-start') return { exit: 3, why: 'no account can take it' };
-    if (mode === 'empty') { const f = store.list.find((q) => q.id === job.fix.id); f.status = 'archived'; f.archivedFrom = 'building'; return { exit: 0, session: 'axf-fix-b-1--joey' }; }
-    store.list.find((q) => q.id === job.fix.id).status = 'building'; // started again under the same name: the hand-build hook carries the record on
+    store.list.find((q) => q.id === job.fix.id).status = 'building'; // started under the same name: the hand-build hook carries the record on
     return fake(job);
   };
   const opts = base(r, gh, store, now, { fixPr });
@@ -267,16 +266,59 @@ test('a fix session that does not start, or ends with nothing to land, is starte
   assert.match(out.waiting, /the session of fix attempt 1 did not start: no account can take it/);
   now.add(1); out = await tick(opts);
   assert.equal(jobs.length, 1, 'not hammered every tick'); assert.match(out.waiting, /fix attempt 1 is started again at .* \(backoff\)/);
-  now.add(L.backoffMinutes(1) + 1); mode = 'empty';
+  now.add(L.backoffMinutes(1) + 1);
   await tick(opts);
-  assert.equal(jobs.length, 2); assert.equal(byId(store, 'b').failure.fix.launches, 2);
-  assert.equal(byId(store, 'fix-b-1').status, 'archived', 'the session ended with nothing to land');
+  assert.equal(jobs.length, 2, 'started again, still not starting'); assert.equal(byId(store, 'b').failure.fix.launches, 2);
   now.add(L.backoffMinutes(2) + 1); mode = 'ok';
   const outs = await run(opts, now, () => byId(store, 'b').status === 'landed');
   b = byId(store, 'b');
   assert.equal(b.status, 'landed', outs.map((o) => o.waiting).join(' | '));
   assert.deepEqual(jobs, [1, 1, 1], 'the same attempt, three starts');
   assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.state]), [[1, 'fix-landed']]);
+});
+
+test('an archived fix build is never started again: its attempt closes and the next attempt goes out as a new build', async () => {
+  const r = repo({ 'claude/b': { 'b.txt': 'b\n' } });
+  const gh = github(r, ciBy(new Set([headOf(r, 'claude/b')]))); gh.logs[7] = 'FAIL tests';
+  const now = clock(); const store = memoryStore([one('b', 'claude/b')], { now });
+  const jobs = []; const ended = [];
+  const fake = fixSessionFake(r, store, { files: (job) => ({ 'fix.txt': `attempt ${job.n}\n` }) });
+  let archive = true;
+  const fixPr = (job) => {
+    jobs.push(job.fix.id);
+    // the session ends with nothing to land (or Brett cancels it): the fix build is archived
+    if (archive) { const f = store.list.find((q) => q.id === job.fix.id); f.status = 'archived'; f.archivedFrom = 'building'; return { exit: 0, session: `axf-${job.fix.id}--joey` }; }
+    return fake(job);
+  };
+  const opts = base(r, gh, store, now, { fixPr, fixEnd: ({ id }) => { ended.push(id); return { ok: true }; } });
+  await tick(opts);
+  assert.deepEqual(jobs, ['fix-b-1']); assert.equal(byId(store, 'fix-b-1').status, 'archived');
+  // pass after pass, backoff or not: the archived build is never given another session
+  now.add(L.backoffMinutes(1) + 1);
+  let out = await tick(opts);
+  let b = byId(store, 'b');
+  assert.deepEqual(jobs, ['fix-b-1'], 'no second session under the archived build\'s name');
+  assert.deepEqual(b.fixPrs.map((l) => [l.build, l.attempt, l.state]), [['fix-b-1', 1, 'ci-red']], 'its attempt is closed on the link');
+  assert.equal(b.failure.fix, undefined); assert.equal(b.failure.retry, 'fix-pr', 'the build still waits for a fix: never a stop');
+  assert.match(out.waiting, /fix attempt 1 \(fix-b-1\) was archived: attempt 2 goes out at .* \(backoff\)/);
+  assert.ok(b.notes.some((n) => /was archived: it is not started again/.test(n.text))); assert.deepEqual(ended, ['fix-b-1'], 'its worktree goes');
+  now.add(1); await tick(opts);
+  assert.deepEqual(jobs, ['fix-b-1'], 'attempt 2 waits its backoff');
+  // attempt 2 is a new build with its own id and branch; the archived one stays archived
+  archive = false; now.add(L.fixBackoffMinutes(2) + 1);
+  const outs = await run(opts, now, () => byId(store, 'b').status === 'landed');
+  b = byId(store, 'b');
+  assert.equal(b.status, 'landed', outs.map((o) => o.waiting).join(' | '));
+  assert.deepEqual(jobs, ['fix-b-1', 'fix-b-2']); assert.equal(byId(store, 'fix-b-1').status, 'archived');
+  assert.deepEqual(b.fixPrs.map((l) => [l.build, l.state]), [['fix-b-1', 'ci-red'], ['fix-b-2', 'fix-landed']]);
+});
+
+test('fix-pr.mjs open refuses an archived fix build: nothing is cut, created or linked for it', () => {
+  const r = repo({ 'claude/b': { 'b.txt': 'b\n' } });
+  const now = clock(); const store = memoryStore([one('b', 'claude/b', { status: 'failed', failure: { kind: 'ci-red', retry: 'fix-pr', status: 'running-ci' }, fixPrs: [{ build: 'fix-b-1', pr: 0, branch: 'fix/b-1', attempt: 1, state: 'fix-pending', at: '2026-11-19T12:00:00.000Z' }] }), { id: 'fix-b-1', title: 'Fix b 1', status: 'archived', archivedFrom: 'building', fixFor: { build: 'b', attempt: 1 }, steps: [] }], { now });
+  const o = FP.open({ store, git: makeGit(r.work), s: r.s, build: 'b' });
+  assert.equal(o.ok, false); assert.equal(o.archived, true); assert.match(o.why, /fix-b-1 is archived: it is not started again/);
+  assert.equal(sh(r.work, 'ls-remote', 'origin', 'refs/heads/fix/b-1'), '', 'no branch was cut');
 });
 
 // ------------------------------------------------------------------ no skip path, no hand fix

@@ -1,0 +1,17 @@
+# axf-gate-drill-request.service — a gate drill somebody asked for from the console (REST, MCP, voice): the console's
+# container leaves a request in the shared hub data folder, axf-gate-drill-request.path starts this, and the run
+# answers it (`run --requested` takes the request and alerts on a miss like the nightly run).
+[Unit]
+Description=AXF gate drill: a run asked for from the console
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=AXF_ACTOR=gate-drill
+WorkingDirectory=@DIR@
+ExecStart=/usr/bin/env node @DIR@/deploy/gate-drill/drill.mjs run --requested
+StandardOutput=append:/var/log/axf-gate-drill.log
+StandardError=append:/var/log/axf-gate-drill.log
+SuccessExitStatus=1
+TimeoutStartSec=30min
+Nice=10

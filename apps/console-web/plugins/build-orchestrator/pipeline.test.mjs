@@ -394,10 +394,10 @@ t('actions: Queue → back to Pending / hold / archive / delete; live builds are
 });
 t('one build account: only it takes builds, whatever its role; every other one (API too) is off, overflow included', () => {
   const pick = (r) => ({ ...r, buildPick: 'console' });
-  const v = P.accountViews([...rows, apiRow('hulu-api')].map(pick), { console: { use: false } }, { settings });
+  const v = P.accountViews([...rows, apiRow('hulu-api')].map(pick), {}, { settings });
   const by = Object.fromEntries(v.map((a) => [a.name, a]));
   assert.equal(P.buildPick(v.length ? [...rows, apiRow('hulu-api')].map(pick) : []), 'console');
-  assert.equal(by.console.usable, true, 'the pick wins over the pipeline\'s own off and over workers existing');
+  assert.equal(by.console.usable, true, 'the pick wins over workers existing');
   assert.equal(by.console.buildAccount, true);
   for (const n of ['w-pro', 'w-max']) { assert.equal(by[n].usable, false); assert.match(by[n].why, /off for builds: console takes every build/); }
   assert.equal(by['hulu-api'].api.usable, false, 'API accounts are off too');
@@ -438,7 +438,11 @@ t('account health: classify the call, a fresh answer decides usable and Fable, s
   const fresh = (h) => P.accountView(row, { health: { at: now, ...h } }, { settings: s, now: t0 + 60e3 });
   assert.equal(fresh({ signedIn: true, credits: true, fable: true }).usable, true);
   const out = fresh({ signedIn: false }); assert.equal(out.usable, false); assert.match(out.why, /cannot sign in/);
-  assert.match(fresh({ signedIn: true, credits: false }).why, /no credits/);
+  // one credit checker (Dec 1 2026): the sweep's credit answer benches nothing by itself; the limit record (row.limited,
+  // written through deploy/account-switch.mjs limitSeen) is the only thing that takes an account out for credits
+  const noCredit = fresh({ signedIn: true, credits: false }); assert.equal(noCredit.usable, true); assert.equal(noCredit.limited, null); assert.equal(noCredit.why, '');
+  const marked = P.accountView({ ...row, limited: { kind: 'usage', reason: 'out of API credit', until: '2026-12-02T05:00:00.000Z' } }, { health: { at: now, signedIn: true, credits: true } }, { settings: s, now: t0 + 60e3 });
+  assert.equal(marked.usable, false); assert.match(marked.why, /out of API credit until 2026-12-02 05:00/);
   const nf = fresh({ signedIn: true, credits: true, fable: false }); assert.deepEqual([nf.fable, nf.fableFrom, nf.usable], [false, 'health', true]);
   const stale = P.accountView(row, { health: { at: now, signedIn: false } }, { settings: s, now: t0 + 3600e3 }); assert.equal(stale.usable, true, 'an hour-old answer is stale');
   assert.equal(P.healthDue('', s, t0), true); assert.equal(P.healthDue(now, s, t0 + 4 * 60e3), false); assert.equal(P.healthDue(now, s, t0 + 5 * 60e3), true);

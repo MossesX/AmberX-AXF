@@ -233,6 +233,30 @@ export function defaultFixPrSession(s, { env = process.env, launcher = env.AXF_L
   };
 }
 
+/** A launch younger than this is never called dead: tmux may not list the session yet. */
+export const FIX_ALIVE_GRACE_MS = 2 * 60e3;
+/**
+ * Is a fix build's session alive in tmux? → (session, fixId) => true | false | null. true = tmux lists the recorded
+ * session, or any session of the fix build (`axf-<fixId>--<agent>`, or the bare id); false = tmux answered and none of
+ * them is there; null = tmux could not be asked (not installed, timed out): nothing is concluded from that.
+ * AXF_TMUX names another tmux binary (tests: a fake that prints the session list).
+ */
+export function defaultFixAlive(s, { env = process.env, tmux = env.AXF_TMUX || 'tmux' } = {}) {
+  return (session, fixId = '') => {
+    const r = spawnSync(tmux, ['list-sessions', '-F', '#{session_name}'], { encoding: 'utf8', timeout: 10e3, env });
+    if (r.error) return null;
+    // no server running = tmux answered: there is no session at all
+    if (r.status !== 0 && !/no server running|no sessions|error connecting/i.test(`${r.stderr || ''}${r.stdout || ''}`)) return null;
+    const names = r.status === 0 ? String(r.stdout || '').split('\n').map((x) => x.trim()).filter(Boolean) : [];
+    return fixSessionIn(names, session, fixId);
+  };
+}
+/** Pure: is one of the fix build's sessions in the list of tmux session names? */
+export function fixSessionIn(names, session, fixId = '') {
+  const id = str(fixId, 80); const one = str(session, 120);
+  return (Array.isArray(names) ? names : []).some((n) => (one && n === one) || (id && (n === id || n === `axf-${id}` || n.startsWith(`axf-${id}--`))));
+}
+
 /**
  * A fix build is over (landed, or closed because its CI run was red): its worktree goes. Best effort, never throws:
  * → { ok, why }. (The VPS watchdog needs no telling: a landed or archived fix build is not an open build any more.)

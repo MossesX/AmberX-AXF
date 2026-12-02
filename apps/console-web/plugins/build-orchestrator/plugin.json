@@ -12,6 +12,7 @@
   ],
   "provides": [
     "view:build-orchestrator",
+    "view:pipeline",
     "view:expected-state",
     "settings-tab:build-orchestrator",
     "service:orchestrator@1",
@@ -53,6 +54,10 @@
       "deploy/claude-headless.sh",
       "deploy/install-console.sh",
       "framework/spec/PORTING.md",
+      "apps/console-web/scripts/pipeline-shots.mjs",
+      "deploy/pipeline-status/services.test.mjs",
+      "framework/cli/pipeline-cli.mjs",
+      "framework/spec/check-pipeline-cli.mjs",
       "framework/spec/check-builds-live.mjs",
       "framework/spec/check-builds-rows.mjs",
       "framework/cli/agent-slots.mjs",
@@ -87,7 +92,11 @@
       "deploy/expected-state/watchdog.test.mjs",
       "framework/spec/check-build-id-makers.mjs",
       "apps/console-web/scripts/fix-pr-shots.mjs",
-      "framework/spec/LANDING-LINE.md"
+      "framework/spec/LANDING-LINE.md",
+      "deploy/model-scoped-limits.test.mjs",
+      "deploy/gate-drill/drill.mjs",
+      "deploy/gate-drill/drill.test.mjs",
+      "deploy/pipeline-status/services.mjs"
     ]
   },
   "commands": {
@@ -514,7 +523,7 @@
         "id": "pipeline-act",
         "route": "POST /pipeline/act",
         "title": "One action on a Pipeline 2.0 build or step",
-        "description": "queue (move it on: split it and give it the active place when it is next), hold / release (a waiting build keeps its place and is skipped), retry (failed parts leave failed forward), rebuild (a failed step is built again; a build that failed while landing is recompiled), run-ci, land (the lander takes it now) or cancel (archived). run-all / defer answer a clash by hand (see pipeline-clash-answer). The VPS decides; an action that does not fit where the build is gets refused with the reason. Say 'retry the plan studio build'.",
+        "description": "queue (move it on: split it and give it the active place when it is next), hold / release (a waiting build keeps its place and is skipped), stop (a build that has started is held where it is and gives up the active place; only a release or an archive moves it), retry (failed parts leave failed forward), rebuild (a failed step is built again; a build that failed while landing is recompiled), run-ci, land (the lander takes it now) or cancel (archived; archive is the same action by the screen's name). run-all / defer answer a clash by hand (see pipeline-clash-answer). The VPS decides; an action that does not fit where the build is gets refused with the reason. Say 'retry the plan studio build', 'stop the plan studio build', 'release the plan studio build' or 'archive the plan studio build'. The same from a shell: axf pipeline act <build> <action>.",
         "input": {
           "type": "object",
           "properties": {
@@ -527,12 +536,14 @@
               "enum": [
                 "queue",
                 "hold",
+                "stop",
                 "release",
                 "retry",
                 "rebuild",
                 "run-ci",
                 "land",
                 "cancel",
+                "archive",
                 "run-all",
                 "defer"
               ]
@@ -544,6 +555,10 @@
             "why": {
               "type": "string",
               "description": "The reason, kept on the build"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true for stop and archive"
             }
           },
           "required": [
@@ -2027,6 +2042,262 @@
           ]
         },
         "output": "{ kind, id, to, made: { id, record }, build }"
+      },
+      {
+        "id": "check-in-status",
+        "route": "GET /check-in",
+        "title": "Overnight check-in status",
+        "readOnly": true,
+        "description": "The overnight check-in (a headless Claude session that checks the pipeline every 30 minutes and repairs what it can; it never queues or starts a build): on or off, its interval, model and account, the timer's next run, whether one is running now and the last runs. Say 'is the overnight check-in on'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings: { checkinOn, everyMin, claudeModel, claudeAccount, timeLimitMin }, timer: { state, next, last }, session, lastRuns: [line], host }"
+      },
+      {
+        "id": "check-in-settings",
+        "route": "PUT /check-in/settings",
+        "title": "Change the overnight check-in's settings",
+        "description": "Saves the check-in's settings in their one true source (deploy/claude-loop/loop.mjs): checkinOn, everyMin (5-720 minutes between check-ins, applied to the timer), claudeModel (opus or fable), claudeAccount (a saved Claude account, or empty for the launcher's own pick), timeLimitMin (5-120). A bad value is refused and nothing is saved. Say 'run the check-in every hour' or 'put the check-in on Fable'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "checkinOn": {
+              "type": "boolean"
+            },
+            "everyMin": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 720,
+              "description": "minutes between check-ins"
+            },
+            "claudeModel": {
+              "type": "string",
+              "enum": [
+                "opus",
+                "fable"
+              ]
+            },
+            "claudeAccount": {
+              "type": "string",
+              "description": "a saved Claude account's name; empty = the launcher picks"
+            },
+            "timeLimitMin": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 120,
+              "description": "minutes before a check-in is ended by the next one"
+            }
+          }
+        },
+        "output": "{ settings, changed: [key], timer? }"
+      },
+      {
+        "id": "check-in-on",
+        "route": "POST /check-in/on",
+        "title": "Turn the overnight check-in on",
+        "description": "Turns the overnight check-in on: the next timer run starts one. Say 'turn the overnight check-in on'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings, changed }"
+      },
+      {
+        "id": "check-in-off",
+        "route": "POST /check-in/off",
+        "title": "Turn the overnight check-in off",
+        "description": "Turns the overnight check-in off: the timer keeps ticking and every run does nothing until it is turned on again. A check-in that is running now finishes. Say 'turn the overnight check-in off'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ settings, changed }"
+      },
+      {
+        "id": "check-in-run",
+        "route": "POST /check-in/run",
+        "title": "Run the overnight check-in now",
+        "description": "Starts one check-in now, whatever the switch says (nothing starts while one is still running). It checks the pipeline and repairs what it can; it never queues or starts a build. From the console the VPS starts it within a minute. Say 'run the check-in now'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ ok, requested, say }"
+      },
+      {
+        "id": "gate-drill-last",
+        "route": "GET /gate-drill",
+        "title": "Last gate drill",
+        "readOnly": true,
+        "description": "The last gate drill: every pipeline gate (build ID at the split, one active build, stopped stays stopped, the VPS watchdog's stray sessions and processes, red CI becomes a fix PR, credits move the job, an unreadable store) run against a sandbox and reported caught or missed, with what each said. Say 'did the gate drill pass' or 'show the last gate drill'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ ran, at, by, ageMin, total, caught, missed, ok, gates: [{ id, label, caught, detail }] }"
+      },
+      {
+        "id": "gate-drill-gates",
+        "route": "GET /gate-drill/gates",
+        "title": "The gates in the drill",
+        "readOnly": true,
+        "description": "Every gate the drill runs and what it plants in the sandbox to prove the gate. Say 'which gates does the drill test'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ gates: [{ id, label, plants }] }"
+      },
+      {
+        "id": "gate-drill-run",
+        "route": "POST /gate-drill/run",
+        "title": "Run the gate drill now",
+        "description": "Runs the gate drill now, in a sandbox only (a temp builds store and fakes: the live store, tmux and Claude are never touched). only = one gate's id (a spot check). On the VPS it answers with the report; from the console the VPS runs it within a minute and gate-drill-last has the report. A missed gate sends one phone alert. Say 'run the gate drill'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "only": {
+              "type": "string",
+              "description": "one gate's id (gate-drill-gates lists them); empty = every gate"
+            }
+          }
+        },
+        "output": "{ ran, requested?, say?, total?, caught?, missed?, gates? }"
+      },
+      {
+        "id": "pipeline-snapshot",
+        "route": "GET /pipeline-status",
+        "title": "Pipeline snapshot",
+        "readOnly": true,
+        "tool": "pipeline_status",
+        "description": "The whole pipeline in one snapshot, made on the VPS: every build on its stage (Pending, Queue, Getting ready, Building, Built, Landing, Landed, Installed on VPS), what each agent slot is doing, the active build, every gate with its state and last trip, and what is held, stopped, failed or stuck and for how long. `fresh` and `ageSec` say how old it is. The same answer as GET /api/pipeline/status and `axf pipeline status`. Say 'how is the pipeline', 'what is building' or 'is anything stuck'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ snapshot: pipeline-snapshot@1 { generatedAt, stages, slots, active, gates, attention, services }, fresh, ageSec, source }"
+      },
+      {
+        "id": "pipeline-events",
+        "route": "GET /pipeline-events",
+        "title": "Pipeline activity",
+        "readOnly": true,
+        "tool": "pipeline_events",
+        "description": "What happened in the pipeline, oldest first: status changes, ticked steps, holds and notes from the builds journal, what the lander did, what the VPS watchdog found. since = the cursor a former answer gave (only what happened since); build / service narrow it. The same answer as GET /api/pipeline/events and `axf pipeline events`. Say 'what happened in the pipeline' or 'what did the lander do'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "type": "string",
+              "description": "the cursor of a former answer; empty = the newest events"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "how many (default 100)"
+            },
+            "build": {
+              "type": "string",
+              "description": "one build's events"
+            },
+            "service": {
+              "type": "string",
+              "description": "lander, orchestrator, watchdog or expected-state-watchdog"
+            }
+          }
+        },
+        "output": "{ events: [{ id, at, source, service, build, kind, text, by }], cursor, generatedAt, sources }"
+      },
+      {
+        "id": "pipeline-build",
+        "route": "GET /pipeline-build/{build}",
+        "title": "One build in the pipeline",
+        "readOnly": true,
+        "tool": "pipeline_build",
+        "description": "One build in detail: where it is and for how long, its status history (who moved it and why), its steps with model and account, its last notes, its session, its PR link and the tail of its session log. What the Pipeline screen's detail drawer shows. The same answer as GET /api/pipeline/build/<id> and `axf pipeline build <id>`. Say 'what happened to <build>' or 'show the log of <build>'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "the build's id"
+            }
+          },
+          "required": [
+            "build"
+          ]
+        },
+        "output": "{ build: { id, number, title, status, label, stage, flags, why, pr, prUrl, session, sessions, steps: { done, total }, stepList: [{ id, text, status, done, model, account }], history: [{ status, label, at, by, why }], notes, failure, log: { source, lines } }, generatedAt }"
+      },
+      {
+        "id": "pipeline-services",
+        "route": "GET /pipeline-service",
+        "title": "Pipeline services",
+        "readOnly": true,
+        "description": "Every service of the pipeline: the lander, the watchdogs, the orchestrator tick, the overnight check-in, the gate drill and every other axf timer or cron job, each with its state, last run and result, next run, where its settings are and the tail of its log. Say 'are the pipeline services running'.",
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ services: [{ id, label, state, enabled, schedule, lastRun, nextRun, settings, log, extra }], generatedAt, fresh }"
+      },
+      {
+        "id": "pipeline-service",
+        "route": "GET /pipeline-service/{service}",
+        "title": "One pipeline service",
+        "readOnly": true,
+        "tool": "pipeline_service",
+        "description": "One service of the pipeline by id (lander, orchestrator-tick, expected-state-watchdog, watchdog-l2, check-in, gate-drill, pipeline-status, reaper, or a unit name): its state, last run and result, next run, where its settings are and the tail of its log. The same answer as GET /api/pipeline/service/<id> and `axf pipeline service <id>`. Say 'is the lander running' or 'when did the check-in last run'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "string",
+              "description": "the service's id (pipeline-services lists them)"
+            }
+          },
+          "required": [
+            "service"
+          ]
+        },
+        "output": "{ service: { id, label, state, enabled, schedule, lastRun, nextRun, settings, log, extra }, generatedAt, fresh }"
+      },
+      {
+        "id": "pipeline-service-act",
+        "route": "POST /pipeline-service/{service}",
+        "title": "Turn a pipeline service on or off, or run it now",
+        "destructive": true,
+        "tool": "pipeline_service_act",
+        "description": "A pipeline service's switch, the same as the Turn on / Turn off / Run now buttons on Pipeline > Services, REST POST /api/pipeline/service/<id> and `axf pipeline service <id> on|off|run`. on / off: the lander and the overnight check-in by their own setting, a timer is enabled or disabled, a cron job's line is put back or commented out. run: one run now. Off needs confirm: true. From the console the VPS does a timer or cron switch within seconds (the answer says `requested`). Say 'turn the lander off', 'turn the overnight check-in on' or 'run the gate drill now'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "string",
+              "description": "the service's id (pipeline-services lists them)"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "on",
+                "off",
+                "run"
+              ]
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true for off"
+            }
+          },
+          "required": [
+            "service",
+            "action"
+          ]
+        },
+        "output": "{ id, action, say, requested? }"
       }
     ]
   },

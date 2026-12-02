@@ -77,8 +77,8 @@ export const DEFAULTS = Object.freeze({
 });
 
 /** Same text the Claude worker router uses (deploy/claude-workers.mjs LIMIT_RE), plus "any usage limit". */
-/** Sessions the watchdog never touches (the Pipeline Autofixer's: expected-state's NEVER_TOUCH). */
-export const NEVER_TOUCH_SESSION = /pipeline-autofixer/i;
+/** Sessions the watchdog never touches: the Pipeline Autofixer's (expected-state's NEVER_TOUCH) and the overnight check-in's (axf-claude-loop--<agent>). */
+export const NEVER_TOUCH_SESSION = /pipeline-autofixer|^axf-claude-loop(--|-\d{6}|$)/i;
 /** A failed step whose last failure was only an account limit (pipeline2.mjs limitOnly; claude-headless / this rule's words). */
 export const limitOnly = (s) => / hit its usage limit$/.test((Array.isArray(s?.statusLog) ? s.statusLog : []).filter((l) => l.status === FAILED).pop()?.why || '');
 /** The switch records (account-switch@1) of one step: by build + step, or by its session (the job id). */
@@ -139,6 +139,8 @@ export function findIssues(store, { probes = {}, now = Date.now(), settings = no
     if (P2.isHand(b) && !landerOwned(b)) continue;
     // stopped at a budget cap (build-budget@1): held on purpose until the cap allows it again
     if (P2.isBudgetStopped(b)) continue;
+    // stopped stays stopped: a build on hold is never nudged, failed or relaunched; only a release or an archive moves it
+    if (P2.isHeld(b)) continue;
     // the lander retries its own failures (its own backoff); once the attempts are used up the contract stops it too,
     // and that is a give-up like any other (one alert: only a reset moves the build on)
     if (b.status === FAILED && landerOwned(b) && !P2.gaveUp(b, S.maxAttempts)) continue;

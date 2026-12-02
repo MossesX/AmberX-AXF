@@ -882,7 +882,15 @@ function withStoreOnce(fn, meta) {
     process.stderr.write(text.map((t) => `builds-store: ${t}\n`).join(''));
     meta = { ...meta, note: clip([meta.note, ...text].filter(Boolean).join(' · '), 2000) };
   }
-  const flowed = P2.enforceFlow(start, ided.store, { by: meta.by || 'cli', strict: meta.strict !== false });
+  // stopped stays stopped (pipeline-status.mjs enforceStopped): a started Pipeline 2.0 build sent back to pending is held
+  // where it is instead, and a held one stays held until a release (meta.release, or a release action) or an archive
+  const stopped = P2.enforceStopped(start, ided.store, { by: meta.by || 'cli', release: meta.release === true || /(^|:)release$/.test(meta.action || '') });
+  if (stopped.held.length || stopped.refused.length) {
+    const text = [...stopped.held.map((x) => `held ${x.id} instead of ${x.from} → ${x.to}: ${x.why}`), ...stopped.refused.map((x) => `refused ${x.id} ${x.from} → ${x.to}: ${x.why}`)];
+    process.stderr.write(text.map((t) => `builds-store: ${t}\n`).join(''));
+    meta = { ...meta, note: clip([meta.note, ...text].filter(Boolean).join(' · '), 2000) };
+  }
+  const flowed = P2.enforceFlow(start, stopped.store, { by: meta.by || 'cli', strict: meta.strict !== false });
   // S5-01: whatever fn, the guards or a merge rebuilt, a stored field this checkout does not know stays on its record
   const next = stripView(keepStore(start, flowed.store));
   giveNumbers(start, next);
@@ -901,7 +909,7 @@ function withStoreOnce(fn, meta) {
   if (guarded.refused.length) process.stderr.write(guarded.refused.map((x) => `builds-store: refused ${x.id} ${x.from} → ${x.to}: ${x.why}\n`).join(''));
   const saved = saveStore(start, next, meta);
   if (exportsOn()) exportAll(saved.store);
-  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...ided.refused, ...flowed.refused], flowRefused: flowed.refused, landedRefused: kept.refused, landedDropped: kept.dropped };
+  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...ided.refused, ...stopped.refused, ...flowed.refused], flowRefused: [...stopped.refused, ...flowed.refused], heldInstead: stopped.held, landedRefused: kept.refused, landedDropped: kept.dropped };
 }
 
 // ------------------------------------------------------------------ one build as one row (pipeline status, Nov 25 2026)
@@ -1113,6 +1121,8 @@ export function setFlowStatus(id, to, { step = '', by = 'pipeline', why = '', ex
       if (!t.ok) { process.stderr.write(`builds-store: refused ${id}/${step} ${b.steps[i].status || '(none)'} → ${to}: ${t.why}\n`); throw new FlowRefused(`${id}/${step}: ${t.why}`, { id, step, from: b.steps[i].status, to }); }
       b.steps[i] = { ...t.rec, ...(t.rec.done && !b.steps[i].doneAt ? { doneAt: at } : {}), updatedAt: at, rev: (b.steps[i].rev ?? 1) + (t.same ? 0 : 1) };
     } else {
+      // stopped stays stopped: the store's guard answers this move with a hold (enforceStopped), reported below
+      if (P2.sendsBack(b, to)) { b.status = to; return s; }
       const t = P2.transition(b, to, { at, by, why, kind: 'build', extra, reset, resplit });
       if (!t.ok) { process.stderr.write(`builds-store: refused ${id} ${b.status || '(none)'} → ${to}: ${t.why}\n`); throw new FlowRefused(`${id}: ${t.why}`, { id, from: b.status, to }); }
       for (const k of ['failedFrom', 'archivedFrom']) if (!(k in t.rec)) delete b[k]; // cleared by the move
@@ -1123,6 +1133,8 @@ export function setFlowStatus(id, to, { step = '', by = 'pipeline', why = '', ex
     return s;
   }, { by, action, note: clip(`${id}${step ? `/${step}` : ''} → ${to}${why ? `: ${why}` : ''}`, 500) });
   const b = core.buildById(r.store, id);
+  const heldNow = (r.heldInstead ?? []).find((x) => x.id === b?.id);
+  if (heldNow) { process.stderr.write(`builds-store: refused ${id} ${heldNow.from} → ${to}: ${heldNow.why}\n`); throw new FlowRefused(`${id}: ${heldNow.why}`, { id, from: heldNow.from, to, held: true }); }
   const no = (r.flowRefused ?? []).filter((x) => x.id === b?.id);
   if (no.length) throw new FlowRefused(`${id}${step ? `/${step}` : ''}: ${no.map((x) => x.why).join('; ')}`, { id, step, to, refused: no });
   out = { build: b, step: step ? b.steps.find((x) => x.id === step || x.uid === step) : null, rev: r.rev };
@@ -1506,6 +1518,8 @@ async function main(argv) {
       return x;
     }, { by, action: 'set-status', note: `${id} → ${to}`, demo });
     const b = core.findBuild(r.store, id);
+    const heldNow = (r.heldInstead ?? []).find((x) => x.id === b.id);
+    if (heldNow) { ok = false; why = heldNow.why; }
     if (!ok) process.exitCode = 1;
     return out({ ok, why, id: b.id, status: b.status }, ok ? `${b.id}: ${b.status}` : `refused: ${b.id} stays ${b.status}: ${why}`);
   }

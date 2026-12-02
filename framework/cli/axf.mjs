@@ -57,6 +57,9 @@
  *   axf <plugin> <word> …        a plugin's own word commands when its plugin.json names a "cli" script that exports cliWords
  *   axf watchdog status | run [--dry-run] [--force] | log [--kind K] [--action A] [--build B] | settings | set <key> <value>
  *                               the VPS stale-row watchdog (Build orchestrator): what it cleaned, run it, change its settings
+ *   axf pipeline status | events [--since <cursor>] [--build id] [--service s] | service [<id>]   [--json] [--local]
+ *                               the pipeline in one snapshot, its activity feed and its services (pipeline-snapshot@1):
+ *                               the same endpoint as GET /api/pipeline/*, the pipeline_* MCP tools and voice
  *   axf expected-state [get | history | check session|build <name> | launch <build> --why … | finish <build> --why … | allow … | disallow … | store …]
  *                               what may run on the VPS right now (expected-state@1, deploy/expected-state/expected-state.mjs)
  *   axf console open <screen> | dialog <id> | settings <tab> | action <id> [args…] | back | home | refresh [--hard] [--all] | where | list [kind] [words] | clients
@@ -131,6 +134,12 @@ if (cmd === 'watchdog') {
   const { main } = await import(pathToFileURL(joinPath(plugins, dir, 'watchdog.mjs')).href);
   try { await main(rest.length ? rest : ['status']); } catch (e) { console.error(`watchdog: ${e.message}`); process.exit(2); }
   process.exit(process.exitCode ?? 0);
+}
+// `axf pipeline status|events|service [<id>]` is the pipeline status (pipeline-snapshot@1): the same endpoint REST
+// (GET /api/pipeline/*), the MCP tools pipeline_status / pipeline_events / pipeline_service and voice read.
+if (cmd === 'pipeline') {
+  const { main } = await import('./pipeline-cli.mjs');
+  process.exit(await main(rest));
 }
 // `axf expected-state …` is deploy/expected-state/expected-state.mjs: the one file that says what may run on the VPS.
 if (cmd === 'expected-state') {

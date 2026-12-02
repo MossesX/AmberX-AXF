@@ -115,7 +115,8 @@ export const DEFAULTS = Object.freeze({
   workflow: 'android.yml',
   mergeMethod: 'merge',
 });
-const RANGES = { sizeCapLines: [50, 1e7], flakyReruns: [0, 1], backoffBaseMin: [0, 600], backoffFactor: [1, 10], backoffMaxMin: [0, 1440], ciNoneKickMin: [0, 600], ciTimeoutMin: [5, 1440], fixTimeoutMin: [5, 1440], notifyAfterAttempts: [1, 100], maxAttempts: [1, 5], maxFixes: [0, 10], fixStartTries: [1, 100] };
+/** The range of every numeric setting (deploy/lander/settings.mjs refuses a value outside it; normConfig clamps what a file holds). */
+export const RANGES = Object.freeze({ sizeCapLines: [50, 1e7], flakyReruns: [0, 1], backoffBaseMin: [0, 600], backoffFactor: [1, 10], backoffMaxMin: [0, 1440], ciNoneKickMin: [0, 600], ciTimeoutMin: [5, 1440], fixTimeoutMin: [5, 1440], notifyAfterAttempts: [1, 100], maxAttempts: [1, 5], maxFixes: [0, 10], fixStartTries: [1, 100] });
 
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n));
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -181,6 +182,8 @@ export function isLanding(b) {
   if (typeof b.id !== 'string' || !b.id || b.status === 'rejected' || b.rejection) return false;
   // a fix build whose one CI run was red is closed (fix-pr@1): it is out of the line for good, the next attempt is another build
   if (b.status === 'failed' && b.failure?.retry === 'closed') return false;
+  // stopped stays stopped: a build on hold (pipeline.heldAt) is not landed, retried or given a fix session until it is released
+  if (b.pipeline && typeof b.pipeline === 'object' && b.pipeline.heldAt) return false;
   const s = failedIn(b);
   return LANDING.includes(s) && s !== 'landed';
 }
@@ -523,6 +526,9 @@ export function failure(b, kind, ctx = {}, cfg = DEFAULTS) {
     // a real failure: the fix goes out as its own PR off main (fix-pr@1). No fix on this branch, no split, no stop:
     // the chain of fix attempts goes on until one is green
     if (ctx.infra === true && num(ctx.reruns) < c.flakyReruns) retry = 'rerun';
+    // every failing file exists only on this build's branch (not on main): a fix PR off main could not touch them, so
+    // the fix goes on the build's own branch (a fix session there, under the fix budget)
+    else if (obj(ctx.branchOnly).reason) { if (fixes < c.maxFixes) retry = 'fix'; else { stopped = fixesUsed; resume = 'fix'; } }
     else retry = 'fix-pr';
   } else if (k === 'ci-timeout') retry = 'rerun';
   else if (k === 'merge') retry = 'pull-main';
@@ -625,6 +631,29 @@ export function tiedStep(log, filesByStep = {}) {
   const hit = new Set();
   for (const [f, id] of owners) if (id && f.includes('/') && text.includes(f)) hit.add(id);
   return hit.size === 1 ? [...hit][0] : '';
+}
+
+/**
+ * The repo files a failing log names: every path of `files` (the files at the red head) the text mentions. A bare file
+ * name with no folder would match anything, so only paths with a folder count. Pure. → [path], at most `max`.
+ */
+export function failingFiles(log, files = [], max = 20) {
+  const text = String(log || ''); if (!text) return [];
+  const out = [];
+  for (const f of Array.isArray(files) ? files : []) { if (typeof f === 'string' && f.includes('/') && text.includes(f)) { out.push(f); if (out.length >= max) break; } }
+  return out;
+}
+/**
+ * Where does the fix for a red CI go? `named` = the files the failing log names (failingFiles), `onMain(f)` = does the
+ * file exist on main. When the log names at least one file and none of them is on main, the fix goes on the build's
+ * own branch: → { branchOnly: true, reason, files }. Otherwise (a file main has too, or no file named) the normal fix
+ * PR off main: → { branchOnly: false }.
+ */
+export function fixPlace(named = [], onMain = () => true) {
+  const files = (Array.isArray(named) ? named : []).filter(Boolean);
+  if (!files.length || files.some((f) => onMain(f))) return { branchOnly: false, reason: '', files: [] };
+  const show = files.slice(0, 3).join(', ');
+  return { branchOnly: true, files, reason: `every failing file exists only on this build's branch, not on main (${show}${files.length > 3 ? `, +${files.length - 3}` : ''}): a fix PR off main cannot reach them, so the fix goes on the build's own branch` };
 }
 
 /** The phase a retry continues in (forward from `failed`). */

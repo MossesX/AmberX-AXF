@@ -1,0 +1,18 @@
+# axf-pipeline-service-request.service — does the service switches the console asked for (deploy/pipeline-status/
+# service-act.mjs requests): a timer enabled, disabled or started, a cron job commented out or put back. Only the
+# pipeline's own units and cron jobs are ever touched. Then it rewrites the snapshot, so the screen shows the new state
+# at once. Started by axf-pipeline-service-request.path; @DIR@ is the checkout (/opt/axf).
+[Unit]
+Description=AXF pipeline: do the service switches asked for from the console
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=AXF_CONSOLE_ROOT=@DIR@
+Environment=AXF_PIPELINE_STATUS_HOST=1
+Environment=AXF_ACTOR=pipeline-services
+WorkingDirectory=@DIR@
+ExecStart=/usr/bin/env node @DIR@/deploy/pipeline-status/service-act.mjs requests --json
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=5min

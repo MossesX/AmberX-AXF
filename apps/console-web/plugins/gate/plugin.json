@@ -227,7 +227,7 @@
         "route": "GET /auto-lander/settings",
         "title": "Server auto-lander: settings",
         "readOnly": true,
-        "description": "The server auto-lander's settings: enabled, maxAttempts (1-10), backoffBaseMin, backoffFactor, backoffMaxMin, attemptTimeoutMin, pushOnEscalation."
+        "description": "The lander's settings, from their one true source (the lander's own settings file on the VPS, deploy/lander/settings.mjs): sizeCapLines (the one-PR size cap), enabled, flakyReruns, maxAttempts, maxFixes, ciTimeoutMin, fixTimeoutMin, backoffBaseMin / backoffFactor / backoffMaxMin, requiredChecks and the rest. Say 'what is the lander's size cap' or 'show the lander settings'."
       },
       {
         "id": "auto-lander-settings-set",
@@ -287,6 +287,36 @@
                 "rebase"
               ]
             },
+            "maxAttempts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "description": "failures one landing run may have before it stops and waits for Brett"
+            },
+            "maxFixes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "fix sessions one PR may get on its own branch"
+            },
+            "requiredChecks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "description": "checks that must have reported on the head before CI counts as green"
+            },
+            "fixStartTries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "ticks in a row a fix session may fail to start before that counts as a failed attempt"
+            },
+            "cleanup": {
+              "type": "boolean",
+              "description": "remove a landed build's merged step branches and their worktrees"
+            },
             "key": {
               "type": "string",
               "description": "one setting by name (with value)"
@@ -299,7 +329,7 @@
         },
         "route": "POST /auto-lander/settings",
         "title": "Server auto-lander: change settings",
-        "description": "Change the lander's settings (deploy/lander/run.mjs): enabled, sizeCapLines (the one-PR size cap), flakyReruns, backoffBaseMin/Factor/MaxMin, ciNoneKickMin, ciTimeoutMin, fixTimeoutMin, notifyAfterAttempts, workflow, mergeMethod; {key: value, …} or {key, value}."
+        "description": "Change the lander's settings in their one true source (deploy/lander/settings.mjs; the lander reads them on its next tick): sizeCapLines (the one-PR size cap, 50 or more), enabled, flakyReruns (0 or 1), maxAttempts (1-5), maxFixes (0-10), ciTimeoutMin and fixTimeoutMin (5-1440), backoffBaseMin / backoffFactor / backoffMaxMin, requiredChecks (a list of check names), ciNoneKickMin, notifyAfterAttempts, fixStartTries, cleanup, workflow, mergeMethod. Every value is checked first: one out of range is refused with the reason and nothing is saved. Say 'set the lander size cap to 3000' or 'give the lander 3 attempts'."
       },
       {
         "id": "model-triage",

@@ -556,6 +556,26 @@ from . import expected_state as _expected_state  # noqa: E402
 
 router.include_router(_expected_state.router_for(brett_click))
 _expected_state.ensure_health(FOLDER)  # health@1 `expected-state-store`: red while the watchdog can't read the builds store (never silent)
+# The overnight check-in (claude-loop@1, deploy/claude-loop): its settings and its switch (server/checkin.py; the one
+# true source is the check-in's own settings file, through deploy/claude-loop/loop.mjs).
+from . import checkin as _checkin  # noqa: E402
+
+router.include_router(_checkin.router_for(brett_click))
+# The gate drill (gate-drill@1, deploy/gate-drill): the last report and a run on demand (server/gate_drill.py).
+from . import gate_drill as _gate_drill  # noqa: E402
+
+router.include_router(_gate_drill.router_for(brett_click))
+# The lander's settings as a console service (axf.lander-settings@1): console-control reads and sets `setting:lander.<key>`
+# through it (server/lander_settings.py → deploy/lander/settings.mjs, the one writer).
+from . import lander_settings as _lander_settings  # noqa: E402
+
+_lander_settings.provide(FOLDER)
+router.include_router(_lander_settings.router_for(brett_click))  # the lander card's form (Pipeline → Services)
+# The pipeline status as plugin commands (MCP tools pipeline_status / pipeline_events / pipeline_service, voice): the same
+# reader as GET /api/pipeline/* (server/pipeline_api.py → the console's pipeline_status.py).
+from . import pipeline_api as _pipeline_api  # noqa: E402
+
+router.include_router(_pipeline_api.router_for(brett_click))
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402
@@ -1055,8 +1075,9 @@ async def pipeline_split(request: Request) -> dict[str, Any]:
 
 @router.post("/pipeline/account")
 async def pipeline_account(request: Request) -> dict[str, Any]:
-    """{name, fable?: on|off|auto, parallel?: n, use?: on|off}: the pipeline's own record of a Claude account (never a credential).
-    `parallel` is the account's Sessions per account: saved as its one key, claude-workers perAccount.<name>.building."""
+    """{name, fable?: on|off|auto, parallel?: n}: the pipeline's own record of a Claude account (never a credential).
+    `parallel` is the account's Sessions per account: saved as its one key, claude-workers perAccount.<name>.building.
+    An account is switched on or off in Claude accounts, its one owner: `use` is refused here."""
     body = await _json_body(request)
     name = str(body.get("name") or "").strip()
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,31}$", name):
@@ -1066,8 +1087,8 @@ async def pipeline_account(request: Request) -> dict[str, Any]:
         args += ["--fable", str(body["fable"])]
     if isinstance(body.get("parallel"), int) and 1 <= body["parallel"] <= 20:
         args += ["--parallel", str(body["parallel"])]
-    if body.get("use") in ("on", "off"):
-        args += ["--use", str(body["use"])]
+    if "use" in body:
+        raise HTTPException(400, "an account is switched on or off in Claude accounts (its one owner), not through the orchestrator")
     if len(args) == 2:
         raise HTTPException(400, "nothing to change")
     return _pipeline(*args)
@@ -1359,14 +1380,15 @@ async def pipeline_request(request: Request) -> dict[str, Any]:
 
 
 P2_CLI = CLI.parent / "pipeline2.mjs"
-P2_ACTIONS = ("queue", "hold", "release", "retry", "rebuild", "run-ci", "land", "cancel")
+P2_ACTIONS = ("queue", "hold", "stop", "release", "retry", "rebuild", "run-ci", "land", "cancel", "archive")
+CONFIRM_ACTIONS = ("stop", "archive")  # the Pipeline screen's destructive presses: the caller says confirm: true
 CLASH_ANSWERS = ("run-all", "defer")  # build-clash@1: a clash answered by hand (the pipeline answers run-all itself)
 
 
 def build_act(build_id: str, action: str, *, by: str = "console", why: str = "", step: str = "") -> dict[str, Any]:
     """One tap on a Pipeline 2.0 build or one of its steps (pipeline2.mjs actBuild decides everything): queue, hold,
-    release, retry, rebuild, run-ci, land, cancel, or a clash answered by hand (run-all, defer). A tap that does not fit
-    where the build is → 400 with the reason."""
+    stop, release, retry, rebuild, run-ci, land, cancel (archive is the same), or a clash answered by hand (run-all,
+    defer). A tap that does not fit where the build is → 400 with the reason."""
     if action not in P2_ACTIONS + CLASH_ANSWERS:
         raise HTTPException(400, f"action is one of {', '.join(P2_ACTIONS + CLASH_ANSWERS)}")
     args = ["node", str(P2_CLI), "act", _build_id(build_id), action, "--by", (by or "console")[:80], "--json"]
@@ -1396,11 +1418,14 @@ def build_act(build_id: str, action: str, *, by: str = "console", why: str = "",
 @router.post("/pipeline/act")
 async def pipeline_act(request: Request) -> dict[str, Any]:
     """{id, action, step?, why?}: one tap on a Pipeline 2.0 build or one of its steps. queue = move it on (split it, give
-    it the active place when it is next); hold / release = a waiting build keeps its place and is skipped; retry = failed
+    it the active place when it is next); hold / release = a waiting build keeps its place and is skipped; stop = a
+    started build is held where it is until released or archived; retry = failed
     parts leave failed forward; rebuild = a failed step is built again, a build that failed while landing is recompiled;
-    run-ci = back to Running CI; land = the lander takes it now; cancel = archived. The VPS decides; a tap that does not
-    fit is refused with the reason."""
+    run-ci = back to Running CI; land = the lander takes it now; cancel / archive = archived. The VPS decides; a tap
+    that does not fit is refused with the reason. stop and archive need `confirm: true`."""
     body = await _json_body(request)
+    if str(body.get("action") or "") in CONFIRM_ACTIONS and body.get("confirm") is not True:
+        raise HTTPException(400, f"{body.get('action')} needs confirm: true (it takes a build out of the line)")
     return build_act(str(body.get("id") or ""), str(body.get("action") or ""), by=(brett_click(request) or "console"),
                      why=str(body.get("why") or ""), step=str(body.get("step") or ""))
 

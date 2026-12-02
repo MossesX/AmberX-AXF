@@ -32,6 +32,24 @@ fix), runs CI once on that, and merges it by itself. Then the original build lan
 of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never
 a skip."
 
+**The one exception (Dec 1 2026): branch-only files.** When every file the failing log names exists only on the
+build's branch and not on main, a fix PR off main cannot touch them. The fix then goes on the build's own branch (a fix
+session there, under the fix budget `maxFixes`), and the build records why: `fixOnBranch { at, reason, files, head }`.
+A log that names no file, or names one file main has too, gets the normal fix PR. A fix build never gets a fix on its
+own branch. (`failingFiles`, `fixPlace` in `deploy/lander/lander-core.mjs`; tests `deploy/lander/test/fix-on-branch.test.mjs`.)
+
+**Fix sessions are checked in tmux on every pass (Dec 1 2026).** A fix build whose session is gone from tmux is marked
+ended and started again once, at once (a second death waits for the backoff); it never counts as busy, and a fix build
+with a live session never gets a second one (`defaultFixAlive`, tests `deploy/lander/test/fix-alive.test.mjs`).
+
+**An archived fix build is never started again (Dec 1 2026).** Archived means over (cancelled by hand, or its
+session ended with nothing to land). Its attempt closes on the original's link (`ci-red`), its worktree goes, and the
+next attempt goes out as a new build off main after the backoff. `fix-pr.mjs open` refuses an archived fix build.
+
+**A PR fetch that fails is transient (Dec 1 2026).** When the PR head cannot be fetched right before the merge,
+nothing merges blind, no failure is recorded and no landing attempt is used: the build stays at `merging-main` and
+the next pass fetches again. It can never stop a build.
+
 The rules, in order:
 
 1. A build runs CI once. Red is red: no re-run of CI on the build's branch, and no fix commit on it.
@@ -131,6 +149,37 @@ Builds store (builds@1), written by the lander:
 | `fix-landed` | the fix build is `landed`; the original's link says `fix-landed` |
 | `landing-on-fix` | original: `pr-pulling-main` (main merged in, `main-repull.mjs apply`), then `running-ci` with `landing.onFix` set: only the checks in `fixFor.failedChecks` are read |
 | `landing` on a fix | original: `merging-main`; `landing.lastMerge.verdict` and `landed.verdict` are `fixed-by-pr` |
+
+## The lander's settings (lander-settings@1, Dec 1 2026)
+
+One true source: the lander's own settings file on the VPS (`<lander data dir>/config.json`) on top of the values
+the repo ships (`deploy/lander/config.json`). One writer: `deploy/lander/settings.mjs`. The lander reads them on
+every tick, so a change is live within a minute.
+
+Settings, the size cap first: `sizeCapLines`, `enabled`, `flakyReruns`, `maxAttempts`, `maxFixes`, `ciTimeoutMin`,
+`fixTimeoutMin`, `backoffBaseMin` / `backoffFactor` / `backoffMaxMin`, `requiredChecks`, then `ciNoneKickMin`,
+`notifyAfterAttempts`, `fixStartTries`, `cleanup`, `workflow`, `mergeMethod`.
+
+Every value is checked before anything is saved. A value out of range is refused with the reason (never clamped),
+and one bad value in a patch saves nothing of it.
+
+| | Read | Change |
+|---|---|---|
+| CLI | `node deploy/lander/settings.mjs get [key]` · `keys` | `… set key=value…` · `reset key…` (also `run.mjs set`) |
+| REST (the gate plugin's API) | `GET auto-lander/settings` | `POST auto-lander/settings {key: value, …}` |
+| MCP (plugin commands) | `auto-lander-settings` | `auto-lander-settings-set` |
+| Voice (AmberX) | "what is the lander's size cap" | "set the lander size cap to 3000" |
+
+Findable and drivable (H2): every setting is in the console's search and Settings search ("lander", "size cap") and is
+a console-control target, `setting:lander.<key>`, on the lander card of the Pipeline screen's Services view
+(`view:pipeline/tab:pipeline.view=services/panel:service.lander/setting:lander.sizeCapLines`). `open` lands on the
+card; `state` and `set` go through the console service `axf.lander-settings@1` to the same writer (REST
+`/api/console-control`, the `console_control_*` MCP tools, `axf console set …`, voice). The list is declared in the
+build orchestrator's `control-settings.json` and appended last to the control inventory.
+
+These are the routes the pending builds `auto-lander-settings-log-placeholder` and
+`auto-lander-status-tab-rest-mcp-settings` planned; both were merged into build
+`pipeline-tighten-up-all-in-one-build`.
 
 ## One surface, four transports
 

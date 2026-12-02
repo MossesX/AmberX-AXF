@@ -43,7 +43,6 @@ LIMIT_KEYS = {"maxBuilds", "emergencySlots", "cpuQuotaPct", "memoryMaxGb", "memo
 ID = re.compile(r"^[A-Za-z0-9-]{1,80}$")
 # maxAgents is retired: Builds at once is the one key, build-limit.json maxBuilds (PUT hard-limit); settings still carry it to read.
 RETIRED_KEYS = {"maxAgents": "Builds at once is one setting now: PUT hard-limit {maxBuilds} (Brett only, Settings → Plugins → Agent cap)"}
-SETTING_KEYS = {"maxHeavy", "minFreeGb", "closeFinishedAfterSec", "pollSec", "priorityRules", "guardWarnTrips", "swapWarnMb", "swapWarnMin"}
 CACHE_S = 3
 _cache: dict[str, Any] = {"at": 0.0, "value": None}
 _lock = threading.Lock()
@@ -52,6 +51,23 @@ _lock = threading.Lock()
 def _run(*args: str, timeout: int = 20) -> tuple[int, str, str]:
     p = subprocess.run(["node", str(CLI), *args], cwd=str(ROOT), capture_output=True, text=True, timeout=timeout)
     return p.returncode, p.stdout.strip(), p.stderr.strip()
+
+
+_keys: set[str] = set()
+
+
+def setting_keys() -> set[str]:
+    """The names of the engine's settings, asked of the engine (`agent-slots.mjs keys`): one true source, so this
+    server keeps no list of its own. Remembered once read; empty when the engine cannot be asked."""
+    global _keys
+    if not _keys:
+        code, out, _ = _run("keys", "--json")
+        try:
+            got = json.loads(out) if code == 0 and out else []
+        except json.JSONDecodeError:
+            got = []
+        _keys = {k for k in got if isinstance(k, str)}
+    return _keys
 
 
 def status(fresh: bool = False) -> dict[str, Any]:
@@ -139,10 +155,13 @@ async def put_settings(request: Request) -> dict[str, Any]:
     body = await request.json()
     if not isinstance(body, dict):
         raise HTTPException(400, "send a JSON object")
-    patch = {k: v for k, v in body.items() if k in SETTING_KEYS}
+    keys = setting_keys()
+    if not keys:
+        raise HTTPException(503, "the agent cap's settings could not be read")
+    patch = {k: v for k, v in body.items() if k in keys}
     retired = [k for k in body if k in RETIRED_KEYS]
     if not patch:
-        raise HTTPException(400, RETIRED_KEYS[retired[0]] if retired else f"nothing to save (keys: {', '.join(sorted(SETTING_KEYS))})")
+        raise HTTPException(400, RETIRED_KEYS[retired[0]] if retired else f"nothing to save (keys: {', '.join(sorted(keys))})")
     code, out, err = _run("set", "--json", json.dumps(patch))
     if code != 0:
         raise HTTPException(400, err[-400:] or "refused")

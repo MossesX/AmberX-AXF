@@ -1,0 +1,19 @@
+# axf-gate-drill.service — one gate drill (gate-drill@1, deploy/gate-drill/drill.mjs): every pipeline gate is run
+# against a sandbox (a temp builds store, fakes for tmux, GitHub and the Claude accounts; never the live store) and
+# reported caught or missed. --notify: one phone alert through the console's alert hub, only when a gate is missed.
+# Installed by deploy/gate-drill/install.sh; @DIR@ is the checkout (/opt/axf). Started every night by axf-gate-drill.timer.
+# A miss is exit 1 on purpose: the unit shows failed, and the alert has already gone out.
+[Unit]
+Description=AXF gate drill: prove every pipeline gate still catches what it must
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=AXF_ACTOR=gate-drill
+WorkingDirectory=@DIR@
+ExecStart=/usr/bin/env node @DIR@/deploy/gate-drill/drill.mjs run --notify --by timer
+StandardOutput=append:/var/log/axf-gate-drill.log
+StandardError=append:/var/log/axf-gate-drill.log
+TimeoutStartSec=30min
+Nice=10
