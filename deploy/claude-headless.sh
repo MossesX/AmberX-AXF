@@ -142,6 +142,21 @@ done
 [[ -z "$step" || "$step" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo "claude-headless: --step is a step id (s3)" >&2; exit 2; }
 [[ -z "$no_slot" || ( "${AXF_SURFACE:-}" == autofixer && -z "$step" && -z "$queued" && -z "$slot" ) ]] || { echo "claude-headless: --no-slot is the Pipeline Autofixer's launch only (deploy/pipeline-autofixer/run.sh)" >&2; exit 2; }
 [[ -n "$step" ]] && export AXF_STEP_ID="$step"
+# Fix builds (fix-branch@1, Dec 2 2026): a fix build's session works and pushes on ONE branch, the one on the fix build's
+# record (`node deploy/lander/fix-pr.mjs branch <fix build>`: fixBranchName made it when the lander opened the build, and
+# the lander opens the PR on that same branch). No name is made here. A worktree on any other branch is not started:
+# what it pushed would never reach the fix PR. AXF_FIX_BRANCH (the lander's own word for it) answers when the store can't.
+FIX_PR_JS="$HERE/lander/fix-pr.mjs"
+if [[ -n "${AXF_FIX_BUILD:-}" && -z "$inner" ]]; then
+  fix_want=""
+  command -v node >/dev/null && [[ -f "$FIX_PR_JS" ]] && fix_want="$(timeout 60 node "$FIX_PR_JS" branch "$AXF_FIX_BUILD" 2>/dev/null | tail -1)"
+  [[ "$fix_want" =~ ^[A-Za-z0-9._/-]{1,200}$ ]] || fix_want="${AXF_FIX_BRANCH:-}"
+  fix_have="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  if [[ -n "$fix_want" && "$fix_have" != "$fix_want" ]]; then
+    echo "claude-headless: fix build $AXF_FIX_BUILD works on $fix_want (its PR's branch); this worktree is on ${fix_have:-no branch}: not started" >&2; exit 2
+  fi
+  [[ -n "$fix_want" ]] && export AXF_FIX_BRANCH="$fix_want"
+fi
 # the build lock asks about this step only (AXF_BUILD_STEP): sibling step sessions of the build run beside it on purpose
 [[ -n "$step" ]] && export AXF_BUILD_STEP="${AXF_BUILD_STEP:-$step}"
 raw="${log%.log}.jsonl"
@@ -178,7 +193,11 @@ start_watch_live() {   # $1 = session name; prints the watcher pid (empty when o
 
 HAND_JS="$HERE/../framework/cli/hand-build.mjs"
 # A hand launch: not a step, and not a session the orchestrator, the lander, the swarm or an agent job started.
-hand_on() { [[ "${AXF_HAND_BUILDS:-on}" != off && -z "${step:-}" && ! "${AXF_SURFACE:-}" =~ ^(pipeline|lander|agent-job|swarm|agent)$ && -f "$HAND_JS" ]] && command -v node >/dev/null; }
+# A fix build's session (fix-pr@1: AXF_FIX_BUILD, set by deploy/lander/fix-session.mjs) IS a hand build, though the lander
+# started it: its record hears the start and the end, and a clean end pushes the fix branch and hands it to the lander.
+# (Dec 2 2026: the lander surface was shut out here, so a fix session that had pushed its fix left its build at
+# `building` until someone ticked it by hand.)
+hand_on() { [[ "${AXF_HAND_BUILDS:-on}" != off && -z "${step:-}" && ( -n "${AXF_FIX_BUILD:-}" || ! "${AXF_SURFACE:-}" =~ ^(pipeline|lander|agent-job|swarm|agent)$ ) && -f "$HAND_JS" ]] && command -v node >/dev/null; }
 LOGIN_JS="$HERE/claude-login.mjs"
 TOKEN_JS="$HERE/claude-token-save.mjs"
 ORCH_JS="$HERE/../apps/console-web/plugins/build-orchestrator/orchestrator.mjs"  # axf-plugin:build-orchestrator
@@ -692,7 +711,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # call can't run.
   if hand_on; then
     hexit_env=(PATH="$PATH" HOME="$HOME")
-    for v in AXF_HEADLESS_DIR AXF_BUILD_PROFILE AXF_BUILDS_STORE AXF_BUILDS_LIVE AXF_BUILDS_EXPORT AXF_BUILD_HOOKS AXF_DATA_DIR AXF_SHIPPED AXF_CREW_SAY AXF_HAND_GIT AXF_HAND_AHEAD; do [[ -n "${!v:-}" ]] && hexit_env+=("$v=${!v}"); done
+    for v in AXF_HEADLESS_DIR AXF_BUILD_PROFILE AXF_BUILDS_STORE AXF_BUILDS_LIVE AXF_BUILDS_EXPORT AXF_BUILD_HOOKS AXF_DATA_DIR AXF_SHIPPED AXF_CREW_SAY AXF_HAND_GIT AXF_HAND_AHEAD AXF_FIX_BUILD AXF_FIX_BRANCH; do [[ -n "${!v:-}" ]] && hexit_env+=("$v=${!v}"); done
     ( cd "$HERE/.." && setsid env -i "${hexit_env[@]}" node "$HAND_JS" exit --name "$name" --session "$end_session" --exit "$st" --kind "$exit_kind" --by headless >> "$HDIR/hand-build.log" 2>&1 < /dev/null & )
   fi
   if (( close > 0 )); then
@@ -793,7 +812,7 @@ if [[ "${AXF_EXPECTED_STATE_GATE:-on}" != off ]] && command -v node >/dev/null &
 fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
-for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL; do
+for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL AXF_FIX_BUILD AXF_FIX_BRANCH; do
   [[ -n "${!v:-}" ]] && envs+=(-e "$v=${!v}")
 done
 envs+=(-e "AXF_BUILD_ID=${AXF_BUILD_ID:-}")   # always set: never the tmux server's stale value from an older launch
