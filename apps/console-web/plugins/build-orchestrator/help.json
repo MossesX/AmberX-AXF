@@ -530,6 +530,42 @@
         "title": "Lift block",
         "text": "Lifts the block on a launcher the expected-state watchdog caught starting something that is not on the list: it may start that thing again. Use it once the fix for the launcher has landed. Asks first. Same as POST expected-state/watchdog/clear {what, why}.",
         "kind": "button"
+      },
+      {
+        "target": "close-the-detail",
+        "title": "Close the detail",
+        "text": "Closes the detail panel on the Pipeline screen and goes back to the whole map. Nothing is changed.",
+        "kind": "button"
+      },
+      {
+        "target": "on-github",
+        "title": "On GitHub",
+        "text": "Opens this build's pull request on GitHub in a new tab, where its changes and CI checks are.",
+        "kind": "link"
+      },
+      {
+        "target": "slot",
+        "title": "Slot",
+        "text": "One build slot on the Pipeline map. A busy slot shows the build it runs, its step, model, account and how long it has been running; tap it to open the detail. A free slot is waiting for the next build.",
+        "kind": "button"
+      },
+      {
+        "target": "turn-on",
+        "title": "Turn on",
+        "text": "Turns this pipeline service back on, so it runs on its schedule again. It stays on until it is turned off.",
+        "kind": "button"
+      },
+      {
+        "target": "put-back",
+        "title": "Put back",
+        "text": "Drops the lander settings you changed but have not saved, and shows the saved values again. Nothing is sent.",
+        "kind": "button"
+      },
+      {
+        "target": "open-claude-accounts",
+        "title": "Open Claude accounts",
+        "text": "Opens Claude accounts, the one place an account is switched on or off. The pipeline only shows what it makes of each account.",
+        "kind": "button"
       }
     ],
     "intros": []
