@@ -104,3 +104,27 @@ export const actOnBuild = (id: string, action: BuildActionId, why = '') => {
   const confirm = BUILD_ACTIONS.find((a) => a.id === action)?.confirm === true;
   return pipelineApi.post<ActAnswer>('pipeline/act', { id, action, ...(why ? { why } : {}), ...(confirm ? { confirm: true } : {}) });
 };
+
+// ------------------------------------------------------------------ the Services view: switches and settings
+
+/** A service's switch (POST pipeline-service/<id>; REST POST /api/pipeline/service/<id>; `axf pipeline service <id> on|off|run`). */
+export type ServiceActionId = 'on' | 'off' | 'run';
+export interface ServiceActAnswer { ok: boolean; id: string; action: ServiceActionId; say: string; requested?: string; service?: Service }
+/** Turn a service on or off, or run it now. Off asks first on the screen and needs `confirm: true` here. */
+export const actOnService = (id: string, action: ServiceActionId) =>
+  pipelineApi.post<ServiceActAnswer>(`pipeline-service/${encodeURIComponent(id)}`, { action, ...(action === 'off' ? { confirm: true } : {}) });
+
+/** One lander setting as its writer describes it (deploy/lander/settings.mjs SPEC). */
+export interface LanderKey { key: string; label: string; type: 'int' | 'number' | 'bool' | 'list' | 'text' | 'choice'; help: string; min?: number; max?: number; options?: string[]; default: unknown }
+export interface LanderForm { ok: boolean; settings: Record<string, unknown>; from: Record<string, string>; keys: LanderKey[]; owner: string; changed?: string[] }
+export const loadLanderSettings = () => pipelineApi.call<LanderForm>('lander-settings');
+/** Save lander settings through the lander's own writer; a refused value throws with the lander's words. */
+export const saveLanderSettings = (patch: Record<string, unknown>) => pipelineApi.put<LanderForm>('lander-settings', patch);
+
+/** The overnight check-in (claude-loop-status@1): its settings, labels, limits and the session running now. */
+export interface CheckInAnswer {
+  ok: boolean; settings: { checkinOn: boolean; everyMin: number; claudeModel: string; claudeAccount: string; timeLimitMin: number };
+  labels: Record<string, string>; limits: Record<string, [number, number]>; models: string[]; session: string;
+}
+export const loadCheckIn = () => pipelineApi.call<CheckInAnswer>('check-in');
+export const saveCheckIn = (patch: Record<string, unknown>) => pipelineApi.put<unknown>('check-in/settings', patch);

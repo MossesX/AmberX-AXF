@@ -25,6 +25,7 @@ import { BUILD_ACTIONS, actOnBuild, ageText, clockText, type Snapshot } from './
 import { PIPELINE_VIEW, PIPELINE_VIEWS, parsePipelineArg, pipelineIntent, type PipelineViewId } from './intent';
 import { DetailDrawer, DRAWER_ID, type DetailTarget } from './DetailDrawer';
 import { MapView } from './MapView';
+import { ServicesView } from './ServicesView';
 import { usePipelineStatus, type PipelineData } from './usePipelineStatus';
 import './pipeline.css';
 
@@ -161,6 +162,7 @@ export function PipelinePage() {
 /** The body of the picked view. Each view is its own file; one not built yet says what it will show. */
 function ViewBody({ view, s, data, focus, onOpen }: { view: PipelineViewId; s: Snapshot; data: PipelineData; focus: string; onOpen: (t: DetailTarget) => void }) {
   if (view === 'map') return <MapView s={s} live={data.live} focus={focus} onOpen={onOpen} />;
+  if (view === 'services') return <ServicesView s={s} live={data.live} focus={focus} onActed={data.reload} />;
   return (
     <div className="axp-pipeline__summary">
       <p className="fx-muted">{VIEW_LABEL[view]}: {VIEW_ABOUT[view].toLowerCase()}.</p>

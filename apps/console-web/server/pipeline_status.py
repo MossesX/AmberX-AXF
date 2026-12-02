@@ -21,7 +21,12 @@ Where the answer comes from (`source`):
               the parts only the host knows are named in snapshot.missing
 
 `ok: false` (503) only when there is nothing to answer at all. Every route runs the same CLI
-(deploy/pipeline-status/status.mjs) the shell, MCP and voice use. Read-only.
+(deploy/pipeline-status/status.mjs) the shell, MCP and voice use. The GET routes are read-only.
+
+    POST /api/pipeline/service/<id>  { action: on | off | run, confirm? } → { ok, id, action, say, requested? }
+                                    a service's switch (deploy/pipeline-status/service-act.mjs decides what it does):
+                                    off needs confirm: true; on the console's container a timer or cron job is asked
+                                    of the host (`requested`), which does it within seconds
 """
 from __future__ import annotations
 
@@ -33,11 +38,13 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 SCHEMA = "pipeline-snapshot@1"
 ROOT = Path(__file__).resolve().parents[3]
 CLI = ROOT / "deploy" / "pipeline-status" / "status.mjs"
+ACT_CLI = ROOT / "deploy" / "pipeline-status" / "service-act.mjs"
+SERVICE_ACTIONS = ("on", "off", "run")
 CACHE_S = 5  # a screen polling every few seconds costs one read, not one per poll
 
 _lock = threading.Lock()
@@ -116,6 +123,31 @@ def read_services(service: str = "") -> dict[str, Any]:
     return {"ok": True, "service": hit, **meta}
 
 
+def act_service(service: str, action: str, *, by: str = "api", confirm: bool = False) -> dict[str, Any]:
+    """A service's switch → { ok, id, action, say, requested? }, or { ok: False, code: invalid | not_found | confirm |
+    failed | unavailable, why }. The snapshot cache is dropped so the next read shows the new state."""
+    sid = str(service or "")
+    if not sid or len(sid) > 120 or not all(ch.isalnum() or ch in "-_.:@" for ch in sid):
+        return {"ok": False, "code": "invalid", "why": "bad service id"}
+    if action not in SERVICE_ACTIONS:
+        return {"ok": False, "code": "invalid", "why": f"action is one of {', '.join(SERVICE_ACTIONS)}"}
+    args = ["node", str(ACT_CLI), sid, action, "--by", (by or "api")[:80], "--json", *(["--yes"] if confirm else [])]
+    try:
+        p = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=360)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "code": "unavailable", "why": f"the switch could not run: {str(e)[:200]}"}
+    lines = p.stdout.strip().splitlines()
+    try:
+        out = json.loads(lines[-1]) if lines else None
+    except json.JSONDecodeError:
+        out = None
+    if not isinstance(out, dict):
+        return {"ok": False, "code": "failed", "why": (p.stderr or p.stdout or "no answer").strip()[-300:]}
+    with _lock:
+        _cache.update(at=0.0, value=None)
+    return out
+
+
 def read_build(build: str) -> dict[str, Any]:
     """One build in detail → { ok, build, generatedAt } (status history, steps, notes, session, PR link, log tail), or
     { ok: False, code: not_found | invalid | unavailable, why }."""
@@ -128,7 +160,25 @@ def read_build(build: str) -> dict[str, Any]:
     return out
 
 
-def router_for(auth: Callable[..., Any]) -> APIRouter:
+SWITCH_STATUS = {"invalid": 400, "confirm": 400, "not_found": 404, "failed": 502, "unavailable": 503}
+
+
+async def switch_from(request: Request, service: str, actor: Callable[[Request], str] | None = None) -> dict[str, Any]:
+    """The body of POST …/service/<id> for both routers: { action, confirm?, by? } → the switch's answer or its refusal."""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001 — no body is an empty request
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    name = actor(request) if actor else ""
+    out = act_service(service, str(body.get("action") or ""), by=f"console:{name}" if name else str(body.get("by") or "api"), confirm=body.get("confirm") is True)
+    if not out.get("ok"):
+        raise HTTPException(SWITCH_STATUS.get(str(out.get("code")), 502), out.get("why") or "the switch was refused")
+    return out
+
+
+def router_for(auth: Callable[..., Any], actor: Callable[[Request], str] | None = None) -> APIRouter:
     r = APIRouter(dependencies=[Depends(auth)])
 
     @r.get("/api/pipeline/status")
@@ -172,5 +222,10 @@ def router_for(auth: Callable[..., Any]) -> APIRouter:
     def pipeline_service(service: str) -> dict[str, Any]:
         """One service by id (lander, check-in, gate-drill, orchestrator-tick, a unit name)."""
         return _services(service)
+
+    @r.post("/api/pipeline/service/{service}")
+    async def pipeline_service_act(service: str, request: Request) -> dict[str, Any]:
+        """{ action: on | off | run, confirm? }: turn a service on or off, or run it now. Off needs confirm: true."""
+        return await switch_from(request, service, actor)
 
     return r

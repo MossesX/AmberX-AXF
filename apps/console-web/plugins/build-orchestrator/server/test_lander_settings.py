@@ -114,6 +114,21 @@ def main() -> None:
     check((TMP / "lander" / "config.json").read_text() == before, "a refused value saved nothing")
     svc = mod.LanderSettings()
     check(svc.set({"sizeCapLines": 1}, "x")["ok"] is False and svc.set({}, "x")["ok"] is False, "the service refuses a key that is not a lander setting, and an empty set")
+
+    # the lander card's form: GET /lander-settings and PUT /lander-settings, on the same writer
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    app = FastAPI()
+    app.include_router(mod.router_for(lambda request: "brett"))
+    c = TestClient(app)
+    form = c.get("/lander-settings").json()
+    check(form["ok"] and form["keys"][0]["key"] == "sizeCapLines" and form["keys"][0]["min"] < form["keys"][0]["max"] and set(form["settings"]) == {k["key"] for k in form["keys"]}, "the form reads every setting with its range, the size cap first")
+    saved = c.put("/lander-settings", json={"sizeCapLines": 3100, "requiredChecks": ["A, one", "B"]})
+    check(saved.status_code == 200 and saved.json()["settings"]["sizeCapLines"] == 3100 and saved.json()["settings"]["requiredChecks"] == ["A, one", "B"] and set(saved.json()["changed"]) == {"sizeCapLines", "requiredChecks"}, "a save goes through the lander's writer and answers the new values")
+    check(json.loads((TMP / "lander" / "config.json").read_text())["sizeCapLines"] == 3100, "and is in the lander's own settings file")
+    bad = c.put("/lander-settings", json={"sizeCapLines": 1, "maxFixes": 2})
+    check(bad.status_code == 400 and "sizeCapLines" in bad.json()["detail"] and c.get("/lander-settings").json()["settings"]["sizeCapLines"] == 3100, "a refused value is a 400 with the lander's words and nothing is saved")
+    check(c.put("/lander-settings", json={}).status_code == 400 and c.put("/lander-settings", json={"nope": 1}).status_code == 400, "an empty save and an unknown key are refused")
     print(f"lander settings (console-control): {n} checks passed")
 
 

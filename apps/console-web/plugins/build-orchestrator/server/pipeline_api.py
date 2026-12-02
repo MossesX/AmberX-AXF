@@ -10,15 +10,17 @@ commands pipeline-snapshot / pipeline-events / pipeline-service (MCP tools `pipe
   GET /pipeline-build/{build}        one build in detail: status history, steps, notes, session, PR link, log tail
   GET /pipeline-service              every service: state, last run and result, next run, settings pointer, log tail
   GET /pipeline-service/{service}    one service by id
+  POST /pipeline-service/{service}   { action: on | off | run, confirm? }: its switch (the same as REST
+                                     POST /api/pipeline/service/<id>; off needs confirm: true)
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 
-def router_for() -> APIRouter:
+def router_for(actor: Callable[[Request], str] | None = None) -> APIRouter:
     import pipeline_status as PS  # server/pipeline_status.py: the one reader
 
     r = APIRouter()
@@ -62,5 +64,10 @@ def router_for() -> APIRouter:
     def pipeline_service(service: str) -> dict[str, Any]:
         """One pipeline service by id."""
         return services(service)
+
+    @r.post("/pipeline-service/{service}")
+    async def pipeline_service_act(service: str, request: Request) -> dict[str, Any]:
+        """Turn a pipeline service on or off, or run it now. Off needs confirm: true."""
+        return await PS.switch_from(request, service, actor)
 
     return r
