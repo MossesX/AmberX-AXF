@@ -648,7 +648,7 @@ t('commands: every hand action the line offers is declared once, with a REST pat
  * the console's build server and scripts. Tests pin the literal on purpose; baked framework copies (src/axf) follow the
  * framework at the next re-bake. A line that carries `fix-branch@1: not a branch` (a route, a label) is left alone.
  */
-const FIX_BRANCH_SCOPE = ['deploy', 'framework/core', 'framework/cli', 'framework/plan', 'framework/spec', 'apps/console-web/plugins/build-orchestrator', 'apps/console-web/server', 'apps/console-web/scripts'];
+const FIX_BRANCH_SCOPE = ['deploy', 'framework/core', 'framework/cli', 'framework/plan', 'framework/spec', 'apps/console-web/plugins/build-orchestrator', 'apps/console-web/server', 'apps/console-web/scripts']; // the orchestrator is in the guard's scope (axf-plugin:build-orchestrator)
 const FIX_BRANCH_MAKERS = ['framework/core/fix-pr.mjs', 'deploy/lander/fix-pr.mjs'];
 /** A fix branch literal: a lander copy of a fix branch, or the fix prefix with a name put after it in code or shell. */
 const FIX_BRANCH_LITERALS = [/(^|[^\w./-])lander\/fix-/, /['"`]fix\/\$\{/, /['"`]fix\/['"`]\s*\+/, /(^|[^\w./-])fix\/\$[A-Za-z_{(]/];

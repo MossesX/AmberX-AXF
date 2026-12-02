@@ -27,6 +27,8 @@ export const FIX_BRANCH_PREFIX: 'fix/';
 /** The one maker of a fix build's branch: (original build, attempt), or (the fix build's own id). */
 export function fixBranchName(build: unknown, attempt?: unknown): string;
 export function isFixBranch(branch: unknown): boolean;
+/** The older name of `fixBranchName(id)`. */
+export function fixBranchOfId(id: unknown): string;
 export function fixPrAddress(build: string, n: number): string;
 export function fixPrTarget(build: string, n: number): string;
 export function fixPrAddressOf<T>(address: T): T;

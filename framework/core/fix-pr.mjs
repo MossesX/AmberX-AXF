@@ -60,6 +60,8 @@ export function fixBranchName(build, attempt) {
   if (n) return `${FIX_BRANCH_PREFIX}${id}-${n}`;
   return `${FIX_BRANCH_PREFIX}${isFixBuildId(id) ? id.replace(/^fix-/, '') : id}`;
 }
+/** The older name of `fixBranchName(id)`: kept for callers that still import it; it makes no name of its own. */
+export const fixBranchOfId = (id) => fixBranchName(id);
 /** Is `branch` a fix build's branch (by its name: a hint; the record's `fixFor` is what makes a build a fix build)? */
 export const isFixBranch = (branch) => String(branch ?? '').startsWith(FIX_BRANCH_PREFIX) && String(branch).length > FIX_BRANCH_PREFIX.length;
 
