@@ -8,12 +8,22 @@
  *
  *   node framework/cli/check-tracking-files.mjs [--base <ref>] [--head <ref>] [--json]
  *
- * Looks at what the branch changes against its merge-base with main (`git diff base...head`, so main merged in never
- * counts). A tracking file the branch changed fails unless every commit of the branch that touched it is a builds-live
- * status commit (`[skip ci]`, only _claude/ files). Removing a tracking file (the journal leaving git) is allowed.
+ * Looks at what the branch changes against its merge-base with the base ref (so main merged in never counts). A
+ * tracking file the branch changed fails unless every commit of the branch that touched it is a builds-live status
+ * commit (`[skip ci]`, only _claude/ files). Removing a tracking file (the journal leaving git) is allowed.
  * On main itself, or without a base, there is nothing to compare: it passes and says so.
+ *
+ * The base is `--base <ref>`, else `AXF_CI_BASE`, else `origin/$GITHUB_BASE_REF`, else `origin/main`. It must already
+ * be fetched: this script never fetches, deepens or unshallows, and reads only the history the clone has, so it is
+ * correct on a shallow (`fetch-depth: N`) or partial (`filter: blob:none`) clone:
+ *   - merge-base in the clone: the exact branch diff, merge-base against head. A commit at the shallow boundary has no
+ *     parent to diff against, so it is never named and never excuses a file as a status commit.
+ *   - merge-base cut off by the shallow boundary: a two-dot diff against the base tip, with a one-line notice on stderr.
+ *     That diff also shows what the base changed since the branch was cut, so a file only fails when a commit the
+ *     clone has (base..head, parents present) changed it; the rest cannot be pinned on the branch and pass.
  */
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isTracking, trackingEntry, trackingPathspecs } from '../core/tracking-paths.mjs';
@@ -21,7 +31,7 @@ import { isTracking, trackingEntry, trackingPathspecs } from '../core/tracking-p
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STATUS_MARK = '[skip ci]';
 
-const git = (args, cwd = ROOT) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 << 20 }); return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
+const git = (args, cwd = ROOT) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }); return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
 
 /** Is a commit a builds-live status commit: `[skip ci]` in its subject and only _claude/ files? */
 export function isStatusCommit(subject, files) {
@@ -45,25 +55,48 @@ export function verdict(changed, commitsOf) {
 /** The plain message for one offending file. */
 export const messageFor = (o) => `${o.path} is a tracking file (${o.id}): a build branch must not change it${o.commits.length ? ` (changed by ${o.commits.join('; ')})` : ''}. Put it back to main's copy: git checkout origin/main -- ${o.path} && git commit -m "Drop tracking file changes"`;
 
+/** The commits a shallow clone was cut at (their parents are not in the clone); empty in a full clone. */
+function shallowBoundary(cwd) {
+  if (git(['rev-parse', '--is-shallow-repository'], cwd).out !== 'true') return null;
+  const p = git(['rev-parse', '--git-path', 'shallow'], cwd).out;
+  try { return new Set(readFileSync(resolve(cwd, p), 'utf8').split('\n').map((l) => l.trim()).filter(Boolean)); } catch { return new Set(); }
+}
+
 export function check({ base = '', head = 'HEAD', cwd = ROOT } = {}) {
   const branch = git(['rev-parse', '--abbrev-ref', head], cwd).out;
-  const ref = base || (process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main');
+  const ref = base || process.env.AXF_CI_BASE || (process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main');
   if (!base && (branch === 'main' || process.env.GITHUB_REF === 'refs/heads/main')) return { ok: true, skipped: 'on main: nothing to compare' };
-  const mb = git(['merge-base', ref, head], cwd);
-  if (mb.code || !mb.out) return { ok: true, skipped: `no merge-base with ${ref}` };
-  const lines = git(['diff', '--name-status', '--no-renames', `${mb.out}...${head}`, '--', ...trackingPathspecs()], cwd).out.split('\n').filter(Boolean);
-  const changed = lines.map((l) => { const [status, ...p] = l.split('\t'); return { status, path: p.join('\t') }; });
-  const commitsOf = (path) => git(['log', '--no-merges', '--format=%H%x09%s', `${mb.out}..${head}`, '--', path], cwd).out.split('\n').filter(Boolean).map((l) => {
-    const [sha, ...s] = l.split('\t');
-    return { sha, subject: s.join('\t'), files: git(['diff-tree', '--no-commit-id', '--name-only', '-r', sha], cwd).out.split('\n').filter(Boolean) };
-  });
-  return { ...verdict(changed, commitsOf), base: ref, mergeBase: mb.out };
+  const tip = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], cwd);
+  if (tip.code || !tip.out) return { ok: true, skipped: `no merge-base with ${ref}` };
+  const boundary = shallowBoundary(cwd);
+  const mb = git(['merge-base', tip.out, head], cwd);
+  const exact = !mb.code && !!mb.out;
+  if (!exact && !boundary) return { ok: true, skipped: `no merge-base with ${ref}` };
+  // Exact: merge-base → head is the branch's own diff. Shallow without a merge-base: base tip → head (two-dot).
+  const from = exact ? mb.out : tip.out;
+  const lines = git(['diff', '--name-status', '--no-renames', from, head, '--', ...trackingPathspecs()], cwd).out.split('\n').filter(Boolean);
+  let changed = lines.map((l) => { const [status, ...p] = l.split('\t'); return { status, path: p.join('\t') }; });
+  // A commit at the shallow boundary has no parent in the clone: git shows it as adding every file, so it says nothing.
+  const cache = new Map();
+  const commitsOf = (path) => {
+    if (!cache.has(path)) cache.set(path, git(['log', '--no-merges', '--format=%H%x09%s', `${from}..${head}`, '--', path], cwd).out.split('\n').filter(Boolean).map((l) => {
+      const [sha, ...s] = l.split('\t');
+      return { sha, subject: s.join('\t') };
+    }).filter((c) => !boundary?.has(c.sha)).map((c) => ({ ...c, files: git(['diff-tree', '--no-commit-id', '--name-only', '-r', c.sha], cwd).out.split('\n').filter(Boolean) })));
+    return cache.get(path);
+  };
+  if (exact) return { ...verdict(changed, commitsOf), base: ref, mergeBase: mb.out };
+  const all = changed.length;
+  changed = changed.filter((c) => commitsOf(c.path).length);
+  const notice = `check-tracking-files: shallow clone, merge-base with ${ref} not fetched: two-dot diff against the ${ref} tip (${all - changed.length} differing tracking file(s) not changed by any fetched branch commit: left to the base)`;
+  return { ...verdict(changed, commitsOf), base: ref, mergeBase: '', notice };
 }
 
 function main(argv) {
   const json = argv.includes('--json');
   const opt = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] || '' : ''; };
   const r = check({ base: opt('base'), head: opt('head') || 'HEAD' });
+  if (r.notice) console.error(r.notice);
   if (json) console.log(JSON.stringify(r));
   else if (r.skipped) console.log(`check-tracking-files: skipped (${r.skipped})`);
   else if (r.ok) console.log('check-tracking-files: ok (no tracking files changed on this branch)');
