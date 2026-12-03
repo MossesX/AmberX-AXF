@@ -581,19 +581,23 @@ export function askSplitter(prompt, settings, env = process.env, { model = 'opus
     return r.status === 0 ? { text: r.stdout, provider: 'claude', error: '' } : { text: '', provider: 'claude', error: `splitter exit ${r.status}: ${str((r.stderr || r.stdout || '').trim(), 300)}` };
   }
   if (settings.splitProvider !== 'claude') return { text: '', provider: settings.splitProvider, error: `split provider is ${settings.splitProvider}` };
-  const job = build ? `split-${build}` : '';
+  // build-id@1: a Claude call runs only for an open build, inside that build's own session. No build, a build that is
+  // complete, or a store that cannot say = no call at all
+  const may = maySplit(build, env);
+  if (!may.ok) { logLine({ event: 'split-refused', build, session: may.session, why: may.why }); return { text: '', provider: 'claude', error: `no split call: ${may.why}` }; }
+  const job = `split-${build}`;
   // parked earlier and its account is not back yet: no call, the wait stands
-  const parked = job ? splitWaiting(job, env) : null;
+  const parked = splitWaiting(job, env);
   if (parked) return { text: '', provider: 'claude', error: `waiting for an account with ${parked.model}: ${parked.waitReason}${parked.retryAt ? ` until ${parked.retryAt}` : ''}`, wait: { reason: parked.waitReason, retryAt: parked.retryAt, detail: parked.waitDetail || '' } };
   // a one-shot Claude call on a login copy (SPLIT_ARGS): a worker account when one is free, else the active one
   let account = 'active'; try { account = workerRoute() || 'active'; } catch { account = 'active'; }
   const tried = []; let cap = 3;
   try { cap = Math.max(1, workersStatus().accounts.length); } catch { /* the default cap */ }
   for (let round = 0; ; round++) {
-    const r = splitOnce(prompt, account, model, env);
+    const r = splitOnce(prompt, account, model, env, may.session);
     if (!r.limit) return r.out;
     const lim = r.limit;
-    if (!job || round >= cap) return { ...r.out, error: `${r.out.error} (${lim.kind}; ${round} account switch${round === 1 ? '' : 'es'} tried)` };
+    if (round >= cap) return { ...r.out, error: `${r.out.error} (${lim.kind}; ${round} account switch${round === 1 ? '' : 'es'} tried)` };
     let sw;
     try { sw = SW.switchJob({ job, jobKind: 'split', build, from: account, model, why: lim.kind, text: r.text, exclude: tried, by: 'pipeline' }, env); }
     catch (e) { return { ...r.out, error: `${r.out.error} (account switch failed: ${str(e.message, 200)})` }; }
@@ -609,15 +613,67 @@ function splitWaiting(job, env = process.env, now = Date.now()) {
     return w && (!w.retryAt || Date.parse(w.retryAt) > now) ? w : null;
   } catch { return null; }
 }
-/** One split call on one account. → { out: askSplitter's answer, limit: classify() result when it ended on a limit, text } */
-function splitOnce(prompt, account, model, env) {
+/**
+ * The tmux session a build's split call runs in: axf-<build>-split--splitter. The expected-state watchdog judges every
+ * `claude -p` by its session (deploy/expected-state/watchdog-core.mjs ownerOf: axf-<build id>-<step>--<agent> belongs to
+ * that build), so the call is the build's for as long as the build is open. Until Dec 3 2026 the call ran as a bare
+ * child of the dispatcher, outside every session: the watchdog could not tell whose it was and stopped it mid-split.
+ */
+export const splitSession = (build) => `axf-${build}-split--splitter`;
+const EXPECTED_STATE_CLI = join(REPO_ROOT, 'deploy', 'expected-state', 'expected-state.mjs');
+/**
+ * May a split call run for this build? → { ok, session, why }. Asked of the expected-state check (`check session
+ * <name>`: exit 0 = it belongs to a build with an ID that is not complete, 3 = it does not). A call with no build
+ * named, and a check that cannot answer, are refused: nothing is started that might belong to no open build.
+ */
+export function maySplit(build, env = process.env) {
+  if (typeof build !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(build)) return { ok: false, session: '', why: build ? `"${str(build, 80)}" is not a build ID` : 'it names no build (a split call runs only for an open build)' };
+  const session = splitSession(build);
+  const r = spawnSync(process.execPath, [EXPECTED_STATE_CLI, 'check', 'session', session], { encoding: 'utf8', timeout: 60e3, env });
+  if (r.status === 0) return { ok: true, session, why: '' };
+  if (r.status === 3) return { ok: false, session, why: str((r.stdout || '').trim(), 300) || `session ${session} may not run` };
+  return { ok: false, session, why: `the expected-state check could not answer for ${session} (${str((r.error?.message || r.stderr || r.stdout || `exit ${r.status}`).trim(), 200)})` };
+}
+const SPLIT_RUNNER = join(HERE, 'split-run.mjs');
+const sleepSync = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+/** Who is starting the session, as the watchdog's cause tracking reads it (@axf_launcher). */
+const splitLauncher = (env) => str(env.AXF_LAUNCHER) || `dispatcher:${basename(process.argv[1] || 'pipeline.mjs')}${process.argv[2] ? ` ${process.argv[2]}` : ''}`;
+/**
+ * Run the split call inside `session` and wait for it. → what spawnSync would have given: { status, stdout, stderr, error }.
+ * The call's environment (the login copy) goes through a 0600 job file in the caller's private folder, never the tmux
+ * command line. The session holds no agent slot (@axf_slots=off) and is closed when the call ends, answers or not.
+ */
+function runInSession(session, { args, input, env, timeoutMs }, dir) {
+  const tmux = (a) => spawnSync('tmux', a, { encoding: 'utf8', timeout: 15e3, env });
+  const result = join(dir, 'result.json');
+  rmSync(result, { force: true });
+  writeFileSync(join(dir, 'job.json'), JSON.stringify({ args, input, env, cwd: REPO_ROOT, timeoutMs }), { mode: 0o600 }); // axf-data: not data (a one-call hand-off to the split session in the caller's private temp folder, deleted when the call starts)
+  tmux(['kill-session', '-t', `=${session}`]); // one splitter per build (the split claim): a session still there is a dead pass's
+  const started = tmux(['new-session', '-d', '-s', session, '-x', '160', '-y', '40', '-c', REPO_ROOT, process.execPath, SPLIT_RUNNER, dir]);
+  if (started.status !== 0) { rmSync(join(dir, 'job.json'), { force: true }); return { status: null, stdout: '', stderr: '', error: new Error(`could not start ${session}: ${str((started.error?.message || started.stderr || 'tmux is missing').trim(), 200)}`) }; }
+  try {
+    for (const [k, v] of [['@axf_kind', 'split'], ['@axf_slots', 'off'], ['@axf_launcher', splitLauncher(env)]]) tmux(['set-option', '-t', session, k, v]);
+    const until = Date.now() + timeoutMs + 30e3;
+    while (!existsSync(result) && Date.now() < until && tmux(['has-session', '-t', `=${session}`]).status === 0) sleepSync(500);
+    if (!existsSync(result)) return { status: null, stdout: '', stderr: '', error: new Error(Date.now() >= until ? `no answer from ${session} in ${Math.round(timeoutMs / 1000)} s` : `${session} ended without an answer (stopped from outside)`) };
+    const r = JSON.parse(readFileSync(result, 'utf8'));
+    return { status: r.status ?? null, stdout: String(r.stdout ?? ''), stderr: String(r.stderr ?? ''), error: r.error ? new Error(String(r.error)) : null };
+  } catch (e) {
+    return { status: null, stdout: '', stderr: '', error: e };
+  } finally {
+    tmux(['kill-session', '-t', `=${session}`]);
+    rmSync(join(dir, 'job.json'), { force: true });
+  }
+}
+/** One split call on one account, in the build's split session. → { out: askSplitter's answer, limit: classify() result when it ended on a limit, text } */
+function splitOnce(prompt, account, model, env, session) {
   const dir = join(tmpdir(), `axf-split-${process.pid}`); mkdirSync(dir, { recursive: true, mode: 0o700 });
   let snap = null;
   try {
     try { snap = snapshotLogin({ dir, session: 'split', account }); } catch { snap = null; }
     const e = snap ? childEnv(snap, env) : { ...env };
     e.PATH = `${join(homedir(), '.local', 'bin')}:${e.PATH || ''}`;
-    const r = spawnSync('claude', SPLIT_ARGS(MODEL_IDS[modelKey(model)] || MODEL_IDS.opus), { input: prompt, encoding: 'utf8', timeout: SPLIT_TIMEOUT_MS, env: e, cwd: REPO_ROOT, maxBuffer: 8 * 1024 * 1024 });
+    const r = runInSession(session, { args: SPLIT_ARGS(MODEL_IDS[modelKey(model)] || MODEL_IDS.opus), input: prompt, env: e, timeoutMs: SPLIT_TIMEOUT_MS }, dir);
     // the answer is the one JSON result line; a late exit after it (killed at the timeout) does not lose it
     const done = (() => { try { const j = JSON.parse(String(r.stdout || '').trim()); return j?.subtype === 'success' && !j.is_error && typeof j.result === 'string' ? j.result : null; } catch { return null; } })();
     if (done !== null) return { out: { text: done, provider: 'claude', error: '' } };
