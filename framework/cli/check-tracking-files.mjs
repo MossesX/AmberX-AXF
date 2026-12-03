@@ -21,6 +21,8 @@
  *   - merge-base cut off by the shallow boundary: a two-dot diff against the base tip, with a one-line notice on stderr.
  *     That diff also shows what the base changed since the branch was cut, so a file only fails when a commit the
  *     clone has (base..head, parents present) changed it; the rest cannot be pinned on the branch and pass.
+ *   - head is a merge commit whose parents are cut off but one of them is the base tip (a depth-1 checkout of a PR
+ *     merge ref): base tip against head is the exact branch diff, and every tracking file it changes fails.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -62,6 +64,12 @@ function shallowBoundary(cwd) {
   try { return new Set(readFileSync(resolve(cwd, p), 'utf8').split('\n').map((l) => l.trim()).filter(Boolean)); } catch { return new Set(); }
 }
 
+/** The parents a commit object names, whether or not the clone has them (a shallow graft hides them from `git log`). */
+function rawParents(rev, cwd) {
+  const header = git(['cat-file', 'commit', rev], cwd).out.split('\n\n')[0];
+  return header.split('\n').filter((l) => l.startsWith('parent ')).map((l) => l.slice(7).trim());
+}
+
 export function check({ base = '', head = 'HEAD', cwd = ROOT } = {}) {
   const branch = git(['rev-parse', '--abbrev-ref', head], cwd).out;
   const ref = base || process.env.AXF_CI_BASE || (process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main');
@@ -86,6 +94,9 @@ export function check({ base = '', head = 'HEAD', cwd = ROOT } = {}) {
     return cache.get(path);
   };
   if (exact) return { ...verdict(changed, commitsOf), base: ref, mergeBase: mb.out };
+  // A depth-1 checkout of a PR merge commit: its parents are cut off, but the commit object still names them. When one
+  // is the base tip, base tip → head is exactly the branch's diff; no branch commit is in the clone to excuse a file.
+  if (rawParents(head, cwd).includes(tip.out)) return { ...verdict(changed, commitsOf), base: ref, mergeBase: tip.out };
   const all = changed.length;
   changed = changed.filter((c) => commitsOf(c.path).length);
   const notice = `check-tracking-files: shallow clone, merge-base with ${ref} not fetched: two-dot diff against the ${ref} tip (${all - changed.length} differing tracking file(s) not changed by any fetched branch commit: left to the base)`;
