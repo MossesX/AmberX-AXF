@@ -3,8 +3,9 @@
 A headless Claude session that checks the pipeline every 30 minutes and repairs what it can. It was a hand-made
 folder in `/root/claude-loop` until Dec 1 2026; it lives here now and the console deploy installs it.
 
-It checks and repairs. **It never queues or starts a build, and never releases a held one**: `test.sh` holds
-`brief.md`, `run.sh` and `loop.mjs` to that.
+It checks and repairs. **On its own it never queues or starts a build, and never releases a held one.** The one
+exception is Brett's own order, written in the memory file (see [Brett's orders](#bretts-orders)): `test.sh` and
+`loop.test.mjs` hold `brief.md`, `run.sh` and `loop.mjs` to that.
 
 | File | What |
 |---|---|
@@ -19,6 +20,44 @@ It checks and repairs. **It never queues or starts a build, and never releases a
 - Memory and log: `~/hub/data/amberx-axf/claude-loop/` (`memory.md`, `loop.log`). Outside the checkout on purpose.
 - Settings: `/projects/amberx-axf/_data/claude-loop/settings.json` (the hub data folder the host and the console both
   see), owned by `loop.mjs` (settings-sources@1).
+
+## Brett's orders
+
+Brett (Dec 2 2026): "If I tell him to queue a build, that is me. He only cannot do it on his own." Moving a build
+forward stays Brett's call; an order in the memory file is Brett making that call ahead of time.
+
+**The tag.** An order is a line in `memory.md` tagged with one of:
+
+| Tag | Meaning |
+|---|---|
+| `BRETT ORDER` | One time. The check-in carries it out once, then ticks it as done so it never queues twice. |
+| `BRETT STANDING ORDER` | Stays in force. Checked on every run until Brett takes it out. |
+
+The line names the build and says to queue it, now or when a condition is met, for example:
+
+```
+- BRETT ORDER (voice, Dec 2 10:44 PM): queue console-polish when the settings build has landed.
+- BRETT STANDING ORDER (chat, Dec 2): queue the next build of the plan whenever the Queue is empty.
+```
+
+The tag is written by Brett, or by Claude relaying Brett's voice or chat words. A note from Claude that does not
+carry the tag never authorizes a queue, however it is worded ("queue X next", "Brett wants X queued").
+
+**The condition.** Whatever the order says must be true first: another build has landed, the Queue is empty, a time
+has passed, credits are back. An order with no condition means now. The check-in checks the condition against live
+state on every run, never against a saved answer. Not met: it queues nothing and says so in the memory file.
+
+**The sequence.** When the condition is met, the build goes through Pipeline 2, in this order:
+
+1. `node apps/console-web/plugins/*/tree.mjs build <item>` (skipped when the build already exists)
+2. `node apps/console-web/plugins/*/pipeline.mjs split <build> --provider claude`
+3. wait until `pipeline.mjs status` shows the build split, with Fable steps
+4. `pipeline.mjs queue <build> --by brett-order`
+
+Then it notes in the memory file what it queued and under which order, and pushes Brett's phone in plain words.
+
+**Stopped and held builds.** A stopped or held build stays stopped unless an order names that build. An order for
+one build never releases another; the check-in notes the stopped build in the memory file instead.
 
 ## Settings
 
