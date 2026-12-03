@@ -68,6 +68,11 @@
  * moved to building, queued, built, pending or any other open status. The move is refused (the record stays as it was,
  * with a note naming the writer, and the journal line says so); a stale step-exit record on a landed build is dropped.
  * Only `restore` and a new addendum that adds steps reopen one. Archiving a landed build is not a downgrade.
+ * fix-merge-failed (Dec 2 2026, framework/core/build-pipeline.mjs enforceFixMerge): the same two paths check the status
+ * of a build whose merge right after its fix PR was reverted. In: from landing (or landed: the revert took it off main)
+ * with `fixMergeFailure` naming the merge commit and the revert; the merge evidence is dropped. Out: to the Queue
+ * (`queued`; `build-complete` on a Pipeline 2.0 build, also when `queued` is asked) only once the fix build named in
+ * the record landed, or to the Archive. Anything else is refused the same way (record kept, one note, the journal line).
  * Step dependencies (Nov 13 2026, build-pipeline@1): a step's optional `after` list (`dependsOn` on input), `parallel`
  * mode and `claim` record go through normBuild, the orchestrator export / absorb and the newer-wins merge unchanged; a
  * step without `after` stays implicitly sequential (that is the whole migration: nothing is added to older steps).
@@ -96,7 +101,7 @@ import { isBuildId } from '../core/build-id.mjs';
 import { migrateLegacy, requestBuildIdSync } from './build-id.mjs';
 import * as merge from '../plan/builds-merge-core.mjs';
 import { mergeOrigin } from '../core/build-origin.mjs';
-import { RESTORE_NOTE, enforceLanded, isLanded, migrateDoneStore } from '../core/build-pipeline.mjs';
+import { RESTORE_NOTE, enforceFixMerge, enforceLanded, isLanded, migrateDoneStore } from '../core/build-pipeline.mjs';
 import { enqueueLive, flushLiveSoon } from './builds-live.mjs';
 import { emitChanges } from './build-hooks.mjs';
 import { BASE_PROFILE, REPO_ROOT, activeProfile, hasRepoExport, journalHome, journalReadDirs, orchestratorPath, persistRoot, profileRel, readProfiles } from './persist.mjs';
@@ -704,6 +709,7 @@ export function adoptStore(next, { journals = {} } = {}) {
     // done-means-merged@1: a status that arrives as landed / built / complete without the evidence is refused here too
     // landed-no-downgrade@1: whatever copy arrives, a build landed here stays landed (the refusal is a note on the build)
     if (before) { const k = enforceLanded(before, next, { by: 'builds-live', action: 'adopt' }); for (const x of k.refused) process.stderr.write(`builds-store: refused ${x.id} ${x.from} → ${x.to || '(none)'} by builds-live (adopt): ${x.why}\n`); next = k.store; }
+    if (before) { const k = enforceFixMerge(before, next, { by: 'builds-live', action: 'adopt' }); for (const x of k.refused) process.stderr.write(`builds-store: refused ${x.id} ${x.from || '(none)'} → ${x.to || '(none)'} by builds-live (adopt): ${x.why}\n`); next = k.store; }
     if (before) next = core.enforceDoneGuard(before, next, { by: 'builds-live' }).store;
     if (before) { const changes = adoptedChanges(before, next); if (changes.length) emitChanges(changes, { at: new Date().toISOString(), by: 'builds-live' }); }
     healOrigins(next);
@@ -868,7 +874,10 @@ function withStoreOnce(fn, meta) {
   // it was, plus one note; a stale step change on a landed build is dropped. Both name the writer in the journal line.
   // The two ways back: an explicit restore (meta.restore, set by restoreBuild) and a new addendum that adds steps
   const kept = enforceLanded(start, r && r.$axf ? r : r.store, { by: meta.by || 'cli', action: meta.action || '', restore: meta.restore ?? false });
-  const guarded = core.enforceDoneGuard(start, kept.store, { by: meta.by || 'cli' });
+  // fix-merge-failed (framework/core/build-pipeline.mjs): entered from landing with its record (the reverted merge), left
+  // for the Queue only once its fix build landed. A refused move keeps the record as it was, plus one note
+  const fixMerge = enforceFixMerge(start, kept.store, { by: meta.by || 'cli', action: meta.action || '', restore: meta.restore ?? false });
+  const guarded = core.enforceDoneGuard(start, fixMerge.store, { by: meta.by || 'cli' });
   // pipeline-2@1 (framework/spec/PIPELINE-2.md): the contract on every Pipeline 2.0 build and step (forward-only, the
   // attempt ceiling, the archive rule, fixed steps). A refusal is strict: nothing of this write is kept for that build
   // (the record stays as it was, plus one note), it is logged here and in the journal line, and comes back in `refused`
@@ -894,7 +903,7 @@ function withStoreOnce(fn, meta) {
   // S5-01: whatever fn, the guards or a merge rebuilt, a stored field this checkout does not know stays on its record
   const next = stripView(keepStore(start, flowed.store));
   giveNumbers(start, next);
-  const landedText = [...kept.refused.map((x) => `refused ${x.id} ${x.from} → ${x.to || '(none)'} by ${x.by}: ${x.why}`), ...kept.dropped.map((x) => `dropped a stale step-exit by ${x.by} on landed ${x.id}/${x.step} (${x.from} → ${x.to || '(none)'})`)];
+  const landedText = [...kept.refused.map((x) => `refused ${x.id} ${x.from} → ${x.to || '(none)'} by ${x.by}: ${x.why}`), ...fixMerge.refused.map((x) => `refused ${x.id} ${x.from || '(none)'} → ${x.to || '(none)'} by ${x.by}: ${x.why}`), ...kept.dropped.map((x) => `dropped a stale step-exit by ${x.by} on landed ${x.id}/${x.step} (${x.from} → ${x.to || '(none)'})`)];
   if (landedText.length) {
     process.stderr.write(landedText.map((t) => `builds-store: ${t}\n`).join(''));
     meta = { ...meta, note: clip([meta.note, ...landedText].filter(Boolean).join(' · '), 2000) };
@@ -909,7 +918,7 @@ function withStoreOnce(fn, meta) {
   if (guarded.refused.length) process.stderr.write(guarded.refused.map((x) => `builds-store: refused ${x.id} ${x.from} → ${x.to}: ${x.why}\n`).join(''));
   const saved = saveStore(start, next, meta);
   if (exportsOn()) exportAll(saved.store);
-  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...guarded.refused, ...ided.refused, ...stopped.refused, ...flowed.refused], flowRefused: [...stopped.refused, ...flowed.refused], heldInstead: stopped.held, landedRefused: kept.refused, landedDropped: kept.dropped };
+  return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...fixMerge.refused, ...guarded.refused, ...ided.refused, ...stopped.refused, ...flowed.refused], flowRefused: [...stopped.refused, ...flowed.refused], heldInstead: stopped.held, landedRefused: kept.refused, landedDropped: kept.dropped };
 }
 
 // ------------------------------------------------------------------ one build as one row (pipeline status, Nov 25 2026)

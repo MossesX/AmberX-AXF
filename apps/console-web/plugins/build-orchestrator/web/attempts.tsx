@@ -29,7 +29,7 @@ export const STATUS_CHIP: Record<string, { label: string; tone: Tone }> = {
   running: { label: 'building', tone: 'accent' }, waiting: { label: 'needs you', tone: 'warning' },
   fixing: { label: 'fixing', tone: 'warning' }, landing: { label: 'landing', tone: 'accent' },
   landed: { label: 'landed', tone: 'success' }, built: { label: 'landed', tone: 'success' }, complete: { label: 'complete', tone: 'success' },
-  escalated: { label: 'failed', tone: 'danger' }, failed: { label: 'failed', tone: 'danger' }, blocked: { label: 'blocked', tone: 'warning' }, archived: { label: 'archived', tone: undefined },
+  escalated: { label: 'failed', tone: 'danger' }, failed: { label: 'failed', tone: 'danger' }, blocked: { label: 'blocked', tone: 'warning' }, 'fix-merge-failed': { label: 'fix merge failed', tone: 'danger' }, archived: { label: 'archived', tone: undefined },
 };
 const KIND: Record<string, string> = { crash: 'crashed', 'ci-red': 'CI red', clash: 'clash with main', 'push-fail': 'push failed', stalled: 'stalled', 'fell-to-pending': 'fell to Pending', land: 'landing try' };
 const RESULT_TONE: Record<string, Tone> = { ok: 'success', failed: 'danger', timeout: 'danger', started: 'accent', skipped: undefined };

@@ -5,6 +5,11 @@ through the plugin's CLI (orchestrator.mjs --json), so the console, the CLI and 
 rules and one home for build status: the builds store (builds@1, rows on Postgres after the cut). Never exposed on the
 console MCP.
 
+fix-merge-failed (Brett, Dec 2 2026): a build the lander merged right after its green fix PR, whose merge broke the
+smoke test on main and was reverted, has the status `fix-merge-failed` on every list and get below, with the store's
+record beside it (`fixMergeFailure`: {at, mergeSha, revertSha, failed, fixBuild}). ?status=fix-merge-failed cuts any
+list to those builds; GET /fix-merge and /fix-merge/{build} read the record with its fix build (fix-merge@1).
+
 No status file (Brett, Nov 25 2026): no route here opens, serves or writes a pipeline status file, and no answer
 carries every build. The lists (GET /state, /table, /pipeline, /pipeline/tab/{name}, /pipeline/fill) go out one page
 at a time: ?status= (one or a comma list) and ?project= filter, ?limit= (50 by default, 200 at most) and ?offset= page,
@@ -993,6 +998,37 @@ def build_fix_prs(build: str) -> dict[str, Any]:
     writes these records. The same answer as `orchestrator.mjs fix-prs <id>`, MCP build-orchestrator_fix-prs and the
     voice action build.fixPrs; the deep link is row:<build>/fix-pr:<n>."""
     res = _run("fix-prs", _build_id(build))
+    if not res.get("ok"):
+        raise HTTPException(404, res.get("error") or f'no build "{build}"')
+    return res
+
+
+FIX_MERGE_FAILED = "fix-merge-failed"  # builds@1 status: merged right after its green fix PR, smoke test failed, merge reverted
+
+
+@router.get("/fix-merge")
+def fix_merge_list() -> dict[str, Any]:
+    """Every build in fix-merge-failed (fix-merge@1): { status, label, count, builds: [the record of GET
+    fix-merge/{build}] }, newest failure first. The same builds as ?status=fix-merge-failed on the lists (GET /state,
+    /table, /pipeline, /pipeline/tab/errors). The same answer as `orchestrator.mjs fix-merge`."""
+    res = _run("fix-merge")
+    if res.get("timeout"):
+        raise HTTPException(503, res["error"])
+    return res
+
+
+@router.get("/fix-merge/{build}")
+def build_fix_merge(build: str) -> dict[str, Any]:
+    """A build's failed fix merge (fix-merge@1): the lander merged it right after its green fix PR, the smoke test on
+    main failed and the merge was reverted. `failed` (is it in fix-merge-failed now), `fixMergeFailure` ({at, mergeSha,
+    revertSha, failed: [smoke checks], fixBuild}), `failedChecks`, `fixBuild` ({id, title, status, pr, branch, landed}),
+    `waitsFor` ('fix-build' until that build landed), `returnsTo` (queued; build-complete on Pipeline 2.0) and `line`,
+    the same in one sentence. Asked of the fix build, it answers with the build it fixes (`fixes`). A build with no
+    such record answers failed: false, fixMergeFailure: null. Read-only: the lander writes the record. The same answer
+    as `orchestrator.mjs fix-merge <id>` and MCP build-orchestrator_fix-merge; the deep link is row:<build>."""
+    res = _run("fix-merge", _build_id(build))
+    if res.get("timeout"):
+        raise HTTPException(503, res["error"])
     if not res.get("ok"):
         raise HTTPException(404, res.get("error") or f'no build "{build}"')
     return res

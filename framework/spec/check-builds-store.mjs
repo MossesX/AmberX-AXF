@@ -11,6 +11,7 @@ import * as c from '../plan/builds-store-core.mjs';
 import * as m from '../plan/builds-merge-core.mjs';
 import { FIX_LINK_STATES } from '../core/fix-pr.mjs';
 import * as PS from '../core/pipeline-status.mjs';
+import * as BPL from '../core/build-pipeline.mjs';
 import * as LC from '../../deploy/lander/lander-core.mjs';
 import * as WD from '../../deploy/watchdog/core.mjs';
 
@@ -768,6 +769,90 @@ t('no two builds active: two concurrent activations 25 s apart, exactly one wins
   assert.match(o.whileFailed, /first holds the active place/, 'a build that failed while active still has the place');
   assert.deepEqual(o.statuses, { first: 'pulling-main', second: 'split', retried: 'failed', urgent: 'pulling-main' }, 'the loser stays queued; the emergency build runs beside the line; the active build retries');
   assert.equal(o.active.active.id, 'first'); assert.deepEqual(o.active.others, []);
+});
+
+// ------------------------------------------------------------------ fix-merge-failed: merged right after its fix, smoke test failed, merge reverted
+const FM = 'fix-merge-failed';
+const fmRec = { at: '2026-12-02T05:10:00.000Z', mergeSha: 'c'.repeat(40), revertSha: 'd'.repeat(40), failed: ['lander tests', 'console health'], fixBuild: '' };
+t('fix-merge-failed: a builds@1 status that is never finished, with its record kept by normBuild and the registry', () => {
+  assert.ok(c.STATUSES.includes(FM) && c.LEGACY_STATUSES.includes(FM) && !c.FINISHED.includes(FM) && !c.GUARDED.includes(FM));
+  const b = c.normBuild({ id: 'fm0', title: 'FM0', status: FM, builtAt: at, fixMergeFailure: { ...fmRec, junk: 1 } });
+  assert.equal(b.status, FM); assert.equal(b.builtAt, '', 'not built'); assert.deepEqual(b.fixMergeFailure, fmRec);
+  assert.ok(!('fixMergeFailure' in c.normBuild({ id: 'fm1', title: 'FM1' })) && !('fixMergeFailure' in c.normBuild({ id: 'fm1', title: 'FM1', fixMergeFailure: {} })), 'absent on every other build');
+  assert.deepEqual(c.normBuild({ id: 'fm2', title: 'FM2', status: 'queued', fixMergeFailure: { ...fmRec, fixBuild: 'fix-fm2' } }).fixMergeFailure.fixBuild, 'fix-fm2', 'kept as history after the build moved on');
+  const s = c.normalizeStore({ builds: [b] }); assert.deepEqual(JSON.parse(JSON.stringify(s)).builds[0].fixMergeFailure, fmRec);
+  assert.deepEqual(c.validateStore(s).errors, []);
+  const e = c.validateStore({ ...s, builds: [{ ...s.builds[0], fixMergeFailure: { mergeSha: 'x' } }, { ...s.builds[0], id: 'fm3', fixMergeFailure: { ...fmRec, fixBuild: 'fm3' } }] }).errors.map((x) => x.path);
+  assert.ok(e.some((p) => p.endsWith('(fm0).fixMergeFailure')), JSON.stringify(e)); assert.ok(e.some((p) => p.endsWith('(fm3).fixMergeFailure.fixBuild')));
+  const reg = JSON.parse(readFileSync(new URL('../schemas/builds.json', import.meta.url), 'utf8'));
+  assert.ok(reg.statuses.includes(FM) && !reg.finished.includes(FM) && reg.buildFields.includes('fixMergeFailure'));
+  assert.equal(reg.fixMergeFailed.status, BPL.FIX_MERGE_FAILED); assert.deepEqual(reg.fixMergeFailed.from, [...BPL.FIX_MERGE_FROM]);
+  assert.deepEqual([reg.fixMergeFailed.to['builds@1'], reg.fixMergeFailed.to['pipeline-2']], [BPL.FIX_MERGE_RETURN.legacy, BPL.FIX_MERGE_RETURN['pipeline-2']]);
+  assert.deepEqual(Object.keys(reg.fixMergeFailed.fixMergeFailure.fields), Object.keys(fmRec));
+  assert.ok(JSON.parse(readFileSync(new URL('../schemas/build-hook.json', import.meta.url), 'utf8')).buildStatuses.includes(FM), 'build-hook@1 events carry the status');
+});
+t('fix-merge-failed: the store takes it from landing only, drops the merge evidence, and gives it back to the Queue once the fix build landed', () => {
+  const done = [{ id: 's1', text: 'one', model: 'Opus', estimate: '5 min', done: true, doneAt: at }];
+  const get = (id) => io.loadStore().builds.find((x) => x.id === id);
+  const put = (id, fn, meta = {}) => io.withStore((s) => { fn(s.builds.find((x) => x.id === id), s); return s; }, { by: 'lander', action: 'test:fix-merge', ...meta });
+  io.withStore((s) => { s.builds.push(c.normBuild({ id: 'fm-orig', title: 'Original', status: 'landing', branch: 'claude/fm-orig', pr: 1064, profiles: ['all'], steps: done }), c.normBuild({ id: 'fm-fix', title: 'Fix', status: 'running', profiles: ['all'], steps: [{ id: 's1', text: 'fix', model: 'Fable', estimate: '10 min' }] }), c.normBuild({ id: 'fm-early', title: 'Early', status: 'running', profiles: ['all'], steps: [{ id: 's1', text: 'x', model: 'Opus', estimate: '5 min' }] })); return s; }, { by: 'test', action: 'seed' });
+  // refused: not from landing, and not without the revert
+  let r = put('fm-early', (b) => { b.status = FM; b.fixMergeFailure = fmRec; });
+  assert.equal(get('fm-early').status, 'running'); assert.match(r.refused[0].why, /entered from landing only/);
+  r = put('fm-orig', (b) => { b.status = FM; b.fixMergeFailure = { ...fmRec, revertSha: '' }; });
+  assert.equal(get('fm-orig').status, 'landing'); assert.match(r.refused[0].why, /revert/); assert.ok(!('fixMergeFailure' in get('fm-orig')), 'nothing of the refused write was kept');
+  // in: with the record; mergedAt is dropped (the merge is off main again)
+  r = put('fm-orig', (b) => { b.status = FM; b.mergedAt = fmRec.at; b.fixMergeFailure = fmRec; });
+  let b = get('fm-orig'); assert.deepEqual(r.refused, []); assert.equal(b.status, FM); assert.deepEqual(b.fixMergeFailure, fmRec); assert.ok(!b.mergedAt && !b.builtAt && !b.landed);
+  // projections on the stored record
+  assert.deepEqual([BPL.tabOf(b), BPL.tableOf(b), BPL.storeStatusOf(b)], ['errors', '', 'failed']);
+  assert.ok(!io.SUMMARY_RUNNING.includes(FM));
+  const stats = c.profileStats(io.loadStore(), 'all'); const without = c.profileStats({ ...io.loadStore(), builds: io.loadStore().builds.filter((x) => x.id !== 'fm-orig') }, 'all');
+  assert.equal(stats.byStatus[FM], 1); assert.equal(stats.attention, without.attention + 1, 'counted under attention');
+  assert.deepEqual([stats.complete, stats.running, stats.pending], [without.complete, without.running, without.pending], 'never counted as complete, running or pending');
+  assert.equal(pend.loadPending().items.find((x) => x.id === 'fm-orig')?.status === 'complete', false, 'the Pending list never shows it as complete');
+  // a step tick or another writer never moves it on by itself
+  r = put('fm-orig', (x) => { x.status = 'landed'; });
+  assert.equal(get('fm-orig').status, FM); assert.ok(r.refused.length);
+  r = put('fm-orig', (x) => { x.status = 'queued'; });
+  assert.equal(get('fm-orig').status, FM); assert.match(r.refused[0].why, /none is recorded yet/);
+  // the fix build is filed, then lands: only then the Queue
+  put('fm-orig', (x) => { x.fixMergeFailure = { ...fmRec, fixBuild: 'fm-fix' }; });
+  assert.equal(get('fm-orig').fixMergeFailure.fixBuild, 'fm-fix');
+  r = put('fm-orig', (x) => { x.status = 'queued'; });
+  assert.equal(get('fm-orig').status, FM); assert.match(r.refused[0].why, /fm-fix has not landed/);
+  put('fm-fix', (x) => { x.steps[0].done = true; x.status = 'landed'; x.pr = 1068; x.mergedAt = at; x.landed = { pr: 1068, sha: 'e'.repeat(40), mergedAt: at, ci: 'success' }; });
+  assert.equal(get('fm-fix').status, 'landed');
+  r = put('fm-orig', (x) => { x.status = 'queued'; });
+  b = get('fm-orig'); assert.deepEqual(r.refused, []); assert.equal(b.status, 'queued'); assert.equal(b.fixMergeFailure.fixBuild, 'fm-fix', 'the record stays as history');
+  // archived is always a way out
+  put('fm-orig', (x) => { x.status = 'landing'; }); put('fm-orig', (x) => { x.status = FM; x.fixMergeFailure = { ...fmRec, at: '2026-12-02T06:00:00.000Z' }; });
+  assert.equal(get('fm-orig').status, FM); put('fm-orig', (x) => { x.status = 'archived'; }); assert.equal(get('fm-orig').status, 'archived');
+});
+t('fix-merge-failed on a Pipeline 2.0 build: beside the flow, entered from the landing run or landed, back to build-complete', () => {
+  assert.equal(PS.FIX_MERGE_FAILED, BPL.FIX_MERGE_FAILED); assert.equal(PS.FIX_MERGE_BACK, BPL.FIX_MERGE_RETURN['pipeline-2']);
+  assert.ok(!PS.BUILD_STATUSES.includes(FM) && !PS.ACTIVE.includes(FM), 'not a step of the flow, never the active place');
+  const p2 = (status, extra = {}) => ({ id: 'p', flow: PS.FLOW, status, ...extra });
+  for (const from of [...PS.LANDING_GROUP, 'landed']) assert.ok(PS.checkTransition(p2(from), FM).ok, from);
+  assert.ok(PS.checkTransition(p2('failed', { failedFrom: 'merging-main' }), FM).ok, 'failed in the landing run');
+  for (const from of ['pending', 'split', 'building', 'build-complete']) assert.ok(!PS.checkTransition(p2(from), FM).ok, from);
+  assert.ok(PS.checkTransition(p2(FM), 'build-complete').ok && PS.checkTransition(p2(FM), 'failed').ok && PS.checkTransition(p2(FM), 'archived').ok);
+  for (const to of ['landed', 'merging-main', 'pending', 'split', 'building', 'running-ci']) assert.ok(!PS.checkTransition(p2(FM), to).ok, to);
+  assert.equal(PS.holdsActive(p2(FM)), false, 'the line moves on while it waits for its fix');
+  const moved = PS.transition(p2('merging-main', { attempt: 1 }), FM, { at, by: 'lander' });
+  assert.ok(moved.ok); assert.equal(moved.rec.status, FM); assert.equal(moved.rec.statusLog.at(-1).status, FM);
+  assert.equal(PS.BUILD_LABELS[FM], 'Fix merge failed');
+  const v = PS.pipelineView(p2(FM, { title: 'P', steps: [], fixMergeFailure: { ...fmRec, fixBuild: 'fix-p' } }), []);
+  assert.equal(v.state, FM); assert.equal(v.label, 'Fix merge failed'); assert.equal(v.tone, 'danger'); assert.match(v.line, /lander tests, console health/); assert.match(v.line, /fix-p/);
+  // through the store: landed (the revert took it off main) → fix-merge-failed → queued is stored as build-complete
+  const get = (id) => io.loadStore().builds.find((x) => x.id === id);
+  io.withStore((s) => { s.builds.push(c.normBuild({ id: 'fm-p2', title: 'P2', flow: PS.FLOW, status: 'merging-main', statusAt: at, branch: 'claude/fm-p2', pr: 1070, profiles: ['all'], steps: [{ id: 's1', text: 'one', model: 'Opus', estimate: '5 min', status: 'in-pr', done: true }] })); return s; }, { by: 'test', action: 'seed' });
+  const put = (fn) => io.withStore((s) => { fn(s.builds.find((x) => x.id === 'fm-p2')); return s; }, { by: 'lander', action: 'test:fix-merge' });
+  let r = put((x) => { x.status = FM; x.fixMergeFailure = { ...fmRec, fixBuild: 'fm-fix' }; });
+  assert.deepEqual(r.refused, []); assert.equal(get('fm-p2').status, FM); assert.equal(get('fm-p2').flow, PS.FLOW);
+  r = put((x) => { x.status = 'landed'; }); assert.equal(get('fm-p2').status, FM, 'never straight to landed');
+  r = put((x) => { x.status = 'queued'; });
+  assert.deepEqual(r.refused, []); assert.equal(get('fm-p2').status, 'build-complete');
 });
 
 console.log(`builds-store: ${n} checks passed`);

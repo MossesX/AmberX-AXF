@@ -222,6 +222,20 @@
       "priority": "high"
     },
     {
+      "id": "lander.fix-merge-failed",
+      "label": "Fix merge failed: reverted on main",
+      "group": "builds",
+      "app": "console",
+      "source": "Lander (deploy/lander/fix-merge-alert.mjs)",
+      "description": "A build's CI fix PR merged green, the lander merged the original PR right after it, and the quick smoke test on main (lander, pipeline and account-switch tests, console health) failed. One push per failed merge with what broke (the failing smoke checks) and what was done: the merge is reverted on main, the build's status is fix-merge-failed, and it is handed to a Fable fix build. A tap opens the build's row; the build stays on the systems check banner until it leaves that status.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "lander:fix-merge-failed:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
       "id": "watchdog.cleaned",
       "label": "Watchdog cleaned stale rows",
       "group": "builds",

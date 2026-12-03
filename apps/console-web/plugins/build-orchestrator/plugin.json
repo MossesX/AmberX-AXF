@@ -173,6 +173,38 @@
         "output": "{ build, state, label, count, needsLook, fixFor: { build, attempt, failedHead, failedChecks } | null, fixPrs: [{ build, pr, branch, attempt, state, label, url, target }], chain, original }"
       },
       {
+        "id": "fix-merge",
+        "route": "GET /fix-merge/{build}",
+        "title": "Failed fix merge of a build",
+        "description": "A build in the status Fix merge failed (fix-merge-failed): the lander merged it right after its green fix PR with no second CI run, the smoke test on main failed, and the merge was reverted. Says which smoke checks failed, the merge commit and its revert, the Fable fix build it was handed to and where that stands; the build waits there and goes back to the Queue once the fix build landed. Say 'why did the fix merge of skins fail' or 'what broke main after skins merged'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "Build id or alias (the build whose merge was reverted, or its fix build)"
+            }
+          },
+          "required": [
+            "build"
+          ]
+        },
+        "output": "{ build, title, status, label, failed, fixMergeFailure: { at, mergeSha, revertSha, failed: [smoke check], fixBuild } | null, failedChecks, mergeSha, revertSha, at, fixBuild: { id, title, status, pr, branch, landed } | null, waitsFor, returnsTo, target, line, asked, fixes }"
+      },
+      {
+        "id": "fix-merge-list",
+        "route": "GET /fix-merge",
+        "title": "Builds whose fix merge failed",
+        "description": "Every build in the status Fix merge failed (fix-merge-failed): merged right after its green fix PR, the smoke test on main failed, the merge was reverted and a Fable fix build has it. One record per build, newest first. Say 'which builds have a failed fix merge' or 'did a merge get reverted'.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {}
+        },
+        "output": "{ status, label, count, builds: [{ build, title, status, failedChecks, mergeSha, revertSha, at, fixBuild, waitsFor, returnsTo, line }] }"
+      },
+      {
         "id": "priority-set",
         "route": "POST /priority",
         "title": "Set build priority",

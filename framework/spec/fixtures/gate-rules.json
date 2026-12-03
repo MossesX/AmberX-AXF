@@ -203,6 +203,598 @@
     "repullAfterPatch": true
    }
   },
+  "SAVED_NINE": {
+   "$axf": "gate-rule-set@1",
+   "rev": 12,
+   "at": "2026-11-15T12:00:00Z",
+   "rules": [
+    {
+     "$axf": "gate-rule@1",
+     "id": "merge-queue-only",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Only the lander merges",
+     "description": "A PR lands only through the lander: one at a time by default, or through the merge queue while its switch is on. No direct merge and no merge outside the lander; drafts and forks never land.",
+     "settings": {
+      "mode": "serial",
+      "autoLand": false,
+      "directMerge": false,
+      "depth": 3,
+      "batchSize": 8
+     },
+     "source": "shared rule Nov 4 2026 (Merge queue switch Nov 15 2026); config.json autoLand, mergeQueue, queueMode, queueDepth, batchSize"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "ci-green",
+     "kind": "ci",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "CI green",
+     "description": "Every check is green on the commit that lands (the PR head, or the queue commit built on main). Red = needs a code fix; running or not started = waits.",
+     "settings": {
+      "on": "head",
+      "redJoins": false,
+      "noRunMin": 10
+     },
+     "source": "land-core.blockReason ci; merge-queue-core.notReady"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "tests",
+     "kind": "tests",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Tests after regeneration",
+     "description": "The quick tests the generated-files manifest asks for pass after the lander resolved generated and additive files.",
+     "settings": {
+      "commands": [
+       [
+        "node",
+        "apps/console-web/scripts/control-inventory.mjs",
+        "--check"
+       ],
+       [
+        "node",
+        "framework/spec/check-project-fixtures.mjs"
+       ]
+      ]
+     },
+     "source": "land-core.landTests (framework/spec/generated-files.json)"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "theme",
+     "kind": "theme",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Theme tokens",
+     "description": "Every colour, size, spacing, font, radius and border comes from asset tokens (check-theme).",
+     "settings": {
+      "check": "framework/cli/check-theme.mjs"
+     },
+     "source": "CI job check-theme"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "controls",
+     "kind": "controls",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Framework controls",
+     "description": "UI uses framework controls, never raw ones (check-controls).",
+     "settings": {
+      "check": "framework/cli/check-controls.mjs"
+     },
+     "source": "CI job check-controls"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "toolbars",
+     "kind": "controls",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Toolbars",
+     "description": "Every toolbar has role=\"toolbar\" and an aria-label; tab rows are the framework TabGroup (check-toolbars).",
+     "settings": {
+      "check": "framework/cli/check-toolbars.mjs"
+     },
+     "source": "CI job check-toolbars"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "ui-review",
+     "kind": "ui-review",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "UI Review",
+     "description": "A PR whose UI Review is waiting, has changes asked or is rejected does not land; one UI Review couldn't read waits.",
+     "settings": {
+      "holdOn": [
+       "waiting",
+       "changes",
+       "rejected",
+       "unknown"
+      ]
+     },
+     "source": "config.json landWaitUi; push-banner ui-hold (ui-review@1)"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "clash",
+     "kind": "clash",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "No code clash with main",
+     "description": "Builds, union and generated files are resolved by the lander; a code conflict files a fix and the PR waits for it.",
+     "settings": {
+      "autoResolve": [
+       "builds",
+       "union",
+       "union-json",
+       "generated"
+      ],
+      "fileFix": true
+     },
+     "source": "land-core.planConflicts / classifyPath"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "auto-lander",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "info",
+     "owner": "console",
+     "title": "Auto-lander fixes and lands",
+     "description": "The server fixes and lands every PR on its own: a clash merges main in, red CI starts a fix session, green lands. After maxAttempts failures of one kind the build escalates to a systems check banner item. Enforced server-side; the console only shows it.",
+     "settings": {
+      "maxAttempts": 5,
+      "backoff": {
+       "baseMin": 5,
+       "factor": 3,
+       "maxMin": 60
+      },
+      "attemptTimeoutMin": 45,
+      "mergeMain": true,
+      "fixSessions": true,
+      "land": true,
+      "escalateTo": "banner"
+     },
+     "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+    }
+   ],
+   "ciSkip": {
+    "enabled": true,
+    "rules": {
+     "docs-only": {
+      "decide": "ask"
+     },
+     "last-step-only-failure": {
+      "decide": "ask"
+     }
+    },
+    "holdMainUntilGreen": true,
+    "fixForwardModel": "Fable",
+    "repullAfterPatch": true
+   },
+   "updatedBy": "brett"
+  },
+  "SMOKE_OFF_SET": {
+   "$axf": "gate-rule-set@1",
+   "rev": 1,
+   "at": "2026-11-15T12:00:00Z",
+   "rules": [
+    {
+     "$axf": "gate-rule@1",
+     "id": "merge-queue-only",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Only the lander merges",
+     "description": "A PR lands only through the lander: one at a time by default, or through the merge queue while its switch is on. No direct merge and no merge outside the lander; drafts and forks never land.",
+     "settings": {
+      "mode": "serial",
+      "autoLand": false,
+      "directMerge": false,
+      "depth": 3,
+      "batchSize": 8
+     },
+     "source": "shared rule Nov 4 2026 (Merge queue switch Nov 15 2026); config.json autoLand, mergeQueue, queueMode, queueDepth, batchSize"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "ci-green",
+     "kind": "ci",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "CI green",
+     "description": "Every check is green on the commit that lands (the PR head, or the queue commit built on main). Red = needs a code fix; running or not started = waits.",
+     "settings": {
+      "on": "head",
+      "redJoins": false,
+      "noRunMin": 10
+     },
+     "source": "land-core.blockReason ci; merge-queue-core.notReady"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "tests",
+     "kind": "tests",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Tests after regeneration",
+     "description": "The quick tests the generated-files manifest asks for pass after the lander resolved generated and additive files.",
+     "settings": {
+      "commands": [
+       [
+        "node",
+        "apps/console-web/scripts/control-inventory.mjs",
+        "--check"
+       ],
+       [
+        "node",
+        "framework/spec/check-project-fixtures.mjs"
+       ]
+      ]
+     },
+     "source": "land-core.landTests (framework/spec/generated-files.json)"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "theme",
+     "kind": "theme",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Theme tokens",
+     "description": "Every colour, size, spacing, font, radius and border comes from asset tokens (check-theme).",
+     "settings": {
+      "check": "framework/cli/check-theme.mjs"
+     },
+     "source": "CI job check-theme"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "controls",
+     "kind": "controls",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Framework controls",
+     "description": "UI uses framework controls, never raw ones (check-controls).",
+     "settings": {
+      "check": "framework/cli/check-controls.mjs"
+     },
+     "source": "CI job check-controls"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "toolbars",
+     "kind": "controls",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Toolbars",
+     "description": "Every toolbar has role=\"toolbar\" and an aria-label; tab rows are the framework TabGroup (check-toolbars).",
+     "settings": {
+      "check": "framework/cli/check-toolbars.mjs"
+     },
+     "source": "CI job check-toolbars"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "ui-review",
+     "kind": "ui-review",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "UI Review",
+     "description": "A PR whose UI Review is waiting, has changes asked or is rejected does not land; one UI Review couldn't read waits.",
+     "settings": {
+      "holdOn": [
+       "waiting",
+       "changes",
+       "rejected",
+       "unknown"
+      ]
+     },
+     "source": "config.json landWaitUi; push-banner ui-hold (ui-review@1)"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "clash",
+     "kind": "clash",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "No code clash with main",
+     "description": "Builds, union and generated files are resolved by the lander; a code conflict files a fix and the PR waits for it.",
+     "settings": {
+      "autoResolve": [
+       "builds",
+       "union",
+       "union-json",
+       "generated"
+      ],
+      "fileFix": true
+     },
+     "source": "land-core.planConflicts / classifyPath"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "auto-lander",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "info",
+     "owner": "console",
+     "title": "Auto-lander fixes and lands",
+     "description": "The server fixes and lands every PR on its own: a clash merges main in, red CI starts a fix session, green lands. After maxAttempts failures of one kind the build escalates to a systems check banner item. Enforced server-side; the console only shows it.",
+     "settings": {
+      "maxAttempts": 3,
+      "backoff": {
+       "baseMin": 5,
+       "factor": 3,
+       "maxMin": 60
+      },
+      "attemptTimeoutMin": 45,
+      "mergeMain": true,
+      "fixSessions": true,
+      "land": true,
+      "escalateTo": "banner"
+     },
+     "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "enabled": false,
+     "severity": "block",
+     "owner": "console",
+     "title": "Smoke test after a fix merge",
+     "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+     "settings": {
+      "timeoutMin": 5,
+      "checks": [
+       "lander",
+       "pipeline",
+       "account-switch",
+       "console-health"
+      ]
+     },
+     "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
+    }
+   ],
+   "ciSkip": {
+    "enabled": true,
+    "rules": {
+     "docs-only": {
+      "decide": "ask"
+     },
+     "last-step-only-failure": {
+      "decide": "ask"
+     }
+    },
+    "holdMainUntilGreen": true,
+    "fixForwardModel": "Fable",
+    "repullAfterPatch": true
+   }
+  },
+  "SMOKE_BAD_SET": {
+   "$axf": "gate-rule-set@1",
+   "rev": 1,
+   "at": "2026-11-15T12:00:00Z",
+   "rules": [
+    {
+     "$axf": "gate-rule@1",
+     "id": "merge-queue-only",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Only the lander merges",
+     "description": "A PR lands only through the lander: one at a time by default, or through the merge queue while its switch is on. No direct merge and no merge outside the lander; drafts and forks never land.",
+     "settings": {
+      "mode": "serial",
+      "autoLand": false,
+      "directMerge": false,
+      "depth": 3,
+      "batchSize": 8
+     },
+     "source": "shared rule Nov 4 2026 (Merge queue switch Nov 15 2026); config.json autoLand, mergeQueue, queueMode, queueDepth, batchSize"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "ci-green",
+     "kind": "ci",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "CI green",
+     "description": "Every check is green on the commit that lands (the PR head, or the queue commit built on main). Red = needs a code fix; running or not started = waits.",
+     "settings": {
+      "on": "head",
+      "redJoins": false,
+      "noRunMin": 10
+     },
+     "source": "land-core.blockReason ci; merge-queue-core.notReady"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "tests",
+     "kind": "tests",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Tests after regeneration",
+     "description": "The quick tests the generated-files manifest asks for pass after the lander resolved generated and additive files.",
+     "settings": {
+      "commands": [
+       [
+        "node",
+        "apps/console-web/scripts/control-inventory.mjs",
+        "--check"
+       ],
+       [
+        "node",
+        "framework/spec/check-project-fixtures.mjs"
+       ]
+      ]
+     },
+     "source": "land-core.landTests (framework/spec/generated-files.json)"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "theme",
+     "kind": "theme",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Theme tokens",
+     "description": "Every colour, size, spacing, font, radius and border comes from asset tokens (check-theme).",
+     "settings": {
+      "check": "framework/cli/check-theme.mjs"
+     },
+     "source": "CI job check-theme"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "controls",
+     "kind": "controls",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Framework controls",
+     "description": "UI uses framework controls, never raw ones (check-controls).",
+     "settings": {
+      "check": "framework/cli/check-controls.mjs"
+     },
+     "source": "CI job check-controls"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "toolbars",
+     "kind": "controls",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Toolbars",
+     "description": "Every toolbar has role=\"toolbar\" and an aria-label; tab rows are the framework TabGroup (check-toolbars).",
+     "settings": {
+      "check": "framework/cli/check-toolbars.mjs"
+     },
+     "source": "CI job check-toolbars"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "ui-review",
+     "kind": "ui-review",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "UI Review",
+     "description": "A PR whose UI Review is waiting, has changes asked or is rejected does not land; one UI Review couldn't read waits.",
+     "settings": {
+      "holdOn": [
+       "waiting",
+       "changes",
+       "rejected",
+       "unknown"
+      ]
+     },
+     "source": "config.json landWaitUi; push-banner ui-hold (ui-review@1)"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "clash",
+     "kind": "clash",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "No code clash with main",
+     "description": "Builds, union and generated files are resolved by the lander; a code conflict files a fix and the PR waits for it.",
+     "settings": {
+      "autoResolve": [
+       "builds",
+       "union",
+       "union-json",
+       "generated"
+      ],
+      "fileFix": true
+     },
+     "source": "land-core.planConflicts / classifyPath"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "auto-lander",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "info",
+     "owner": "console",
+     "title": "Auto-lander fixes and lands",
+     "description": "The server fixes and lands every PR on its own: a clash merges main in, red CI starts a fix session, green lands. After maxAttempts failures of one kind the build escalates to a systems check banner item. Enforced server-side; the console only shows it.",
+     "settings": {
+      "maxAttempts": 3,
+      "backoff": {
+       "baseMin": 5,
+       "factor": 3,
+       "maxMin": 60
+      },
+      "attemptTimeoutMin": 45,
+      "mergeMain": true,
+      "fixSessions": true,
+      "land": true,
+      "escalateTo": "banner"
+     },
+     "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Smoke test after a fix merge",
+     "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+     "settings": {
+      "timeoutMin": 600,
+      "checks": [
+       "console-health",
+       "nope",
+       "lander"
+      ]
+     },
+     "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
+    }
+   ],
+   "ciSkip": {
+    "enabled": true,
+    "rules": {
+     "docs-only": {
+      "decide": "ask"
+     },
+     "last-step-only-failure": {
+      "decide": "ask"
+     }
+    },
+    "holdMainUntilGreen": true,
+    "fixForwardModel": "Fable",
+    "repullAfterPatch": true
+   }
+  },
   "SAVED_NO_SKIP": {
    "$axf": "gate-rule-set@1",
    "rev": 7,
@@ -388,6 +980,28 @@
      "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags",
      "updatedAt": "2026-11-20T09:00:00Z",
      "updatedBy": "migration"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Smoke test after a fix merge",
+     "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+     "settings": {
+      "timeoutMin": 15,
+      "checks": [
+       "lander",
+       "pipeline",
+       "account-switch",
+       "console-health"
+      ]
+     },
+     "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
+     "updatedAt": "2026-11-20T09:00:00Z",
+     "updatedBy": "migration"
     }
    ],
    "updatedBy": "brett",
@@ -570,6 +1184,26 @@
       "escalateTo": "banner"
      },
      "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Smoke test after a fix merge",
+     "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+     "settings": {
+      "timeoutMin": 15,
+      "checks": [
+       "lander",
+       "pipeline",
+       "account-switch",
+       "console-health"
+      ]
+     },
+     "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
     }
    ],
    "ciSkip": {
@@ -793,6 +1427,117 @@
      }
     }
    },
+   "afterFix": {
+    "number": 1064,
+    "title": "CI scope: shallow clone",
+    "build": "ci-scope-shallow-clone",
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "ci": "failure",
+    "failing": [
+     "console / plugin tests"
+    ],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+     "afterFix": true,
+     "checks": [
+      "console / plugin tests"
+     ]
+    }
+   },
+   "afterFixHeadMoved": {
+    "number": 1064,
+    "head": "b1064b1064b1064b1064b1064b1064b1064b1064b",
+    "ci": "none",
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+     "afterFix": true,
+     "checks": [
+      "console / plugin tests"
+     ]
+    }
+   },
+   "afterFixNotMerged": {
+    "number": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "ci": "failure",
+    "failing": [
+     "console / plugin tests"
+    ],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "",
+     "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+     "afterFix": true,
+     "checks": [
+      "console / plugin tests"
+     ]
+    }
+   },
+   "smokeRunning": {
+    "number": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "ci": "failure",
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+     "afterFix": true,
+     "checks": [
+      "console / plugin tests"
+     ]
+    },
+    "smoke": {
+     "state": "running",
+     "mergeSha": "e1064e1064e1064e1064e1064e1064e1064e1064e"
+    }
+   },
+   "smokePassed": {
+    "number": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "ci": "failure",
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+     "afterFix": true,
+     "checks": [
+      "console / plugin tests"
+     ]
+    },
+    "smoke": {
+     "state": "passed",
+     "mergeSha": "e1064e1064e1064e1064e1064e1064e1064e1064e"
+    }
+   },
+   "smokeFailed": {
+    "number": 1064,
+    "build": "ci-scope-shallow-clone",
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "ci": "failure",
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+     "afterFix": true,
+     "checks": [
+      "console / plugin tests"
+     ]
+    },
+    "smoke": {
+     "state": "failed",
+     "mergeSha": "e1064e1064e1064e1064e1064e1064e1064e1064e",
+     "revertSha": "d1064d1064d1064d1064d1064d1064d1064d1064d",
+     "failed": [
+      "lander",
+      "console-health"
+     ],
+     "fixBuild": "fix-ci-scope-shallow-clone-2"
+    }
+   },
    "namedChecks": {
     "number": 709,
     "head": "b709b709b709b709b709b709b709b709b709b709",
@@ -975,6 +1720,26 @@
       "escalateTo": "banner"
      },
      "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Smoke test after a fix merge",
+     "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+     "settings": {
+      "timeoutMin": 15,
+      "checks": [
+       "lander",
+       "pipeline",
+       "account-switch",
+       "console-health"
+      ]
+     },
+     "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
     }
    ],
    "ciSkip": {
@@ -1159,6 +1924,26 @@
       "escalateTo": "banner"
      },
      "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Smoke test after a fix merge",
+     "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+     "settings": {
+      "timeoutMin": 15,
+      "checks": [
+       "lander",
+       "pipeline",
+       "account-switch",
+       "console-health"
+      ]
+     },
+     "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
     }
    ],
    "ciSkip": {
@@ -1474,6 +2259,26 @@
       "escalateTo": "banner"
      },
      "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+    },
+    {
+     "$axf": "gate-rule@1",
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "enabled": true,
+     "severity": "block",
+     "owner": "console",
+     "title": "Smoke test after a fix merge",
+     "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+     "settings": {
+      "timeoutMin": 15,
+      "checks": [
+       "lander",
+       "pipeline",
+       "account-switch",
+       "console-health"
+      ]
+     },
+     "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
     }
    ],
    "ciSkip": {
@@ -1675,6 +2480,28 @@
        "escalateTo": "banner"
       },
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags",
+      "updatedAt": "2026-11-15T12:00:00Z",
+      "updatedBy": "migration"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
       "updatedAt": "2026-11-15T12:00:00Z",
       "updatedBy": "migration"
      }
@@ -1890,6 +2717,28 @@
        "escalateTo": "banner"
       },
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags",
+      "updatedAt": "2026-11-15T12:00:00Z",
+      "updatedBy": "migration"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
       "updatedAt": "2026-11-15T12:00:00Z",
       "updatedBy": "migration"
      }
@@ -2108,6 +2957,28 @@
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags",
       "updatedAt": "2026-11-15T12:00:00Z",
       "updatedBy": "migration"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
+      "updatedAt": "2026-11-15T12:00:00Z",
+      "updatedBy": "migration"
      }
     ],
     "ciSkip": {
@@ -2322,6 +3193,28 @@
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags",
       "updatedAt": "2026-11-15T12:00:00Z",
       "updatedBy": "migration"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
+      "updatedAt": "2026-11-15T12:00:00Z",
+      "updatedBy": "migration"
      }
     ],
     "ciSkip": {
@@ -2518,6 +3411,26 @@
        "escalateTo": "banner"
       },
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
      }
     ],
     "ciSkip": {
@@ -2712,6 +3625,28 @@
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags",
       "updatedAt": "2026-11-15T12:00:00Z",
       "updatedBy": "defaults"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
+      "updatedAt": "2026-11-15T12:00:00Z",
+      "updatedBy": "defaults"
      }
     ],
     "ciSkip": {
@@ -2729,7 +3664,8 @@
      "repullAfterPatch": true
     },
     "joinedDefaults": [
-     "auto-lander"
+     "auto-lander",
+     "post-merge-smoke"
     ]
    },
    "complete": {
@@ -2899,6 +3835,26 @@
        "escalateTo": "banner"
       },
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
      }
     ],
     "ciSkip": {
@@ -3101,6 +4057,28 @@
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags",
       "updatedAt": "2026-11-20T09:00:00Z",
       "updatedBy": "migration"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
+      "updatedAt": "2026-11-20T09:00:00Z",
+      "updatedBy": "migration"
      }
     ],
     "ciSkip": {
@@ -3300,6 +4278,26 @@
        "escalateTo": "banner"
       },
       "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)"
      }
     ],
     "ciSkip": {
@@ -3323,6 +4321,531 @@
      "holdMainUntilGreen": true,
      "repullAfterPatch": true
     }
+   },
+   "savedNine": {
+    "$axf": "gate-rule-set@1",
+    "rev": 12,
+    "at": "2026-11-15T12:00:00Z",
+    "rules": [
+     {
+      "$axf": "gate-rule@1",
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Only the lander merges",
+      "description": "A PR lands only through the lander: one at a time by default, or through the merge queue while its switch is on. No direct merge and no merge outside the lander; drafts and forks never land.",
+      "settings": {
+       "mode": "serial",
+       "autoLand": false,
+       "directMerge": false,
+       "depth": 3,
+       "batchSize": 8
+      },
+      "source": "shared rule Nov 4 2026 (Merge queue switch Nov 15 2026); config.json autoLand, mergeQueue, queueMode, queueDepth, batchSize"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "ci-green",
+      "kind": "ci",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "CI green",
+      "description": "Every check is green on the commit that lands (the PR head, or the queue commit built on main). Red = needs a code fix; running or not started = waits.",
+      "settings": {
+       "on": "head",
+       "redJoins": false,
+       "noRunMin": 10
+      },
+      "source": "land-core.blockReason ci; merge-queue-core.notReady"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "tests",
+      "kind": "tests",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Tests after regeneration",
+      "description": "The quick tests the generated-files manifest asks for pass after the lander resolved generated and additive files.",
+      "settings": {
+       "commands": [
+        [
+         "node",
+         "apps/console-web/scripts/control-inventory.mjs",
+         "--check"
+        ],
+        [
+         "node",
+         "framework/spec/check-project-fixtures.mjs"
+        ]
+       ]
+      },
+      "source": "land-core.landTests (framework/spec/generated-files.json)"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "theme",
+      "kind": "theme",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Theme tokens",
+      "description": "Every colour, size, spacing, font, radius and border comes from asset tokens (check-theme).",
+      "settings": {
+       "check": "framework/cli/check-theme.mjs"
+      },
+      "source": "CI job check-theme"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "controls",
+      "kind": "controls",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Framework controls",
+      "description": "UI uses framework controls, never raw ones (check-controls).",
+      "settings": {
+       "check": "framework/cli/check-controls.mjs"
+      },
+      "source": "CI job check-controls"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "toolbars",
+      "kind": "controls",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Toolbars",
+      "description": "Every toolbar has role=\"toolbar\" and an aria-label; tab rows are the framework TabGroup (check-toolbars).",
+      "settings": {
+       "check": "framework/cli/check-toolbars.mjs"
+      },
+      "source": "CI job check-toolbars"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "ui-review",
+      "kind": "ui-review",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "UI Review",
+      "description": "A PR whose UI Review is waiting, has changes asked or is rejected does not land; one UI Review couldn't read waits.",
+      "settings": {
+       "holdOn": [
+        "waiting",
+        "changes",
+        "rejected",
+        "unknown"
+       ]
+      },
+      "source": "config.json landWaitUi; push-banner ui-hold (ui-review@1)"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "clash",
+      "kind": "clash",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "No code clash with main",
+      "description": "Builds, union and generated files are resolved by the lander; a code conflict files a fix and the PR waits for it.",
+      "settings": {
+       "autoResolve": [
+        "builds",
+        "union",
+        "union-json",
+        "generated"
+       ],
+       "fileFix": true
+      },
+      "source": "land-core.planConflicts / classifyPath"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "auto-lander",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "info",
+      "owner": "console",
+      "title": "Auto-lander fixes and lands",
+      "description": "The server fixes and lands every PR on its own: a clash merges main in, red CI starts a fix session, green lands. After maxAttempts failures of one kind the build escalates to a systems check banner item. Enforced server-side; the console only shows it.",
+      "settings": {
+       "maxAttempts": 5,
+       "backoff": {
+        "baseMin": 5,
+        "factor": 3,
+        "maxMin": 60
+       },
+       "attemptTimeoutMin": 45,
+       "mergeMain": true,
+       "fixSessions": true,
+       "land": true,
+       "escalateTo": "banner"
+      },
+      "source": "config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags"
+     },
+     {
+      "$axf": "gate-rule@1",
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "enabled": true,
+      "severity": "block",
+      "owner": "console",
+      "title": "Smoke test after a fix merge",
+      "description": "Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.",
+      "settings": {
+       "timeoutMin": 15,
+       "checks": [
+        "lander",
+        "pipeline",
+        "account-switch",
+        "console-health"
+       ]
+      },
+      "source": "deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)",
+      "updatedAt": "2026-11-15T12:00:00Z",
+      "updatedBy": "defaults"
+     }
+    ],
+    "ciSkip": {
+     "enabled": true,
+     "rules": {
+      "docs-only": {
+       "decide": "ask"
+      },
+      "last-step-only-failure": {
+       "decide": "ask"
+      }
+     },
+     "holdMainUntilGreen": true,
+     "fixForwardModel": "Fable",
+     "repullAfterPatch": true
+    },
+    "updatedBy": "brett",
+    "joinedDefaults": [
+     "post-merge-smoke"
+    ]
+   }
+  },
+  "postMergeSmoke": {
+   "defaults": {
+    "enabled": true,
+    "timeoutMin": 15,
+    "timeoutMs": 900000,
+    "checks": [
+     "lander",
+     "pipeline",
+     "account-switch",
+     "console-health"
+    ]
+   },
+   "off": {
+    "enabled": false,
+    "timeoutMin": 5,
+    "timeoutMs": 300000,
+    "checks": [
+     "lander",
+     "pipeline",
+     "account-switch",
+     "console-health"
+    ]
+   },
+   "bad": {
+    "enabled": true,
+    "timeoutMin": 15,
+    "timeoutMs": 900000,
+    "checks": [
+     "lander",
+     "console-health"
+    ]
+   },
+   "noRule": {
+    "enabled": true,
+    "timeoutMin": 15,
+    "timeoutMs": 900000,
+    "checks": [
+     "lander",
+     "pipeline",
+     "account-switch",
+     "console-health"
+    ]
+   },
+   "nothing": {
+    "enabled": true,
+    "timeoutMin": 15,
+    "timeoutMs": 900000,
+    "checks": [
+     "lander",
+     "pipeline",
+     "account-switch",
+     "console-health"
+    ]
+   }
+  },
+  "evaluateSmokeOff": {
+   "smokeFailed": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "pass": true,
+    "held": false,
+    "blockedBy": "",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "fix PR #1068 merged green: it merges right after it as it stands, with no CI run on it. The smoke test on main follows.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "The test run is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-theme is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-controls is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-toolbars is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": false,
+      "verdict": "skip",
+      "reason": "switched off."
+     }
+    ],
+    "reasons": [],
+    "warnings": [],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "checks": [
+      "console / plugin tests"
+     ],
+     "afterFix": true
+    }
+   },
+   "afterFix": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "pass": true,
+    "held": false,
+    "blockedBy": "",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "fix PR #1068 merged green: it merges right after it as it stands, with no CI run on it. The smoke test on main follows.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "The test run is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-theme is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-controls is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-toolbars is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": false,
+      "verdict": "skip",
+      "reason": "switched off."
+     }
+    ],
+    "reasons": [],
+    "warnings": [],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "checks": [
+      "console / plugin tests"
+     ],
+     "afterFix": true
+    }
+   }
+  },
+  "waitingFixMergeFailed": {
+   "position": 1,
+   "pr": 1064,
+   "title": "",
+   "build": "ci-scope-shallow-clone",
+   "branch": "",
+   "head": "",
+   "state": "fix-merge-failed",
+   "rule": "post-merge-smoke",
+   "reason": "the smoke test on main failed right after its merge (lander, console-health): the merge is reverted and fix-ci-scope-shallow-clone-2 has it.",
+   "since": "",
+   "fixMergeFailure": {
+    "at": "2026-11-15T12:00:00Z",
+    "mergeSha": "e1064e1064e1064e1064e1064e1064e1064e1064e",
+    "revertSha": "d1064d1064d1064d1064d1064d1064d1064d1064d",
+    "failed": [
+     "lander",
+     "console-health"
+    ],
+    "fixBuild": "fix-ci-scope-shallow-clone-2"
    }
   },
   "ciSkip": {
@@ -3496,6 +5019,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [],
@@ -3595,6 +5127,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -3699,6 +5240,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -3801,6 +5351,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -3903,6 +5462,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4001,6 +5569,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4104,6 +5681,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4207,6 +5793,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [],
@@ -4303,6 +5898,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4411,6 +6015,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4514,6 +6127,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4612,6 +6234,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4715,6 +6346,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [],
@@ -4820,6 +6460,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -4923,6 +6572,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5027,6 +6685,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5129,6 +6796,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5139,6 +6815,721 @@
      "toolbars: check-toolbars has not run on its head yet."
     ],
     "warnings": []
+   },
+   "afterFix": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "pass": true,
+    "held": false,
+    "blockedBy": "",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "fix PR #1068 merged green: it merges right after it as it stands, with no CI run on it. The smoke test on main follows.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "The test run is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-theme is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-controls is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-toolbars is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs on main right after the merge."
+     }
+    ],
+    "reasons": [],
+    "warnings": [],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "checks": [
+      "console / plugin tests"
+     ],
+     "afterFix": true
+    }
+   },
+   "afterFixHeadMoved": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "b1064b1064b1064b1064b1064b1064b1064b1064b",
+    "pass": false,
+    "held": true,
+    "blockedBy": "ci-green",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "its head moved since fix PR #1068 merged green: it is not the head the merge is pinned to."
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "The tests have not run on its head yet."
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-theme has not run on its head yet."
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-controls has not run on its head yet."
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-toolbars has not run on its head yet."
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs on main right after the merge."
+     }
+    ],
+    "reasons": [
+     "ci-green: its head moved since fix PR #1068 merged green: it is not the head the merge is pinned to.",
+     "tests: The tests have not run on its head yet.",
+     "theme: check-theme has not run on its head yet.",
+     "controls: check-controls has not run on its head yet.",
+     "toolbars: check-toolbars has not run on its head yet."
+    ],
+    "warnings": []
+   },
+   "afterFixNotMerged": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "pass": false,
+    "held": false,
+    "blockedBy": "tests",
+    "agent": true,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "fix PR #1068 is not on main yet."
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fail",
+      "reason": "The tests fail after regeneration. Needs a code fix.",
+      "agent": true
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-theme has not run on its head yet."
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-controls has not run on its head yet."
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "check-toolbars has not run on its head yet."
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
+     }
+    ],
+    "reasons": [
+     "ci-green: fix PR #1068 is not on main yet.",
+     "tests: The tests fail after regeneration. Needs a code fix.",
+     "theme: check-theme has not run on its head yet.",
+     "controls: check-controls has not run on its head yet.",
+     "toolbars: check-toolbars has not run on its head yet."
+    ],
+    "warnings": []
+   },
+   "smokeRunning": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "pass": false,
+    "held": true,
+    "blockedBy": "post-merge-smoke",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "fix PR #1068 merged green: it merges right after it as it stands, with no CI run on it. The smoke test on main follows.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "The test run is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-theme is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-controls is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-toolbars is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "hold",
+      "reason": "the smoke test is running on main right after its merge."
+     }
+    ],
+    "reasons": [
+     "post-merge-smoke: the smoke test is running on main right after its merge."
+    ],
+    "warnings": [],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "checks": [
+      "console / plugin tests"
+     ],
+     "afterFix": true
+    }
+   },
+   "smokePassed": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "pass": true,
+    "held": false,
+    "blockedBy": "",
+    "agent": false,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "fix PR #1068 merged green: it merges right after it as it stands, with no CI run on it. The smoke test on main follows.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "The test run is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-theme is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-controls is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-toolbars is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test on main passed after its merge."
+     }
+    ],
+    "reasons": [],
+    "warnings": [],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "checks": [
+      "console / plugin tests"
+     ],
+     "afterFix": true
+    }
+   },
+   "smokeFailed": {
+    "$axf": "gate-verdict@1",
+    "at": "2026-11-15T12:00:00Z",
+    "pr": 1064,
+    "head": "a1064a1064a1064a1064a1064a1064a1064a1064a",
+    "pass": false,
+    "held": false,
+    "blockedBy": "post-merge-smoke",
+    "agent": true,
+    "holds": [],
+    "results": [
+     {
+      "id": "merge-queue-only",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It lands through the lander."
+     },
+     {
+      "id": "ci-green",
+      "kind": "ci",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "fix PR #1068 merged green: it merges right after it as it stands, with no CI run on it. The smoke test on main follows.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "tests",
+      "kind": "tests",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "The test run is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "theme",
+      "kind": "theme",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-theme is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "controls",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-controls is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "toolbars",
+      "kind": "controls",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fixed-by-pr",
+      "reason": "check-toolbars is not run again: it merges right after its green fix PR.",
+      "fixedBy": 1068
+     },
+     {
+      "id": "ui-review",
+      "kind": "ui-review",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "UI Review does not hold it."
+     },
+     {
+      "id": "clash",
+      "kind": "clash",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "It merges cleanly with main."
+     },
+     {
+      "id": "auto-lander",
+      "kind": "custom",
+      "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "fail",
+      "reason": "the smoke test on main failed right after its merge (lander, console-health). The merge is reverted on main (d1064d106) and Fable fix build fix-ci-scope-shallow-clone-2 has it.",
+      "agent": true,
+      "outcome": "fix-merge-failed",
+      "failed": [
+       "lander",
+       "console-health"
+      ]
+     }
+    ],
+    "reasons": [
+     "post-merge-smoke: the smoke test on main failed right after its merge (lander, console-health). The merge is reverted on main (d1064d106) and Fable fix build fix-ci-scope-shallow-clone-2 has it."
+    ],
+    "warnings": [],
+    "fixedBy": {
+     "pr": 1068,
+     "sha": "f1068f1068f1068f1068f1068f1068f1068f1068f",
+     "checks": [
+      "console / plugin tests"
+     ],
+     "afterFix": true
+    },
+    "outcome": "fix-merge-failed",
+    "fixMergeFailure": {
+     "mergeSha": "e1064e1064e1064e1064e1064e1064e1064e1064e",
+     "revertSha": "d1064d1064d1064d1064d1064d1064d1064d1064d",
+     "failed": [
+      "lander",
+      "console-health"
+     ],
+     "fixBuild": "fix-ci-scope-shallow-clone-2"
+    }
    },
    "namedChecks": {
     "$axf": "gate-verdict@1",
@@ -5233,6 +7624,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5335,6 +7735,15 @@
      "enabled": true,
      "verdict": "pass",
      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+    },
+    {
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "severity": "block",
+     "owner": "console",
+     "enabled": true,
+     "verdict": "pass",
+     "reason": "The smoke test runs only after a merge right after a fix PR."
     }
    ],
    "reasons": [
@@ -5439,6 +7848,15 @@
      "enabled": true,
      "verdict": "pass",
      "reason": "The server fixes and lands it on its own (auto-lander@1)."
+    },
+    {
+     "id": "post-merge-smoke",
+     "kind": "custom",
+     "severity": "block",
+     "owner": "console",
+     "enabled": true,
+     "verdict": "pass",
+     "reason": "The smoke test runs only after a merge right after a fix PR."
     }
    ],
    "reasons": [
@@ -5542,6 +7960,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5640,6 +8067,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5741,6 +8177,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5842,6 +8287,15 @@
       "enabled": true,
       "verdict": "pass",
       "reason": "The server fixes and lands it on its own (auto-lander@1)."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "pass",
+      "reason": "The smoke test runs only after a merge right after a fix PR."
      }
     ],
     "reasons": [
@@ -5940,6 +8394,15 @@
       "id": "auto-lander",
       "kind": "custom",
       "severity": "info",
+      "owner": "console",
+      "enabled": true,
+      "verdict": "skip",
+      "reason": "evaluated by console."
+     },
+     {
+      "id": "post-merge-smoke",
+      "kind": "custom",
+      "severity": "block",
       "owner": "console",
       "enabled": true,
       "verdict": "skip",
@@ -6279,7 +8742,8 @@
    "it comes from a fork": "merge-queue-only",
    "couldn't build its queue commit; tried again when its head or main changes": "clash",
    "taken out of the queue by hand (x)": "",
-   "kicked out: #537 broke CI when tested on top of main.": "ci-green"
+   "kicked out: #537 broke CI when tested on top of main.": "ci-green",
+   "the smoke test on main failed right after its merge (lander)": "post-merge-smoke"
   },
   "errors": {
    "goodSet": [],
@@ -6304,10 +8768,10 @@
    "badState": [
     "status paused needs paused true",
     "mode is one of serial, batch, stack",
-    "lastRuns[0].result is one of landed, landing, idle, skipped, error",
-    "lastRuns[0].reason is one of switched-off, paused, queue-empty, ci-waiting, conflict, ui-review, token-missing, locked, error",
+    "lastRuns[0].result is one of landed, landing, idle, skipped, error, reverted",
+    "lastRuns[0].reason is one of switched-off, paused, queue-empty, ci-waiting, conflict, ui-review, token-missing, locked, error, smoke-running, fix-merge-failed",
     "waiting[0].pr is a PR number",
-    "waiting[0].state is one of waiting, testing, passed, merging, held, kicked, skipped, paused, fix-pending, fix-open, fix-landed, landing-on-fix",
+    "waiting[0].state is one of waiting, testing, passed, merging, held, kicked, skipped, paused, fix-pending, fix-open, fix-landed, landing-on-fix, merged-after-fix, smoke-running, fix-merge-failed",
     "waiting[0].reason says in plain words why it waits",
     "waiting[0].rule is a rule id",
     "landing is null or names a PR"

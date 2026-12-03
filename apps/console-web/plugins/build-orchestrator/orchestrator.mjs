@@ -32,6 +32,13 @@
  *                                     fix build, PR, branch and state; for a fix build, the build it fixes. The same
  *                                     record as GET /api/plugins/build-orchestrator/fix-prs/<id>, MCP
  *                                     build-orchestrator_fix-prs and the voice action build.fixPrs
+ *   … fix-merge <id>                  fix-merge@1: a build whose merge right after its green fix PR broke the smoke test on
+ *                                     main and was reverted (status fix-merge-failed): the smoke checks that failed, the
+ *                                     merge commit, the revert, the Fable fix build and where that stands, and where the
+ *                                     build goes once the fix landed. The same record as GET
+ *                                     /api/plugins/build-orchestrator/fix-merge/<id> and MCP build-orchestrator_fix-merge.
+ *                                     Without an id: every build in that status
+ *   … list --status <s[,s…]>          the list cut to those statuses (e.g. --status fix-merge-failed)
  *   … where                           where the builds are (the store, or the AXF_ORCH_FILE scratch file of a test)
  *   … tick [--build <id>]             Pipeline 2.0 layer 1 (the cron every minute, deploy/watchdog/cron.mjs): one
  *                                     dispatcher round, under the dispatcher's lock. Without --build: the full round
@@ -53,6 +60,7 @@ import { readPolicy as readContextPolicy, rulesFor } from '../../../../framework
 import { briefBudget } from '../../../../framework/core/headless-context.mjs';
 import * as BR from '../../../../framework/core/build-rules.mjs';
 import * as FX from '../../../../framework/core/fix-pr.mjs';
+import { FIX_MERGE_FAILED, fixBuildLanded, fixMergeReturn, normFixMergeFailure } from '../../../../framework/core/build-pipeline.mjs';
 
 /** The session's share of the build rules for one build (brief-blocks@1); null when the store can't be read. */
 function storeBlocks(b) { try { return BR.briefBlocks(BR.load().store, { id: b.id, title: b.title, text: b.detail || '' }); } catch { return null; } }
@@ -84,7 +92,7 @@ export function load(id = '') {
   const f = legacy();
   if (f) return core.normalizeState(existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : core.emptyState());
   const store = loadStore();
-  return core.normalizeState(projectOrchestrator(store, profileFor(store, id)));
+  return withFixMerge(core.normalizeState(projectOrchestrator(store, profileFor(store, id))), store);
 }
 export function save(state, by = 'orchestrator') {
   const f = legacy();
@@ -118,6 +126,62 @@ export function fixPrsOf(id, store = loadStore()) {
   return { ok: true, ...view, state: FX.fixFlowState(b, { onFix }), chain, original: orig ? orig.id : view.fixFor?.build || b.id, status: b.status };
 }
 
+export const FIX_MERGE_LABEL = 'Fix merge failed';
+const short = (sha) => String(sha || '').slice(0, 9);
+/**
+ * One build's failed fix merge (fix-merge@1), from its record and the builds around it. Pure; `b` is a builds@1 record.
+ *   failed          is the build in fix-merge-failed now (false: the record is history, the build moved on, or it has none)
+ *   fixMergeFailure { at, mergeSha, revertSha, failed[], fixBuild } as the store keeps it, or null
+ *   fixBuild        { id, title, status, pr, branch, landed } of the Fable fix build, or null while none is filed / known
+ *   waitsFor        'fix-build' while the build waits for it, '' otherwise
+ *   returnsTo       the status the build goes back to once the fix build landed (queued; build-complete on Pipeline 2.0)
+ *   line            the same in one plain sentence
+ */
+export function fixMergeView(b, builds = []) {
+  const rec = normFixMergeFailure(b?.fixMergeFailure);
+  const failed = b?.status === FIX_MERGE_FAILED;
+  const fx = rec?.fixBuild ? builds.find((x) => x?.id === rec.fixBuild && !x.deleted) ?? null : null;
+  const landed = !!rec && fixBuildLanded(b, builds);
+  const fixBuild = rec?.fixBuild ? { id: rec.fixBuild, title: fx?.title ?? '', status: fx?.status ?? '', pr: fx?.pr ?? '', branch: fx?.branch ?? '', landed } : null;
+  const returnsTo = fixMergeReturn(b);
+  const checks = rec?.failed.length ? rec.failed.join(', ') : 'no check named';
+  const line = !rec ? `${b.id}: no failed fix merge on record.`
+    : `${b.id}: the smoke test on main failed right after its merge (${checks}); merge ${short(rec.mergeSha) || '?'} was reverted${rec.revertSha ? ` by ${short(rec.revertSha)}` : ''}. ${!fixBuild ? 'No fix build is filed yet.' : `Fix build ${fixBuild.id}${fixBuild.status ? ` is ${fixBuild.status}` : ' is not in the store'}.`}${failed ? (landed ? ` It goes back to ${returnsTo} on the next pass.` : ` It waits there, then goes back to ${returnsTo}.`) : ` The build has moved on (${b.status}).`}`;
+  return { build: b.id, title: b.title ?? '', status: b.status, label: failed ? FIX_MERGE_LABEL : '', failed, fixMergeFailure: rec, failedChecks: rec?.failed ?? [], mergeSha: rec?.mergeSha ?? '', revertSha: rec?.revertSha ?? '', at: rec?.at ?? '',
+    fixBuild, waitsFor: failed && !landed ? 'fix-build' : '', returnsTo, target: `row:${b.id}`, line };
+}
+/**
+ * `fix-merge <id>` (fix-merge@1), read from the builds store; null when the build is not there. A fix build named in
+ * some build's record answers with that build's (`fixes` says so). Read-only: the lander writes the record
+ * (deploy/lander/run.mjs), the store checks every move into and out of the status (enforceFixMerge).
+ */
+export function fixMergeOf(id, store = loadStore()) {
+  const real = resolveId(store, id);
+  const all = store.builds.filter((x) => !x.deleted);
+  const b = all.find((x) => x.id === real);
+  if (!b) return null;
+  const orig = normFixMergeFailure(b.fixMergeFailure) ? b : all.find((x) => normFixMergeFailure(x.fixMergeFailure)?.fixBuild === b.id) ?? b;
+  return { ok: true, ...fixMergeView(orig, all), asked: b.id, fixes: orig === b ? '' : orig.id };
+}
+/** Every build in fix-merge-failed (fix-merge@1 rows), newest failure first. */
+export function fixMergeList(store = loadStore()) {
+  const all = store.builds.filter((x) => !x.deleted);
+  const builds = all.filter((x) => x.status === FIX_MERGE_FAILED).map((x) => fixMergeView(x, all)).sort((a, z) => z.at.localeCompare(a.at));
+  return { ok: true, status: FIX_MERGE_FAILED, label: FIX_MERGE_LABEL, count: builds.length, builds };
+}
+/**
+ * The orchestrator's view with the store's word on a failed fix merge: a build in fix-merge-failed reads as that status
+ * (never as Pending), and every build that has the record carries `fixMergeFailure`, in shape. Reads only: a change
+ * is applied to the store's own projection (act), never to this view.
+ */
+function withFixMerge(state, store) {
+  const recs = new Map(store.builds.filter((x) => !x.deleted && (x.status === FIX_MERGE_FAILED || x.fixMergeFailure)).map((x) => [x.id, x]));
+  if (!recs.size) return state;
+  return { ...state, builds: state.builds.map((x) => { const b = recs.get(x.id); const rec = b && normFixMergeFailure(b.fixMergeFailure); return !b ? x : { ...x, ...(b.status === FIX_MERGE_FAILED ? { status: FIX_MERGE_FAILED } : {}), ...(rec ? { fixMergeFailure: rec } : {}) }; }) };
+}
+
+/** The orchestrator changes that ask for a status themselves (the store judges those on a fix-merge-failed build). */
+const FIX_MERGE_MOVES = ['status', 'archive', 'remove'];
 const BUILD_ID_VIAS = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
 export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
   change = withApprover(change);
@@ -131,7 +195,17 @@ export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
   if (change.approver) by = `${change.approver.by} (${change.approver.via})`;
   if (legacy()) { const r = core.apply(load(), change); save(r.state); return r; }
   let r;
-  const w = withStore((s) => { const p = change?.action === 'add' ? profile() : profileFor(s, change?.id); r = core.apply(projectOrchestrator(s, p), change); return absorbOrchestrator(s, p, r.state, { by }); }, { by, action: `orchestrator:${change?.action}`, note: change?.id ?? '' });
+  const w = withStore((s) => {
+    const p = change?.action === 'add' ? profile() : profileFor(s, change?.id); r = core.apply(projectOrchestrator(s, p), change);
+    // fix-merge-failed is the store's status, not one the orchestrator's rules derive: a change that does not ask for
+    // a status (a note, a rename, a tick) leaves such a build where it is; one that does is the store's to judge
+    const held = new Set(s.builds.filter((x) => x.status === FIX_MERGE_FAILED && !x.deleted).map((x) => x.id));
+    if (held.size) for (const x of r.state.builds) if (held.has(x.id) && !(x.id === change?.id && FIX_MERGE_MOVES.includes(change.action))) x.status = FIX_MERGE_FAILED;
+    return absorbOrchestrator(s, p, r.state, { by });
+  }, { by, action: `orchestrator:${change?.action}`, note: change?.id ?? '' });
+  // a move out of fix-merge-failed the store refused (its fix build has not landed) is an error too, never a silent "done"
+  const kept = (w?.refused ?? []).filter((x) => x.id === change?.id && (x.from === FIX_MERGE_FAILED || x.to === FIX_MERGE_FAILED));
+  if (kept.length) throw Object.assign(new Error(`refused, nothing was changed: ${[...new Set(kept.map((x) => x.why))].join('; ')}`), { code: 'refused', refused: kept });
   // pipeline-2@1: a change the status contract refuses is not kept at all for that build, so it is an error here, never a silent "done"
   const no = (w?.flowRefused ?? []).filter((x) => !change?.id || x.id === change.id);
   if (no.length) throw Object.assign(new Error(`refused, nothing was changed: ${[...new Set(no.map((x) => x.why))].join('; ')}`), { code: 'refused', refused: no });
@@ -159,7 +233,7 @@ export function upgradeAsk(b, p, req) {
 function line(b, rules) {
   const p = core.progress(b); const n = core.nextUp(b, rules);
   const next = n.done ? 'done' : n.needsApproval ? `Brett: upgrade ${n.phase.from}→${n.phase.model}` : `${n.step?.model} ${n.step?.id}`;
-  return `${b.id.padEnd(34)} ${priorityLabel(effectivePriority(b)).padEnd(7)} ${(core.STATUS_LABEL[b.status] ?? b.status).padEnd(15)} ${String(p.done).padStart(2)}/${p.total} steps · ${core.formatMinutes(p.minutesLeft) || '0 min'} left · next: ${next}`;
+  return `${b.id.padEnd(34)} ${priorityLabel(effectivePriority(b)).padEnd(7)} ${(b.status === FIX_MERGE_FAILED ? FIX_MERGE_LABEL : core.STATUS_LABEL[b.status] ?? b.status).padEnd(15)} ${String(p.done).padStart(2)}/${p.total} steps · ${core.formatMinutes(p.minutesLeft) || '0 min'} left · next: ${next}`;
 }
 
 /** How long the full tick waits for the dispatcher's lock (seconds); AXF_TICK_LOCK_WAIT overrides (tests). */
@@ -276,9 +350,22 @@ async function main(argv) {
     return out(r, [`${r.build}: ${r.fixFor ? `fixes ${r.fixFor.build} (attempt ${r.fixFor.attempt})` : r.count ? r.label : 'no fix PRs'}${r.needsLook ? ' · the fix PRs before it were red, the chain goes on' : ''}`,
       ...r.chain.map((l) => `  ${l.attempt}. ${l.build}${l.pr ? ` #${l.pr}` : ''} · ${l.branch} · ${l.label}${l.at ? ` · ${l.at}` : ''}`)].join('\n'));
   }
-  if (cmd === 'list' || cmd === 'state') return out({ ok: true, state: s, upgradePolicy: upgradePolicy() }, s.builds.filter((b) => !b.hidden && b.status !== 'archived').map((b) => line(b, s.rules)).join('\n') || 'No builds.');
+  if (cmd === 'fix-merge') {
+    const id = rest.find((x) => !x.startsWith('--'));
+    if (!id) { const r = fixMergeList(); return out(r, r.count ? r.builds.map((x) => x.line).join('\n') : `No build is in ${FIX_MERGE_FAILED}.`); }
+    const r = fixMergeOf(id);
+    if (!r) throw new Error(`no build "${id}"`);
+    return out(r, r.line);
+  }
+  if (cmd === 'list' || cmd === 'state') {
+    // --status <s[,s…]>: the list cut to those statuses (fix-merge-failed is one of them)
+    const si = rest.indexOf('--status'); const want = si >= 0 ? String(rest[si + 1] ?? '').split(',').map((x) => x.trim()).filter(Boolean) : [];
+    if (si >= 0 && !want.length) throw new Error('list --status <status[,status…]>');
+    const st = want.length ? { ...s, builds: s.builds.filter((b) => want.includes(b.status)) } : s;
+    return out({ ok: true, state: st, upgradePolicy: upgradePolicy() }, st.builds.filter((b) => !b.hidden && (b.status !== 'archived' || want.includes('archived'))).map((b) => `${line(b, s.rules)}${b.status === FIX_MERGE_FAILED && b.fixMergeFailure ? ` · reverted ${short(b.fixMergeFailure.revertSha)} · failed: ${b.fixMergeFailure.failed.join(', ') || '?'} · fix build ${b.fixMergeFailure.fixBuild || 'not filed'}` : ''}`).join('\n') || 'No builds.');
+  }
   if (cmd === 'next') {
-    const b = rest[0] ? s.builds.find((x) => x.id === rest[0]) : s.builds.find((x) => !x.hidden && !['built', 'complete', 'archived'].includes(x.status));
+    const b = rest[0] ? s.builds.find((x) => x.id === rest[0]) : s.builds.find((x) => !x.hidden && !['built', 'complete', 'archived', FIX_MERGE_FAILED].includes(x.status)); // a fix-merge-failed build waits for its fix build: nothing of it is next
     if (!b) return out({ ok: true, next: null }, 'Nothing left to build.');
     const n = core.nextUp(b, s.rules);
     return out({ ok: true, id: b.id, ...n }, `${b.title} (${b.id})\n${n.done ? 'complete' : n.needsApproval ? `Needs Brett's approval: model UPGRADE ${n.phase.from} → ${n.phase.model} (phase ${n.phase.index + 1}). Stop here: request-upgrade ${b.id} ${n.phase.index}` : `Next: ${n.step.id} on ${n.step.model} — ${n.step.text}`}`);

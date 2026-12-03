@@ -17,8 +17,14 @@
  */
 
 export const BUILD_STATUSES = Object.freeze(['pending', 'splitting', 'split', 'pulling-main', 'assigning-models', 'ready', 'sending', 'building', 'build-complete', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'landed', 'failed']);
-/** Beside the contract: a build the intake gate refused (build-id@1) stays on the table as Rejected, with its reason, until a person un-rejects it. */
-export const PARKED_STATUSES = Object.freeze(['rejected']);
+/**
+ * Beside the contract: a build the intake gate refused (build-id@1) stays on the table as Rejected, with its reason,
+ * until a person un-rejects it. A build whose merge right after its green fix PR broke the smoke test on main
+ * (builds@1 `fix-merge-failed`, Dec 2 2026) stays as Fix merge failed: the merge was reverted and a Fable fix build is
+ * on it; it goes back to Build complete once that fix build lands.
+ */
+export const FIX_MERGE_FAILED = 'fix-merge-failed';
+export const PARKED_STATUSES = Object.freeze(['rejected', FIX_MERGE_FAILED]);
 /** Every status a row of the table can show: the contract's, then the parked ones. */
 export const TABLE_STATUSES = Object.freeze([...BUILD_STATUSES, ...PARKED_STATUSES]);
 export const STEP_STATUSES = Object.freeze(['pending', 'pulling-main', 'ready', 'sending', 'building', 'completed', 'in-pr', 'failed']);
@@ -27,11 +33,16 @@ const LABEL = Object.freeze({
   pending: 'Pending', splitting: 'Splitting', split: 'Pending', 'pulling-main': 'Pulling main', 'assigning-models': 'Assigning models',
   ready: 'Ready for build', sending: 'Sending', building: 'Building', 'build-complete': 'Build complete', 'merging-pr': 'Merging to one PR',
   'pr-pulling-main': 'PR pulling main', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed',
-  completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed', rejected: 'Rejected',
+  completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed', rejected: 'Rejected', [FIX_MERGE_FAILED]: 'Fix merge failed',
 });
 
 /** The merge queue: a read-only view of the same rows, from merging-pr through merging-main. */
 export const MERGE_QUEUE = Object.freeze(['merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main']);
+/**
+ * What the read-only merge queue view lists: the merge queue, a build that waits for its fix PR (fix-pr@1: `failed` at
+ * running CI until the fix is on main) and a build whose merge after its fix was reverted (fix-merge-failed).
+ */
+export const QUEUE_VIEW = Object.freeze([...MERGE_QUEUE, 'failed', FIX_MERGE_FAILED]);
 /** Statuses whose clock stops: total time is frozen at the moment the build got there. */
 export const TERMINAL = Object.freeze(['landed']);
 
@@ -159,6 +170,29 @@ export function fixOf(b, all = []) {
   };
 }
 
+/**
+ * The failed merge after a fix PR (builds@1 `fixMergeFailure` { at, mergeSha, revertSha, failed: [check names],
+ * fixBuild }), as the row draws it, or null when the build is not fix-merge-failed. `all` is every build read with it:
+ * it names the Fable fix build's title and where it stands. `line` is the one plain detail line.
+ * → { at, mergeSha, revertSha, revertShort, failed, fixBuild, fixTitle, fixStatus, fixLanded, line, target }
+ */
+export function fixMergeOf(b, all = []) {
+  if (str(b?.status) !== FIX_MERGE_FAILED) return null;
+  const fm = b.fixMergeFailure && typeof b.fixMergeFailure === 'object' ? b.fixMergeFailure : {};
+  const failed = (Array.isArray(fm.failed) ? fm.failed : []).map((x) => (typeof x === 'string' ? x : str(x?.name))).filter(Boolean).slice(0, 20);
+  const fixBuild = str(fm.fixBuild) || str(fm.fixBuild?.id);
+  const hit = fixBuild ? (Array.isArray(all) ? all : []).find((x) => x && str(x.id) === fixBuild) : null;
+  const fixStatus = hit ? buildStatus(hit) ?? '' : '';
+  const revertSha = str(fm.revertSha); const mergeSha = str(fm.mergeSha);
+  const revertShort = revertSha.slice(0, 7);
+  const checks = failed.length ? failed.join(', ') : 'the smoke test';
+  const line = `Smoke test on main failed after the merge: ${checks}. Merge reverted${revertShort ? ` (${revertShort})` : ''}. `
+    + (!fixBuild ? 'A Fable fix build is being filed.'
+      : fixStatus === 'landed' ? `Fable fix build ${fixBuild} landed; it goes back to the lander.`
+        : `Fable fix build ${fixBuild} is on it${fixStatus ? ` (${statusLabel(fixStatus, attemptOf(hit)).toLowerCase()})` : ''}; it goes back to the lander when that lands.`);
+  return { at: str(fm.at), mergeSha, revertSha, revertShort, failed, fixBuild, fixTitle: str(hit?.title) || fixBuild, fixStatus, fixLanded: fixStatus === 'landed', line, target: `row:${str(b.id)}/panel:fix-merge` };
+}
+
 export function buildRow(b, all = []) {
   const status = buildStatus(b);
   if (!status) return null;
@@ -182,6 +216,8 @@ export function buildRow(b, all = []) {
     clash: clashOf(b),
     // fix-pr@1: its fix PRs (an original), or the build it fixes (a fix build); null on every other build
     fix: fixOf(b, all),
+    // builds@1 fix-merge-failed: the smoke checks that failed, the revert and the Fable fix build; null on every other build
+    fixMerge: fixMergeOf(b, all),
   };
 }
 

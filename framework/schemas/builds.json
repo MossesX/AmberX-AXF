@@ -13,6 +13,7 @@
     "failed",
     "built",
     "complete",
+    "fix-merge-failed",
     "archived"
   ],
   "finished": [
@@ -48,6 +49,7 @@
     "fixFor",
     "fixPrs",
     "fixOnBranch",
+    "fixMergeFailure",
     "steps",
     "profiles",
     "order",
@@ -127,6 +129,41 @@
       "fix-landed"
     ]
   },
+  "fixMergeFailed": {
+    "since": "2026-12-03",
+    "note": "fix-merge-failed (framework/core/build-pipeline.mjs: FIX_MERGE_FAILED, normFixMergeFailure, fixMergeMove, enforceFixMerge): the lander merged the build's PR right after its green fix PR, the smoke test on main failed and the merge was reverted. The build waits in this status for its Fable fix build. The field is optional and absent on every other build: older records load unchanged, no migration. It stays on the record after the build moved on.",
+    "status": "fix-merge-failed",
+    "from": [
+      "landing",
+      "merging-pr",
+      "pr-pulling-main",
+      "running-ci",
+      "merging-main",
+      "landed"
+    ],
+    "to": {
+      "builds@1": "queued",
+      "pipeline-2": "build-complete",
+      "always": "archived"
+    },
+    "rules": [
+      "entered only with fixMergeFailure naming the merge commit and its revert; the merge evidence (mergedAt, landed) is dropped on the way in",
+      "left for the Queue only once the build named in fixMergeFailure.fixBuild is landed, complete or built; queued asked of a Pipeline 2.0 build is stored as build-complete",
+      "never finished (not built, landing, landed or complete), never in the Pending / Queue / Building tables, never dispatched: Errors tab, row status failed, counted under attention",
+      "a refused move keeps the record as it was, with one note naming the writer"
+    ],
+    "fixMergeFailure": {
+      "on": "the build whose merge was reverted",
+      "type": "object | absent",
+      "fields": {
+        "at": "ISO timestamp of the failed smoke test",
+        "mergeSha": "sha (the merge commit on main that broke the smoke test)",
+        "revertSha": "sha (the revert of that merge on main)",
+        "failed": "string[] (the smoke checks that failed, at most 20)",
+        "fixBuild": "string (the Fable fix build's id, '' until it is filed; never its own)"
+      }
+    }
+  },
   "fixOnBranch": {
     "since": "2026-12-01",
     "note": "The lander (deploy/lander/run.mjs): a red CI run that names only files which exist on the build's branch and not on main is fixed on the build's own branch, not in a fix PR off main. Optional and absent on every other build: older records load unchanged, no migration.",
@@ -169,10 +206,10 @@
     "claim": {
       "type": "object | null",
       "fields": {
-        "runId": "the dispatch / run id of the session working the step (string, \u2264 80)",
-        "slot": "the agent-slots entry id of that session (string, \u2264 60)",
+        "runId": "the dispatch / run id of the session working the step (string, ≤ 80)",
+        "slot": "the agent-slots entry id of that session (string, ≤ 60)",
         "account": "the Claude account it runs on (saved account name)",
-        "branch": "the branch the step is worked on: <build-branch>--s<n> for a parallel step, the build branch for a sequential one (string, \u2264 200)",
+        "branch": "the branch the step is worked on: <build-branch>--s<n> for a parallel step, the build branch for a sequential one (string, ≤ 200)",
         "at": "ISO: when the claim was taken",
         "model": "the step's pinned model the session was launched on (Fable | Opus)",
         "expiresAt": "ISO: at + the claim TTL; a claim past it is dead and the step is ready again"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, Slot, useRuntime } from '@console/axf/react';
-import { BUILD_STATUSES } from './status-table-core.mjs';
+import { TABLE_STATUSES } from './status-table-core.mjs';
 import { pluginApi } from '@console/plugins';
 import * as core from './orchestrator-core.mjs';
 import { PipelineTab } from './pipeline';
@@ -39,7 +39,7 @@ type Act = (c: Record<string, unknown>) => Promise<boolean>;
 export const TABS = [
   { id: 'pending', label: 'Pending', filter: { status: 'pending' } }, { id: 'queue', label: 'Ready', filter: { status: 'ready' } },
   { id: 'active', label: 'Building', filter: { status: 'building' } }, { id: 'incomplete', label: 'Failed', filter: { status: 'failed' } },
-  { id: 'errors', label: 'Failed', filter: { status: 'failed' } }, { id: 'rejected', label: 'Rejected', filter: { status: 'rejected' } }, { id: 'complete', label: 'Landed', filter: { status: 'landed', landed: true } },
+  { id: 'errors', label: 'Failed', filter: { status: 'failed' } }, { id: 'rejected', label: 'Rejected', filter: { status: 'rejected' } }, { id: 'fix-merge-failed', label: 'Fix merge failed', filter: { status: 'fix-merge-failed' } }, { id: 'complete', label: 'Landed', filter: { status: 'landed', landed: true } },
   { id: 'merge-queue', label: 'Merge queue', filter: { status: 'merging-pr' } }, { id: 'builds', label: 'All builds', filter: {} },
   { id: 'archive', label: 'All builds', filter: {} }, { id: 'deleted', label: 'All builds', filter: {} },
 ] as const satisfies readonly { id: string; label: string; filter: Partial<Filters> }[];
@@ -50,7 +50,7 @@ export const SETTINGS_TABS = ['accounts', 'watchdog', 'groups', 'approvals', 'ru
 export function openTab(t: string) {
   const tab = TABS.find((x) => x.id === t);
   if (tab) { setTableFilter({ status: '', account: '', model: '', date: '', text: '', ...tab.filter }); return true; }
-  if ((BUILD_STATUSES as readonly string[]).includes(t)) { setTableFilter({ status: t, landed: t === 'landed' }); return true; }
+  if ((TABLE_STATUSES as readonly string[]).includes(t)) { setTableFilter({ status: t, landed: t === 'landed' }); return true; }
   return false;
 }
 

@@ -4,7 +4,8 @@ Splits every build into small steps (10 min or less, pinned to Fable or Opus) an
 Pending → Queue → Building. The store is `_claude/builds/store.json`; the rules for sessions are in
 `_claude/builds/README.md`.
 
-- `orchestrator.mjs`: steps, phases, briefs, notes, approvals (`next | brief | act`).
+- `orchestrator.mjs`: steps, phases, briefs, notes, approvals (`next | brief | act`), and the reads `fix-prs <id>` and
+  `fix-merge [<id>]`.
 - `pipeline.mjs`: the dispatcher on the VPS host (cron `axf-pipeline`, every minute, `flock /run/axf-pipeline.lock`).
 - `watchdog.mjs`: the one build watchdog (cron `axf-build-watchdog`, every minute) and its watches in `watchdog/`: stuck or
   killed sessions recovered, builds standing in one status pushed on, left-over rows cleaned; see below.
@@ -218,6 +219,44 @@ default until Brett saves a number; only he raises a cap or removes it.
   a note on each build. A stop is released by itself when the cap allows it again (raised, removed, a new day); a
   pipeline build then goes on, a hand build is started again by hand.
 - CLI: `node framework/cli/build-budget.mjs status | check | enforce`.
+
+## Fix merge failed
+
+Brett, Dec 2 2026: when a build's CI fix PR merges green, the lander merges the original PR right away (no second CI
+run) and smoke tests main. If the smoke test fails, the merge is reverted on main, the build gets the status
+`fix-merge-failed` and a Fable fix build takes the break (`deploy/lander/run.mjs`; the status and its moves are
+`framework/core/build-pipeline.mjs`: `fixMergeMove`, `enforceFixMerge`).
+
+The build carries `fixMergeFailure`: `{ at, mergeSha, revertSha, failed: [smoke checks], fixBuild }`. The record stays
+on the build after it moved on.
+
+| | |
+|---|---|
+| Where it shows | The Errors tab; never in the Pending, Queue or Building tables or the merge queue. Label: Fix merge failed. |
+| Every list and get | `status: "fix-merge-failed"` with `fixMergeFailure` on the row: `GET /state`, `/table`, `/pipeline`, `/pipeline/tab/errors`, `pipeline.mjs status \| show <id> \| tab errors`, `orchestrator.mjs list` |
+| Status filter | `?status=fix-merge-failed` on every list route; `orchestrator.mjs list --status fix-merge-failed` |
+| Read one | `orchestrator.mjs fix-merge <id>` = `GET /api/plugins/build-orchestrator/fix-merge/<id>` = MCP `build_orchestrator_fix_merge` (plugin command `fix-merge`). Asked of the fix build, it answers with the build it fixes. |
+| Read all | `orchestrator.mjs fix-merge` = `GET …/fix-merge` = MCP `build_orchestrator_fix_merge_list` (plugin command `fix-merge-list`) |
+| Deep link | `row:<build>` (console-control@1: the build's row; the alert and the systems check item link there) |
+
+`fix-merge <id>` answers `{ build, status, failed, fixMergeFailure, failedChecks, mergeSha, revertSha, at, fixBuild:
+{ id, title, status, pr, branch, landed }, waitsFor, returnsTo, target, line }`. `failed` says whether the build is in
+the status now; `waitsFor` is `fix-build` until the fix build landed; `line` is the same in one sentence.
+
+The dispatcher (`pipeline.mjs` `fixMergeRound`, every tick) never starts such a build. Each one is a wait of the plan
+(`fix-merge-failed: waits for fix build <id> (<status>)`) until the fix build named in its record is complete (landed,
+complete or built). Then:
+
+- a builds@1 build goes back to the Queue (`queued`); with every step done the same tick hands it on to the lander;
+- a Pipeline 2.0 build is put back by the lander at `build-complete`, the status the lander takes builds from. The
+  lander starts the new landing run in that same write, so the dispatcher leaves it alone and says so in the wait.
+
+The store checks every move: nothing leaves `fix-merge-failed` before its fix build landed, except to the Archive.
+`orchestrator.mjs act` keeps the status through a note, a rename or a tick, and a refused move is an error (exit 1),
+never a silent "done".
+
+Tests: `node …/test/fix-merge.test.mjs` (the CLI and the dispatcher on a scratch store) and the fix-merge checks in
+`python3 …/test.py` (the routes and the status filter on the real CLIs; it runs the node test too).
 
 ## Build store profiles (the one table)
 

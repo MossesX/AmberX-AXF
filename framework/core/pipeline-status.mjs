@@ -98,6 +98,14 @@ export const EXIT = 'archived';
  * lets only a person take it back (enforceBuildId).
  */
 export const REJECTED = 'rejected';
+/**
+ * fix-merge-failed (framework/core/build-pipeline.mjs, Dec 2 2026): the lander merged the build right after its green
+ * fix PR, the smoke test on main failed and the merge was reverted. Beside the flow: entered from a landing status or
+ * from `landed`; it holds no active place; once its fix build landed it returns to `build-complete`, where the lander
+ * takes it again (the builds store checks the fix build, enforceFixMerge). It may also fail or be archived.
+ */
+export const FIX_MERGE_FAILED = 'fix-merge-failed';
+export const FIX_MERGE_BACK = 'build-complete';
 /** The statuses beside the flow: archived, rejected. */
 export const PARKED = Object.freeze([EXIT, REJECTED]);
 
@@ -105,6 +113,7 @@ export const BUILD_LABELS = Object.freeze({
   pending: 'Pending', splitting: 'Splitting', split: 'Pending', 'pulling-main': 'Pulling in main', 'assigning-models': 'Assigning models',
   ready: 'Ready for build', sending: 'Sending to slot', building: 'Building', 'build-complete': 'Build complete', 'merging-pr': 'Merging to one PR',
   'pr-pulling-main': 'Pulling in main (PR)', 'running-ci': 'Running CI', 'merging-main': 'Merging into main', landed: 'Landed', failed: 'Failed', rejected: 'Rejected',
+  'fix-merge-failed': 'Fix merge failed',
 });
 export const STEP_LABELS = Object.freeze({
   pending: 'Pending', 'pulling-main': 'Pulling in main', ready: 'Ready', sending: 'Sending to slot', building: 'Building', completed: 'Completed', 'in-pr': 'In PR', failed: 'Failed',
@@ -172,6 +181,16 @@ export function checkTransition(rec, to, kind = 'build', { reset = false, max = 
   let cur = str(rec?.status, 40);
   if (cur === to) return { ok: true, why: '', retry: false, same: true };
   if (kind === 'build' && PARKED.includes(to)) return { ok: true, why: '', retry: false, archive: true };
+  if (kind === 'build' && to === FIX_MERGE_FAILED) {
+    const at = isStatus(cur, kind) ? cur : lastLogged(rec, kind);
+    if (!at && !PARKED.includes(cur)) return { ok: true, why: '', retry: false, entered: true };
+    const from = cur === FAILED ? str(rec?.failedFrom, 40) : at;
+    return LANDING_GROUP.includes(from) || from === 'landed' ? { ok: true, why: '', retry: false, fixMerge: true } : { ok: false, why: `${FIX_MERGE_FAILED} is entered from the landing run or from landed (the merge was reverted): not from ${cur || '(none)'}` };
+  }
+  if (kind === 'build' && cur === FIX_MERGE_FAILED) {
+    if (to === FIX_MERGE_BACK || to === FAILED) return { ok: true, why: '', retry: false, fixMerge: true };
+    return { ok: false, why: `a ${FIX_MERGE_FAILED} build returns to ${FIX_MERGE_BACK} once its fix build landed (or fails, or is archived): not to ${to}` };
+  }
   if (!isStatus(to, kind)) return { ok: false, why: `"${to}" is not a ${kind} status of ${SCHEMA} (${statusesOf(kind).join(', ')})` };
   const flow = flowOf(kind); const last = flow[flow.length - 1];
   if (kind === 'build' && PARKED.includes(cur)) {
@@ -837,6 +856,10 @@ export function pipelineView(build, all = []) {
       // outside the contract: the raw status, as it is
       const label = raw ? (BUILD_LABELS[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1).replace(/-/g, ' ')) : 'Unknown';
       // build-id@1: a build the intake gate refused says why, and that only a person puts it back
+      if (raw === FIX_MERGE_FAILED) {
+        const fm = obj(b.fixMergeFailure); const failed = strs(fm?.failed, 120, 20); const fixId = str(fm?.fixBuild, 80);
+        return { state: raw, label, tone: 'danger', icon: 'alert', line: `Merged right after its fix PR, then the smoke test on main failed${failed.length ? ` (${failed.join(', ')})` : ''}. The merge was reverted${str(fm?.revertSha) ? ` (${str(fm.revertSha, 7)})` : ''}. ${fixId ? `Fix build ${fixId} is on it; it goes back to the Queue when that lands.` : 'A Fable fix build is being filed.'}`, attempt, waitingOn: null, mergeLine: null, split };
+      }
       if (raw === REJECTED) { const rj = obj(b.rejection); return { state: raw, label, tone: 'danger', icon: 'alert', line: `${str(rj?.detail, 600) || 'The intake gate refused it.'} It will not run again until a person un-rejects it.`, attempt, waitingOn: null, mergeLine: null, split, rejection: rj ? { reason: str(rj.reason, 40), detail: str(rj.detail, 600), at: str(rj.at, 40) } : null }; }
       return { state: raw, label, tone: 'muted', icon: 'circle', line: '', attempt, waitingOn: null, mergeLine: null, split };
     }

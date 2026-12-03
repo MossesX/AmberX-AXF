@@ -25,7 +25,7 @@
 .st-badge.is-waiting-to-merge { --st-c: color-mix(in srgb, var(--fx-warning), var(--fx-muted)) }
 .st-badge.is-merging { --st-c: var(--fx-warning) }
 .st-badge.is-landed { --st-c: var(--fx-success) }
-.st-badge.is-failed { --st-c: var(--fx-danger) }
+.st-badge.is-failed, .st-badge.is-fix-merge-failed { --st-c: var(--fx-danger) }
 /* an emergency build (Brett sent it to the emergency slots): filled, so it stands out from the status badges */
 .st-badge.is-emergency { --st-c: var(--fx-danger); background: color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 100%), transparent) }
 .st-emergency { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); margin: 0 }
@@ -83,3 +83,16 @@
 .st-fix__dot[data-tone="warn"] { --st-fix-c: var(--fx-warning) }
 .st-fix__dot[data-tone="ok"] { --st-fix-c: var(--fx-success) }
 .st-fix__dot[data-tone="info"], .st-fix__dot[data-tone="accent"] { --st-fix-c: var(--fx-accent) }
+
+/* builds@1 fix-merge-failed: the status on a row (chip, a chip per check, or the plain line) and the record on its card */
+.st-fixmerge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); white-space: normal }
+.st-fixmerge--line { flex-wrap: nowrap; align-items: flex-start; gap: var(--fx-dens-gap-xs) var(--fx-dens-gap-sm); color: var(--fx-danger) }
+.st-fixmerge--line > .fx-icon { flex: none }
+.st-fixmerge--line > span { min-width: 0; overflow-wrap: anywhere }
+.oc-cell-title > .st-fixmerge { overflow: visible; white-space: normal }
+.st-fixmerge-card { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); white-space: normal }
+.st-fixmerge-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); margin: 0 }
+.st-fixmerge-card__head > .fx-icon { flex: none; color: var(--fx-danger) }
+.st-fixmerge-card__head > span { flex: 1 1 calc(var(--fx-font-size) * 12); min-width: 0; overflow-wrap: anywhere }
+.st-fixmerge-card__checks { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-xs) }
+.st-fixmerge-card__actions { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); margin: 0 }

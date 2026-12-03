@@ -62,6 +62,21 @@
  *     `fallback: true` the build lands through runLanderFallback({ build, reason }) and the regular path leaves it alone
  *     in that tick (it goes on only once the fallback has used up its own attempts). A fallback that throws is logged
  *     and the tick goes on. The module is loaded when first needed; without it the lander works as before.
+ *   Merge the original right after its fix lands (Brett, Dec 2 2026; merge-after-fix@1): when a build's fix PR merged
+ *     green (fix-pr.mjs greenMerge), the original PR is merged at once, pinned to the head its one CI run was on: no
+ *     second CI run, no check read again (PR 1064 sat waiting for one after fix PR 1068). Only when something else
+ *     landed on main in between is it checked for a clash first (merge-after-fix.mjs decideMergeAfterFix / clashCheck);
+ *     a clash, a fix that did not merge green or a PR head that moved go down the path above (main merged into the PR,
+ *     the fix's version wins, a real conflict is a `clash-main` failure, the red checks read on the merged head).
+ *     Right after that merge the smoke test runs on main (post-merge-smoke.mjs runPostMergeSmoke, in a worktree of the
+ *     merge commit: lander, pipeline and account-switch tests, console health). Pass: the build carries on as usual
+ *     (landed, clean-up, the host's code refresh). Fail: the merge is reverted on main (revert-merge.mjs
+ *     revertMergeOnMain), the build is handed to a Fable fix build (handToFableFix; its session is said to the
+ *     expected-state list, then started), its status is `fix-merge-failed` with `fixMergeFailure` in the builds store,
+ *     and Brett gets one phone alert (fix-merge-alert.mjs alertFixMergeFailed). Once that fix build has landed the
+ *     build goes back to build-complete and lands again: its steps with the revert undone, on top of the fix, CI once.
+ *     Every stage is on the record (`landing.afterFix`) before the next starts, so no head is merged, smoke tested or
+ *     reverted twice, whatever tick dies in between. AXF_LANDER_MERGE_AFTER_FIX=off: the path above, as before.
  *
  *   node deploy/lander/run.mjs tick [--dry-run] [--only <build>] [--json]   one tick
  *   … status [--json]                                       service, the build landing, the queue (merge-queue view rows)
@@ -84,7 +99,8 @@
  * <AXF_CONSOLE_ROOT or /opt/axf>/.axf-console/lander), AXF_LAND_REPO (checkout to run git in), AXF_LAND_REPO_SLUG
  * (MossesX/AmberX-AXF), AXF_LAND_GITHUB_API, AXF_LANDER_SIZE_CAP (lines, overrides the config), AXF_LANDER_BUILD_RULES=off,
  * AXF_LANDER_FIX_LAUNCHER, AXF_CREW_SAY=off, AXF_LANDER_NOTIFY=off (no update command), AXF_LANDER_CI_SKIP=off (no CI skip
- * gate), AXF_LANDER_MAIN_HOLD=off (no main hold), AXF_LANDER_FALLBACK=off (no landing fallback), AXF_CONSOLE_URL + AXF_TOKEN (where
+ * gate), AXF_LANDER_MAIN_HOLD=off (no main hold), AXF_LANDER_FALLBACK=off (no landing fallback), AXF_LANDER_MERGE_AFTER_FIX=off (the original lands on top of its fix the
+ * checked way, no direct merge), AXF_LANDER_POST_MERGE_SMOKE=off (no smoke test after that merge), AXF_EXPECTED_STATE_GATE=off, AXF_CONSOLE_URL + AXF_TOKEN (where
  * the update command goes; default: the DOMAIN and AXF_TOKEN lines of <console root>/.axf-console/env).
  */
 import { spawnSync } from 'node:child_process';
@@ -249,6 +265,116 @@ export function rulesOnBranch({ s, git, b, branch, buildRules }) {
   } finally { git(['worktree', 'remove', '--force', wt]); git(['branch', '-D', `lander-rules/${b.id}`]); rmSync(dir, { recursive: true, force: true }); }
 }
 
+// ------------------------------------------------------------------ merge-after-fix@1: the seams
+
+/** A tick inside `node --test` never loads the real seams below by itself (the smoke test runs the lander's own tests). */
+const UNDER_TEST = !!process.env.NODE_TEST_CONTEXT;
+/** The status of a build whose merge right after its fix broke main and was reverted (builds@1). */
+export const FIX_MERGE_FAILED = 'fix-merge-failed';
+/** How often the smoke test is started on one merge when it could not run (no worktree, a crash): then it counts as failed. */
+const SMOKE_TRIES = 3;
+/** What `landing.afterFix.state` goes through, in order. */
+export const AFTER_FIX_STATES = Object.freeze(['merging', 'smoke-running', 'smoke-passed', 'smoke-failed', 'reverted', 'handed', FIX_MERGE_FAILED, 'returned']);
+
+/**
+ * The modules of the flow, by the names their files export: decideMergeAfterFix, clashCheck (merge-after-fix.mjs),
+ * runPostMergeSmoke (post-merge-smoke.mjs), revertMergeOnMain, handToFableFix (revert-merge.mjs), alertFixMergeFailed
+ * (fix-merge-alert.mjs). Loaded when first needed. → the six functions, or null (switched off, or one is missing: the
+ * lander then lands on top of the fix the checked way, and says which module it could not load).
+ */
+export async function loadAfterFix({ log = () => {} } = {}) {
+  if (env('AXF_LANDER_MERGE_AFTER_FIX', '') === 'off') return null;
+  try {
+    const [{ decideMergeAfterFix, clashCheck }, { runPostMergeSmoke }, { revertMergeOnMain, handToFableFix }, { alertFixMergeFailed }] = await Promise.all([import('./merge-after-fix.mjs'), import('./post-merge-smoke.mjs'), import('./revert-merge.mjs'), import('./fix-merge-alert.mjs')]);
+    const m = { decideMergeAfterFix, clashCheck, runPostMergeSmoke, revertMergeOnMain, handToFableFix, alertFixMergeFailed };
+    const missing = Object.keys(m).filter((k) => typeof m[k] !== 'function');
+    if (missing.length) { log(`merge after fix: not loaded (no ${missing.join(', ')})`); return null; }
+    return m;
+  } catch (e) { log(`merge after fix: not loaded (${str(e?.message || e, 200)})`); return null; }
+}
+
+/**
+ * The smoke test on main as the merge left it: a detached worktree of the merge commit (the VPS checkout the host
+ * runs from is not touched, and has not pulled the merge yet), `runPostMergeSmoke({ cwd })` in it, the worktree removed.
+ * → the runner's { ok, checks }; it throws when the worktree can't be made or the runner throws (the smoke could not run).
+ */
+export async function smokeOnMerge({ git, sha, runPostMergeSmoke }) {
+  const dir = mkdtempSync(join(tmpdir(), 'axf-lander-smoke-')); const wt = join(dir, 'wt');
+  try {
+    const w = git(['worktree', 'add', '-q', '--detach', wt, sha]);
+    if (w.code) throw new Error(`no worktree of ${str(sha, 9)} for the smoke test: ${w.err.slice(-160)}`);
+    return await runPostMergeSmoke({ cwd: wt });
+  } finally { git(['worktree', 'remove', '--force', wt]); git(['worktree', 'prune']); rmSync(dir, { recursive: true, force: true }); }
+}
+
+/**
+ * A reverted merge put back on a landing branch: the build lands again after its fix build, and its commits are in
+ * main's history already (merged, then reverted), so merging its step branches alone would bring nothing. Main is
+ * merged into the branch and the revert is reverted on it, once. → { ok, pushed (the new head, '' when it was there already), why }
+ */
+export function reapplyReverted({ s, git, branch, revertSha }) {
+  const dir = mkdtempSync(join(tmpdir(), 'axf-lander-reapply-')); const wt = join(dir, 'wt');
+  const g = (a, o = {}) => git(a, { ...o, cwd: wt });
+  try {
+    const w = git(['worktree', 'add', '-q', '--detach', wt, `${s.remote}/${branch}`]);
+    if (w.code) return { ok: false, pushed: '', why: `no worktree of ${branch}: ${w.err.slice(-160)}` };
+    if (g(['log', '-1', '--format=%H', '--fixed-strings', '--grep', `This reverts commit ${revertSha}`, `${s.remote}/${s.base}..HEAD`]).out) return { ok: true, pushed: '', why: '' };
+    // the landing branch starts at the step branches, which main already holds: main (the revert, the fix) goes in first
+    const me = ['-c', 'user.name=axf-lander', '-c', 'user.email=lander@axf.local'];
+    const mm = g([...me, 'merge', '-q', '--no-edit', `${s.remote}/${s.base}`]);
+    if (mm.code) { g(['merge', '--abort']); return { ok: false, pushed: '', why: `merging ${s.base} into ${branch} before the revert is undone: ${(mm.err || mm.out).slice(-200)}` }; }
+    const r = g([...me, 'revert', '--no-edit', revertSha]);
+    if (r.code) { g(['revert', '--abort']); return { ok: false, pushed: '', why: `undoing the revert ${str(revertSha, 9)} on ${branch} conflicts with main: ${(r.err || r.out).slice(-200)}` }; }
+    const head = g(['rev-parse', 'HEAD']).out;
+    const p = g(['push', '-q', s.remote, `HEAD:refs/heads/${branch}`], { timeout: 90000 });
+    if (p.code) return { ok: false, pushed: '', why: `push ${branch}: ${p.err.slice(-200)}` };
+    git(['fetch', '-q', s.remote, `+refs/heads/${branch}:refs/remotes/${s.remote}/${branch}`]);
+    return { ok: true, pushed: head, why: '' };
+  } finally { git(['worktree', 'remove', '--force', wt]); git(['worktree', 'prune']); rmSync(dir, { recursive: true, force: true }); }
+}
+
+/**
+ * One status move the lander's own seam (store.mjs: the landing line, forward only) does not make: into
+ * `fix-merge-failed` with its record, and back to build-complete once the fix build landed. It goes through the builds
+ * store's own contract (framework/cli/builds-store.mjs setFlowStatus: the guard checks the record and the fix build).
+ * → async (id, to, { why, extra }) → { ok, build, why }. A store that is a list (tests, dry runs) is changed in place.
+ */
+export function defaultFlow(s, { store = null, by = 'lander' } = {}) {
+  if (Array.isArray(store?.list)) {
+    return async (id, to, { extra = null } = {}) => {
+      const b = store.list.find((x) => x.id === id); if (!b) return { ok: false, build: null, why: `no build ${id}` };
+      const at = nowIso();
+      Object.assign(b, extra || {}, { status: to, statusAt: at, statusBy: by, updatedAt: at });
+      return { ok: true, build: JSON.parse(JSON.stringify(b)), why: '' };
+    };
+  }
+  let S = null;
+  return async (id, to, { why = '', extra = null } = {}) => {
+    try {
+      S ??= await import(new URL(`file://${join(s.repo, 'framework', 'cli', 'builds-store.mjs')}`).href);
+      const r = S.setFlowStatus(id, to, { by, why: str(why, 300), extra, action: 'lander:fix-merge' });
+      const b = r?.build || null;
+      if (!b || b.status !== to) return { ok: false, build: b, why: `the builds store has ${id} at ${b?.status || 'nothing'}, not ${to}` };
+      if (to === FIX_MERGE_FAILED && !b.fixMergeFailure) return { ok: false, build: b, why: 'the builds store does not keep `fixMergeFailure` (its builds@1 contract does not name it): update the checkout' };
+      return { ok: true, build: b, why: '' };
+    } catch (e) { return { ok: false, build: null, why: str(e?.message || e, 300) }; }
+  };
+}
+
+/**
+ * Before the lander starts a fix build's session it says so on the expected-state list (expected-state@1: `launch
+ * <build>` allows the build and its sessions in one change), so the watchdog leaves the session alone from its first
+ * second, whatever the builds store shows at that moment. Best effort: → { ok, why }; the launch goes on either way.
+ */
+export function defaultExpectLaunch(s, { env: e = process.env } = {}) {
+  return (build, why = '') => {
+    const cli = join(s.repo, 'deploy', 'expected-state', 'expected-state.mjs');
+    if (e.AXF_EXPECTED_STATE_GATE === 'off' || UNDER_TEST || !existsSync(cli)) return { ok: true, skipped: true, why: '' };
+    const r = spawnSync(process.execPath, [cli, 'launch', build, '--why', str(why, 400) || `lander: fix session of ${build}`, '--by', 'lander', '--source', 'dispatcher', '--json'], { cwd: s.repo, encoding: 'utf8', timeout: 30000, env: e });
+    return { ok: r.status === 0, why: r.status === 0 ? '' : str((r.stderr || r.stdout || r.error?.message || '').trim().split('\n').pop(), 200) };
+  };
+}
+
 // ------------------------------------------------------------------ one tick
 
 /** The PR branch of the group in flight (or the next one): lander/<build>[-k], k = PRs opened so far + 1. A fix build's PR is never on it: its head is the fix branch itself (`fixPrHead`, fix-branch@1). */
@@ -267,6 +393,9 @@ const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKi
  * GitHub says about that PR (syncPrs). → { at, build, status, actions: [text], waiting: text, error, held: why ('' =
  * main is not held), ciSkip: '' | 'ci-skip-ask' | 'ci-skip', fallback: null | { build, reason, ok, landed, waiting,
  * capped, busy, prNumber, error } (the landing fallback ran for a build in this tick) }
+ * merge-after-fix@1: afterFix (the six functions of the flow: loadAfterFix when left out; null = the checked way only),
+ * flow (the status moves into and out of fix-merge-failed: defaultFlow), expectLaunch (the expected-state list hears of
+ * a fix session before it starts).
  */
 /**
  * After a merge: main has code the VPS checkout does not have yet. The host's own update runs now instead of on the
@@ -283,7 +412,7 @@ export function defaultCodeRefresh(s) {
   };
 }
 
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixAlive = defaultFixAlive(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixAlive = defaultFixAlive(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, afterFix, flow, expectLaunch = defaultExpectLaunch(s), dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -352,6 +481,148 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       if (r.ok && c.from !== c.to) { out.actions.push(`${m.id}: fix attempt ${c.attempt} is ${c.to}`); log(`${m.id}: fix attempt ${c.attempt}${c.pr ? ` (PR #${c.pr})` : ''} is ${c.to}`); }
     }
     if (moved.length) { all = store.read(); for (const x of all) known.set(x.id, x); scope = only ? all.filter((b) => b.id === only) : all; }
+  }
+  // ---------------------------------------------------------------- merge-after-fix@1: the seams of this tick
+  flow ??= defaultFlow(s, { store });
+  let AF;
+  /** The flow's functions, loaded once per tick when first needed (null: the checked way only). Never loaded by itself inside a test run. */
+  const afterFixOf = async () => {
+    if (AF !== undefined) return AF;
+    AF = afterFix !== undefined ? afterFix || null : UNDER_TEST ? null : await loadAfterFix({ log });
+    return AF;
+  };
+  const plusMin = (m) => new Date(Date.parse(at) + Math.max(0, Number(m) || 0) * 60000).toISOString();
+  /** The store as fix-pr.mjs sees it: every write goes through `put` (the update command), a new record is known at once. */
+  const fixStore = {
+    read: () => store.read(), write: (id, ch) => put(id, ch),
+    create: (rec) => { if (typeof store.create !== 'function') return { ok: false, why: 'the builds store cannot create a build (store.create is missing)' }; const r = store.create(rec); if (r?.build) known.set(r.build.id, r.build); return r; },
+  };
+  const idOf = (v) => str(v && typeof v === 'object' ? v.fixBuild ?? v.id ?? v.build ?? '' : v, 80);
+  /** The smoke answer as the hand-off and the alert read it, from what the record kept of the failed checks. */
+  const smokeOf = (af) => ({ ok: false, checks: (af?.failed || []).map((c) => ({ name: c.name, ok: false, ms: Number(c.ms) || 0, output: str(c.output, 4000) })) });
+  /**
+   * The Fable fix build of a reverted merge (revert-merge.mjs handToFableFix: its ID from the one maker, its record
+   * with `fixFor`, its brief), once: the id is on the record (`landing.afterFix.fixBuild`) and is never asked for twice.
+   * → the fix build's id, or '' (said; tried again on the next tick).
+   */
+  const handFix = async (id) => {
+    const b = known.get(id); const af = b?.landing?.afterFix;
+    if (!b || !af) return '';
+    if (af.fixBuild) return af.fixBuild;
+    const m = await afterFixOf();
+    if (!m) { log(`${id}: no fix build is handed out: the merge-after-fix modules are not loaded`); return ''; }
+    let fixBuild = ''; let why = '';
+    try { fixBuild = idOf(await m.handToFableFix({ build: b, smoke: smokeOf(af), mergeSha: af.mergeSha, revertSha: af.revertSha, deps: { store: fixStore, git, s, fixId, at, by: 'lander', log } })); }
+    catch (e) { why = str(e?.message || e, 300); }
+    if (!fixBuild) { out.actions.push(`${id}: the Fable fix build was not made (${why || 'no id came back'}): again on the next tick`); log(`${id}: hand to Fable fix failed: ${why || 'no id came back'}`); return ''; }
+    put(id, { landing: { afterFix: { ...af, fixBuild, handedAt: at, launch: null, ...(af.state === 'reverted' ? { state: 'handed' } : {}) } }, note: `Lander: handed to Fable fix build ${fixBuild}: the smoke test on main failed right after PR #${af.pr} merged (${(af.failed || []).map((c) => c.name).join(', ') || 'no check named'}); the merge ${str(af.mergeSha, 9)} is reverted (${str(af.revertSha, 9)}).` });
+    out.actions.push(`${id}: handed to Fable fix build ${fixBuild}`); log(`${id}: handed to Fable fix build ${fixBuild}`);
+    for (const x of store.read()) known.set(x.id, x);
+    return fixBuild;
+  };
+  /**
+   * The session of that fix build: said to the expected-state list, then started (the launcher of every fix build). A
+   * live session is never given a second one; one that did not start, or is gone from tmux, is started again after the
+   * lander's backoff. The launch is on the record (`landing.afterFix.launch`). → the line that says where it stands.
+   */
+  const launchFixMerge = async (id) => {
+    const b = known.get(id); const af = b?.landing?.afterFix; const fixB = af?.fixBuild ? known.get(af.fixBuild) : null;
+    if (!b || !af?.fixBuild) return '';
+    if (!fixB) return `fix build ${af.fixBuild} is not in the builds store yet`;
+    if (!['sending', 'building', 'failed'].includes(fixB.status) || fixB.failure?.retry === 'closed') return `fix build ${fixB.id} is ${fixB.status}`;
+    const was = af.launch || null; const n = Math.max(0, Number(was?.n) || 0);
+    if (was?.notBefore && Date.parse(at) < Date.parse(was.notBefore) && was.ok === false) return `the session of fix build ${fixB.id} is started again at ${was.notBefore} (backoff)`;
+    if (was?.ok && Date.parse(at) - Date.parse(was.at || at) < FIX_ALIVE_GRACE_MS) return `fix build ${fixB.id} (${was.session || 'its session'}) works on the break`;
+    let up = null; try { up = await fixAlive(str(was?.session, 120), fixB.id); } catch { up = null; }
+    if (up === true || (up === null && was?.ok)) return `fix build ${fixB.id} (${was?.session || 'its session'}) works on the break`;
+    if (was?.ok && was.notBefore && Date.parse(at) < Date.parse(was.notBefore)) return `the session of fix build ${fixB.id} is gone: started again at ${was.notBefore} (backoff)`;
+    const failed = (af.failed || []).map((c) => c.name);
+    const why = `the smoke test on main failed right after PR #${af.pr} of ${b.id} merged (${failed.join(', ') || 'no check named'}); the merge ${str(af.mergeSha, 9)} is reverted on main (${str(af.revertSha, 9)}). Fix only the break.`;
+    const branch = FP.branchOf({ store: fixStore, build: fixB.id }).branch;
+    const cut = FP.cutFixBranch({ git, remote: s.remote, base: s.base, branch });
+    let job;
+    if (!cut.ok) job = { exit: 1, why: cut.why };
+    else {
+      // expected-state@1: the list hears of the session before it starts
+      try { const e = expectLaunch(fixB.id, `lander: Fable fix build ${fixB.id} for ${b.id} (${FIX_MERGE_FAILED}: merge ${str(af.mergeSha, 9)} reverted)`); if (e && e.ok === false) log(`${id}: expected-state launch ${fixB.id}: ${e.why || 'refused'}`); } catch (e) { log(`${id}: expected-state launch ${fixB.id}: ${str(e.message, 200)}`); }
+      try { job = (await fixPr({ git, orig: b, fix: fixB, branch, n: F.normFixFor(fixB.fixFor)?.attempt || 1, head: af.mergeSha, failing: failed, pr: af.pr, why, log: (af.failed || []).map((c) => `== ${c.name}\n${c.output || ''}`).join('\n'), at, kind: FIX_MERGE_FAILED, model: 'Fable', revertSha: af.revertSha, mergeSha: af.mergeSha })) || {}; }
+      catch (e) { job = { exit: 1, why: str(e.message, 200) }; }
+    }
+    const ok = job.exit === 0;
+    const bad = ok ? '' : str(job.why, 200) || `the launcher exited ${job.exit ?? 'with nothing'}`;
+    put(id, { landing: { afterFix: { ...af, launch: { at, n: n + 1, ok, session: ok ? str(job.session, 120) : '', model: job.model || FIX_MODEL, notBefore: plusMin(L.backoffMinutes(n + 1, cfg)), ...(ok ? {} : { why: bad }) } } } });
+    const text = ok ? `Fable fix build ${fixB.id} ${job.queued ? 'waits for a slot' : n ? 'started again' : 'started'}${job.session ? ` (${job.session})` : ''}` : `the session of fix build ${fixB.id} did not start: ${bad} (again after the backoff)`;
+    out.actions.push(`${id}: ${text}`); log(`${id}: ${text}`);
+    return text;
+  };
+  /**
+   * Every build in fix-merge-failed, whichever build is picked (it is not in the merge line: nothing else looks at it).
+   * Its fix build landed: back to build-complete, a new landing run (the fix chain of the old one is closed; the PR
+   * that was reverted counts as closed, so its steps go into a new PR with the revert undone). Its fix build is gone
+   * (archived, closed red): the next one is handed out. Else its session is kept going. The status write that a dead
+   * tick left undone (the record says `handed`) is made here too.
+   */
+  const fixMergeUpkeep = async () => {
+    for (const x0 of scope.filter((y) => !y.deleted && (y.status === FIX_MERGE_FAILED || ['handed', 'reverted'].includes(y.landing?.afterFix?.state) && !L.isLanding(y)))) {
+      try {
+        const x = known.get(x0.id) || x0; const af = x.landing?.afterFix;
+        if (!af?.revertSha) continue;
+        const fixId = str(x.fixMergeFailure?.fixBuild || af.fixBuild, 80);
+        const fx = fixId ? known.get(fixId) : null;
+        if (x.status === FIX_MERGE_FAILED && fx?.status === 'landed') {
+          const r = await flow(x.id, 'build-complete', { why: `fix build ${fixId} landed: ${x.id} lands again on top of it` });
+          if (!r.ok) { log(`${x.id}: not back in the line yet (${r.why})`); continue; }
+          if (r.build) known.set(x.id, r.build);
+          const links = F.normFixPrs(x.fixPrs);
+          put(x.id, { fixPrs: null, failure: null, landing: { attempt: 0, fixes: null, ...NEW_HEAD, mainPull: null, onFix: null, afterFix: { ...af, state: 'returned', returnedAt: at } }, note: `Lander: fix build ${fixId} is on main: this build is back at build-complete and lands again (its steps with the revert ${str(af.revertSha, 9)} undone, one CI run).${links.length ? ` The fix chain of the reverted run is closed: ${links.map((l) => `${l.build}${l.pr ? ` #${l.pr}` : ''} ${l.state}`).join(', ')}.` : ''}` });
+          out.actions.push(`${x.id}: fix build ${fixId} landed: back at build-complete, it lands again`); log(`${x.id}: fix build ${fixId} landed: back at build-complete`);
+          continue;
+        }
+        if (fx && (fx.status === 'archived' || fx.archived === true || fx.failure?.retry === 'closed')) {
+          // that fix build is over without a fix on main: the next one is handed out (a new id from the maker)
+          put(x.id, { landing: { afterFix: { ...af, fixBuild: '', launch: null, gone: [...(af.gone || []), fixId].slice(-20) } }, note: `Lander: fix build ${fixId} ended without a fix on main (${fx.status}): the break is handed to another Fable fix build.` });
+          const next = await handFix(x.id);
+          if (next && x.status === FIX_MERGE_FAILED) { const r = await flow(x.id, FIX_MERGE_FAILED, { why: `fix build ${fixId} is over: handed to ${next}`, extra: { fixMergeFailure: { ...x.fixMergeFailure, fixBuild: next } } }); if (r.build) known.set(x.id, r.build); else log(`${x.id}: the record still names ${fixId} (${r.why})`); }
+        } else if (!af.fixBuild && !(await handFix(x.id))) continue;
+        if ((known.get(x.id) || x).status !== FIX_MERGE_FAILED && !(await markFixMergeFailed(x.id))) continue;
+        await launchFixMerge(x.id);
+      } catch (e) { log(`${x0.id}: fix-merge upkeep failed (${str(e.message, 200)}): again on the next tick`); }
+    }
+  };
+  /**
+   * The status: fix-merge-failed with `fixMergeFailure` ({ at, mergeSha, revertSha, failed, fixBuild }) through the
+   * builds store; the build leaves the merge line. Then, once: the phone alert and the crew line. → true when the
+   * build is in the status.
+   */
+  const markFixMergeFailed = async (id) => {
+    const b = known.get(id); const af = b?.landing?.afterFix;
+    if (!b || !af?.revertSha || !af.fixBuild) return false;
+    const failed = (af.failed || []).map((c) => c.name);
+    if (b.status !== FIX_MERGE_FAILED) {
+      if (L.storedLine(b)) put(id, { mergeLine: null });
+      const r = await flow(id, FIX_MERGE_FAILED, { why: `the smoke test on main failed right after PR #${af.pr} merged (${failed.join(', ') || 'no check named'}): the merge is reverted (${str(af.revertSha, 9)}), handed to ${af.fixBuild}`, extra: { fixMergeFailure: { at: af.failedAt || at, mergeSha: af.mergeSha, revertSha: af.revertSha, failed, fixBuild: af.fixBuild } } });
+      if (!r.ok) { out.error = `store: ${id} is not ${FIX_MERGE_FAILED} (${r.why})`; log(`${id}: ${out.error}`); return false; }
+      known.set(id, r.build);
+      put(id, { landing: { afterFix: { ...af, state: FIX_MERGE_FAILED } } });
+      out.actions.push(`${id}: ${FIX_MERGE_FAILED} (merge ${str(af.mergeSha, 9)} reverted by ${str(af.revertSha, 9)}; fix build ${af.fixBuild})`); log(`${id}: status ${FIX_MERGE_FAILED}`);
+      const cur = known.get(id);
+      try { sent.push(Promise.resolve(notify({ build: id, state: FIX_MERGE_FAILED, rev: Number(cur?.rev) || 0, at })).catch(() => false)); } catch { /* a courtesy */ }
+    }
+    const cur = known.get(id); const now_ = cur?.landing?.afterFix || af;
+    if (!now_.alert) {
+      // on the record first: a tick that dies here sends nothing twice (the systems check still shows the build)
+      put(id, { landing: { afterFix: { ...now_, alert: { at } } } });
+      const m = await afterFixOf();
+      let a = { sent: false, why: 'the alert module is not loaded' };
+      if (m) { try { a = (await m.alertFixMergeFailed({ build: { id, title: str(cur?.title || id, 200) }, failedChecks: (af.failed || []).map((c) => ({ name: c.name, why: lastLines(c.output, 2) })), revertSha: af.revertSha, fixBuild: af.fixBuild })) || a; } catch (e) { a = { sent: false, why: str(e?.message || e, 200) }; } }
+      out.actions.push(`${id}: phone alert ${a.sent ? 'sent' : `not sent (${a.why || 'no answer'})`}`); log(`${id}: phone alert ${a.sent ? 'sent' : `not sent (${a.why || 'no answer'})`}`);
+      say('failed', `${id}: the smoke test on main failed right after PR #${af.pr} merged on top of its fix (${failed.join(', ') || 'no check named'}). The merge is reverted on main (${str(af.revertSha, 9)}), the build is ${FIX_MERGE_FAILED} and Fable fix build ${af.fixBuild} has it.`, id);
+    }
+    return true;
+  };
+  if (!dry && !syncOnly) {
+    await fixMergeUpkeep();
+    all = store.read(); for (const x of all) known.set(x.id, x); scope = only ? all.filter((b) => b.id === only) : all;
   }
   let pick = L.pickBuild(scope);
   out.others = pick.others;
@@ -430,12 +701,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
   const branchByPr = new Map();
 
   // ---------------------------------------------------------------- fix-pr@1: red CI is fixed by its own PR off main
-  /** The store as fix-pr.mjs sees it: every write goes through `put` (the update command), a new record is known at once. */
-  const fixStore = {
-    read: () => store.read(), write: (id, ch) => put(id, ch),
-    create: (rec) => { if (typeof store.create !== 'function') return { ok: false, why: 'the builds store cannot create a build (store.create is missing)' }; const r = store.create(rec); if (r?.build) known.set(r.build.id, r.build); return r; },
-  };
-  const plusMin = (m) => new Date(Date.parse(at) + Math.max(0, Number(m) || 0) * 60000).toISOString();
+  // (fixStore, the store as fix-pr.mjs sees it, and plusMin are above: the fix-merge upkeep needs them before the line is read)
   /** What openFix said about each build in this tick (one go per build per tick). */
   const fixSaid = new Map();
   /**
@@ -506,6 +772,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       if (up === true) return said(`fix attempt ${n} (${o.build}) has a live session in tmux: no second one is started`); }
     const deadCount = Math.max(0, Number((known.get(b.id) || b).failure?.fix?.dead) || 0);
     let job;
+    // expected-state@1: the list hears of the fix session before it starts (the watchdog leaves it alone from its first second)
+    try { const e = expectLaunch(o.build, `lander: fix attempt ${n} for ${b.id}${fr.pr ? ` (PR #${fr.pr})` : ''}: its one CI run was red`); if (e && e.ok === false) log(L.say(b, `expected-state launch ${o.build}: ${e.why || 'refused'}`)); } catch (e) { log(L.say(b, `expected-state launch ${o.build}: ${str(e.message, 200)}`)); }
     try { job = (await fixPr({ git, orig: known.get(b.id) || b, fix: known.get(o.build) || o.record, branch: o.branch, n, head: fr.head, failing: fr.failing || [], pr: fr.pr, why: fr.why, log: text, at })) || {}; }
     catch (e) { job = { exit: 1, why: str(e.message, 200) }; }
     const ok = job.exit === 0;
@@ -647,6 +915,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
 
     /** landed: the evidence, then the clean-up (step branches and worktrees that are on main, the fix worktree). */
     const land = async () => {
+      // merged right after its fix: the smoke test on main has the word before anything is called landed
+      if (smokeOwed()) { const r = await afterFixSmoke(); if (r) return r; }
       const merged = L.landingOf(b).merged;
       const m = b.landing?.lastMerge;
       if (m?.byHand && m.ci !== 'success' && !dry) {
@@ -786,6 +1056,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const phases = {
       /** merging-pr: the next group's step branches into one PR; each step in-pr with its prNumber. */
       async 'merging-pr'() {
+        // merged right after its fix: the smoke test on main comes before the next group, or landed
+        if (smokeOwed()) { const r = await afterFixSmoke(); if (r) return r; }
         const g = L.groupState(b);
         if (g.inFlight) return 'pr-pulling-main';
         if (!g.waiting.length) return land();
@@ -821,6 +1093,14 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           const c = G.combineSteps({ s, git, branch, branches: steps.map(branchOf), dry, log });
           if (c.conflicts) return fail('clash-steps', { why: `${c.between.join(' and ')} conflict in code (${c.conflicts.slice(0, 4).join(', ')})`, groupSize: steps.length });
           if (!c.ok) return fail('infra', { why: c.error });
+          // back from fix-merge-failed: these commits are in main's history already (merged, then reverted), so the
+          // revert is undone on the landing branch, on top of main with the fix in it
+          const back = b.landing?.afterFix?.state === 'returned' ? b.landing.afterFix : null;
+          if (back?.revertSha && !dry) {
+            const ra = reapplyReverted({ s, git, branch, revertSha: back.revertSha });
+            if (!ra.ok) return fail('infra', { why: ra.why });
+            if (ra.pushed) act(`the revert ${str(back.revertSha, 9)} is undone on ${branch} (${ra.pushed.slice(0, 9)}): the build's code is back, on top of its fix`);
+          }
         }
         let pr = null;
         try {
@@ -1037,7 +1317,10 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         // merging-pr). Main having moved is NOT a reason: the merge is tried as it is
         else if (b.landing?.green?.head !== head) {
           const why = `PR #${g.inFlight.pr} is at ${head.slice(0, 9)}, not the head CI went green on`;
-          if (!write({ status: 'merging-pr', group: true, landing: { green: null }, note: `Lander: ${why}; CI runs on it before the merge` })) return 'stop';
+          // a merge right after the fix that found another head: nothing merges unread. Back to the checked way (main is
+          // merged in, the red checks are read on that head)
+          const direct = b.landing?.afterFix?.state === 'merging' && b.landing?.onFix?.afterFix ? { afterFix: null, onFix: { ...b.landing.onFix, head: '', afterFix: false } } : {};
+          if (!write({ status: 'merging-pr', group: true, landing: { green: null, ...direct }, note: `Lander: ${why}; CI runs on it before the merge` })) return 'stop';
           act(`${why}: CI runs on it before the merge`);
           return 'pr-pulling-main';
         } else {
@@ -1053,11 +1336,13 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const skipped = b.landing?.ciSkip?.state === SKIP_STATE && b.landing.ciSkip.head === head ? b.landing.ciSkip : null;
         // landed on top of its fix PR: the verdict, the fix PR and the checks that were read go on the merge record
         const fixed = b.landing?.onFix?.head === head ? b.landing.onFix : null;
-        const lastMerge = { pr: g.inFlight.pr, sha: mergeSha || head, head, at, ...(skipped ? { ciSkipped: true, ciSkipRule: str(skipped.rule, 80) } : {}), ...(fixed ? { verdict: F.FIXED_BY_PR, fixPr: fixed.pr, checks: fixed.checks || [] } : {}) };
+        // merged right after its fix (merge-after-fix@1): no CI run was read on this head again; the smoke test on main follows
+        const direct = !!fixed?.afterFix;
+        const lastMerge = { pr: g.inFlight.pr, sha: mergeSha || head, head, at, ...(skipped ? { ciSkipped: true, ciSkipRule: str(skipped.rule, 80) } : {}), ...(fixed ? { verdict: F.FIXED_BY_PR, fixPr: fixed.pr, checks: fixed.checks || [], ...(direct ? { afterFix: true } : {}) } : {}) };
         const together = mates();
-        if (!write({ landing: { merged, lastMerge, ...NEW_HEAD, mainPull: null, fixes: null, onFix: null }, failure: null, ...(fixed ? { note: `Lander: PR #${g.inFlight.pr} merged on top of fix PR #${fixed.pr} (${F.FIXED_BY_PR}: ${(fixed.checks || []).slice(0, 4).join(', ') || 'the red checks'} green on ${head.slice(0, 9)}).` } : {}) })) return 'stop';
+        if (!write({ landing: { merged, lastMerge, ...NEW_HEAD, mainPull: null, fixes: null, onFix: null }, failure: null, ...(direct ? { note: `Lander: PR #${g.inFlight.pr} merged right after fix PR #${fixed.pr} landed green (${F.FIXED_BY_PR}): pinned to ${head.slice(0, 9)}, no second CI run. The smoke test on main is next.` } : fixed ? { note: `Lander: PR #${g.inFlight.pr} merged on top of fix PR #${fixed.pr} (${F.FIXED_BY_PR}: ${(fixed.checks || []).slice(0, 4).join(', ') || 'the red checks'} green on ${head.slice(0, 9)}).` } : {}) })) return 'stop';
         if (fixed) { for (const id of cancelAfterMerge) { try { await gh('POST', `/repos/${s.slug}/actions/runs/${id}/cancel`); } catch (e) { log(`cancel run ${id}: ${e.message}`); } } cancelAfterMerge = []; }
-        act(`PR #${g.inFlight.pr} merged into main${fixed ? ` on top of fix PR #${fixed.pr} (${F.FIXED_BY_PR})` : ''}${skipped ? ' without CI (CI skip)' : ''}${together.length ? ` (merge together: ${[b.id, ...together.map((m) => m.id)].join(', ')})` : ''}`);
+        act(`PR #${g.inFlight.pr} merged into main${direct ? ` right after fix PR #${fixed.pr} (${F.FIXED_BY_PR}, no second CI run)` : fixed ? ` on top of fix PR #${fixed.pr} (${F.FIXED_BY_PR})` : ''}${skipped ? ' without CI (CI skip)' : ''}${together.length ? ` (merge together: ${[b.id, ...together.map((m) => m.id)].join(', ')})` : ''}`);
         if (skipped) {
           // the hold starts with the merge: nothing new builds or lands until main is green again. A hold that did not
           // start is tried once more, then said out loud (main is unguarded until someone runs the command)
@@ -1074,7 +1359,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
             act(`main is held until it is green again (CI skip of PR #${g.inFlight.pr})`);
           }
         }
-        if (branch !== s.base) git(['push', '-q', s.remote, '--delete', branch]);
+        // merged right after its fix: the branch stays until the smoke test on main has passed (a reverted merge lands again from it)
+        if (branch !== s.base && !direct) git(['push', '-q', s.remote, '--delete', branch]);
         // merge together: the one merge is every build's merge, with the same evidence (the head CI went green on)
         for (const m of together) {
           const r1 = put(m.id, { landing: { merged: [...new Set([...L.landingOf(m).merged, g.inFlight.pr])], lastMerge, ...NEW_HEAD, mainPull: null, fixes: null }, failure: null });
@@ -1087,6 +1373,129 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         }
         return L.groupState(b).waiting.length ? 'merging-pr' : land();
       },
+    };
+
+    /**
+     * The fix PR merged green: the original PR merges right away (merge-after-fix@1; Brett, Dec 2 2026). Pinned to the
+     * head its one CI run was on; no CI is started and no check is read again. Something else landed on main in
+     * between: `clashCheck` first (one in-memory merge). → 'merging-main' (the one merge, as every merge is made),
+     * 'stop' (nothing to do in this tick), or '' = not this way: the checked way (`landOnFix`: main merged into the
+     * PR with the fix's version winning, a real conflict a `clash-main` failure, the red checks read on that head).
+     */
+    const mergeAfterFix = async () => {
+      if (dry) return '';
+      const m = await afterFixOf(); if (!m) return '';
+      const g = L.groupState(b); const link = F.lastFixPr(b); const fr = b.failure || {};
+      if (!g.inFlight || !link) return '';
+      const checked = (why) => { act(`not merged right after its fix: ${why}. It lands the checked way (main merged in, the red checks read)`); return ''; };
+      const fixB = known.get(link.build) || null;
+      const fix = FP.greenMerge(fixB, link);
+      if (!fix.merged || !fix.ciGreen) return checked(fix.why);
+      const n = g.inFlight.pr;
+      const pr = await prOf(n);
+      if (!pr) { out.waiting = `PR #${n} can't be read: its merge right after fix PR #${fix.pr} is tried again on the next tick`; return 'stop'; }
+      const branch = await prBranch(pr);
+      const stale = G.fetchFresh({ s, git, branch });
+      if (stale) { out.waiting = `PR fetch failed (${stale}): tried again on the next pass`; return 'stop'; }
+      const head = git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${branch}`]).out;
+      const mainHead = git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${s.base}`]).out;
+      if (!head) return checked(`${branch} is not on ${s.remote}`);
+      // never a head nothing ran on: the merge is for the head whose one CI run the fix answers
+      if (str(fr.head, 64) && head !== str(fr.head, 64)) return checked(`PR #${n} is at ${head.slice(0, 9)}, not the head its CI run was on (${str(fr.head, 9)})`);
+      // main since the fix PR's base (first parent: what landed on main, the fix's own merge included); unreadable = unknown
+      const since = git(['rev-list', '--first-parent', `${fix.mergeSha}^1..${mainHead}`]);
+      const commits = since.code ? null : since.out.split('\n').filter(Boolean).map((sha) => ({ sha }));
+      const d = m.decideMergeAfterFix({ original: { pr: n, state: str(pr.state, 20) || 'open', merged: !!(pr.merged || pr.merged_at), draft: pr.draft === true, headSha: head }, fixPr: { pr: fix.pr, merged: true, ciGreen: true, mergeSha: fix.mergeSha }, mainCommitsSinceFixBase: commits }) || {};
+      if (d.action === 'wait') { out.waiting = str(d.reason, 300) || `PR #${n} waits for fix PR #${fix.pr}`; log(L.say(b, out.waiting)); return 'stop'; }
+      if (d.action === 'clash-check') {
+        const c = m.clashCheck({ git, originalHead: head, mainHead }) || { clash: true, files: [], error: 'no answer' };
+        if (c.clash) return checked(`${(d.others || []).length || 'other'} commit(s) landed on main in between and PR #${n} clashes with main (${c.error ? str(c.error, 160) : (c.files || []).slice(0, 4).join(', ') || 'no file named'})`);
+        act(`${(d.others || []).length || 'other'} commit(s) landed on main since fix PR #${fix.pr}: PR #${n} was checked for a clash, and there is none`);
+      } else if (d.action !== 'merge-now') return checked(`no decision (${str(d.action, 40) || 'no answer'})`);
+      const forChecks = F.normFixFor(fixB?.fixFor)?.failedChecks || [];
+      const checks = (forChecks.length ? forChecks : fr.failing || []).slice(0, 20);
+      // on the record before the merge: the head, that it is merged as it is, and that the smoke test is owed for it.
+      // `green` is the head the one merge is pinned to (merging-main); `onFix` uses the fix up (it is never landed on twice)
+      if (!write({ ...L.RESET, status: 'merging-main', failure: null, landing: { attempt: 0, ...NEW_HEAD, mainPull: null, green: { head, at, afterFix: true }, onFix: { attempt: link.attempt, pr: fix.pr || link.pr, sha: fix.mergeSha, checks, failedHead: head, head, at, afterFix: true }, afterFix: { attempt: link.attempt, pr: n, branch, fixPr: fix.pr || link.pr, fixBuild: '', head, state: 'merging', decision: str(d.action, 20), at } }, note: `Lander: fix PR #${fix.pr || link.pr} (${link.build}, attempt ${link.attempt}) merged green: PR #${n} merges right away, pinned to ${head.slice(0, 9)}, with no second CI run${d.action === 'clash-check' ? ' (main moved in between: checked for a clash, none)' : ''}. The smoke test on main follows.` })) return 'stop';
+      act(`fix PR #${fix.pr || link.pr} merged green: merging PR #${n} right away at ${head.slice(0, 9)}, no second CI run`);
+      return 'merging-main';
+    };
+
+    /** Is the smoke test (or what follows a failed one) owed for the merge on record? Only for the head merged right after its fix. */
+    const smokeOwed = () => {
+      const af = b.landing?.afterFix; const m = b.landing?.lastMerge;
+      return !dry && !!af && !!m && !!af.head && af.head === m.head && Number(af.pr) === Number(m.pr) && ['merging', 'smoke-running', 'smoke-failed', 'reverted', 'handed'].includes(af.state);
+    };
+    /**
+     * Right after the merge: the smoke test on main (once per merge; a result is never taken twice), and on a fail
+     * the revert, the hand-off, the status and the alert, each on the record before the next starts.
+     * → '' (passed: the build carries on) or 'stop'.
+     */
+    const afterFixSmoke = async () => {
+      let af = b.landing.afterFix; const lm = b.landing.lastMerge; const mergeSha = str(lm.sha, 64);
+      const keep = (more, note = '') => { af = { ...af, ...more }; return write({ landing: { afterFix: af }, ...(note ? { note } : {}) }); };
+      /** Passed: the merged PR's branch goes now, as after every merge. */
+      const dropBranch = () => { if (af.branch && af.branch !== s.base && !L.landSteps(b).some((st) => L.stepBranch(b, st) === af.branch)) git(['push', '-q', s.remote, '--delete', af.branch]); };
+      const m = await afterFixOf();
+      if (!m) { out.waiting = `the smoke test on main is owed for PR #${af.pr} and the merge-after-fix modules are not loaded`; log(L.say(b, out.waiting)); return 'stop'; }
+      if (af.state === 'merging' || af.state === 'smoke-running') {
+        if (env('AXF_LANDER_POST_MERGE_SMOKE', '') === 'off') {
+          if (!keep({ state: 'smoke-passed', mergeSha, skipped: 'switched off (AXF_LANDER_POST_MERGE_SMOKE=off)', smokeAt: at }, `Lander: the smoke test on main after PR #${af.pr} is switched off (AXF_LANDER_POST_MERGE_SMOKE=off): the build carries on.`)) return 'stop';
+          act('smoke test on main: switched off'); dropBranch(); return '';
+        }
+        const tries = (Number(af.tries) || 0) + 1;
+        if (!keep({ state: 'smoke-running', mergeSha, tries, smokeAt: at })) return 'stop';
+        act(`smoke test on main after PR #${af.pr} (${mergeSha.slice(0, 9)}): lander, pipeline and account-switch tests, console health`);
+        let res = null; let could = '';
+        if (tries > SMOKE_TRIES) could = `the smoke test did not finish in ${SMOKE_TRIES} tries`;
+        else { try { res = await smokeOnMerge({ git, sha: mergeSha, runPostMergeSmoke: m.runPostMergeSmoke }); } catch (e) { could = str(e?.message || e, 300) || 'the smoke test threw'; } }
+        if (!res || typeof res !== 'object' || typeof res.ok !== 'boolean') {
+          could ||= 'the smoke test gave no answer';
+          // it could not run: once more on the next tick; after the last try it is a fail, never a pass
+          if (tries < SMOKE_TRIES) { if (!keep({ lastError: could })) return 'stop'; act(`the smoke test could not run (${could}): try ${tries} of ${SMOKE_TRIES}, again on the next tick`); out.waiting = 'the smoke test on main runs again'; return 'stop'; }
+          res = { ok: false, checks: [{ name: 'post-merge-smoke', ok: false, ms: 0, output: `could not run: ${could}` }] };
+        }
+        const checks = Array.isArray(res.checks) ? res.checks : [];
+        if (res.ok) {
+          if (!keep({ state: 'smoke-passed', passed: checks.map((c) => str(c?.name, 80)).filter(Boolean), smokeDoneAt: now() }, `Lander: the smoke test on main passed after PR #${af.pr} (${checks.map((c) => str(c?.name, 80)).filter(Boolean).join(', ') || 'all checks'}): the build carries on.`)) return 'stop';
+          act(`smoke test on main passed (${checks.length} check(s))`);
+          dropBranch();
+          return '';
+        }
+        const bad = checks.filter((c) => c && c.ok !== true).map((c) => ({ name: str(c.name, 80) || 'check', ms: Number(c.ms) || 0, output: String(c.output ?? '').slice(-3000) }));
+        const failed = bad.length ? bad : [{ name: 'post-merge-smoke', ms: 0, output: 'the smoke test failed and named no check' }];
+        if (!keep({ state: 'smoke-failed', failed, failedAt: now() }, `Lander: the smoke test on main FAILED right after PR #${af.pr} merged (${failed.map((c) => c.name).join(', ')}): the merge ${mergeSha.slice(0, 9)} is reverted on main.`)) return 'stop';
+        act(`smoke test on main failed: ${failed.map((c) => `${c.name}${lastLines(c.output, 1) ? ` (${lastLines(c.output, 1).slice(0, 160)})` : ''}`).join('; ')}`);
+      }
+      const names = (af.failed || []).map((c) => c.name);
+      if (af.state === 'smoke-failed') {
+        // never twice: a revert of this merge that is on main already (a tick died right after it) is the revert
+        G.fetchFresh({ s, git, branch: '' });
+        let revertSha = git(['log', '-1', '--format=%H', '--fixed-strings', '--grep', `This reverts commit ${mergeSha}`, `${mergeSha}..${s.remote}/${s.base}`]).out;
+        if (!revertSha) {
+          try { const rv = await m.revertMergeOnMain({ git, mergeSha, build: b.id, reason: `the smoke test on main failed right after the merge (${names.join(', ') || 'no check named'})` }); revertSha = str(typeof rv === 'string' ? rv : rv?.revertSha, 64); if (!revertSha) throw new Error('no revert commit came back'); }
+          catch (e) {
+            const why = str(e?.message || e, 300);
+            const first = !af.revertError;
+            keep({ revertError: { at, why, n: (Number(af.revertError?.n) || 0) + 1 } });
+            act(`the revert of ${mergeSha.slice(0, 9)} on main failed (${why}): again on the next tick`);
+            if (first) say('failed', `${b.id}: the smoke test on main failed after PR #${af.pr} merged (${names.join(', ')}), and the revert of ${mergeSha.slice(0, 9)} did not go through (${why}). Main still has the merge; the lander tries again every tick.`, b.id);
+            out.waiting = `main is broken by PR #${af.pr} and the revert failed: ${why}`; return 'stop';
+          }
+        }
+        // the reverted PR's steps are not on main any more: it counts as closed, so they go into a new PR when the build lands again
+        if (!write({ landing: { afterFix: (af = { ...af, state: 'reverted', revertSha, revertedAt: now(), revertError: null }), merged: L.landingOf(b).merged.filter((x) => x !== Number(af.pr)), closed: [...new Set([...L.landingOf(b).closed, Number(af.pr)])], lastMerge: { ...lm, reverted: revertSha } }, note: `Lander: the merge of PR #${af.pr} (${mergeSha.slice(0, 9)}) is reverted on main: ${revertSha.slice(0, 9)}.` })) return 'stop';
+        act(`merge ${mergeSha.slice(0, 9)} reverted on main (${revertSha.slice(0, 9)})`);
+        // main moved: the host checkout pulls it (the revert) now
+        try { codeRefresh('lander'); } catch (e) { log(L.say(b, `code refresh: ${str(e.message, 200)}`)); }
+      }
+      if (af.state === 'reverted' && !(await handFix(b.id))) { b = known.get(b.id) || b; out.waiting = `main is clean again (PR #${af.pr} reverted): the Fable fix build is made on the next tick`; return 'stop'; }
+      b = known.get(b.id) || b;
+      if (!(await markFixMergeFailed(b.id))) { b = known.get(b.id) || b; return 'stop'; }
+      b = known.get(b.id) || b;
+      out.waiting = (await launchFixMerge(b.id)) || `${FIX_MERGE_FAILED}: handed to ${b.landing?.afterFix?.fixBuild}`;
+      b = known.get(b.id) || b;
+      return 'stop';
     };
 
     /**
@@ -1112,7 +1521,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       // red CI: the fix is its own PR. On main → this build lands on top of it; else it waits (openFix keeps the fix
       // on its way, with its own backoff). Nothing here pushes to this branch or starts CI on it
       if (fr.retry === 'fix-pr') {
-        if (L.fixReady(b)) return landOnFix();
+        // merged green → the original merges right away (merge-after-fix@1); anything in the way → the checked way
+        if (L.fixReady(b)) return (await mergeAfterFix()) || landOnFix();
         const w = await openFix(b.id); b = known.get(b.id) || b;
         out.waiting = w || 'waiting for its fix PR';
         return 'stop';

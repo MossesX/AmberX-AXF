@@ -107,6 +107,61 @@ eq(P.launchedPhase(lp)?.name, 'Phase 1', 'launchedPhase by the recorded name');
 eq(P.launchedPhase({ ...lp, pipeline: { ...lp.pipeline, phase: '' } })?.name, 'Phase 1', 'launchedPhase by the ticked step');
 eq(P.launchedPhase({ ...lp, pipeline: { ...lp.pipeline, phase: '', launchedAt: '2026-11-08T02:00:00.000Z' } }), null, 'nothing ticked since the launch and no name: unknown');
 
+// ------------------------------------------------------------------ fix-merge-failed: the status, its record, its moves
+{
+  const FM = BP.FIX_MERGE_FAILED;
+  const rec = { at: NOW, mergeSha: 'a'.repeat(40), revertSha: 'b'.repeat(40), failed: ['lander tests', 'console health'], fixBuild: 'fix-one' };
+  const fm = { id: 'one', status: FM, fixMergeFailure: rec, steps: [{ id: 's1', done: true }], branch: 'claude/one', pr: 7 };
+  eq(FM, 'fix-merge-failed', 'the status name');
+  ok(!BP.PROVEN_STATUSES.includes(FM) && !BP.LANDED_REST.includes(FM) && !BP.isLanded(fm), 'never proven, never landed');
+  eq(BP.normFixMergeFailure({ ...rec, failed: [...rec.failed, 'lander tests', '', 5], extra: 1 }), { ...rec, failed: [...rec.failed, '5'] }, 'normFixMergeFailure keeps the five fields in shape');
+  eq([BP.normFixMergeFailure(null), BP.normFixMergeFailure({ mergeSha: 'x' }), BP.normFixMergeFailure({ at: 'nope' })], [null, null, null], 'no record without a time');
+  eq(BP.normFixMergeFailure({ at: NOW }), { at: NOW, mergeSha: '', revertSha: '', failed: [], fixBuild: '' }, 'empty fields read as empty');
+  // projections: not built, not complete, in no table, never a Queue build
+  eq([BP.tableOf(fm), BP.tabOf(fm), BP.storeStatusOf(fm)], ['', 'errors', 'failed'], 'no table, the Errors tab, row status failed');
+  eq([BP.canQueue(fm), BP.canUnqueue(fm), BP.canHold(fm), BP.isHeld(fm), BP.isLive(fm), BP.canArchive(fm)], [false, false, false, false, false, true], 'not queueable, not live, may be archived');
+  eq(BP.queueOrder([fm, { id: 'q', status: 'queued', createdAt: NOW, pipeline: { queuedAt: QUEUED_AT } }]).map((x) => x.id), ['q'], 'the Queue order never carries it');
+  for (const name of ['pending', 'queue', 'building']) eq(BP.storeProjection([fm], name), [], `not in the ${name} projection`);
+  const plan = BP.planFill({ slots: { free: 4, cap: 4 }, accounts: [{ name: 'a', models: ['Fable', 'Opus'], free: 4 }], queue: BP.queueOrder([fm]), pending: [] });
+  ok(!JSON.stringify(plan.launches ?? plan).includes('"one"'), 'the planner launches nothing for it');
+  // in: from landing (or a Pipeline 2.0 landing status, or landed), with the merge commit and its revert
+  const landing = { ...fm, status: 'landing', fixMergeFailure: undefined };
+  eq(BP.fixMergeMove(landing, fm).kind, 'enter', 'landing → fix-merge-failed');
+  for (const from of BP.FIX_MERGE_FROM) ok(BP.fixMergeMove({ ...landing, status: from }, fm).ok, `${from} → fix-merge-failed`);
+  for (const from of ['pending', 'queued', 'running', 'fixing', 'complete', 'building']) ok(!BP.fixMergeMove({ ...landing, status: from }, fm).ok, `${from} → fix-merge-failed is refused`);
+  ok(!BP.fixMergeMove(landing, { ...fm, fixMergeFailure: undefined }).ok, 'refused without its record');
+  ok(!BP.fixMergeMove(landing, { ...fm, fixMergeFailure: { ...rec, revertSha: '' } }).ok, 'refused without the revert');
+  eq([BP.guardStatus(landing, FM).ok, BP.guardStatus({ ...landing, fixMergeFailure: rec }, FM).ok, BP.guardStatus({ ...landing, status: 'queued', fixMergeFailure: rec }, FM).ok], [false, true, false], 'guardStatus applies the same rule');
+  // out: the Queue once the fix build landed; archived always; nothing else
+  const fixOpen = { id: 'fix-one', status: 'running' }; const fixDone = { id: 'fix-one', status: 'landed' };
+  eq(BP.fixMergeReturn(fm), 'queued', 'a builds@1 build returns to queued');
+  eq(BP.fixMergeReturn({ ...fm, flow: 'pipeline-2' }), 'build-complete', 'a Pipeline 2.0 build returns to build-complete');
+  eq([BP.fixBuildLanded(fm, [fixOpen]), BP.fixBuildLanded(fm, [fixDone]), BP.fixBuildLanded(fm, []), BP.fixBuildLanded({ ...fm, fixMergeFailure: { ...rec, fixBuild: '' } }, [fixDone])], [false, true, false, false], 'fixBuildLanded reads the fix build by id');
+  ok(!BP.fixMergeMove(fm, { ...fm, status: 'queued' }, { builds: [fixOpen] }).ok, 'not back to the Queue while the fix build is open');
+  ok(!BP.fixMergeMove({ ...fm, fixMergeFailure: { ...rec, fixBuild: '' } }, { ...fm, status: 'queued', fixMergeFailure: { ...rec, fixBuild: '' } }, { builds: [fixDone] }).ok, 'not back with no fix build recorded');
+  eq(BP.fixMergeMove(fm, { ...fm, status: 'queued' }, { builds: [fixDone] }), { ok: true, why: '', kind: 'return', to: 'queued' }, 'back to the Queue once the fix build landed');
+  eq(BP.fixMergeMove({ ...fm, flow: 'pipeline-2' }, { ...fm, flow: 'pipeline-2', status: 'queued' }, { builds: [fixDone] }).to, 'build-complete', 'queued asked of a Pipeline 2.0 build means build-complete');
+  for (const to of ['landed', 'complete', 'built', 'landing', 'running', 'pending', 'fixing']) ok(!BP.fixMergeMove(fm, { ...fm, status: to }, { builds: [fixDone] }).ok, `fix-merge-failed → ${to} is refused`);
+  eq([BP.fixMergeMove(fm, { ...fm, status: 'archived' }).kind, BP.fixMergeMove(fm, { ...fm, status: 'pending' }, { restore: true }).kind, BP.fixMergeMove(fm, fm).kind, BP.fixMergeMove(landing, { ...landing, status: 'landed' }).kind], ['park', 'restore', 'stay', 'none'], 'archive, restore, stay, and moves that do not touch it');
+  // the store guard: evidence dropped on the way in, the whole write refused otherwise, queued translated for Pipeline 2.0
+  const merged = { ...landing, mergedAt: NOW, landed: { pr: 7, sha: 'a'.repeat(40), mergedAt: NOW, ci: 'success' }, builtAt: NOW, notes: [] };
+  const inn = BP.enforceFixMerge({ builds: [merged] }, { builds: [{ ...merged, status: FM, fixMergeFailure: rec }] }, { at: NOW, by: 'lander' });
+  eq([inn.refused.length, inn.moved[0]?.kind, inn.store.builds[0].status, 'mergedAt' in inn.store.builds[0], 'landed' in inn.store.builds[0], inn.store.builds[0].builtAt], [0, 'enter', FM, false, false, ''], 'in: the merge evidence is dropped');
+  const bad = BP.enforceFixMerge({ builds: [fm, fixOpen] }, { builds: [{ ...fm, status: 'queued', title: 'changed' }, fixOpen] }, { at: NOW, by: 'dispatcher' });
+  eq([bad.refused.length, bad.store.builds[0].status, bad.store.builds[0].title, /fix-one has not landed/.test(bad.store.builds[0].notes[0].text)], [1, FM, undefined, true], 'out too early: the record stays as it was, with one note');
+  const back = BP.enforceFixMerge({ builds: [{ ...fm, flow: 'pipeline-2' }, fixOpen] }, { builds: [{ ...fm, flow: 'pipeline-2', status: 'queued' }, fixDone] }, { at: NOW, by: 'dispatcher' });
+  eq([back.refused.length, back.store.builds[0].status, back.store.builds[0].fixMergeFailure.fixBuild], [0, 'build-complete', 'fix-one'], 'out: a Pipeline 2.0 build lands on build-complete, the record stays');
+  const same = { builds: [{ id: 'other', status: 'queued' }] };
+  ok(BP.enforceFixMerge(same, same).store === same, 'a write that does not touch the status is returned as it came');
+  // landed-no-downgrade@1: a recorded revert is no downgrade; without one a landed build stays landed
+  const wasLanded = { ...merged, status: 'landed' };
+  eq(BP.landedMove(wasLanded, { ...wasLanded, status: FM, fixMergeFailure: rec }).kind, 'reverted', 'landed → fix-merge-failed with a recorded revert');
+  ok(!BP.landedMove(wasLanded, { ...wasLanded, status: FM }).ok, 'landed → fix-merge-failed without a record is a downgrade');
+  ok(!BP.landedMove(wasLanded, { ...wasLanded, status: FM, fixMergeFailure: { ...rec, at: '2026-11-07T00:00:00.000Z' } }).ok, 'a revert older than the landing does not reopen it');
+  const open = { ...wasLanded, status: FM, fixMergeFailure: rec, updatedAt: NOW };
+  eq(BP.landedWins({ builds: [wasLanded] }, { builds: [open] }, { builds: [open] }).kept, [], 'a merge of copies keeps the reverted copy over the landed one');
+}
+
 if (WRITE) { writeFileSync(FIXTURE, `${JSON.stringify(fixture, null, 2)}\n`); console.log(`build-pipeline: fixture written (${fixture.transition.length} transition + ${fixture.sessions.length} session cases)`); }
 if (failed) { console.error(`build-pipeline: ${failed}/${n} checks failed`); process.exit(1); }
 console.log(`build-pipeline: ${n}/${n} checks passed`);
