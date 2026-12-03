@@ -853,17 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-03 10:14 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:14 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:15 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:15 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:17 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:17 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:18 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:18 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:19 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:19 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` s2 undone (all) · orchestrator
 - 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
 - 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
 - 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` s3 undone, note (all) · watchdog
@@ -1253,6 +1242,17 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 18:25 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → merging-main (all) · lander
 - 2026-12-03 18:25 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-03 18:26 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → landed, merged, note (all) · lander
+- 2026-12-03 18:26 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · lander
+- 2026-12-03 18:27 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:28 UTC · `fix-watchdog-fix-dispatcher-orchestrator` note (all) · orchestrator
+- 2026-12-03 18:30 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:36 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:37 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:38 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → merging-main, note (all) · lander
+- 2026-12-03 18:38 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · lander
+- 2026-12-03 18:38 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
