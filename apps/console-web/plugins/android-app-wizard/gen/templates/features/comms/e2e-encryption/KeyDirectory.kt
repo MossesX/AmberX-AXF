@@ -26,13 +26,13 @@ data class KeyBundle(
 data class KnownMember(
     val bundle: KeyBundle,
     val verified: Boolean = false,
-    /** Set when a new bundle replaced one that had been verified; cleared by re-verifying. */
+    /** Set when a new bundle replaced the pinned one; cleared by checking the safety number again. */
     val keyChanged: Boolean = false,
 )
 
 /**
  * Members' public keys, learned from KEY envelopes (trust on first use) and pinned on this device.
- * A key that changes after it was verified is flagged, never silently accepted as verified.
+ * A key that changes after first use is flagged and, with hold on key change, not sent to until re-checked.
  */
 class KeyDirectory(context: Context, private val self: KeyBundle) {
     private val prefs = context.getSharedPreferences("axf_e2e_directory", Context.MODE_PRIVATE)
@@ -69,7 +69,8 @@ class KeyDirectory(context: Context, private val self: KeyBundle) {
         val next = when {
             current == null -> KnownMember(bundle)
             current.bundle == bundle -> return false
-            else -> KnownMember(bundle, verified = false, keyChanged = current.verified || current.keyChanged)
+            // Any replacement of a pinned key is flagged, verified or not: first use is the only silent trust.
+            else -> KnownMember(bundle, verified = false, keyChanged = true)
         }
         update(bundle.memberId, next)
         return true

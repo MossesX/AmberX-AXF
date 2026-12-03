@@ -57,7 +57,7 @@ class OkHttpRelayClient(
 
     private val outbox = ConcurrentLinkedQueue<Envelope>()
     private val groups = mutableSetOf<String>()
-    private var socket: WebSocket? = null
+    @Volatile private var socket: WebSocket? = null
     private var selfId: String? = null
     private var reconnectJob: Job? = null
     private var attempt = 0
@@ -137,21 +137,31 @@ class OkHttpRelayClient(
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            if (webSocket !== socket) return
             val frame = runCatching { json.decodeFromString<Frame>(text) }.getOrNull() ?: return
             when (frame.op) {
                 "deliver" -> frame.envelope?.let { env ->
-                    _incoming.tryEmit(env)
-                    webSocket.send(json.encodeToString(Frame(op = "ack", envelope = env.copy(body = ""))))
+                    // Ack only what was handed on; the relay redelivers anything left unacknowledged.
+                    if (_incoming.tryEmit(env)) {
+                        webSocket.send(json.encodeToString(Frame(op = "ack", envelope = env.copy(body = ""))))
+                    }
                 }
-                "error" -> _state.value = RelayState.Waiting(0, frame.error ?: "Relay error")
+                "error" -> {
+                    // Drop the connection and come back with backoff, so queued envelopes are flushed again.
+                    webSocket.close(1000, null)
+                    scheduleReconnect(frame.error ?: "Relay error")
+                }
             }
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            // A socket that was already replaced or dropped must not disturb the current one.
+            if (webSocket !== socket) return
             scheduleReconnect(reason.ifBlank { "Closed" })
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            if (webSocket !== socket) return
             scheduleReconnect(t.message ?: "Network error")
         }
     }

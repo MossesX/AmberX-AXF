@@ -82,7 +82,7 @@
       "kind": "toggle",
       "label": "Hold messages on key change",
       "default": true,
-      "help": "Messages to a member whose verified key changed are not sent until you check their safety number again."
+      "help": "Messages to a member whose key changed are not sent until you check their safety number again."
     }
   ],
   "provides": [

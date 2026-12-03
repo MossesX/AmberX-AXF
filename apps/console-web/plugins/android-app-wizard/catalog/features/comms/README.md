@@ -51,6 +51,8 @@ fails on any other placeholder or on a `{{config.x}}` that is not an option of t
 
 - Keys are trust-on-first-use. A message sent before a member's key has arrived is not delivered to that member;
   members should compare safety numbers for full protection.
+- A sealed body is bound to its sender and recipient, not to an envelope id: a relay cannot read or forge a message
+  but could deliver one twice. The chat store drops a message id it already holds.
 - Calls are a peer-to-peer mesh, capped at 8. Larger calls need an SFU client behind the same `ConferenceSession` API.
 - TURN credentials are never baked into the app: set `ConferenceSession.turnCredentials` from your backend before a call.
 
