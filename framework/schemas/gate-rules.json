@@ -47,7 +47,10 @@
     "fix-pending",
     "fix-open",
     "fix-landed",
-    "landing-on-fix"
+    "landing-on-fix",
+    "merged-after-fix",
+    "smoke-running",
+    "fix-merge-failed"
   ],
   "fixLinkStates": [
     "fix-pending",
@@ -67,7 +70,8 @@
     "landing",
     "idle",
     "skipped",
-    "error"
+    "error",
+    "reverted"
   ],
   "runReasons": [
     "switched-off",
@@ -78,7 +82,9 @@
     "ui-review",
     "token-missing",
     "locked",
-    "error"
+    "error",
+    "smoke-running",
+    "fix-merge-failed"
   ],
   "stateSources": [
     "merge-queue@1",
@@ -96,6 +102,26 @@
   "ciSkipRules": [
     "docs-only",
     "last-step-only-failure"
+  ],
+  "postMergeSmoke": "post-merge-smoke",
+  "smokeChecks": [
+    "lander",
+    "pipeline",
+    "account-switch",
+    "console-health"
+  ],
+  "smokeStates": [
+    "running",
+    "passed",
+    "failed"
+  ],
+  "smokeTimeoutMin": {
+    "min": 1,
+    "max": 30,
+    "default": 15
+  },
+  "outcomes": [
+    "fix-merge-failed"
   ],
   "idPattern": "^[a-z0-9][a-z0-9-]{0,40}$",
   "rulesMax": 60,

@@ -15,6 +15,10 @@
  *   lander-state@1   what the Auto-lander tab, `lander.status` and voice read: status, paused, mode, the PR landing now,
  *                    the last runs, and every waiting PR with the rule that holds it and the reason in plain words
  *
+ * Merge right after the fix (Brett, Dec 2 2026: "when a build's CI fix PR merges green, merge the original PR right
+ * away. No second CI run on it."): `fixed-by-pr` is the verdict of that merge, the `post-merge-smoke` rule is the smoke
+ * test on main that follows it, and `fix-merge-failed` is the outcome when that test fails and the merge is reverted.
+ *
  * The push banner's lander (land-core.blockReason, merge-queue-core.notReady) keeps its own words until the gate plugin's
  * store adapter becomes the one writer; `migrate` maps today's config.json keys onto this rule set so nothing is lost.
  */
@@ -37,11 +41,13 @@ export const LANDER_STATUSES = Object.freeze(['running', 'paused', 'idle', 'off'
 /** How PRs are landed: serial = one at a time on the main it will sit on; batch / stack = the merge queue's two shapes. */
 export const LANDER_MODES = Object.freeze(['serial', 'batch', 'stack']);
 /** A waiting PR's place in the lander (merge-queue@1 states plus the hand states). */
-export const WAITING_STATES = Object.freeze(['waiting', 'testing', 'passed', 'merging', 'held', 'kicked', 'skipped', 'paused', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
+export const WAITING_STATES = Object.freeze(['waiting', 'testing', 'passed', 'merging', 'held', 'kicked', 'skipped', 'paused', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix', 'merged-after-fix', 'smoke-running', 'fix-merge-failed']);
 /**
  * pass = fine; fail = needs a fix (code, review changes); hold = waits for something that resolves by itself; skip = off
- * or another side runs it; fixed-by-pr = its one CI run was red, the fix landed as its own PR off main, and the checks
- * that were red are green on the head with main merged in (counts as a pass; never given without a merged fix).
+ * or another side runs it; fixed-by-pr = its one CI run was red, the fix landed green as its own PR off main, and the
+ * original merges right after it as it stands, with no CI run on it (Dec 2 2026; counts as a pass; never given without
+ * a merged fix). Only when a clash made the lander merge main into the original are the checks that were red read
+ * again, on that merged head.
  */
 export const VERDICTS = Object.freeze(['pass', 'fail', 'hold', 'skip', 'fixed-by-pr']);
 export const FIXED_BY_PR = 'fixed-by-pr';
@@ -50,11 +56,27 @@ export const PASSING = Object.freeze(['pass', 'fixed-by-pr']);
 /** The states one fix PR link passes through (fix-pr@1, framework/core/fix-pr.mjs). */
 export const FIX_LINK_STATES = Object.freeze(['fix-pending', 'fix-open', 'ci-red', 'fix-landed']);
 /** How one lander run ended (auto-lander-run@1). */
-export const RUN_RESULTS = Object.freeze(['landed', 'landing', 'idle', 'skipped', 'error']);
+export const RUN_RESULTS = Object.freeze(['landed', 'landing', 'idle', 'skipped', 'error', 'reverted']);
 /** Why a run landed nothing: one fixed list so the console, CLI and voice say it the same way. */
-export const RUN_REASONS = Object.freeze(['switched-off', 'paused', 'queue-empty', 'ci-waiting', 'conflict', 'ui-review', 'token-missing', 'locked', 'error']);
+export const RUN_REASONS = Object.freeze(['switched-off', 'paused', 'queue-empty', 'ci-waiting', 'conflict', 'ui-review', 'token-missing', 'locked', 'error', 'smoke-running', 'fix-merge-failed']);
 /** What a lander-state@1 record was built from. */
 export const STATE_SOURCES = Object.freeze(['merge-queue@1', 'landing-line@1', 'axf-molly']);
+
+/** The gate step that runs after a merge instead of before it: the smoke test on main right after a `fixed-by-pr` merge. */
+export const POST_MERGE_SMOKE = 'post-merge-smoke';
+/** What the smoke test checks, by name (deploy/lander/post-merge-smoke.mjs runs them in this order). */
+export const SMOKE_CHECKS = Object.freeze(['lander', 'pipeline', 'account-switch', 'console-health']);
+/** Where the smoke test of one merge stands. */
+export const SMOKE_STATES = Object.freeze(['running', 'passed', 'failed']);
+/** The smoke test's timeout in minutes: the whole run, every check included. */
+export const SMOKE_TIMEOUT_MIN = Object.freeze({ min: 1, max: 30, default: 15 });
+/**
+ * What a gate verdict may end in beyond pass / held / blocked. fix-merge-failed = the original merged right after its
+ * green fix PR, the smoke test on main failed and the merge was reverted; the build carries this status (builds@1) and
+ * a Fable fix build has it.
+ */
+export const FIX_MERGE_FAILED = 'fix-merge-failed';
+export const OUTCOMES = Object.freeze([FIX_MERGE_FAILED]);
 
 /** How a CI skip is decided: ask = case by case, Brett answers; auto = the gate decides by itself when the rule matches. */
 export const CI_SKIP_DECIDE = Object.freeze(['ask', 'auto']);
@@ -208,6 +230,17 @@ export function normFixLinks(v) {
     .sort((a, b) => a.attempt - b.attempt).slice(-50);
 }
 
+/**
+ * The record of a failed fix merge as lander-state@1 and gate-verdict@1 carry it (the build's own `fixMergeFailure`,
+ * builds@1): { at, mergeSha (the reverted merge), revertSha (its revert on main), failed [smoke check names],
+ * fixBuild (the Fable fix build, '' until it is filed) }, or null when nothing names a merge.
+ */
+export function normFixMergeFailure(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const mergeSha = str(v.mergeSha, 64); if (!mergeSha) return null;
+  return { at: str(v.at, 40), mergeSha, revertSha: str(v.revertSha, 64), failed: [...new Set((Array.isArray(v.failed) ? v.failed : []).map((c) => str(c, 80)).filter(Boolean))].slice(0, 20), fixBuild: str(v.fixBuild, 120) };
+}
+
 /** One waiting PR with the rule that holds it. */
 export function normWaiting(w, i = 0) {
   const x = obj(w);
@@ -215,6 +248,7 @@ export function normWaiting(w, i = 0) {
     position: int(x.position) || i + 1, pr: pr(x.pr), title: str(x.title, 200), build: str(x.build, 120), branch: str(x.branch, 200), head: str(x.head, 64),
     state: oneOf(WAITING_STATES, x.state, 'waiting'), rule: ID_RE.test(String(x.rule || '')) ? x.rule : '', reason: str(x.reason, TEXT_MAX), since: iso(x.since), ...(x.url ? { url: str(x.url, 300) } : {}),
     ...(normFixLinks(x.fixPrs).length ? { fixPrs: normFixLinks(x.fixPrs) } : {}), // red CI is fixed by its own PR off main: the chain, oldest attempt first
+    ...(normFixMergeFailure(x.fixMergeFailure) ? { fixMergeFailure: normFixMergeFailure(x.fixMergeFailure) } : {}), // fix-merge-failed: the reverted merge, the failed smoke checks, the fix build
   };
 }
 
@@ -261,6 +295,7 @@ export const REGISTRY = Object.freeze({
   kinds: KINDS, severities: SEVERITIES, owners: OWNERS, landerStatuses: LANDER_STATUSES, landerModes: LANDER_MODES,
   waitingStates: WAITING_STATES, fixLinkStates: FIX_LINK_STATES, verdicts: VERDICTS, runResults: RUN_RESULTS, runReasons: RUN_REASONS, stateSources: STATE_SOURCES,
   ciSkipDecide: CI_SKIP_DECIDE, ciSkipModels: CI_SKIP_MODELS, ciSkipRules: CI_SKIP_RULE_IDS,
+  postMergeSmoke: POST_MERGE_SMOKE, smokeChecks: SMOKE_CHECKS, smokeStates: SMOKE_STATES, smokeTimeoutMin: SMOKE_TIMEOUT_MIN, outcomes: OUTCOMES,
   idPattern: ID_PATTERN, rulesMax: RULES_MAX, runsMax: RUNS_MAX, waitingMax: WAITING_MAX, textMax: TEXT_MAX,
 });
 
@@ -292,6 +327,8 @@ function settingsSchema() {
       fixSessions: { type: 'boolean', description: 'auto-lander: red CI starts a fix session by itself' },
       land: { type: 'boolean', description: 'auto-lander: green lands by itself' },
       escalateTo: { enum: ['banner', 'note', 'none'], description: 'auto-lander: where maxAttempts reached is reported' },
+      timeoutMin: { type: 'integer', minimum: SMOKE_TIMEOUT_MIN.min, maximum: SMOKE_TIMEOUT_MIN.max, description: 'post-merge-smoke: minutes the whole smoke test on main may take before it counts as failed' },
+      checks: { type: 'array', items: { enum: SMOKE_CHECKS }, description: 'post-merge-smoke: the checks the smoke test runs, by name' },
     },
     additionalProperties: true,
   };
@@ -340,6 +377,7 @@ export function jsonSchemas() {
       state: { enum: WAITING_STATES }, rule: { type: 'string', pattern: `(${ID_PATTERN})|^$`, description: 'the gate rule that holds it, or empty for a hold by hand / a queue state' },
       reason: { type: 'string', minLength: 1, maxLength: TEXT_MAX, description: 'why it waits, in plain words' }, since: { type: 'string' },
       fixPrs: { type: 'array', maxItems: 50, description: 'red CI is fixed by its own PR off main: the fix chain, oldest attempt first', items: { type: 'object', required: ['build', 'attempt', 'state'], properties: { build: { type: 'string' }, pr: { type: 'integer', minimum: 0 }, branch: { type: 'string' }, attempt: { type: 'integer', minimum: 1 }, state: { enum: FIX_LINK_STATES }, at: { type: 'string' } } } },
+      fixMergeFailure: { type: 'object', required: ['mergeSha'], description: 'fix-merge-failed: it merged right after its green fix PR, the smoke test on main failed and the merge was reverted', properties: { at: { type: 'string' }, mergeSha: { type: 'string' }, revertSha: { type: 'string' }, failed: { type: 'array', items: { type: 'string' }, description: 'the smoke checks that failed, by name' }, fixBuild: { type: 'string', description: 'the Fable fix build that has it' } } },
     },
   };
   return {
@@ -370,6 +408,9 @@ export function jsonSchemas() {
 /** The auto-lander rule's settings (auto-lander-policy@1); kept in step with auto-lander.mjs POLICY_DEFAULTS by check-auto-lander. */
 export const AUTO_LANDER_SETTINGS = Object.freeze({ maxAttempts: 3, backoff: Object.freeze({ baseMin: 5, factor: 3, maxMin: 60 }), attemptTimeoutMin: 45, mergeMain: true, fixSessions: true, land: true, escalateTo: 'banner' });
 
+/** The post-merge-smoke rule's settings: the whole run's timeout in minutes and the checks it runs. On/off is the rule's own `enabled`. */
+export const POST_MERGE_SMOKE_SETTINGS = Object.freeze({ timeoutMin: SMOKE_TIMEOUT_MIN.default, checks: SMOKE_CHECKS });
+
 /** The tests the lander runs after generated files were resolved (framework/spec/generated-files.json → tests). */
 export const DEFAULT_TESTS = Object.freeze([['node', 'apps/console-web/scripts/control-inventory.mjs', '--check'], ['node', 'framework/spec/check-project-fixtures.mjs']]);
 
@@ -392,7 +433,26 @@ export const DEFAULT_RULES = Object.freeze([
   // rule to do that. Make the server do it automatically without the console." The policy the VPS runner obeys with or
   // without the console; its settings are auto-lander-policy@1 (the same defaults as auto-lander.mjs POLICY_DEFAULTS).
   { id: 'auto-lander', kind: 'custom', enabled: true, severity: 'info', owner: 'console', title: 'Auto-lander fixes and lands', description: 'The server fixes and lands every PR on its own: a clash merges main in, red CI starts a fix session, green lands. After maxAttempts failures of one kind the build escalates to a systems check banner item. Enforced server-side; the console only shows it.', settings: { ...AUTO_LANDER_SETTINGS }, source: 'config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags' },
+  // Brett (Dec 2 2026): "Right after that merge, run a quick smoke test on main on the VPS. If it fails: revert the merge on
+  // main, give the build a new status 'fix-merge-failed', hand it to a Fable fix, and push a phone alert." The one gate step
+  // that runs after a merge: it never holds a PR before it lands, it takes a merge back.
+  { id: POST_MERGE_SMOKE, kind: 'custom', enabled: true, severity: 'block', owner: 'console', title: 'Smoke test after a fix merge', description: 'Right after a build merges on top of its green fix PR (no CI run on it), a quick smoke test runs on main on the VPS: the lander, pipeline and account-switch tests and the console health. A fail reverts the merge on main, sets the build to fix-merge-failed, hands it to a Fable fix build and alerts the phone. Off = that merge is trusted as it is.', settings: { timeoutMin: POST_MERGE_SMOKE_SETTINGS.timeoutMin, checks: [...SMOKE_CHECKS] }, source: 'deploy/lander/post-merge-smoke.mjs (AXF_LANDER_POST_MERGE_SMOKE)' },
 ]);
+
+/**
+ * The smoke test's settings as the lander reads them from a rule set (or a rule list): → { enabled, timeoutMin,
+ * timeoutMs, checks }. A set with no `post-merge-smoke` rule answers the defaults (on); a timeout that is not a whole
+ * number of minutes inside SMOKE_TIMEOUT_MIN falls back to the default, and an unknown check name is dropped (none left
+ * = all of them), so a bad setting never switches the smoke test off: only the rule's own switch does.
+ */
+export function postMergeSmokeFrom(rules) {
+  const list = Array.isArray(rules) ? rules : Array.isArray(rules?.rules) ? rules.rules : [];
+  const r = list.map((x) => obj(x)).find((x) => x.id === POST_MERGE_SMOKE) || null;
+  const st = obj(r?.settings);
+  const timeoutMin = Number.isInteger(st.timeoutMin) && st.timeoutMin >= SMOKE_TIMEOUT_MIN.min && st.timeoutMin <= SMOKE_TIMEOUT_MIN.max ? st.timeoutMin : SMOKE_TIMEOUT_MIN.default;
+  const given = Array.isArray(st.checks) ? SMOKE_CHECKS.filter((c) => st.checks.includes(c)) : [];
+  return { enabled: r ? bool(r.enabled, true) : true, timeoutMin, timeoutMs: timeoutMin * 60_000, checks: given.length ? given : [...SMOKE_CHECKS] };
+}
 
 /** The default rule set document. */
 export function defaultRuleSet({ at = new Date().toISOString(), owner = 'console' } = {}) {
@@ -473,10 +533,14 @@ export const CHECK_RESULTS = Object.freeze(['pass', 'fail', 'none']);
  * What the lander knows about one PR (pr-snapshot@1), normalised:
  *   { number, title, build, branch, head, draft, fork, ci, failing: [check names], checks: { theme, controls, toolbars,
  *     tests: pass|fail|none }, ui, conflicts: [code files], dataConflicts: [files resolved by itself], tests, landHeld,
- *     removed, kicked, mergeVia: queue|direct|'', fixedBy: null | { pr, sha, head, checks: [names that were red],
- *     results: { name: pass|fail|none } } }
+ *     removed, kicked, mergeVia: queue|direct|'', fixedBy: null | { pr, sha, head, afterFix, checks: [names that were
+ *     red], results: { name: pass|fail|none } }, smoke: null | { state: running|passed|failed, mergeSha, revertSha,
+ *     failed: [check names], fixBuild } }
  * `fixedBy` is set by the lander for a build that lands on top of its fix PR: `sha` is the fix's merge commit ('' = not
- * merged), `head` the head main (with the fix) was merged into, `results` what each red check says on that head.
+ * merged). `afterFix: true` = the fix merged green and the original merges right after it as it stands: `head` is the
+ * head it is pinned to and no check is read. `afterFix: false` = a clash made the lander merge main (with the fix) in:
+ * `head` is that merged head and `results` what each red check says on it.
+ * `smoke` is the smoke test on main of the merge right after the fix (the `post-merge-smoke` rule), once it started.
  */
 export function normSnapshot(s) {
   const x = obj(s); const ch = obj(x.checks);
@@ -488,8 +552,14 @@ export function normSnapshot(s) {
     ui: oneOf(UI_STATES, x.ui, ''), conflicts: (Array.isArray(x.conflicts) ? x.conflicts : []).map((f) => str(f, 200)).filter(Boolean).slice(0, 40),
     dataConflicts: (Array.isArray(x.dataConflicts) ? x.dataConflicts : []).map((f) => str(f, 200)).filter(Boolean).slice(0, 40),
     landHeld: str(x.landHeld, 200), removed: str(x.removed, 200), kicked: str(x.kicked, TEXT_MAX), mergeVia: oneOf(['queue', 'direct', ''], x.mergeVia, ''),
-    fixedBy: normFixedBy(x.fixedBy),
+    fixedBy: normFixedBy(x.fixedBy), smoke: normSmoke(x.smoke),
   };
+}
+
+/** `smoke` of a snapshot in shape, or null (no smoke test on record, or a state nobody knows). */
+export function normSmoke(v) {
+  const x = obj(v); if (!v || typeof v !== 'object' || Array.isArray(v) || !SMOKE_STATES.includes(x.state)) return null;
+  return { state: x.state, mergeSha: str(x.mergeSha, 64), revertSha: str(x.revertSha, 64), failed: [...new Set((Array.isArray(x.failed) ? x.failed : []).map((c) => str(c, 80)).filter(Boolean))].slice(0, 20), fixBuild: str(x.fixBuild, 120) };
 }
 
 /** `fixedBy` of a snapshot in shape, or null. */
@@ -497,15 +567,19 @@ export function normFixedBy(v) {
   const x = obj(v); if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const checks = [...new Set((Array.isArray(x.checks) ? x.checks : []).map((c) => str(c, 160)).filter(Boolean))].slice(0, 20);
   const res = obj(x.results);
-  return { pr: pr(x.pr), sha: str(x.sha, 64), head: str(x.head, 64), checks, results: Object.fromEntries(checks.map((c) => [c, oneOf(CHECK_RESULTS, res[c], 'none')])) };
+  return { pr: pr(x.pr), sha: str(x.sha, 64), head: str(x.head, 64), afterFix: x.afterFix === true, checks, results: Object.fromEntries(checks.map((c) => [c, oneOf(CHECK_RESULTS, res[c], 'none')])) };
 }
 
 /**
- * Does the snapshot land on top of its fix PR? → null (no fix on the record), or { ok, verdict, reason }:
- *   ok          the fix is merged, the snapshot's head is the head main was merged into, and every check that was red
- *               is green on it. Checks outside that list are not read: the failing cycle is not run again in full.
- *   fail        one of those checks is red again on the merged head (the next fix PR is opened)
- *   hold        the fix is not merged yet, main is not merged in yet, or one of those checks has not reported
+ * Does the snapshot land on top of its fix PR? → null (no fix on the record), or { ok, verdict, reason, afterFix }:
+ *   ok          right after the fix (`fixedBy.afterFix`): the fix is merged and the snapshot's head is the head the
+ *               merge is pinned to. No CI run and no check is read on it: the fix PR's own green run is the evidence,
+ *               and the smoke test on main (the `post-merge-smoke` rule) follows the merge.
+ *               after a clash (`afterFix` false): the fix is merged, the snapshot's head is the head main was merged
+ *               into, and every check that was red is green on it. Checks outside that list are not read.
+ *   fail        after a clash only: one of those checks is red again on the merged head (the next fix PR is opened)
+ *   hold        the fix is not merged yet, the head is not the one on record, or (after a clash) one of those checks
+ *               has not reported
  * Never ok without a merged fix: this is not a skip.
  */
 export function fixedByPr(snapshot) {
@@ -513,6 +587,10 @@ export function fixedByPr(snapshot) {
   const f = s.fixedBy; if (!f) return null;
   const who = f.pr ? `fix PR #${f.pr}` : 'its fix PR';
   if (!f.sha) return { ok: false, verdict: 'hold', reason: `${who} is not on main yet.` };
+  if (f.afterFix) {
+    if (!f.head || f.head !== s.head) return { ok: false, verdict: 'hold', afterFix: true, reason: `its head moved since ${who} merged green: it is not the head the merge is pinned to.` };
+    return { ok: true, verdict: FIXED_BY_PR, afterFix: true, reason: `${who} merged green: it merges right after it as it stands, with no CI run on it. The smoke test on main follows.` };
+  }
   if (!f.checks.length) return { ok: false, verdict: 'hold', reason: `${who} names no check it was for: nothing says what must be green.` };
   if (!f.head || f.head !== s.head) return { ok: false, verdict: 'hold', reason: `main (with ${who}) is not merged into its head yet.` };
   const red = f.checks.filter((c) => f.results[c] === 'fail'); const none = f.checks.filter((c) => f.results[c] === 'none');
@@ -532,16 +610,22 @@ function namedCheck(s, key, re) {
 }
 const V = (verdict, reason, extra = {}) => ({ verdict, reason, ...extra });
 /** A named check that has no result of its own on a head that lands on top of its fix: it is not run again. */
-const notReadAgain = (s, t, name) => (t === 'none' && fixedByPr(s)?.ok ? V(FIXED_BY_PR, `${name} is not run again: only the checks its fix PR was for are read on the merged head.`, { fixedBy: s.fixedBy.pr }) : null);
+const notReadAgain = (s, t, name) => {
+  const fx = fixedByPr(s);
+  // right after the fix nothing is read at all, whatever the red run said: the fix PR's green run stands for it
+  if (fx?.ok && fx.afterFix) return V(FIXED_BY_PR, `${name} is not run again: it merges right after its green fix PR.`, { fixedBy: s.fixedBy.pr });
+  return t === 'none' && fx?.ok ? V(FIXED_BY_PR, `${name} is not run again: only the checks its fix PR was for are read on the merged head.`, { fixedBy: s.fixedBy.pr }) : null;
+};
 
 /** One rule against one snapshot: { verdict, reason, agent? }. */
 export function evaluateRule(rule, snapshot) {
   const r = normRule(rule); const s = normSnapshot(snapshot); const st = r.settings;
   switch (r.kind) {
     case 'ci': {
-      if (s.ci === 'success') return V('pass', 'CI is green on its head.');
-      // its one CI run was red and the fix went out as its own PR: only the checks that were red are read, on the merged head
+      // its one CI run was red and the fix went out as its own PR. Right after the green fix the original merges as it
+      // stands and nothing is read; after a clash only the checks that were red are read, on the merged head
       const fx = fixedByPr(s);
+      if (s.ci === 'success' && !(fx?.ok && fx.afterFix)) return V('pass', 'CI is green on its head.');
       if (fx) return V(fx.verdict, fx.reason, { ...(fx.verdict === 'fail' ? { agent: true } : {}), ...(fx.ok ? { fixedBy: s.fixedBy.pr } : {}) });
       if (s.ci === 'failure') return st.redJoins === true ? V('hold', `its PR checks are red${names(s.failing)}; it joins behind the green ones and the queue run decides.`) : V('fail', `CI is red${names(s.failing)}. Needs a code fix.`, { agent: true });
       if (s.ci === 'running') return V('hold', 'CI is running on its head.');
@@ -577,6 +661,14 @@ export function evaluateRule(rule, snapshot) {
       return V('pass', 'It merges cleanly with main.');
     }
     default: {
+      if (r.id === POST_MERGE_SMOKE) {
+        // the one step that runs after the merge: before it there is nothing to hold, after it a fail takes the merge back
+        const k = s.smoke;
+        if (!k) return V('pass', fixedByPr(s)?.afterFix ? 'The smoke test runs on main right after the merge.' : 'The smoke test runs only after a merge right after a fix PR.');
+        if (k.state === 'running') return V('hold', 'the smoke test is running on main right after its merge.');
+        if (k.state === 'passed') return V('pass', 'The smoke test on main passed after its merge.');
+        return V('fail', `the smoke test on main failed right after its merge${names(k.failed)}. ${k.revertSha ? `The merge is reverted on main (${k.revertSha.slice(0, 9)})` : 'The merge is being reverted on main'}${k.fixBuild ? ` and Fable fix build ${k.fixBuild} has it` : ' and it goes to a Fable fix build'}.`, { agent: true, outcome: FIX_MERGE_FAILED, failed: [...k.failed] });
+      }
       if (r.id === 'auto-lander') return V('pass', 'The server fixes and lands it on its own (auto-lander@1).');
       if (r.id === 'merge-queue-only' || st.directMerge === false) {
         if (s.draft) return V('fail', 'it is a draft.');
@@ -591,7 +683,10 @@ export function evaluateRule(rule, snapshot) {
 
 /**
  * Every rule against one PR snapshot → gate-verdict@1:
- *   { pr, head, pass, held, blockedBy, agent, holds: [by hand], results: [{ id, kind, severity, enabled, verdict, reason }], reasons }
+ *   { pr, head, pass, held, blockedBy, agent, holds: [by hand], results: [{ id, kind, severity, enabled, verdict, reason }], reasons,
+ *     fixedBy?, outcome?, fixMergeFailure? }
+ * `outcome: 'fix-merge-failed'` (with `fixMergeFailure: { mergeSha, revertSha, failed, fixBuild }`) = the enabled
+ * `post-merge-smoke` rule failed: the merge right after the fix broke main and was taken back. Absent otherwise.
  * `pass` = every enabled block rule passes and nothing holds it by hand; `held` = a block rule says hold (not fail);
  * `blockedBy` = the first block rule that is not pass; `agent` = a code fix is wanted (red CI, failing check, code clash).
  * `owner` limits the run to one side's rules: the other side's come back as skip.
@@ -620,7 +715,9 @@ export function evaluate(rules, snapshot, { owner = null, at = new Date().toISOS
     holds, results, reasons: [...holds.map((h) => h.reason), ...results.filter((x) => x.verdict === 'fail' || x.verdict === 'hold').map((x) => `${x.id}: ${x.reason}`)],
     warnings: results.filter((x) => x.severity === 'warn' && x.verdict === 'fail').map((x) => `${x.id}: ${x.reason}`),
     // landed on top of its fix PR: which one, and the checks that were read (absent on every other verdict)
-    ...(results.some((x) => x.verdict === FIXED_BY_PR) ? { fixedBy: { pr: s.fixedBy.pr, sha: s.fixedBy.sha, checks: [...s.fixedBy.checks] } } : {}),
+    // (`afterFix: true` = merged right after the green fix, no CI run and no check read on it)
+    ...(results.some((x) => x.verdict === FIXED_BY_PR) ? { fixedBy: { pr: s.fixedBy.pr, sha: s.fixedBy.sha, checks: [...s.fixedBy.checks], ...(s.fixedBy.afterFix ? { afterFix: true } : {}) } } : {}),
+    ...(results.some((x) => x.outcome === FIX_MERGE_FAILED) ? { outcome: FIX_MERGE_FAILED, fixMergeFailure: { mergeSha: s.smoke.mergeSha, revertSha: s.smoke.revertSha, failed: [...s.smoke.failed], fixBuild: s.smoke.fixBuild } } : {}),
   };
 }
 
@@ -636,6 +733,7 @@ export function ruleForWhy(why) {
   if (/checks? (have not run|are still running|has not run)|CI is running/i.test(w)) return 'ci-green';
   if (/draft|fork/i.test(w)) return 'merge-queue-only';
   if (/couldn't build its queue commit/i.test(w)) return 'clash';
+  if (/smoke test/i.test(w)) return POST_MERGE_SMOKE;
   return '';
 }
 
