@@ -33,7 +33,10 @@ broken is a **red banner item** saying what broke, what it **breaks** and **sinc
   pre-filled with the permissions).
 - **System** (systems check banner): ntfy topic, push path to the phone, git push credentials on the VPS checkout
   (`git push --dry-run`), CI on main, stuck builds (change-log entries with no heartbeat for 30 min, launches that exited
-  within 2 min), hub calls denied or expired, containers in a restart loop, disk over 85%.
+  within 2 min), hub calls denied or expired, containers in a restart loop, disk over 85%, builds in
+  `fix-merge-failed` (`server/fix_merge.py`: the merge broke the smoke test on main and the lander reverted it; red
+  with what broke, since when and the fix build, until the build leaves the status; no push of its own, the lander
+  sends the `lander.fix-merge-failed` alert).
 - **Schedule:** the monitor (`server/health.py`) runs every 15 minutes, once when the console starts, and on Check now;
   key checks also run live on each banner load. Answers are cached; "couldn't reach it" stays amber for 10 minutes
   before it turns red. Items go green by themselves.
