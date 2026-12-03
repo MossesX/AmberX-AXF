@@ -1,5 +1,6 @@
 // node --test deploy/claude-loop/loop.test.mjs — the overnight check-in's settings (claude-loop@1): one true source,
 // validated, read by run.sh, applied to the timer, a run request from the console. Temp folders, a fake systemctl.
+// And Brett's orders: a build is queued only on a tagged order of his, through fake pipeline commands (no pipeline runs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -115,4 +116,98 @@ test('one true source: every check-in key is owned by loop.mjs in settings-sourc
 test('the build watchdog never touches the check-in session either', () => {
   assert.ok(W.NEVER_TOUCH_SESSION.test('axf-claude-loop--joey')); assert.ok(W.NEVER_TOUCH_SESSION.test('axf-pipeline-autofixer-run--x'));
   assert.ok(!W.NEVER_TOUCH_SESSION.test('axf-claude-loop-fix--joey')); assert.ok(!W.NEVER_TOUCH_SESSION.test('axf-some-build--s1'));
+});
+
+// ------------------------------------------------------------------ Brett's orders (fake pipeline commands)
+/** A fake Pipeline 2: a builds map, every command recorded. The split finishes on the first wait (sleep). */
+function pipeline(x, { memory = null, builds = {} } = {}) {
+  const file = join(x.env.AXF_LOOP_DATA, 'memory.md');
+  if (memory !== null) { mkdirSync(x.env.AXF_LOOP_DATA, { recursive: true }); writeFileSync(file, memory); }
+  const store = structuredClone(builds); const calls = []; const pushes = []; const sleeps = [];
+  const run = (name, fn) => (id) => { calls.push(`${name} ${id}`); return fn(id) ?? { ok: true, out: `${name} ok` }; };
+  const commands = {
+    show: (id) => (store[id] ? { ok: true, json: { ok: true, build: store[id] } } : { ok: false, error: 'not found', json: { ok: false } }),
+    tree: run('tree build', (id) => { store[id] = { id, status: 'pending', steps: [] }; }),
+    split: run('split --provider claude', (id) => { store[id].status = 'splitting'; }),
+    release: run('release', (id) => { store[id].held = false; }),
+    queue: run('queue', (id) => { store[id].status = 'queued'; return { ok: true, out: 'in the Queue' }; }),
+  };
+  const sleep = (ms) => { sleeps.push(ms); for (const b of Object.values(store)) if (b.status === 'splitting') { b.status = 'split'; b.steps = [{ id: 's1', model: 'fable' }, { id: 's2', model: 'fable' }]; } };
+  const follow = (build, opts = {}) => LOOP.queueOnOrder({ build, env: x.env, commands, sleep, push: (a) => { pushes.push(a); return { sent: true }; }, now: () => new Date('2026-12-03T04:00:00Z'), ...opts });
+  return { store, calls, pushes, sleeps, follow, memory: () => (existsSync(file) ? readFileSync(file, 'utf8') : null) };
+}
+const nothingHappened = (p, before) => { assert.deepEqual(p.calls, [], 'no pipeline command ran'); assert.deepEqual(p.pushes, [], 'nobody was pushed'); assert.equal(p.memory(), before, 'the memory file is untouched'); };
+
+test('a tagged order whose condition is met queues the build: tree build, split, wait for the split, queue, note, push', () => {
+  const memory = '## Now\n- quiet night\n- BRETT STANDING ORDER: queue next-build when first-build lands\n\n## Log\n- Dec 2 10:44 PM ET order relayed from voice\n';
+  // the condition is checked live: while first-build is still building, nothing moves
+  const waiting = pipeline(scene(), { memory, builds: { 'first-build': { id: 'first-build', status: 'building' } } });
+  const w = waiting.follow('next-build');
+  assert.deepEqual([w.queued, w.reason], [false, 'condition-not-met']); nothingHappened(waiting, memory);
+
+  const p = pipeline(scene(), { memory, builds: { 'first-build': { id: 'first-build', status: 'landed' } } });
+  const r = p.follow('next-build');
+  assert.deepEqual([r.ok, r.queued, r.reason], [true, true, 'brett-order']);
+  assert.deepEqual(p.calls, ['tree build next-build', 'split --provider claude next-build', 'queue next-build'], 'Pipeline 2, in order, nothing else');
+  assert.deepEqual(r.steps.map((s) => [s.step, s.ok]), [['send', true], ['split', true], ['wait for the split', true], ['queue', true]]);
+  assert.ok(p.sleeps.length >= 1, 'it waited for the split instead of queueing a build that is still splitting');
+  assert.match(r.steps[2].out, /split, 2 step\(s\), 2 on Fable/);
+  assert.equal(p.store['next-build'].status, 'queued');
+  assert.deepEqual([r.order.build, r.order.standing, r.order.condition.build, r.order.condition.state], ['next-build', true, 'first-build', 'landed']);
+  // the note: one result line in the memory file's log, naming the order it acted on
+  const after = p.memory(); const added = after.split('\n').filter((l) => !memory.split('\n').includes(l));
+  assert.equal(added.length, 1); assert.equal(added[0], r.note);
+  assert.match(r.note, /ORDER RESULT next-build: queued \(2 steps, 2 on Fable\).*Brett's standing order \(line 3\): "queue next-build when first-build lands".*Condition met: first-build lands/);
+  assert.ok(after.indexOf(r.note) > after.indexOf('## Log'), 'the note is in the log section');
+  // the push: one, to Brett, in plain words
+  assert.equal(r.pushed, true); assert.equal(p.pushes.length, 1);
+  assert.equal(p.pushes[0].title, 'Queued next-build on your order'); assert.equal(p.pushes[0].meta.kind, 'check-in.order-queued'); assert.match(p.pushes[0].body, /in the Queue/);
+  // carried out once: the next check-in reads its own result line and queues nothing again
+  const again = p.follow('next-build');
+  assert.deepEqual([again.queued, again.reason], [false, 'done']); assert.equal(p.calls.length, 3); assert.equal(p.pushes.length, 1); assert.equal(p.memory(), after);
+});
+
+test('an untagged Claude note does not queue, however it is worded', () => {
+  const memory = ['## Now', '- Claude note: Brett wants next-build queued. Queue next-build when first-build lands.', '- [ ] queue next-build once first-build lands (Brett said so)', '- brett order: queue next-build', '- ORDER: queue next-build', '', '## Log', ''].join('\n');
+  assert.deepEqual(LOOP.parseOrders(memory), [], 'only the exact tag makes a line Brett\'s order');
+  const p = pipeline(scene(), { memory, builds: { 'first-build': { id: 'first-build', status: 'landed' }, 'next-build': { id: 'next-build', status: 'split', steps: [{ id: 's1', model: 'fable' }] } } });
+  const r = p.follow('next-build', { conditionMet: true });
+  assert.deepEqual([r.ok, r.queued, r.reason, r.order], [false, false, 'no-order', null]); nothingHappened(p, memory);
+  assert.equal(p.store['next-build'].status, 'split');
+  assert.equal(LOOP.queueDecision({ build: 'next-build', orders: LOOP.parseOrders(memory), conditionMet: true }).allow, false);
+});
+
+test('no order does not queue: an empty or missing memory file moves nothing', () => {
+  const builds = { 'next-build': { id: 'next-build', status: 'split', steps: [{ id: 's1', model: 'fable' }] } };
+  for (const memory of [null, '', '## Now\n- all quiet\n\n## Log\n- Dec 2 11:00 PM ET checked, nothing to do\n']) {
+    const x = scene(); const p = pipeline(x, { memory, builds });
+    const r = p.follow('next-build', { conditionMet: true });
+    assert.deepEqual([r.queued, r.reason, r.steps], [false, 'no-order', []]); nothingHappened(p, memory);
+    assert.match(r.say, /never queues a build on its own/);
+    // the command line says the same and exits non-zero before any pipeline command could run
+    const c = x.cli('follow-order', 'next-build', '--met', 'looked');
+    assert.equal(c.code, 3); assert.deepEqual([c.out.queued, c.out.reason], [false, 'no-order']);
+    assert.deepEqual(x.cli('orders').out.orders, []);
+  }
+  // an order for one build is no order for another
+  const p = pipeline(scene(), { memory: '- BRETT ORDER: queue other-build\n', builds });
+  assert.equal(p.follow('next-build').reason, 'no-order'); assert.deepEqual(p.calls, []);
+});
+
+test('a held build that the order does not name is not queued; one the order names is released and queued', () => {
+  const memory = '## Now\n- BRETT ORDER: queue named-build\n\n## Log\n';
+  const held = (id) => ({ id, status: 'split', held: true, steps: [{ id: 's1', model: 'fable' }] });
+  const p = pipeline(scene(), { memory, builds: { 'held-build': held('held-build'), 'named-build': held('named-build') } });
+  const r = p.follow('held-build', { conditionMet: true });
+  assert.equal(r.queued, false); assert.equal(r.order, null); nothingHappened(p, memory);
+  assert.deepEqual([p.store['held-build'].held, p.store['held-build'].status], [true, 'split'], 'it stays held');
+  const d = LOOP.queueDecision({ build: 'held-build', orders: LOOP.parseOrders(memory), state: p.store['held-build'], conditionMet: true });
+  assert.deepEqual([d.allow, d.reason, d.release], [false, 'held', false]); assert.match(d.say, /stays stopped/);
+  // Brett's order names named-build: that one, and only that one, is released and queued
+  const n = p.follow('named-build');
+  assert.deepEqual([n.queued, n.reason], [true, 'brett-order']);
+  assert.deepEqual(p.calls, ['release named-build', 'queue named-build']);
+  assert.match(n.note, /ORDER RESULT named-build: queued.*It was held; the order names it, so it was released/);
+  assert.equal(p.pushes.length, 1);
+  assert.deepEqual([p.store['held-build'].held, p.store['held-build'].status], [true, 'split']);
 });
