@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Android Builder: layout engine harness</title>
+  <link rel="stylesheet" href="../../../../framework/ui/axf.css">
+  <link rel="stylesheet" href="./layouts.css">
+  <style>
+    /* Harness page only: fills the window with the layout root. */
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; flex-direction: column; }
+    #layout { flex: 1 1 auto; min-height: 0; }
+    .demo-pane { padding: var(--fx-dens-gap-2xl); }
+  </style>
+</head>
+<body>
+  <div id="layout"></div>
+  <script type="module">
+    // A stand-in plugin host with sample panes, so the layout engine can be tried without the rest of the builder:
+    // serve the repository root and open /apps/android-builder/shell/layouts/demo.html (?layout=floating|columns|focus|phone).
+    import { mountLayout } from './index.mjs';
+    import { SCALE_TYPES, scaleVars } from '../../../../framework/core/engines/scale-rules.mjs';
+
+    // The builder shell applies the theme, style and scale assets; standing alone, this page applies the scale
+    // engine's defaults itself so spacing and handle sizes resolve.
+    for (const type of SCALE_TYPES) {
+      for (const [name, value] of Object.entries(scaleVars(type, {}))) document.documentElement.style.setProperty(name, value);
+    }
+
+    const panes = new Map();
+    const actions = new Map();
+    const host = {
+      panes: { add: (id, def) => panes.set(id, { ...def, id }), list: () => [...panes.values()] },
+      actions: { add: (id, def) => actions.set(id, def) },
+      menus: { add() {} },
+      events: { on() { return () => {}; }, emit() {} },
+    };
+    const sample = (text) => (el) => {
+      const box = document.createElement('div');
+      box.className = 'demo-pane fx-stack';
+      const head = document.createElement('strong');
+      head.textContent = text;
+      const note = document.createElement('p');
+      note.className = 'fx-muted';
+      note.textContent = 'Sample pane content. Right-click a header to show or hide panes, float, dock or change the layout.';
+      box.append(head, note);
+      el.append(box);
+    };
+    host.panes.add('tree', { title: 'Project files', icon: 'columns', defaultDock: 'left', render: sample('app/src/main/java/…') });
+    host.panes.add('editor', { title: 'Editor', defaultDock: 'center', render: sample('MainActivity.kt') });
+    host.panes.add('preview', { title: 'Phone preview', icon: 'phone', defaultDock: 'right', render: sample('Live preview') });
+    host.panes.add('properties', { title: 'Properties', defaultDock: 'right', render: sample('Theme, text and shell') });
+    host.panes.add('problems', { title: 'Problems', defaultDock: 'bottom', render: sample('No problems') });
+    host.panes.add('roll', { title: 'Roll', defaultDock: 'right', defaultVisible: false, render: sample('Roll a new look') });
+    host.panes.add('ai', { title: 'AI', defaultDock: 'bottom', defaultVisible: false, render: sample('Describe a change') });
+
+    const query = new URLSearchParams(location.search);
+    const layout = mountLayout(document.getElementById('layout'), host, { layout: query.get('layout') ?? undefined, persist: query.get('persist') === '1', styles: false });
+    Object.assign(window, { layout, host, actions });
+  </script>
+</body>
+</html>

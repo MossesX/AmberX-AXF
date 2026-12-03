@@ -1,0 +1,50 @@
+/* Android Builder IDE layouts: placement only. Every colour, size, radius and control look comes from the framework's
+   classes and asset tokens (fx-tabgroup, fx-tab, fx-window, fx-splitter, fx-iconbtn, fx-menu, …). */
+
+.axb-layout { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; }
+.axb-layout.is-dragging { user-select: none; }
+.axb-layout.is-dragging .axb-pane { pointer-events: none; }
+
+.axb-work { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
+.axb-docks { width: 100%; }
+.axb-middle { flex: 1 1 0; }
+.axb-cell { flex: 0 0 auto; min-width: 0; min-height: 0; }
+.axb-cell--grow { flex: 1 1 0; }
+.axb-cell--rail { display: flex; }
+
+.axb-dock { flex: 1 1 auto; }
+.axb-dock > .fx-tabgroup__bar { overflow: hidden; }
+.axb-tabs { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.axb-focus__title { gap: var(--fx-dens-gap-lg); }
+.axb-dock__tools { display: flex; align-items: center; flex: none; gap: var(--fx-dens-gap-xs); }
+.axb-dock__body { display: flex; }
+.axb-dock > .axb-dock__body { padding: 0; }
+.axb-pane { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
+.axb-pane[hidden] { display: none; }
+
+.axb-rail { flex: 1 1 auto; align-items: center; gap: var(--fx-dens-gap-xs); padding: var(--fx-dens-gap-md); }
+.axb-rail[data-dock='bottom'] { flex-direction: row; width: 100%; }
+
+.axb-float { position: absolute; }
+.axb-float > .axb-float__body { padding: 0; }
+.axb-float > .fx-window__title > .fx-icon { flex: none; }
+/* Resize handles: slim strips on the window's edges and corners, clear of the title bar's buttons. */
+.axb-edge { position: absolute; z-index: 3; touch-action: none; user-select: none; }
+.axb-edge--n, .axb-edge--s { left: var(--fx-dens-gap-3xl); right: var(--fx-dens-gap-3xl); height: var(--fx-dens-gap-lg); cursor: ns-resize; }
+.axb-edge--e, .axb-edge--w { top: var(--fx-dens-gap-3xl); bottom: var(--fx-dens-gap-3xl); width: var(--fx-dens-gap-lg); cursor: ew-resize; }
+.axb-edge--ne, .axb-edge--nw, .axb-edge--se, .axb-edge--sw { width: var(--fx-dens-gap-3xl); height: var(--fx-dens-gap-3xl); }
+.axb-edge--ne, .axb-edge--nw { height: var(--fx-dens-gap-lg); }
+.axb-edge--n, .axb-edge--ne, .axb-edge--nw { top: 0; }
+.axb-edge--s, .axb-edge--se, .axb-edge--sw { bottom: 0; }
+.axb-edge--w, .axb-edge--nw, .axb-edge--sw { left: 0; }
+.axb-edge--e, .axb-edge--ne, .axb-edge--se { right: 0; }
+.axb-edge--ne, .axb-edge--sw { cursor: nesw-resize; }
+.axb-edge--nw, .axb-edge--se { cursor: nwse-resize; }
+
+.axb-phone { flex-direction: column; }
+.axb-phone__body { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.axb-phone__bar { display: flex; align-items: center; flex: none; min-width: 0; }
+.axb-phone__tabs { flex: 1 1 auto; }
+
+.axb-menu { overflow-y: auto; }
+.axb-menu__heading { list-style: none; padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl) 0; }
