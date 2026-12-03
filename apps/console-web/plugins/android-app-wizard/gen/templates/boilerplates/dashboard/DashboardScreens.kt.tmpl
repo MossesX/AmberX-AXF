@@ -1,0 +1,190 @@
+package {{package}}.screens
+
+import {{package}}.AppInfo
+import ai.amberx.axf.ui.LocalAxfRuntime
+import ai.amberx.axf.ui.components.AxfBadge
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfHeading
+import ai.amberx.axf.ui.components.AxfIconButton
+import ai.amberx.axf.ui.components.AxfListItem
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfSegmented
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** The boilerplate's own screens by route id. Screens removed in the wizard are simply never asked for. */
+internal fun boilerplateScreens(): Map<String, @Composable () -> Unit> = mapOf(
+    "overview" to { OverviewScreen() },
+    "reports" to { ReportsScreen() },
+    "alerts" to { AlertsScreen() },
+)
+
+/** A headline number on the overview. [trend] is the change against the previous period, in percent. */
+public data class Metric(val id: String, val label: String, val value: String, val trend: Double, val icon: String)
+
+/** A saved report. */
+public data class Report(val id: String, val title: String, val period: String, val icon: String)
+
+/** An alert raised by the app's data. */
+public data class DashboardAlert(val id: String, val title: String, val detail: String, val severity: String, val acknowledged: Boolean = false)
+
+/**
+ * Placeholder data until a feature's data is shown here (shell dataViews: region card → [metrics],
+ * chart → [trend], list → [activity]). Swap these for flows from the app's own sources.
+ */
+public object DashboardData {
+    public val metrics: List<Metric> = listOf(
+        Metric("users", "Active users", "1,284", 8.2, "users"),
+        Metric("sessions", "Sessions", "5,903", 3.4, "zap"),
+        Metric("errors", "Errors", "12", -25.0, "alert"),
+        Metric("uptime", "Uptime", "99.9%", 0.1, "check-circle"),
+    )
+    /** Last seven periods, oldest first, in the metric's own unit. */
+    public val trend: List<Pair<String, Double>> = listOf("Mon" to 42.0, "Tue" to 58.0, "Wed" to 51.0, "Thu" to 73.0, "Fri" to 66.0, "Sat" to 38.0, "Sun" to 47.0)
+    public val activity: List<Pair<String, String>> = listOf(
+        "New sign-up" to "2 min ago",
+        "Report exported" to "1 h ago",
+        "Settings changed" to "Yesterday",
+    )
+    public val reports: List<Report> = listOf(
+        Report("weekly", "Weekly summary", "week", "calendar"),
+        Report("usage", "Usage by screen", "month", "layout"),
+        Report("growth", "Growth", "quarter", "rocket"),
+    )
+    public val alerts: MutableStateFlow<List<DashboardAlert>> = MutableStateFlow(listOf(
+        DashboardAlert("a1", "Error rate above normal", "12 errors in the last hour.", "warning"),
+        DashboardAlert("a2", "Backup finished", "All data backed up.", "success", acknowledged = true),
+    ))
+
+    public fun acknowledge(id: String) { alerts.update { list -> list.map { if (it.id == id) it.copy(acknowledged = true) else it } } }
+}
+
+/** One metric card: label, big value, trend badge. */
+@Composable
+private fun MetricCard(m: Metric) {
+    AxfCard(title = m.label, icon = m.icon) {
+        AxfHeading(m.value, level = 1)
+        val up = m.trend >= 0
+        AxfBadge((if (up) "+" else "") + m.trend + "%", tone = if (up == (m.id != "errors")) "success" else "danger")
+    }
+}
+
+/** A bar chart of [DashboardData.trend] drawn from theme tokens (accent bars, soft accent track). */
+@Composable
+private fun TrendChart(points: List<Pair<String, Double>>) {
+    val max = points.maxOfOrNull { it.second }?.takeIf { it > 0 } ?: 1.0
+    val track = Axf.space.x(12)
+    Row(
+        Modifier.fillMaxWidth().semantics { contentDescription = "Trend: " + points.joinToString { "${it.first} ${it.second.toInt()}" } },
+        horizontalArrangement = Arrangement.spacedBy(Axf.space.one),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        for ((label, value) in points) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Axf.space.half)) {
+                Box(Modifier.fillMaxWidth().height(track).background(Axf.colors.accentSoft, Axf.shapes.smShape), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().height(track * (value / max).toFloat()).background(Axf.colors.accent, Axf.shapes.smShape))
+                }
+                AxfText(label, style = Axf.type.labelSmall, muted = true)
+            }
+        }
+    }
+}
+
+/** Overview: metric cards in an adaptive grid, the trend chart and recent activity. */
+@Composable
+public fun OverviewScreen(modifier: Modifier = Modifier) {
+    val runtime = LocalAxfRuntime.current
+    var period by remember { mutableStateOf("week") }
+    LazyVerticalGrid(
+        GridCells.Adaptive(Axf.space.x(20)),
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Axf.space.two),
+        verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf),
+        horizontalArrangement = Arrangement.spacedBy(Axf.space.oneHalf),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            AxfPageHead(AppInfo.NAME, eyebrow = "Overview",
+                actions = { AxfIconButton("bell", "Alerts", { runtime.navigate("alerts") }) })
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { AxfSegmented(PERIODS, period, { period = it }) }
+        items(DashboardData.metrics, key = { it.id }) { MetricCard(it) }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            AxfCard(title = "Trend", icon = "sort") { TrendChart(DashboardData.trend) }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            AxfCard(title = "Recent activity", icon = "history") {
+                if (DashboardData.activity.isEmpty()) AxfText("No activity yet.", muted = true)
+                for ((what, whenText) in DashboardData.activity) AxfListItem(what, subtitle = whenText, icon = "clock")
+            }
+        }
+    }
+}
+
+private val PERIODS: List<Pair<String, String>> = listOf("day" to "Day", "week" to "Week", "month" to "Month")
+
+/** Reports: saved reports filtered by period. */
+@Composable
+public fun ReportsScreen(modifier: Modifier = Modifier) {
+    var period by remember { mutableStateOf("all") }
+    val shown = DashboardData.reports.filter { period == "all" || it.period == period }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+        item { AxfPageHead("Reports", description = "${DashboardData.reports.size} saved reports") }
+        item { AxfSegmented(listOf("all" to "All", "week" to "Week", "month" to "Month", "quarter" to "Quarter"), period, { period = it }) }
+        if (shown.isEmpty()) item { AxfEmptyState("No reports for this period", icon = "file") }
+        items(shown, key = { it.id }) { r ->
+            AxfListItem(r.title, subtitle = "Every " + r.period, icon = r.icon, trailing = { AxfIconButton("download", "Export " + r.title, {}) })
+        }
+    }
+}
+
+/** Alerts: open ones first; Acknowledge moves them down. */
+@Composable
+public fun AlertsScreen(modifier: Modifier = Modifier) {
+    val alerts by DashboardData.alerts.collectAsState()
+    val sorted = alerts.sortedBy { it.acknowledged }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+        item { AxfPageHead("Alerts", description = "${alerts.count { !it.acknowledged }} open") }
+        if (sorted.isEmpty()) item { AxfEmptyState("No alerts", message = "You will see problems here as soon as they happen.", icon = "bell") }
+        items(sorted, key = { it.id }) { a ->
+            AxfListItem(
+                a.title,
+                subtitle = a.detail,
+                icon = if (a.severity == "success") "check-circle" else "alert",
+                selected = !a.acknowledged,
+                trailing = {
+                    if (a.acknowledged) AxfBadge("Done", tone = "success")
+                    else AxfButton("Acknowledge", { DashboardData.acknowledge(a.id) }, tone = ButtonTone.PRIMARY)
+                },
+            )
+        }
+    }
+}

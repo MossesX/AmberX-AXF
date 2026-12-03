@@ -1,0 +1,127 @@
+package {{package}}.screens
+
+import {{package}}.AppInfo
+import ai.amberx.axf.ui.components.AxfBadge
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfChip
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfIconButton
+import ai.amberx.axf.ui.components.AxfListItem
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.AxfTextField
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import androidx.compose.runtime.collectAsState
+
+/** The boilerplate's own screens by route id. Screens removed in the wizard are simply never asked for. */
+internal fun boilerplateScreens(): Map<String, @Composable () -> Unit> = mapOf(
+    "home" to { HomeTab() },
+    "discover" to { DiscoverTab() },
+    "saved" to { SavedTab() },
+)
+
+/** One piece of content the tabs show. Replace [TabContent.items] with the app's own data. */
+public data class TabItem(val id: String, val title: String, val summary: String, val category: String, val icon: String)
+
+/** Placeholder content and the saved set, shared by the tabs, until a feature's data takes their place. */
+public object TabContent {
+    public val items: List<TabItem> = listOf(
+        TabItem("intro", "Welcome to " + AppInfo.NAME, "Swipe between tabs or tap them to move around.", "Getting started", "sparkles"),
+        TabItem("look", "Make it yours", "The look follows the theme assets you picked in the wizard.", "Getting started", "palette"),
+        TabItem("features", "Add features", "Reopen the project in the wizard to add screens and features.", "Build", "package"),
+        TabItem("share", "Share the app", "Install the APK on any phone straight from the wizard.", "Build", "share"),
+    )
+    public val categories: List<String> get() = items.map { it.category }.distinct()
+    public val saved: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
+
+    public fun toggleSaved(id: String) { saved.update { if (id in it) it - id else it + id } }
+}
+
+@Composable
+private fun TabList(modifier: Modifier, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Axf.space.two),
+        verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf),
+        content = content,
+    )
+}
+
+@Composable
+private fun SaveButton(item: TabItem, saved: Set<String>) {
+    val on = item.id in saved
+    AxfIconButton("star", if (on) "Remove from saved" else "Save", { TabContent.toggleSaved(item.id) }, active = on)
+}
+
+/** First tab: a short hero card and the latest items as cards. */
+@Composable
+public fun HomeTab(modifier: Modifier = Modifier) {
+    val saved by TabContent.saved.collectAsState()
+    TabList(modifier) {
+        item { AxfPageHead(AppInfo.NAME, eyebrow = "Home", description = "What's new today.") }
+        items(TabContent.items, key = { it.id }) { item ->
+            AxfCard(title = item.title, icon = item.icon, actions = { SaveButton(item, saved) }) {
+                AxfText(item.summary, muted = true)
+                AxfBadge(item.category, tone = "info")
+            }
+        }
+    }
+}
+
+/** Second tab: search with category chips over the same content. */
+@Composable
+public fun DiscoverTab(modifier: Modifier = Modifier) {
+    val saved by TabContent.saved.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf<String?>(null) }
+    val shown = TabContent.items.filter { (category == null || it.category == category) && (query.isBlank() || it.title.contains(query, true) || it.summary.contains(query, true)) }
+    TabList(modifier) {
+        item { AxfPageHead("Discover", description = "Search everything in " + AppInfo.NAME + ".") }
+        item { AxfTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Search", leadingIcon = "search") }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+                AxfChip("All", selected = category == null, onClick = { category = null })
+                for (c in TabContent.categories) AxfChip(c, selected = category == c, onClick = { category = c })
+            }
+        }
+        if (shown.isEmpty()) item { AxfEmptyState("No results", message = "Try another word or category.", icon = "search") }
+        items(shown, key = { it.id }) { item ->
+            AxfListItem(item.title, subtitle = item.summary, icon = item.icon, trailing = { SaveButton(item, saved) })
+        }
+    }
+}
+
+/** Third tab: what the user starred, with a way back to Discover when it is empty. */
+@Composable
+public fun SavedTab(modifier: Modifier = Modifier) {
+    val saved by TabContent.saved.collectAsState()
+    val shown = TabContent.items.filter { it.id in saved }
+    TabList(modifier) {
+        item {
+            AxfPageHead("Saved", description = if (shown.isEmpty()) null else "${shown.size} saved",
+                actions = { if (shown.isNotEmpty()) AxfButton("Clear", { TabContent.saved.value = emptySet() }, tone = ButtonTone.GHOST, icon = "trash") })
+        }
+        if (shown.isEmpty()) item { AxfEmptyState("Nothing saved yet", message = "Tap the star on anything to keep it here.", icon = "star") }
+        items(shown, key = { it.id }) { item ->
+            AxfListItem(item.title, subtitle = item.category, icon = item.icon, trailing = { SaveButton(item, saved) })
+        }
+    }
+}

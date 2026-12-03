@@ -1,0 +1,132 @@
+package {{package}}.screens
+
+import {{package}}.AppInfo
+import {{package}}.AppScreens
+import ai.amberx.axf.ui.LocalAxfRuntime
+import ai.amberx.axf.ui.components.AxfBadge
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfIconButton
+import ai.amberx.axf.ui.components.AxfListItem
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfSectionHeader
+import ai.amberx.axf.ui.components.AxfSegmented
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** The boilerplate's own screens by route id. Screens removed in the wizard are simply never asked for. */
+internal fun boilerplateScreens(): Map<String, @Composable () -> Unit> = mapOf(
+    "home" to { DrawerHomeScreen() },
+    "inbox" to { InboxScreen() },
+    "library" to { LibraryScreen() },
+)
+
+/** A message in the inbox. */
+public data class InboxMessage(val id: String, val from: String, val subject: String, val preview: String, val unread: Boolean)
+
+/** A collection in the library. */
+public data class LibraryEntry(val id: String, val title: String, val count: Int, val icon: String)
+
+/** Placeholder data for the drawer screens until a feature's data takes their place (shell dataViews). */
+public object DrawerContent {
+    public val inbox: MutableStateFlow<List<InboxMessage>> = MutableStateFlow(listOf(
+        InboxMessage("m1", AppInfo.NAME, "Welcome aboard", "Open the menu to move between sections.", true),
+        InboxMessage("m2", "App Wizard", "Your project is saved", "Reopen it any time to change screens or features.", true),
+        InboxMessage("m3", "App Wizard", "Install on your phone", "Download the APK from the wizard's review step.", false),
+    ))
+    public val library: List<LibraryEntry> = listOf(
+        LibraryEntry("docs", "Documents", 12, "file"),
+        LibraryEntry("photos", "Photos", 48, "image"),
+        LibraryEntry("audio", "Recordings", 5, "mic"),
+        LibraryEntry("starred", "Starred", 7, "star"),
+    )
+
+    public fun markRead(id: String) { inbox.update { list -> list.map { if (it.id == id) it.copy(unread = false) else it } } }
+    public fun markAllRead() { inbox.update { list -> list.map { it.copy(unread = false) } } }
+}
+
+/** Home: greeting, shortcuts into the other sections, and the latest unread messages. */
+@Composable
+public fun DrawerHomeScreen(modifier: Modifier = Modifier) {
+    val runtime = LocalAxfRuntime.current
+    val inbox by DrawerContent.inbox.collectAsState()
+    val unread = inbox.filter { it.unread }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf)) {
+        item { AxfPageHead(AppInfo.NAME, eyebrow = "Home", description = "Open the menu to reach every section.") }
+        item {
+            AxfCard(title = "Jump back in", icon = "history") {
+                for (screen in AppScreens.all.filter { it.inNav && it.id != "home" }) {
+                    AxfListItem(screen.label, icon = screen.icon, onClick = { runtime.navigate(screen.id) })
+                }
+            }
+        }
+        item { AxfSectionHeader(if (unread.isEmpty()) "All caught up" else "Unread", accent = unread.isNotEmpty()) }
+        items(unread, key = { it.id }) { m -> AxfListItem(m.subject, subtitle = m.from, icon = "bell", onClick = { DrawerContent.markRead(m.id); runtime.navigate("inbox") }) }
+    }
+}
+
+/** Inbox: all or unread messages; tapping one marks it read. */
+@Composable
+public fun InboxScreen(modifier: Modifier = Modifier) {
+    val inbox by DrawerContent.inbox.collectAsState()
+    var filter by remember { mutableStateOf("all") }
+    val shown = if (filter == "unread") inbox.filter { it.unread } else inbox
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+        item {
+            AxfPageHead("Inbox", description = "${inbox.count { it.unread }} unread",
+                actions = { AxfButton("Mark all read", { DrawerContent.markAllRead() }, tone = ButtonTone.GHOST, icon = "check") })
+        }
+        item { AxfSegmented(listOf("all" to "All", "unread" to "Unread"), filter, { filter = it }, Modifier.fillMaxWidth()) }
+        if (shown.isEmpty()) item { AxfEmptyState("No messages", message = "New messages land here.", icon = "send") }
+        items(shown, key = { it.id }) { m ->
+            AxfListItem(
+                m.subject,
+                subtitle = m.from + " · " + m.preview,
+                icon = if (m.unread) "bell" else "check",
+                selected = m.unread,
+                onClick = { DrawerContent.markRead(m.id) },
+                trailing = { if (m.unread) AxfBadge("New", tone = "accent") },
+            )
+        }
+    }
+}
+
+/** Library: collections as an adaptive grid of cards. */
+@Composable
+public fun LibraryScreen(modifier: Modifier = Modifier) {
+    LazyVerticalGrid(
+        GridCells.Adaptive(Axf.space.x(20)),
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Axf.space.two),
+        verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf),
+        horizontalArrangement = Arrangement.spacedBy(Axf.space.oneHalf),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) { AxfPageHead("Library", description = "Everything you keep in " + AppInfo.NAME + ".") }
+        if (DrawerContent.library.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { AxfEmptyState("Library is empty", icon = "folder") }
+        items(DrawerContent.library, key = { it.id }) { e ->
+            AxfCard(title = e.title, icon = e.icon, actions = { AxfIconButton("more-vertical", "More for " + e.title, {}) }) {
+                AxfText("${e.count} item" + if (e.count == 1) "" else "s", muted = true)
+            }
+        }
+    }
+}

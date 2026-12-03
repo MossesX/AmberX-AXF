@@ -1,0 +1,12 @@
+package {{package}}.screens
+
+import {{package}}.AppScreen
+import ai.amberx.axf.ui.components.AxfEmptyState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+/** A screen added in the wizard without content yet. Replace the body, or reopen the project in the wizard. */
+@Composable
+public fun BlankScreen(screen: AppScreen, modifier: Modifier = Modifier) {
+    AxfEmptyState(screen.label, modifier, message = "This screen is ready for its content.", icon = screen.icon)
+}

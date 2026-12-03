@@ -1,0 +1,33 @@
+package {{package}}
+
+/** Where a screen's content comes from. */
+public enum class ScreenSource {
+    /** Drawn by this boilerplate (see [MainActivity]). */
+    BOILERPLATE,
+    /** Registered by a feature module (its view and route). */
+    FEATURE,
+    /** Added in the wizard without content yet: shows a placeholder until it is built. */
+    BLANK,
+}
+
+/** One screen of the app: route id, nav label and icon, where its content comes from, and whether the nav lists it. */
+public data class AppScreen(
+    val id: String,
+    val label: String,
+    val icon: String,
+    val source: ScreenSource = ScreenSource.BOILERPLATE,
+    val inNav: Boolean = true,
+)
+
+/** Every screen the wizard put in this app, in nav order. The nav-menu asset lists the same ids. */
+public object AppScreens {
+    public const val SETTINGS: String = "settings"
+    public const val LOADING: String = "loading"
+
+    public val all: List<AppScreen> = {{screens}}
+
+    /** The screen the app opens on: the first one in the nav. */
+    public val start: String get() = all.firstOrNull { it.inNav }?.id ?: all.firstOrNull()?.id ?: SETTINGS
+
+    public fun byId(id: String): AppScreen? = all.firstOrNull { it.id == id }
+}

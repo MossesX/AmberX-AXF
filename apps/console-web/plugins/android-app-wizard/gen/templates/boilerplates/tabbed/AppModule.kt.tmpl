@@ -1,0 +1,26 @@
+package {{package}}
+
+import ai.amberx.axf.kernel.contract.RouteSpec
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.RouteContribution
+
+/**
+ * The app's own module: a route for every screen the app draws itself. Feature screens are routed by their feature
+ * modules, and `settings` by lib-settings, so neither is registered twice.
+ */
+public class AppModule : BaseModule(ID, AppInfo.NAME) {
+    override val dependsOn: List<String> = listOf("ai.amberx.axf.settings", "ai.amberx.axf.logging")
+
+    override fun register(ctx: ModuleContext) {
+        for (screen in AppScreens.all) {
+            if (screen.source == ScreenSource.FEATURE || screen.id == AppScreens.SETTINGS) continue
+            ctx.extensions.contribute(ExtensionPoints.ROUTES, id, RouteContribution(RouteSpec(screen.id, screen.label, icon = screen.icon, module = id)))
+        }
+    }
+
+    public companion object {
+        public const val ID: String = "{{package}}"
+    }
+}

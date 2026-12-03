@@ -1,0 +1,14 @@
+package {{package}}.screens
+
+import ai.amberx.axf.settings.SettingsScreen
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+/**
+ * The app's Settings: the lib-settings interface (appearance, every feature's group, Plugins with each plugin as a
+ * sub-tab). The wizard's shell settings and the app section are contributed as groups, so this screen stays generic.
+ */
+@Composable
+public fun AppSettingsScreen(modifier: Modifier = Modifier) {
+    SettingsScreen(modifier, title = "Settings")
+}

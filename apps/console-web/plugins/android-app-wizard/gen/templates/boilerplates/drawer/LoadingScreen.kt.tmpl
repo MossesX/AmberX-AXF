@@ -1,0 +1,36 @@
+package {{package}}.screens
+
+import {{package}}.AppInfo
+import {{package}}.AppLoading
+import ai.amberx.axf.ui.components.AxfBrandMark
+import ai.amberx.axf.ui.components.AxfHeading
+import ai.amberx.axf.ui.components.AxfLoadingState
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+
+/** Shown while [AppLoading] has work running: the brand mark, the app name and what it is waiting for. */
+@Composable
+public fun LoadingScreen(modifier: Modifier = Modifier) {
+    val tasks by AppLoading.tasks.collectAsState()
+    Column(
+        modifier.fillMaxSize().background(Axf.colors.bg).padding(Axf.space.four).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(Axf.space.two, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AxfBrandMark()
+        AxfHeading(AppInfo.NAME, level = 1)
+        AxfLoadingState(title = "Getting things ready…", message = tasks.values.firstOrNull())
+    }
+}

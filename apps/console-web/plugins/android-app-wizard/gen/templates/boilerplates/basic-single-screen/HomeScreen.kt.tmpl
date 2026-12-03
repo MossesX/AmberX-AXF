@@ -1,0 +1,76 @@
+package {{package}}.screens
+
+import {{package}}.AppInfo
+import {{package}}.AppScreens
+import ai.amberx.axf.ui.LocalAxfRuntime
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfIconButton
+import ai.amberx.axf.ui.components.AxfListItem
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfSectionHeader
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+/** The boilerplate's own screens by route id. Screens removed in the wizard are simply never asked for. */
+internal fun boilerplateScreens(): Map<String, @Composable () -> Unit> = mapOf(
+    "home" to { HomeScreen() },
+)
+
+/** One thing the home screen lists. Replace [HomeContent.items] with the app's own data. */
+public data class HomeItem(val id: String, val title: String, val subtitle: String, val icon: String)
+
+/** Placeholder content until a feature's data is shown here (shell dataViews, region main). */
+public object HomeContent {
+    public val items: List<HomeItem> = listOf(
+        HomeItem("welcome", "Welcome to " + AppInfo.NAME, "Everything on this screen can be changed in the wizard.", "sparkles"),
+        HomeItem("theme", "Your look", "Colours, type and spacing follow the app's theme assets.", "palette"),
+        HomeItem("settings", "Settings", "Appearance, notifications and every feature's options.", "settings"),
+    )
+}
+
+/** Single-screen app: page head with the Settings shortcut, a hero card and one list of content. */
+@Composable
+public fun HomeScreen(modifier: Modifier = Modifier) {
+    val runtime = LocalAxfRuntime.current
+    LazyColumn(
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Axf.space.two),
+        verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf),
+    ) {
+        item {
+            AxfPageHead(
+                AppInfo.NAME,
+                eyebrow = "Home",
+                actions = { AxfIconButton("settings", "Settings", { runtime.navigate(AppScreens.SETTINGS) }) },
+            )
+        }
+        item {
+            AxfCard(title = "Get started", icon = "rocket") {
+                AxfText("This is your app's one screen. Add features in the wizard and they appear here.", muted = true)
+                AxfButton("Open settings", { runtime.navigate(AppScreens.SETTINGS) }, tone = ButtonTone.PRIMARY, icon = "settings")
+            }
+        }
+        item { AxfSectionHeader("For you") }
+        if (HomeContent.items.isEmpty()) {
+            item { AxfEmptyState("Nothing here yet", message = "Content you add shows up here.", icon = "box") }
+        }
+        items(HomeContent.items, key = { it.id }) { item ->
+            AxfListItem(
+                item.title,
+                subtitle = item.subtitle,
+                icon = item.icon,
+                onClick = if (item.id == AppScreens.SETTINGS) ({ runtime.navigate(AppScreens.SETTINGS) }) else null,
+            )
+        }
+    }
+}
