@@ -127,7 +127,8 @@ export function smokeChecks(smoke) {
   return (Array.isArray(smoke?.checks) ? smoke.checks : []).filter((c) => c && typeof c === 'object')
     .map((c) => ({ name: oneLine(c.name ?? c.id ?? c.check, 80) || 'check', ok: c.ok === true, output: str(c.output ?? c.why ?? c.error, 200000).trim() }));
 }
-const lastLine = (text) => oneLine(String(text || '').trim().split('\n').filter((l) => l.trim()).at(-1), 160);
+/** The last line of an output, its end when it is long. */
+const lastLine = (text) => oneLine(String(String(text || '').trim().split('\n').filter((l) => l.trim()).at(-1) ?? '').slice(-160), 160);
 /** A fence no line of the text can close. */
 const fenced = (text) => { const ticks = '`'.repeat(Math.max(3, ...[...String(text).matchAll(/`{3,}/g)].map((m) => m[0].length + 1))); return `${ticks}\n${text}\n${ticks}`; };
 
