@@ -8,10 +8,14 @@ export type FixLink = { attempt: number; build: string; pr: number; branch: stri
 /** The fix PRs of a build, or the build a fix build fixes. */
 export type RowFix = { fixFor: { build: string; attempt: number; title: string; target: string; failedChecks: string[] } | null; chain: FixLink[]; state: string; label: string; tone: string; needsLook: boolean };
 export type RowClash = { reason: string; answer: '' | 'run-all' | 'defer'; answeredBy: string; auto: boolean; canAnswer: boolean; runAllLabel: string; deferLabel: string; runAllLine: string; deferLine: string };
-export type TableRow = { clash?: RowClash | null; fix?: RowFix | null; id: string; title: string; status: BuildStatus; attempt: number; flow: string; emergency: boolean; emergencyBy: string; steps: StepRow[]; done: number; total: number; model: string; account: string; slot: string; prNumber: number; pr: string; branch: string; at: string; by: string; createdAt: string; updatedAt: string; number: string; view: PipelineView; split: SplitInfo | null; splitLabel: string };
+/** A merge right after a green fix PR that broke the smoke test on main and was reverted (builds@1 fixMergeFailure). */
+export type RowFixMerge = { at: string; mergeSha: string; revertSha: string; revertShort: string; failed: string[]; fixBuild: string; fixTitle: string; fixStatus: string; fixLanded: boolean; line: string; target: string };
+export type TableRow = { fixMerge?: RowFixMerge | null; clash?: RowClash | null; fix?: RowFix | null; id: string; title: string; status: BuildStatus; attempt: number; flow: string; emergency: boolean; emergencyBy: string; steps: StepRow[]; done: number; total: number; model: string; account: string; slot: string; prNumber: number; pr: string; branch: string; at: string; by: string; createdAt: string; updatedAt: string; number: string; view: PipelineView; split: SplitInfo | null; splitLabel: string };
 export type TableFilter = { status?: string | string[]; queue?: boolean; landed?: boolean; account?: string; model?: string; date?: string; text?: string };
 export const BUILD_STATUSES: readonly BuildStatus[];
+export const FIX_MERGE_FAILED: 'fix-merge-failed';
 export const PARKED_STATUSES: readonly string[];
+export const QUEUE_VIEW: readonly string[];
 export const TABLE_STATUSES: readonly string[];
 export const STEP_STATUSES: readonly StepStatus[];
 export const MERGE_QUEUE: readonly BuildStatus[];
@@ -36,4 +40,5 @@ export function filterRows(rows: TableRow[], f?: TableFilter, now?: number): Tab
 export function formatElapsed(ms: number | null): string;
 export function timers(r: { status: string; at: string; createdAt: string }, now?: number): { inStatus: number | null; total: number | null };
 export function clashOf(b: unknown): RowClash | null;
+export function fixMergeOf(b: unknown, all?: unknown[]): RowFixMerge | null;
 export function fixOf(b: unknown, all?: unknown[]): RowFix | null;

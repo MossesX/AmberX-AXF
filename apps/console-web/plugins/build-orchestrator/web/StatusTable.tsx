@@ -24,7 +24,7 @@ import { DataGrid, type GridColumn, type GridGroup, type GridSort } from '@conso
 import type { pluginApi } from '@console/plugins';
 import * as T from './status-table-core.mjs';
 import { StepDeps } from './StepDeps';
-import type { FixLink, RowFix, StepRow, TableRow } from './status-table-core.mjs';
+import type { FixLink, RowFix, RowFixMerge, StepRow, TableRow } from './status-table-core.mjs';
 import { buildRowSelector, focusBuild, settleFocus, useFocusedBuild } from './focus';
 import { liveOpen, onBuildsUpdated } from './live';
 import { mergeTogether, mergeTogetherLine } from './mergeTogether';
@@ -153,6 +153,78 @@ export function FixPrChain({ fix, build }: { fix?: RowFix | null; build: string 
   );
 }
 
+/**
+ * How a row shows a failed merge after its fix PR (builds@1 fix-merge-failed; UI Review choice set `fix-merge-row`,
+ * assets badge/fix-merge-row-*): `chip` = one danger chip with the count of failed checks and the revert (the default),
+ * `checks` = a chip per failed smoke check plus the revert and the fix build, `line` = the plain detail line under the
+ * title. Kept per console (local); changed with the action build-orchestrator.fix-merge-layout:<chip|checks|line>.
+ * The card (the expanded row) always shows the whole record.
+ */
+export const FIX_MERGE_LAYOUTS = ['chip', 'checks', 'line'] as const;
+export type FixMergeLayout = (typeof FIX_MERGE_LAYOUTS)[number];
+const FIX_MERGE_KEY = 'orch-fix-merge-layout';
+const FIX_MERGE_EVENT = 'axf:orchestrator-fix-merge-layout';
+export const fixMergeLayout = (): FixMergeLayout => { const v = consoleApi.readLocal<string>(FIX_MERGE_KEY, 'chip'); return (FIX_MERGE_LAYOUTS as readonly string[]).includes(v) ? (v as FixMergeLayout) : 'chip'; };
+export function setFixMergeLayout(v: string): FixMergeLayout {
+  const next = (FIX_MERGE_LAYOUTS as readonly string[]).includes(v) ? (v as FixMergeLayout) : 'chip';
+  consoleApi.writeLocal(FIX_MERGE_KEY, next); window.dispatchEvent(new CustomEvent(FIX_MERGE_EVENT, { detail: next }));
+  return next;
+}
+function useFixMergeLayout(): FixMergeLayout {
+  const [v, setV] = useState<FixMergeLayout>(() => fixMergeLayout());
+  useEffect(() => { const on = () => setV(fixMergeLayout()); window.addEventListener(FIX_MERGE_EVENT, on); return () => window.removeEventListener(FIX_MERGE_EVENT, on); }, []);
+  return v;
+}
+
+/** The failed checks in a few words: "lander, console health" or "3 checks". */
+const checksText = (fm: RowFixMerge) => (!fm.failed.length ? 'smoke test' : fm.failed.length <= 2 ? fm.failed.join(', ') : `${fm.failed.length} checks`);
+
+/** The Fix merge failed status on a build row: the merge after its green fix PR broke the smoke test on main and was reverted. */
+export function FixMergeChip({ fm, build, layout: forced, compact = false }: { fm?: RowFixMerge | null; build: string; layout?: FixMergeLayout; compact?: boolean }) {
+  const own = useFixMergeLayout();
+  const layout = forced ?? own;
+  if (!fm) return null;
+  if (layout === 'line') return <span className="st-fixmerge st-fixmerge--line fx-small" data-fix-merge={build} data-fix-merge-layout="line" title={fm.line}><Icon name="alert" size={12} /><span>{fm.line}</span></span>;
+  if (layout === 'checks') {
+    return (
+      <span className="st-fixmerge" data-fix-merge={build} data-fix-merge-layout="checks" title={fm.line}>
+        <Chip tone="danger">Fix merge failed</Chip>
+        {(fm.failed.length ? fm.failed : ['smoke test']).map((c) => <Chip key={c} tone="danger">{c}</Chip>)}
+        {fm.revertShort && <Chip>{`reverted ${fm.revertShort}`}</Chip>}
+        {fm.fixBuild && <Chip tone={fm.fixLanded ? 'success' : 'accent'}><BuildLink id={fm.fixBuild}>{`Fix ${fm.fixBuild}`}</BuildLink></Chip>}
+      </span>
+    );
+  }
+  return (
+    <span className="st-fixmerge" data-fix-merge={build} data-fix-merge-layout="chip" title={fm.line}>
+      <Chip tone="danger">{`Fix merge failed · ${checksText(fm)}${fm.revertShort && !compact ? ` · reverted ${fm.revertShort}` : ''}`}</Chip>
+    </span>
+  );
+}
+
+/**
+ * The failed merge on a build's card: which smoke checks failed, the merge and its revert on main, and the Fable fix
+ * build with a way to its row. The block is the console-control target row:<build>/panel:fix-merge, its button
+ * row:<build>/button:open-fix-build.
+ */
+function FixMergeRow({ r }: { r: TableRow }) {
+  const fm = r.fixMerge;
+  if (!fm) return null;
+  return (
+    <div className="st-fixmerge-card fx-small" data-fix-merge-card={r.id} data-axf-target={fm.target} role="group" aria-label={`Fix merge failed: ${r.title}`}>
+      <p className="st-fixmerge-card__head"><Icon name="alert" size={14} /><span><strong>Fix merge failed</strong> · {`The smoke test on main failed right after the merge; the merge was reverted${fm.fixBuild ? ' and a Fable fix build is on it' : ''}. It goes back to the lander when the fix lands.`}</span></p>
+      <dl className="st-facts">
+        <dt>Failed checks</dt><dd className="st-fixmerge-card__checks">{fm.failed.length ? fm.failed.map((c) => <Chip key={c} tone="danger">{c}</Chip>) : <span className="fx-muted">not named</span>}</dd>
+        {fm.mergeSha && <><dt>Merge</dt><dd className="fx-mono">{fm.mergeSha.slice(0, 12)}</dd></>}
+        <dt>Revert on main</dt><dd className="fx-mono">{fm.revertSha ? fm.revertSha.slice(0, 12) : '—'}</dd>
+        {fm.at && <><dt>Reverted at</dt><dd>{new Date(fm.at).toLocaleString()}</dd></>}
+        <dt>Fable fix build</dt><dd>{fm.fixBuild ? <><BuildLink id={fm.fixBuild}>{fm.fixTitle}</BuildLink>{fm.fixStatus && <span className="fx-muted">{` · ${T.statusLabel(fm.fixStatus)}`}</span>}</> : <span className="fx-muted">being filed</span>}</dd>
+      </dl>
+      {fm.fixBuild && <p className="st-fixmerge-card__actions"><Button id={`open-fix-build-${r.id}`} data-axf-target={`row:${r.id}/button:open-fix-build`} size="sm" tone="quiet" icon="arrow-right" title={`Open the Fable fix build ${fm.fixBuild}`} onClick={() => focusBuild(fm.fixBuild)}>{`Open fix build ${fm.fixBuild}`}</Button></p>}
+    </div>
+  );
+}
+
 /** What a build is doing now, in one line: the waiting reason (linked), else its place in the merge line, else the status line. */
 function NowLine({ view }: { view: PipelineView }) {
   const w = view.waitingOn; const m = view.mergeLine;
@@ -220,7 +292,7 @@ const PrLink = ({ n, href }: { n: number; href?: string }) => (!n ? <span classN
 const dash = (v: string) => v || '—';
 const toggleIn = (list: readonly string[], v: string, on?: boolean) => { const has = list.includes(v); const want = on ?? !has; return want ? (has ? [...list] : [...list, v]) : list.filter((x) => x !== v); };
 const nextSort = (cur: GridSort, col: string | null): GridSort => (!col ? null : cur?.col === col ? (cur.dir === 1 ? { col, dir: -1 } : null) : { col, dir: 1 });
-const TONE: Record<string, string> = { failed: 'danger', rejected: 'danger', landed: 'success', building: 'accent', 'build-complete': 'success', pending: 'muted', split: 'muted' };
+const TONE: Record<string, string> = { failed: 'danger', rejected: 'danger', [T.FIX_MERGE_FAILED]: 'danger', landed: 'success', building: 'accent', 'build-complete': 'success', pending: 'muted', split: 'muted' };
 const tone = (s: string) => TONE[s] ?? (T.MERGE_QUEUE.includes(s as never) ? 'warning' : 'info');
 /** On a phone the grid is one Build column: its cell carries status, steps, timer and PR; the rest is in the expanded row. */
 const PHONE_HIDDEN = ['number', 'status', 'now', 'steps', 'model', 'account', 'slot', 'timer', 'pr'];
@@ -299,6 +371,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
   const rt = useRuntime();
   const queue = mode === 'queue';
   const phone = useIsPhone();
+  const fixMergeLook = useFixMergeLayout();
   const storeKey = queue ? 'orch-queue-filters' : 'orch-table-filters';
   const [f, setF] = useState<Filters>(() => ({ ...NO_FILTERS, ...consoleApi.readLocal<Filters>(storeKey, NO_FILTERS) }));
   useEffect(() => { consoleApi.writeLocal(storeKey, f); }, [f]);
@@ -307,7 +380,8 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
   const wantLanded = !queue && (f.landed || f.status === 'landed');
   // the server filters by status and pages; account, model, date and words filter the pages on screen
   // the merge queue also lists a build that waits for its fix PR (fix-pr@1: it is `failed` at running CI until the fix is on main)
-  const asked = queue ? (f.status || [...T.MERGE_QUEUE, 'failed'].join(',')) : f.status;
+  // and a build whose merge after its fix was reverted (fix-merge-failed: its Fable fix build is on it)
+  const asked = queue ? (f.status || T.QUEUE_VIEW.join(',')) : f.status;
   const { rows, total, current, error, rev, busy: loadingMore, more, reload } = useTableRows(api, wantLanded, asked);
   const all = rows ?? [];
   const opts = useMemo(() => T.filterOptions(all), [rows]);
@@ -322,7 +396,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
     return { ...k };
   }, [rows, total, current, f.status]);
   const countLabel = (s: string) => { const n = counts.counts[s]; return n === undefined ? '' : ` (${n}${counts.exact || s === f.status ? '' : '+'})`; };
-  const shown = useMemo(() => T.filterRows(all, queue ? { ...f, status: f.status || [...T.MERGE_QUEUE, 'failed'], landed: false } : f).filter((r) => !queue || f.status || r.status !== 'failed' || !!r.fix?.state), [rows, f, queue]);
+  const shown = useMemo(() => T.filterRows(all, queue ? { ...f, status: f.status || [...T.QUEUE_VIEW], landed: false } : f).filter((r) => !queue || f.status || r.status !== 'failed' || !!r.fix?.state), [rows, f, queue]);
 
   const [sort, setSort] = useState<GridSort>(null);
   const [hidden, setHidden] = useState<string[]>(() => consoleApi.readLocal<string[]>(`${storeKey}-hidden`, []));
@@ -369,7 +443,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
     'builds.filter-status': () => { const i = statuses.indexOf(f.status as never); const next = statuses[i + 1] ?? ''; set('status', next); return { statusFilter: next }; },
   });
 
-  const statusOpts = (queue ? T.MERGE_QUEUE : T.TABLE_STATUSES).map((s) => ({ value: s, label: `${T.statusLabel(s)}${s === 'split' ? ' (split)' : ''}${countLabel(s)}` }));
+  const statusOpts = (queue ? [...T.MERGE_QUEUE, T.FIX_MERGE_FAILED] : T.TABLE_STATUSES).map((s) => ({ value: s, label: `${T.statusLabel(s)}${s === 'split' ? ' (split)' : ''}${countLabel(s)}` }));
   const filtered = Object.entries(f).some(([k, v]) => k !== 'landed' && v);
   const waiting = useMemo(() => waitingToMerge(all).map((r) => r.id), [rows]);
   const cols: GridColumn<TableRow>[] = [
@@ -380,7 +454,8 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
           <strong>{r.title}</strong>
           {r.emergency && !phone && <EmergencyBadge by={r.emergencyBy} />}
           {r.fix && !phone && (queue ? <FixPrChain fix={r.fix} build={r.id} /> : <FixPrChip fix={r.fix} build={r.id} />)}
-          {phone ? <><span className="st-rowmeta">{r.number && <BuildNo n={r.number} />}{r.emergency && <EmergencyBadge by={r.emergencyBy} />}<StateBadge view={r.view} /><span className="fx-small fx-mono">{r.done}/{r.total}</span><Timer row={r} /><PrLink n={r.prNumber} href={r.pr} /></span>{r.fix && <FixPrChip fix={r.fix} build={r.id} />}<NowLine view={r.view} /></>
+          {r.fixMerge && !phone && <FixMergeChip fm={r.fixMerge} build={r.id} />}
+          {phone ? <><span className="st-rowmeta">{r.number && <BuildNo n={r.number} />}{r.emergency && <EmergencyBadge by={r.emergencyBy} />}<StateBadge view={r.view} /><span className="fx-small fx-mono">{r.done}/{r.total}</span><Timer row={r} /><PrLink n={r.prNumber} href={r.pr} /></span>{r.fix && <FixPrChip fix={r.fix} build={r.id} />}{r.fixMerge && <FixMergeChip fm={r.fixMerge} build={r.id} compact />}{!(r.fixMerge && fixMergeLook === 'line') && <NowLine view={r.view} />}</>
             : <span className="fx-small fx-muted fx-mono">{r.id}</span>}
         </span>
       ) },
@@ -583,6 +658,7 @@ function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableR
           </p>
         )}
         <ClashRow r={r} api={api} onChanged={onChanged} />
+        <FixMergeRow r={r} />
         <FixPrsRow r={r} />
         <MergeLineRow r={r} api={api} waiting={waiting} onChanged={onChanged} />
       </div>

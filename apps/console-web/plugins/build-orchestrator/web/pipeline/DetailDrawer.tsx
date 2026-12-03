@@ -18,7 +18,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Chip, IconButton, ModelBadge, Note, Section, safeHref, useRuntime } from '@console/axf/react';
-import { BUILD_ACTIONS, actOnBuild, ageText, clockText, loadBuild, type BuildActionId, type BuildDetail, type Gate, type Snapshot } from './api';
+import { BUILD_ACTIONS, actOnBuild, ageText, clockText, fixMergeOf, loadBuild, loadFixMerge, type BuildActionId, type BuildDetail, type Gate, type RowFixMerge, type Snapshot } from './api';
+import { focusBuild } from '../focus';
 import { GATE_STATE, chipTrouble } from './MapView';
 import { POLL_MS } from './usePipelineStatus';
 
@@ -56,6 +57,32 @@ export function DetailDrawer({ target, s, live, onClose, onOpen, onActed }: { ta
   );
 }
 
+/**
+ * builds@1 fix-merge-failed: which smoke checks failed after the merge, the revert on main and the Fable fix build.
+ * From the build's own read when it carries `fixMergeFailure`, else from the builds table. The block is the
+ * console-control target panel:fix-merge (in the screen's scope), its link button:open-fix-build, which opens the fix
+ * build's row in the Build orchestrator.
+ */
+function FixMergeNote({ b }: { b: BuildDetail }) {
+  const rt = useRuntime();
+  const own = b.fixMergeFailure ? fixMergeOf({ id: b.id, status: b.status, fixMergeFailure: b.fixMergeFailure }) : null;
+  const [read, setRead] = useState<RowFixMerge | null>(null);
+  useEffect(() => { let off = false; if (!own) void loadFixMerge(b.id).then((x) => { if (!off) setRead(x); }, () => undefined); return () => { off = true; }; }, [b.id, !!own]);
+  const fm = own ?? read;
+  return (
+    <div className="axp-pipeline-detail__fixmerge" data-axf-target="panel:fix-merge" data-fix-merge-card={b.id}>
+      <Note tone="danger">{fm?.line ?? 'Merged right after its fix PR, then the smoke test on main failed. The merge was reverted and a Fable fix build is on it.'}</Note>
+      {fm && (
+        <dl className="axp-pipeline-detail__facts">
+          <dt>Failed checks</dt><dd>{fm.failed.length ? fm.failed.map((c) => <Chip key={c} tone="danger">{c}</Chip>) : 'not named'}</dd>
+          <dt>Revert on main</dt><dd><code>{fm.revertSha ? fm.revertSha.slice(0, 12) : 'none'}</code></dd>
+          <dt>Fable fix build</dt><dd>{fm.fixBuild ? <a href={`#/build-orchestrator/${encodeURIComponent(fm.fixBuild)}`} data-axf-target="button:open-fix-build" onClick={(e) => { e.preventDefault(); focusBuild(fm.fixBuild); rt.navigate('build-orchestrator'); }}>{fm.fixTitle || fm.fixBuild}</a> : 'being filed'}</dd>
+        </dl>
+      )}
+    </div>
+  );
+}
+
 /** A build, read live while the drawer is open. The last answer stays while a re-read is under way or fails. */
 function BuildDetailView({ id, live, onActed }: { id: string; live: boolean; onActed?: () => void }) {
   const rt = useRuntime();
@@ -87,13 +114,14 @@ function BuildDetailView({ id, live, onActed }: { id: string; live: boolean; onA
       {error && <Note tone="warning">Could not re-read it: {error} This is the last answer.</Note>}
       <p className="axp-pipeline-detail__state">
         <Chip tone={b.tone === 'muted' || b.tone === 'info' ? undefined : b.tone}>{b.label}</Chip>
-        {trouble && <Chip tone={trouble.tone}>{trouble.word}</Chip>}
+        {trouble && trouble.word !== b.label && <Chip tone={trouble.tone}>{trouble.word}</Chip>}
         {b.flags.active && live && <Chip tone="accent">Active</Chip>}
         {b.flags.emergency && <Chip tone="danger">Emergency</Chip>}
         <span className="fx-muted">{[b.number, age ? `for ${age}` : '', `${b.steps.done}/${b.steps.total} steps`, b.priority].filter(Boolean).join(' · ')}</span>
       </p>
       <BuildActions b={b} busy={busy} onAct={act} />
       {b.why && <Note tone={b.flags.failed ? 'danger' : 'warning'}>{b.why}{b.heldBy ? ` (held by ${b.heldBy})` : ''}</Note>}
+      {b.status === 'fix-merge-failed' && <FixMergeNote b={b} />}
       {b.fixOnBranch && <Note tone="info">The fix went on this build's own branch: {b.fixOnBranch.reason}</Note>}
       <dl className="axp-pipeline-detail__facts">
         <dt>Build</dt><dd><code>{b.id}</code></dd>
