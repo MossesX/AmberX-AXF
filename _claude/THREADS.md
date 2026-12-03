@@ -853,13 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 12:22 UTC · `fix-console-clear-stale-approval-dialog` PR 1060, note (all) · orchestrator
-- 2026-12-01 12:22 UTC · `fix-console-clear-stale-approval-dialog` note (all) · orchestrator
-- 2026-12-01 12:30 UTC · `close-side-doors-stopped-builds-go-to` added (0 steps) (all) · claude
-- 2026-12-01 12:30 UTC · `one-build-time-split-across-all-slots` note, removed (all) · cli
-- 2026-12-01 12:30 UTC · `close-side-doors-stopped-builds-go-to` note (all) · orchestrator
-- 2026-12-01 12:42 UTC · `watchdog-fix-systemd-claude-loop-service` added (1 steps) (all) · orchestrator
-- 2026-12-01 12:42 UTC · `watchdog-fix-unknown-started-claude-p` added (1 steps) (all) · orchestrator
 - 2026-12-01 12:52 UTC · `close-side-doors-stopped-builds-go-to` note (all) · claude
 - 2026-12-01 14:03 UTC · `pipeline-control-room-live-visual-map` added (0 steps) (all) · claude
 - 2026-12-01 14:04 UTC · `pipeline-control-room-live-visual-map` note (all) · orchestrator
@@ -1253,6 +1246,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 05:59 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → running-ci (all) · lander
 - 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → merging-main (all) · lander
 - 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → landed, merged, note (all) · lander
+- 2026-12-03 06:40 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
+- 2026-12-03 06:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → pr-pulling-main, note (all) · lander
+- 2026-12-03 06:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → running-ci (all) · lander
+- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → merging-main (all) · lander
+- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
