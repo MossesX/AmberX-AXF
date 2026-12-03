@@ -271,7 +271,11 @@ async function rootCause(actions, observed, { dry, env, dir, at }) {
 
 /**
  * The launch gate (claude-headless.sh, before every session): who is launching (the caller's parent chain, AXF_LAUNCHER),
- * and may it start this build / session. → { launcher, thing, blocked: block | null }. A refusal is counted on the block.
+ * and may it start this build / session. → { launcher, thing, blocked: block | null, closed: { build, why } | null }.
+ * A refusal is counted on the block. `closed`: the build the launch names (AXF_BUILD_ID) is in the store and is not
+ * open (complete, archived, rejected or deleted), so no session is started for it, whoever asks (a session runs only
+ * for an open build; Dec 3 2026: a build archived while its step was being launched got its session anyway). A build
+ * the store does not know (a hand build gets its record after it starts) and an unreadable store refuse nothing here.
  */
 export async function gate({ pid = process.ppid, session = '', build = '', env = process.env, dir = S.storeDir(env) } = {}) {
   const ev = env.AXF_EXPECTED_STATE_GATE_EVIDENCE ? readJson(env.AXF_EXPECTED_STATE_GATE_EVIDENCE, {}) : launchEvidence(Number(pid));
@@ -281,7 +285,9 @@ export async function gate({ pid = process.ppid, session = '', build = '', env =
   const at = nowIso(env);
   // build-id@1: no allowed list. A block lifts when the thing it stopped now belongs to an open build
   let builds = [];
-  try { builds = (await observe(env)).builds; } catch { /* the store away: the block stands */ }
+  try { builds = (await observe(env)).builds; if (!Array.isArray(builds)) builds = []; } catch { /* the store away: the block stands */ }
+  const named = build ? builds.find((b) => b && (b.id === build || (b.alias && b.alias === build))) : null;
+  const closed = named && !W.isOpen(named) && !W.isAutofixer('build', named.id) && !(session && W.isAutofixer('session', session)) ? { build: named.id, why: `its build ${named.id} is ${named.deleted ? 'deleted' : named.status}` } : null;
   const allowedNow = Boolean((build && W.isOpen(builds.find((b) => b.id === build || b.alias === build))) || (session && W.ownerOf(session, builds).open));
   const blocked = RC.blockOf(loadBlocks(dir), launcher.key, thing, { allowedNow });
   if (blocked) {
@@ -289,7 +295,9 @@ export async function gate({ pid = process.ppid, session = '', build = '', env =
     // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
     appendFileSync(wfiles(dir).log, `${JSON.stringify({ $axf: 'expected-state-gate@1', at, launcher, thing, session, build, refused: blocked.id })}\n`);
   }
-  return { launcher, thing, blocked };
+  // axf-data: not data (host-local watchdog state beside the expected-state file, expected-state-watchdog@1: it must work when the data layer is the thing that broke)
+  if (closed && !blocked) appendFileSync(wfiles(dir).log, `${JSON.stringify({ $axf: 'expected-state-gate@1', at, launcher, thing, session, build, closed })}\n`);
+  return { launcher, thing, blocked, closed };
 }
 
 export function clearBlocks(what, { why, by, dir = S.storeDir() } = {}) {
@@ -494,6 +502,7 @@ export async function main(argv, env = process.env) {
     if (cmd === 'gate') {
       const g = await gate({ pid: Number(flag('--pid')) || process.ppid, session: flag('--session') || '', build: flag('--build') || '', env });
       if (g.blocked) { say(g, `refused: ${g.launcher.key} may not start ${g.thing} again: the watchdog stopped it ${g.blocked.count}× (block ${g.blocked.id}${g.blocked.fix?.build ? `, fix build ${g.blocked.fix.build}` : ''}); clear: node deploy/expected-state/watchdog.mjs clear ${g.blocked.id} --why "…"`); return 3; }
+      if (g.closed) { say(g, `refused: ${flag('--session') ? `session ${flag('--session')}` : g.thing} may not start: ${g.closed.why} (a session runs only for a build with a build ID that is not complete)`); return 3; }
       say(g, g.launcher.key); return 0;
     }
     console.error('usage: watchdog.mjs run|status|log|settings|restore|blocks|clear|gate (see the header)'); return 2;

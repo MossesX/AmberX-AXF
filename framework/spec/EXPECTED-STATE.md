@@ -256,6 +256,14 @@ are an open list: `dispatcher · lander · cron · systemd · session · console
 counted on the block), and the next pass gives a blocked launcher's session no grace. A gate that cannot answer never
 stops a launch.
 
+**A closed build starts nothing** (Dec 3 2026): the same gate also refuses (exit 3, no block needed) when the build the
+launch names (`--build`, the launcher's `AXF_BUILD_ID`) is in the store and is not open: complete, archived, rejected
+or deleted. A build the store does not know yet (a hand build gets its record after it starts), a launch that names
+no build and the Pipeline Autofixer are not refused. The dispatcher holds the same rule on its own side: it asks the
+store right before and right after each launch, and a Pipeline 2.0 build that is archived, cancelled or deleted while
+its steps are in their slots has those sessions stopped at once and again by every full pass on the host
+(`stopClosedSessions`). <!-- axf-plugin:build-orchestrator -->
+
 **The fix** (`fixBuild()`): every new block files one build `watchdog-fix-<launcher>-<hash>` in the orchestrator,
 queued, one step pinned to **Fable**, carrying the evidence and the order: fix the launcher in code so it writes the
 expected-state file first (`expected-state.mjs launch`) or does not start the thing; never by hand, never by widening

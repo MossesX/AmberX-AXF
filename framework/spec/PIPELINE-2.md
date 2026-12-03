@@ -95,7 +95,7 @@ the reason and changes nothing.
 | `rebuild` | A failed step is built again (through `ready`). A build that failed in a landing run re-enters at `pr-pulling-main` (main into its PR, recompiled). Any other failed build is retried. |
 | `run-ci` | A build that failed at `running-ci` or later re-enters at `running-ci`; one already there is checked on the lander's next pass. |
 | `land` | The lander is asked for a pass now; a build that failed in a landing run is retried first. Refused before `build-complete`. |
-| `cancel` | Archived, from any status. A session still running ends on its own and is not landed. |
+| `cancel` | Archived, from any status. A step session still running is stopped (a session runs only for an open build) and is not landed. |
 
 ## Build statuses (in order)
 

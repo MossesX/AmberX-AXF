@@ -94,6 +94,7 @@ import * as hand from '../../../../framework/cli/hand-build.mjs';
 import { fixBranchName, normFixFor } from '../../../../framework/core/fix-pr.mjs';
 import * as budget from '../../../../framework/cli/build-budget.mjs';
 import { readSwitches, waitingOf } from '../../../../deploy/account-switch.mjs';
+import { isOpen as isOpenBuild } from '../../../../deploy/expected-state/watchdog-core.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '../../../..');
@@ -504,10 +505,69 @@ export function briefOf(b, s) {
   ].join('\n');
 }
 
+/* ------------------------------------------------------------------ a session runs only for an open build */
+
+/**
+ * The one rule a session runs under (build-id@1, the expected-state watchdog judges by the same `isOpen`): its build
+ * has a build ID and is not complete, archived, rejected or deleted. The dispatcher asks it of the store's record as it
+ * is now, never of the copy a pass read earlier: a build can be archived from any status while a launch is under way
+ * (Dec 3 2026: a build archived 30 s into its step's launch kept the session, and the watchdog had to stop it).
+ * → null when the build may own a session, else why it may not.
+ */
+export function closedWhy(id) {
+  const b = readBuild(id);
+  if (isOpenBuild(b)) return null;
+  return b ? `${b.id} is ${b.deleted ? 'deleted' : b.status}: a session runs only for a build that is not complete` : `no build has the ID "${id}"`;
+}
+const closedError = (id, why) => Object.assign(new Error(`refused: ${why}`), { code: 'closed', build: id });
+
+/** End one tmux session. AXF_P2_KILL_LOG (tests) records the name instead; a harness that names its live sessions (AXF_P2_ALIVE) never touches tmux. */
+function endSession(name, env) {
+  if (env.AXF_P2_KILL_LOG) { appendFileSync(env.AXF_P2_KILL_LOG, `${name}\n`); return true; } // axf-data: not data (a test's record of the sessions that were ended)
+  if (env.AXF_P2_ALIVE !== undefined) return true;
+  return spawnSync('tmux', ['kill-session', '-t', `=${name}`], { encoding: 'utf8', timeout: 15e3 }).status === 0;
+}
+
+/**
+ * Stop every step session that is still up for a Pipeline 2.0 build that is no longer open (archived, cancelled,
+ * deleted, landed): the dispatcher started them, so the dispatcher ends them the moment their build closes, and every
+ * full pass on the host looks again. A session is a closed build's when the build's step recorded it (`tmux`) or its
+ * name is axf-<build>--<step>--<agent>; a session an open build recorded is never touched. `build` limits it to one
+ * build. Where tmux cannot be asked (the console's container) nothing is done: the host's next pass does it.
+ * → [{ id, step, session }]
+ */
+export function stopClosedSessions({ env = process.env, build = '', by = 'orchestrator' } = {}) {
+  const alive = aliveSet(env);
+  if (!alive || !alive.size) return [];
+  const all = loadStore().builds.filter((b) => b && b.flow === P2.FLOW && typeof b.id === 'string' && b.id);
+  const mine = new Set(); for (const b of all) if (isOpenBuild(b)) for (const s of b.steps ?? []) if (s.tmux) mine.add(s.tmux);
+  const named = new Map(); const prefixed = new Map();
+  for (const b of all) {
+    if (isOpenBuild(b) || (build && b.id !== build)) continue;
+    for (const s of b.steps ?? []) { if (s.tmux) named.set(s.tmux, { b, s }); prefixed.set(`axf-${stepName(b, s)}`, { b, s }); }
+  }
+  if (!named.size && !prefixed.size) return [];
+  const stopped = [];
+  for (const name of alive) {
+    if (mine.has(name)) continue;
+    const cut = name.lastIndexOf('--');
+    const hit = named.get(name) ?? (cut > 0 ? prefixed.get(name.slice(0, cut)) : null);
+    if (!hit) continue;
+    const { b, s } = hit;
+    const ok = endSession(name, env);
+    try { lock.release(stepName(b, s), { dir: s.worktree }); } catch { /* gone with the worktree */ }
+    logLine({ event: ok ? 'closed-session-stopped' : 'closed-session-stop-failed', build: b.id, step: s.id, session: name, status: b.deleted ? 'deleted' : b.status, by });
+    if (ok) stopped.push({ id: b.id, step: s.id, session: name });
+  }
+  return stopped;
+}
+
 /** Start one step's session in its pre-cut worktree. Never cuts a worktree (that happened in pulling-main). */
 export function launchStep(b, s, { account, model }, { env = process.env, launcher = env.AXF_PIPELINE_LAUNCHER || join(REPO_ROOT, 'deploy', 'claude-headless.sh') } = {}) {
   const name = stepName(b, s);
   const dir = s.worktree;
+  // asked of the store as it is now, right before anything is started: a session runs only for an open build
+  { const why = closedWhy(b.id); if (why) throw closedError(b.id, why); }
   if (!dir || !existsSync(dir)) throw Object.assign(new Error(`the worktree of ${name} is missing (${dir || 'none'}): it is cut before launch, never at launch`), { code: 'no-worktree' });
   lock.acquire(name, { dir, account, by: 'dispatcher', env: lockEnv(env) });
   writeFileSync(join(dir, '.axf-brief.md'), `${briefOf(b, s)}\n`);
@@ -609,7 +669,18 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
           move(b.id, st.status, { step: s.id, why: 'worktree cut again', extra: { worktree: w.dir, branch: w.branch } });
           logLine({ event: 'worktree-recut', build: b.id, step: s.id }); bL = readBuild(b.id);
         }
+        // the build was archived, cancelled or deleted since this pass read it: nothing of it is started
+        { const why = closedWhy(b.id); if (why) throw closedError(b.id, why); }
         const r = launch(bL, stepOf(bL, s.id), { account: a.name, model: fresh.model }, { env });
+        // closed while the launcher ran (it takes up to two minutes): the session it started is ended at once
+        { const why = closedWhy(b.id);
+          if (why) {
+            if (r?.session) endSession(r.session, env);
+            try { lock.release(stepName(bL, s), { dir: stepOf(bL, s.id).worktree }); } catch { /* gone with the worktree */ }
+            out.stopped.push({ id: b.id, step: s.id, session: r?.session || '' });
+            logLine({ event: 'closed-session-stopped', build: b.id, step: s.id, session: r?.session || '', by: 'dispatcher', why });
+            return;
+          } }
         move(b.id, 'building', { step: s.id, why: `${r.session || 'queued'} on ${a.name}`, extra: { account: a.name, tmux: r.session, slot: r.slot } });
         const bb = readBuild(b.id);
         if (bb.status !== 'building') move(b.id, 'building', { why: `${s.id} is in a slot` });
@@ -619,6 +690,8 @@ function dispatch(b, env, out, { launch = launchStep } = {}) {
         free -= 1;
         break;
       } catch (e) {
+        // its build is no longer open: not a failed launch, nothing to retry, nothing more of this build goes out
+        if (e.code === 'closed') { out.waits.push({ id: b.id, step: s.id, why: str(e.message) }); logLine({ event: 'launch-closed', build: b.id, step: s.id, error: str(e.message) }); return; }
         // the step's own lock refused it (build-lock code 'live': a tmux session, a claude pid or a fresh lock of
         // <build>--<step> is up): its session is running, so it is building, not a failed launch. Counting it as one
         // burned the step's attempts while that session worked and left the build stuck after it ended (B-3425).
@@ -697,7 +770,7 @@ function sweepEnded(b, env, out) {
  */
 export function advance({ env = process.env, launch = launchStep, build = '' } = {}) {
   if (!PL) throw new Error('pipeline2: pipeline.mjs is not bound (import it, or call ready() first)');
-  const out = { split: [], rejected: [], clashes: [], clashFixes: [], prs: [], pulled: [], ready: [], launched: [], failed: [], ended: [], waits: [], held: [], active: '', emergency: [], hand: [], budget: null, ...(build ? { build } : {}) };
+  const out = { split: [], rejected: [], clashes: [], clashFixes: [], prs: [], pulled: [], ready: [], launched: [], failed: [], ended: [], stopped: [], waits: [], held: [], active: '', emergency: [], hand: [], budget: null, ...(build ? { build } : {}) };
   let store = loadStore();
   // sessions, their meters and tmux are on the VPS host: the budgets and the hand builds are looked after there only
   // (a test harness, which names its accounts in AXF_P2_ACCOUNTS, takes part only when it brings its own meters folder)
@@ -715,6 +788,8 @@ export function advance({ env = process.env, launch = launchStep, build = '' } =
     // a hand build started outside this flow: the first pass that sees it building opens its draft PR
     for (const h of P2.handBuilds(p2Builds(store))) ensureDraftPr(h, env, out);
   }
+  // a build that closed (archived, cancelled, deleted, landed) keeps no session: the ones still up are ended here, on the host
+  try { out.stopped.push(...stopClosedSessions({ env, build })); } catch (e) { logLine({ event: 'closed-sweep-failed', error: str(e.message) }); }
   const dayStop = out.budget?.daily?.reached ? out.budget.daily : null;
   // a built build's draft PR goes out of draft (on the host: git and the GitHub token are there)
   if (!build && (env.AXF_P2_ACCOUNTS || !PL.seesAccounts || PL.seesAccounts(env))) readyDraftPrs(env, out);
@@ -1003,7 +1078,7 @@ function requestLanderTick(by, env = process.env) {
  *            PR and is recompiled (`pr-pulling-main`); any other failed build is retried
  *   run-ci   a build that failed at CI (or after it) goes back to `running-ci`; one already there is checked now
  *   land     the lander takes a built build on its next pass; one that failed while landing is retried first
- *   cancel   out of the flow (archived), from any status; a session still running ends on its own and is not landed
+ *   cancel   out of the flow (archived), from any status; a step session still running is stopped and is not landed
  *   archive  the same as cancel, by the name the screens use
  *   run-all  a clash answered by hand (build-clash@1; the pipeline answers run-all itself, so this only undoes a defer
  *            or puts a name on the answer): every step runs now; the build takes its turn
@@ -1127,7 +1202,8 @@ export function actBuild(id, action, { by = process.env.AXF_ACTOR || 'console', 
     }
     default: { // cancel
       const running = b.steps.filter(inSlot).length;
-      flow(b.id, P2.EXIT, { by, why: reason, mutate: note(`Cancelled from ${label} (${by})${why ? `: ${str(why, 200)}` : ''}.${running ? ` ${running} step session${running === 1 ? '' : 's'} still running end on their own; nothing of them is landed.` : ''}`) });
+      flow(b.id, P2.EXIT, { by, why: reason, mutate: note(`Cancelled from ${label} (${by})${why ? `: ${str(why, 200)}` : ''}.${running ? ` ${running} step session${running === 1 ? ' is' : 's are'} stopped (a session runs only for an open build); nothing of them is landed.` : ''}`) });
+      try { stopClosedSessions({ env, build: b.id, by }); } catch (e) { logLine({ event: 'closed-sweep-failed', build: b.id, error: str(e.message) }); }
       return done(`${b.id} is cancelled (archived from ${label}).`);
     }
   }
