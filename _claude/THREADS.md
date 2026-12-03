@@ -853,51 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` s2 undone (all) · orchestrator
-- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` s3 undone (all) · orchestrator
-- 2026-12-02 17:40 UTC · `big-pipeline-test-every-gate-constraint` note (all) · watchdog
-- 2026-12-02 17:41 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:41 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:41 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` s2 done (all) · headless
-- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:42 UTC · `big-pipeline-test-every-gate-constraint` s4 done (all) · headless
-- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s1 undone (all) · orchestrator
-- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s6 undone (all) · orchestrator
-- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s7 undone (all) · orchestrator
-- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` s1 done (all) · headless
-- 2026-12-02 17:43 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:44 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:44 UTC · `big-pipeline-test-every-gate-constraint` s7 done (all) · headless
-- 2026-12-02 17:44 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:45 UTC · `big-pipeline-test-every-gate-constraint` s6 done, note (all) · watchdog
-- 2026-12-02 17:45 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:48 UTC · `big-pipeline-test-every-gate-constraint` → build-complete (all) · headless
-- 2026-12-02 17:48 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:52 UTC · `big-pipeline-test-every-gate-constraint` → merging-pr, note (all) · lander
-- 2026-12-02 17:53 UTC · `big-pipeline-test-every-gate-constraint` → pr-pulling-main (all) · lander
-- 2026-12-02 17:53 UTC · `big-pipeline-test-every-gate-constraint` → running-ci (all) · lander
-- 2026-12-02 18:35 UTC · `big-pipeline-test-every-gate-constraint` note (all) · lander
-- 2026-12-02 18:35 UTC · `big-pipeline-test-every-gate-constraint` → failed, note (all) · lander
-- 2026-12-02 18:44 UTC · `big-pipeline-test-every-gate-constraint` note (all) · lander
-- 2026-12-02 18:52 UTC · `big-pipeline-test-every-gate-constraint` → running-ci, note (all) · lander
-- 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` → merging-main (all) · lander
-- 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` → landed, merged, note (all) · lander
-- 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-03 03:27 UTC · `android-app-wizard-plugin-build-android` added (0 steps) (all) · plan-studio-2
-- 2026-12-03 03:28 UTC · `android-app-wizard-plugin-build-android` → splitting (all) · orchestrator
-- 2026-12-03 03:30 UTC · `android-app-wizard-plugin-build-android` → split, note (all) · orchestrator
-- 2026-12-03 03:30 UTC · `android-app-wizard-plugin-build-android` → pulling-main (all) · orchestrator
-- 2026-12-03 03:31 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` added (1 steps) (all) · orchestrator
-- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` branch lander/android-app-wizard-plugin-build-android, PR 1074, note (all) · orchestrator
-- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` → assigning-models (all) · orchestrator
-- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` → ready, note (all) · orchestrator
-- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` note (all) · orchestrator
 - 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` note (all) · orchestrator
 - 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` → sending (all) · orchestrator
 - 2026-12-03 03:32 UTC · `android-app-wizard-plugin-build-android` note (all) · cli
@@ -1253,6 +1208,51 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 15:53 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
 - 2026-12-03 15:53 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
 - 2026-12-03 15:54 UTC · `android-app-wizard-plugin-build--dwdc` s1 done (all) · headless
+- 2026-12-03 15:54 UTC · `android-app-wizard-plugin-build--dwdc` s2 done (all) · headless
+- 2026-12-03 15:55 UTC · `android-app-wizard-plugin-build--dwdc` s3 done (all) · headless
+- 2026-12-03 15:55 UTC · `android-app-wizard-plugin-build--dwdc` s4 done (all) · headless
+- 2026-12-03 15:55 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:55 UTC · `android-app-wizard-plugin-build--dwdc` s5 done (all) · headless
+- 2026-12-03 15:55 UTC · `android-app-wizard-plugin-build--dwdc` s6 done (all) · headless
+- 2026-12-03 15:56 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:56 UTC · `android-app-wizard-plugin-build--dwdc` s6 undone (all) · orchestrator
+- 2026-12-03 15:57 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:57 UTC · `lander-merge-the-original-right-6tgq` → archived, note (all) · claude-loop
+- 2026-12-03 15:57 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:57 UTC · `android-app-wizard-plugin-build--dwdc` → archived, note (all) · cli
+- 2026-12-03 15:58 UTC · `android-app-wizard-plugin-build--dwdc` → building (all) · orchestrator
+- 2026-12-03 15:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:01 UTC · `android-app-wizard-plugin-build--dwdc` s6 done, note (all) · watchdog
+- 2026-12-03 16:02 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:03 UTC · `lander-merge-the-original-right--6tgq` note (all) · verify
+- 2026-12-03 16:03 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:04 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:05 UTC · `android-app-wizard-plugin-build--iac2` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 16:05 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:06 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:06 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:06 UTC · `android-app-wizard-plugin-build--iac2` → splitting (all) · orchestrator
+- 2026-12-03 16:06 UTC · `android-app-wizard-plugin-build--iac2` note (all) · cli
+- 2026-12-03 16:09 UTC · `android-app-wizard-plugin-build--iac2` → split, note (all) · orchestrator
+- 2026-12-03 16:11 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:13 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:13 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:13 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:15 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:15 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:15 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:15 UTC · `android-app-wizard-plugin-build--iac2` → archived, note (all) · cli
+- 2026-12-03 16:16 UTC · `android-app-wizard-plugin-build--dwdc` s7 undone, note (all) · watchdog
+- 2026-12-03 16:17 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:18 UTC · `android-app-wizard-plugin-build--dwdc` s7 done (all) · headless
+- 2026-12-03 16:18 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:18 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:18 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:19 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:20 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:20 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:21 UTC · `android-app-wizard-plugin-build--dwdc` s8 undone, note (all) · watchdog
 
 ## Token passes (log)
 
