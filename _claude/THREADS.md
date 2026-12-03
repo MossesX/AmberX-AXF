@@ -853,112 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-03 04:34 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
-- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
-- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` s1 done (all) · headless
-- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` PR 1076, note (all) · orchestrator
-- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → build-complete, note (all) · headless
-- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
-- 2026-12-03 04:36 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
-- 2026-12-03 04:38 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
-- 2026-12-03 04:42 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → merging-pr, note (all) · lander
-- 2026-12-03 04:42 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → pr-pulling-main (all) · lander
-- 2026-12-03 04:42 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → running-ci (all) · lander
-- 2026-12-03 05:23 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → merging-main (all) · lander
-- 2026-12-03 05:23 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → landed, merged, note (all) · lander
-- 2026-12-03 05:24 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
-- 2026-12-03 05:25 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
-- 2026-12-03 05:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → pr-pulling-main, note (all) · lander
-- 2026-12-03 05:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → running-ci (all) · lander
-- 2026-12-03 05:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → failed, note (all) · lander
-- 2026-12-03 05:49 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` added (1 steps) (all) · lander
-- 2026-12-03 05:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
-- 2026-12-03 05:50 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
-- 2026-12-03 05:50 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
-- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` PR 1077, note (all) · orchestrator
-- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
-- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` s1 done (all) · headless
-- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → build-complete, note (all) · headless
-- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
-- 2026-12-03 05:53 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
-- 2026-12-03 05:54 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
-- 2026-12-03 05:58 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → merging-pr, note (all) · lander
-- 2026-12-03 05:59 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → pr-pulling-main (all) · lander
-- 2026-12-03 05:59 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → running-ci (all) · lander
-- 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → merging-main (all) · lander
-- 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → landed, merged, note (all) · lander
-- 2026-12-03 06:40 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
-- 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
-- 2026-12-03 06:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → pr-pulling-main, note (all) · lander
-- 2026-12-03 06:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → running-ci (all) · lander
-- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → merging-main (all) · lander
-- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
-- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → landed, merged, note (all) · lander
-- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · orchestrator
-- 2026-12-03 07:34 UTC · `check-follows-brett-orders-queue-when` → pulling-main (all) · orchestrator
-- 2026-12-03 07:34 UTC · `check-follows-brett-orders-queue-when` branch lander/check-follows-brett-orders-queue-when, PR 1078, note (all) · orchestrator
-- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` → assigning-models (all) · orchestrator
-- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` → ready, note (all) · orchestrator
-- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` → sending (all) · orchestrator
-- 2026-12-03 07:37 UTC · `check-follows-brett-orders-queue-when` → building (all) · orchestrator
-- 2026-12-03 07:37 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:38 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:39 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:39 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:39 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` s1 undone (all) · orchestrator
-- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:41 UTC · `check-follows-brett-orders-queue-when` s1 done (all) · headless
-- 2026-12-03 07:41 UTC · `check-follows-brett-orders-queue-when` s3 done (all) · headless
-- 2026-12-03 07:42 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:42 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:43 UTC · `check-follows-brett-orders-queue-when` s2 done (all) · headless
-- 2026-12-03 07:44 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:44 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:45 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:45 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 07:47 UTC · `check-follows-brett-orders-queue-when` → build-complete (all) · headless
-- 2026-12-03 07:52 UTC · `check-follows-brett-orders-queue-when` → merging-pr, note (all) · lander
-- 2026-12-03 07:52 UTC · `check-follows-brett-orders-queue-when` PR 1078 (all) · lander
-- 2026-12-03 07:52 UTC · `check-follows-brett-orders-queue-when` → pr-pulling-main (all) · lander
-- 2026-12-03 07:53 UTC · `check-follows-brett-orders-queue-when` → running-ci (all) · lander
-- 2026-12-03 07:53 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 08:33 UTC · `check-follows-brett-orders-queue-when` → failed, note (all) · lander
-- 2026-12-03 08:33 UTC · `fix-check-follows-brett-orders-queue` added (1 steps) (all) · lander
-- 2026-12-03 08:33 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
-- 2026-12-03 08:34 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
-- 2026-12-03 08:34 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
-- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` s1 done (all) · headless
-- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` PR 1079, note (all) · orchestrator
-- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` → build-complete, note (all) · headless
-- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
-- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
-- 2026-12-03 08:38 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
-- 2026-12-03 08:39 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
-- 2026-12-03 08:43 UTC · `fix-check-follows-brett-orders-queue` → merging-pr, note (all) · lander
-- 2026-12-03 08:44 UTC · `fix-check-follows-brett-orders-queue` → pr-pulling-main (all) · lander
-- 2026-12-03 08:44 UTC · `fix-check-follows-brett-orders-queue` → running-ci (all) · lander
-- 2026-12-03 09:26 UTC · `fix-check-follows-brett-orders-queue` → merging-main (all) · lander
-- 2026-12-03 09:27 UTC · `fix-check-follows-brett-orders-queue` → landed, merged, note (all) · lander
-- 2026-12-03 09:27 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
-- 2026-12-03 09:28 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
-- 2026-12-03 09:35 UTC · `check-follows-brett-orders-queue-when` → pr-pulling-main, note (all) · lander
-- 2026-12-03 09:36 UTC · `check-follows-brett-orders-queue-when` → running-ci (all) · lander
-- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` → merging-main (all) · lander
-- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
-- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` → landed, merged, note (all) · lander
-- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
-- 2026-12-03 10:11 UTC · `ci-scope-job-shallow-partial-clone` → pulling-main (all) · orchestrator
-- 2026-12-03 10:11 UTC · `ci-scope-job-shallow-partial-clone` branch lander/ci-scope-job-shallow-partial-clone, PR 1080, note (all) · orchestrator
-- 2026-12-03 10:12 UTC · `ci-scope-job-shallow-partial-clone` → assigning-models (all) · orchestrator
-- 2026-12-03 10:12 UTC · `ci-scope-job-shallow-partial-clone` → ready, note (all) · orchestrator
-- 2026-12-03 10:12 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:13 UTC · `ci-scope-job-shallow-partial-clone` → sending (all) · orchestrator
-- 2026-12-03 10:13 UTC · `ci-scope-job-shallow-partial-clone` → building (all) · orchestrator
 - 2026-12-03 10:14 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
 - 2026-12-03 10:14 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
 - 2026-12-03 10:15 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
@@ -1253,6 +1147,112 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 16:37 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
 - 2026-12-03 16:37 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
 - 2026-12-03 16:39 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:39 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:41 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:41 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:41 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:41 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 16:42 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:42 UTC · `android-app-wizard-plugin-build--tzxu` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 16:42 UTC · `android-app-wizard-plugin-build--tzxu` → splitting (all) · orchestrator
+- 2026-12-03 16:42 UTC · `android-app-wizard-plugin-build--dwdc` → archived (all) · claude
+- 2026-12-03 16:43 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → pulling-main (all) · orchestrator
+- 2026-12-03 16:43 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` branch lander/watchdog-fix-dispatcher-orchestrator-mjs, PR 1085, note (all) · orchestrator
+- 2026-12-03 16:43 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → assigning-models (all) · orchestrator
+- 2026-12-03 16:43 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → ready, note (all) · orchestrator
+- 2026-12-03 16:43 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · orchestrator
+- 2026-12-03 16:44 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → sending (all) · orchestrator
+- 2026-12-03 16:44 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → building (all) · orchestrator
+- 2026-12-03 16:44 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · orchestrator
+- 2026-12-03 16:45 UTC · `android-app-wizard-plugin-build--tzxu` → split, note (all) · orchestrator
+- 2026-12-03 16:46 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:47 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:48 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:49 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:51 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:52 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:52 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · orchestrator
+- 2026-12-03 16:53 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · orchestrator
+- 2026-12-03 16:53 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` s1 done (all) · headless
+- 2026-12-03 16:53 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → build-complete (all) · headless
+- 2026-12-03 16:53 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · orchestrator
+- 2026-12-03 16:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:56 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 16:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:02 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:02 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → merging-pr, note (all) · lander
+- 2026-12-03 17:03 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → pr-pulling-main (all) · lander
+- 2026-12-03 17:03 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → running-ci (all) · lander
+- 2026-12-03 17:04 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:06 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:07 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:08 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:09 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:11 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:14 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:19 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:21 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:24 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:29 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:31 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:33 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:35 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:36 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:38 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → failed, note (all) · lander
+- 2026-12-03 17:38 UTC · `fix-watchdog-fix-dispatcher-orchestrator` added (1 steps) (all) · lander
+- 2026-12-03 17:39 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:39 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · lander
+- 2026-12-03 17:40 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · lander
+- 2026-12-03 17:40 UTC · `fix-watchdog-fix-dispatcher-orchestrator` note (all) · orchestrator
+- 2026-12-03 17:41 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:42 UTC · `fix-watchdog-fix-dispatcher-orchestrator` note (all) · orchestrator
+- 2026-12-03 17:42 UTC · `fix-watchdog-fix-dispatcher-orchestrator` s1 done (all) · headless
+- 2026-12-03 17:42 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → build-complete, note (all) · headless
+- 2026-12-03 17:42 UTC · `fix-watchdog-fix-dispatcher-orchestrator` note (all) · orchestrator
+- 2026-12-03 17:43 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:44 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:46 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · lander
+- 2026-12-03 17:46 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:47 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:48 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:50 UTC · `fix-watchdog-fix-dispatcher-orchestrator` PR #1086, note (all) · reconciler
+- 2026-12-03 17:50 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:51 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:51 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → merging-pr, note (all) · lander
+- 2026-12-03 17:52 UTC · `fix-watchdog-fix-dispatcher-orchestrator` PR 1086 (all) · lander
+- 2026-12-03 17:52 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → pr-pulling-main (all) · lander
+- 2026-12-03 17:52 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → running-ci (all) · lander
+- 2026-12-03 17:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 17:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:01 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:03 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:04 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:06 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:09 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:10 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:15 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:18 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:19 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:20 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:23 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:24 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:25 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → merging-main (all) · lander
+- 2026-12-03 18:25 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:26 UTC · `fix-watchdog-fix-dispatcher-orchestrator` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
