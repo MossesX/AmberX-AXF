@@ -853,14 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` s3 undone, note (all) · watchdog
-- 2026-12-03 10:21 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:21 UTC · `ci-scope-job-shallow-partial-clone` s3 done (all) · headless
-- 2026-12-03 10:22 UTC · `ci-scope-job-shallow-partial-clone` s1 undone (all) · orchestrator
-- 2026-12-03 10:22 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:22 UTC · `ci-scope-job-shallow-partial-clone` s4 undone (all) · orchestrator
 - 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
 - 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
 - 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
@@ -1253,6 +1245,14 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 18:38 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → merging-main, note (all) · lander
 - 2026-12-03 18:38 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · lander
 - 2026-12-03 18:38 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → landed, merged, note (all) · lander
+- 2026-12-03 18:38 UTC · `android-app-wizard-plugin-build--tzxu` → pulling-main (all) · orchestrator
+- 2026-12-03 18:39 UTC · `android-app-wizard-plugin-build--tzxu` branch lander/android-app-wizard-plugin-build--tzxu, PR 1087, note (all) · orchestrator
+- 2026-12-03 18:51 UTC · `android-app-wizard-plugin-build--tzxu` → assigning-models (all) · orchestrator
+- 2026-12-03 18:51 UTC · `android-app-wizard-plugin-build--tzxu` → ready, note (all) · orchestrator
+- 2026-12-03 18:51 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 18:52 UTC · `android-app-wizard-plugin-build--tzxu` → sending (all) · orchestrator
+- 2026-12-03 18:52 UTC · `android-app-wizard-plugin-build--tzxu` → building (all) · orchestrator
+- 2026-12-03 18:53 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
 
 ## Token passes (log)
 
