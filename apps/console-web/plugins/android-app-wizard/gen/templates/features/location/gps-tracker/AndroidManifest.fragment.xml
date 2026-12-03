@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GPS tracker: merged into the generated AndroidManifest.xml. Permissions come from the catalog entry (with their
+     `when` conditions); this fragment only declares the components. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Foreground location service. Its notification stays visible while tracking runs. -->
+        <service
+            android:name="{{package}}.location.LocationTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
+</manifest>

@@ -1,0 +1,124 @@
+{
+  "id": "speed-monitor",
+  "label": "Speed monitor",
+  "category": "location",
+  "icon": "zap",
+  "summary": "Live speed from location fixes, with max, average and a speed-limit alert.",
+  "description": "Works out speed from the GPS tracker's location fixes: the phone's own speed reading when it is reliable, otherwise the distance between fixes over time, smoothed and with bad fixes thrown away. Shows current, top and average speed, and alerts when the speed stays over a limit you set.",
+  "tags": ["speed", "speedometer", "driving", "vehicle", "car", "mph", "km/h", "speed limit"],
+  "voice": { "phrases": ["how fast am I going", "speed monitor", "speedometer", "monitor speed in the car", "speed limit alert"] },
+  "libraries": ["lib-notifications", "axf-ui"],
+  "gradleDeps": [],
+  "permissions": [
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "runtime": true,
+      "minSdk": 33,
+      "when": "config.limitAlert",
+      "rationaleTitle": "Speed alerts",
+      "rationale": "{{appName}} shows a notification when your speed stays over the limit you set."
+    }
+  ],
+  "requires": ["gps-tracker"],
+  "suggests": ["live-map", "group-tracker"],
+  "conflicts": [],
+  "boilerplates": { "recommended": ["dashboard", "map-centric"] },
+  "config": [
+    {
+      "id": "limitAlert",
+      "label": "Speed limit alert",
+      "kind": "toggle",
+      "default": true,
+      "userSetting": true,
+      "help": "Notify when the speed stays over the limit."
+    },
+    {
+      "id": "speedLimit",
+      "label": "Speed limit",
+      "kind": "slider",
+      "default": 110,
+      "min": 10,
+      "max": 250,
+      "step": 5,
+      "unit": "units.speed",
+      "userSetting": true,
+      "help": "In km/h or mph, following the GPS tracker's units."
+    },
+    {
+      "id": "limitHoldSeconds",
+      "label": "Alert after over the limit for",
+      "kind": "slider",
+      "default": 10,
+      "min": 0,
+      "max": 120,
+      "step": 5,
+      "unit": "s",
+      "help": "Ignores short bursts such as overtaking."
+    },
+    {
+      "id": "smoothing",
+      "label": "Smoothing",
+      "kind": "choice",
+      "default": "medium",
+      "options": [
+        { "value": "off", "label": "Off (raw)" },
+        { "value": "light", "label": "Light" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "strong", "label": "Strong" }
+      ],
+      "help": "Evens out jumps between fixes. Stronger reacts more slowly."
+    },
+    {
+      "id": "maxAccuracy",
+      "label": "Ignore fixes less accurate than",
+      "kind": "slider",
+      "default": 30,
+      "min": 5,
+      "max": 200,
+      "step": 5,
+      "unit": "m",
+      "help": "Fixes with a bigger error than this are not used for speed."
+    },
+    {
+      "id": "stillBelow",
+      "label": "Treat as standing still below",
+      "kind": "slider",
+      "default": 2,
+      "min": 0,
+      "max": 10,
+      "step": 1,
+      "unit": "units.speed",
+      "help": "GPS drifts when you are not moving; below this speed shows 0."
+    }
+  ],
+  "provides": ["speed"],
+  "screens": [
+    { "id": "speed", "label": "Speed", "route": "speed", "icon": "zap", "nav": true }
+  ],
+  "dataSources": [
+    { "id": "current-speed", "label": "Current speed", "kind": "detail", "screen": "speed" },
+    { "id": "speed-stats", "label": "Top and average speed", "kind": "card", "screen": "speed" }
+  ],
+  "shell": {
+    "navItems": [{ "id": "speed", "label": "Speed", "icon": "zap", "screen": "speed" }],
+    "toolbarActions": [{ "id": "reset-trip", "label": "Reset trip", "icon": "refresh", "screen": "speed" }],
+    "dataViews": [
+      { "source": "current-speed", "screen": "speed", "region": "main", "kind": "detail" },
+      { "source": "speed-stats", "screen": "speed", "region": "bottom", "kind": "cards" },
+      { "source": "current-speed", "screen": "map", "region": "card", "kind": "detail" }
+    ],
+    "settings": { "id": "speed", "label": "Speed", "items": ["limitAlert", "speedLimit"] }
+  },
+  "templateDir": "gen/templates/features/location/speed-monitor",
+  "template": {
+    "files": [
+      { "src": "SpeedCalculator.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/speed/SpeedCalculator.kt" },
+      { "src": "SpeedMonitor.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/speed/SpeedMonitor.kt" },
+      { "src": "SpeedScreen.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/speed/SpeedScreen.kt" },
+      { "src": "SpeedCalculatorTest.kt", "dest": "app/src/test/kotlin/{{packagePath}}/location/speed/SpeedCalculatorTest.kt" }
+    ]
+  },
+  "policy": [
+    "Speed is an estimate from GPS. The speed screen says so; do not present it as a certified measurement."
+  ]
+}

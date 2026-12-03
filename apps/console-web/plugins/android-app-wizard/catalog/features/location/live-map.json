@@ -1,0 +1,114 @@
+{
+  "id": "live-map",
+  "label": "Live map",
+  "category": "location",
+  "icon": "map",
+  "summary": "A map screen with your position, accuracy ring and trail.",
+  "description": "A full-screen map that follows you: your position with an accuracy ring, the recent trail, a recenter button and a status card with accuracy and speed. OpenStreetMap needs no account or key; Google Maps needs an API key from Google Cloud.",
+  "tags": ["map", "maps", "live map", "where am I", "trail", "openstreetmap", "google maps"],
+  "voice": { "phrases": ["show a map", "live map", "map screen", "show where I am"] },
+  "libraries": ["axf-ui"],
+  "gradleDeps": [
+    { "coords": "org.osmdroid:osmdroid-android:6.1.20", "when": "config.mapProvider == 'osm'" },
+    { "coords": "com.google.maps.android:maps-compose:6.2.1", "when": "config.mapProvider == 'google'" },
+    { "coords": "com.google.android.gms:play-services-maps:19.0.0", "when": "config.mapProvider == 'google'" }
+  ],
+  "permissions": [
+    { "name": "android.permission.INTERNET", "runtime": false, "when": "always" },
+    { "name": "android.permission.ACCESS_NETWORK_STATE", "runtime": false, "when": "always" }
+  ],
+  "manifest": {
+    "fragments": [{ "src": "AndroidManifest.google.fragment.xml", "when": "config.mapProvider == 'google'" }]
+  },
+  "requires": ["gps-tracker"],
+  "suggests": ["group-tracker", "speed-monitor"],
+  "conflicts": [],
+  "boilerplates": { "recommended": ["map-centric"] },
+  "config": [
+    {
+      "id": "mapProvider",
+      "label": "Map provider",
+      "kind": "choice",
+      "default": "osm",
+      "options": [
+        { "value": "osm", "label": "OpenStreetMap (free, no key)" },
+        { "value": "google", "label": "Google Maps (needs an API key)" }
+      ],
+      "help": "OpenStreetMap works out of the box. Google Maps needs a Maps SDK for Android key."
+    },
+    {
+      "id": "googleMapsApiKey",
+      "label": "Google Maps API key",
+      "kind": "text",
+      "default": "",
+      "secret": true,
+      "visibleWhen": "config.mapProvider == 'google'",
+      "help": "Kept out of the source: written to local.properties as MAPS_API_KEY and read at build time. Restrict it to your app's package and signing certificate in Google Cloud."
+    },
+    {
+      "id": "osmUserAgent",
+      "label": "Map tile user agent",
+      "kind": "text",
+      "default": "{{package}}",
+      "visibleWhen": "config.mapProvider == 'osm'",
+      "help": "OpenStreetMap asks every app to identify itself when loading map tiles. The app package is fine."
+    },
+    {
+      "id": "followMe",
+      "label": "Follow my position",
+      "kind": "toggle",
+      "default": true,
+      "userSetting": true,
+      "help": "Keeps the map centred on you until you pan it away."
+    },
+    {
+      "id": "showTrail",
+      "label": "Show my trail",
+      "kind": "toggle",
+      "default": true,
+      "userSetting": true,
+      "help": "Draws a line through your recent locations."
+    },
+    {
+      "id": "defaultZoom",
+      "label": "Starting zoom",
+      "kind": "slider",
+      "default": 16,
+      "min": 3,
+      "max": 20,
+      "step": 1,
+      "help": "3 shows a continent, 16 a few streets, 20 a single building."
+    }
+  ],
+  "provides": ["map"],
+  "screens": [
+    { "id": "map", "label": "Map", "route": "map", "icon": "map", "nav": true }
+  ],
+  "dataSources": [
+    { "id": "map-view", "label": "Map", "kind": "map", "screen": "map" }
+  ],
+  "shell": {
+    "navItems": [{ "id": "map", "label": "Map", "icon": "map", "screen": "map" }],
+    "toolbarActions": [{ "id": "recenter", "label": "Recenter", "icon": "flag", "screen": "map" }],
+    "dataViews": [{ "source": "map-view", "screen": "map", "region": "main", "kind": "map" }],
+    "settings": { "id": "location", "label": "Location", "items": ["followMe", "showTrail"] }
+  },
+  "templateDir": "gen/templates/features/location/live-map",
+  "template": {
+    "files": [
+      { "src": "MapMarker.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/map/MapMarker.kt" },
+      { "src": "MapConfig.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/map/MapConfig.kt" },
+      { "src": "LiveMap.osm.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/map/LiveMap.kt", "when": "config.mapProvider == 'osm'" },
+      { "src": "LiveMap.google.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/map/LiveMap.kt", "when": "config.mapProvider == 'google'" },
+      { "src": "LiveMapScreen.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/map/LiveMapScreen.kt" }
+    ],
+    "gradle": {
+      "when": "config.mapProvider == 'google'",
+      "manifestPlaceholders": { "MAPS_API_KEY": "localProperty:MAPS_API_KEY" }
+    }
+  },
+  "policy": [
+    "OpenStreetMap: the map shows the \"© OpenStreetMap contributors\" credit (the template keeps it visible). Heavy use should move to a commercial tile provider.",
+    "Google Maps: restrict the API key to the app's package name and SHA-1 in Google Cloud before publishing."
+  ]
+}

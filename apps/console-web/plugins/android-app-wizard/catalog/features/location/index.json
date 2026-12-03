@@ -1,0 +1,8 @@
+{
+  "category": "location",
+  "label": "Location & maps",
+  "description": "Track where you are, show it on a map, share it with your group, watch speed and get told when someone enters or leaves a place.",
+  "icon": "map",
+  "order": 30,
+  "features": ["gps-tracker", "live-map", "group-tracker", "speed-monitor", "geofence-alert"]
+}

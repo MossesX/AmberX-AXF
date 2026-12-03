@@ -1,0 +1,118 @@
+{
+  "id": "group-tracker",
+  "label": "Group tracker",
+  "category": "location",
+  "icon": "users",
+  "summary": "Everyone in your group on one live map.",
+  "description": "Shares your location with your group and shows every member on the live map with their name, how long ago they were seen and their battery. A banner on your own screen always says when you are sharing, with a Pause button. Locations travel over the group connection; pick End-to-end encryption so only the group can read them.",
+  "tags": ["group", "family", "friends", "share location", "find my family", "where is everyone", "kids"],
+  "voice": { "phrases": ["track my family", "track my kids", "group tracker", "see where everyone is", "share location with my group"] },
+  "libraries": ["axf-ui", "axf-data"],
+  "gradleDeps": [
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "runtime": true,
+      "minSdk": 29,
+      "when": "config.shareWhenClosed",
+      "rationaleTitle": "Share your location when the app is closed",
+      "rationale": "So your group can still see where you are when {{appName}} is closed, choose \"Allow all the time\" on the next screen. A notification stays on screen while you share, and you can pause sharing from it or from the app at any time."
+    }
+  ],
+  "requires": ["gps-tracker", "live-map"],
+  "suggests": ["e2e-encryption", "push-relay", "text-messaging", "multi-user", "speed-monitor", "geofence-alert"],
+  "conflicts": [],
+  "boilerplates": { "recommended": ["map-centric", "chat-social"] },
+  "config": [
+    {
+      "id": "shareInterval",
+      "label": "Share interval",
+      "kind": "slider",
+      "default": 30,
+      "min": 5,
+      "max": 600,
+      "step": 5,
+      "unit": "s",
+      "userSetting": true,
+      "help": "How often your location is sent to the group. Shorter is more live but uses more battery and data."
+    },
+    {
+      "id": "staleAfter",
+      "label": "Mark as out of date after",
+      "kind": "slider",
+      "default": 10,
+      "min": 1,
+      "max": 120,
+      "step": 1,
+      "unit": "min",
+      "help": "A member's marker greys out when their last location is older than this."
+    },
+    {
+      "id": "shareWhenClosed",
+      "label": "Share when the app is closed",
+      "kind": "toggle",
+      "default": true,
+      "help": "Keeps sharing in the background. Needs \"Allow all the time\" location; turns on background tracking for the GPS tracker."
+    },
+    {
+      "id": "shareBattery",
+      "label": "Share battery level",
+      "kind": "toggle",
+      "default": true,
+      "userSetting": true,
+      "help": "Shows each member's battery next to their name."
+    },
+    {
+      "id": "sharingBanner",
+      "label": "Sharing banner text",
+      "kind": "text",
+      "default": "Your location is shared with your group",
+      "help": "Always shown on the member's own screen while sharing. It cannot be turned off."
+    },
+    {
+      "id": "allowPause",
+      "label": "Members can pause sharing",
+      "kind": "toggle",
+      "default": true,
+      "userSetting": true,
+      "help": "Shows a Pause button on the sharing banner."
+    }
+  ],
+  "sets": [
+    { "feature": "gps-tracker", "config": "background", "value": true, "when": "config.shareWhenClosed" }
+  ],
+  "provides": ["group-locations"],
+  "screens": [
+    { "id": "group-map", "label": "Group", "route": "group", "icon": "users", "nav": true }
+  ],
+  "dataSources": [
+    { "id": "group-members", "label": "Group members", "kind": "list", "screen": "group-map" },
+    { "id": "group-member-locations", "label": "Member locations", "kind": "map", "screen": "group-map" }
+  ],
+  "shell": {
+    "navItems": [{ "id": "group", "label": "Group", "icon": "users", "screen": "group-map" }],
+    "toolbarActions": [{ "id": "pause-sharing", "label": "Pause sharing", "icon": "pause", "screen": "group-map" }],
+    "dataViews": [
+      { "source": "group-member-locations", "screen": "group-map", "region": "main", "kind": "map" },
+      { "source": "group-members", "screen": "group-map", "region": "bottom", "kind": "list" }
+    ],
+    "settings": { "id": "group-sharing", "label": "Location sharing", "items": ["shareInterval", "shareBattery", "allowPause"] }
+  },
+  "templateDir": "gen/templates/features/location/group-tracker",
+  "template": {
+    "files": [
+      { "src": "GroupMember.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/group/GroupMember.kt" },
+      { "src": "GroupLocationTransport.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/group/GroupLocationTransport.kt" },
+      { "src": "GroupLocations.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/group/GroupLocations.kt" },
+      { "src": "SharingBanner.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/group/SharingBanner.kt" },
+      { "src": "GroupMapScreen.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/group/GroupMapScreen.kt" },
+      { "src": "GroupMemberTest.kt", "dest": "app/src/test/kotlin/{{packagePath}}/location/group/GroupMemberTest.kt" }
+    ]
+  },
+  "policy": [
+    "Location sharing with other people: the app shows a prominent in-app disclosure (who sees the location, how often, and how to stop) before the first share. The template's sharing banner stays visible while sharing.",
+    "Data safety form: declare precise location as collected and shared with other users; say whether it is end-to-end encrypted."
+  ]
+}

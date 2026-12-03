@@ -1,0 +1,134 @@
+{
+  "id": "geofence-alert",
+  "label": "Geofence alerts",
+  "category": "location",
+  "icon": "shield",
+  "summary": "Get told when someone arrives at or leaves a place.",
+  "description": "Named places with a radius (home, school, the carnival gate). Sends a notification on arrive, leave or stay longer than a set time. Works from the GPS tracker's own fixes, so it needs no extra Google service, and allows for the fix's accuracy so a jumpy GPS does not trigger false alerts.",
+  "tags": ["geofence", "zone", "arrive", "leave", "safe zone", "home", "school", "alert"],
+  "voice": { "phrases": ["tell me when they leave", "geofence", "alert when someone arrives", "safe zones", "arrival alerts"] },
+  "libraries": ["lib-notifications", "axf-ui", "axf-data"],
+  "gradleDeps": [
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "androidx.datastore:datastore-preferences:1.1.1"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "runtime": true,
+      "minSdk": 29,
+      "when": "config.alertWhenClosed",
+      "rationaleTitle": "Alerts when the app is closed",
+      "rationale": "To tell you when someone arrives at or leaves a place while {{appName}} is closed, choose \"Allow all the time\" on the next screen. The tracking notification stays on screen while it watches."
+    },
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "runtime": true,
+      "minSdk": 33,
+      "when": "always",
+      "rationaleTitle": "Place alerts",
+      "rationale": "{{appName}} shows a notification when someone arrives at or leaves one of your places."
+    }
+  ],
+  "requires": ["gps-tracker"],
+  "suggests": ["live-map", "group-tracker", "notifications"],
+  "conflicts": [],
+  "boilerplates": { "recommended": ["map-centric", "dashboard"] },
+  "config": [
+    {
+      "id": "events",
+      "label": "Alert on",
+      "kind": "choice",
+      "default": "enter-exit",
+      "options": [
+        { "value": "enter-exit", "label": "Arrive and leave" },
+        { "value": "enter", "label": "Arrive only" },
+        { "value": "exit", "label": "Leave only" },
+        { "value": "all", "label": "Arrive, leave and long stays" }
+      ],
+      "userSetting": true,
+      "help": "Which changes send a notification."
+    },
+    {
+      "id": "defaultRadius",
+      "label": "Default radius",
+      "kind": "slider",
+      "default": 150,
+      "min": 50,
+      "max": 2000,
+      "step": 50,
+      "unit": "m",
+      "help": "Size of a new place. Under 100 m can miss arrivals when GPS is weak indoors."
+    },
+    {
+      "id": "dwellMinutes",
+      "label": "Long stay after",
+      "kind": "slider",
+      "default": 30,
+      "min": 1,
+      "max": 240,
+      "step": 1,
+      "unit": "min",
+      "visibleWhen": "config.events == 'all'",
+      "help": "Sends a long-stay alert after this long in one place."
+    },
+    {
+      "id": "alertWhenClosed",
+      "label": "Alert when the app is closed",
+      "kind": "toggle",
+      "default": true,
+      "help": "Needs \"Allow all the time\" location; turns on background tracking for the GPS tracker."
+    },
+    {
+      "id": "starterPlaces",
+      "label": "Starter places",
+      "kind": "text",
+      "default": "Home",
+      "help": "Comma-separated names the app suggests on first run. Each is placed where the user is when they confirm it."
+    },
+    {
+      "id": "maxPlaces",
+      "label": "Most places",
+      "kind": "slider",
+      "default": 20,
+      "min": 1,
+      "max": 100,
+      "step": 1,
+      "help": "Upper limit on how many places a user can add."
+    }
+  ],
+  "sets": [
+    { "feature": "gps-tracker", "config": "background", "value": true, "when": "config.alertWhenClosed" }
+  ],
+  "provides": ["geofences"],
+  "screens": [
+    { "id": "places", "label": "Places", "route": "places", "icon": "shield", "nav": true }
+  ],
+  "dataSources": [
+    { "id": "places", "label": "Places", "kind": "list", "screen": "places" },
+    { "id": "place-events", "label": "Arrivals and departures", "kind": "list", "screen": "places" }
+  ],
+  "shell": {
+    "navItems": [{ "id": "places", "label": "Places", "icon": "shield", "screen": "places" }],
+    "toolbarActions": [{ "id": "add-place", "label": "Add place here", "icon": "plus", "screen": "places" }],
+    "dataViews": [
+      { "source": "places", "screen": "places", "region": "main", "kind": "list" },
+      { "source": "place-events", "screen": "places", "region": "bottom", "kind": "list" }
+    ],
+    "settings": { "id": "places", "label": "Places", "items": ["events"] }
+  },
+  "templateDir": "gen/templates/features/location/geofence-alert",
+  "template": {
+    "files": [
+      { "src": "Geofence.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/geofence/Geofence.kt" },
+      { "src": "GeofenceEvaluator.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/geofence/GeofenceEvaluator.kt" },
+      { "src": "GeofenceStore.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/geofence/GeofenceStore.kt" },
+      { "src": "GeofenceMonitor.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/geofence/GeofenceMonitor.kt" },
+      { "src": "PlacesScreen.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/geofence/PlacesScreen.kt" },
+      { "src": "GeofenceEvaluatorTest.kt", "dest": "app/src/test/kotlin/{{packagePath}}/location/geofence/GeofenceEvaluatorTest.kt" }
+    ]
+  },
+  "policy": [
+    "Alerts about another person's arrival or departure: the tracked member must know and agree. Pair with Group tracker so the sharing banner is shown on their phone."
+  ]
+}

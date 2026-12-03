@@ -1,0 +1,198 @@
+{
+  "id": "gps-tracker",
+  "label": "GPS tracker",
+  "category": "location",
+  "icon": "flag",
+  "summary": "Records your location with a visible notification while tracking.",
+  "description": "A foreground location service that keeps a notification on screen the whole time it runs, with a Stop button. Fixes go into one shared location store that the map, group, speed and geofence features read. Asks for location step by step with a clear explanation first, and only asks for background location when you turn it on.",
+  "tags": ["gps", "location", "tracking", "track", "position", "foreground service", "trail"],
+  "voice": { "phrases": ["track my location", "gps tracker", "record where I go", "location tracking"] },
+  "libraries": ["lib-notifications", "axf-ui", "axf-data"],
+  "gradleDeps": [
+    { "coords": "com.google.android.gms:play-services-location:21.3.0", "when": "config.provider == 'fused'" },
+    "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0",
+    "androidx.lifecycle:lifecycle-service:2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-compose:2.8.7"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.ACCESS_COARSE_LOCATION",
+      "runtime": true,
+      "when": "always",
+      "rationaleTitle": "Use your location",
+      "rationale": "{{appName}} uses your location while tracking is on, to show where you are and record your trail. A notification stays on screen the whole time, and you can stop it there."
+    },
+    {
+      "name": "android.permission.ACCESS_FINE_LOCATION",
+      "runtime": true,
+      "when": "config.accuracy != 'low'",
+      "rationaleTitle": "Use your precise location",
+      "rationale": "Precise location keeps the map and your trail accurate to a few metres. If you choose approximate, tracking still works but is only accurate to about a kilometre."
+    },
+    {
+      "name": "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "runtime": true,
+      "minSdk": 29,
+      "when": "config.background",
+      "rationaleTitle": "Keep tracking when the app is closed",
+      "rationale": "To keep recording when {{appName}} is closed or the screen is off, choose \"Allow all the time\" on the next screen. The tracking notification stays visible, and you can stop tracking from it at any time."
+    },
+    { "name": "android.permission.FOREGROUND_SERVICE", "runtime": false, "when": "always" },
+    { "name": "android.permission.FOREGROUND_SERVICE_LOCATION", "runtime": false, "minSdk": 34, "when": "always" },
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "runtime": true,
+      "minSdk": 33,
+      "when": "always",
+      "rationaleTitle": "Show the tracking notification",
+      "rationale": "While tracking is on, {{appName}} shows a notification so you always know your location is being recorded, with a button to stop."
+    },
+    { "name": "android.permission.RECEIVE_BOOT_COMPLETED", "runtime": false, "when": "config.resumeAfterRestart" }
+  ],
+  "manifest": {
+    "fragments": [
+      { "src": "AndroidManifest.fragment.xml" },
+      { "src": "AndroidManifest.boot.fragment.xml", "when": "config.resumeAfterRestart" }
+    ],
+    "services": [{ "name": "{{package}}.location.LocationTrackingService", "foregroundServiceType": "location" }],
+    "receivers": [{ "name": "{{package}}.location.TrackingBootReceiver", "when": "config.resumeAfterRestart" }]
+  },
+  "requires": [],
+  "suggests": ["live-map", "notifications", "settings"],
+  "conflicts": [],
+  "boilerplates": { "recommended": ["map-centric", "dashboard", "tabbed"] },
+  "config": [
+    {
+      "id": "updateInterval",
+      "label": "Update interval",
+      "kind": "slider",
+      "default": 10,
+      "min": 1,
+      "max": 300,
+      "step": 1,
+      "unit": "s",
+      "userSetting": true,
+      "help": "How often a new location is taken. Shorter is smoother but uses more battery."
+    },
+    {
+      "id": "minDistance",
+      "label": "Minimum movement",
+      "kind": "slider",
+      "default": 5,
+      "min": 0,
+      "max": 200,
+      "step": 5,
+      "unit": "m",
+      "help": "Skip updates until you have moved this far. 0 takes every update."
+    },
+    {
+      "id": "accuracy",
+      "label": "Accuracy",
+      "kind": "choice",
+      "default": "high",
+      "options": [
+        { "value": "high", "label": "High (GPS)" },
+        { "value": "balanced", "label": "Balanced (about 100 m)" },
+        { "value": "low", "label": "Low (city level, least battery)" }
+      ],
+      "userSetting": true,
+      "help": "High uses GPS. Low does not ask for precise location at all."
+    },
+    {
+      "id": "units",
+      "label": "Units",
+      "kind": "choice",
+      "default": "metric",
+      "options": [
+        { "value": "metric", "label": "Metric (km, km/h)" },
+        { "value": "imperial", "label": "Imperial (mi, mph)" }
+      ],
+      "userSetting": true,
+      "help": "Used for distances and speeds everywhere in the app."
+    },
+    {
+      "id": "provider",
+      "label": "Location source",
+      "kind": "choice",
+      "default": "fused",
+      "options": [
+        { "value": "fused", "label": "Google Play services (best accuracy and battery)" },
+        { "value": "platform", "label": "Android only (works without Google Play)" }
+      ],
+      "help": "Android only is for phones without Google Play services."
+    },
+    {
+      "id": "background",
+      "label": "Track when the app is closed",
+      "kind": "toggle",
+      "default": false,
+      "help": "Asks for \"Allow all the time\" location. Google Play reviews apps that use it; the review step lists what to declare."
+    },
+    {
+      "id": "resumeAfterRestart",
+      "label": "Resume after the phone restarts",
+      "kind": "toggle",
+      "default": false,
+      "help": "Starts tracking again after a restart if it was on. Needs tracking when the app is closed."
+    },
+    {
+      "id": "trailLength",
+      "label": "Trail length",
+      "kind": "slider",
+      "default": 500,
+      "min": 0,
+      "max": 5000,
+      "step": 100,
+      "unit": "points",
+      "help": "How many recent locations are kept for the trail on the map."
+    },
+    {
+      "id": "notificationTitle",
+      "label": "Notification title",
+      "kind": "text",
+      "default": "Location tracking is on",
+      "help": "Shown in the notification while tracking. It is visible on the lock screen, so keep it free of anything private."
+    },
+    {
+      "id": "notificationText",
+      "label": "Notification text",
+      "kind": "text",
+      "default": "Tap to open. Use Stop to turn tracking off.",
+      "help": "Second line of the tracking notification."
+    }
+  ],
+  "provides": ["location"],
+  "screens": [],
+  "dataSources": [
+    { "id": "current-location", "label": "Current location", "kind": "detail", "screen": "map" },
+    { "id": "location-trail", "label": "Location trail", "kind": "map", "screen": "map" },
+    { "id": "tracking-status", "label": "Tracking status", "kind": "card", "screen": "map" }
+  ],
+  "shell": {
+    "toolbarActions": [{ "id": "toggle-tracking", "label": "Start or stop tracking", "icon": "play", "screen": "all" }],
+    "dataViews": [{ "source": "tracking-status", "screen": "home", "region": "header", "kind": "cards" }],
+    "settings": { "id": "location", "label": "Location", "items": ["updateInterval", "accuracy", "units"] }
+  },
+  "templateDir": "gen/templates/features/location/gps-tracker",
+  "template": {
+    "files": [
+      { "src": "LocationFix.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/LocationFix.kt" },
+      { "src": "LocationConfig.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/LocationConfig.kt" },
+      { "src": "LocationStore.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/LocationStore.kt" },
+      { "src": "LocationSource.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/LocationSource.kt" },
+      { "src": "FusedLocationSource.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/PlatformSource.kt", "when": "config.provider == 'fused'" },
+      { "src": "AndroidLocationSource.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/PlatformSource.kt", "when": "config.provider == 'platform'" },
+      { "src": "LocationTrackingService.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/LocationTrackingService.kt" },
+      { "src": "TrackingBootReceiver.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/TrackingBootReceiver.kt", "when": "config.resumeAfterRestart" },
+      { "src": "LocationPermissions.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/LocationPermissions.kt" },
+      { "src": "TrackingCard.kt", "dest": "app/src/main/kotlin/{{packagePath}}/location/TrackingCard.kt" },
+      { "src": "ic_stat_location.xml", "dest": "app/src/main/res/drawable/ic_stat_location.xml" },
+      { "src": "LocationFixTest.kt", "dest": "app/src/test/kotlin/{{packagePath}}/location/LocationFixTest.kt" }
+    ]
+  },
+  "policy": [
+    "Foreground service type \"location\": declare it in Play Console (App content, Foreground service permissions) with a short video of the notification.",
+    "Background location (only when \"Track when the app is closed\" is on): fill in the Location permissions declaration and show the in-app explanation before asking. The template shows it.",
+    "Privacy policy: required, and must say what location data is collected and who sees it."
+  ]
+}
