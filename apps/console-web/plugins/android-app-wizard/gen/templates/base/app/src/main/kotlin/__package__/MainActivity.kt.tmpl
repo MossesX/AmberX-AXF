@@ -1,0 +1,15 @@
+package {{package}}
+
+import androidx.compose.runtime.Composable
+import ai.amberx.axf.platform.AxfActivity
+
+/**
+ * The single activity. AxfActivity provides AxfRoot (theme, overlays, locals); [AppNavHost] renders the shell
+ * and the screens of the nav graph. Settings comes from lib-settings and is always reachable from the shell.
+ */
+class MainActivity : AxfActivity() {
+    @Composable
+    override fun Content() {
+        AppNavHost()
+    }
+}

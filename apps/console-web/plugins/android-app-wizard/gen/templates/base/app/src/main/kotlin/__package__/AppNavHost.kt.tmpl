@@ -1,0 +1,14 @@
+package {{package}}
+
+import androidx.compose.runtime.Composable
+import ai.amberx.axf.ui.shell.AppShell
+{{gen.navHostImports}}
+
+/**
+ * The app's nav host: the framework shell (nav menu, toolbars, app menu: all assets) around the screens in
+ * [AppGraph]. Views that feature modules register themselves (sign-in, settings, …) are merged in by the shell.
+ */
+@Composable
+fun AppNavHost() {
+    {{gen.navHostBody}}
+}

@@ -1,0 +1,19 @@
+package {{package}}.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.theme.Axf
+
+/** A screen of the nav graph that no feature fills yet. Replace it with your own composable in [{{package}}.AppGraph]. */
+@Composable
+fun PlaceholderScreen(title: String, description: String) {
+    Column(Modifier.padding(Axf.space.two)) {
+        AxfCard(title = title) {
+            AxfText(description)
+        }
+    }
+}

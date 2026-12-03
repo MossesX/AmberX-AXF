@@ -1,0 +1,18 @@
+package {{package}}
+
+import ai.amberx.axf.kernel.contract.RouteSpec
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.RouteContribution
+
+/** The app's own module: one route per screen of the nav graph ([AppGraph]). Add actions, settings groups and dialogs here. */
+class AppModule : BaseModule("{{package}}", "{{appName}}") {
+    override val dependsOn: List<String> = listOf("ai.amberx.axf.settings", "ai.amberx.axf.logging")
+
+    override fun register(ctx: ModuleContext) {
+        for (screen in AppGraph.screens) {
+            ctx.extensions.contribute(ExtensionPoints.ROUTES, id, RouteContribution(RouteSpec(screen.id, screen.title, icon = screen.icon, module = id)))
+        }
+    }
+}

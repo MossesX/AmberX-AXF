@@ -1,0 +1,17 @@
+package {{package}}
+
+import ai.amberx.axf.kernel.module.AxfModule
+import ai.amberx.axf.platform.AxfApplication
+{{gen.moduleImports}}
+
+/**
+ * {{appName}}: builds the kernel from app/src/main/assets/axf (manifest + assets) and these modules.
+ * AxfApplication adds the platform and assets modules itself. The list below is the framework base, the
+ * libraries the picked features use, the features' own modules and the app module.
+ */
+class App : AxfApplication() {
+    override fun modules(): List<AxfModule> = listOf(
+        {{gen.modules}}
+    )
+    {{gen.onCreate}}
+}
