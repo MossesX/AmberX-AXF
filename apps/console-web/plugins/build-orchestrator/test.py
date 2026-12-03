@@ -303,6 +303,21 @@ try:
         check(False, "fix-prs: an unknown build is a 404")
     except srv.HTTPException as e:
         check(e.status_code == 404, "fix-prs: an unknown build is a 404")
+    # fix-merge-failed: GET fix-merge/<id> and GET fix-merge are the orchestrator CLI's `fix-merge [<id>]` (the same record over MCP)
+    srv.build_fix_merge("alpha")
+    check("orchestrator.mjs" in _calls[-1][1] and _calls[-1][2:4] == ["fix-merge", "alpha"] and _calls[-1][-1] == "--json", "fix-merge: orchestrator.mjs fix-merge <id> --json")
+    srv.fix_merge_list()
+    check(_calls[-1][2:] == ["fix-merge", "--json"], "fix-merge list: orchestrator.mjs fix-merge --json")
+    try:
+        srv.build_fix_merge("../x")
+        check(False, "fix-merge: a bad id is refused")
+    except srv.HTTPException as e:
+        check(e.status_code == 400, "fix-merge: a bad id is a 400")
+    try:
+        srv.build_fix_merge("no-such-build")
+        check(False, "fix-merge: an unknown build is a 404")
+    except srv.HTTPException as e:
+        check(e.status_code == 404, "fix-merge: an unknown build is a 404")
     asyncio.run(srv.build_retry("alpha", _Req({}, True)))
     cmd = _calls[-1]
     check(cmd[2:4] == ["retry", "alpha"] and cmd[4] == "--by" and cmd[5] == "Brett" and "--why" not in cmd, "retry: no strategy, by Brett")
@@ -356,6 +371,68 @@ check(srv.plugin_services.get("console-focus@1") is not None, "provided as conso
 
 # custom groups and custom tabs (Nov 13 2026): the routes run groups.mjs on a scratch store and pipeline dir
 import asyncio  # noqa: E402
+
+# ---- fix-merge-failed on the real CLIs: every list and get says the status with fixMergeFailure, ?status= cuts to it
+_fm = Path(tempfile.mkdtemp())
+_rec = {"at": "2026-12-02T05:10:00.000Z", "mergeSha": "a" * 40, "revertSha": "b" * 40, "failed": ["lander tests", "console health"], "fixBuild": "fm-fix"}
+_done = [{"id": "s1", "text": "x", "model": "Opus", "done": True, "doneAt": "2026-12-02T04:00:00.000Z"}]
+(_fm / "store.json").write_text(json.dumps({"$axf": "builds@1", "rev": 3, "builds": [
+    {"id": "fm-orig", "title": "FM orig", "status": "fix-merge-failed", "profiles": ["all"], "steps": _done, "pr": "https://github.com/o/r/pull/1064", "fixMergeFailure": _rec},
+    {"id": "fm-fix", "title": "FM fix", "status": "running", "profiles": ["all"], "steps": [{"id": "s1", "text": "fix", "model": "Fable"}]},
+    {"id": "fm-other", "title": "FM other", "status": "pending", "profiles": ["all"], "steps": [{"id": "s1", "text": "x", "model": "Opus"}]}]}))
+_env = {"AXF_BUILDS_STORE": str(_fm / "store.json"), "AXF_PIPELINE_DIR": str(_fm / "pipe"), "AXF_BUILD_PROFILE": "all", "AXF_BUILDS_LIVE": "0", "AXF_BUILDS_EXPORT": "0",
+        "AXF_BUILD_HOOKS": "off", "AXF_SHIPPED": "off", "AXF_DATA_DIR": "off", "AXF_CREW_SAY": "off", "AXF_PIPELINE_CONSOLE": "off"}
+_saved = {k: os.environ.get(k) for k in _env}
+os.environ.update(_env)
+_real_health, srv.ensure_health = srv.ensure_health, lambda: None
+try:
+    srv.readcache.invalidate("build-orchestrator:")
+    FM = srv.FIX_MERGE_FAILED
+    r = srv.build_fix_merge("fm-orig")
+    check(r["ok"] and r["status"] == FM and r["failed"] is True and r["fixMergeFailure"] == _rec and r["failedChecks"] == _rec["failed"], "GET fix-merge/<id>: the status and the record as the store keeps it")
+    check(r["fixBuild"] == {"id": "fm-fix", "title": "FM fix", "status": "running", "pr": "", "branch": "", "landed": False} and r["waitsFor"] == "fix-build" and r["returnsTo"] == "queued", "GET fix-merge/<id>: the fix build, what it waits for and where it goes back to")
+    check("lander tests, console health" in r["line"] and "bbbbbbbbb" in r["line"] and r["target"] == "row:fm-orig", "GET fix-merge/<id>: one plain line and the deep link")
+    check(srv.build_fix_merge("fm-fix")["fixes"] == "fm-orig", "GET fix-merge/<fix build>: answers with the build it fixes")
+    r = srv.build_fix_merge("fm-other")
+    check(r["ok"] and r["failed"] is False and r["fixMergeFailure"] is None, "GET fix-merge/<id>: a build with no such record says so")
+    try:
+        srv.build_fix_merge("fm-no-such-build")
+        check(False, "GET fix-merge/<id>: an unknown build is a 404")
+    except srv.HTTPException as e:
+        check(e.status_code == 404, "GET fix-merge/<id>: an unknown build is a 404")
+    r = srv.fix_merge_list()
+    check(r["ok"] and r["status"] == FM and r["count"] == 1 and [x["build"] for x in r["builds"]] == ["fm-orig"], "GET fix-merge: every build in fix-merge-failed")
+    st = srv.state()
+    row = next(x for x in st["state"]["builds"] if x["id"] == "fm-orig")
+    check(row["status"] == FM and row["fixMergeFailure"] == _rec, "GET /state: the build reads fix-merge-failed (never Pending) with fixMergeFailure")
+    st = srv.state(status=FM)
+    check([x["id"] for x in st["state"]["builds"]] == ["fm-orig"] and st["total"] == 1, "GET /state?status=fix-merge-failed: the status filter")
+    t = srv.status_table()
+    row = next(x for x in t["rows"] if x["id"] == "fm-orig")
+    check(row["status"] == FM and row["fixMergeFailure"] == _rec, "GET /table: the row says fix-merge-failed with fixMergeFailure")
+    t = srv.status_table(status=FM)
+    check([x["id"] for x in t["rows"]] == ["fm-orig"] and t["total"] == 1, "GET /table?status=fix-merge-failed: the status filter")
+    check(srv.status_table(queue=True)["rows"] == [], "GET /table?queue=1: a fix-merge-failed build is not in the merge queue")
+    p = srv.pipeline_status()
+    row = next(x for x in p["tabs"]["errors"] if x["id"] == "fm-orig")
+    check(row["status"] == FM and row["fixMergeFailure"] == _rec, "GET /pipeline: the Errors tab row says fix-merge-failed with fixMergeFailure")
+    check(not any(x["id"] == "fm-orig" for rows in p["table"].values() for x in rows), "GET /pipeline: in no Pending / Queue / Building table")
+    p = srv.pipeline_status(status=FM)
+    check([x["id"] for x in p["tabs"]["errors"]] == ["fm-orig"] and p["tabs"]["pending"] == [] and p["tabs"]["active"] == [], "GET /pipeline?status=fix-merge-failed: the status filter on every list")
+    tab = srv.pipeline_tab("errors", status=FM)
+    check([x["id"] for x in tab["rows"]] == ["fm-orig"] and tab["rows"][0]["fixMergeFailure"] == _rec, "GET /pipeline/tab/errors?status=fix-merge-failed")
+    # the CLI and the dispatcher (list --status, fix-merge, skip until the fix build is complete, back in the Queue): its
+    # own scratch store, run here so the one plugin self-test CI finds by glob covers it
+    _p = subprocess.run(["node", str(HERE / "test" / "fix-merge.test.mjs")], capture_output=True, text=True, timeout=300)
+    check(_p.returncode == 0 and "tests passed" in _p.stdout, f"test/fix-merge.test.mjs: the CLI and dispatcher tests pass ({(_p.stdout + _p.stderr).strip()[-400:]})")
+finally:
+    srv.ensure_health = _real_health
+    srv.readcache.invalidate("build-orchestrator:")
+    for k, v in _saved.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
 
 _gd = Path(tempfile.mkdtemp())
 (_gd / "store.json").write_text(json.dumps({"$axf": "builds@1", "rev": 1, "builds": [

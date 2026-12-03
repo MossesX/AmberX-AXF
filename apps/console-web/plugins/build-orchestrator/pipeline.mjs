@@ -75,6 +75,11 @@
  *                                  file a build with the orchestrator (the id is assigned here) and, with --queue, put it in the
  *                                  Queue. Every former launch path (Build manager Start, Fix with Claude, feature assist) calls this.
  *   … show <id>                    one build as the table shows it (status, steps, pipeline record)
+ *                                  A build in fix-merge-failed (its merge right after a green fix PR broke the smoke test on
+ *                                  main and was reverted) shows in the Errors tab with `fixMergeFailure` on its row; the tick
+ *                                  skips it until its fix build is complete, then puts it back in the Queue (fixMergeRound; a
+ *                                  Pipeline 2.0 build is put back at build-complete by the lander). Read it with
+ *                                  `orchestrator.mjs fix-merge <id>`
  *   … aliases [--apply] [--all]    builds whose id is not a valid build name (made before build-id@1) and the short alias each
  *                                  gets; --apply saves them (the tick does this for builds that may still run or land; --all
  *                                  takes in finished, archived and deleted ones). Every command takes the alias for the id.
@@ -142,7 +147,7 @@ import { shipLanded } from '../../../../framework/cli/shipped.mjs';
 import { crewSay } from '../../../../framework/cli/crew-say.mjs';
 import { reapFirstSync } from '../../../../framework/cli/reaper.mjs';
 import { normPriority } from '../../../../framework/core/build-priority.mjs';
-import { act as orchAct } from './orchestrator.mjs';
+import { act as orchAct, fixMergeList } from './orchestrator.mjs';
 import { editConfig as editWorkersConfig, paths as workerPaths, reap as workersReap, status as workersStatus, route as workerRoute } from '../../../../deploy/claude-workers.mjs';
 import { childEnv, paths as loginPaths, release as releaseLogin, snapshot as snapshotLogin } from '../../../../deploy/claude-login.mjs';
 import * as SW from '../../../../deploy/account-switch.mjs';
@@ -334,8 +339,8 @@ export function projectScope() {
   const known = new Set(reg.projects.map((p) => p.profile));
   return { active: activeProject(reg), profile: profile(), archived, known, projects: reg.projects };
 }
-/** Builds the dispatcher may run: not deleted, and in at least one project that is listed and not archived. */
-export const runnable = (store, scope = projectScope()) => legacyLive(store).filter((b) => !(b.profiles ?? []).length || (b.profiles ?? []).some((p) => !scope.archived.has(p) && (scope.known.has(p) || p === scope.profile)));
+/** Builds the dispatcher may run: not deleted, not in fix-merge-failed (it waits for its fix build), and in at least one project that is listed and not archived. */
+export const runnable = (store, scope = projectScope()) => legacyLive(store).filter((b) => b.status !== BP.FIX_MERGE_FAILED).filter((b) => !(b.profiles ?? []).length || (b.profiles ?? []).some((p) => !scope.archived.has(p) && (scope.known.has(p) || p === scope.profile)));
 const rulesOf = (store) => storeCore.projectOrchestrator(store, profile()).rules;
 
 /** Agent slots as agent-slots.mjs status shows them (finished sessions pruned), or a quiet default without a store. */
@@ -398,6 +403,8 @@ const row = (b) => {
   return { id: b.id, alias: b.alias ?? '', title: b.title, status: b.status, priority: priorityLabel(effectivePriority(b)), steps: { done: p.done, total: p.total, left: p.total - p.done - p.skipped }, minutesLeft: p.minutesLeft,
     nextModel: BP.nextModel(b), nextStep: nx.step ? `${nx.step.id} ${nx.step.text}`.slice(0, 200) : '', needsApproval: nx.needsApproval, needsSplit: P.needsSplit(b), pipeline: b.pipeline ?? null, said: subtitle(b.origin, 160), branch: b.branch, pr: b.pr, createdAt: b.createdAt, updatedAt: b.updatedAt,
     tab: BP.tabOf(b), held: BP.isHeld(b), actions: BP.actionsFor(b), deleted: !!b.deleted, deletedAt: b.deletedAt ?? '', builtAt: b.builtAt ?? '', demo: b.demo === true, requeue: requeueOf(b), stuck: P.stuckAfterPhase(b), stepList: (b.steps ?? []).slice(0, 40).map((x) => ({ id: x.id, text: str(x.text, 160), model: x.model, estimate: x.estimate ?? '', done: !!x.done, skip: !!x.skip })),
+    // fix-merge-failed: the store's record of the reverted merge ({ at, mergeSha, revertSha, failed, fixBuild }), null on every other build
+    fixMergeFailure: BP.normFixMergeFailure(b.fixMergeFailure),
     ...attemptsView(b) };
 };
 /** done-means-merged@1 on a row: every attempt, the open failure, the merge + verify evidence, the escalation, what the ladder tries next. */
@@ -1816,6 +1823,46 @@ export function handLandingToLander() {
   return out;
 }
 
+/**
+ * fix-merge-failed (Brett, Dec 2 2026: merge the original right after its fix lands, smoke test, revert on break). A
+ * build in this status is nobody's to start: the dispatcher skips it until the Fable fix build named in its record
+ * (`fixMergeFailure.fixBuild`) is complete, then puts it back in the Queue. → { waits: [{ id, why, fixBuild }], returned: [{ id, status, fixBuild }] }
+ *   waits     one line per build still waiting (no fix build filed, it has not landed, or the lander has it), as the
+ *             plan's waits read
+ *   returned  the builds@1 builds put back in the Queue (`queued`)
+ * A Pipeline 2.0 build is put back by the lander, never here: its way back is `build-complete`, the status the lander
+ * takes builds from, and the lander starts the new landing run in that same write (the reverted PR and its fix chain
+ * are closed, deploy/lander/run.mjs). Put back from here it would land on the record of the run that was reverted.
+ * The store checks every move (the fix build must have landed), so a second pass changes nothing.
+ */
+export function fixMergeRound({ by = 'dispatcher' } = {}) {
+  const waits = []; const returned = [];
+  for (const row of fixMergeList().builds) {
+    const fixId = row.fixBuild?.id || '';
+    if (!fixId) { waits.push({ id: row.build, fixBuild: '', why: `${BP.FIX_MERGE_FAILED}: its merge was reverted on main; no fix build is filed yet` }); continue; }
+    if (!row.fixBuild.landed) { waits.push({ id: row.build, fixBuild: fixId, why: `${BP.FIX_MERGE_FAILED}: waits for fix build ${fixId} (${row.fixBuild.status || 'not in the store'})` }); continue; }
+    const b = readBuild(row.build);
+    if (!b || b.status !== BP.FIX_MERGE_FAILED) continue;
+    if (b.flow === P2.FLOW) { waits.push({ id: b.id, fixBuild: fixId, why: `${BP.FIX_MERGE_FAILED}: fix build ${fixId} landed; the lander puts it back at build-complete on its next pass` }); continue; }
+    try {
+      const at = nowIso(); let to = '';
+      const w = updateBuild(b.id, (rec) => {
+        if (!rec || rec.status !== BP.FIX_MERGE_FAILED || rec.flow === P2.FLOW) return;
+        to = BP.fixMergeReturn(rec);
+        rec.status = to; rec.builtAt = '';
+        rec.pipeline = BP.normPipeline({ ...(rec.pipeline ?? {}), note: '', queuedAt: at, queuedBy: by }) ?? undefined;
+        rec.notes.push({ text: `Fix build ${fixId} landed: back in the Queue after its merge was reverted on main (${str(rec.fixMergeFailure?.revertSha, 9) || 'revert'}).`, at, by });
+        rec.updatedAt = at;
+      }, { by, action: 'pipeline:fix-merge-return', note: b.id });
+      const now = readBuild(b.id);
+      if (!to || !now || now.status === BP.FIX_MERGE_FAILED) { waits.push({ id: b.id, fixBuild: fixId, why: `${BP.FIX_MERGE_FAILED}: not put back yet (${(w?.refused ?? []).filter((x) => x.id === b.id).map((x) => x.why).join('; ') || 'the store kept it'})` }); continue; }
+      logLine({ event: 'fix-merge-returned', build: b.id, fixBuild: fixId, status: now.status });
+      returned.push({ id: b.id, status: now.status, fixBuild: fixId });
+    } catch (e) { logLine({ event: 'fix-merge-return-failed', build: b.id, error: str(e?.message, 300) }); waits.push({ id: b.id, fixBuild: fixId, why: `${BP.FIX_MERGE_FAILED}: not put back yet (${str(e?.message, 200)})` }); }
+  }
+  return { waits, returned };
+}
+
 /** The kinds of session end the headless wrapper reports (claude-headless.sh → pipeline.mjs exit --kind). */
 /**
  * Pipeline 2.0 is the only launcher (Brett, Dec 2 2026): every builds@1 build that waits to be started is restamped
@@ -2290,6 +2337,10 @@ export function tick({ env = process.env } = {}) {
   // done-means-merged@1: every fixing build gets the ladder's next strategy (a relaunch, a wait, or escalation)
   let retries = [];
   try { retries = retryFixing({ env, accounts, settings, rules, alert }); } catch (e) { logLine({ event: 'retry-failed', error: str(e.message, 300) }); }
+  // fix-merge-failed: such a build is skipped until its fix build is complete, then it is back in the Queue (before the
+  // passes below, so a build put back with every step done goes on to the lander in this same tick)
+  let fixMerge = { waits: [], returned: [] };
+  try { fixMerge = fixMergeRound(); if (fixMerge.returned.length) store = rowsByStatus(OPEN_STATUSES); } catch (e) { logLine({ event: 'fix-merge-round-failed', error: str(e.message, 300) }); }
   // a Queue build with every step done has nothing to run and would wait there for ever: it goes to the lander
   try { if (landFinishedQueued().length) store = rowsByStatus(OPEN_STATUSES); } catch (e) { logLine({ event: 'land-finished-failed', error: str(e.message, 300) }); }
   // a builds@1 build at landing has no auto-lander any more: the lander takes it from build-complete
@@ -2301,6 +2352,7 @@ export function tick({ env = process.env } = {}) {
   // build-budget@1: one alert per pass that stopped something (the stops themselves are on the builds' records)
   if (p2?.budget?.alert) { const a = { ...P.alertFor('budget', { id: p2.budget.stopped.map((x) => x.id).join(',').slice(0, 200) }), ...p2.budget.alert }; consoleApi('POST', '/api/alerts', a); sent.push({ key: a.key, kind: 'budget', at: nowIso(), title: a.title }); }
   const plan = P.plan({ builds: runnable(store), accounts, slots: sl, settings, rules });
+  for (const w of fixMerge.waits) plan.waits.push(w);
   // retired: this dispatcher launches nothing. A launch the builds@1 plan still holds (a build the restamp above could
   // not write) waits for the next tick's restamp
   for (const l of plan.launches) plan.waits.push({ id: l.id, why: `${LEGACY_RETIRED}: Pipeline 2.0 is the only launcher` });
@@ -2386,7 +2438,7 @@ export function tick({ env = process.env } = {}) {
   for (const fn of TICK_HOOKS) {
     try { fn({ state: next, plan, launched, ended, failed, env }); } catch (e) { logLine({ event: 'hook-failed', error: str(e.message, 300) }); }
   }
-  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, restamped, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2, exits };
+  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, restamped, fixMerge, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2, exits };
 }
 
 const MAX_PICK_TRIES = 4;
