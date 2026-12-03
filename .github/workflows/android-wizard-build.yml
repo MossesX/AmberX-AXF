@@ -1,0 +1,95 @@
+name: Android App Wizard - APK build
+
+# One debug APK for one Android App Wizard project (plugin android-app-wizard, server/build_runner.py).
+# The runner pushes the generated project to a wizard/<project id> branch (main's tree plus the project under
+# wizard-projects/<project id>, so the framework's Android stack is next to it), then starts this workflow on that
+# branch with workflow_dispatch. It never starts from a push or a pull request (deploy/lander/test/ci-triggers.test.mjs).
+# Output: the artifact wizard-apk-<project id> with the debug APK and apk.json (name, size, sha256).
+on:
+  workflow_dispatch:
+    inputs:
+      project_path:
+        description: 'Project folder in the repo (wizard-projects/<project id>)'
+        required: true
+      project_id:
+        description: 'Wizard project id'
+        required: true
+      request_id:
+        description: 'Runner request id (finds this run again: it is in the run name)'
+        required: false
+        default: ''
+
+run-name: "wizard apk ${{ inputs.project_id }} ${{ inputs.request_id }}"
+
+# A newer build of the same project replaces the one still running.
+concurrency:
+  group: wizard-apk-${{ inputs.project_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  apk:
+    name: assembleDebug
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # Inputs reach the shell only through env, never interpolated into a script.
+      PROJECT_PATH: ${{ inputs.project_path }}
+      PROJECT_ID: ${{ inputs.project_id }}
+      REF_NAME: ${{ github.ref_name }}
+    steps:
+      - name: Check the inputs
+        run: |
+          set -eu
+          printf '%s' "$PROJECT_ID" | grep -Eq '^[a-z0-9][a-z0-9-]{0,62}$' || { echo "::error::bad project id"; exit 1; }
+          [ "$PROJECT_PATH" = "wizard-projects/$PROJECT_ID" ] || { echo "::error::project_path must be wizard-projects/<project id>"; exit 1; }
+          [ "$REF_NAME" = "wizard/$PROJECT_ID" ] || { echo "::error::run this on the branch wizard/<project id>"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+
+      - name: The project is there
+        run: |
+          set -eu
+          test -d "$PROJECT_PATH" || { echo "::error::$PROJECT_PATH is not on this branch"; exit 1; }
+          ls "$PROJECT_PATH"/settings.gradle.kts "$PROJECT_PATH"/settings.gradle 2>/dev/null | head -1 | grep -q . \
+            || { echo "::error::$PROJECT_PATH has no settings.gradle(.kts)"; exit 1; }
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - name: Android SDK (API 35 + build-tools)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+
+      - name: assembleDebug
+        working-directory: ${{ inputs.project_path }}
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Collect the APK
+        run: |
+          set -eu
+          apk=$(find "$PROJECT_PATH" -path '*/build/outputs/apk/debug/*.apk' -type f | sort | head -1)
+          [ -n "$apk" ] || { echo "::error::assembleDebug made no APK"; exit 1; }
+          mkdir -p out
+          cp "$apk" "out/$PROJECT_ID-debug.apk"
+          size=$(stat -c %s "out/$PROJECT_ID-debug.apk")
+          sum=$(sha256sum "out/$PROJECT_ID-debug.apk" | cut -d' ' -f1)
+          printf '{"projectId":"%s","file":"%s-debug.apk","sizeBytes":%s,"sha256":"%s","commit":"%s","run":%s}\n' \
+            "$PROJECT_ID" "$PROJECT_ID" "$size" "$sum" "$GITHUB_SHA" "$GITHUB_RUN_ID" > out/apk.json
+          cat out/apk.json
+          echo "### APK: $PROJECT_ID-debug.apk ($size bytes, sha256 $sum)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wizard-apk-${{ inputs.project_id }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
