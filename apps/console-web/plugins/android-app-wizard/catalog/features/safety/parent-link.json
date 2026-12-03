@@ -1,0 +1,208 @@
+{
+  "$schema": "../../../../../../../framework/schemas/android-wizard.json#/$defs/featureEntry",
+  "id": "parent-link",
+  "label": "Parent link",
+  "category": "safety",
+  "icon": "link",
+  "summary": "Links a parent phone and a child phone with a one-time code that both people have to act on.",
+  "description": "The parent shows an 8-character code, the child types it in, and the parent confirms the name before anything is linked. Every other Family safety feature talks over this link, and a message from anyone who is not linked is dropped. Either side can remove the link again.",
+  "tags": [
+    "parent",
+    "child",
+    "family",
+    "link",
+    "pair",
+    "guardian",
+    "parental",
+    "kids",
+    "safety"
+  ],
+  "voice": {
+    "phrases": [
+      "link a parent account",
+      "parent link",
+      "link my kids",
+      "parental controls",
+      "family link"
+    ]
+  },
+  "libraries": [
+    "axf-ui"
+  ],
+  "gradleDeps": [
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+  ],
+  "permissions": [],
+  "requires": [
+    "push-relay"
+  ],
+  "suggests": [
+    "family-consent",
+    "e2e-encryption",
+    "account-login",
+    "group-tracker"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "map-centric",
+      "chat-social",
+      "tabbed"
+    ]
+  },
+  "config": [
+    {
+      "id": "parentLabel",
+      "label": "Name for the parent role",
+      "kind": "text",
+      "default": "Parent",
+      "help": "Shown wherever the app says who is watching, for example Parent, Guardian or Carer."
+    },
+    {
+      "id": "childLabel",
+      "label": "Name for the child role",
+      "kind": "text",
+      "default": "Child",
+      "help": "Shown for the person being looked after, for example Child, Teen or Family member."
+    },
+    {
+      "id": "maxLinks",
+      "label": "Links per phone",
+      "kind": "slider",
+      "default": 6,
+      "min": 1,
+      "max": 12,
+      "step": 1,
+      "help": "How many people one phone can be linked to: children for a parent, parents for a child."
+    },
+    {
+      "id": "codeMinutes",
+      "label": "Link code lasts",
+      "kind": "slider",
+      "default": 10,
+      "min": 2,
+      "max": 30,
+      "step": 1,
+      "unit": "min",
+      "help": "After this the code stops working and a new one is needed."
+    },
+    {
+      "id": "childCanUnlink",
+      "label": "Child can remove the link",
+      "kind": "toggle",
+      "default": true,
+      "help": "On lets the child end the link from their own phone. Off leaves that to the parent; the child can still withdraw consent or uninstall."
+    }
+  ],
+  "provides": [
+    "family-link",
+    "safety-channel"
+  ],
+  "entry": {
+    "start": "{{package}}.features.safety.link.ParentLink.start(context)",
+    "after": [
+      "push-relay"
+    ]
+  },
+  "screens": [
+    {
+      "id": "family-link",
+      "label": "Family link",
+      "route": "family-link",
+      "icon": "link",
+      "composable": "{{package}}.features.safety.link.ParentLinkScreen",
+      "nav": false
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "linked-people",
+      "label": "Linked people",
+      "kind": "list",
+      "screen": "family-link"
+    },
+    {
+      "id": "link-role",
+      "label": "This phone's role",
+      "kind": "detail",
+      "screen": "family-link"
+    }
+  ],
+  "shell": {
+    "appMenuItems": [
+      {
+        "id": "family-link",
+        "label": "Family link",
+        "icon": "link",
+        "action": "screen:family-link"
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "linked-people",
+        "screen": "family-link",
+        "region": "main",
+        "kind": "list"
+      }
+    ],
+    "settings": {
+      "id": "family",
+      "label": "Family",
+      "items": [
+        {
+          "id": "open-family-link",
+          "kind": "link",
+          "label": "Family link",
+          "default": "screen:family-link"
+        }
+      ]
+    }
+  },
+  "consent": {
+    "required": false,
+    "capability": null,
+    "summary": "Linking on its own shares nothing. It only decides who is allowed to ask; what they may do is agreed on the Family consent screen.",
+    "whoActs": "The parent shows the code and confirms the name; the child types the code in. Both phones are in the room.",
+    "withdraw": "Either person removes the link on the Family link screen. The other phone is told and drops it too."
+  },
+  "policy": [
+    "Families policy: if children under 13 can use the app, set the target audience in Play Console and follow the Families requirements (no ads SDKs that are not certified for families, a privacy policy, parental gate where needed).",
+    "Do not describe or market the app as a way to watch someone without their knowledge. The link needs both people and both phones; keep the store listing in line with that.",
+    "Data safety form: declare names and user ids as collected for app functionality; say that they are encrypted in transit."
+  ],
+  "templateDir": "gen/templates/features/safety/parent-link",
+  "template": {
+    "package": "{{package}}.features.safety.link",
+    "files": [
+      {
+        "src": "FamilyLink.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/link/FamilyLink.kt"
+      },
+      {
+        "src": "PairingCode.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/link/PairingCode.kt"
+      },
+      {
+        "src": "PairingCodeTest.kt",
+        "dest": "app/src/test/kotlin/{{packagePath}}/features/safety/link/PairingCodeTest.kt"
+      },
+      {
+        "src": "ParentLink.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/link/ParentLink.kt"
+      },
+      {
+        "src": "ParentLinkConfig.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/link/ParentLinkConfig.kt"
+      },
+      {
+        "src": "ParentLinkScreen.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/link/ParentLinkScreen.kt"
+      },
+      {
+        "src": "SafetyChannel.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/link/SafetyChannel.kt"
+      }
+    ]
+  }
+}

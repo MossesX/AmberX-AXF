@@ -1,0 +1,316 @@
+{
+  "$schema": "../../../../../../../framework/schemas/android-wizard.json#/$defs/featureEntry",
+  "id": "emergency-contacts",
+  "label": "Emergency contacts",
+  "category": "safety",
+  "icon": "alert",
+  "summary": "Alert your emergency contacts by text or a pre-recorded voice call, with the location and the reason.",
+  "description": "Keep a short list of people to tell in an emergency. One button sends them who needs help, why (picked from your list of reasons or typed), and the last known location with a map link. A parent can send it about a linked child: the child's phone supplies its location and tells the child it did. Voice calls play your recorded message and read out the reason, through a voice gateway you provide; if it is not set up or fails, the text still goes out.",
+  "tags": [
+    "emergency",
+    "sos",
+    "contacts",
+    "sms",
+    "text",
+    "voice message",
+    "call",
+    "panic",
+    "alert",
+    "location"
+  ],
+  "voice": {
+    "phrases": [
+      "emergency contacts",
+      "sos button",
+      "alert my emergency contacts",
+      "text my family in an emergency",
+      "panic button"
+    ]
+  },
+  "libraries": [
+    "axf-ui"
+  ],
+  "gradleDeps": [
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0",
+    "androidx.core:core-ktx:1.15.0",
+    "androidx.activity:activity-compose:1.9.3"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.SEND_SMS",
+      "runtime": true,
+      "when": "config.smsMode == 'direct'",
+      "rationaleTitle": "Send emergency texts",
+      "rationale": "{{appName}} sends a text to your emergency contacts when you press the alert button. It never sends texts at any other time."
+    },
+    {
+      "name": "android.permission.ACCESS_COARSE_LOCATION",
+      "runtime": true,
+      "when": "always",
+      "rationaleTitle": "Add your location to alerts",
+      "rationale": "An emergency alert includes where you are, so your contacts can find you."
+    },
+    {
+      "name": "android.permission.ACCESS_FINE_LOCATION",
+      "runtime": true,
+      "when": "always",
+      "rationaleTitle": "Add your precise location to alerts",
+      "rationale": "Precise location lets the alert point to the exact place instead of the general area."
+    },
+    {
+      "name": "android.permission.RECORD_AUDIO",
+      "runtime": true,
+      "when": "config.channels != 'sms'",
+      "rationaleTitle": "Record your voice message",
+      "rationale": "Used only while you record the message your emergency contacts will hear."
+    },
+    {
+      "name": "android.permission.INTERNET",
+      "runtime": false,
+      "when": "config.channels != 'sms'"
+    },
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "runtime": true,
+      "minSdk": 33,
+      "when": "always",
+      "rationaleTitle": "Tell you when your location is shared",
+      "rationale": "If a parent uses this phone's location for an emergency alert, {{appName}} tells you with a notification."
+    }
+  ],
+  "requires": [
+    "parent-link",
+    "family-consent"
+  ],
+  "suggests": [
+    "gps-tracker",
+    "remote-alarm",
+    "group-tracker"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "map-centric",
+      "chat-social",
+      "tabbed"
+    ]
+  },
+  "config": [
+    {
+      "id": "channels",
+      "label": "How contacts are told",
+      "kind": "choice",
+      "default": "sms",
+      "options": [
+        {
+          "value": "sms",
+          "label": "Text message"
+        },
+        {
+          "value": "voice",
+          "label": "Voice call with your recorded message"
+        },
+        {
+          "value": "both",
+          "label": "Text and voice call"
+        }
+      ],
+      "help": "Voice calls need a voice gateway (below). Without one, alerts go out as texts."
+    },
+    {
+      "id": "smsMode",
+      "label": "How texts are sent",
+      "kind": "choice",
+      "default": "compose",
+      "options": [
+        {
+          "value": "compose",
+          "label": "Open the messaging app with the alert ready (works on Google Play)"
+        },
+        {
+          "value": "direct",
+          "label": "Send straight away (needs the Send SMS permission)"
+        }
+      ],
+      "help": "Google Play only allows the Send SMS permission for a few kinds of app and reviews each one. Pick \"straight away\" if you install the app yourself or Play has approved it."
+    },
+    {
+      "id": "voiceGatewayUrl",
+      "label": "Voice gateway address",
+      "kind": "text",
+      "default": "",
+      "placeholder": "https://example.com/emergency/voice",
+      "help": "Your server that places the calls (for example a small Twilio or Vonage function). It receives the numbers, the spoken text and the recording. Must start with https://. Leave empty for texts only."
+    },
+    {
+      "id": "maxContacts",
+      "label": "Most contacts",
+      "kind": "slider",
+      "default": 5,
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "help": "How many emergency contacts someone can add."
+    },
+    {
+      "id": "reasons",
+      "label": "Reasons to pick from",
+      "kind": "text",
+      "default": "Not answering, Lost, Feeling unsafe, Accident, Medical problem",
+      "help": "Separated by commas. The sender picks one or types their own."
+    },
+    {
+      "id": "includeMapLink",
+      "label": "Include a map link",
+      "kind": "toggle",
+      "default": true,
+      "help": "Adds a link that opens the location in a map. Off sends the coordinates as numbers."
+    },
+    {
+      "id": "countdownSeconds",
+      "label": "Countdown before sending",
+      "kind": "slider",
+      "default": 5,
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "unit": "s",
+      "userSetting": true,
+      "help": "Time to cancel a button pressed by mistake."
+    },
+    {
+      "id": "maxVoiceSeconds",
+      "label": "Longest voice message",
+      "kind": "slider",
+      "default": 30,
+      "min": 5,
+      "max": 60,
+      "step": 5,
+      "unit": "s",
+      "help": "Recording stops by itself at this length."
+    }
+  ],
+  "provides": [
+    "emergency-alert"
+  ],
+  "entry": {
+    "start": [
+      "{{package}}.features.safety.emergency.EmergencyContacts.load(context)",
+      "{{package}}.features.safety.emergency.ChildLocator.start(context)"
+    ],
+    "after": [
+      "parent-link"
+    ]
+  },
+  "screens": [
+    {
+      "id": "emergency",
+      "label": "Emergency",
+      "route": "emergency",
+      "icon": "alert",
+      "composable": "{{package}}.features.safety.emergency.EmergencyScreen",
+      "nav": true
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "emergency-contacts",
+      "label": "Emergency contacts",
+      "kind": "list",
+      "screen": "emergency"
+    },
+    {
+      "id": "last-emergency-alert",
+      "label": "Last alert sent",
+      "kind": "detail",
+      "screen": "emergency"
+    }
+  ],
+  "shell": {
+    "navItems": [
+      {
+        "id": "emergency",
+        "label": "Emergency",
+        "icon": "alert",
+        "screen": "emergency"
+      }
+    ],
+    "appMenuItems": [
+      {
+        "id": "emergency",
+        "label": "Emergency contacts",
+        "icon": "alert",
+        "action": "screen:emergency"
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "emergency-contacts",
+        "screen": "emergency",
+        "region": "main",
+        "kind": "list"
+      }
+    ],
+    "settings": {
+      "id": "emergency",
+      "label": "Emergency",
+      "items": [
+        "countdownSeconds"
+      ]
+    }
+  },
+  "consent": {
+    "required": true,
+    "capability": "emergency",
+    "summary": "A child's phone gives its location for an alert only to a linked parent, only if the family agreed to emergency alerts, and it tells the child each time. Sending an alert about yourself needs no one else's consent.",
+    "whoActs": "The family agrees at setup. The sender presses the button and can cancel during the countdown.",
+    "withdraw": "Turn emergency alerts off on the Family consent screen. Contacts are removed on the Emergency screen.",
+    "thirdParties": "Emergency contacts are other people's phone numbers. The screen tells the user to ask them first; numbers stay on the phone and are sent only when an alert goes out."
+  },
+  "policy": [
+    "SMS permission (only when texts are sent straight away): SEND_SMS is restricted on Google Play to default SMS apps and a short list of exceptions, and needs the Permissions Declaration Form. The default, opening the messaging app with the alert ready, needs no permission and passes review.",
+    "Do not present this as a replacement for the emergency services. The screen says so; keep that line, and do not let anyone add an emergency service number as a contact for automated messages.",
+    "Voice calls: Android apps cannot play audio into a phone call, so calls are placed by your gateway. The gateway must check who is calling it and rate-limit, and your privacy policy must name the telephony provider as a processor.",
+    "Data safety form: declare contacts (phone numbers) and precise location as collected and shared for app functionality.",
+    "Automated calls and texts are regulated in many countries (TCPA in the US). Tell users to add only people who have agreed to be contacted."
+  ],
+  "templateDir": "gen/templates/features/safety/emergency-contacts",
+  "template": {
+    "package": "{{package}}.features.safety.emergency",
+    "files": [
+      {
+        "src": "ChildLocator.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/emergency/ChildLocator.kt"
+      },
+      {
+        "src": "EmergencyConfig.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/emergency/EmergencyConfig.kt"
+      },
+      {
+        "src": "EmergencyContact.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/emergency/EmergencyContact.kt"
+      },
+      {
+        "src": "EmergencyDispatcher.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/emergency/EmergencyDispatcher.kt"
+      },
+      {
+        "src": "EmergencyMessage.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/emergency/EmergencyMessage.kt"
+      },
+      {
+        "src": "EmergencyMessageTest.kt",
+        "dest": "app/src/test/kotlin/{{packagePath}}/features/safety/emergency/EmergencyMessageTest.kt"
+      },
+      {
+        "src": "EmergencyScreen.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/emergency/EmergencyScreen.kt"
+      },
+      {
+        "src": "VoiceMessage.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/emergency/VoiceMessage.kt"
+      }
+    ]
+  }
+}

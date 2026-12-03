@@ -1,0 +1,235 @@
+{
+  "$schema": "../../../../../../../framework/schemas/android-wizard.json#/$defs/featureEntry",
+  "id": "remote-alarm",
+  "label": "Remote alarm",
+  "category": "safety",
+  "icon": "bell",
+  "summary": "A parent makes the child's phone sound a loud alarm, even on silent, with a message.",
+  "description": "The parent picks a child and taps Sound alarm. The child's phone plays the alarm at full volume on the alarm stream, and through a connected car or Bluetooth speaker if you choose, shows who sent it and why, and stops when the child taps \"I'm OK\" or the ring time runs out. The parent sees when it is ringing and when it was acknowledged.",
+  "tags": [
+    "alarm",
+    "siren",
+    "alert",
+    "find",
+    "ring",
+    "loud",
+    "car",
+    "bluetooth",
+    "attention"
+  ],
+  "voice": {
+    "phrases": [
+      "remote alarm",
+      "sound an alarm on my child's phone",
+      "ring their phone",
+      "send an alarm"
+    ]
+  },
+  "libraries": [
+    "axf-ui"
+  ],
+  "gradleDeps": [
+    "androidx.core:core-ktx:1.15.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "runtime": true,
+      "minSdk": 33,
+      "when": "always",
+      "rationaleTitle": "Show alarms",
+      "rationale": "When a parent sends an alarm, {{appName}} shows who sent it and a button to say you are OK."
+    },
+    {
+      "name": "android.permission.VIBRATE",
+      "runtime": false,
+      "when": "config.vibrate"
+    },
+    {
+      "name": "android.permission.USE_FULL_SCREEN_INTENT",
+      "runtime": false,
+      "minSdk": 29,
+      "when": "config.fullScreen",
+      "rationale": "Lets the alarm take over the screen when the phone is locked."
+    }
+  ],
+  "manifest": {
+    "fragment": "AndroidManifest.fragment.xml",
+    "receivers": [
+      {
+        "name": "{{package}}.features.safety.alarm.RemoteAlarm$AckReceiver",
+        "exported": false
+      }
+    ]
+  },
+  "requires": [
+    "parent-link",
+    "family-consent"
+  ],
+  "suggests": [
+    "monitoring-indicator",
+    "emergency-contacts",
+    "notifications"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "map-centric",
+      "chat-social",
+      "tabbed"
+    ]
+  },
+  "config": [
+    {
+      "id": "ringSeconds",
+      "label": "Ring for",
+      "kind": "slider",
+      "default": 60,
+      "min": 10,
+      "max": 300,
+      "step": 10,
+      "unit": "s",
+      "help": "The alarm stops by itself after this if nobody taps \"I'm OK\"."
+    },
+    {
+      "id": "fullVolume",
+      "label": "Full volume, even on silent",
+      "kind": "toggle",
+      "default": true,
+      "help": "Turns the alarm volume up while it rings and puts it back afterwards."
+    },
+    {
+      "id": "vibrate",
+      "label": "Vibrate",
+      "kind": "toggle",
+      "default": true,
+      "help": "Vibrates while the alarm rings."
+    },
+    {
+      "id": "playInCar",
+      "label": "Also play through the car or speaker",
+      "kind": "toggle",
+      "default": true,
+      "help": "If the phone is connected to a car or Bluetooth speaker, the alarm plays there as well as on the phone."
+    },
+    {
+      "id": "fullScreen",
+      "label": "Take over the lock screen",
+      "kind": "toggle",
+      "default": false,
+      "help": "Shows the alarm full screen on a locked phone. Google Play only allows this for calling and alarm apps, so leave it off unless Play has approved it; the alarm still sounds and shows as a notification."
+    },
+    {
+      "id": "defaultMessage",
+      "label": "Default message",
+      "kind": "text",
+      "default": "Please call me now.",
+      "help": "Shown with the alarm when the parent does not type one."
+    },
+    {
+      "id": "cooldownSeconds",
+      "label": "Wait between alarms",
+      "kind": "slider",
+      "default": 15,
+      "min": 0,
+      "max": 120,
+      "step": 5,
+      "unit": "s",
+      "help": "Stops the alarm being sent over and over by mistake."
+    }
+  ],
+  "provides": [
+    "remote-alarm"
+  ],
+  "entry": {
+    "start": "{{package}}.features.safety.alarm.RemoteAlarm.start(context)",
+    "after": [
+      "parent-link"
+    ],
+    "overlay": "{{package}}.features.safety.alarm.AlarmOverlay"
+  },
+  "screens": [
+    {
+      "id": "alarm",
+      "label": "Alarm",
+      "route": "alarm",
+      "icon": "bell",
+      "composable": "{{package}}.features.safety.alarm.AlarmScreen",
+      "nav": false
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "alarm-status",
+      "label": "Last alarm",
+      "kind": "status",
+      "screen": "alarm"
+    }
+  ],
+  "shell": {
+    "appMenuItems": [
+      {
+        "id": "alarm",
+        "label": "Send an alarm",
+        "icon": "bell",
+        "action": "screen:alarm"
+      }
+    ],
+    "toolbarActions": [
+      {
+        "id": "send-alarm",
+        "label": "Send an alarm",
+        "icon": "bell",
+        "screen": "all",
+        "action": "screen:alarm"
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "alarm-status",
+        "screen": "alarm",
+        "region": "main",
+        "kind": "detail"
+      }
+    ]
+  },
+  "consent": {
+    "required": true,
+    "capability": "alarm",
+    "summary": "A phone only rings for a linked parent, and only if the family agreed to alarms on that phone. Anyone else is ignored.",
+    "whoActs": "The family agrees at setup. The child stops a ringing alarm with \"I'm OK\".",
+    "withdraw": "Turn alarms off on the Alarm or Family consent screen on the child's phone."
+  },
+  "policy": [
+    "Full-screen intent (only when \"Take over the lock screen\" is on): from Android 14, Google Play grants USE_FULL_SCREEN_INTENT only to apps whose core function is calling or alarms. Declare it in Play Console or leave the option off.",
+    "An alarm changes the alarm volume and restores it afterwards. Say in the store listing that a parent can sound a loud alarm, so nobody is surprised by it.",
+    "Do not use the alarm to play anything other than the alert sound: disruptive or deceptive audio breaks the Device and Network Abuse policy."
+  ],
+  "templateDir": "gen/templates/features/safety/remote-alarm",
+  "template": {
+    "package": "{{package}}.features.safety.alarm",
+    "files": [
+      {
+        "src": "AlarmConfig.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/alarm/AlarmConfig.kt"
+      },
+      {
+        "src": "AlarmPlayer.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/alarm/AlarmPlayer.kt"
+      },
+      {
+        "src": "AlarmRulesTest.kt",
+        "dest": "app/src/test/kotlin/{{packagePath}}/features/safety/alarm/AlarmRulesTest.kt"
+      },
+      {
+        "src": "AlarmScreen.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/alarm/AlarmScreen.kt"
+      },
+      {
+        "src": "RemoteAlarm.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/alarm/RemoteAlarm.kt"
+      }
+    ]
+  }
+}

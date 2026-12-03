@@ -1,0 +1,15 @@
+{
+  "category": "safety",
+  "label": "Family safety",
+  "description": "Link a parent and a child, agree together on what is monitored, always show when it is happening, and reach each other fast: listen in, sound an alarm, alert emergency contacts.",
+  "icon": "shield",
+  "order": 40,
+  "features": [
+    "parent-link",
+    "family-consent",
+    "monitoring-indicator",
+    "mic-listen-in",
+    "remote-alarm",
+    "emergency-contacts"
+  ]
+}

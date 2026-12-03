@@ -1,0 +1,255 @@
+{
+  "$schema": "../../../../../../../framework/schemas/android-wizard.json#/$defs/featureEntry",
+  "id": "mic-listen-in",
+  "label": "Listen in",
+  "category": "safety",
+  "icon": "mic",
+  "summary": "A linked parent can hear the child phone's microphone, live, with a notice on the child's phone the whole time.",
+  "description": "The parent taps Listen; the child's phone asks (or, if you choose, starts by itself while the app is open), plays a short tone, and streams the microphone end-to-end encrypted until either side stops or the time limit is reached. It runs as a foreground service of type microphone whose notification is the monitoring notice, so audio cannot flow without it. It will not start without consent, the notice, the link and encryption, and nothing is recorded on either phone.",
+  "tags": [
+    "microphone",
+    "listen",
+    "audio",
+    "monitor",
+    "parent",
+    "child",
+    "foreground service",
+    "live audio"
+  ],
+  "voice": {
+    "phrases": [
+      "listen in",
+      "listen to my child's phone",
+      "hear the microphone",
+      "mic monitoring",
+      "audio monitoring"
+    ]
+  },
+  "libraries": [
+    "axf-ui"
+  ],
+  "gradleDeps": [
+    "androidx.core:core-ktx:1.15.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0",
+    "androidx.activity:activity-compose:1.9.3",
+    "androidx.lifecycle:lifecycle-process:2.8.7"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.RECORD_AUDIO",
+      "runtime": true,
+      "when": "always",
+      "rationaleTitle": "Let a parent listen",
+      "rationale": "If your family agreed to it, a linked parent can listen through this phone's microphone. {{appName}} shows a notice the whole time and nothing is recorded. You can stop it or turn it off."
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE",
+      "runtime": false,
+      "when": "always"
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+      "runtime": false,
+      "minSdk": 34,
+      "when": "always"
+    },
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "runtime": true,
+      "minSdk": 33,
+      "when": "always",
+      "rationaleTitle": "Show when someone is listening",
+      "rationale": "The notice that a parent is listening is a notification. Listening cannot start without it."
+    }
+  ],
+  "manifest": {
+    "fragment": "AndroidManifest.fragment.xml",
+    "services": [
+      {
+        "name": "{{package}}.features.safety.listen.MicListenService",
+        "foregroundServiceType": "microphone",
+        "exported": false
+      }
+    ]
+  },
+  "requires": [
+    "family-consent",
+    "monitoring-indicator",
+    "parent-link",
+    "e2e-encryption"
+  ],
+  "suggests": [
+    "remote-alarm",
+    "emergency-contacts"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "map-centric",
+      "chat-social",
+      "tabbed"
+    ]
+  },
+  "config": [
+    {
+      "id": "startMode",
+      "label": "How listening starts",
+      "kind": "choice",
+      "default": "ask",
+      "options": [
+        {
+          "value": "ask",
+          "label": "Child taps Allow each time"
+        },
+        {
+          "value": "auto",
+          "label": "Starts by itself while the app is open, asks otherwise"
+        }
+      ],
+      "help": "Android does not let an app that is closed open the microphone without a tap, so a hidden app always asks. Either way the tone and the notice show."
+    },
+    {
+      "id": "maxMinutes",
+      "label": "Longest session",
+      "kind": "slider",
+      "default": 5,
+      "min": 1,
+      "max": 30,
+      "step": 1,
+      "unit": "min",
+      "help": "Listening ends by itself after this. The parent can ask again."
+    },
+    {
+      "id": "childCanStop",
+      "label": "Child can stop it",
+      "kind": "toggle",
+      "default": true,
+      "help": "Shows a Stop button on the child's phone. Recommended: a person should be able to end a recording of themselves."
+    },
+    {
+      "id": "startTone",
+      "label": "Play a tone when it starts",
+      "kind": "toggle",
+      "default": true,
+      "help": "A short beep on the child's phone so the start is heard as well as seen."
+    },
+    {
+      "id": "requestTimeoutSeconds",
+      "label": "Wait for an answer",
+      "kind": "slider",
+      "default": 30,
+      "min": 10,
+      "max": 120,
+      "step": 5,
+      "unit": "s",
+      "help": "How long a request waits for the child to answer before it is dropped."
+    },
+    {
+      "id": "sampleRate",
+      "label": "Sound quality",
+      "kind": "choice",
+      "default": 16000,
+      "options": [
+        {
+          "value": 8000,
+          "label": "Phone quality (least data)"
+        },
+        {
+          "value": 16000,
+          "label": "Clear speech"
+        }
+      ],
+      "help": "Higher uses more mobile data: about 2 MB a minute for clear speech."
+    }
+  ],
+  "provides": [
+    "listen-in"
+  ],
+  "entry": {
+    "start": "{{package}}.features.safety.listen.ListenIn.start(context)",
+    "after": [
+      "parent-link"
+    ]
+  },
+  "screens": [
+    {
+      "id": "listen-in",
+      "label": "Listen in",
+      "route": "listen-in",
+      "icon": "mic",
+      "composable": "{{package}}.features.safety.listen.ListenInScreen",
+      "nav": false
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "listen-status",
+      "label": "Listening status",
+      "kind": "status",
+      "screen": "listen-in"
+    }
+  ],
+  "shell": {
+    "appMenuItems": [
+      {
+        "id": "listen-in",
+        "label": "Listen in",
+        "icon": "mic",
+        "action": "screen:listen-in"
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "listen-status",
+        "screen": "listen-in",
+        "region": "main",
+        "kind": "detail"
+      }
+    ]
+  },
+  "consent": {
+    "required": true,
+    "capability": "microphone",
+    "summary": "The microphone opens only when all of these hold: a linked parent asked, the family agreed to listening, the monitoring notice is on screen, the microphone permission is granted and end-to-end encryption is active. They are checked again every second while it runs.",
+    "whoActs": "The family agrees at setup. By default the child also taps Allow for each session.",
+    "withdraw": "The child taps Stop, or turns listening off on the Listen in or Family consent screen. The session ends and the parent is told why.",
+    "indicator": "monitoring-indicator"
+  },
+  "policy": [
+    "Foreground service type \"microphone\": declare it in Play Console (App content, Foreground service permissions) with a short video showing the request, the tone and the notice.",
+    "Stalkerware policy: remote audio is the most sensitive thing this app does. It is acceptable only as parental monitoring with the persistent notice and the child's knowledge; never add a way to hide it, and do not describe it as secret listening anywhere in the listing.",
+    "Data safety form: declare audio as collected and shared with other users for app functionality, not stored, encrypted in transit.",
+    "Recording law: many places require everyone who can be heard to agree before a conversation is listened to. The app does not record, but live listening can still be covered. Get this checked for the countries you publish in.",
+    "Android 14 and later refuse a microphone service started while the app is in the background. That is why a closed app always asks with a notification the child taps."
+  ],
+  "templateDir": "gen/templates/features/safety/mic-listen-in",
+  "template": {
+    "package": "{{package}}.features.safety.listen",
+    "files": [
+      {
+        "src": "ListenConfig.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/listen/ListenConfig.kt"
+      },
+      {
+        "src": "ListenIn.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/listen/ListenIn.kt"
+      },
+      {
+        "src": "ListenInScreen.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/listen/ListenInScreen.kt"
+      },
+      {
+        "src": "ListenProtocol.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/listen/ListenProtocol.kt"
+      },
+      {
+        "src": "ListenRulesTest.kt",
+        "dest": "app/src/test/kotlin/{{packagePath}}/features/safety/listen/ListenRulesTest.kt"
+      },
+      {
+        "src": "MicListenService.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/listen/MicListenService.kt"
+      }
+    ]
+  }
+}

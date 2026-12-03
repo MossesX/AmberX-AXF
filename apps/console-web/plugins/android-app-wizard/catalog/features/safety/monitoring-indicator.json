@@ -1,0 +1,176 @@
+{
+  "$schema": "../../../../../../../framework/schemas/android-wizard.json#/$defs/featureEntry",
+  "id": "monitoring-indicator",
+  "label": "Monitoring indicator",
+  "category": "safety",
+  "icon": "eye",
+  "summary": "An always-visible notice on the monitored phone whenever location, speed or the microphone is being watched.",
+  "description": "While a linked parent can see this phone's location or speed, or hear its microphone, the phone shows a notice in the status bar, on the lock screen and as a banner across the top of the app, saying what is being monitored and by whom. It has no close button, comes straight back if it is swiped away, and there is no setting that hides it. If the phone cannot show it (notifications are off), monitoring will not start.",
+  "tags": [
+    "indicator",
+    "notice",
+    "monitoring",
+    "transparency",
+    "notification",
+    "banner",
+    "privacy",
+    "stalkerware"
+  ],
+  "voice": {
+    "phrases": [
+      "monitoring indicator",
+      "show when monitoring is on",
+      "monitoring notice",
+      "tell the child when they are watched"
+    ]
+  },
+  "libraries": [
+    "axf-ui"
+  ],
+  "gradleDeps": [
+    "androidx.core:core-ktx:1.15.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "runtime": true,
+      "minSdk": 33,
+      "when": "always",
+      "rationaleTitle": "Show when this phone is monitored",
+      "rationale": "{{appName}} must be able to show a notice whenever a parent can see or hear this phone. Without notifications, monitoring stays off."
+    }
+  ],
+  "manifest": {
+    "fragment": "AndroidManifest.fragment.xml",
+    "receivers": [
+      {
+        "name": "{{package}}.features.safety.indicator.MonitoringNotice$RestoreReceiver",
+        "exported": false
+      }
+    ],
+    "metaData": [
+      {
+        "name": "isMonitoringTool",
+        "value": "child_monitoring"
+      }
+    ]
+  },
+  "requires": [
+    "family-consent"
+  ],
+  "suggests": [
+    "parent-link"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "map-centric",
+      "chat-social",
+      "tabbed"
+    ]
+  },
+  "config": [
+    {
+      "id": "title",
+      "label": "Notice title",
+      "kind": "text",
+      "default": "This phone is being monitored",
+      "help": "First line of the notice. It shows on the lock screen. Keep it plain: it has to say that monitoring is happening."
+    },
+    {
+      "id": "showWho",
+      "label": "Say who is watching",
+      "kind": "toggle",
+      "default": true,
+      "help": "On names the parent (\"Sam can see this phone's location\"). Off says \"A linked parent\"."
+    },
+    {
+      "id": "bannerInApp",
+      "label": "Banner inside the app",
+      "kind": "toggle",
+      "default": true,
+      "help": "A coloured bar above every screen while monitoring is on. The status bar notice shows either way and cannot be turned off."
+    },
+    {
+      "id": "liveChip",
+      "label": "Show a running timer while listening",
+      "kind": "toggle",
+      "default": true,
+      "help": "Shows how long the microphone has been on."
+    }
+  ],
+  "provides": [
+    "monitoring-indicator"
+  ],
+  "entry": {
+    "wrap": "{{package}}.features.safety.indicator.WithMonitoringBanner",
+    "api": {
+      "begin": "{{package}}.features.safety.indicator.Monitoring.begin(context, kind, watcherName)",
+      "end": "{{package}}.features.safety.indicator.Monitoring.end(context, kind)"
+    }
+  },
+  "screens": [],
+  "dataSources": [
+    {
+      "id": "active-monitoring",
+      "label": "What is being monitored now",
+      "kind": "status"
+    }
+  ],
+  "shell": {
+    "dataViews": [
+      {
+        "source": "active-monitoring",
+        "screen": "all",
+        "region": "header",
+        "kind": "detail",
+        "locked": true
+      }
+    ]
+  },
+  "consent": {
+    "required": true,
+    "capability": null,
+    "enforces": [
+      "location",
+      "speed",
+      "microphone"
+    ],
+    "summary": "Monitoring only starts through this feature, and it refuses unless the family agreed to that exact thing and the notice can be seen.",
+    "whoActs": "Nobody: it is automatic and cannot be dismissed, hidden or configured away on the monitored phone.",
+    "withdraw": "Withdrawing consent, or turning notifications off, ends monitoring within about a second and takes the notice down."
+  },
+  "policy": [
+    "Stalkerware policy: a monitoring app must show a persistent notification and a unique icon that clearly identifies the app while it monitors, must not hide or cloak what it does, and must not present itself as a spying tool. This feature is how the generated app meets that; do not remove it from an app that has any monitoring feature.",
+    "The manifest declares <meta-data android:name=\"isMonitoringTool\" android:value=\"child_monitoring\" />, which Google Play requires for apps that monitor a child. Use \"parental_control\" or \"other\" instead if that describes your app better.",
+    "The banner data view is locked in the app shell: it can be moved in the header but not removed while a monitoring feature is picked.",
+    "Android 14 and later let people swipe ongoing notifications away. The notice is re-posted immediately while monitoring is active; say so in your store listing rather than claiming it can never leave the screen for an instant."
+  ],
+  "templateDir": "gen/templates/features/safety/monitoring-indicator",
+  "template": {
+    "package": "{{package}}.features.safety.indicator",
+    "files": [
+      {
+        "src": "IndicatorConfig.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/indicator/IndicatorConfig.kt"
+      },
+      {
+        "src": "Monitoring.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/indicator/Monitoring.kt"
+      },
+      {
+        "src": "MonitoringBanner.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/indicator/MonitoringBanner.kt"
+      },
+      {
+        "src": "MonitoringNotice.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/indicator/MonitoringNotice.kt"
+      },
+      {
+        "src": "MonitoringTextTest.kt",
+        "dest": "app/src/test/kotlin/{{packagePath}}/features/safety/indicator/MonitoringTextTest.kt"
+      }
+    ]
+  }
+}

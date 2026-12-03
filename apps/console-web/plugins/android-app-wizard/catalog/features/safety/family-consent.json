@@ -1,0 +1,227 @@
+{
+  "$schema": "../../../../../../../framework/schemas/android-wizard.json#/$defs/featureEntry",
+  "id": "family-consent",
+  "label": "Family consent",
+  "category": "safety",
+  "icon": "shield",
+  "summary": "The setup screen where the family agrees, together, to exactly what a parent can see or do.",
+  "description": "Shown on the monitored phone before anything is monitored. Each permission (location, speed, listen in, alarm, emergency alerts) has its own switch that starts off, both the person using the phone and the parent tick their own box, and the record stays on the phone. Consent can be changed or withdrawn at any time and monitoring stops at once. Every monitoring feature needs it.",
+  "tags": [
+    "consent",
+    "agreement",
+    "privacy",
+    "disclosure",
+    "setup",
+    "family",
+    "legal",
+    "play store",
+    "monitoring"
+  ],
+  "voice": {
+    "phrases": [
+      "family consent",
+      "consent screen",
+      "ask for consent",
+      "agree to monitoring"
+    ]
+  },
+  "libraries": [
+    "axf-ui"
+  ],
+  "gradleDeps": [
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+  ],
+  "permissions": [],
+  "requires": [],
+  "suggests": [
+    "monitoring-indicator",
+    "parent-link"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "map-centric",
+      "chat-social",
+      "tabbed"
+    ]
+  },
+  "config": [
+    {
+      "id": "title",
+      "label": "Screen title",
+      "kind": "text",
+      "default": "Agree together",
+      "help": "Heading of the consent screen."
+    },
+    {
+      "id": "intro",
+      "label": "Introduction",
+      "kind": "text",
+      "default": "This app helps a family look out for each other. Read this together and switch on only what you both want.",
+      "help": "Plain words shown above the list of permissions."
+    },
+    {
+      "id": "askLocation",
+      "label": "Ask about location",
+      "kind": "toggle",
+      "default": true,
+      "help": "Turn off if the app does not share location with a parent. Anything not asked about can never be switched on."
+    },
+    {
+      "id": "askSpeed",
+      "label": "Ask about speed",
+      "kind": "toggle",
+      "default": true,
+      "help": "For speed monitoring in a vehicle."
+    },
+    {
+      "id": "askMicrophone",
+      "label": "Ask about listening in",
+      "kind": "toggle",
+      "default": true,
+      "help": "For Listen in. Without this consent the microphone never opens."
+    },
+    {
+      "id": "askAlarm",
+      "label": "Ask about alarms",
+      "kind": "toggle",
+      "default": true,
+      "help": "For Remote alarm."
+    },
+    {
+      "id": "askEmergency",
+      "label": "Ask about emergency alerts",
+      "kind": "toggle",
+      "default": true,
+      "help": "For sending this phone's location to emergency contacts."
+    },
+    {
+      "id": "selfConsentAge",
+      "label": "Age someone can agree for themselves",
+      "kind": "slider",
+      "default": 18,
+      "min": 13,
+      "max": 21,
+      "step": 1,
+      "unit": "years",
+      "help": "Used in the parent's statement. Check the law where your users live; 18 is the safe default."
+    },
+    {
+      "id": "reviewDays",
+      "label": "Remind to review every",
+      "kind": "slider",
+      "default": 90,
+      "min": 0,
+      "max": 365,
+      "step": 15,
+      "unit": "days",
+      "userSetting": true,
+      "help": "Shows a reminder on the consent screen to check it is still what everyone wants. 0 turns reminders off."
+    },
+    {
+      "id": "privacyPolicyUrl",
+      "label": "Privacy policy link",
+      "kind": "text",
+      "default": "",
+      "placeholder": "https://example.com/privacy",
+      "help": "Google Play requires one for an app like this. Shown as a button on the consent screen."
+    },
+    {
+      "id": "policyVersion",
+      "label": "Consent version",
+      "kind": "slider",
+      "default": 1,
+      "min": 1,
+      "max": 99,
+      "step": 1,
+      "help": "Raise it when what the app monitors changes. Everyone is asked to agree again."
+    }
+  ],
+  "provides": [
+    "consent"
+  ],
+  "entry": {
+    "start": "{{package}}.features.safety.consent.ConsentStore.load(context)",
+    "gate": "{{package}}.features.safety.consent.ConsentGate"
+  },
+  "screens": [
+    {
+      "id": "consent",
+      "label": "Family consent",
+      "route": "consent",
+      "icon": "shield",
+      "composable": "{{package}}.features.safety.consent.ConsentScreen",
+      "nav": false,
+      "setup": true
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "consent-status",
+      "label": "What the family agreed to",
+      "kind": "detail",
+      "screen": "consent"
+    }
+  ],
+  "shell": {
+    "appMenuItems": [
+      {
+        "id": "consent",
+        "label": "Family consent",
+        "icon": "shield",
+        "action": "screen:consent"
+      }
+    ],
+    "settings": {
+      "id": "privacy",
+      "label": "Privacy",
+      "items": [
+        {
+          "id": "open-consent",
+          "kind": "link",
+          "label": "Review or withdraw consent",
+          "default": "screen:consent"
+        },
+        "reviewDays"
+      ]
+    }
+  },
+  "consent": {
+    "required": true,
+    "capability": null,
+    "isConsentScreen": true,
+    "summary": "This is the consent screen. Nothing is pre-ticked, each permission is agreed on its own, and both people confirm.",
+    "whoActs": "The person using the phone and their parent or guardian, on the monitored phone, at setup.",
+    "withdraw": "Any single permission, or everything, from the same screen. Monitoring that depended on it stops immediately.",
+    "record": "Names, time, consent version and the permissions chosen, stored on the phone only."
+  },
+  "policy": [
+    "Prominent disclosure and consent (User Data policy): the disclosure must be inside the app, shown in normal use, describe the data and how it is used, and need an affirmative tap. This screen does that; do not move the explanation into the privacy policy or terms only.",
+    "Privacy policy: required. Link it in Play Console and in the app (set the Privacy policy link above).",
+    "Consent law differs by country and by age (COPPA in the US, GDPR Article 8 in the EU, and local recording laws). The wizard gives you the screen; confirm the wording and the self-consent age with someone qualified before you publish.",
+    "Monitoring another adult without their agreement is illegal in many places. The app only works with the monitored person present and agreeing; keep it that way."
+  ],
+  "templateDir": "gen/templates/features/safety/family-consent",
+  "template": {
+    "package": "{{package}}.features.safety.consent",
+    "files": [
+      {
+        "src": "Consent.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/consent/Consent.kt"
+      },
+      {
+        "src": "ConsentConfig.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/consent/ConsentConfig.kt"
+      },
+      {
+        "src": "ConsentRulesTest.kt",
+        "dest": "app/src/test/kotlin/{{packagePath}}/features/safety/consent/ConsentRulesTest.kt"
+      },
+      {
+        "src": "ConsentScreen.kt",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/safety/consent/ConsentScreen.kt"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the generated AndroidManifest.xml by the wizard when Remote alarm is picked. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name="{{package}}.features.safety.alarm.RemoteAlarm$AckReceiver"
+            android:exported="false" />
+    </application>
+</manifest>
