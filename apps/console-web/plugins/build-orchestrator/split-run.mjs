@@ -26,5 +26,5 @@ try {
   out = { status: null, signal: '', stdout: '', stderr: '', error: `the split job could not be read: ${String(e?.message ?? e).slice(0, 200)}` };
 }
 const tmp = join(dir, `result.${process.pid}.tmp`);
-writeFileSync(tmp, JSON.stringify(out), { mode: 0o600 });
+writeFileSync(tmp, JSON.stringify(out), { mode: 0o600 }); // axf-data: not data (the split call's one answer back to the waiting dispatcher, in its private temp folder)
 renameSync(tmp, join(dir, 'result.json'));

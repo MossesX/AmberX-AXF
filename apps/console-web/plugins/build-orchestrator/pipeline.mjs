@@ -647,7 +647,7 @@ function runInSession(session, { args, input, env, timeoutMs }, dir) {
   const tmux = (a) => spawnSync('tmux', a, { encoding: 'utf8', timeout: 15e3, env });
   const result = join(dir, 'result.json');
   rmSync(result, { force: true });
-  writeFileSync(join(dir, 'job.json'), JSON.stringify({ args, input, env, cwd: REPO_ROOT, timeoutMs }), { mode: 0o600 });
+  writeFileSync(join(dir, 'job.json'), JSON.stringify({ args, input, env, cwd: REPO_ROOT, timeoutMs }), { mode: 0o600 }); // axf-data: not data (a one-call hand-off to the split session in the caller's private temp folder, deleted when the call starts)
   tmux(['kill-session', '-t', `=${session}`]); // one splitter per build (the split claim): a session still there is a dead pass's
   const started = tmux(['new-session', '-d', '-s', session, '-x', '160', '-y', '40', '-c', REPO_ROOT, process.execPath, SPLIT_RUNNER, dir]);
   if (started.status !== 0) { rmSync(join(dir, 'job.json'), { force: true }); return { status: null, stdout: '', stderr: '', error: new Error(`could not start ${session}: ${str((started.error?.message || started.stderr || 'tmux is missing').trim(), 200)}`) }; }

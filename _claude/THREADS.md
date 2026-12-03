@@ -853,27 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 11:31 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:32 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
-- 2026-12-01 11:32 UTC · `build-orchestrator-collapsible` → building (all) · orchestrator
-- 2026-12-01 11:34 UTC · `one-build-time-split-across-all-slots` note (all) · orchestrator
-- 2026-12-01 11:37 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:37 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:39 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:39 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:40 UTC · `console-clear-stale-approval-dialog-flag` → build-complete (all) · headless
-- 2026-12-01 11:40 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:46 UTC · `console-clear-stale-approval-dialog-flag` → merging-pr, note (all) · lander
-- 2026-12-01 11:46 UTC · `console-clear-stale-approval-dialog-flag` → pr-pulling-main (all) · lander
-- 2026-12-01 11:46 UTC · `console-clear-stale-approval-dialog-flag` → running-ci (all) · lander
-- 2026-12-01 12:12 UTC · `one-build-time-split-across-all-slots` → pending, note (all) · cli
-- 2026-12-01 12:14 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
-- 2026-12-01 12:14 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
-- 2026-12-01 12:19 UTC · `build-orchestrator-collapsible` note (all) · cli
-- 2026-12-01 12:21 UTC · `console-clear-stale-approval-dialog-flag` → failed, note (all) · lander
-- 2026-12-01 12:21 UTC · `fix-console-clear-stale-approval-dialog` added (1 steps) (all) · lander
-- 2026-12-01 12:21 UTC · `console-clear-stale-approval-dialog-flag` note (all) · lander
-- 2026-12-01 12:22 UTC · `console-clear-stale-approval-dialog-flag` note (all) · lander
 - 2026-12-01 12:22 UTC · `fix-console-clear-stale-approval-dialog` PR 1060, note (all) · orchestrator
 - 2026-12-01 12:22 UTC · `fix-console-clear-stale-approval-dialog` note (all) · orchestrator
 - 2026-12-01 12:30 UTC · `close-side-doors-stopped-builds-go-to` added (0 steps) (all) · claude
@@ -1253,6 +1232,27 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 04:42 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → running-ci (all) · lander
 - 2026-12-03 05:23 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → merging-main (all) · lander
 - 2026-12-03 05:23 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → landed, merged, note (all) · lander
+- 2026-12-03 05:24 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 05:25 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
+- 2026-12-03 05:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → pr-pulling-main, note (all) · lander
+- 2026-12-03 05:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → running-ci (all) · lander
+- 2026-12-03 05:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → failed, note (all) · lander
+- 2026-12-03 05:49 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` added (1 steps) (all) · lander
+- 2026-12-03 05:49 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 05:50 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 05:50 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
+- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` PR 1077, note (all) · orchestrator
+- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
+- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` s1 done (all) · headless
+- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → build-complete, note (all) · headless
+- 2026-12-03 05:52 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
+- 2026-12-03 05:53 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` note (all) · orchestrator
+- 2026-12-03 05:54 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 05:58 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → merging-pr, note (all) · lander
+- 2026-12-03 05:59 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → pr-pulling-main (all) · lander
+- 2026-12-03 05:59 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → running-ci (all) · lander
+- 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → merging-main (all) · lander
+- 2026-12-03 06:40 UTC · `fix-watchdog-fix-dispatcher-pipeline2-2` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
