@@ -1,0 +1,11 @@
+{
+  "name": "@axf/android-builder-cli",
+  "version": "1.0.0",
+  "description": "Command-line client for the Android Builder: every action and project operation, scriptable.",
+  "type": "module",
+  "private": true,
+  "bin": { "axf-android": "./axf-android.mjs" },
+  "exports": { ".": "./main.mjs", "./client": "./client.mjs" },
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/" }
+}

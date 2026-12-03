@@ -1,0 +1,11 @@
+{
+  "name": "@axf/android-builder-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for the Android Builder: every action is a tool, every project is a resource.",
+  "type": "module",
+  "private": true,
+  "bin": { "axf-android-mcp": "./axf-android-mcp.mjs" },
+  "exports": { ".": "./server.mjs", "./schema": "./schema.mjs" },
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/" }
+}
