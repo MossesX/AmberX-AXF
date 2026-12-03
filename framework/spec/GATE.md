@@ -2,7 +2,7 @@
 
 Status: contract since Nov 15 2026 (build `gate-rules-plugin-in-the-console`, Fable phase; Brett: "Where is the gate and
 rules plugin, open it on my screen"). Reference engine: `framework/core/gate-rules.mjs` (pure; `defaultRuleSet`,
-`migrate`, `joinDefaults`, `evaluate`, `landerStateFrom`, `normCiSkip`, validators). Registry: `framework/schemas/gate-rules.json`; JSON Schemas:
+`migrate`, `joinDefaults`, `evaluate`, `landerStateFrom`, `normCiSkip`, `postMergeSmokeFrom`, validators). Registry: `framework/schemas/gate-rules.json`; JSON Schemas:
 `schemas/json/gate-rule.schema.json`, `gate-rule-set.schema.json`, `lander-state.schema.json`. Fixture:
 `framework/spec/fixtures/gate-rules.json` (`spec/check-gate-rules.mjs`). Design note and the map of today's settings:
 `_claude/builds/reports/gate-rules-plugin-in-the-console.md`. Kotlin twin deferred (PORTING.md).
@@ -29,7 +29,7 @@ confirm call on axHub (Brett's one tap, or his standing pass); `confirm` means t
 | `gate.rules_set` | write | `{ id, enabled?, severity?, settings?, owner?, by, reason }` (partial; `kind` and `id` never change) | `{ ok, rule: gate-rule@1, before: gate-rule@1, rev }` |
 | `gate.rules_toggle` | write | `{ id, enabled: boolean, by, reason }` | `{ ok, rule, rev }` (a shorthand for `rules_set` with only `enabled`) |
 | `gate.rules_reset` | confirm | `{ id?, by, reason, confirm? }` — one rule, or the whole set without `id` | first call `{ confirm: token, affects: [ids] }`; second `{ ok, rules: gate-rule-set@1, rev }` |
-| `gate.check_pr` | read | `{ pr }` or `{ snapshot: pr-snapshot@1 }` or `{ branch }` | `gate-verdict@1`: `pass`, `held`, `blockedBy`, `agent`, `holds`, `results[]` (`id`, `kind`, `severity`, `verdict`, `reason`), `reasons[]`, `warnings[]` |
+| `gate.check_pr` | read | `{ pr }` or `{ snapshot: pr-snapshot@1 }` or `{ branch }` | `gate-verdict@1`: `pass`, `held`, `blockedBy`, `agent`, `holds`, `results[]` (`id`, `kind`, `severity`, `verdict`, `reason`), `reasons[]`, `warnings[]`, and when they apply `fixedBy`, `outcome`, `fixMergeFailure` |
 | `gate.history` | read | `{ kind?: rule \| lander, since?, pr?, rule?, limit? }` | `{ items: [gate-history@1] }`, newest first |
 
 `gate-history@1` (append-only JSONL in the plugin's `dataDir`): `{ at, by, kind: rule \| lander, action, id?, pr?,
@@ -38,7 +38,7 @@ UI Review hold through `ui-review@1`, conflicts, hand holds) and never changes a
 "Check a PR" and the voice line "can 705 land?" call.
 
 Rule ids are fixed by the default set (`merge-queue-only`, `ci-green`, `tests`, `theme`, `controls`, `toolbars`,
-`ui-review`, `clash`, `auto-lander`); `custom` rules may be added later through `rules_set` with a new id (same schema),
+`ui-review`, `clash`, `auto-lander`, `post-merge-smoke`); `custom` rules may be added later through `rules_set` with a new id (same schema),
 never through the UI alone. A saved set that predates a default rule gains it on read (`joinDefaults`), so a new server
 rule reaches every store without a reset.
 
@@ -95,21 +95,74 @@ own branch off main, only the fix), runs CI once on that, and merges it by itsel
 top without another full rerun of the failing cycle."). The flow, its states (`ci-red`, `fix-pending`, `fix-open`,
 `fix-landed`, `landing-on-fix`) and their transitions are in `LANDING-LINE.md`. What the gate adds:
 
-- A fifth verdict word, `fixed-by-pr`, on the `ci-green` rule (and on any check rule whose check was red: `tests`,
-  `theme`, `controls`, `toolbars`). It counts as a pass.
-- It is given only when the PR snapshot carries `fixedBy: { pr, sha, head, checks }` and all of these hold: the fix PR
-  is merged (`sha` set), `head` is the snapshot's head (the head with main and the fix merged in), every check named
-  in `checks` (the ones that were red) is green on that head, and none of them is red or pending. Checks outside
-  `checks` are not read: the failing cycle is not run again in full.
+Since Dec 2 2026 (build `lander-merge-the-original-right`, Brett: "when a build's CI fix PR merges green, merge the
+original PR right away. No second CI run on it", the night PR 1064 sat waiting for a run after fix PR 1068 had
+landed) the word means: **the original merges right after its green fix PR, as it stands, with no CI run on it.**
+
+- A fifth verdict word, `fixed-by-pr`, on the `ci-green` rule (and on the check rules `tests`, `theme`, `controls`,
+  `toolbars`). It counts as a pass.
+- **Right after the fix** (`fixedBy.afterFix: true`): it is given when the PR snapshot carries `fixedBy: { pr, sha,
+  head, afterFix, checks }`, the fix PR is merged (`sha` set) and `head` is the snapshot's head (the head the merge is
+  pinned to). Nothing else is read: not the snapshot's `ci`, not its `failing` list, not `results`. The fix PR's own
+  green run is the evidence, and the smoke test on main follows the merge (`post-merge-smoke` below). A head that moved
+  since the fix merged is a `hold`. The lander sets `afterFix` only for a fix that merged green (never a CI skip) and
+  only when nothing but the fix landed on main in between, or what did land does not clash (`merge-after-fix@1`,
+  `deploy/lander/merge-after-fix.mjs`).
+- **After a clash** (`afterFix` false or absent, the meaning before Dec 2): something else landed on main in between
+  and it clashed, so the lander merged main (with the fix) into the original. `head` is that merged head, and every
+  check named in `checks` (the ones that were red) must be green on it: one red again is a `fail` (the next fix PR is
+  opened), one not reported is a `hold`. Checks outside `checks` are not read.
 - Without `fixedBy`, or with a fix that is not merged, a red `ci-green` stays `fail`. There is no verdict that lets a
-  red build through without a landed fix: `fixed-by-pr` is not a skip, and the `ciSkip` section below is a separate
+  red build through without a landed fix: `fixed-by-pr` is not a skip, and the `ciSkip` section above is a separate
   decision that is never taken for a build with a fix PR open.
 - The rule of PR 1042 (no CI re-run on a real failure) reads the same record: a run on a red build's branch is allowed
   only on the head `fixedBy.head` names. An infra error with no test output is still re-dispatched once per head.
 
 `lander-state@1.waiting[].state` may say `fix-pending`, `fix-open`, `fix-landed` or `landing-on-fix` (next to
-`waiting`, `held`, `checking` …), and `waiting[].fixPrs` carries the chain (`{ build, pr, branch, attempt, state, at
-}`). `gate-verdict@1.fixedBy` names the fix PR when the verdict is `fixed-by-pr`.
+`waiting`, `held`, `checking` …; `landing-on-fix` is the after-a-clash way), and `waiting[].fixPrs` carries the chain (`{ build, pr, branch, attempt, state, at
+}`). `gate-verdict@1.fixedBy` names the fix PR when the verdict is `fixed-by-pr` (`{ pr, sha, checks }`, plus
+`afterFix: true` when it merged right after the fix).
+
+## post-merge-smoke — the smoke test on main after that merge, and `fix-merge-failed`
+
+Brett, Dec 2 2026: "Right after that merge, run a quick smoke test on main on the VPS. If it fails: revert the merge on
+main, give the build a new status 'fix-merge-failed', hand it to a Fable fix, and push a phone alert saying what broke
+and what was done. If it passes, carry on to install as usual."
+
+`post-merge-smoke` is a rule of the default set (`gate-rule@1`, kind `custom`, severity `block`), and the one gate step
+that runs **after** a merge: it never holds a PR before it lands, it takes a merge back. It applies only to a merge
+right after a fix (`fixed-by-pr` with `afterFix`). The runner is `deploy/lander/post-merge-smoke.mjs`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `enabled` (the rule's own switch) | `true` | Off = the merge right after the fix is trusted as it is: no smoke test, no revert. `gate.rules_toggle post-merge-smoke`. |
+| `settings.timeoutMin` | `15` | Minutes the whole smoke test may take, every check included (a whole number, 1 to 30). Running out counts as a fail. |
+| `settings.checks` | `lander`, `pipeline`, `account-switch`, `console-health` | What it runs, by name: the lander, pipeline and account-switch tests, and the console health read. |
+
+`postMergeSmokeFrom(ruleSet)` answers `{ enabled, timeoutMin, timeoutMs, checks }` for the lander. A set without the
+rule answers the defaults; a timeout outside 1 to 30 falls back to 15 and an unknown check name is dropped (none left =
+all four), so a bad setting never switches the smoke test off: only the rule's switch does. A set saved before the rule
+existed gains it, switched on, on read (`joinDefaults`).
+
+Verdicts, from the snapshot's `smoke: null | { state, mergeSha, revertSha, failed, fixBuild }`:
+
+| `smoke` | Verdict | Says |
+| --- | --- | --- |
+| absent | `pass` | Nothing to hold before the merge: the smoke test runs right after it. |
+| `state: running` | `hold` | The smoke test is running on main. |
+| `state: passed` | `pass` | The build carries on to install as usual. |
+| `state: failed` | `fail`, `agent: true`, `outcome: fix-merge-failed` | Which checks failed (`failed`), that the merge is reverted on main (`revertSha`) and which Fable fix build has it (`fixBuild`). |
+
+**The outcome `fix-merge-failed`** (registry `outcomes`): when the enabled rule fails, `gate-verdict@1` carries
+`outcome: "fix-merge-failed"` and `fixMergeFailure: { mergeSha, revertSha, failed, fixBuild }`; both are absent on
+every other verdict. It is the build status of the same name (`builds@1`, `fixMergeFailure` on the build) seen from the
+gate. Unlike a red main after a CI skip, which is fixed forward, this merge is reverted: main goes back to what the
+green fix PR left.
+
+`lander-state@1` for it: `waiting[].state` may say `merged-after-fix`, `smoke-running` or `fix-merge-failed`, a waiting
+PR in `fix-merge-failed` carries `fixMergeFailure: { at, mergeSha, revertSha, failed, fixBuild }` and names the rule
+`post-merge-smoke`; a run (`auto-lander-run@1`) may end `result: reverted` with `reason: fix-merge-failed`, or wait
+with `reason: smoke-running`.
 
 ## lander.*  — the auto-lander
 

@@ -3,7 +3,8 @@
  * gate-rules@1 conformance: the default rule set (with its ciSkip section: when a build may land without CI), the
  * migration from today's push banner lander settings, the migration of a saved set (joinDefaults), evaluate
  * verdicts (green, red CI, UI Review held, code clash, draft, held by hand, a warn rule), lander-state@1 from the merge
- * queue, validation, and the schema snapshots.
+ * queue, validation, and the schema snapshots. Also the merge right after a green fix PR (`fixed-by-pr` with no CI run),
+ * the `post-merge-smoke` rule and its settings, and the outcome `fix-merge-failed`.
  *   node framework/spec/check-gate-rules.mjs           check
  *   node framework/spec/check-gate-rules.mjs --write   regenerate fixtures/gate-rules.json's expected outputs
  */
@@ -32,7 +33,12 @@ const CONFIG_HAND = { landWaitUi: false, queueMode: 'stack', queueDepth: 2, auto
 /** The auto-lander tuned by hand (Nov 16 2026 keys): five tries, two minutes before the second, no fix sessions. */
 const CONFIG_AUTO = { autoLander: { enabled: true, mode: 'serial', maxAttempts: 5, backoffMin: 2, fix: false } };
 /** A rule set saved before the auto-lander rule existed (the first eight defaults, rev 4). */
-const SAVED_EIGHT = (() => { const s = G.defaultRuleSet({ at: AT }); return { ...s, rev: 4, rules: s.rules.filter((r) => r.id !== 'auto-lander') }; })();
+const SAVED_EIGHT = (() => { const s = G.defaultRuleSet({ at: AT }); return { ...s, rev: 4, rules: s.rules.filter((r) => r.id !== 'auto-lander' && r.id !== 'post-merge-smoke') }; })();
+/** A rule set saved before the post-merge-smoke rule existed (Dec 2 2026): the nine rules before it, the auto-lander tuned by hand, rev 12. */
+const SAVED_NINE = (() => { const s = G.defaultRuleSet({ at: AT }); return { ...s, rev: 12, updatedBy: 'brett', rules: s.rules.filter((r) => r.id !== 'post-merge-smoke').map((r) => (r.id === 'auto-lander' ? { ...r, settings: { ...r.settings, maxAttempts: 5 } } : r)) }; })();
+/** The smoke rule as a hand might leave it: switched off with a 5 minute timeout; and with settings nobody should trust. */
+const SMOKE_OFF_SET = (() => { const s = G.defaultRuleSet({ at: AT }); for (const r of s.rules) if (r.id === 'post-merge-smoke') { r.enabled = false; r.settings = { ...r.settings, timeoutMin: 5 }; } return s; })();
+const SMOKE_BAD_SET = (() => { const s = G.defaultRuleSet({ at: AT }); for (const r of s.rules) if (r.id === 'post-merge-smoke') r.settings = { timeoutMin: 600, checks: ['console-health', 'nope', 'lander'] }; return s; })();
 /** A rule set saved before the ciSkip section existed (Nov 28 2026): migrated from config.json, UI Review off, the batch queue tuned by hand, rev 7. */
 const SAVED_NO_SKIP = (() => { const { ciSkip, ...s } = G.migrate(CONFIG_HAND, { at: '2026-11-20T09:00:00Z' }); return { ...s, rev: 7, updatedBy: 'brett', rules: s.rules.map((r) => (r.id === 'ci-green' ? { ...r, settings: { ...r.settings, noRunMin: 25 }, updatedBy: 'brett' } : r)) }; })();
 /** A ciSkip section saved with only some of its keys: docs-only decided by the gate, a rule and a key added later, Opus for the fix; the rest is missing. */
@@ -59,6 +65,14 @@ const SNAPSHOTS = {
   fixNotMergedIn: { number: 702, head: 'b702b702b702b702b702b702b702b702b702b702', ci: 'failure', failing: ['android / check-theme'], fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme'], results: { 'android / check-theme': 'pass' } } },
   fixStillRed: { number: 702, head: 'c702c702c702c702c702c702c702c702c702c702', ci: 'failure', failing: ['android / conformance tests'], fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme', 'android / conformance tests'], results: { 'android / check-theme': 'pass', 'android / conformance tests': 'fail' } } },
   fixChecksPending: { number: 702, head: 'c702c702c702c702c702c702c702c702c702c702', ci: 'running', fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme', 'android / conformance tests'], results: { 'android / check-theme': 'pass' } } },
+  // merged right after the fix (Dec 2 2026, PR 1064 after fix PR 1068): the fix merged green, the original merges as it stands, no CI run on it
+  afterFix: { number: 1064, title: 'CI scope: shallow clone', build: 'ci-scope-shallow-clone', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', ci: 'failure', failing: ['console / plugin tests'], fixedBy: { pr: 1068, sha: 'f1068f1068f1068f1068f1068f1068f1068f1068f', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', afterFix: true, checks: ['console / plugin tests'] } },
+  afterFixHeadMoved: { number: 1064, head: 'b1064b1064b1064b1064b1064b1064b1064b1064b', ci: 'none', fixedBy: { pr: 1068, sha: 'f1068f1068f1068f1068f1068f1068f1068f1068f', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', afterFix: true, checks: ['console / plugin tests'] } },
+  afterFixNotMerged: { number: 1064, head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', ci: 'failure', failing: ['console / plugin tests'], fixedBy: { pr: 1068, sha: '', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', afterFix: true, checks: ['console / plugin tests'] } },
+  // the smoke test on main after that merge: running, passed, and failed with the merge reverted and a Fable fix build on it
+  smokeRunning: { number: 1064, head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', ci: 'failure', fixedBy: { pr: 1068, sha: 'f1068f1068f1068f1068f1068f1068f1068f1068f', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', afterFix: true, checks: ['console / plugin tests'] }, smoke: { state: 'running', mergeSha: 'e1064e1064e1064e1064e1064e1064e1064e1064e' } },
+  smokePassed: { number: 1064, head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', ci: 'failure', fixedBy: { pr: 1068, sha: 'f1068f1068f1068f1068f1068f1068f1068f1068f', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', afterFix: true, checks: ['console / plugin tests'] }, smoke: { state: 'passed', mergeSha: 'e1064e1064e1064e1064e1064e1064e1064e1064e' } },
+  smokeFailed: { number: 1064, build: 'ci-scope-shallow-clone', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', ci: 'failure', fixedBy: { pr: 1068, sha: 'f1068f1068f1068f1068f1068f1068f1068f1068f', head: 'a1064a1064a1064a1064a1064a1064a1064a1064a', afterFix: true, checks: ['console / plugin tests'] }, smoke: { state: 'failed', mergeSha: 'e1064e1064e1064e1064e1064e1064e1064e1064e', revertSha: 'd1064d1064d1064d1064d1064d1064d1064d1064d', failed: ['lander', 'console-health'], fixBuild: 'fix-ci-scope-shallow-clone-2' } },
   namedChecks: { number: 709, head: 'b709b709b709b709b709b709b709b709b709b709', ci: 'failure', failing: ['lint'], checks: { theme: 'pass', controls: 'pass', toolbars: 'fail', tests: 'pass' } },
 };
 
@@ -89,7 +103,7 @@ const RUNS = [
   { $axf: 'auto-lander-run@1', startedAt: '2026-11-15T11:54:00Z', finishedAt: '2026-11-15T11:54:30Z', result: 'landing', mode: 'batch', reason: 'ci-waiting', reasonText: 'Waiting for CI on the PR being landed.', landing: { pr: 540, title: 'Skins: hot-swap tokens', build: 'skins-hot-swap', ci: 'running' }, merged: [], waiting: 2 },
 ];
 
-const IN = { CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SAVED_NO_SKIP, SAVED_PART_SKIP, CI_SKIP_BAD, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
+const IN = { CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SAVED_NINE, SMOKE_OFF_SET, SMOKE_BAD_SET, SAVED_NO_SKIP, SAVED_PART_SKIP, CI_SKIP_BAD, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
 
 // ------------------------------------------------------------------ outputs
 
@@ -98,7 +112,10 @@ function run() {
   return {
     defaultRuleSet: set,
     migrate: { today: G.migrate(CONFIG_TODAY, { at: AT }), after705: G.migrate(CONFIG_705, { at: AT }), byHand: G.migrate(CONFIG_HAND, { at: AT }), auto: G.migrate(CONFIG_AUTO, { at: AT }), empty: G.migrate({}, { at: AT }) },
-    joinDefaults: { savedEight: G.joinDefaults(SAVED_EIGHT, { at: AT }), complete: G.joinDefaults(set, { at: AT }), noSkip: G.joinDefaults(SAVED_NO_SKIP, { at: AT }), partSkip: G.joinDefaults(SAVED_PART_SKIP, { at: AT }) },
+    joinDefaults: { savedEight: G.joinDefaults(SAVED_EIGHT, { at: AT }), complete: G.joinDefaults(set, { at: AT }), noSkip: G.joinDefaults(SAVED_NO_SKIP, { at: AT }), partSkip: G.joinDefaults(SAVED_PART_SKIP, { at: AT }), savedNine: G.joinDefaults(SAVED_NINE, { at: AT }) },
+    postMergeSmoke: { defaults: G.postMergeSmokeFrom(set), off: G.postMergeSmokeFrom(SMOKE_OFF_SET), bad: G.postMergeSmokeFrom(SMOKE_BAD_SET), noRule: G.postMergeSmokeFrom(SAVED_NINE), nothing: G.postMergeSmokeFrom(null) },
+    evaluateSmokeOff: { smokeFailed: G.evaluate(SMOKE_OFF_SET, SNAPSHOTS.smokeFailed, { at: AT }), afterFix: G.evaluate(SMOKE_OFF_SET, SNAPSHOTS.afterFix, { at: AT }) },
+    waitingFixMergeFailed: G.normWaiting({ pr: 1064, build: 'ci-scope-shallow-clone', state: 'fix-merge-failed', rule: 'post-merge-smoke', reason: 'the smoke test on main failed right after its merge (lander, console-health): the merge is reverted and fix-ci-scope-shallow-clone-2 has it.', fixMergeFailure: { at: AT, mergeSha: 'e1064e1064e1064e1064e1064e1064e1064e1064e', revertSha: 'd1064d1064d1064d1064d1064d1064d1064d1064d', failed: ['lander', 'console-health', 'lander'], fixBuild: 'fix-ci-scope-shallow-clone-2' } }),
     ciSkip: { defaults: G.normCiSkip(undefined), bad: G.normCiSkip(CI_SKIP_BAD), badErrors: G.ciSkipErrors(CI_SKIP_BAD), notAnObject: G.ciSkipErrors([]), setErrors: G.ruleSetErrors({ ...set, ciSkip: { ...set.ciSkip, rules: { 'docs-only': { decide: 'auto' } } } }) },
     landerSettings: { today: G.landerSettingsFrom(CONFIG_TODAY), after705: G.landerSettingsFrom(CONFIG_705), byHand: G.landerSettingsFrom(CONFIG_HAND), empty: G.landerSettingsFrom({}) },
     evaluate: Object.fromEntries(Object.entries(SNAPSHOTS).map(([k, s]) => [k, G.evaluate(set, s, { at: AT })])),
@@ -112,7 +129,7 @@ function run() {
       off: G.landerStateFrom({ config: CONFIG_HAND, queue: {}, runs: [{ startedAt: AT, finishedAt: AT, result: 'skipped', reason: 'switched-off' }], at: AT }),
       empty: G.landerStateFrom({ at: AT }),
     },
-    ruleForWhy: Object.fromEntries(['', 'its screenshots wait for Brett in UI Review', 'UI Review holds it (changes)', 'it conflicts with main in code (framework/ui/axf.css)', 'conflicts in code with #540; goes in the next batch', 'its PR checks are red', 'its PR checks have not run yet', 'its batch went red: tested again in a smaller batch', 'it is a draft', 'it comes from a fork', "couldn't build its queue commit; tried again when its head or main changes", 'taken out of the queue by hand (x)', 'kicked out: #537 broke CI when tested on top of main.'].map((w) => [w || '(empty)', G.ruleForWhy(w)])),
+    ruleForWhy: Object.fromEntries(['', 'its screenshots wait for Brett in UI Review', 'UI Review holds it (changes)', 'it conflicts with main in code (framework/ui/axf.css)', 'conflicts in code with #540; goes in the next batch', 'its PR checks are red', 'its PR checks have not run yet', 'its batch went red: tested again in a smaller batch', 'it is a draft', 'it comes from a fork', "couldn't build its queue commit; tried again when its head or main changes", 'taken out of the queue by hand (x)', 'kicked out: #537 broke CI when tested on top of main.', 'the smoke test on main failed right after its merge (lander)'].map((w) => [w || '(empty)', G.ruleForWhy(w)])),
     errors: {
       goodSet: G.ruleSetErrors(set), badRule: G.ruleErrors({ id: 'Bad Id', kind: 'x', enabled: 'yes', severity: 'hard', owner: 'me', settings: [] }),
       dupIds: G.ruleSetErrors({ $axf: G.SET_FRAME, rev: 1, at: AT, rules: [set.rules[0], set.rules[0]] }), notASet: G.ruleSetErrors({ rev: -1, at: 'yesterday' }),
@@ -131,8 +148,8 @@ for (const k of Object.keys(fx.out)) t(`fixture replay: ${k}`, () => assert.deep
 // ------------------------------------------------------------------ the rules themselves
 
 const ids = (s) => s.rules.map((r) => r.id);
-t('the default set: nine rules in gate order, every one on and console; every gate rule blocks, the auto-lander policy is info', () => {
-  assert.deepEqual(ids(actual.defaultRuleSet), ['merge-queue-only', 'ci-green', 'tests', 'theme', 'controls', 'toolbars', 'ui-review', 'clash', 'auto-lander']);
+t('the default set: ten rules in gate order, every one on and console; every gate rule blocks, the auto-lander policy is info', () => {
+  assert.deepEqual(ids(actual.defaultRuleSet), ['merge-queue-only', 'ci-green', 'tests', 'theme', 'controls', 'toolbars', 'ui-review', 'clash', 'auto-lander', 'post-merge-smoke']);
   assert.ok(actual.defaultRuleSet.rules.every((r) => r.enabled && r.owner === 'console' && r.source));
   assert.ok(actual.defaultRuleSet.rules.every((r) => r.severity === (r.id === 'auto-lander' ? 'info' : 'block')));
   assert.deepEqual(actual.defaultRuleSet.rules.find((r) => r.id === 'auto-lander').settings, { maxAttempts: 3, backoff: { baseMin: 5, factor: 3, maxMin: 60 }, attemptTimeoutMin: 45, mergeMain: true, fixSessions: true, land: true, escalateTo: 'banner' });
@@ -197,7 +214,7 @@ t('the auto-lander rule: the lander switch is its switch, the new keys tune it, 
   assert.equal(actual.evaluate.green.results.find((r) => r.id === 'auto-lander').verdict, 'pass'); assert.equal(actual.evaluate.redCi.results.find((r) => r.id === 'auto-lander').verdict, 'pass'); // a policy, never a gate
 });
 t('a saved eight-rule set gains the auto-lander rule on read; a complete set is returned as is', () => {
-  const j = actual.joinDefaults.savedEight; assert.deepEqual(ids(j), ids(actual.defaultRuleSet)); assert.equal(j.rev, 4); assert.deepEqual(j.joinedDefaults, ['auto-lander']); assert.equal(j.rules.at(-1).updatedBy, 'defaults'); assert.deepEqual(G.ruleSetErrors(j), []);
+  const j = actual.joinDefaults.savedEight; assert.deepEqual(ids(j), ids(actual.defaultRuleSet)); assert.equal(j.rev, 4); assert.deepEqual(j.joinedDefaults, ['auto-lander', 'post-merge-smoke']); assert.equal(j.rules.at(-1).updatedBy, 'defaults'); assert.deepEqual(G.ruleSetErrors(j), []);
   assert.equal(actual.joinDefaults.complete.joinedDefaults, undefined); assert.deepEqual(ids(actual.joinDefaults.complete), ids(actual.defaultRuleSet));
   assert.equal(actual.joinDefaults.complete.joinedSections, undefined); assert.deepEqual(actual.joinDefaults.complete, actual.defaultRuleSet);
 });
@@ -252,6 +269,72 @@ t('fixed-by-pr is never given without a merged fix on the merged head: not merge
   for (const k of ['fixNotMerged', 'fixNotMergedIn', 'fixStillRed', 'fixChecksPending']) assert.ok(ev[k].results.every((r) => r.verdict !== 'fixed-by-pr'), k);
   assert.equal(G.fixedByPr(SNAPSHOTS.redCi), null, 'a red build with no fix on the record has no way through');
   assert.equal(by(G.evaluate(G.defaultRuleSet({ at: AT }), SNAPSHOTS.redCi, { at: AT }), 'ci-green').verdict, 'fail');
+});
+t('fixed-by-pr right after the fix: the fix merged green, so the original merges as it stands with no CI run and no check read', () => {
+  const v = ev.afterFix;
+  assert.equal(v.pass, true); assert.equal(v.blockedBy, ''); assert.equal(v.agent, false); assert.deepEqual(v.reasons, []);
+  assert.equal(by(v, 'ci-green').verdict, 'fixed-by-pr'); assert.match(by(v, 'ci-green').reason, /fix PR #1068 merged green: it merges right after it as it stands, with no CI run on it\. The smoke test on main follows/);
+  // the snapshot's CI is still the red run and names a failing plugin test: neither is read
+  for (const id of ['tests', 'theme', 'controls', 'toolbars']) { assert.equal(by(v, id).verdict, 'fixed-by-pr', id); assert.match(by(v, id).reason, /right after its green fix PR/); }
+  assert.deepEqual(v.fixedBy, { pr: 1068, sha: 'f1068f1068f1068f1068f1068f1068f1068f1068f', checks: ['console / plugin tests'], afterFix: true });
+  assert.ok(!('afterFix' in ev.fixedByPr.fixedBy), 'after a clash the checks were read: not the right-after merge');
+  assert.equal(by(v, 'post-merge-smoke').verdict, 'pass'); assert.match(by(v, 'post-merge-smoke').reason, /runs on main right after the merge/);
+  assert.ok(!('outcome' in v));
+  // a green CI run on the same head changes nothing about the word: it is still the fix that lets it through
+  assert.equal(by(G.evaluate(G.defaultRuleSet({ at: AT }), { ...SNAPSHOTS.afterFix, ci: 'success', failing: [] }, { at: AT }), 'ci-green').verdict, 'fixed-by-pr');
+});
+t('right after the fix is still never given without a merged fix, or on a head other than the pinned one', () => {
+  assert.equal(ev.afterFixNotMerged.pass, false); assert.equal(by(ev.afterFixNotMerged, 'ci-green').verdict, 'hold'); assert.match(by(ev.afterFixNotMerged, 'ci-green').reason, /fix PR #1068 is not on main yet/);
+  assert.equal(ev.afterFixHeadMoved.pass, false); assert.equal(by(ev.afterFixHeadMoved, 'ci-green').verdict, 'hold'); assert.match(by(ev.afterFixHeadMoved, 'ci-green').reason, /not the head the merge is pinned to/);
+  for (const k of ['afterFixNotMerged', 'afterFixHeadMoved']) assert.ok(ev[k].results.every((r) => r.verdict !== 'fixed-by-pr'), k);
+  assert.equal(G.normFixedBy({ pr: 1, sha: 'x', head: 'y', afterFix: 'yes' }).afterFix, false, 'only a true flag counts');
+});
+t('post-merge-smoke: a named rule, on by default, with a timeout and the four checks as its settings', () => {
+  const r = actual.defaultRuleSet.rules.find((x) => x.id === 'post-merge-smoke');
+  assert.equal(G.POST_MERGE_SMOKE, 'post-merge-smoke'); assert.equal(r.kind, 'custom'); assert.equal(r.enabled, true); assert.equal(r.severity, 'block');
+  assert.deepEqual(r.settings, { timeoutMin: 15, checks: ['lander', 'pipeline', 'account-switch', 'console-health'] }); assert.ok(r.description.length < G.TEXT_MAX, 'the description is not cut');
+  assert.deepEqual(actual.postMergeSmoke.defaults, { enabled: true, timeoutMin: 15, timeoutMs: 900000, checks: ['lander', 'pipeline', 'account-switch', 'console-health'] });
+  assert.deepEqual(actual.postMergeSmoke.off, { ...actual.postMergeSmoke.defaults, enabled: false, timeoutMin: 5, timeoutMs: 300000 });
+  // a bad timeout falls back to the default and an unknown check is dropped; neither switches the smoke test off
+  assert.deepEqual(actual.postMergeSmoke.bad, { enabled: true, timeoutMin: 15, timeoutMs: 900000, checks: ['lander', 'console-health'] });
+  assert.deepEqual(actual.postMergeSmoke.noRule, actual.postMergeSmoke.defaults); assert.deepEqual(actual.postMergeSmoke.nothing, actual.postMergeSmoke.defaults);
+  const props = G.jsonSchemas()['gate-rule.schema.json'].properties.settings.properties;
+  assert.deepEqual([props.timeoutMin.minimum, props.timeoutMin.maximum], [1, 30]); assert.deepEqual(props.checks.items.enum, [...G.SMOKE_CHECKS]);
+  for (const m of Object.values(actual.migrate)) assert.deepEqual(m.rules.find((x) => x.id === 'post-merge-smoke').settings, r.settings); // config.json never carried it
+});
+t('a set saved before post-merge-smoke gains the rule, switched on, and loses nothing', () => {
+  const j = actual.joinDefaults.savedNine;
+  assert.deepEqual(j.joinedDefaults, ['post-merge-smoke']); assert.deepEqual(ids(j), ids(actual.defaultRuleSet)); assert.equal(j.rev, 12); assert.equal(j.updatedBy, 'brett');
+  assert.equal(j.rules.at(-1).enabled, true); assert.equal(j.rules.at(-1).updatedBy, 'defaults'); assert.equal(j.rules.find((r) => r.id === 'auto-lander').settings.maxAttempts, 5); assert.deepEqual(G.ruleSetErrors(j), []);
+});
+t('post-merge-smoke verdicts: nothing to hold before the merge, a hold while it runs, a pass, and a fail that is fix-merge-failed', () => {
+  assert.equal(by(ev.green, 'post-merge-smoke').verdict, 'pass'); assert.match(by(ev.green, 'post-merge-smoke').reason, /only after a merge right after a fix PR/);
+  assert.equal(by(ev.smokeRunning, 'post-merge-smoke').verdict, 'hold'); assert.equal(ev.smokeRunning.pass, false); assert.equal(ev.smokeRunning.held, true); assert.equal(ev.smokeRunning.blockedBy, 'post-merge-smoke'); assert.ok(!('outcome' in ev.smokeRunning));
+  assert.equal(ev.smokePassed.pass, true); assert.equal(by(ev.smokePassed, 'post-merge-smoke').verdict, 'pass'); assert.ok(!('outcome' in ev.smokePassed));
+  const f = ev.smokeFailed; const r = by(f, 'post-merge-smoke');
+  assert.equal(f.pass, false); assert.equal(f.held, false); assert.equal(f.blockedBy, 'post-merge-smoke'); assert.equal(f.agent, true);
+  assert.equal(r.verdict, 'fail'); assert.equal(r.outcome, 'fix-merge-failed'); assert.deepEqual(r.failed, ['lander', 'console-health']);
+  assert.match(r.reason, /the smoke test on main failed right after its merge \(lander, console-health\)\. The merge is reverted on main \(d1064d106\) and Fable fix build fix-ci-scope-shallow-clone-2 has it\./);
+  assert.equal(f.outcome, 'fix-merge-failed'); assert.deepEqual(f.fixMergeFailure, { mergeSha: 'e1064e1064e1064e1064e1064e1064e1064e1064e', revertSha: 'd1064d1064d1064d1064d1064d1064d1064d1064d', failed: ['lander', 'console-health'], fixBuild: 'fix-ci-scope-shallow-clone-2' });
+  assert.deepEqual(G.OUTCOMES, ['fix-merge-failed']); assert.equal(G.FIX_MERGE_FAILED, 'fix-merge-failed');
+  assert.equal(G.normSmoke({ state: 'odd' }), null); assert.equal(G.normSmoke(null), null);
+});
+t('post-merge-smoke switched off: the rule is skipped, the merge right after the fix still passes, and no outcome is named', () => {
+  const o = actual.evaluateSmokeOff;
+  assert.equal(by(o.smokeFailed, 'post-merge-smoke').verdict, 'skip'); assert.equal(o.smokeFailed.pass, true); assert.ok(!('outcome' in o.smokeFailed) && !('fixMergeFailure' in o.smokeFailed));
+  assert.equal(o.afterFix.pass, true); assert.equal(by(o.afterFix, 'ci-green').verdict, 'fixed-by-pr');
+});
+t('lander-state: fix-merge-failed is a waiting state, a run reason and a run result with its record', () => {
+  for (const st of ['merged-after-fix', 'smoke-running', 'fix-merge-failed']) assert.ok(G.WAITING_STATES.includes(st), st);
+  assert.ok(G.RUN_REASONS.includes('smoke-running') && G.RUN_REASONS.includes('fix-merge-failed')); assert.ok(G.RUN_RESULTS.includes('reverted'));
+  const w = actual.waitingFixMergeFailed;
+  assert.equal(w.state, 'fix-merge-failed'); assert.equal(w.rule, 'post-merge-smoke');
+  assert.deepEqual(w.fixMergeFailure, { at: AT, mergeSha: 'e1064e1064e1064e1064e1064e1064e1064e1064e', revertSha: 'd1064d1064d1064d1064d1064d1064d1064d1064d', failed: ['lander', 'console-health'], fixBuild: 'fix-ci-scope-shallow-clone-2' });
+  assert.ok(!('fixMergeFailure' in G.normWaiting({ pr: 1, state: 'waiting', reason: 'x', fixMergeFailure: { failed: ['lander'] } })), 'no merge named: no record');
+  const state = G.normLanderState({ at: AT, status: 'idle', paused: false, mode: 'serial', source: 'landing-line@1', lastRuns: [{ startedAt: AT, finishedAt: AT, result: 'reverted', reason: 'fix-merge-failed', reasonText: 'The smoke test on main failed: the merge of #1064 is reverted.', merged: [] }], waiting: [w] }, AT);
+  assert.deepEqual(G.landerStateErrors(state), []); assert.equal(state.lastRuns[0].result, 'reverted'); assert.equal(state.lastRuns[0].reason, 'fix-merge-failed'); assert.deepEqual(state.waiting[0].fixMergeFailure, w.fixMergeFailure);
+  assert.equal(G.ruleForWhy('the smoke test on main failed right after its merge (lander)'), 'post-merge-smoke');
+  const ws = G.jsonSchemas()['lander-state.schema.json'].properties.waiting.items.properties; assert.ok(ws.state.enum.includes('fix-merge-failed')); assert.deepEqual(ws.fixMergeFailure.required, ['mergeSha']);
 });
 t('lander-state: a waiting PR may say where its fix stands and carry the chain', () => {
   const w = G.normWaiting({ pr: 702, state: 'fix-open', reason: 'its fix PR #712 is in CI', fixPrs: [{ build: 'fix-help-2', pr: 712, branch: 'fix/help-2', attempt: 2, state: 'fix-open', at: AT }, { build: 'fix-help-1', pr: 711, attempt: 1, state: 'ci-red' }, { pr: 9 }] });
