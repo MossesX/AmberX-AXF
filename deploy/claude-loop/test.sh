@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Self-test for the overnight check-in (CI: bash deploy/claude-loop/test.sh). No root, no systemd, no tmux, no Claude:
 # the launcher and tmux are fakes, the data folder and the systemd folder are temp folders.
-#   1. brief.md and run.sh never queue a build: no command, route or tool that puts a build in the Queue or starts one.
+#   1. brief.md and run.sh never queue a build on their own: no command, route or tool that puts a build in the Queue or
+#      starts one, except the one queue command the brief names for Brett's tagged order.
 #   2. run.sh: the prompt is the brief with the memory file appended, the memory lives outside the checkout, the
 #      session goes out through the launcher (never `claude -p`), one at a time (lock, live session, time limit).
 #   3. install.sh --dry-run: the service and the timer (every 30 minutes), no @DIR@ left, the old folder untouched.
@@ -15,15 +16,29 @@ ok() { pass=$((pass + 1)); }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 eq() { [ "$1" = "$2" ] || fail "$3: got [$1] want [$2]"; ok; }
 
-# ---- 1. it never queues a build
+# ---- 1. it never queues a build on its own
 # every way a build is put in the Queue or started: the pipeline / orchestrator / pending CLIs, the console and MCP
 # routes, the launch commands. Saying in words that it never queues is fine; calling any of these is not.
 QUEUE_RE='(pipeline|pipeline2|orchestrator|pending|build-queue|builds-store)\.mjs[^|;&]*[[:space:]](queue|enqueue|launch|dispatch|release|tick|advance|flow|set-status)([[:space:]]|$)|act[[:space:]]+(queue|release|launch)|/api/[A-Za-z0-9/_-]*(queue|launch|dispatch)|(console|pipeline|pending|orchestrator)[_-](queue|enqueue|launch|release)|build_start|vps\.build_start'
-for f in brief.md run.sh; do
-  if grep -nE "$QUEUE_RE" "$HERE/$f"; then fail "$f calls a queue or launch command (above)"; else ok; fi
-done
-grep -q "never put a build in the Queue" "$HERE/brief.md" && ok || fail "the brief says it never queues"
+# The one exception is Brett's own order (a memory line tagged BRETT ORDER / BRETT STANDING ORDER): the brief names
+# exactly one queue command for it, marked `--by brett-order`. That command is taken out before the check, so any
+# other queue or launch command in the brief still fails. The brief is read one code span at a time (split at the
+# backticks), so a word of prose after a command ("tick the order") is not read as that command's verb. run.sh has
+# no exception.
+brief_cmds() { sed -E "s/$ORDER_CMD//g" | tr '`' '\n'; }
+ORDER_CMD='pipeline\.mjs queue <build> --by brett-order'
+eq "$(grep -oE "$ORDER_CMD" "$HERE/brief.md" | wc -l | tr -d ' ')" 1 "the brief names the order's queue command once"
+if brief_cmds < "$HERE/brief.md" | grep -nE "$QUEUE_RE"; then fail "brief.md calls a queue or launch command outside Brett's order (above)"; else ok; fi
+if grep -nE "$QUEUE_RE" "$HERE/run.sh"; then fail "run.sh calls a queue or launch command (above)"; else ok; fi
+grep -q "On your own you never put a build in the Queue" "$HERE/brief.md" && ok || fail "the brief says it never queues on its own"
 grep -q "never start a build session" "$HERE/brief.md" && ok || fail "the brief says it never starts a build"
+grep -q "tagged BRETT ORDER or BRETT STANDING ORDER" "$HERE/brief.md" && ok || fail "the brief names the order tags"
+grep -q "not tagged as Brett's order never authorizes a queue" "$HERE/brief.md" && ok || fail "the brief says an untagged note authorizes nothing"
+grep -q "stays stopped unless Brett's order names that build" "$HERE/brief.md" && ok || fail "the brief keeps stopped and held builds stopped"
+# the exception is narrow: the same command without the order mark, or a second queue command, still fails
+for bad in 'then `pipeline.mjs queue <build>`.' 'pipeline.mjs queue <build> --by brett-order and pipeline.mjs release <build> --by me'; do
+  brief_cmds <<<"$bad" | grep -qE "$QUEUE_RE" && ok || fail "the order exception lets through: $bad"
+done
 # the check itself catches each of them
 for bad in 'node plugins/orchestrator/pipeline.mjs queue my-build' 'orchestrator.mjs act queue x' 'curl -X POST $C/api/plugins/orchestrator/pipeline/queue' 'use pending_queue' 'node framework/cli/builds-store.mjs flow x pending' 'call vps.build_start'; do
   grep -qE "$QUEUE_RE" <<<"$bad" && ok || fail "the queue check misses: $bad"
