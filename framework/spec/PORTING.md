@@ -254,6 +254,16 @@ Nov 14 2026 (build `fix-build-whose-session-finishes-phase-e`): the exit transit
 crash-limited build in Pending; golden cases in `spec/fixtures/build-pipeline-exit.json` (`check-build-pipeline.mjs`).
 Same deferral: no Kotlin twin while Android is on hold; a port replays the fixture's `transition` block.
 
+## Deferred: fix-merge-failed status (Dec 3 2026)
+
+`framework/core/build-pipeline.mjs` gained the builds@1 status `fix-merge-failed` (the lander merged a build right
+after its green fix PR, the smoke test on main failed, the merge was reverted): `FIX_MERGE_FAILED`, `FIX_MERGE_FROM`,
+`FIX_MERGE_RETURN`, `normFixMergeFailure` (the `fixMergeFailure` record), `fixBuildLanded`, `fixMergeMove`,
+`enforceFixMerge`, `revertedOffMain`; `framework/core/pipeline-status.mjs` takes it beside the Pipeline 2.0 flow
+(`checkTransition`, `BUILD_LABELS`, `pipelineView`). Cases: `framework/spec/check-build-pipeline.mjs`,
+`framework/spec/check-builds-store.mjs`, fixture `framework/spec/fixtures/pipeline-2.json`. No Kotlin twin: the Android
+app reads the status and its line from the console API. Deferred gap.
+
 ## Deferred: person-only actions, console refresh, UI choices (Nov 7 2026)
 
 Web only (Android on hold), Kotlin twins when the Android side resumes:

@@ -55,7 +55,8 @@
    "merging-main": "Merging into main",
    "landed": "Landed",
    "failed": "Failed",
-   "rejected": "Rejected"
+   "rejected": "Rejected",
+   "fix-merge-failed": "Fix merge failed"
   },
   "step": {
    "pending": "Pending",

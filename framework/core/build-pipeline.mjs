@@ -90,6 +90,14 @@
  *   escalation  { at, kind, attempts, why, head, tried[], bannerId, pushedAt } | null              (normEscalation)
  * guardStatus() says whether a status change is allowed; migrateDone() moves old built / complete records that cannot
  * prove a merge back to landing / fixing.
+ *
+ * fix-merge-failed (Dec 2 2026, Brett: merge the original right after its fix lands, smoke test, revert on break): the
+ * lander merged the build's PR right after its green fix PR, the smoke test on main failed and the merge was reverted.
+ * The build then sits in `fix-merge-failed` with `fixMergeFailure` ({ at, mergeSha, revertSha, failed[], fixBuild }) until
+ * its Fable fix build lands:
+ *   landing (or a Pipeline 2.0 landing status, or landed) → fix-merge-failed → queued (Pipeline 2.0: build-complete)
+ * It is not built, landed or complete, sits in no Pending / Queue / Building table (the Errors tab, row status failed)
+ * and the dispatcher never takes it as a Queue build. fixMergeMove() is the rule, enforceFixMerge() the store guard.
  */
 
 export const SCHEMA = 'build-pipeline@1';
@@ -209,6 +217,7 @@ export function normEscalation(e) {
   return { at: iso(x.at), kind: oneOf(ATTEMPT_KINDS, x.kind, 'crash'), attempts: int(x.attempts), why: str(x.why, 600), head: str(x.head, 64), tried: (Array.isArray(x.tried) ? x.tried : []).map((t) => str(t, 40)).filter(Boolean).slice(0, 20), bannerId: str(x.bannerId, 120), pushedAt: iso(x.pushedAt) };
 }
 /** The attempts of one kind that count as failures (failed, timeout). */
+// (fix-merge-failed: the status, its record and its moves are below guardStatus)
 export const failedAttempts = (attempts, kind = '') => normAttempts(attempts).filter((a) => ATTEMPT_FAILURES.includes(a.result) && (!kind || a.kind === kind));
 
 /**
@@ -224,6 +233,7 @@ export function guardStatus(b, to) {
   const L = normLanded(x.landed) ?? {};
   const pr = prNum(x.pr) || L.pr;
   const mergedAt = iso(x.mergedAt) || L.mergedAt;
+  if (to === FIX_MERGE_FAILED) { const m = fixMergeMove(x, { ...x, status: to }); return { ok: m.ok, why: m.why }; }
   if (to === 'landing') {
     const left = (Array.isArray(x.steps) ? x.steps : []).filter((s) => !s?.done && !s?.skip).length;
     if (left) return { ok: false, why: `${left} step${left === 1 ? '' : 's'} still open: a build lands when every step is done` };
@@ -240,6 +250,102 @@ export function guardStatus(b, to) {
     return { ok: true, why: '' };
   }
   return { ok: true, why: '' };
+}
+
+// ------------------------------------------------------------------ fix-merge-failed
+
+/** The status of a build whose merge right after its fix PR broke the smoke test on main and was reverted. */
+export const FIX_MERGE_FAILED = 'fix-merge-failed';
+/** Where a build may enter it from: landing, a Pipeline 2.0 landing status, or landed (the revert took it off main). */
+export const FIX_MERGE_FROM = Object.freeze(['landing', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'landed']);
+/** Where it goes once its fix build landed: the Queue, or for a Pipeline 2.0 build the status the lander takes builds from. */
+export const FIX_MERGE_RETURN = Object.freeze({ legacy: 'queued', 'pipeline-2': 'build-complete' });
+/** Statuses of a fix build that count as landed for the way back. */
+export const FIX_BUILD_LANDED = Object.freeze(['landed', 'complete', 'built']);
+const isFlow2 = (b) => !!b && b.flow === 'pipeline-2';
+export const isFixMergeFailed = (b) => !!b && b.status === FIX_MERGE_FAILED;
+/** The status this build returns to out of fix-merge-failed. */
+export const fixMergeReturn = (b) => (isFlow2(b) ? FIX_MERGE_RETURN['pipeline-2'] : FIX_MERGE_RETURN.legacy);
+/**
+ * `fixMergeFailure` on a build, in shape, or null: { at, mergeSha (the merge commit that broke main), revertSha (the
+ * revert on main), failed [smoke check names], fixBuild (the Fable fix build's id, '' until it is filed) }.
+ * Kept on the record after the build moved on: it says why the build landed twice.
+ */
+export function normFixMergeFailure(f) {
+  const x = obj(f); if (!x || !iso(x.at)) return null;
+  const failed = [...new Set((Array.isArray(x.failed) ? x.failed : []).map((n) => str(n, 120).trim()).filter(Boolean))].slice(0, 20);
+  return { at: iso(x.at), mergeSha: str(x.mergeSha, 64), revertSha: str(x.revertSha, 64), failed, fixBuild: str(x.fixBuild, 80) };
+}
+/** Has the fix build of this failure landed? `builds` is the store's list (the fix build is looked up by id). */
+export function fixBuildLanded(b, builds = []) {
+  const id = normFixMergeFailure(b?.fixMergeFailure)?.fixBuild;
+  const fix = id ? (Array.isArray(builds) ? builds : []).find((x) => x?.id === id && !x.deleted) : null;
+  return !!fix && (FIX_BUILD_LANDED.includes(fix.status) || (fix.status === 'archived' && !!(iso(fix.mergedAt) || normLanded(fix.landed)?.mergedAt)));
+}
+/**
+ * May the build make this move into, inside or out of fix-merge-failed? Pure. → { ok, why, kind, to? }
+ *   kind  'none' (the move does not touch the status) · 'enter' · 'stay' · 'return' · 'park' (archived) · 'restore' · 'refused'
+ *   in    from FIX_MERGE_FROM only, with a record that names the merge commit and the revert (a record with no
+ *         previous copy, e.g. one arriving from another checkout, is taken as it is)
+ *   out   to fixMergeReturn(b) once the fix build named in the record landed (`builds`); `queued` asked of a Pipeline
+ *         2.0 build means the same and comes back as `to: 'build-complete'`; archived always; anything else needs an
+ *         explicit restore
+ */
+export function fixMergeMove(prev, next, { builds = [], restore = false } = {}) {
+  const from = str(prev?.status, 40); const to = str(next?.status, 40);
+  if (to === FIX_MERGE_FAILED && from !== FIX_MERGE_FAILED) {
+    const rec = normFixMergeFailure(next?.fixMergeFailure);
+    if (!rec) return { ok: false, kind: 'refused', why: `${FIX_MERGE_FAILED} needs fixMergeFailure ({ at, mergeSha, revertSha, failed, fixBuild })` };
+    if (!prev) return { ok: true, why: '', kind: 'enter' };
+    if (!rec.mergeSha || !rec.revertSha) return { ok: false, kind: 'refused', why: `${FIX_MERGE_FAILED} needs the merge commit and its revert on main (fixMergeFailure.mergeSha, fixMergeFailure.revertSha)` };
+    if (!FIX_MERGE_FROM.includes(from) && !restore) return { ok: false, kind: 'refused', why: `${FIX_MERGE_FAILED} is entered from landing only (${FIX_MERGE_FROM.join(', ')}): not from ${from || '(none)'}` };
+    return { ok: true, why: '', kind: 'enter' };
+  }
+  if (from !== FIX_MERGE_FAILED) return { ok: true, why: '', kind: 'none' };
+  if (to === FIX_MERGE_FAILED) return { ok: true, why: '', kind: 'stay' };
+  if (to === 'archived' || next?.deleted === true) return { ok: true, why: '', kind: 'park' };
+  if (restore) return { ok: true, why: '', kind: 'restore' };
+  const back = fixMergeReturn(prev);
+  if (to !== back && !(to === FIX_MERGE_RETURN.legacy && isFlow2(prev))) return { ok: false, kind: 'refused', why: `a ${FIX_MERGE_FAILED} build returns to ${back} once its fix build landed (or is archived): not to ${to || '(none)'}` };
+  const fix = normFixMergeFailure(prev?.fixMergeFailure)?.fixBuild || normFixMergeFailure(next?.fixMergeFailure)?.fixBuild || '';
+  if (!fix) return { ok: false, kind: 'refused', why: `a ${FIX_MERGE_FAILED} build waits for its fix build: none is recorded yet (fixMergeFailure.fixBuild)` };
+  if (!fixBuildLanded({ fixMergeFailure: { ...(normFixMergeFailure(prev?.fixMergeFailure) ?? normFixMergeFailure(next?.fixMergeFailure)), fixBuild: fix } }, builds)) return { ok: false, kind: 'refused', why: `a ${FIX_MERGE_FAILED} build waits for its fix build: ${fix} has not landed` };
+  return { ok: true, why: '', kind: 'return', to: back };
+}
+/**
+ * The store guard over one write, pure (builds-store.mjs runs it on every write and on every adopted copy).
+ * → { store, refused: [{ id, from, to, why, by }], moved: [{ id, from, to, kind }] }
+ * A refused move throws away the whole write for that build (the record stays as it was, plus one note naming the
+ * writer). On the way in the merge evidence is dropped (mergedAt, landed, builtAt: the merge is off main again; the
+ * record keeps its commit) and the open failure with it. On the way back a Pipeline 2.0 build asked to go to `queued`
+ * gets `build-complete`; the record stays as history.
+ */
+export function enforceFixMerge(before, after, { at = new Date().toISOString(), by = 'store', action = '', restore = false } = {}) {
+  const old = new Map((Array.isArray(before?.builds) ? before.builds : []).map((b) => [b?.id, b]));
+  const list = Array.isArray(after?.builds) ? after.builds : [];
+  const who = `${str(by, 80) || 'store'}${action ? ` (${str(action, 60)})` : ''}`;
+  const refused = []; const moved = [];
+  const builds = list.map((b) => {
+    const prev = old.get(b?.id);
+    if (!isFixMergeFailed(b) && !isFixMergeFailed(prev)) return b;
+    const m = fixMergeMove(prev, b, { builds: list, restore: restore === true || (Array.isArray(restore) && restore.includes(b.id)) });
+    if (!m.ok) {
+      refused.push({ id: b.id, from: str(prev?.status, 40), to: str(b.status, 40), why: m.why, by: str(by, 80) || 'store' });
+      if (!prev) return { ...b, status: 'pending' }; // a new record never starts here without its record
+      const text = `Store: refused ${prev.status} → ${str(b.status, 40) || '(none)'} by ${who}, nothing of the write was kept: ${m.why}.`;
+      const notes = Array.isArray(prev.notes) ? prev.notes : [];
+      return notes.some((n) => n?.text === text) ? prev : { ...prev, notes: [...notes, { text, at, by: 'store' }] };
+    }
+    if (m.kind === 'enter' && prev) {
+      moved.push({ id: b.id, from: prev.status, to: FIX_MERGE_FAILED, kind: 'enter' });
+      const out = { ...b, builtAt: '' };
+      for (const k of ['mergedAt', 'landed', 'landedAt', 'failure']) delete out[k];
+      return out;
+    }
+    if (m.kind === 'return') { moved.push({ id: b.id, from: FIX_MERGE_FAILED, to: m.to, kind: 'return' }); return b.status === m.to ? b : { ...b, status: m.to }; }
+    return b;
+  });
+  return { store: refused.length || moved.length ? { ...after, builds } : after, refused, moved };
 }
 
 /**
@@ -339,6 +445,12 @@ export function restoredAfter(open, landed) {
   const since = landedAtOf(landed);
   return (Array.isArray(open?.notes) ? open.notes : []).some((n) => str(n?.text, 80).startsWith(RESTORE_NOTE) && ms(n.at) > since);
 }
+/** Is `open` in fix-merge-failed with a recorded revert made after `landed` landed? Its work is off main again, so it is no downgrade. */
+export function revertedOffMain(open, landed) {
+  if (!isFixMergeFailed(open)) return false;
+  const rec = normFixMergeFailure(open.fixMergeFailure);
+  return !!rec && !!rec.mergeSha && !!rec.revertSha && ms(rec.at) >= ms(obj(landed?.landed)?.mergedAt || landed?.mergedAt);
+}
 /** May the build leave its landed status in this write? → { ok, why, kind: 'open' | 'rest' | 'restore' | 'addendum' | 'refused' } */
 export function landedMove(prev, next, { restore = false } = {}) {
   if (!isLanded(prev)) return { ok: true, why: '', kind: 'open' };
@@ -346,6 +458,7 @@ export function landedMove(prev, next, { restore = false } = {}) {
   if (LANDED_KEEPS.includes(to)) return { ok: true, why: '', kind: 'rest' };
   if (restore) return { ok: true, why: '', kind: 'restore' };
   if (addendumReopens(prev, next)) return { ok: true, why: '', kind: 'addendum' };
+  if (revertedOffMain(next, prev)) return { ok: true, why: '', kind: 'reverted' }; // fix-merge-failed: its merge was reverted on main
   return { ok: false, kind: 'refused', why: `a ${prev.status} build is never downgraded: ${prev.status} → ${to || '(none)'} takes an explicit restore (builds-store.mjs restore) or a new addendum that adds steps` };
 }
 /** Step changes a stale step-exit record makes on a landed build: [{ step, from, to }] (a status that moved, a tick taken back). */
@@ -415,7 +528,7 @@ export function landedWins(base, other, merged) {
     const [won, open] = isLanded(x) ? [x, y] : [y, x];
     // still landed, with the evidence it landed with (the PR, the merge time, the merge commit): nothing to put back
     if (isLanded(m) && sameLanding(m, won)) return m;
-    if (!isLanded(m) && (restoredAfter(open, won) || addendumReopens(won, open))) return m;
+    if (!isLanded(m) && (restoredAfter(open, won) || addendumReopens(won, open) || revertedOffMain(open, won))) return m;
     const out = JSON.parse(JSON.stringify(won));
     if (open) {
       if (str(open.updatedAt, 40) > str(out.updatedAt, 40)) { out.updatedAt = open.updatedAt; out.rev = Math.max(int(out.rev), int(open.rev)) + 1; }
@@ -474,7 +587,7 @@ export const tableOf = (b) => TABLE[b?.status] ?? '';
  *   plan      a row with no build yet (a Plan Studio plan)       pending   filed, split or waiting to be queued
  *   queued    in the Queue                                       building  a session, the lander or CI is on it
  *   built     every step done, not merged                        landed    merged (`landed`, or `complete` after it)
- *   failed    failed or escalated                                archived  retired
+ *   failed    failed, escalated or fix-merge-failed                archived  retired
  */
 export const STORE_FLOW = Object.freeze(['plan', 'pending', 'queued', 'building', 'built', 'landed']);
 export const STORE_SIDE = Object.freeze(['failed', 'archived']);
@@ -485,6 +598,7 @@ const STORE_OF = Object.freeze({
   'assigning-models': 'building', ready: 'building', sending: 'building', building: 'building', 'build-complete': 'building',
   'merging-pr': 'building', 'pr-pulling-main': 'building', 'running-ci': 'building', 'merging-main': 'building',
   built: 'built', landed: 'landed', complete: 'landed', failed: 'failed', escalated: 'failed', archived: 'archived',
+  'fix-merge-failed': 'failed', // its merge was reverted on main: never built or landed, never a Pending / Queue / Building row
 });
 /** The row status of a builds@1 record (null / no record = a plan). A status this table does not know reads `pending`. */
 export const storeStatusOf = (b) => (b && typeof b === 'object' ? STORE_OF[b.status] ?? 'pending' : 'plan');
@@ -509,8 +623,9 @@ export const TAB_LABEL = Object.freeze({ pending: 'Pending', queue: 'Queue', act
  * Which tab a build shows in ('' = none: archived, deleted or hidden).
  *   pending     filed, not started yet (no step done, never run)       queue       queued, waiting for its turn
  *   active      running or waiting on an approval                       incomplete  started, then stopped with steps left (back in Pending), or blocked
- *   complete    built, its PR not merged yet                          errors      failed, its last launch failed, or back in
- *                                                                                 Pending on the crash limit
+ *   complete    built, its PR not merged yet                          errors      failed, its last launch failed, back in
+ *                                                                                 Pending on the crash limit, or
+ *                                                                                 fix-merge-failed (merge reverted)
  *   archive     complete (merged) or archived: every finished and retired build (Brett, Nov 10 2026: "All completed
  *               builds go to the archive")
  *   deleted     soft-deleted: kept in the store forever, restorable ("A deleted tab where all deleted builds stay saved forever")
@@ -523,7 +638,7 @@ export function tabOf(b) {
   if (b.status === 'archived' || b.status === 'complete' || b.status === 'landed') return 'archive';
   if (b.status === 'rejected') return 'errors'; // build-id@1: refused at intake, parked with its reason; never Pending again without a person
   const p = b.pipeline ?? {};
-  if (b.status === 'failed' || b.status === 'escalated' || /^launch failed/.test(str(p.note, 40))) return 'errors';
+  if (b.status === 'failed' || b.status === 'escalated' || b.status === FIX_MERGE_FAILED || /^launch failed/.test(str(p.note, 40))) return 'errors';
   if (b.status === 'pending' && p.lastRun?.outcome === 'failed') return 'errors'; // the crash limit sent it back to Pending
   if (b.status === 'running' || b.status === 'waiting' || b.status === 'fixing') return 'active';
   if (b.status === 'queued') return 'queue';

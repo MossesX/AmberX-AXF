@@ -67,7 +67,7 @@ import { normRef as normShippedRef } from '../core/shipped-manifest.mjs';
 import { PARALLEL_MODES, dependsOn, explicitAfter, normAfter, normClaim, normParallel } from '../core/build-pipeline.mjs';
 import * as P2 from '../core/pipeline-status.mjs';
 import { normDecision } from '../core/model-triage.mjs';
-import { guardStatus, normAttempts, normEscalation, normFailure, normLanded, normPipeline } from '../core/build-pipeline.mjs';
+import { FIX_MERGE_FAILED, guardStatus, normAttempts, normEscalation, normFailure, normFixMergeFailure, normLanded, normPipeline } from '../core/build-pipeline.mjs';
 import { normRecoveries, normRecovery } from '../core/build-watchdog.mjs';
 import { FIX_LINK_STATES, normFixFor, normFixPr, normFixPrs } from '../core/fix-pr.mjs';
 import { REJECTED_STATUS, isBuildId, namesOf, normRejection, resolveBuild } from '../core/build-id.mjs';
@@ -100,7 +100,12 @@ export const MODELS = ['Fable', 'Opus'];
  * record for its id, a bad id). It carries `rejection` ({ reason, detail, at, by, from }) and never runs again until a
  * person un-rejects it (enforceBuildId).
  */
-export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', 'archived', REJECTED_STATUS];
+/*
+ * fix-merge-failed (Dec 2 2026, framework/core/build-pipeline.mjs): the lander merged the build right after its green
+ * fix PR, the smoke test on main failed and the merge was reverted. It carries `fixMergeFailure` ({ at, mergeSha,
+ * revertSha, failed, fixBuild }) and waits for its Fable fix build; never finished, never dispatched from the Queue.
+ */
+export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', FIX_MERGE_FAILED, 'archived', REJECTED_STATUS];
 /** pipeline-2@1 (framework/spec/PIPELINE-2.md, Nov 19 2026): a `flow: 'pipeline-2'` build uses P2.BUILD_STATUSES, forward-only (enforceFlow). */
 export const STATUSES = [...LEGACY_STATUSES, ...P2.P2_ONLY];
 /** Statuses that count as finished work (progress, Pending list): every step done, whatever the PR is doing. */
@@ -309,6 +314,7 @@ export function normBuild(b, ctx = {}) {
     ...(P2.isP2(o) && P2.normPlanning(o.planning).length ? { planning: P2.normPlanning(o.planning) } : {}), // pipeline-2@1: Plan Studio's steps, planning context for the split (never build steps)
     ...(normLanded(o.landed) ? { landed: normLanded(o.landed) } : {}),
     ...(normEscalation(o.escalation) ? { escalation: normEscalation(o.escalation) } : {}),
+    ...(normFixMergeFailure(o.fixMergeFailure) ? { fixMergeFailure: normFixMergeFailure(o.fixMergeFailure) } : {}), // fix-merge-failed: the reverted merge, the failed smoke checks, the fix build
     ...(normShippedRef(o.shipped) ? { shipped: normShippedRef(o.shipped) } : {}), // shipped-manifest@1 ref: the manifest the orchestrator sent when it landed (sidecar _claude/builds/shipped/<id>.json)
     ...(recoveries.length ? { recoveries } : {}), // build-watchdog@1: optional, only once the watchdog has fixed the build
     ...(fixFor ? { fixFor } : {}), // fix-pr@1: on a fix build, the build whose red CI it fixes
@@ -475,11 +481,11 @@ export function profileStats(store, profile, { spend = {}, perBuildUsd = 0, rate
   const queue = projectQueue(store, profile);
   return {
     builds: list.length, deleted: all.length - list.length, byStatus,
-    running: list.filter((b) => b.status === 'running' || (!AT_REST.includes(b.status) && !['pending', 'queued', 'waiting', 'blocked', 'failed', 'escalated'].includes(b.status))).length,
+    running: list.filter((b) => b.status === 'running' || (!AT_REST.includes(b.status) && !['pending', 'queued', 'waiting', 'blocked', 'failed', 'escalated', FIX_MERGE_FAILED].includes(b.status))).length,
     pending: count('pending', 'queued', 'waiting'),
     complete: count(...FINISHED),
     archived: count('archived'),
-    attention: count('blocked', 'failed', 'escalated', 'fixing'),
+    attention: count('blocked', 'failed', 'escalated', 'fixing', FIX_MERGE_FAILED),
     pendingItems: list.filter(onPendingList).filter((b) => !AT_REST.includes(b.status)).length,
     queueSteps: (queue?.order ?? []).length, // null = the profile never had a build queue
     steps: { total, done, left },
@@ -685,6 +691,9 @@ export function validateStore(store) {
       else b.recoveries.forEach((r, j) => { const x = normRecovery(r); if (!x) err(`${at}.recoveries[${j}]`, 'is not a watchdog-recovery@1 (needs at, a known action, a cause)'); else if (x.cause === 'unknown' && r.cause !== 'unknown') err(`${at}.recoveries[${j}].cause`, `"${r.cause}" is not a watchdog cause`); });
     }
     // fix-pr@1: both optional; a fix build names its original and the attempt, a link names its fix build, attempt and a known state
+    if (b.fixMergeFailure !== undefined && !normFixMergeFailure(b.fixMergeFailure)) err(`${at}.fixMergeFailure`, 'is { at, mergeSha, revertSha, failed, fixBuild } once a merge right after a fix was reverted, and absent otherwise');
+    if (b.status === FIX_MERGE_FAILED && !normFixMergeFailure(b.fixMergeFailure)) err(`${at}.fixMergeFailure`, `a ${FIX_MERGE_FAILED} build carries its record`);
+    if (b.fixMergeFailure !== undefined && normFixMergeFailure(b.fixMergeFailure)?.fixBuild === b.id) err(`${at}.fixMergeFailure.fixBuild`, 'a build is never its own fix build');
     if (b.fixFor !== undefined && !normFixFor(b.fixFor)) err(`${at}.fixFor`, 'is { build, attempt, failedHead, failedChecks } on a fix build and absent otherwise');
     if (b.fixFor !== undefined && normFixFor(b.fixFor)?.build === b.id) err(`${at}.fixFor.build`, 'a fix build never fixes itself');
     if (b.fixPrs !== undefined) {
@@ -1562,7 +1571,7 @@ function applyOps(s, profile, ops, { now = nowIso(), by = 'console', dry = false
     }
   }
   // done-means-merged@1: every step done = landing (landed when merged; complete stays complete only while merged), never complete from the steps alone
-  for (const id of touched) { const b = s.builds.find((x) => x.id === id); if (!b) continue; if (!dry) b.updatedAt = now; if (ownsStatus(b) && !['archived', 'blocked', 'failed', 'fixing', 'escalated'].includes(b.status) && b.steps.length) { const d = b.steps.filter((x) => !x.skip); const allDone = d.length && d.every((x) => x.done); b.status = allDone ? (str(b.mergedAt) ? (b.status === 'complete' ? 'complete' : 'landed') : 'landing') : d.some((x) => x.done) ? 'running' : FINISHED.includes(b.status) ? 'running' : b.status; } }
+  for (const id of touched) { const b = s.builds.find((x) => x.id === id); if (!b) continue; if (!dry) b.updatedAt = now; if (ownsStatus(b) && !['archived', 'blocked', 'failed', 'fixing', 'escalated', FIX_MERGE_FAILED].includes(b.status) && b.steps.length) { const d = b.steps.filter((x) => !x.skip); const allDone = d.length && d.every((x) => x.done); b.status = allDone ? (str(b.mergedAt) ? (b.status === 'complete' ? 'complete' : 'landed') : 'landing') : d.some((x) => x.done) ? 'running' : FINISHED.includes(b.status) ? 'running' : b.status; } }
   renumber(s, profile);
   return { store: s, log, profileName };
 }
