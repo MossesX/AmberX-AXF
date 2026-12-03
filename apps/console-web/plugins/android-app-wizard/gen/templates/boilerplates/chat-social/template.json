@@ -1,0 +1,132 @@
+{
+  "$axf": "android-wizard-boilerplate-template@1",
+  "id": "chat-social",
+  "label": "Chat & social",
+  "description": "Conversations with a message thread, a social feed and people, on bottom tabs.",
+  "nav": {
+    "kind": "bottom",
+    "mobile": "bottom-tabs"
+  },
+  "screens": [
+    {
+      "id": "chats",
+      "label": "Chats",
+      "icon": "send",
+      "source": "boilerplate",
+      "inNav": true
+    },
+    {
+      "id": "feed",
+      "label": "Feed",
+      "icon": "home",
+      "source": "boilerplate",
+      "inNav": true
+    },
+    {
+      "id": "people",
+      "label": "People",
+      "icon": "users",
+      "source": "boilerplate",
+      "inNav": true
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "icon": "settings",
+      "source": "boilerplate",
+      "inNav": true
+    }
+  ],
+  "required": [
+    "settings",
+    "loading"
+  ],
+  "placeholders": {
+    "package": {
+      "kind": "identifier",
+      "description": "Application id / Kotlin package, written as is (com.example.app)."
+    },
+    "packagePath": {
+      "kind": "path",
+      "description": "The package as a folder path (com/example/app), used in dest paths only."
+    },
+    "appName": {
+      "kind": "string-literal",
+      "description": "App name as a quoted string literal of the target file (Kotlin or JSON)."
+    },
+    "screens": {
+      "kind": "list",
+      "description": "Every screen of the project in nav order (boilerplate screens kept, feature screens, blank screens). Kotlin: listOf(AppScreen(\"id\", \"Label\", \"icon\", ScreenSource.BOILERPLATE|FEATURE|BLANK, inNav = true|false), …). JSON (nav-menu): an array of {id, label, icon, view} for the screens with inNav true, view = id."
+    },
+    "modules": {
+      "kind": "kotlin-list-items",
+      "description": "Constructor calls of the framework library modules and feature modules the picked features need, comma-separated, in dependency order (empty when none). Context-taking modules get `this`."
+    },
+    "nav.mobile": {
+      "kind": "string-literal",
+      "default": "bottom-tabs",
+      "description": "Phone nav of the layout asset from shell.navMenu.kind: bottom → \"bottom-tabs\", tabs → \"top-tabs\", drawer → \"drawer\", rail → \"rail\", none → \"none\"."
+    }
+  },
+  "files": [
+    {
+      "src": "App.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/App.kt"
+    },
+    {
+      "src": "AppModule.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/AppModule.kt"
+    },
+    {
+      "src": "AppScreens.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/AppScreens.kt"
+    },
+    {
+      "src": "AppLoading.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/AppLoading.kt"
+    },
+    {
+      "src": "MainActivity.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/MainActivity.kt"
+    },
+    {
+      "src": "ChatScreens.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/screens/ChatScreens.kt"
+    },
+    {
+      "src": "SettingsScreen.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/screens/SettingsScreen.kt"
+    },
+    {
+      "src": "LoadingScreen.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/screens/LoadingScreen.kt"
+    },
+    {
+      "src": "BlankScreen.kt.tmpl",
+      "dest": "app/src/main/kotlin/{{packagePath}}/screens/BlankScreen.kt"
+    },
+    {
+      "src": "layout.json.tmpl",
+      "dest": "app/src/main/assets/axf/assets/layout/app-layout.json"
+    },
+    {
+      "src": "nav-menu.json.tmpl",
+      "dest": "app/src/main/assets/axf/assets/nav-menu/app-nav.json"
+    }
+  ],
+  "assetDefaults": {
+    "layout": "app-layout",
+    "nav-menu": "app-nav"
+  },
+  "frameworkModules": [
+    "axf-data",
+    "axf-devtools",
+    "axf-nav",
+    "axf-network",
+    "axf-platform-android",
+    "axf-ui",
+    "lib-logging",
+    "lib-settings"
+  ],
+  "base": "framework/templates/android-compose"
+}

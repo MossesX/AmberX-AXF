@@ -1,0 +1,21 @@
+package {{package}}
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * Start-up work the app waits for before it shows its screens (sign-in restore, first sync, key setup). Anything can
+ * hold the app on [LoadingScreen]: call [begin] with a key and [end] with the same key when it is done.
+ */
+public object AppLoading {
+    private val pending = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Keys still running, with the message the loading screen shows for each. */
+    public val tasks: StateFlow<Map<String, String>> = pending.asStateFlow()
+
+    public fun begin(key: String, message: String) { pending.update { it + (key to message) } }
+
+    public fun end(key: String) { pending.update { it - key } }
+}

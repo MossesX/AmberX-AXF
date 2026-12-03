@@ -1,0 +1,288 @@
+package {{package}}.screens
+
+import {{package}}.AppInfo
+import ai.amberx.axf.ui.LocalAxfRuntime
+import ai.amberx.axf.ui.components.AxfBadge
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfHeading
+import ai.amberx.axf.ui.components.AxfIconButton
+import ai.amberx.axf.ui.components.AxfListItem
+import ai.amberx.axf.ui.components.AxfNote
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfSegmented
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.AxfTextField
+import ai.amberx.axf.ui.components.NoteTone
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** The boilerplate's own screens by route id. Screens removed in the wizard are simply never asked for. */
+internal fun boilerplateScreens(): Map<String, @Composable () -> Unit> = mapOf(
+    "record" to { RecordScreen() },
+    "library" to { LibraryScreen() },
+)
+
+/** A recorded clip. [path] is the file in app storage; [kind] is "audio" or "video". */
+public data class Clip(val id: String, val title: String, val kind: String, val durationMs: Long, val createdAt: Long, val path: String)
+
+/**
+ * What actually records and plays. The boilerplate has no engine of its own so it never opens the microphone or
+ * camera without a feature that declares the permission and shows the consent text: picking Voice recorder in the
+ * wizard binds one to [MediaCapture.engine] at start-up.
+ */
+public interface CaptureEngine {
+    /** Kinds this engine can record: "audio", "video". */
+    public val kinds: Set<String>
+
+    /** Input level while recording, 0..1. */
+    public val level: StateFlow<Float>
+
+    /** Starts recording [kind]; false when it could not (permission refused, device busy). */
+    public fun start(kind: String): Boolean
+
+    /** Stops recording and returns the saved clip, or null when nothing was saved. */
+    public fun stop(): Clip?
+
+    /** Plays [clip]; [onDone] runs when it ends. False when it could not be played. */
+    public fun play(clip: Clip, onDone: () -> Unit): Boolean
+
+    public fun stopPlayback()
+}
+
+/** Recording state shared by the screens and the shell (the recording indicator). */
+public object MediaCapture {
+    public var engine: CaptureEngine? = null
+
+    /** Set while recording: the kind and when it started. Null when the microphone and camera are off. */
+    public val recording: MutableStateFlow<Pair<String, Long>?> = MutableStateFlow(null)
+
+    /** The clip playing now, by id. */
+    public val playing: MutableStateFlow<String?> = MutableStateFlow(null)
+
+    public fun start(kind: String): Boolean {
+        val e = engine ?: return false
+        stopPlayback()
+        if (!e.start(kind)) return false
+        recording.value = kind to System.currentTimeMillis()
+        return true
+    }
+
+    public fun stop() {
+        val e = engine ?: return
+        if (recording.value == null) return
+        recording.value = null
+        e.stop()?.let { clip -> MediaLibrary.clips.update { listOf(clip) + it } }
+    }
+
+    public fun togglePlay(clip: Clip) {
+        val e = engine ?: return
+        if (playing.value == clip.id) { stopPlayback(); return }
+        e.stopPlayback()
+        if (e.play(clip) { if (playing.value == clip.id) playing.value = null }) playing.value = clip.id
+    }
+
+    public fun stopPlayback() { engine?.stopPlayback(); playing.value = null }
+}
+
+/** The clips this app has recorded, newest first (shell dataViews: library → list). */
+public object MediaLibrary {
+    public val clips: MutableStateFlow<List<Clip>> = MutableStateFlow(emptyList())
+
+    public fun delete(clip: Clip) {
+        if (MediaCapture.playing.value == clip.id) MediaCapture.stopPlayback()
+        File(clip.path).delete()
+        clips.update { list -> list.filterNot { it.id == clip.id } }
+    }
+}
+
+private fun duration(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+private fun stamp(at: Long): String = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(at))
+
+/**
+ * Record: one big record button, the timer, a live level meter and a clear indicator for exactly as long as the
+ * microphone (or camera) is on. The last few clips sit underneath.
+ */
+@Composable
+public fun RecordScreen(modifier: Modifier = Modifier) {
+    val runtime = LocalAxfRuntime.current
+    val engine = MediaCapture.engine
+    val recording by MediaCapture.recording.collectAsState()
+    val clips by MediaLibrary.clips.collectAsState()
+    var picked by rememberSaveable { mutableStateOf("audio") }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    val levels = remember { mutableStateListOf<Float>() }
+    LaunchedEffect(recording) {
+        levels.clear()
+        val started = recording?.second ?: run { elapsed = 0L; return@LaunchedEffect }
+        while (true) {
+            elapsed = System.currentTimeMillis() - started
+            levels.add(engine?.level?.value ?: 0f)
+            if (levels.size > METER_BARS) levels.removeAt(0)
+            delay(METER_TICK_MS)
+        }
+    }
+    val kinds = engine?.kinds.orEmpty()
+    val kind = if (picked in kinds || kinds.isEmpty()) picked else kinds.first()
+    LazyColumn(
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Axf.space.two),
+        verticalArrangement = Arrangement.spacedBy(Axf.space.two),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item { AxfPageHead(AppInfo.NAME, eyebrow = "Record") }
+        if (engine == null) item {
+            AxfNote("Recording needs the Voice recorder feature. Reopen this project in the App Wizard and add it.", tone = NoteTone.INFO, icon = "mic")
+        }
+        if (kinds.size > 1) item {
+            AxfSegmented(listOf("audio" to "Audio", "video" to "Video").filter { it.first in kinds }, kind, { if (recording == null) picked = it }, pills = true)
+        }
+        recording?.let { (k, _) ->
+            item {
+                Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    AxfNote(if (k == "video") "Recording. The camera and microphone are on." else "Recording. The microphone is on.", tone = NoteTone.DANGER, icon = if (k == "video") "video" else "mic")
+                }
+            }
+        }
+        item {
+            Column(Modifier.widthIn(max = Axf.space.x(60)).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Axf.space.two)) {
+                AxfHeading(duration(elapsed), level = 1)
+                LevelMeter(levels, active = recording != null)
+                val on = recording != null
+                AxfIconButton(
+                    if (on) "pause" else if (kind == "video") "video" else "mic",
+                    if (on) "Stop recording" else "Start recording",
+                    {
+                        if (on) MediaCapture.stop()
+                        else if (!MediaCapture.start(kind)) runtime.toast("Could not start recording. Check the microphone permission in Settings.")
+                    },
+                    enabled = engine != null,
+                    active = on,
+                    tint = if (on) Axf.colors.danger else Axf.colors.accent,
+                    size = Axf.space.x(10),
+                    iconSize = Axf.space.x(4),
+                )
+                AxfText(if (on) "Tap to stop" else "Tap to record", muted = true)
+            }
+        }
+        if (clips.isNotEmpty()) item {
+            AxfCard(Modifier.widthIn(max = Axf.space.x(60)).fillMaxWidth(), title = "Recent", icon = "history", actions = {
+                AxfIconButton("folder", "Open library", { runtime.navigate("library") })
+            }) {
+                for (c in clips.take(3)) ClipRow(c)
+            }
+        }
+    }
+}
+
+/** Bars of the last few input levels, accent while recording, muted at rest. */
+@Composable
+private fun LevelMeter(levels: List<Float>, active: Boolean) {
+    val track = Axf.space.x(8)
+    val bar = if (active) Axf.colors.accent else Axf.colors.border
+    Row(
+        Modifier.fillMaxWidth().height(track).semantics { contentDescription = if (active) "Input level" else "Not recording" },
+        horizontalArrangement = Arrangement.spacedBy(Axf.space.half),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (i in 0 until METER_BARS) {
+            val v = levels.getOrNull(i - (METER_BARS - levels.size))?.coerceIn(0f, 1f) ?: 0f
+            Box(Modifier.weight(1f).fillMaxHeight(MIN_BAR + (1f - MIN_BAR) * v).background(bar, Axf.shapes.full))
+        }
+    }
+}
+
+private const val METER_BARS: Int = 32
+private const val METER_TICK_MS: Long = 100L
+private const val MIN_BAR: Float = 0.08f
+
+@Composable
+private fun ClipRow(c: Clip) {
+    val playing by MediaCapture.playing.collectAsState()
+    val isPlaying = playing == c.id
+    AxfListItem(
+        c.title,
+        subtitle = duration(c.durationMs) + " · " + stamp(c.createdAt),
+        icon = if (c.kind == "video") "video" else "mic",
+        selected = isPlaying,
+        trailing = { AxfIconButton(if (isPlaying) "pause" else "play", (if (isPlaying) "Pause " else "Play ") + c.title, { MediaCapture.togglePlay(c) }, active = isPlaying) },
+    )
+}
+
+/** Library: every clip, searchable, sorted by date, length or name, with play and delete. */
+@Composable
+public fun LibraryScreen(modifier: Modifier = Modifier) {
+    val runtime = LocalAxfRuntime.current
+    val clips by MediaLibrary.clips.collectAsState()
+    val playing by MediaCapture.playing.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf("new") }
+    val shown = clips
+        .filter { query.isBlank() || it.title.contains(query, ignoreCase = true) }
+        .let { list -> when (sort) { "long" -> list.sortedByDescending { it.durationMs }; "name" -> list.sortedBy { it.title.lowercase() }; else -> list.sortedByDescending { it.createdAt } } }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+        item { AxfPageHead("Library", description = "${clips.size} clips · " + duration(clips.sumOf { it.durationMs }) + " in total") }
+        item { AxfTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Search clips", leadingIcon = "search") }
+        item { AxfSegmented(listOf("new" to "Newest", "long" to "Longest", "name" to "Name"), sort, { sort = it }, pills = true) }
+        if (shown.isEmpty()) item {
+            AxfEmptyState(
+                if (clips.isEmpty()) "No recordings yet" else "No matches",
+                message = if (clips.isEmpty()) "Clips you record show here." else "Try another name.",
+                icon = "mic",
+            )
+        }
+        items(shown, key = { it.id }) { c ->
+            val isPlaying = playing == c.id
+            AxfListItem(
+                c.title,
+                subtitle = duration(c.durationMs) + " · " + stamp(c.createdAt),
+                icon = if (c.kind == "video") "video" else "mic",
+                selected = isPlaying,
+                trailing = {
+                    if (isPlaying) AxfBadge("Playing")
+                    AxfIconButton(if (isPlaying) "pause" else "play", (if (isPlaying) "Pause " else "Play ") + c.title, { MediaCapture.togglePlay(c) }, active = isPlaying)
+                    AxfIconButton("trash", "Delete " + c.title, { MediaLibrary.delete(c); runtime.toast("Deleted " + c.title) })
+                },
+            )
+        }
+    }
+}

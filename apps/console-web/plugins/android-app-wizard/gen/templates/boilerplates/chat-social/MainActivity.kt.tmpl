@@ -1,0 +1,67 @@
+package {{package}}
+
+import {{package}}.screens.AppSettingsScreen
+import {{package}}.screens.BlankScreen
+import {{package}}.screens.LoadingScreen
+import {{package}}.screens.boilerplateScreens
+import ai.amberx.axf.devtools.PluginManagerScreen
+import ai.amberx.axf.platform.AxfActivity
+import ai.amberx.axf.ui.LocalAxfRuntime
+import ai.amberx.axf.ui.LocalAxfState
+import ai.amberx.axf.ui.shell.AppShell
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+
+/**
+ * The single activity. AxfActivity provides AxfRoot (theme, overlays, locals); AppShell renders the layout and
+ * nav-menu assets (bottom tabs, top tabs, drawer or rail on a phone, the desktop grid on a wide window).
+ * The loading screen covers everything while [AppLoading] has work running.
+ */
+public class MainActivity : AxfActivity() {
+    @Composable
+    override fun Content() {
+        val tasks by AppLoading.tasks.collectAsState()
+        if (tasks.isNotEmpty()) {
+            LoadingScreen()
+            return
+        }
+        val runtime = LocalAxfRuntime.current
+        val state = LocalAxfState.current
+        LaunchedEffect(Unit) {
+            if (AppScreens.byId(state.view) == null && state.view != PLUGIN_MANAGER) runtime.navigate(AppScreens.start)
+        }
+        val views = remember { appViews() }
+        AppShell(
+            views = views,
+            viewTitles = AppScreens.all.associate { it.id to it.label } + (PLUGIN_MANAGER to "Plugin Manager"),
+            viewIcons = AppScreens.all.associate { it.id to it.icon },
+        )
+    }
+
+    /** Views this app draws itself; feature screens come from their modules and are not listed here. */
+    private fun appViews(): Map<String, @Composable () -> Unit> {
+        val drawn = boilerplateScreens()
+        return buildMap<String, @Composable () -> Unit> {
+            for (screen in AppScreens.all) {
+                when (screen.source) {
+                    ScreenSource.FEATURE -> Unit
+                    ScreenSource.BLANK -> put(screen.id) { BlankScreen(screen) }
+                    ScreenSource.BOILERPLATE -> {
+                        val content: @Composable () -> Unit = drawn[screen.id] ?: { BlankScreen(screen) }
+                        put(screen.id, content)
+                    }
+                }
+            }
+            put(AppScreens.SETTINGS) { AppSettingsScreen() }
+            put(AppScreens.LOADING) { LoadingScreen() }
+            put(PLUGIN_MANAGER) { PluginManagerScreen() }
+        }
+    }
+
+    private companion object {
+        const val PLUGIN_MANAGER: String = "plugin-manager"
+    }
+}
