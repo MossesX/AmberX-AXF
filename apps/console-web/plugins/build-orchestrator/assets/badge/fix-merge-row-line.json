@@ -5,7 +5,7 @@
  "name": "fix-merge-row: The plain detail line under the title",
  "version": "0.1.0",
  "author": "UI Review choices",
- "description": "The row keeps only the status badge and shows the plain detail line in the danger colour under the title: Smoke test on main failed after the merge: lander, console-health. Merge reverted (3f9c2ab). Fable fix build \u2026 is on it. Reads like a sentence, no extra chips.",
+ "description": "The row keeps only the status badge and shows the plain detail line in the danger colour under the title: Smoke test on main failed after the merge: lander, console-health. Merge reverted (3f9c2ab). Fable fix build … is on it. Reads like a sentence, no extra chips.",
  "tags": [
   "ui-choice",
   "choice-set:fix-merge-row",

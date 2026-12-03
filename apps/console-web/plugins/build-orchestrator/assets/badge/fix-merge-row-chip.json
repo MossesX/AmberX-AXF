@@ -5,7 +5,7 @@
  "name": "fix-merge-row: One chip: Fix merge failed with the failed checks and the revert",
  "version": "0.1.0",
  "author": "UI Review choices",
- "description": "The row shows one danger chip: Fix merge failed \u00b7 lander, console-health \u00b7 reverted 3f9c2ab. Shortest row; the whole record (checks, merge, revert, the Fable fix build with its link) is on the card when the row is opened. The default.",
+ "description": "The row shows one danger chip: Fix merge failed · lander, console-health · reverted 3f9c2ab. Shortest row; the whole record (checks, merge, revert, the Fable fix build with its link) is on the card when the row is opened. The default.",
  "tags": [
   "ui-choice",
   "choice-set:fix-merge-row",
