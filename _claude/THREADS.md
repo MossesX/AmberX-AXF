@@ -853,70 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 11:17 UTC · `console-shows-approval-box-after` → queued (all) · claude
-- 2026-12-01 11:18 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:18 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
-- 2026-12-01 11:18 UTC · `fix-builds-open-their-draft-pr-their-own` → queued, note (all) · pipeline
-- 2026-12-01 11:19 UTC · `share-search-library-grid-toolbar-word` added (0 steps) (all) · claude
-- 2026-12-01 11:19 UTC · `share-search-library-grid-toolbar-word` → queued, note (all) · claude
-- 2026-12-01 11:20 UTC · `console-shows-approval-box-after` → running, note (all) · pipeline
-- 2026-12-01 11:20 UTC · `console-shows-approval-box-after` branch claude/console-shows-approval-box-after (all) · pipeline
-- 2026-12-01 11:20 UTC · `console-shows-approval-box-after` note (all) · orchestrator
-- 2026-12-01 11:20 UTC · `share-search-library-grid-toolbar-word` note (all) · cli
-- 2026-12-01 11:20 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · pipeline
-- 2026-12-01 11:21 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` → running, note (all) · pipeline
-- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` branch claude/console-clear-stale-approval-dialog-flag (all) · pipeline
-- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:21 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:22 UTC · `build-orchestrator-collapsible` → running, note (all) · pipeline
-- 2026-12-01 11:22 UTC · `build-orchestrator-collapsible` branch claude/build-orchestrator-collapsible (all) · pipeline
-- 2026-12-01 11:22 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
-- 2026-12-01 11:23 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 11:23 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-01 11:23 UTC · `build-orchestrator-collapsible` → pending (all) · cli
-- 2026-12-01 11:23 UTC · `console-clear-stale-approval-dialog-flag` → pending (all) · cli
-- 2026-12-01 11:23 UTC · `console-shows-approval-box-after` → pending (all) · cli
-- 2026-12-01 11:23 UTC · `console-shows-approval-box-after` → archived, note (all) · cli
-- 2026-12-01 11:24 UTC · `share-search-library-grid-toolbar-word` note (all) · orchestrator
-- 2026-12-01 11:24 UTC · `one-build-time-split-across-all-slots` added (0 steps) (all) · claude
-- 2026-12-01 11:24 UTC · `fix-builds-open-their-draft-pr-their-own` → queued, note (all) · pipeline
-- 2026-12-01 11:24 UTC · `one-build-time-split-across-all-slots` → queued, note (all) · claude
-- 2026-12-01 11:24 UTC · `console-clear-stale-approval-dialog-flag` → splitting (all) · orchestrator
-- 2026-12-01 11:25 UTC · `console-clear-stale-approval-dialog-flag` → split (all) · orchestrator
-- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` → splitting (all) · orchestrator
-- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` → split (all) · orchestrator
-- 2026-12-01 11:25 UTC · `pending-banner-list-every-pending-build` → pending, note (all) · cli
-- 2026-12-01 11:25 UTC · `console-clear-stale-approval-dialog-flag` → pulling-main (all) · orchestrator
-- 2026-12-01 11:25 UTC · `toolbars-moved-to-side-become-vertical` → pending, note (all) · cli
-- 2026-12-01 11:25 UTC · `project-manager-plugin-lean-create` → pending, note (all) · cli
-- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
-- 2026-12-01 11:25 UTC · `project-manager-plugin-lean-fable-create` → pending, note (all) · cli
-- 2026-12-01 11:25 UTC · `console-clear-stale-approval-dialog-flag` PR 1058, note (all) · orchestrator
-- 2026-12-01 11:25 UTC · `build-orchestrator-collapsible` → pulling-main (all) · orchestrator
-- 2026-12-01 11:25 UTC · `one-store-plans-builds-one-table-build-2` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `toolbar-widgets-in-any-banner-style` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `plan-studio-collapse-all-expand-all` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `fable-check-can-plugins-marked-removal` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `build-orchestrator-collapsible` PR 1059, note (all) · orchestrator
-- 2026-12-01 11:26 UTC · `every-skin-ships-a-light-and-a-dark-colour-theme-studio-pro-executive-field` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `axhub-raise-per-project-memory-file-cap-from-500-to-750` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `grids-get-their-own-full-token-set` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `fast-stale-check-page-load-build-store` → pending, note (all) · cli
-- 2026-12-01 11:26 UTC · `fix-builds-open-their-draft-pr-their-own` → pending, note (all) · cli
-- 2026-12-01 11:27 UTC · `share-search-library-grid-toolbar-word` → pending, note (all) · cli
-- 2026-12-01 11:27 UTC · `console-clear-stale-approval-dialog-flag` → assigning-models (all) · orchestrator
-- 2026-12-01 11:27 UTC · `console-clear-stale-approval-dialog-flag` → ready, note (all) · orchestrator
-- 2026-12-01 11:28 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:28 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:28 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:29 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:29 UTC · `console-clear-stale-approval-dialog-flag` → sending (all) · orchestrator
-- 2026-12-01 11:30 UTC · `console-clear-stale-approval-dialog-flag` → building (all) · orchestrator
-- 2026-12-01 11:30 UTC · `build-orchestrator-collapsible` → assigning-models (all) · orchestrator
-- 2026-12-01 11:30 UTC · `build-orchestrator-collapsible` → ready, note (all) · orchestrator
-- 2026-12-01 11:31 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
-- 2026-12-01 11:31 UTC · `build-orchestrator-collapsible` → sending (all) · orchestrator
 - 2026-12-01 11:31 UTC · `console-clear-stale-approval-dialog-flag` note (all) · orchestrator
 - 2026-12-01 11:32 UTC · `build-orchestrator-collapsible` note (all) · orchestrator
 - 2026-12-01 11:32 UTC · `build-orchestrator-collapsible` → building (all) · orchestrator
@@ -1253,6 +1189,70 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-02 18:52 UTC · `big-pipeline-test-every-gate-constraint` → running-ci, note (all) · lander
 - 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` → merging-main (all) · lander
 - 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` → landed, merged, note (all) · lander
+- 2026-12-02 19:34 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
+- 2026-12-03 03:27 UTC · `android-app-wizard-plugin-build-android` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 03:28 UTC · `android-app-wizard-plugin-build-android` → splitting (all) · orchestrator
+- 2026-12-03 03:30 UTC · `android-app-wizard-plugin-build-android` → split, note (all) · orchestrator
+- 2026-12-03 03:30 UTC · `android-app-wizard-plugin-build-android` → pulling-main (all) · orchestrator
+- 2026-12-03 03:31 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` added (1 steps) (all) · orchestrator
+- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` branch lander/android-app-wizard-plugin-build-android, PR 1074, note (all) · orchestrator
+- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` → assigning-models (all) · orchestrator
+- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` → ready, note (all) · orchestrator
+- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` note (all) · orchestrator
+- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` note (all) · orchestrator
+- 2026-12-03 03:31 UTC · `android-app-wizard-plugin-build-android` → sending (all) · orchestrator
+- 2026-12-03 03:32 UTC · `android-app-wizard-plugin-build-android` note (all) · cli
+- 2026-12-03 03:32 UTC · `android-app-wizard-plugin-build-android` → building (all) · orchestrator
+- 2026-12-03 03:32 UTC · `android-app-wizard-plugin-build-android` note (all) · orchestrator
+- 2026-12-03 03:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → splitting (all) · orchestrator
+- 2026-12-03 03:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → split (all) · orchestrator
+- 2026-12-03 03:34 UTC · `android-app-wizard-plugin-build-android` → archived, note (all) · cli
+- 2026-12-03 03:34 UTC · `android-app-wizard-plugin-build--dwdc` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 03:35 UTC · `android-app-wizard-plugin-build--dwdc` → splitting (all) · orchestrator
+- 2026-12-03 03:36 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · cli
+- 2026-12-03 03:36 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` added (1 steps) (all) · orchestrator
+- 2026-12-03 03:37 UTC · `android-app-wizard-plugin-build--dwdc` → split, note (all) · orchestrator
+- 2026-12-03 03:37 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → pulling-main (all) · orchestrator
+- 2026-12-03 03:37 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` branch lander/watchdog-fix-dispatcher-pipeline2-mjs, PR 1075, note (all) · orchestrator
+- 2026-12-03 03:38 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → assigning-models (all) · orchestrator
+- 2026-12-03 03:38 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → ready, note (all) · orchestrator
+- 2026-12-03 03:38 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → sending (all) · orchestrator
+- 2026-12-03 03:39 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → building (all) · orchestrator
+- 2026-12-03 03:39 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · orchestrator
+- 2026-12-03 03:40 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → splitting (all) · orchestrator
+- 2026-12-03 03:40 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` → split (all) · orchestrator
+- 2026-12-03 03:45 UTC · `check-follows-brett-orders-queue-when` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 03:45 UTC · `check-follows-brett-orders-queue-when` note (all) · cli
+- 2026-12-03 03:45 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · orchestrator
+- 2026-12-03 03:45 UTC · `check-follows-brett-orders-queue-when` → splitting (all) · orchestrator
+- 2026-12-03 03:45 UTC · `check-follows-brett-orders-queue-when` → split (all) · orchestrator
+- 2026-12-03 03:46 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` s1 done (all) · headless
+- 2026-12-03 03:47 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → build-complete (all) · headless
+- 2026-12-03 03:47 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · orchestrator
+- 2026-12-03 03:53 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → merging-pr, note (all) · lander
+- 2026-12-03 03:53 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → pr-pulling-main (all) · lander
+- 2026-12-03 03:54 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → running-ci (all) · lander
+- 2026-12-03 04:15 UTC · `ci-scope-job-shallow-partial-clone` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 04:15 UTC · `ci-scope-job-shallow-partial-clone` → splitting (all) · orchestrator
+- 2026-12-03 04:15 UTC · `ci-scope-job-shallow-partial-clone` note (all) · cli
+- 2026-12-03 04:16 UTC · `ci-scope-job-shallow-partial-clone` → split, note (all) · orchestrator
+- 2026-12-03 04:32 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → failed, note (all) · lander
+- 2026-12-03 04:33 UTC · `fix-watchdog-fix-dispatcher-pipeline2` added (1 steps) (all) · lander
+- 2026-12-03 04:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 04:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 04:34 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
+- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
+- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` s1 done (all) · headless
+- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` PR 1076, note (all) · orchestrator
+- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → build-complete, note (all) · headless
+- 2026-12-03 04:35 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
+- 2026-12-03 04:36 UTC · `fix-watchdog-fix-dispatcher-pipeline2` note (all) · orchestrator
+- 2026-12-03 04:38 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
+- 2026-12-03 04:42 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → merging-pr, note (all) · lander
+- 2026-12-03 04:42 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → pr-pulling-main (all) · lander
+- 2026-12-03 04:42 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → running-ci (all) · lander
+- 2026-12-03 05:23 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → merging-main (all) · lander
+- 2026-12-03 05:23 UTC · `fix-watchdog-fix-dispatcher-pipeline2` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
