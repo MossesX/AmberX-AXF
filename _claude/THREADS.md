@@ -853,18 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-02 17:30 UTC · `big-pipeline-test-every-gate-constraint` → sending (all) · orchestrator
-- 2026-12-02 17:31 UTC · `big-pipeline-test-every-gate-constraint` → building (all) · orchestrator
-- 2026-12-02 17:33 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:33 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:34 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:35 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:36 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:38 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:38 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
 - 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
 - 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
 - 2026-12-02 17:39 UTC · `big-pipeline-test-every-gate-constraint` s2 undone (all) · orchestrator
@@ -1253,6 +1241,18 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 15:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-03 15:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-03 15:34 UTC · `lander-merge-the-original-right--6tgq` → landed, note (all) · lander
+- 2026-12-03 15:36 UTC · `android-app-wizard-plugin-build--dwdc` → pulling-main (all) · orchestrator
+- 2026-12-03 15:36 UTC · `android-app-wizard-plugin-build--dwdc` branch lander/android-app-wizard-plugin-build--dwdc, PR 1084, note (all) · orchestrator
+- 2026-12-03 15:49 UTC · `android-app-wizard-plugin-build--dwdc` → assigning-models (all) · orchestrator
+- 2026-12-03 15:49 UTC · `android-app-wizard-plugin-build--dwdc` → ready, note (all) · orchestrator
+- 2026-12-03 15:50 UTC · `android-app-wizard-plugin-build--dwdc` → sending (all) · orchestrator
+- 2026-12-03 15:50 UTC · `android-app-wizard-plugin-build--dwdc` → building (all) · orchestrator
+- 2026-12-03 15:51 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:51 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:52 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:53 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:53 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · orchestrator
+- 2026-12-03 15:54 UTC · `android-app-wizard-plugin-build--dwdc` s1 done (all) · headless
 
 ## Token passes (log)
 
