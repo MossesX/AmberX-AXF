@@ -853,13 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` → landed, merged, note (all) · lander
-- 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · reconciler
-- 2026-12-02 04:50 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
-- 2026-12-02 04:51 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
-- 2026-12-02 04:56 UTC · `pipeline-tighten-up-all-in-one-build` → pr-pulling-main, note (all) · lander
-- 2026-12-02 04:57 UTC · `pipeline-tighten-up-all-in-one-build` → running-ci (all) · lander
-- 2026-12-02 05:32 UTC · `pipeline-tighten-up-all-in-one-build` → merging-main (all) · lander
 - 2026-12-02 05:32 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
 - 2026-12-02 05:33 UTC · `pipeline-tighten-up-all-in-one-build` → landed, merged, note (all) · lander
 - 2026-12-02 05:34 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
@@ -1253,6 +1246,13 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 08:44 UTC · `fix-check-follows-brett-orders-queue` → running-ci (all) · lander
 - 2026-12-03 09:26 UTC · `fix-check-follows-brett-orders-queue` → merging-main (all) · lander
 - 2026-12-03 09:27 UTC · `fix-check-follows-brett-orders-queue` → landed, merged, note (all) · lander
+- 2026-12-03 09:27 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
+- 2026-12-03 09:28 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
+- 2026-12-03 09:35 UTC · `check-follows-brett-orders-queue-when` → pr-pulling-main, note (all) · lander
+- 2026-12-03 09:36 UTC · `check-follows-brett-orders-queue-when` → running-ci (all) · lander
+- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` → merging-main (all) · lander
+- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
+- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

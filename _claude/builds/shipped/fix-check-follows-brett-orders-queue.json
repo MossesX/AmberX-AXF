@@ -1,0 +1,82 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-check-follows-brett-orders-queue",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-03T09:27:59Z",
+ "build": {
+  "id": "fix-check-follows-brett-orders-queue",
+  "title": "Fix CI: Check-in follows Brett orders: queue when Brett ordered it, never on its own (attempt 1)",
+  "profile": "all",
+  "category": "",
+  "priority": "P0",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.",
+  "verbatim": true,
+  "at": "2026-11-30T00:00:00Z",
+  "source": "voice",
+  "by": "fix-check-follows-brett-orders-queue",
+  "addenda": []
+ },
+ "brief": "# Fix CI: Check-in follows Brett orders: queue when Brett ordered it, never on its own (fix attempt 1)\n\nFix build `fix-check-follows-brett-orders-queue` for build `check-follows-brett-orders-queue-when` (PR #1078). You run headless on Fable; nobody is watching.\n\nBrett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.\"\n\n## What failed\n\nBuild `check-follows-brett-orders-queue-when` ran CI once and it was red on `a696a0ccff8b8a6b4fa57b1e17d70435f8e4b69b`.\n\nFailing checks:\n- Build engine sweep (Node)\n\nCI is red on a696a0ccf (Build engine sweep (Node))\n\n## Where you work\n\n- Branch: `fix/check-follows-brett-orders-queue`, cut from `main`. Worktree: `/root/axf-builds/fix-check-follows-brett-orders-queue`. This is the fix's own branch and the head of its own small PR: the lander opens the PR on exactly this branch, so only what is pushed to `fix/check-follows-brett-orders-queue` reaches CI and the merge.\n- Push only to `fix/check-follows-brett-orders-queue`. Never create, rename or push another branch for the fix (no `lander/…`, no `claude/…`, no second `fix/…`). `node deploy/lander/fix-pr.mjs branch fix-check-follows-brett-orders-queue` prints the branch if you need to check it.\n- Never commit to, push to or check out `claude/check-follows-brett-orders-queue-when--s5`, `claude/check-follows-brett-orders-queue-when--s1`, `claude/check-follows-brett-orders-queue-when--s2`, `claude/check-follows-brett-orders-queue-when` (the build's own branch). The lander pushes nothing onto it either.\n- The failed head is there to read, never to merge: `git fetch origin a696a0ccff8b8a6b4fa57b1e17d70435f8e4b69b`, then `git diff origin/main...a696a0ccff8b8a6b4fa57b1e17d70435f8e4b69b --stat` shows what the build changes, and `git show a696a0ccff8b8a6b4fa57b1e17d70435f8e4b69b:<path>` shows a file as the build has it.\n\n## What to do\n\n1. Reproduce the failing checks. Read the log below first; run the same check locally, against the failed head when the failure needs the build's code (a scratch worktree: `git worktree add --detach ../fix-check-follows-brett-orders-queue-repro a696a0ccff8b8a6b4fa57b1e17d70435f8e4b69b`, remove it when done).\n2. Fix only what makes those checks red. Commit the fix on `fix/check-follows-brett-orders-queue`.\n   - Where the cause is in code `main` already has (a shared module, a check, a fixture, a generated file, a test that is wrong), fix it there.\n   - Where the cause is in a file only the build has, or that the build changed, take that file from the failed head (`git checkout a696a0ccff8b8a6b4fa57b1e17d70435f8e4b69b -- <path>`), fix it, and commit it whole. When the build lands on top, the lander takes your version of every file this PR changed.\n3. Make sure the fix stands by itself: the checks that were red pass on `fix/check-follows-brett-orders-queue` as it is, because this PR gets one CI run of its own and must be green on it. Run them, and the checks of every file you touched.\n4. Push: `git push origin HEAD:fix/check-follows-brett-orders-queue` (that branch and no other). Then end the session: the launcher hands the build to the lander.\n\n## Rules\n\n- Only the fix. No feature work, no refactors, no unrelated changes, no version bumps, no new steps.\n- Only the failing checks above. Another check that is red on `main` is not yours: leave it and say so in your last message.\n- Never open, merge or close a PR. Never push to `main`. Never force-push. The lander opens this branch's PR, runs CI on it once and merges it; then it merges `main` into `check-follows-brett-orders-queue-when` and lands it on top, reading only the checks above.\n- Never skip, disable, loosen or delete a failing check or test to get it green, unless the test itself is what is wrong; then say exactly why in the commit message.\n- If this attempt's CI run is red, the lander closes this PR and opens the next attempt from `main`. There is no fix by hand and no skip.\n- One session, no sub-agents. Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- If you cannot find a fix, push nothing and end the session; say what you found in your last message. The lander starts the attempt again.\n\n## The failing log (tail)\n\n```\nan\n2026-12-03T08:28:28.9963294Z ✓ axhub-account: clean\n2026-12-03T08:28:29.6453539Z ✓ axhub-approvals: clean\n2026-12-03T08:28:30.2957040Z ✓ axhub-apps: clean\n2026-12-03T08:28:30.9486689Z ✓ axhub-handoff: clean\n2026-12-03T08:28:31.6018672Z ✓ axhub-users: clean\n2026-12-03T08:28:32.2784782Z ✓ brand-library: clean\n2026-12-03T08:28:32.9198914Z ✗ build-orchestrator:\n2026-12-03T08:28:32.9200226Z   stale reference deploy/claude-loop/README.md:53: 2. `node apps/console-web/plugins/build-orchestrator/pipeline.mjs split <build> --provider claude`\n2026-12-03T08:28:32.9202387Z   stale reference deploy/claude-loop/brief.md:6: - You check and repair. On your own you never put a build in the Queue, never start a build session and never release a held build: moving a build forward is Brett's call. The one exception is Brett's\n2026-12-03T08:28:32.9307458Z ##[error]Process completed with exit code 1.\n2026-12-03T08:28:32.9422286Z Post job cleanup.\n2026-12-03T08:28:33.0241316Z [command]/usr/bin/git version\n2026-12-03T08:28:33.0290885Z git version 2.56.1\n2026-12-03T08:28:33.0333325Z Temporarily overriding HOME='/home/runner/work/_temp/1c8bfc94-9931-4921-90e9-a666c51a1e4b' before making global git config changes\n2026-12-03T08:28:33.0334490Z Adding repository directory to the temporary git global config as a safe directory\n2026-12-03T08:28:33.0339583Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AmberX-AXF/AmberX-AXF\n2026-12-03T08:28:33.0383797Z [command]/usr/bin/git config --local --name-only --get-regexp core\\.sshCommand\n2026-12-03T08:28:33.0419817Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'core\\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\"\n2026-12-03T08:28:33.0680263Z [command]/usr/bin/git config --local --name-only --get-regexp http\\.https\\:\\/\\/github\\.com\\/\\.extraheader\n2026-12-03T08:28:33.0705393Z http.https://github.com/.extraheader\n2026-12-03T08:28:33.0728655Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader\n2026-12-03T08:28:33.0796986Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'http\\.https\\:\\/\\/github\\.com\\/\\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\"\n2026-12-03T08:28:33.1058268Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\\.gitdir:\n2026-12-03T08:28:33.1097800Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url\n2026-12-03T08:28:33.1503449Z Cleaning up orphan processes\n2026-12-03T08:28:33.1839378Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/\n```\n\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-check-follows-brett-orders-queue--lenny",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-03T08:34:24.806Z",
+   "endedAt": "2026-12-03T08:37:20.295Z",
+   "exit": 0,
+   "costUsd": 0.6822
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix the red checks of check-follows-brett-orders-queue-when",
+   "model": "Fable",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "2026-12-03T08:34:24.806Z",
+   "doneAt": "2026-12-03T08:37:27.019Z",
+   "actualMin": 3,
+   "done": true
+  }
+ ],
+ "branch": "fix/check-follows-brett-orders-queue",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1079,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1079"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-03T09:22:00.027Z",
+ "landedAt": "2026-12-03T09:22:00.027Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0.6822,
+  "estimated": false,
+  "tokens": {
+   "input": 18,
+   "output": 814,
+   "cacheRead": 200005,
+   "cacheWrite": 26941
+  }
+ },
+ "report": "",
+ "open": []
+}
