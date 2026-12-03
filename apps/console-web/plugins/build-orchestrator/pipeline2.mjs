@@ -197,7 +197,7 @@ export function designSteps(b, { env = process.env, slots = 1 } = {}) {
   let why = '';
   if (env.AXF_PIPELINE_SPLITTER || settings.splitProvider === 'claude') {
     try {
-      const a = PL.askSplitter(PC.p2SplitPrompt(b, { slots, maxStepMinutes: P2.STEP_MAX_MINUTES }), settings, env, { model: 'fable' });
+      const a = PL.askSplitter(PC.p2SplitPrompt(b, { slots, maxStepMinutes: P2.STEP_MAX_MINUTES }), settings, env, { model: 'fable', build: b.id });
       if (!a.error) {
         const d = P2.normDesign(PC.answerJson(a.text));
         if (!d.errors.length) return { steps: d.steps, by: 'fable', why: '' };
