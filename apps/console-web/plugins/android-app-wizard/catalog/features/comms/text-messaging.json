@@ -1,0 +1,234 @@
+{
+  "id": "text-messaging",
+  "category": "comms",
+  "label": "Text messaging",
+  "icon": "message-square",
+  "summary": "One-to-one chats with delivery ticks and read receipts.",
+  "description": "In-app messaging: a chat list with unread counts and a conversation screen with delivery ticks, typing indicator and read receipts, tap-to-retry and history kept on the phone. Messages travel over the Push relay. This is not carrier SMS and needs no SMS permission.",
+  "tags": [
+    "chat",
+    "messages",
+    "inbox",
+    "conversation",
+    "dm",
+    "texting"
+  ],
+  "voice": {
+    "phrases": [
+      "text messaging",
+      "let people chat",
+      "send messages",
+      "add a chat"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "kotlinx-serialization",
+      "source": "kotlin",
+      "gradle": "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"
+    }
+  ],
+  "gradleDeps": [
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "androidx.compose.material:material-icons-extended"
+  ],
+  "gradlePlugins": [
+    "org.jetbrains.kotlin.plugin.serialization"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "when": "always",
+      "runtime": true,
+      "title": "Notifications",
+      "text": "Tells you when a new message arrives.",
+      "minSdk": 33
+    }
+  ],
+  "requires": [
+    "push-relay"
+  ],
+  "suggests": [
+    "e2e-encryption",
+    "voice-recorder"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "chat-social",
+      "tabbed"
+    ]
+  },
+  "config": [
+    {
+      "id": "maxMessageLength",
+      "kind": "slider",
+      "label": "Max message length",
+      "default": 4000,
+      "min": 200,
+      "max": 16000,
+      "step": 200,
+      "unit": "chars",
+      "help": "Characters per message."
+    },
+    {
+      "id": "readReceipts",
+      "kind": "toggle",
+      "label": "Read receipts",
+      "default": true,
+      "userSetting": true
+    },
+    {
+      "id": "typingIndicator",
+      "kind": "toggle",
+      "label": "Typing indicator",
+      "default": true,
+      "userSetting": true
+    },
+    {
+      "id": "localHistoryDays",
+      "kind": "choice",
+      "label": "Keep history on phone",
+      "default": 0,
+      "options": [
+        {
+          "value": 7,
+          "label": "7 days"
+        },
+        {
+          "value": 30,
+          "label": "30 days"
+        },
+        {
+          "value": 365,
+          "label": "1 year"
+        },
+        {
+          "value": 0,
+          "label": "Forever"
+        }
+      ]
+    },
+    {
+      "id": "emptyStateText",
+      "kind": "text",
+      "label": "Empty chat list text",
+      "default": "No conversations yet. Start one with the + button."
+    }
+  ],
+  "provides": [
+    "messages"
+  ],
+  "screens": [
+    {
+      "id": "chat-list",
+      "label": "Chats",
+      "route": "chats",
+      "icon": "message-square",
+      "nav": true,
+      "composable": "ChatListScreen"
+    },
+    {
+      "id": "chat-thread",
+      "label": "Conversation",
+      "route": "chats/{conversationId}",
+      "composable": "ChatThreadScreen"
+    }
+  ],
+  "data": [
+    {
+      "id": "text-messaging.conversations",
+      "label": "Conversations",
+      "kinds": [
+        "list",
+        "cards"
+      ]
+    },
+    {
+      "id": "text-messaging.messages",
+      "label": "Messages",
+      "kinds": [
+        "list"
+      ]
+    }
+  ],
+  "shell": {
+    "navItems": [
+      {
+        "id": "chats",
+        "label": "Chats",
+        "icon": "message-square",
+        "screen": "chat-list"
+      }
+    ],
+    "toolbarActions": [
+      {
+        "screen": "chat-list",
+        "action": {
+          "id": "new-chat",
+          "label": "New conversation",
+          "icon": "plus"
+        }
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "text-messaging.conversations",
+        "screen": "chat-list",
+        "region": "main",
+        "kind": "list"
+      },
+      {
+        "source": "text-messaging.messages",
+        "screen": "chat-thread",
+        "region": "main",
+        "kind": "list"
+      }
+    ],
+    "settings": {
+      "id": "messaging",
+      "label": "Messages",
+      "items": [
+        {
+          "id": "readReceipts",
+          "kind": "toggle",
+          "label": "Read receipts",
+          "default": true
+        },
+        {
+          "id": "typingIndicator",
+          "kind": "toggle",
+          "label": "Typing indicator",
+          "default": true
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/comms/text-messaging",
+    "files": [
+      {
+        "src": "ChatModels.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/chat/ChatModels.kt"
+      },
+      {
+        "src": "ChatRepository.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/chat/ChatRepository.kt"
+      },
+      {
+        "src": "ChatComponents.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/chat/ChatComponents.kt"
+      },
+      {
+        "src": "ChatListScreen.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/chat/ChatListScreen.kt"
+      },
+      {
+        "src": "ChatThreadScreen.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/chat/ChatThreadScreen.kt"
+      }
+    ]
+  },
+  "policy": [],
+  "templateDir": "gen/templates/features/comms/text-messaging"
+}

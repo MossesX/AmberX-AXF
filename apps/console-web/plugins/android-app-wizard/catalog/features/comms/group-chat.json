@@ -1,0 +1,156 @@
+{
+  "id": "group-chat",
+  "category": "comms",
+  "label": "Group chat",
+  "icon": "users",
+  "summary": "Named groups where everyone sees every message.",
+  "description": "Groups with a name and members: a group list, a shared thread with sender names, a members sheet to add people or leave. Builds on Text messaging, so receipts, history and voice notes work the same. Group size is capped by the Push relay limit.",
+  "tags": [
+    "group",
+    "chat",
+    "family",
+    "team",
+    "members",
+    "conversation"
+  ],
+  "voice": {
+    "phrases": [
+      "group chat",
+      "family chat",
+      "chat with the whole group",
+      "team messages"
+    ]
+  },
+  "libraries": [],
+  "gradleDeps": [
+    "androidx.compose.material:material-icons-extended"
+  ],
+  "permissions": [],
+  "requires": [
+    "text-messaging",
+    "push-relay"
+  ],
+  "suggests": [
+    "e2e-encryption",
+    "group-video-conference"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "chat-social",
+      "map-centric"
+    ]
+  },
+  "config": [
+    {
+      "id": "defaultGroupName",
+      "kind": "text",
+      "label": "Default group name",
+      "default": "Family",
+      "help": "Used when a new group is created without a name."
+    },
+    {
+      "id": "membersCanInvite",
+      "kind": "toggle",
+      "label": "Members can add people",
+      "default": true
+    },
+    {
+      "id": "showSenderNames",
+      "kind": "toggle",
+      "label": "Show sender names",
+      "default": true,
+      "userSetting": true
+    }
+  ],
+  "provides": [
+    "groups"
+  ],
+  "screens": [
+    {
+      "id": "group-list",
+      "label": "Groups",
+      "route": "groups",
+      "icon": "users",
+      "nav": true,
+      "composable": "GroupListScreen"
+    },
+    {
+      "id": "group-thread",
+      "label": "Group",
+      "route": "groups/{groupId}",
+      "composable": "GroupThreadScreen"
+    }
+  ],
+  "data": [
+    {
+      "id": "group-chat.groups",
+      "label": "Groups",
+      "kinds": [
+        "list",
+        "cards",
+        "grid"
+      ]
+    },
+    {
+      "id": "group-chat.members",
+      "label": "Group members",
+      "kinds": [
+        "list",
+        "grid"
+      ]
+    }
+  ],
+  "shell": {
+    "navItems": [
+      {
+        "id": "groups",
+        "label": "Groups",
+        "icon": "users",
+        "screen": "group-list"
+      }
+    ],
+    "toolbarActions": [
+      {
+        "screen": "group-list",
+        "action": {
+          "id": "new-group",
+          "label": "New group",
+          "icon": "user-plus"
+        }
+      },
+      {
+        "screen": "group-thread",
+        "action": {
+          "id": "members",
+          "label": "Members",
+          "icon": "users"
+        }
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "group-chat.groups",
+        "screen": "group-list",
+        "region": "main",
+        "kind": "list"
+      }
+    ],
+    "settings": null
+  },
+  "template": {
+    "dir": "gen/templates/features/comms/group-chat",
+    "files": [
+      {
+        "src": "GroupChat.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/groupchat/GroupChat.kt"
+      },
+      {
+        "src": "GroupScreens.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/groupchat/GroupScreens.kt"
+      }
+    ]
+  },
+  "policy": [],
+  "templateDir": "gen/templates/features/comms/group-chat"
+}

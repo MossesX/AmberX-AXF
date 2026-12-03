@@ -1,0 +1,236 @@
+{
+  "id": "group-video-conference",
+  "category": "comms",
+  "label": "Group video conference",
+  "icon": "video",
+  "summary": "Video calls for a small group, peer to peer over WebRTC.",
+  "description": "A group video call screen: a tile per person, mute, camera on/off, switch camera, leave, and an always-visible \"camera and microphone on\" bar. Peer-to-peer WebRTC mesh with signaling over the Push relay, so media never passes through your server and is DTLS-SRTP encrypted. Mesh suits small groups; the participant cap keeps calls smooth on phones.",
+  "tags": [
+    "video",
+    "call",
+    "conference",
+    "webrtc",
+    "meeting",
+    "facetime",
+    "group call"
+  ],
+  "voice": {
+    "phrases": [
+      "video call",
+      "group video",
+      "video conference",
+      "call the family"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "webrtc",
+      "source": "third-party",
+      "gradle": "io.getstream:stream-webrtc-android:1.3.8"
+    },
+    {
+      "id": "kotlinx-serialization",
+      "source": "kotlin",
+      "gradle": "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"
+    }
+  ],
+  "gradleDeps": [
+    "io.getstream:stream-webrtc-android:1.3.8",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "androidx.activity:activity-compose:1.9.3",
+    "androidx.compose.material:material-icons-extended"
+  ],
+  "gradlePlugins": [
+    "org.jetbrains.kotlin.plugin.serialization"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.CAMERA",
+      "when": "always",
+      "runtime": true,
+      "title": "Camera",
+      "text": "Shows you to the others while you are in a call."
+    },
+    {
+      "name": "android.permission.RECORD_AUDIO",
+      "when": "always",
+      "runtime": true,
+      "title": "Microphone",
+      "text": "Lets the others hear you while you are in a call."
+    },
+    {
+      "name": "android.permission.MODIFY_AUDIO_SETTINGS",
+      "when": "always",
+      "runtime": false,
+      "title": "Audio",
+      "text": "Routes call audio to the speaker or headset."
+    }
+  ],
+  "manifest": {
+    "usesFeatures": [
+      {
+        "name": "android.hardware.camera",
+        "required": false
+      },
+      {
+        "name": "android.hardware.microphone",
+        "required": false
+      }
+    ]
+  },
+  "requires": [
+    "push-relay"
+  ],
+  "suggests": [
+    "group-chat",
+    "e2e-encryption"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "chat-social"
+    ]
+  },
+  "config": [
+    {
+      "id": "maxParticipants",
+      "kind": "slider",
+      "label": "Most people in a call",
+      "default": 6,
+      "min": 2,
+      "max": 8,
+      "step": 1,
+      "help": "Peer-to-peer calls send your video to everyone, so phones handle up to about 8."
+    },
+    {
+      "id": "startWithCamera",
+      "kind": "toggle",
+      "label": "Camera on when joining",
+      "default": true,
+      "userSetting": true
+    },
+    {
+      "id": "startMuted",
+      "kind": "toggle",
+      "label": "Muted when joining",
+      "default": false,
+      "userSetting": true
+    },
+    {
+      "id": "videoQuality",
+      "kind": "choice",
+      "label": "Video quality",
+      "default": "medium",
+      "options": [
+        {
+          "value": "low",
+          "label": "Low (saves data)"
+        },
+        {
+          "value": "medium",
+          "label": "Medium"
+        },
+        {
+          "value": "high",
+          "label": "High (720p)"
+        }
+      ],
+      "userSetting": true
+    },
+    {
+      "id": "stunUrl",
+      "kind": "text",
+      "format": "url",
+      "label": "STUN server",
+      "default": "stun:stun.l.google.com:19302",
+      "help": "Helps phones find each other across networks."
+    },
+    {
+      "id": "turnUrl",
+      "kind": "text",
+      "format": "url",
+      "label": "TURN server",
+      "default": "",
+      "placeholder": "turn:turn.example.com:3478",
+      "help": "Optional relay for strict networks. Credentials come from your backend at call time, never from the app."
+    }
+  ],
+  "provides": [
+    "calls"
+  ],
+  "screens": [
+    {
+      "id": "call",
+      "label": "Call",
+      "route": "call/{roomId}",
+      "composable": "ConferenceScreen"
+    }
+  ],
+  "data": [
+    {
+      "id": "group-video-conference.participants",
+      "label": "Call participants",
+      "kinds": [
+        "grid",
+        "list"
+      ]
+    }
+  ],
+  "shell": {
+    "navItems": [],
+    "toolbarActions": [
+      {
+        "screen": "group-thread",
+        "when": "has('group-chat')",
+        "action": {
+          "id": "start-call",
+          "label": "Video call",
+          "icon": "video"
+        }
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "group-video-conference.participants",
+        "screen": "call",
+        "region": "main",
+        "kind": "grid"
+      }
+    ],
+    "settings": {
+      "id": "calls",
+      "label": "Calls",
+      "items": [
+        {
+          "id": "startWithCamera",
+          "kind": "toggle",
+          "label": "Camera on when joining",
+          "default": true
+        },
+        {
+          "id": "startMuted",
+          "kind": "toggle",
+          "label": "Muted when joining",
+          "default": false
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/comms/group-video-conference",
+    "files": [
+      {
+        "src": "ConferenceSession.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/conference/ConferenceSession.kt"
+      },
+      {
+        "src": "ConferenceScreen.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/conference/ConferenceScreen.kt"
+      }
+    ]
+  },
+  "policy": [
+    "Camera and microphone are used only during a call, in the foreground, with an on-screen indicator."
+  ],
+  "templateDir": "gen/templates/features/comms/group-video-conference"
+}

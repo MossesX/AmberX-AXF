@@ -1,0 +1,168 @@
+{
+  "id": "voice-recorder",
+  "category": "comms",
+  "label": "Voice recorder",
+  "icon": "mic",
+  "summary": "Record, play and keep voice clips; send voice notes in chat.",
+  "description": "A recorder screen with one big record button, a live level meter, a timer and a list of recordings to play or delete. A clear \"Microphone on\" bar shows the whole time the microphone is open. With Text messaging picked it also adds a voice-note button to the chat composer.",
+  "tags": [
+    "voice",
+    "audio",
+    "recorder",
+    "memo",
+    "mic",
+    "voice note",
+    "dictaphone"
+  ],
+  "voice": {
+    "phrases": [
+      "voice recorder",
+      "record audio",
+      "voice notes",
+      "record messages"
+    ]
+  },
+  "libraries": [],
+  "gradleDeps": [
+    "androidx.activity:activity-compose:1.9.3",
+    "androidx.compose.material:material-icons-extended"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.RECORD_AUDIO",
+      "when": "always",
+      "runtime": true,
+      "title": "Microphone",
+      "text": "Records voice clips only while you hold the record button on. The app shows when the microphone is on."
+    }
+  ],
+  "requires": [],
+  "suggests": [
+    "text-messaging"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "media-recorder",
+      "chat-social"
+    ]
+  },
+  "config": [
+    {
+      "id": "screenTitle",
+      "kind": "text",
+      "label": "Screen title",
+      "default": "Recorder"
+    },
+    {
+      "id": "maxDurationSeconds",
+      "kind": "slider",
+      "label": "Longest recording",
+      "default": 300,
+      "min": 15,
+      "max": 3600,
+      "step": 15,
+      "unit": "s",
+      "help": "Recording stops on its own at this length."
+    },
+    {
+      "id": "quality",
+      "kind": "choice",
+      "label": "Quality",
+      "default": "voice",
+      "options": [
+        {
+          "value": "voice",
+          "label": "Voice (small files, 48 kbps mono)"
+        },
+        {
+          "value": "high",
+          "label": "High (128 kbps stereo)"
+        }
+      ]
+    },
+    {
+      "id": "keepScreenOn",
+      "kind": "toggle",
+      "label": "Keep screen on while recording",
+      "default": true,
+      "userSetting": true
+    }
+  ],
+  "provides": [
+    "recordings"
+  ],
+  "screens": [
+    {
+      "id": "recorder",
+      "label": "Recorder",
+      "route": "recorder",
+      "icon": "mic",
+      "nav": true,
+      "composable": "RecorderScreen"
+    }
+  ],
+  "data": [
+    {
+      "id": "voice-recorder.recordings",
+      "label": "Recordings",
+      "kinds": [
+        "list",
+        "cards"
+      ]
+    }
+  ],
+  "shell": {
+    "navItems": [
+      {
+        "id": "recorder",
+        "label": "Recorder",
+        "icon": "mic",
+        "screen": "recorder"
+      }
+    ],
+    "toolbarActions": [],
+    "dataViews": [
+      {
+        "source": "voice-recorder.recordings",
+        "screen": "recorder",
+        "region": "bottom",
+        "kind": "list"
+      }
+    ],
+    "settings": {
+      "id": "recorder",
+      "label": "Recorder",
+      "items": [
+        {
+          "id": "keepScreenOn",
+          "kind": "toggle",
+          "label": "Keep screen on while recording",
+          "default": true
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/comms/voice-recorder",
+    "files": [
+      {
+        "src": "VoiceRecorder.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/recorder/VoiceRecorder.kt"
+      },
+      {
+        "src": "RecorderScreen.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/recorder/RecorderScreen.kt"
+      },
+      {
+        "src": "VoiceNoteButton.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/recorder/VoiceNoteButton.kt",
+        "when": "has('text-messaging')"
+      }
+    ]
+  },
+  "policy": [
+    "Microphone use is foreground-only and always shown on screen."
+  ],
+  "templateDir": "gen/templates/features/comms/voice-recorder"
+}

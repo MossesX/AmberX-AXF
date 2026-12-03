@@ -1,0 +1,15 @@
+{
+  "category": "comms",
+  "label": "Communication",
+  "description": "Chat, groups, voice notes, video calls, end-to-end encryption and the relay that delivers them.",
+  "icon": "message-square",
+  "order": 30,
+  "features": [
+    "text-messaging",
+    "group-chat",
+    "voice-recorder",
+    "group-video-conference",
+    "e2e-encryption",
+    "push-relay"
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "id": "e2e-encryption",
+  "category": "comms",
+  "label": "End-to-end encryption",
+  "icon": "lock",
+  "summary": "Only group members can read messages, voice notes and call setup.",
+  "description": "Seals every message, voice note, receipt and call signal on the sender's phone so only the people it is for can open it: the relay, the network and you as the app maker cannot. Built on Google Tink (HPKE with X25519 and AES-256-GCM, Ed25519 signatures) with private keys wrapped by the Android Keystore. Members compare a safety number to rule out a swapped key.",
+  "tags": [
+    "encryption",
+    "e2e",
+    "privacy",
+    "security",
+    "tink",
+    "keystore",
+    "private"
+  ],
+  "voice": {
+    "phrases": [
+      "end to end encrypted",
+      "make it private",
+      "encrypt messages",
+      "secure chat"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "tink",
+      "source": "third-party",
+      "gradle": "com.google.crypto.tink:tink-android:1.15.0"
+    },
+    {
+      "id": "kotlinx-serialization",
+      "source": "kotlin",
+      "gradle": "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"
+    }
+  ],
+  "gradleDeps": [
+    "com.google.crypto.tink:tink-android:1.15.0",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "androidx.compose.material:material-icons-extended"
+  ],
+  "gradlePlugins": [
+    "org.jetbrains.kotlin.plugin.serialization"
+  ],
+  "permissions": [],
+  "requires": [
+    "push-relay"
+  ],
+  "suggests": [
+    "group-chat"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "chat-social",
+      "map-centric"
+    ]
+  },
+  "config": [
+    {
+      "id": "scheme",
+      "kind": "choice",
+      "label": "Encryption scheme",
+      "default": "tink-hpke-x25519",
+      "options": [
+        {
+          "value": "tink-hpke-x25519",
+          "label": "Tink HPKE (X25519, HKDF-SHA256, AES-256-GCM) + Ed25519"
+        }
+      ],
+      "help": "One vetted scheme is offered on purpose."
+    },
+    {
+      "id": "safetyNumbers",
+      "kind": "toggle",
+      "label": "Safety numbers",
+      "default": true,
+      "help": "Shows a 60-digit number per member that two people compare in person."
+    },
+    {
+      "id": "holdOnKeyChange",
+      "kind": "toggle",
+      "label": "Hold messages on key change",
+      "default": true,
+      "help": "Messages to a member whose verified key changed are not sent until you check their safety number again."
+    }
+  ],
+  "provides": [
+    "envelope-cipher"
+  ],
+  "screens": [
+    {
+      "id": "safety-number",
+      "label": "Safety number",
+      "route": "safety/{memberId}"
+    }
+  ],
+  "data": [
+    {
+      "id": "e2e-encryption.members",
+      "label": "Verified members",
+      "kinds": [
+        "list"
+      ]
+    }
+  ],
+  "shell": {
+    "navItems": [],
+    "toolbarActions": [],
+    "dataViews": [],
+    "settings": {
+      "id": "privacy",
+      "label": "Privacy",
+      "items": [
+        {
+          "id": "safetyNumbers",
+          "kind": "link",
+          "label": "Safety numbers",
+          "default": "safety"
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/comms/e2e-encryption",
+    "files": [
+      {
+        "src": "KeyDirectory.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/e2e/KeyDirectory.kt"
+      },
+      {
+        "src": "TinkEnvelopeCodec.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/e2e/TinkEnvelopeCodec.kt"
+      },
+      {
+        "src": "SafetyNumber.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/e2e/SafetyNumber.kt"
+      },
+      {
+        "src": "SafetyNumberScreen.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/e2e/SafetyNumberScreen.kt"
+      },
+      {
+        "src": "CodecBinding.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/relay/CodecBinding.kt"
+      }
+    ]
+  },
+  "policy": [
+    "Uses standard encryption: answer the export compliance questions in Play Console accordingly.",
+    "Keys are trusted on first use; members should compare safety numbers for full protection."
+  ],
+  "templateDir": "gen/templates/features/comms/e2e-encryption"
+}

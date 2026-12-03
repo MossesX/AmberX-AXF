@@ -1,0 +1,225 @@
+{
+  "id": "push-relay",
+  "category": "comms",
+  "label": "Push relay",
+  "icon": "radio-tower",
+  "summary": "Real-time delivery through your own relay server.",
+  "description": "Real-time delivery for messages, calls and alerts through your own relay server. The app keeps one WebSocket open while in use, reconnects with backoff and queues what you send while offline. The relay only ever sees opaque envelopes; pair it with End-to-end encryption and it cannot read them either.",
+  "tags": [
+    "relay",
+    "push",
+    "websocket",
+    "realtime",
+    "delivery",
+    "signaling",
+    "server"
+  ],
+  "voice": {
+    "phrases": [
+      "real time messages",
+      "use my own server",
+      "push relay",
+      "instant delivery"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "okhttp",
+      "source": "third-party",
+      "gradle": "com.squareup.okhttp3:okhttp:4.12.0"
+    },
+    {
+      "id": "kotlinx-serialization",
+      "source": "kotlin",
+      "gradle": "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"
+    },
+    {
+      "id": "kotlinx-coroutines",
+      "source": "kotlin",
+      "gradle": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+    }
+  ],
+  "gradleDeps": [
+    "com.squareup.okhttp3:okhttp:4.12.0",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+  ],
+  "gradlePlugins": [
+    "org.jetbrains.kotlin.plugin.serialization"
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.INTERNET",
+      "when": "always",
+      "runtime": false,
+      "title": "Network",
+      "text": "Connects to your relay server to send and receive messages."
+    },
+    {
+      "name": "android.permission.ACCESS_NETWORK_STATE",
+      "when": "always",
+      "runtime": false,
+      "title": "Network state",
+      "text": "Reconnects as soon as the network comes back."
+    },
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "when": "config.backgroundWake == true",
+      "runtime": true,
+      "title": "Notifications",
+      "text": "Shows a notification when a message or call arrives while the app is in the background.",
+      "minSdk": 33
+    }
+  ],
+  "requires": [],
+  "suggests": [
+    "e2e-encryption"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "chat-social",
+      "map-centric"
+    ]
+  },
+  "config": [
+    {
+      "id": "relayUrl",
+      "kind": "text",
+      "format": "url",
+      "label": "Relay URL",
+      "default": "",
+      "required": true,
+      "placeholder": "wss://relay.example.com/v1",
+      "pattern": "^wss?://",
+      "help": "WebSocket endpoint of your relay. Release builds only accept wss://; ws:// is for debug builds."
+    },
+    {
+      "id": "maxGroupSize",
+      "kind": "slider",
+      "label": "Group size limit",
+      "default": 12,
+      "min": 2,
+      "max": 256,
+      "step": 1,
+      "help": "Most members one group can have. The relay rejects joins above this; Group chat and calls use the same limit."
+    },
+    {
+      "id": "retentionDays",
+      "kind": "choice",
+      "label": "Relay retention",
+      "default": 7,
+      "options": [
+        {
+          "value": 1,
+          "label": "1 day"
+        },
+        {
+          "value": 7,
+          "label": "7 days"
+        },
+        {
+          "value": 30,
+          "label": "30 days"
+        },
+        {
+          "value": 90,
+          "label": "90 days"
+        }
+      ],
+      "help": "How long the relay holds an undelivered envelope before dropping it. Delivered envelopes are deleted at once."
+    },
+    {
+      "id": "reconnectMaxSeconds",
+      "kind": "slider",
+      "label": "Max reconnect wait",
+      "default": 30,
+      "min": 5,
+      "max": 120,
+      "step": 5,
+      "unit": "s",
+      "help": "Upper bound of the exponential reconnect backoff."
+    },
+    {
+      "id": "backgroundWake",
+      "kind": "toggle",
+      "label": "Notify while closed",
+      "default": true,
+      "userSetting": true,
+      "help": "Shows a notification for envelopes that arrive while the app is not open."
+    }
+  ],
+  "provides": [
+    "relay-client",
+    "envelope-codec"
+  ],
+  "screens": [],
+  "data": [
+    {
+      "id": "push-relay.status",
+      "label": "Relay connection",
+      "kinds": [
+        "detail"
+      ]
+    }
+  ],
+  "shell": {
+    "navItems": [],
+    "toolbarActions": [],
+    "dataViews": [
+      {
+        "source": "push-relay.status",
+        "screen": "settings",
+        "region": "header",
+        "kind": "detail"
+      }
+    ],
+    "settings": {
+      "id": "connection",
+      "label": "Connection",
+      "items": [
+        {
+          "id": "backgroundWake",
+          "kind": "toggle",
+          "label": "Notify while closed",
+          "default": true
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/comms/push-relay",
+    "files": [
+      {
+        "src": "RelayClient.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/relay/RelayClient.kt"
+      },
+      {
+        "src": "RelayConfig.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/relay/RelayConfig.kt"
+      },
+      {
+        "src": "EnvelopeCodec.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/relay/EnvelopeCodec.kt"
+      },
+      {
+        "src": "OkHttpRelayClient.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/relay/OkHttpRelayClient.kt"
+      },
+      {
+        "src": "Comms.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/relay/Comms.kt"
+      },
+      {
+        "src": "CodecBinding.kt",
+        "dest": "app/src/main/java/{{packagePath}}/features/comms/relay/CodecBinding.kt",
+        "when": "!has('e2e-encryption')"
+      }
+    ]
+  },
+  "policy": [
+    "Release builds refuse a cleartext (ws://) relay URL.",
+    "The relay is yours to run: the wizard does not host one."
+  ],
+  "templateDir": "gen/templates/features/comms/push-relay"
+}
