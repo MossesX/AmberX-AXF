@@ -18,6 +18,8 @@
  *            or ci-red (its one CI run was red). Pure over the store's builds; the lander writes what changed.
  *   status   one build's fix PRs (fix-prs@1: the same record REST, MCP, the CLI and voice answer with)
  *   list     every build with a fix chain, the open ones first
+ *   greenMerge  did a fix build's PR merge green (the lander's own merge on a green head)? The lander asks it before it
+ *            merges the original right after its fix (merge-after-fix@1, run.mjs).
  *
  *   branch   the branch of a fix build: the one name the opener cuts, the fix session pushes to and the lander opens the
  *            PR on (`fixBranchName`, fix-branch@1). The record's own `branch` when the fix build is filed, else the name.
@@ -176,6 +178,24 @@ export function linkStateOf(fix) {
   if (fix.failure?.retry === 'closed') return 'ci-red';
   if (L.isLanding(fix)) return 'fix-open';
   return 'fix-pending';
+}
+
+/**
+ * A fix build's merge, as the lander recorded it (merge-after-fix@1): is the fix PR on main, and did it get there
+ * through a green CI run? This is where the "fix PR merged green" of Brett's rule (Dec 2 2026: "when a build's CI fix
+ * PR merges green, merge the original PR right away") is read: the fix build is `landed`, its merge record names the
+ * PR and the merge commit, and that merge was the lander's own (pinned to the head CI went green on). A merge by hand
+ * counts only with CI `success` on it; a CI skip never counts. Pure.
+ * → { merged, ciGreen, pr, mergeSha, at, why ('' when merged green) }
+ */
+export function greenMerge(fix, link = null) {
+  const m = fix?.landing?.lastMerge && typeof fix.landing.lastMerge === 'object' ? fix.landing.lastMerge : {};
+  const pr = Number(m.pr) || Number(fix?.landed?.pr) || Number(link?.pr) || 0;
+  const mergeSha = str(m.sha || fix?.landed?.sha, 64);
+  const merged = !!fix && fix.status === 'landed' && !!mergeSha;
+  const ciGreen = merged && m.ciSkipped !== true && (m.byHand ? m.ci === 'success' : (fix.landed?.ci ?? 'success') === 'success');
+  const why = !fix ? 'the fix build is not in the builds store' : !merged ? `${fix.id} has no merge on record` : !ciGreen ? `${fix.id} merged without a green CI run (${m.ciSkipped ? 'CI skip' : m.byHand ? `by hand, CI ${m.ci || 'unknown'}` : `CI ${fix.landed?.ci}`})` : '';
+  return { merged, ciGreen, pr, mergeSha, at: str(m.at || fix?.landed?.mergedAt, 40), why };
 }
 
 /**
