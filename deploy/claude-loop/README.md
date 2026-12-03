@@ -49,8 +49,8 @@ state on every run, never against a saved answer. Not met: it queues nothing and
 
 **The sequence.** When the condition is met, the build goes through Pipeline 2, in this order:
 
-1. `node apps/console-web/plugins/plan-studio-2/tree.mjs build <item>` (skipped when the build already exists)
-2. `node apps/console-web/plugins/build-orchestrator/pipeline.mjs split <build> --provider claude`
+1. `node apps/console-web/plugins/*/tree.mjs build <item>` (skipped when the build already exists)
+2. `node apps/console-web/plugins/*/pipeline.mjs split <build> --provider claude`
 3. wait until `pipeline.mjs status` shows the build split, with Fable steps
 4. `pipeline.mjs queue <build> --by brett-order`
 
