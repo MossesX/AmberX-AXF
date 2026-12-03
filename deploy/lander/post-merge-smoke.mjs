@@ -40,14 +40,19 @@ const testsIn = (cwd, dir) => {
   try { return readdirSync(join(cwd, dir)).filter((f) => f.endsWith('.test.mjs')).sort().map((f) => join(dir, f)); } catch { return []; }
 };
 const theFile = (cwd, file) => (existsSync(join(cwd, file)) ? [file] : []);
+/** A test a console plugin ships, found by its file name in whichever plugin folder holds it (never by folder name). */
+export const PLUGINS = 'apps/console-web/plugins';
+const pluginTest = (cwd, name) => {
+  let dirs = []; try { dirs = readdirSync(join(cwd, PLUGINS)).sort(); } catch { return []; }
+  return dirs.map((d) => join(PLUGINS, d, name)).filter((f) => existsSync(join(cwd, f)));
+};
 
 /** The test checks, in order: { name, files, timeoutMs }. Files are relative to `cwd`; a check with none fails. */
 export function testChecks(cwd) {
-  const orch = 'apps/console-web/plugins/build-orchestrator';
   return [
     { name: 'lander', files: testsIn(cwd, 'deploy/lander/test'), timeoutMs: 8 * 60_000 },
-    { name: 'pipeline', files: [...testsIn(cwd, 'deploy/pipeline-status'), ...theFile(cwd, `${orch}/pipeline.test.mjs`)], timeoutMs: 4 * 60_000 },
-    { name: 'account-switch', files: [...theFile(cwd, 'deploy/account-switch.test.mjs'), ...theFile(cwd, `${orch}/split-switch.test.mjs`)], timeoutMs: 3 * 60_000 },
+    { name: 'pipeline', files: [...testsIn(cwd, 'deploy/pipeline-status'), ...pluginTest(cwd, 'pipeline.test.mjs')], timeoutMs: 4 * 60_000 },
+    { name: 'account-switch', files: [...theFile(cwd, 'deploy/account-switch.test.mjs'), ...pluginTest(cwd, 'split-switch.test.mjs')], timeoutMs: 3 * 60_000 },
   ];
 }
 

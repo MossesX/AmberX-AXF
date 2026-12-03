@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HEAVY, QUIET_ENV, runPostMergeSmoke, summary, testChecks } from './post-merge-smoke.mjs';
+import { HEAVY, PLUGINS, QUIET_ENV, runPostMergeSmoke, summary, testChecks } from './post-merge-smoke.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const healthy = async () => ({ ok: true, status: 200, body: '{"ok":true}' });
@@ -48,8 +48,11 @@ test('every test run goes through the heavy lock as node --test, quiet, in the m
   assert.ok(files('lander').every((p) => p.startsWith('deploy/lander/test/') && p.endsWith('.test.mjs')));
   assert.ok(files('lander').includes('deploy/lander/test/run.test.mjs'));
   assert.ok(files('pipeline').includes('deploy/pipeline-status/status.test.mjs'));
-  assert.ok(files('pipeline').includes('apps/console-web/plugins/build-orchestrator/pipeline.test.mjs'));
-  assert.deepEqual(files('account-switch'), ['deploy/account-switch.test.mjs', 'apps/console-web/plugins/build-orchestrator/split-switch.test.mjs']);
+  const pluginTest = (name) => new RegExp(`^${PLUGINS}/[a-z0-9-]+/${name.replace(/\./g, '\\.')}$`);
+  assert.equal(files('pipeline').filter((p) => pluginTest('pipeline.test.mjs').test(p)).length, 1);
+  assert.equal(files('account-switch').length, 2);
+  assert.equal(files('account-switch')[0], 'deploy/account-switch.test.mjs');
+  assert.match(files('account-switch')[1], pluginTest('split-switch.test.mjs'));
 });
 
 test('the test commands match real files in the repo', () => {
