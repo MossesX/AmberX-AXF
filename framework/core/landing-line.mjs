@@ -11,19 +11,29 @@
  *                                                └→ fix-filed (failure / timed_out: red)
  *   any live state → paused (by hand) → waiting (resume);  any live state → skipped (by hand, out of the line)
  *   fix-filed → waiting when the fix lands on the branch (new head)
- * Exactly one entry is in flight (merging-main, regenerating, checking, landing, landing-on-fix); nothing is stacked on
- * it. When an entry goes red a fix build is filed for it and the line moves on to the next one at once.
+ * Exactly one entry is in flight (merging-main, regenerating, checking, landing, landing-on-fix, merged-after-fix,
+ * smoke-running, smoke-passed); nothing is stacked on it. When an entry goes red a fix build is filed for it and the
+ * line moves on to the next one at once.
  *
  * Red CI: the fix goes out as its own PR (Brett, Nov 30 2026: "a fix session makes the fix as its own small PR (its own
  * branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top
  * without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it
  * works; never a hand fix, never a skip."). Spec: framework/spec/LANDING-LINE.md.
  *   original:   checking ─red→ fix-pending ─(fix entry added, ahead of it)→ fix-open ─(fix landed)→ fix-landed
- *               ─start→ landing-on-fix ─(only the checks that were red, green)→ landing → landed
+ *               ─start→ landing-on-fix ─(merged, no second CI run)→ merged-after-fix → smoke-running
+ *               ─┬ passed → smoke-passed → landed
+ *                └ failed → fix-merge-failed (the merge is reverted on main; a Fable fix; rejoin on a new head → waiting)
  *   fix entry:  waiting → … → checking ─green→ landing → landed      (the original: fix-landed)
  *                                      └red→ ci-red (history)         (the original: fix-pending, attempt n + 1)
  *   CI never runs again on a red head, and nothing pushed onto the branch by hand moves a red entry on (no rejoin).
  *   A code conflict is not this flow: it stays fix-filed and is resolved on the branch.
+ *
+ * Merged right after its fix (Brett, Dec 2 2026: "when a build's CI fix PR merges green, merge the original PR right
+ * away. No second CI run on it. Only if something else landed on main in between, check for a clash first. Right after
+ * that merge, run a quick smoke test on main. If it fails: revert the merge on main, give the build a new status
+ * 'fix-merge-failed', hand it to a Fable fix"). The green fix PR is the verdict: `afterFixMerge` says whether a clash
+ * check is owed (only when main is no longer the fix's merge commit), `check` is refused in landing-on-fix, and the
+ * smoke test on main (SMOKE_CHECKS) is what stands between the merge and `landed`.
  *
  * A cancelled, superseded or stale CI run is never a verdict: a result is only success (green) or failure / timed_out
  * (red). Everything else re-runs on the same head and is logged as a retry on the attempt, never as a failure.
@@ -35,19 +45,29 @@ export const ENTRY_FRAME = 'landing-entry@1';
 export const ATTEMPT_FRAME = 'landing-attempt@1';
 
 /** Every state an entry can be in, in line order. */
-export const STATES = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'landed', 'fix-filed', 'skipped', 'paused', 'ci-red', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
+export const STATES = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'landed', 'fix-filed', 'skipped', 'paused', 'ci-red', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix', 'merged-after-fix', 'smoke-running', 'smoke-passed', 'fix-merge-failed']);
 /** The states that hold the one slot: while one entry is in any of them no other entry starts. */
-export const IN_FLIGHT = Object.freeze(['merging-main', 'regenerating', 'checking', 'landing', 'landing-on-fix']);
+export const IN_FLIGHT = Object.freeze(['merging-main', 'regenerating', 'checking', 'landing', 'landing-on-fix', 'merged-after-fix', 'smoke-running', 'smoke-passed']);
 /** States an entry leaves the line from (kept in history, never started again). */
 export const TERMINAL = Object.freeze(['landed', 'skipped', 'ci-red']);
 /** States an entry can still be moved, paused or skipped from. */
-export const LIVE = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'paused', 'fix-filed', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
+export const LIVE = Object.freeze(['waiting', 'merging-main', 'regenerating', 'checking', 'landing', 'paused', 'fix-filed', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix', 'merged-after-fix', 'smoke-running', 'smoke-passed', 'fix-merge-failed']);
 /** The states of the fix-PR flow (red CI is fixed by its own PR off main), in order. */
 export const FIX_FLOW = Object.freeze(['ci-red', 'fix-pending', 'fix-open', 'fix-landed', 'landing-on-fix']);
 /** The states an original waits in while its fix is on the way: the slot is free, and nothing but the fix moves it on. */
 export const FIX_WAIT = Object.freeze(['fix-pending', 'fix-open', 'fix-landed']);
 /** The states one fix link ({ n, build, branch, pr, state, … } in an original's `fixes`) passes through. */
 export const FIX_LINK_STATES = Object.freeze(['fix-pending', 'fix-open', 'ci-red', 'fix-landed']);
+/** The states of an original merged right after its fix, in order: on main, the smoke test decides. Then landed, or fix-merge-failed. */
+export const AFTER_FIX_FLOW = Object.freeze(['merged-after-fix', 'smoke-running', 'smoke-passed', 'fix-merge-failed']);
+/** The entry's merge is on main: it holds the slot and no hand pauses, skips or removes it. Only the smoke test moves it on. */
+export const ON_MAIN = Object.freeze(['merged-after-fix', 'smoke-running', 'smoke-passed']);
+/** What the quick smoke test on main runs right after the merge (the default `smoke.checks`): three test sets and the console's health. */
+export const SMOKE_CHECKS = Object.freeze(['lander', 'pipeline', 'account-switch', 'console-health']);
+/** How a smoke test stands on an entry (`smoke.state`). */
+export const SMOKE_STATES = Object.freeze(['running', 'passed', 'failed']);
+/** The model a fix-merge-failed entry's fix is handed to. */
+export const SMOKE_FIX_MODEL = 'Fable';
 /** From this fix attempt on the chain is said out loud (`needsLook`: a systems check banner item). It has no cap. */
 export const FIX_BANNER_AFTER = 3;
 /** The word a landing on top of a fix carries (`ci.by`), and the gate's verdict for it (gate-rules@1). */
@@ -56,15 +76,17 @@ export const STATE_LABEL = Object.freeze({
   waiting: 'Waiting', 'merging-main': 'Merging main in', regenerating: 'Regenerating', checking: 'Checking', landing: 'Landing',
   landed: 'Landed', 'fix-filed': 'Fix filed', skipped: 'Skipped', paused: 'Paused',
   'ci-red': 'CI red', 'fix-pending': 'Fix pending', 'fix-open': 'Fix PR open', 'fix-landed': 'Fix landed', 'landing-on-fix': 'Landing on the fix',
+  'merged-after-fix': 'Merged after its fix', 'smoke-running': 'Smoke test running', 'smoke-passed': 'Smoke test passed', 'fix-merge-failed': 'Fix merge failed',
 });
 export const STATE_TONE = Object.freeze({
   waiting: 'muted', 'merging-main': 'info', regenerating: 'info', checking: 'info', landing: 'accent',
   landed: 'ok', 'fix-filed': 'danger', skipped: 'muted', paused: 'warn',
   'ci-red': 'danger', 'fix-pending': 'warn', 'fix-open': 'info', 'fix-landed': 'ok', 'landing-on-fix': 'accent',
+  'merged-after-fix': 'accent', 'smoke-running': 'info', 'smoke-passed': 'ok', 'fix-merge-failed': 'danger',
 });
 
 /** How one attempt ended. */
-export const ATTEMPT_RESULTS = Object.freeze(['landed', 'retry', 'red', 'conflict', 'aborted']);
+export const ATTEMPT_RESULTS = Object.freeze(['landed', 'retry', 'red', 'conflict', 'aborted', 'reverted']);
 
 /**
  * Events the runner and the hands (console, CLI, MCP, voice) send. `by` on a hand event says who (Brett, an agent).
@@ -76,21 +98,31 @@ export const ATTEMPT_RESULTS = Object.freeze(['landed', 'retry', 'red', 'conflic
  *   regenerated    fixtures / locks regenerated, pushed            { head }
  *   check          a CI run on the head was seen                   { run } | { runs }  (classifyCheckRun decides)
  *                  red on an original → fix-pending (a fix build off main; never a re-run on the branch); red on a fix
- *                  entry → it leaves as ci-red and its original gets the next attempt; landing-on-fix reads only the
- *                  checks that were red
- *   main-moved     main changed in code while it was checking      { mainSha }  → merging-main again
+ *                  entry → it leaves as ci-red and its original gets the next attempt; refused in landing-on-fix (no
+ *                  second CI run after a green fix)
+ *   main-moved     main changed in code while it was checking      { mainSha }  → merging-main again (landing-on-fix:
+ *                  it stays, and a clash check is owed before the merge)
  *   land           CI green → merging the PR                       (the runner)
  *   landed         the PR is on main                               { sha }   (a fix entry: its original is fix-landed)
- *   land-rejected  GitHub refused the merge (main moved)           { why }  → merging-main again
+ *   land-rejected  GitHub refused the merge (main moved)           { why }  → merging-main again (landing-on-fix: once more)
+ *   merged-after-fix   the original's PR is on main, right after its fix, no CI run   { sha, mainSha?, clash? }
+ *                  landing-on-fix → merged-after-fix. `sha` is the merge commit. When main is no longer the fix's merge
+ *                  commit the event needs `clash: 'clean'` (the clash check ran); a clash found is `conflict`
+ *   smoke-running  the smoke test started on main                  { checks? }  (default SMOKE_CHECKS)
+ *   smoke-passed   every smoke check passed                        → smoke-passed; `landed` retires it (install as usual)
+ *   fix-merge-failed   the smoke test failed and the merge was reverted on main   { failedChecks, revertSha, why? }
+ *                  smoke-running → fix-merge-failed: the slot is free, `fixMerge` keeps merge sha, revert sha and the
+ *                  failed checks, `fix` is the request for a Fable fix, `needsLook` raises the alert
  *   pause          by hand                                         { why, by }
  *   resume         by hand                                         { by }  → waiting
  *   skip           by hand, out of the line                        { why, by }
  *   move           by hand, to an index among the live entries     { to, by }  (0 = front; the in-flight entry stays ahead)
- *   rejoin         a conflict fix landed on the branch             { head }  fix-filed → waiting (never from a red CI)
+ *   rejoin         a conflict fix landed on the branch             { head }  fix-filed → waiting (never from a red CI);
+ *                  fix-merge-failed → waiting the same way (the fix for the smoke failure is on the branch: a new head)
  *   remove         the PR closed or the build was cancelled        { why }
  *   on / off       the whole line runs or holds                    { by }
  */
-export const EVENTS = Object.freeze(['add', 'start', 'merged-main', 'conflict', 'regenerated', 'check', 'main-moved', 'land', 'landed', 'land-rejected', 'pause', 'resume', 'skip', 'move', 'rejoin', 'remove', 'on', 'off']);
+export const EVENTS = Object.freeze(['add', 'start', 'merged-main', 'conflict', 'regenerated', 'check', 'main-moved', 'land', 'landed', 'land-rejected', 'pause', 'resume', 'skip', 'move', 'rejoin', 'remove', 'on', 'off', 'merged-after-fix', 'smoke-running', 'smoke-passed', 'fix-merge-failed']);
 
 const HISTORY_MAX = 200;
 const ATTEMPTS_MAX = 30;
@@ -128,6 +160,8 @@ export function normEntry(e, at = new Date().toISOString()) {
   if (fixFor) out.fixFor = fixFor;
   if (Array.isArray(e?.fixes) && e.fixes.length) out.fixes = e.fixes.map(normFixLink).filter(Boolean).slice(-FIXES_MAX);
   if (e?.needsLook === true) out.needsLook = true;
+  const fixMerge = normFixMerge(e?.fixMerge);
+  if (fixMerge) out.fixMerge = fixMerge;
   return out;
 }
 
@@ -146,6 +180,18 @@ export function normFixLink(f) {
     n: f.n, build: str(f.build, 80), branch: str(f.branch, 200), pr: num(f.pr), state: FIX_LINK_STATES.includes(f.state) ? f.state : 'fix-pending', at: str(f.at, 40),
     failedHead: sha(f.failedHead), failedChecks: list(f.failedChecks, 20), runUrl: str(f.runUrl, 300), ...(sha(f.sha) ? { sha: sha(f.sha) } : {}),
   };
+}
+
+/**
+ * `fixMerge` on an entry whose merge after its fix broke the smoke test and was reverted:
+ * { mergeSha, revertSha, failedChecks, at, fix, pr, head }, or null. `fix` / `pr` name the fix attempt and its PR the
+ * entry was merged on top of, `head` the branch head that was merged (a rejoin needs another one).
+ */
+export function normFixMerge(f) {
+  if (!f || typeof f !== 'object' || !sha(f.mergeSha) || !sha(f.revertSha)) return null;
+  const failedChecks = list(f.failedChecks, 20);
+  if (!failedChecks.length) return null;
+  return { mergeSha: sha(f.mergeSha), revertSha: sha(f.revertSha), failedChecks, at: str(f.at, 40), fix: num(f.fix), pr: num(f.pr), head: sha(f.head) };
 }
 
 /** The newest fix link of an entry, or null. */
@@ -236,28 +282,38 @@ export function next(line) {
 }
 
 /**
- * The runs `landing-on-fix` reads: only the checks that were red (the ones the fix was for), by name. A check named
- * `android (timed_out)` in a failing list is the run `android`. Every other run on the merged head is left out: the
- * failing cycle is not run again in full.
+ * How an original lands once its fix PR merged green (Brett, Dec 2 2026): right away, with no second CI run. Pure.
+ *   → { ok, ci: false, clashCheck, why }
+ * `ok` only when the entry's newest fix is on main. `ci` is always false: the green fix PR is the verdict. `clashCheck`
+ * is true only when main moved in between: `mainSha` (main right now) is not the fix's merge commit, or one of the two
+ * is not known (then the check runs: it costs a trial merge, a missed clash costs main).
  */
-export function scopedRuns(runs, failedChecks) {
-  const want = new Set(list(failedChecks, 20).map((n) => n.replace(/ \([a-z_]+\)$/, '')));
-  return (Array.isArray(runs) ? runs : []).filter((r) => want.has(str(r?.name, 160)));
+export function afterFixMerge(e, { mainSha = '' } = {}) {
+  const fix = lastFix(e);
+  if (!fix || fix.state !== 'fix-landed') return { ok: false, ci: false, clashCheck: false, why: fix ? `fix attempt ${fix.n} is ${fix.state}: nothing merges before a fix is on main` : 'no fix is on main for it' };
+  const main = sha(mainSha);
+  const who = `fix ${fix.pr ? `#${fix.pr}` : fix.build || fix.n}`;
+  if (fix.sha && main && main === fix.sha) return { ok: true, ci: false, clashCheck: false, why: `main is still ${who} (${fix.sha.slice(0, 8)}): merge right away, no second CI run, no clash check` };
+  return { ok: true, ci: false, clashCheck: true, why: fix.sha && main ? `main moved to ${main.slice(0, 8)} since ${who} landed (${fix.sha.slice(0, 8)}): check for a clash, then merge with no second CI run` : `main since ${who} landed is not known: check for a clash, then merge with no second CI run` };
 }
 
 /**
  * May CI run on `head` of this entry (the rule of PR 1042: no CI re-run on a real failure without a fix)? → { ok, why }.
- * Yes for a head with no red verdict on it yet. For an entry whose one run was red: only once its newest fix is on
- * main, and never on the head that was red (the merged head is a new one). No hand, flag or event overrides it.
+ * Yes for a head with no red verdict on it yet. For an entry whose one run was red: never again. Once its fix is on
+ * main it merges with no second CI run (`afterFixMerge`). The one way back to a CI run is a new head after a failed
+ * fix merge (fix-merge-failed → rejoin): that head has had no verdict, so it gets its one run. No hand, flag or event
+ * overrides it.
  */
 export function mayCheck(e, head = '') {
   const h = sha(head) || sha(e?.head);
   const reds = (Array.isArray(e?.attempts) ? e.attempts : []).filter((a) => a.result === 'red');
   const fix = lastFix(e);
   if (!reds.length && !fix) return { ok: true, why: '' };
+  if (h && (reds.some((a) => a.head === h) || (e.fixes || []).some((f) => f.failedHead === h))) return { ok: false, why: `CI was red on ${h.slice(0, 8)}: it is not run again on that head` };
   if (!fix || fix.state !== 'fix-landed') return { ok: false, why: `CI was red on ${(fix?.failedHead || reds.at(-1)?.head || '').slice(0, 8) || 'its head'}: no re-run without a landed fix${fix ? ` (fix attempt ${fix.n} is ${fix.state})` : ''}` };
-  if (h && (reds.some((a) => a.head === h) || (e.fixes || []).some((f) => f.failedHead === h))) return { ok: false, why: `CI was red on ${h.slice(0, 8)}: it is not run again on that head; main (with fix #${fix.pr || fix.n}) is merged in first` };
-  return { ok: true, why: '' };
+  const failed = normFixMerge(e?.fixMerge);
+  if (failed && failed.fix === fix.n && e.state !== 'fix-merge-failed' && h && h !== failed.head) return { ok: true, why: '' };
+  return { ok: false, why: `fix ${fix.pr ? `#${fix.pr}` : fix.n} is on main: it merges with no second CI run; the smoke test on main is the check` };
 }
 
 /** The plain-words outcome of a red run, for the fix build, the PR comment and the alert. */
@@ -293,6 +349,30 @@ export function fixRequest(e, { why = '', files = [], failing = [], runUrl = '',
     id: `fix-${slug}-${(e.head || 'nohead').slice(0, 7)}`.slice(0, 40),
     title: `Fix landing: ${e.title || base}`.slice(0, 120), kind, for: e.id, pr: e.pr || 0, branch: e.branch, head: e.head,
     text, failing: list(failing, 10), files: list(files, 20), runUrl: str(runUrl, 300), priority: 'P1',
+  };
+}
+
+/** The plain words of a failed fix merge, for the fix build, the status and the phone alert: what broke and what was done. */
+export function fixMergeReason(e, { failedChecks = [], mergeSha = '', revertSha = '' } = {}) {
+  const who = e.pr ? `#${e.pr}` : e.build || e.id;
+  const fix = lastFix(e);
+  const checks = list(failedChecks, 6);
+  return `${who} broke the smoke test on main right after it merged${fix ? ` on top of fix ${fix.pr ? `#${fix.pr}` : fix.build || fix.n}` : ''}${checks.length ? ` (failed: ${checks.join(', ')})` : ''}. The merge ${sha(mergeSha).slice(0, 8) || '(unknown)'} was reverted on main${sha(revertSha) ? ` as ${sha(revertSha).slice(0, 8)}` : ''}; a ${SMOKE_FIX_MODEL} fix has it.`.slice(0, NOTE_MAX);
+}
+
+/**
+ * The fix build the runner files for a fix-merge-failed entry: pure data, the host creates the build. It goes to
+ * Fable, on the build's own branch (the entry is off main again: there is nothing on main to fix). One per merge: the
+ * id carries the merge commit.
+ */
+export function smokeFixRequest(e, { failedChecks = [], mergeSha = '', revertSha = '', why = '' } = {}) {
+  const base = e.build || (e.pr ? `pr-${e.pr}` : e.id);
+  const slug = String(base).replace(/[^a-z0-9-]+/gi, '-').toLowerCase();
+  const m = sha(mergeSha);
+  return {
+    id: `fix-${slug.slice(0, 22)}-smoke-${(m || 'nomerge').slice(0, 7)}`, title: `Fix smoke test: ${e.title || base}`.slice(0, 120), kind: 'smoke', for: e.id, pr: e.pr || 0,
+    ask: `Fix ${base} smoke`.slice(0, 120), branch: e.branch, head: e.head, text: str(why, NOTE_MAX) || fixMergeReason(e, { failedChecks, mergeSha, revertSha }),
+    failing: list(failedChecks, 10), files: [], runUrl: '', priority: 'P0', model: SMOKE_FIX_MODEL, mergeSha: m, revertSha: sha(revertSha),
   };
 }
 
@@ -352,7 +432,7 @@ export function transition(line, ev) {
     if (n >= FIX_BANNER_AFTER) out.needsLook = true;
     return out;
   };
-  /** Red CI on an original (in `checking` or `landing-on-fix`): the attempt closes red with step ci-red, the fix is filed off main. */
+  /** Red CI on an original (in `checking`): the attempt closes red with step ci-red, the fix is filed off main. */
   const redCi = ({ failing, runUrl }) => {
     const failedHead = e.head;
     e = closeAttempt(noteStep(e, 'ci-red'), at, 'red', { failing: list(failing, 10), files: [], runUrl: str(runUrl, 300) });
@@ -369,22 +449,24 @@ export function transition(line, ev) {
     if (!orig || lastFix(orig)?.n !== fx.fixFor.attempt || lastFix(orig).state !== 'fix-open') return;
     L.entries[k] = keepPause(orig, { ...orig, state: 'fix-pending', since: at, fixes: orig.fixes.map((f) => (f.n === fx.fixFor.attempt ? { ...f, state: 'fix-pending', pr: 0, at } : f)) });
   };
-  /** An entry that landed on a fix goes round again the same way: main in, the same checks read, never the full cycle. */
+  /** An entry landing on a fix whose merge was refused goes round again the same way: a new attempt, never a CI run. */
   const againOnFix = (x) => setState({ ...x, attempts: [...x.attempts, { ...newAttempt(x, at, x.head), steps: [], onFix: lastFix(x)?.n || 0 }] }, 'landing-on-fix', at, { ci: { verdict: 'none', at } });
+  /** Refuse a hand on an entry whose merge is on main: only the smoke test moves it on. */
+  const onMain = (verb) => { if (ON_MAIN.includes(e.state)) throw new Error(`${e.id}: its merge is on main (${e.state}); it cannot be ${verb}, the smoke test decides`); };
   /** The original a fix entry is for, as [index, entry] ([-1, null] when it left the line). */
   const originalOf = (fx) => { const k = L.entries.findIndex((x) => x.id === fx.fixFor?.entry); return [k, k >= 0 ? L.entries[k] : null]; };
 
   switch (type) {
     case 'start': {
       if (e.state === 'fix-landed') {
-        // on top of its fix: the slot, a new attempt, main (with the fix) goes into the branch; never the full cycle
+        // on top of its fix: the slot and a new attempt; it merges right away, never a CI run (afterFixMerge)
         if (L.on === false) throw new Error('the line is off');
         const busy = inFlight(L);
         if (busy) throw new Error(`${busy.id} is already in flight; one at a time`);
         if (e.hold) throw new Error(`${e.id} is held: ${e.hold}`);
         const fix = lastFix(e);
         e = { ...e, mainSha: sha(ev.mainSha) || L.mainSha, attempts: [...e.attempts, { ...newAttempt(e, at, e.head), steps: [], onFix: fix.n }] };
-        delete e.outcome; delete e.fix;
+        delete e.outcome; delete e.fix; delete e.mainMoved;
         return put(setState(e, 'landing-on-fix', at, { ci: { verdict: 'none', at } }));
       }
       if (e.state !== 'waiting') throw illegal(e, type);
@@ -419,12 +501,10 @@ export function transition(line, ev) {
       return put(setState(e, 'checking', at, { ci: { verdict: 'none', at } }));
     }
     case 'check': {
-      if (e.state !== 'checking' && e.state !== 'landing-on-fix') throw illegal(e, type);
-      const onFix = e.state === 'landing-on-fix' ? lastFix(e) : null;
-      const all = Array.isArray(ev.runs) ? ev.runs : ev.run ? [ev.run] : [];
-      // on top of a fix only the checks that were red are read, on the merged head (never the head that was red)
-      if (onFix && e.head === onFix.failedHead) throw new Error(`${e.id}: CI is not run again on ${e.head.slice(0, 8)}; main (with the fix) is merged in first`);
-      const runs = onFix ? scopedRuns(all, onFix.failedChecks) : all;
+      // on top of a green fix there is no second CI run: nothing a run says there is read
+      if (e.state === 'landing-on-fix') throw new Error(`${e.id}: no second CI run after a green fix (${lastFix(e)?.pr ? `#${lastFix(e).pr}` : 'its fix'} is on main); it merges right away and the smoke test on main is the check`);
+      if (e.state !== 'checking') throw illegal(e, type);
+      const runs = Array.isArray(ev.runs) ? ev.runs : ev.run ? [ev.run] : [];
       const c = classifyCheckRuns(runs, { head: e.head });
       const runUrl = str(ev.runUrl || runs.find((r) => r?.html_url)?.html_url, 300);
       if (c.verdict === 'red' && isFixEntry(e)) {
@@ -440,7 +520,7 @@ export function transition(line, ev) {
       }
       if (c.verdict === 'red') return redCi({ failing: c.failing, runUrl });
       if (c.verdict === 'green') {
-        e = { ...e, ci: { verdict: 'green', at, runUrl, ...(onFix ? { by: FIXED_BY_PR, fix: onFix.pr, checks: [...onFix.failedChecks] } : {}) } };
+        e = { ...e, ci: { verdict: 'green', at, runUrl } };
         return put(setState(e, 'landing', at));
       }
       if (c.verdict === 'retry') {
@@ -453,9 +533,9 @@ export function transition(line, ev) {
     }
     case 'main-moved': {
       if (!['checking', 'landing', 'landing-on-fix'].includes(e.state)) throw illegal(e, type);
-      const fixed = e.state === 'landing-on-fix' || e.ci?.by === FIXED_BY_PR;
+      // landing on a fix: no cycle to go round again; main is noted and the merge owes a clash check (afterFixMerge)
+      if (e.state === 'landing-on-fix') return put({ ...e, mainSha: sha(ev.mainSha) || e.mainSha, mainMoved: true });
       e = closeAttempt(e, at, 'retry', { why: `main moved to ${sha(ev.mainSha).slice(0, 8) || 'a new commit'} while it was ${e.state}` });
-      if (fixed) return put(againOnFix({ ...e, mainSha: sha(ev.mainSha) || e.mainSha }));
       e = { ...e, mainSha: sha(ev.mainSha) || e.mainSha, attempts: [...e.attempts, newAttempt(e, at, e.head)] };
       return put(setState(e, 'merging-main', at));
     }
@@ -465,8 +545,9 @@ export function transition(line, ev) {
       return put(setState(e, 'landing', at));
     }
     case 'landed': {
-      if (e.state !== 'landing') throw illegal(e, type);
-      const landedSha = sha(ev.sha);
+      if (e.state !== 'landing' && e.state !== 'smoke-passed') throw illegal(e, type);
+      // merged after its fix: the merge commit has been on main since `merged-after-fix`; the smoke test passed on it
+      const landedSha = e.state === 'smoke-passed' ? e.afterFix.mergeSha : sha(ev.sha);
       if (isFixEntry(e)) {
         // the fix is on main: its original is fix-landed and takes the slot next
         const [k, orig] = originalOf(e);
@@ -476,19 +557,20 @@ export function transition(line, ev) {
           L.entries[k] = keepPause(orig, o);
         }
       }
-      e = setState(e, 'landed', at, { landedAt: at, landedSha, outcome: { kind: 'landed', text: `landed on main as ${landedSha.slice(0, 8) || 'a merge commit'}${e.ci?.by === FIXED_BY_PR ? ` on top of fix ${e.ci.fix ? `#${e.ci.fix}` : lastFix(e)?.build || ''}`.trimEnd() : ''}`, at } });
+      e = setState(e, 'landed', at, { landedAt: at, landedSha, outcome: { kind: 'landed', text: `landed on main as ${landedSha.slice(0, 8) || 'a merge commit'}${e.ci?.by === FIXED_BY_PR ? `${` on top of fix ${e.ci.fix ? `#${e.ci.fix}` : lastFix(e)?.build || ''}`.trimEnd()}, no second CI run; the smoke test passed` : ''}`, at } });
       return retire(closeAttempt(e, at, 'landed', { landedSha }));
     }
     case 'land-rejected': {
-      if (e.state !== 'landing') throw illegal(e, type);
-      const fixed = e.ci?.by === FIXED_BY_PR;
+      if (e.state !== 'landing' && e.state !== 'landing-on-fix') throw illegal(e, type);
+      const fixed = e.state === 'landing-on-fix';
       e = closeAttempt(e, at, 'retry', { why: str(ev.why, 300) || 'the merge was rejected' });
-      if (fixed) return put(againOnFix(e));
+      if (fixed) return put(againOnFix({ ...e, mainMoved: true })); // refused: main is taken as moved, so the clash check runs
       e = { ...e, attempts: [...e.attempts, newAttempt(e, at, e.head)] };
       return put(setState(e, 'merging-main', at));
     }
     case 'pause': {
       if (!LIVE.includes(e.state) || e.state === 'paused') throw illegal(e, type);
+      onMain('paused');
       const from = e.state;
       e = setState(e, 'paused', at, { pausedFrom: from, outcome: { kind: 'paused', text: str(ev.why, NOTE_MAX) || 'paused by hand', at, by: str(ev.by, 80) } });
       return put(IN_FLIGHT.includes(from) ? closeAttempt(e, at, 'aborted', { why: `paused while ${from}` }) : e);
@@ -497,12 +579,18 @@ export function transition(line, ev) {
       if (e.state !== 'paused') throw illegal(e, type);
       // an entry paused while its fix was on the way goes back to where its newest fix stands, never to waiting
       const fix = lastFix(e);
+      // … and one paused while its failed fix merge waits for its fix goes back there, with the words it had
+      if (e.pausedFrom === 'fix-merge-failed' && e.fix?.kind === 'smoke') {
+        e = { ...e, outcome: { kind: 'smoke', text: e.fix.text, at: e.fixMerge.at, fix: e.fix.id } }; delete e.pausedFrom;
+        return put(setState(e, 'fix-merge-failed', at));
+      }
       const back = fix && (FIX_WAIT.includes(e.pausedFrom) || e.pausedFrom === 'landing-on-fix') ? (fix.state === 'ci-red' ? 'fix-pending' : fix.state) : 'waiting';
       e = { ...e }; delete e.pausedFrom; delete e.outcome;
       return put(setState(e, back, at));
     }
     case 'skip': {
       if (!LIVE.includes(e.state)) throw illegal(e, type);
+      onMain('skipped');
       const from = e.state;
       if (isFixEntry(e)) fixGone(e);
       e = setState(e, 'skipped', at, { outcome: { kind: 'skipped', text: str(ev.why, NOTE_MAX) || 'skipped by hand', at, by: str(ev.by, 80) } });
@@ -510,6 +598,7 @@ export function transition(line, ev) {
     }
     case 'remove': {
       if (!LIVE.includes(e.state)) throw illegal(e, type);
+      onMain('removed');
       const from = e.state;
       if (isFixEntry(e)) fixGone(e);
       e = setState(e, 'skipped', at, { outcome: { kind: 'removed', text: str(ev.why, NOTE_MAX) || 'its PR closed or its build was cancelled', at } });
@@ -518,11 +607,51 @@ export function transition(line, ev) {
     case 'rejoin': {
       // only a fix filed on the branch rejoins (a conflict, or a kick-out migrated from merge-queue@1): a red CI is
       // fix-pending, and a push onto its branch never moves it on (no hand fix)
-      if (e.state !== 'fix-filed') throw illegal(e, type);
+      // … and a failed fix merge the same way: its merge is off main again, the fix for the smoke failure is a new head
+      if (e.state !== 'fix-filed' && e.state !== 'fix-merge-failed') throw illegal(e, type);
       const head = sha(ev.head);
       if (!head || head === e.head) throw new Error(`${e.id}: a rejoin needs a new head`);
       e = { ...e, head }; delete e.outcome; delete e.fix;
+      if (e.state === 'fix-merge-failed') { delete e.needsLook; delete e.smoke; }
       return put(setState(e, 'waiting', at));
+    }
+    case 'merged-after-fix': {
+      if (e.state !== 'landing-on-fix') throw illegal(e, type);
+      const mergeSha = sha(ev.sha);
+      if (!mergeSha) throw new Error(`${e.id}: merged-after-fix needs the merge commit (sha)`);
+      const fix = lastFix(e);
+      const mainSha = sha(ev.mainSha) || e.mainSha || '';
+      // the rule: no second CI run; a clash check only when main moved since the fix landed
+      const plan = afterFixMerge(e, { mainSha: e.mainMoved && !sha(ev.mainSha) ? '' : mainSha });
+      if (!plan.ok) throw new Error(`${e.id}: ${plan.why}`);
+      if (plan.clashCheck && ev.clash !== 'clean') throw new Error(`${e.id}: ${plan.why.replace(/, then merge.*$/, '')} first`);
+      e = { ...e, mainSha, afterFix: { fix: fix.n, pr: fix.pr, fixSha: fix.sha || '', mainSha, mainMoved: plan.clashCheck, clash: plan.clashCheck ? 'clean' : 'not-needed', mergeSha, at }, ci: { verdict: 'green', at, by: FIXED_BY_PR, fix: fix.pr, checks: [...fix.failedChecks], rerun: false } };
+      delete e.mainMoved;
+      const a = openAttempt(e);
+      return put(setState({ ...e, attempts: e.attempts.map((x) => (x === a ? { ...x, mergeSha } : x)) }, 'merged-after-fix', at));
+    }
+    case 'smoke-running': {
+      if (e.state !== 'merged-after-fix') throw illegal(e, type);
+      const checks = list(ev.checks, 20);
+      return put(setState(e, 'smoke-running', at, { smoke: { state: 'running', checks: checks.length ? checks : [...SMOKE_CHECKS], on: e.afterFix.mergeSha, startedAt: at } }));
+    }
+    case 'smoke-passed': {
+      if (e.state !== 'smoke-running') throw illegal(e, type);
+      return put(setState(e, 'smoke-passed', at, { smoke: { ...e.smoke, state: 'passed', endedAt: at } }));
+    }
+    case 'fix-merge-failed': {
+      if (e.state !== 'smoke-running') throw illegal(e, type);
+      const failedChecks = list(ev.failedChecks, 20);
+      const revertSha = sha(ev.revertSha);
+      if (!failedChecks.length) throw new Error(`${e.id}: fix-merge-failed needs the smoke checks that failed (failedChecks)`);
+      if (!revertSha) throw new Error(`${e.id}: fix-merge-failed needs the revert commit on main (revertSha)`);
+      const { mergeSha, fix: n, pr } = e.afterFix;
+      const fix = smokeFixRequest(e, { failedChecks, mergeSha, revertSha, why: str(ev.why, NOTE_MAX) });
+      const fixMerge = normFixMerge({ mergeSha, revertSha, failedChecks, at, fix: n, pr, head: e.head });
+      e = { ...e, fixMerge, fix, needsLook: true, smoke: { ...e.smoke, state: 'failed', failed: failedChecks, endedAt: at }, outcome: { kind: 'smoke', text: fix.text, at, fix: fix.id } };
+      delete e.ci; delete e.afterFix;
+      // the merge is off main again: the slot is free and the line moves on
+      return put(closeAttempt(setState(e, 'fix-merge-failed', at), at, 'reverted', { failing: failedChecks.slice(0, 10), files: [], mergeSha, revertSha, fix: fix.id }));
     }
     case 'move': {
       if (!LIVE.includes(e.state)) throw illegal(e, type);
@@ -583,6 +712,10 @@ export function validateLine(line) {
     if ((FIX_WAIT.includes(e?.state) || e?.state === 'landing-on-fix') && !fix) errors.push(`entry.fixes missing while ${e.state} ${e.id}`);
     else if (FIX_WAIT.includes(e?.state) && fix.state !== e.state) errors.push(`entry.fixes ${fix.state} while ${e.state} ${e.id}`);
     else if (e?.state === 'landing-on-fix' && fix.state !== 'fix-landed') errors.push(`entry.fixes ${fix.state} while landing-on-fix ${e.id}`);
+    // merged after its fix: on main it carries the merge commit; a failed one carries merge sha, revert sha and the failed checks
+    if (ON_MAIN.includes(e?.state) && (!fix || fix.state !== 'fix-landed' || !sha(e.afterFix?.mergeSha))) errors.push(`entry.afterFix missing while ${e.state} ${e.id}`);
+    if ((e?.state === 'smoke-running' || e?.state === 'smoke-passed') && e.smoke?.state !== (e.state === 'smoke-running' ? 'running' : 'passed')) errors.push(`entry.smoke ${e.smoke?.state || 'missing'} while ${e.state} ${e.id}`);
+    if (e?.state === 'fix-merge-failed' && !normFixMerge(e.fixMerge)) errors.push(`entry.fixMerge missing while fix-merge-failed ${e.id}`);
     if (Array.isArray(e?.fixes) && e.fixes.some((f, k) => f.n !== k + 1 || !FIX_LINK_STATES.includes(f.state))) errors.push(`entry.fixes order ${e.id}`);
     if (e?.fixFor && e.fixes?.length) errors.push(`entry.fixFor with fixes ${e.id}`);
   }
@@ -607,6 +740,10 @@ export function view(line) {
     ...(e.fixes?.length ? { fixes: e.fixes.map((f) => ({ n: f.n, build: f.build, branch: f.branch, pr: f.pr, state: f.state, label: STATE_LABEL[f.state], tone: STATE_TONE[f.state], at: f.at })), fixAttempt: lastFix(e).n } : {}),
     ...(e.fixFor ? { fixFor: { entry: e.fixFor.entry, build: e.fixFor.build, attempt: e.fixFor.attempt } } : {}),
     ...(e.needsLook ? { needsLook: true } : {}), ...(e.ci?.by ? { verdict: e.ci.by } : {}),
+    // merged after its fix: the merge on main, how the smoke test stands, and what a failed one cost
+    ...(e.afterFix ? { afterFix: { fix: e.afterFix.fix, pr: e.afterFix.pr, mergeSha: e.afterFix.mergeSha, clash: e.afterFix.clash } } : {}),
+    ...(e.smoke ? { smoke: { state: e.smoke.state, checks: [...e.smoke.checks], ...(e.smoke.failed ? { failed: [...e.smoke.failed] } : {}) } } : {}),
+    ...(e.fixMerge ? { fixMerge: { mergeSha: e.fixMerge.mergeSha, revertSha: e.fixMerge.revertSha, failedChecks: [...e.fixMerge.failedChecks], at: e.fixMerge.at } } : {}),
   }));
   const landed = (line?.history || []).filter((h) => h.state === 'landed');
   return { on: line?.on !== false, mainSha: line?.mainSha || '', inFlight: inFlight(line)?.id || '', items, landed: landed.slice(-20).reverse(), skipped: (line?.history || []).filter((h) => h.state === 'skipped').slice(-20).reverse(), redFixes: (line?.history || []).filter((h) => h.state === 'ci-red').slice(-20).reverse() };
@@ -616,9 +753,9 @@ export function view(line) {
 export function chip(line) {
   const live = liveEntries(line);
   const n = live.length;
-  const fixes = live.filter((e) => e.state === 'fix-filed' || FIX_WAIT.includes(e.state)).length;
+  const fixes = live.filter((e) => e.state === 'fix-filed' || e.state === 'fix-merge-failed' || FIX_WAIT.includes(e.state)).length;
   const flying = inFlight(line);
-  return { label: `Landing: ${n}`, count: n, inFlight: flying?.id || '', fixes, needsLook: live.filter((e) => e.needsLook).map((e) => e.id), paused: line?.on === false, tone: line?.on === false ? 'warning' : fixes ? 'warning' : flying ? 'info' : n ? 'muted' : 'muted' };
+  return { label: `Landing: ${n}`, count: n, inFlight: flying?.id || '', fixes, fixMergeFailed: live.filter((e) => e.state === 'fix-merge-failed').map((e) => e.id), needsLook: live.filter((e) => e.needsLook).map((e) => e.id), paused: line?.on === false, tone: line?.on === false ? 'warning' : fixes ? 'warning' : flying ? 'info' : n ? 'muted' : 'muted' };
 }
 
 // ------------------------------------------------------------------ migration from merge-queue@1
@@ -740,7 +877,7 @@ export function migrateMergeQueue(queue, control = {}, { at = new Date().toISOSt
 
 /** The commands, declared once: the CLI, the REST routes, MCP (plugin-commands@1) and voice say the same words. */
 export const LINE_COMMANDS = Object.freeze([
-  { id: 'landing-list', method: 'GET', path: '/landing', cli: 'list', title: 'Landing line: the line', description: 'Every finished build / PR in the landing line in order: title, agent, state (waiting, merging main in, regenerating, checking, landing, fix filed, fix pending, fix PR open, fix landed, landing on the fix, paused), attempts, why, and under each build its fix PRs.', effect: 'read' },
+  { id: 'landing-list', method: 'GET', path: '/landing', cli: 'list', title: 'Landing line: the line', description: 'Every finished build / PR in the landing line in order: title, agent, state (waiting, merging main in, regenerating, checking, landing, fix filed, fix pending, fix PR open, fix landed, landing on the fix, merged after its fix, smoke test running, smoke test passed, fix merge failed, paused), attempts, why, and under each build its fix PRs.', effect: 'read' },
   { id: 'landing-add', method: 'POST', path: '/landing/add', cli: 'add', title: 'Landing line: add', description: 'Put a PR (or a finished build) at the back of the landing line.', effect: 'write', input: { pr: 'PR number', build: 'build id (when there is no PR yet)' } },
   { id: 'landing-pause', method: 'POST', path: '/landing/pause', cli: 'pause', title: 'Landing line: pause one', description: 'Pause one entry: it keeps its place but is passed over until it is resumed.', effect: 'write', input: { pr: 'PR number or build id', why: 'optional reason' } },
   { id: 'landing-resume', method: 'POST', path: '/landing/resume', cli: 'resume', title: 'Landing line: resume one', description: 'Resume a paused entry: it waits in its place again.', effect: 'write', input: { pr: 'PR number or build id' } },
