@@ -1,0 +1,31 @@
+/* Voice pane layout. Framework controls keep their own look; this file only places them. */
+.ab-voice { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); height: 100%; min-height: 0; }
+.ab-voice__toolbar { flex-wrap: wrap; gap: var(--fx-dens-gap-md); }
+.ab-voice__form { display: flex; flex: 1; gap: var(--fx-dens-gap-md); min-width: 0; }
+.ab-voice__input { flex: 1; min-width: 0; }
+.ab-voice__live { margin: 0; padding: 0 var(--fx-dens-gap-2xl); min-height: var(--fx-type-line-normal); }
+.ab-voice__question { padding: 0 var(--fx-dens-gap-2xl); }
+.ab-voice__question:empty { display: none; }
+.ab-voice__answers { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); margin-top: var(--fx-dens-gap-md); }
+.ab-voice__tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ab-voice__panel { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-md) var(--fx-dens-gap-2xl); }
+
+.ab-voice__log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
+.ab-voice__entry { display: grid; grid-template-columns: auto 1fr auto; gap: var(--fx-dens-gap-md); align-items: baseline; }
+.ab-voice__entry.is-you .ab-voice__text { font-weight: 600; }
+.ab-voice__entry.is-error .ab-voice__text { color: var(--fx-danger); }
+.ab-voice__who, .ab-voice__time { white-space: nowrap; }
+.ab-voice__text { min-width: 0; overflow-wrap: anywhere; }
+
+.ab-voice__filter { width: 100%; }
+.ab-voice__help { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); }
+.ab-voice__group-title { margin: 0 0 var(--fx-dens-gap-sm); font-size: var(--fx-type-eyebrow-size); font-weight: var(--fx-type-eyebrow-weight); letter-spacing: var(--fx-type-eyebrow-tracking); text-transform: var(--fx-type-eyebrow-case); }
+.ab-voice__cmds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); }
+.ab-voice__cmd { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
+.ab-voice__cmd.is-off { opacity: var(--fx-opacity-disabled); }
+.ab-voice__title { font-weight: 600; }
+.ab-voice__phrases { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); }
+.ab-voice__opts { margin: 0; }
+
+:where([data-fx-narrow]) .ab-voice__entry { grid-template-columns: 1fr auto; }
+:where([data-fx-narrow]) .ab-voice__who { grid-column: 1 / -1; }

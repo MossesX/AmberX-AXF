@@ -1,0 +1,3 @@
+/* Demo page frame only. */
+.ab-voice-demo { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--fx-bg); color: var(--fx-text); font-family: var(--fx-font); }
+.ab-voice-demo__pane { flex: 1; min-height: 0; padding: var(--fx-dens-gap-md) 0; }

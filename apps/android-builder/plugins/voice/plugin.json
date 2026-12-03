@@ -1,0 +1,22 @@
+{
+  "id": "voice",
+  "name": "Voice",
+  "version": "1.0.0",
+  "description": "Drive the builder by voice or typed sentences: every action's voice phrases, with follow-up questions for missing details and a spoken yes before anything destructive.",
+  "icon": "mic",
+  "order": 900,
+  "contributes": {
+    "panes": ["voice"],
+    "menus": { "app": ["voice.listen", "voice.help"] },
+    "actions": ["voice.listen", "voice.stop", "voice.help", "voice.say"],
+    "services": ["voice"],
+    "settings": [
+      { "key": "lang", "type": "string", "title": "Speech language (blank: the browser's language)", "default": "" },
+      { "key": "continuous", "type": "boolean", "title": "Keep listening after each command", "default": false },
+      { "key": "confirmDestructive", "type": "boolean", "title": "Ask before deleting, removing or resetting", "default": true },
+      { "key": "alwaysConfirm", "type": "string", "title": "Also ask before these actions (ids, comma separated)", "default": "" },
+      { "key": "neverConfirm", "type": "string", "title": "Never ask before these actions (ids, comma separated)", "default": "" },
+      { "key": "speakReplies", "type": "boolean", "title": "Speak replies aloud", "default": false }
+    ]
+  }
+}
