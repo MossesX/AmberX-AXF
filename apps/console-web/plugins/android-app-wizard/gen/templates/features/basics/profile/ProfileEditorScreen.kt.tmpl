@@ -1,0 +1,88 @@
+package {{package}}.features.profile
+
+import ai.amberx.axf.profile.ProfileService
+import ai.amberx.axf.profile.UserProfile
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfSelectField
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.AxfTextField
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.components.SelectOption
+import ai.amberx.axf.ui.rememberService
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.launch
+
+private val privacyOptions = listOf(SelectOption("private", "Private"), SelectOption("contacts", "Contacts"), SelectOption("public", "Public"))
+
+/** Edit the signed-in user's profile. Fields follow the wizard's choices; custom fields are stored in `UserProfile.fields`. */
+@Composable
+public fun ProfileEditorScreen(modifier: Modifier = Modifier) {
+    val service = rememberService<ProfileService>()
+    if (service == null) { AxfEmptyState("Profile unavailable", message = "The profile library is not installed.", icon = "user"); return }
+    val saved by service.profile.collectAsState()
+    var draft by remember { mutableStateOf(saved) }
+    // A profile that was never saved starts with the wizard's default visibility.
+    LaunchedEffect(saved) { draft = if (saved == UserProfile()) saved.copy(privacy = ProfileConfig.DEFAULT_PRIVACY) else saved }
+    var status by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val dirty = draft != saved
+
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf)) {
+        AxfPageHead("Profile", description = "How you appear to others in this app.")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Axf.space.oneHalf)) {
+            Box(Modifier.size(Axf.space.x(8)).clip(Axf.shapes.full).background(Axf.colors.accentSoft), contentAlignment = Alignment.Center) {
+                AxfText(initials(draft.displayName), style = Axf.type.titleLarge, color = Axf.colors.accent)
+            }
+            Column {
+                AxfText(draft.displayName.ifBlank { "Your name" }, style = Axf.type.titleMedium)
+                AxfText(privacyOptions.firstOrNull { it.value == draft.privacy }?.label ?: "Private", muted = true)
+            }
+        }
+        AxfCard(title = "About you", icon = "user") {
+            Column(verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+                AxfTextField(draft.displayName, { draft = draft.copy(displayName = it) }, Modifier.fillMaxWidth(), label = "Display name")
+                if (ProfileConfig.SHOW_BIO) AxfTextField(draft.bio, { draft = draft.copy(bio = it) }, Modifier.fillMaxWidth(), label = "About me", singleLine = false, minLines = 3)
+                if (ProfileConfig.SHOW_CONTACT) AxfTextField(draft.contact, { draft = draft.copy(contact = it) }, Modifier.fillMaxWidth(), label = "Contact", placeholder = "Phone or email", leadingIcon = "send")
+                for (f in ProfileConfig.extraFields) AxfTextField(draft.fields[f].orEmpty(), { v -> draft = draft.copy(fields = draft.fields + (f to v)) }, Modifier.fillMaxWidth(), label = f)
+            }
+        }
+        AxfCard(title = "Privacy", icon = "shield") {
+            AxfSelectField("Who can see your profile", draft.privacy, privacyOptions, { draft = draft.copy(privacy = it) }, Modifier.fillMaxWidth())
+        }
+        status?.let { AxfText(it, muted = true) }
+        Row(horizontalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+            AxfButton("Save", {
+                val next: UserProfile = draft.copy(displayName = draft.displayName.trim())
+                scope.launch { service.update(next).onOk { status = "Saved." }.onErr { status = it.message } }
+            }, tone = ButtonTone.PRIMARY, icon = "check", enabled = dirty)
+            AxfButton("Discard", { draft = saved; status = null }, tone = ButtonTone.GHOST, enabled = dirty)
+        }
+    }
+}
+
+private fun initials(name: String): String =
+    name.trim().split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }

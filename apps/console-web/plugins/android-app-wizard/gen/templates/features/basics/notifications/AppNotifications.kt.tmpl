@@ -1,0 +1,102 @@
+package {{package}}.features.notifications
+
+import ai.amberx.axf.kernel.contract.SettingKind
+import ai.amberx.axf.kernel.contract.SettingSpec
+import ai.amberx.axf.kernel.contract.SettingsGroup
+import ai.amberx.axf.kernel.engine.ActionMeta
+import ai.amberx.axf.kernel.module.ActionContribution
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.Capability
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.SettingsContribution
+import ai.amberx.axf.notifications.AlertSpec
+import ai.amberx.axf.notifications.AxfNotifications
+import ai.amberx.axf.notifications.ChannelImportance
+import ai.amberx.axf.notifications.ChannelSpec
+import ai.amberx.axf.notifications.LockScreen
+import ai.amberx.axf.notifications.NoticeSpec
+import ai.amberx.axf.notifications.NotificationsModule
+import ai.amberx.axf.settings.SettingsEngine
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Values chosen in the App Wizard. */
+internal object NotificationsConfig {
+    const val CHANNEL_NAME: String = {{config.channelName}}
+    const val IMPORTANCE: String = {{config.importance}}
+    const val ALERTS_CHANNEL: Boolean = {{config.alertsChannel}}
+    const val ASK_ON_FIRST_LAUNCH: Boolean = {{config.askOnFirstLaunch}}
+    const val RATIONALE: String = {{config.rationale}}
+}
+
+/**
+ * Notifications: the app's channels (created through lib-notifications), the Notifications settings group
+ * and [AppNotifier], the one place features post from. Lock-screen text stays private (lib-notifications default).
+ */
+public class AppNotificationsFeature(private val context: Context) : BaseModule(ID, "Notifications") {
+    override val dependsOn: List<String> = listOf(NotificationsModule.ID)
+    override val provides: List<Capability> = listOf(Capability("app.notifications", "App channels, settings and a notifier"))
+
+    override fun register(ctx: ModuleContext) {
+        runCatching { AxfNotifications.channels(context, AppNotifier.channels()) }
+        ctx.services.register(AppNotifier::class, AppNotifier(context.applicationContext, ctx.service(SettingsEngine::class)), "app.notifications")
+        ctx.extensions.contribute(ExtensionPoints.SETTINGS, id, SettingsContribution(SettingsGroup("app.notifications", "Notifications", "bell", id, order = 40, settings = buildList {
+            add(SettingSpec(KEY_ENABLED, "Notifications", SettingKind.TOGGLE, "Messages and updates from this app.", JsonPrimitive(true), icon = "bell"))
+            if (NotificationsConfig.ALERTS_CHANNEL) add(SettingSpec(KEY_ALERTS, "Urgent alerts", SettingKind.TOGGLE, "Alerts that need attention right away.", JsonPrimitive(true), icon = "alert"))
+            add(SettingSpec(KEY_SYSTEM, "Android notification settings", SettingKind.ACTION, target = "app.notifications.system", icon = "external"))
+        })))
+        ctx.extensions.contribute(ExtensionPoints.ACTIONS, id, ActionContribution("app.notifications.system", ActionMeta("Android notification settings", module = id)) { _, _ ->
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        })
+    }
+
+    public companion object {
+        public const val ID: String = "app.features.notifications"
+        public const val KEY_ENABLED: String = "app.notifications.enabled"
+        public const val KEY_ALERTS: String = "app.notifications.alerts"
+        public const val KEY_SYSTEM: String = "app.notifications.system"
+        public const val KEY_ASKED: String = "app.notifications.asked"
+    }
+}
+
+/** Posts the app's notifications, honouring the user's settings and the Android permission. */
+public class AppNotifier(private val context: Context, private val settings: SettingsEngine?) {
+    private var nextId = 1000
+
+    /** True when the app may post: the user's toggle is on and Android allows it. */
+    public val canPost: Boolean get() = settings?.bool(AppNotificationsFeature.KEY_ENABLED, true) != false && AxfNotifications.canPost(context)
+
+    /** A normal notification on the main channel. Returns false when it was not shown. */
+    public fun notify(title: String, text: String, id: Int = nextId++): Boolean =
+        canPost && AxfNotifications.notice(context, NoticeSpec(MAIN_CHANNEL, id, title, text, context.applicationInfo.icon), null)
+
+    /** An urgent alert on the alerts channel (falls back to the main channel when there is none). The lock screen shows only the public text. */
+    public fun alert(tag: String, title: String, text: String, publicTitle: String = "Alert waiting"): Boolean {
+        if (!canPost) return false
+        val alertsOn = settings?.bool(AppNotificationsFeature.KEY_ALERTS, true) != false
+        if (NotificationsConfig.ALERTS_CHANNEL && !alertsOn) return false
+        val channel = if (NotificationsConfig.ALERTS_CHANNEL) ALERTS_CHANNEL else MAIN_CHANNEL
+        return AxfNotifications.alert(context, AlertSpec(channel, tag, title, text, context.applicationInfo.icon, publicTitle = publicTitle), null)
+    }
+
+    public companion object {
+        public const val MAIN_CHANNEL: String = "app.main"
+        public const val ALERTS_CHANNEL: String = "app.alerts"
+
+        internal fun channels(): List<ChannelSpec> = buildList {
+            add(ChannelSpec(MAIN_CHANNEL, NotificationsConfig.CHANNEL_NAME, when (NotificationsConfig.IMPORTANCE) {
+                "low" -> ChannelImportance.LOW
+                "high" -> ChannelImportance.HIGH
+                else -> ChannelImportance.DEFAULT
+            }, "Messages and updates.", LockScreen.PRIVATE))
+            if (NotificationsConfig.ALERTS_CHANNEL) add(ChannelSpec(ALERTS_CHANNEL, "Urgent alerts", ChannelImportance.HIGH, "Alerts that need attention right away.", LockScreen.PRIVATE, vibrate = true))
+        }
+    }
+}

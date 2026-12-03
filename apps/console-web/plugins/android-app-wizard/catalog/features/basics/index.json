@@ -1,0 +1,8 @@
+{
+  "category": "basics",
+  "label": "Accounts & basics",
+  "description": "Sign-in, members, profile, settings, notifications and notes: the parts most apps start with.",
+  "icon": "user",
+  "order": 10,
+  "features": ["account-login", "multi-user", "profile", "settings", "notifications", "notepad"]
+}

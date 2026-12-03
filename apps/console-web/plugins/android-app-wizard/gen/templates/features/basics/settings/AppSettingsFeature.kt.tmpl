@@ -1,0 +1,56 @@
+package {{package}}.features.settings
+
+import ai.amberx.axf.kernel.contract.SettingKind
+import ai.amberx.axf.kernel.contract.SettingSpec
+import ai.amberx.axf.kernel.contract.SettingsGroup
+import ai.amberx.axf.kernel.contract.RouteSpec
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.Capability
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.RouteContribution
+import ai.amberx.axf.kernel.module.SettingsContribution
+import ai.amberx.axf.settings.SettingsModule
+import ai.amberx.axf.ui.AxfUiPoints
+import ai.amberx.axf.ui.ViewContribution
+
+/** Values chosen in the App Wizard. */
+internal object AppSettingsConfig {
+    const val APP_NAME: String = {{appName}}
+    const val SECTION_LABEL: String = {{config.sectionLabel}}
+    const val INCLUDE_ABOUT: Boolean = {{config.includeAbout}}
+    const val ABOUT_TEXT: String = {{config.aboutText}}
+    const val SUPPORT_EMAIL: String = {{config.supportEmail}}
+    const val PRIVACY_POLICY_URL: String = {{config.privacyPolicyUrl}}
+    const val TERMS_URL: String = {{config.termsUrl}}
+}
+
+/**
+ * Settings: lib-settings owns the Settings screen (appearance, asset slots, plugins, every feature's group).
+ * This adds the app's own section, the shell's settings items ([ShellSettings]) and the About screen.
+ */
+public class AppSettingsFeature : BaseModule(ID, "App settings") {
+    override val dependsOn: List<String> = listOf(SettingsModule.ID)
+    override val provides: List<Capability> = listOf(Capability("app.settings", "App section, About and legal links"))
+
+    override fun register(ctx: ModuleContext) {
+        val items = buildList {
+            addAll(ShellSettings.items)
+            if (AppSettingsConfig.INCLUDE_ABOUT) add(SettingSpec("app.about.open", "About " + AppSettingsConfig.APP_NAME, SettingKind.LINK, target = ABOUT_ROUTE, icon = "info"))
+            if (AppSettingsConfig.SUPPORT_EMAIL.isNotBlank()) add(SettingSpec("app.support", "Contact support", SettingKind.LINK, AppSettingsConfig.SUPPORT_EMAIL, target = ABOUT_ROUTE, icon = "send"))
+        }
+        if (items.isNotEmpty()) {
+            ctx.extensions.contribute(ExtensionPoints.SETTINGS, id, SettingsContribution(SettingsGroup("app.general", AppSettingsConfig.SECTION_LABEL, "settings", id, order = 20, settings = items)))
+        }
+        for (section in ShellSettings.sections) ctx.extensions.contribute(ExtensionPoints.SETTINGS, id, SettingsContribution(section))
+        if (AppSettingsConfig.INCLUDE_ABOUT) {
+            ctx.extensions.contribute(ExtensionPoints.ROUTES, id, RouteContribution(RouteSpec(ABOUT_ROUTE, "About", icon = "info", module = id)))
+            ctx.extensions.contribute(AxfUiPoints.VIEWS, id, ViewContribution(ABOUT_ROUTE, "About", "info") { AboutScreen() })
+        }
+    }
+
+    public companion object {
+        public const val ID: String = "app.features.settings"
+        public const val ABOUT_ROUTE: String = "about"
+    }
+}

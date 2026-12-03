@@ -1,0 +1,133 @@
+package {{package}}.features.notepad
+
+import ai.amberx.axf.kernel.contract.RouteSpec
+import ai.amberx.axf.kernel.contract.SessionProvider
+import ai.amberx.axf.kernel.engine.ActionMeta
+import ai.amberx.axf.kernel.module.ActionContribution
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.Capability
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.RouteContribution
+import ai.amberx.axf.kernel.platform.KeyValueStore
+import ai.amberx.axf.kernel.runtime.AxfRuntime
+import ai.amberx.axf.ui.AxfUiPoints
+import ai.amberx.axf.ui.ViewContribution
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+
+/** Values chosen in the App Wizard. */
+internal object NotepadConfig {
+    const val SCREEN_TITLE: String = {{config.screenTitle}}
+    const val SORT_ORDER: String = {{config.sortOrder}}
+    const val ALLOW_PINNING: Boolean = {{config.allowPinning}}
+    const val SHOW_SEARCH: Boolean = {{config.showSearch}}
+    const val PER_USER: Boolean = {{config.perUser}}
+    const val MAX_LENGTH: Int = {{config.maxLength}}
+}
+
+public data class Note(val id: String, val title: String, val body: String, val pinned: Boolean, val created: Long, val updated: Long)
+
+/**
+ * Notes on the device, in the framework key-value store. With "Separate notes per user" each signed-in
+ * account has its own list; the store reloads when the account changes.
+ */
+public class NoteStore(private val kv: KeyValueStore?, private val session: SessionProvider?) {
+    private fun key(): String = "app.notepad." + if (NotepadConfig.PER_USER) (session?.current?.principal?.id ?: "anonymous") else "shared"
+    private val _notes = MutableStateFlow(load())
+    public val notes: StateFlow<List<Note>> get() = _notes
+
+    /** Pinned first, then the wizard's sort order. */
+    public fun sorted(list: List<Note>, query: String = ""): List<Note> {
+        val q = query.trim()
+        val hits = if (q.isEmpty()) list else list.filter { it.title.contains(q, true) || it.body.contains(q, true) }
+        val order: Comparator<Note> = when (NotepadConfig.SORT_ORDER) {
+            "created" -> compareByDescending { it.created }
+            "title" -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title.ifBlank { it.body } }
+            else -> compareByDescending { it.updated }
+        }
+        return hits.sortedWith(compareByDescending<Note> { NotepadConfig.ALLOW_PINNING && it.pinned }.then(order))
+    }
+
+    public fun get(id: String): Note? = _notes.value.firstOrNull { it.id == id }
+
+    /** Creates or updates a note; an empty note is not kept. Returns the saved note, or null when it was empty. */
+    public fun save(id: String?, title: String, body: String): Note? {
+        val t = title.trim(); val b = body.take(NotepadConfig.MAX_LENGTH)
+        if (t.isEmpty() && b.isBlank()) { if (id != null) delete(id); return null }
+        val now = System.currentTimeMillis()
+        val old = id?.let { get(it) }
+        val n = old?.copy(title = t, body = b, updated = now) ?: Note("n" + now.toString(36), t, b, false, now, now)
+        write(if (old == null) _notes.value + n else _notes.value.map { if (it.id == n.id) n else it })
+        return n
+    }
+
+    public fun togglePin(id: String) { if (NotepadConfig.ALLOW_PINNING) write(_notes.value.map { if (it.id == id) it.copy(pinned = !it.pinned) else it }) }
+    public fun delete(id: String) { write(_notes.value.filterNot { it.id == id }) }
+    internal fun reload() { _notes.value = load() }
+
+    private fun write(list: List<Note>) {
+        _notes.value = list
+        kv?.put(key(), buildJsonArray {
+            list.forEach { n -> add(buildJsonObject {
+                put("id", JsonPrimitive(n.id)); put("title", JsonPrimitive(n.title)); put("body", JsonPrimitive(n.body))
+                put("pinned", JsonPrimitive(n.pinned)); put("created", JsonPrimitive(n.created)); put("updated", JsonPrimitive(n.updated))
+            }) }
+        }.toString())
+    }
+
+    private fun load(): List<Note> = runCatching {
+        (Json.parseToJsonElement(kv?.get(key()) ?: return emptyList()) as JsonArray).mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            fun s(k: String) = (o[k] as? JsonPrimitive)?.content.orEmpty()
+            Note(s("id").ifEmpty { return@mapNotNull null }, s("title"), s("body"), o["pinned"]?.jsonPrimitive?.booleanOrNull ?: false,
+                o["created"]?.jsonPrimitive?.longOrNull ?: 0L, o["updated"]?.jsonPrimitive?.longOrNull ?: 0L)
+        }
+    }.getOrDefault(emptyList())
+}
+
+/** Notepad: notes list and editor, the New note action and the store other features read. */
+public class NotepadFeature : BaseModule(ID, "Notepad") {
+    override val provides: List<Capability> = listOf(Capability("app.notepad", "Notes with pin, search and per-user storage"))
+
+    override fun register(ctx: ModuleContext) {
+        val runtime = ctx.service(AxfRuntime::class)
+        val session = ctx.service(SessionProvider::class)
+        val store = NoteStore(ctx.service(KeyValueStore::class), session)
+        ctx.services.register(NoteStore::class, store, "app.notepad")
+        if (NotepadConfig.PER_USER && session != null) {
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+                session.session.map { it.principal.id }.distinctUntilChanged().collect { store.reload() }
+            }
+        }
+        ctx.extensions.contribute(ExtensionPoints.ROUTES, id, RouteContribution(RouteSpec(ROUTE, NotepadConfig.SCREEN_TITLE, icon = "edit", module = id)))
+        ctx.extensions.contribute(AxfUiPoints.VIEWS, id, ViewContribution(ROUTE, NotepadConfig.SCREEN_TITLE, "edit") { NotepadScreen() })
+        ctx.extensions.contribute(ExtensionPoints.ACTIONS, id, ActionContribution("app.notepad.new", ActionMeta("New note", module = id)) { _, _ -> NotepadNav.requestNew(); runtime?.navigate(ROUTE) })
+    }
+
+    public companion object {
+        public const val ID: String = "app.features.notepad"
+        public const val ROUTE: String = "notes"
+    }
+}
+
+/** Lets the New note action open the editor on the notes screen. */
+internal object NotepadNav {
+    val newRequested: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    fun requestNew() { newRequested.value = true }
+}

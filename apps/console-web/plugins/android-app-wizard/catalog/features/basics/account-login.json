@@ -1,0 +1,225 @@
+{
+  "id": "account-login",
+  "category": "basics",
+  "name": "Account login",
+  "label": "Account login",
+  "summary": "Sign in, sign up, guest access and password recovery.",
+  "description": "Sign-in screen with email and password, optional sign-up, guest access and password recovery. Built on the framework accounts library, so a real provider (email, OAuth, passkeys) replaces the built-in one without changing the screen.",
+  "icon": "lock",
+  "tags": [
+    "account",
+    "login",
+    "sign in",
+    "auth",
+    "password",
+    "guest",
+    "session"
+  ],
+  "voice": {
+    "phrases": [
+      "log in",
+      "login screen",
+      "sign in",
+      "user accounts",
+      "password",
+      "let people sign up"
+    ]
+  },
+  "requires": [],
+  "suggests": [
+    "profile",
+    "settings"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "basic",
+      "tabbed",
+      "drawer",
+      "chat-social",
+      "dashboard"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "lib-accounts",
+      "source": "framework",
+      "gradle": ":lib-accounts",
+      "module": "ai.amberx.axf.accounts.AccountsModule",
+      "why": "Sign-in providers, sessions, roles"
+    }
+  ],
+  "gradleDeps": [
+    {
+      "configuration": "implementation",
+      "project": ":lib-accounts"
+    },
+    {
+      "configuration": "implementation",
+      "project": ":axf-ui"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-serialization-json",
+      "catalog": "kotlinx-serialization-json"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+      "catalog": "kotlinx-coroutines-android"
+    }
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.INTERNET",
+      "when": "always",
+      "runtime": false,
+      "title": "Internet",
+      "text": "Talks to the sign-in provider."
+    }
+  ],
+  "config": [
+    {
+      "id": "title",
+      "label": "Screen title",
+      "kind": "text",
+      "default": "Welcome",
+      "help": "Heading on the sign-in screen."
+    },
+    {
+      "id": "subtitle",
+      "label": "Subtitle",
+      "kind": "text",
+      "default": "Sign in to continue.",
+      "help": "One line under the heading."
+    },
+    {
+      "id": "requireSignIn",
+      "label": "Require sign-in",
+      "kind": "toggle",
+      "default": true,
+      "help": "Show the sign-in screen before anything else until the user signs in."
+    },
+    {
+      "id": "allowSignUp",
+      "label": "Allow sign-up",
+      "kind": "toggle",
+      "default": true,
+      "help": "Offer a Create account button."
+    },
+    {
+      "id": "allowGuest",
+      "label": "Allow guest access",
+      "kind": "toggle",
+      "default": false,
+      "help": "Offer Continue as guest."
+    },
+    {
+      "id": "allowRecovery",
+      "label": "Password recovery",
+      "kind": "toggle",
+      "default": true,
+      "help": "Offer Forgot password."
+    },
+    {
+      "id": "autoLock",
+      "label": "Auto-lock",
+      "kind": "choice",
+      "default": "never",
+      "options": [
+        {
+          "value": "never",
+          "label": "Never"
+        },
+        {
+          "value": "1",
+          "label": "After 1 minute"
+        },
+        {
+          "value": "5",
+          "label": "After 5 minutes"
+        },
+        {
+          "value": "30",
+          "label": "After 30 minutes"
+        }
+      ],
+      "help": "Default for the Auto-lock setting; the user can change it in Settings."
+    }
+  ],
+  "data": [
+    {
+      "id": "account-login.session",
+      "label": "Signed-in user",
+      "kinds": [
+        "detail",
+        "card"
+      ]
+    }
+  ],
+  "shell": {
+    "screens": [
+      {
+        "id": "signin",
+        "label": "Sign in",
+        "icon": "lock",
+        "nav": false
+      }
+    ],
+    "appMenu": [
+      {
+        "id": "signout",
+        "label": "Sign out",
+        "icon": "logout",
+        "action": "app.signout"
+      }
+    ],
+    "toolbarActions": [],
+    "dataViews": [],
+    "settings": {
+      "id": "account",
+      "label": "Account",
+      "provided": true,
+      "items": [
+        {
+          "id": "autoLock",
+          "kind": "choice",
+          "label": "Auto-lock",
+          "default": "never",
+          "options": [
+            "never",
+            "1",
+            "5",
+            "30"
+          ]
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/basics/account-login",
+    "module": {
+      "class": "features.accountlogin.AccountLoginFeature",
+      "args": []
+    },
+    "composables": {
+      "gate": "features.accountlogin.SignInGate",
+      "screens": {
+        "signin": "features.accountlogin.SignInScreen"
+      }
+    },
+    "files": [
+      {
+        "src": "AccountLoginFeature.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/accountlogin/AccountLoginFeature.kt"
+      },
+      {
+        "src": "SignInScreen.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/accountlogin/SignInScreen.kt"
+      }
+    ]
+  },
+  "policy": [
+    "Google Play requires an in-app way to delete the account when users can create one: keep Settings, Account available."
+  ]
+}

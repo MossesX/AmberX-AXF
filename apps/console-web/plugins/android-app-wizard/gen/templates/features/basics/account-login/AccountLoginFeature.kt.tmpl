@@ -1,0 +1,67 @@
+package {{package}}.features.accountlogin
+
+import ai.amberx.axf.accounts.AccountSession
+import ai.amberx.axf.accounts.AccountsModule
+import ai.amberx.axf.kernel.contract.RouteSpec
+import ai.amberx.axf.kernel.contract.SettingKind
+import ai.amberx.axf.kernel.contract.SettingSpec
+import ai.amberx.axf.kernel.contract.SettingsGroup
+import ai.amberx.axf.kernel.engine.ActionMeta
+import ai.amberx.axf.kernel.module.ActionContribution
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.Capability
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.RouteContribution
+import ai.amberx.axf.kernel.module.SettingsContribution
+import ai.amberx.axf.kernel.runtime.AxfRuntime
+import ai.amberx.axf.ui.AxfUiPoints
+import ai.amberx.axf.ui.ViewContribution
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Values chosen in the App Wizard. Change them here or re-run the wizard. */
+internal object AccountLoginConfig {
+    const val TITLE: String = {{config.title}}
+    const val SUBTITLE: String = {{config.subtitle}}
+    const val REQUIRE_SIGN_IN: Boolean = {{config.requireSignIn}}
+    const val ALLOW_SIGN_UP: Boolean = {{config.allowSignUp}}
+    const val ALLOW_GUEST: Boolean = {{config.allowGuest}}
+    const val ALLOW_RECOVERY: Boolean = {{config.allowRecovery}}
+    const val AUTO_LOCK: String = {{config.autoLock}}
+}
+
+/**
+ * Account login: the sign-in route, Sign in / Sign out actions and the Auto-lock default.
+ * Sessions, providers and roles come from lib-accounts ([AccountsModule]); swap the provider there
+ * (email, OAuth, passkeys) and this screen keeps working.
+ */
+public class AccountLoginFeature : BaseModule(ID, "Account login") {
+    override val dependsOn: List<String> = listOf(AccountsModule.ID)
+    override val provides: List<Capability> = listOf(Capability("app.account-login", "Sign-in screen and session gate"))
+
+    override fun register(ctx: ModuleContext) {
+        val runtime = ctx.service(AxfRuntime::class)
+        val session = ctx.service(AccountSession::class)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        ctx.extensions.contribute(ExtensionPoints.ROUTES, id, RouteContribution(RouteSpec(ROUTE, "Sign in", icon = "lock", module = id)))
+        ctx.extensions.contribute(AxfUiPoints.VIEWS, id, ViewContribution(ROUTE, "Sign in", "lock") { SignInScreen() })
+        ctx.extensions.contribute(ExtensionPoints.ACTIONS, id, ActionContribution("app.signin", ActionMeta("Sign in", module = id)) { _, _ -> runtime?.navigate(ROUTE) })
+        ctx.extensions.contribute(ExtensionPoints.ACTIONS, id, ActionContribution("app.signout", ActionMeta("Sign out", module = id)) { _, _ ->
+            scope.launch { session?.signOut(); runtime?.navigate(ROUTE) }
+        })
+        ctx.extensions.contribute(ExtensionPoints.SETTINGS, id, SettingsContribution(SettingsGroup("app.account", "Account", "lock", id, order = 30, settings = listOf(
+            SettingSpec("app.account.signout", "Sign out", SettingKind.ACTION, target = "app.signout", icon = "power"),
+            SettingSpec("app.account.autoLock", "Auto-lock", SettingKind.CHOICE, "Lock the app after it has been in the background.", JsonPrimitive(AccountLoginConfig.AUTO_LOCK),
+                options = listOf("never" to "Never", "1" to "After 1 minute", "5" to "After 5 minutes", "30" to "After 30 minutes")),
+        ))))
+    }
+
+    public companion object {
+        public const val ID: String = "app.features.account-login"
+        public const val ROUTE: String = "signin"
+    }
+}

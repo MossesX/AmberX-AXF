@@ -1,0 +1,71 @@
+package {{package}}.features.multiuser
+
+import ai.amberx.axf.ui.components.AxfBadge
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfIconButton
+import ai.amberx.axf.ui.components.AxfListItem
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfSelectField
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.AxfTextField
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.components.SelectOption
+import ai.amberx.axf.ui.rememberService
+import ai.amberx.axf.ui.theme.Axf
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+
+/** Members: who is in this app, their roles, switch the active member, add and remove. */
+@Composable
+public fun MembersScreen(modifier: Modifier = Modifier) {
+    val store = rememberService<MemberStore>()
+    if (store == null) { AxfEmptyState("Members unavailable", message = "The multi-user feature is not installed.", icon = "users"); return }
+    val members by store.members.collectAsState()
+    val activeId by store.activeId.collectAsState()
+    var newName by remember { mutableStateOf("") }
+    var newRole by remember { mutableStateOf(MultiUserConfig.defaultRole) }
+    val noun = MultiUserConfig.MEMBER_NOUN
+    val roleOptions = remember { MultiUserConfig.roles.map { SelectOption(it, it.replaceFirstChar { c -> c.uppercase() }) } }
+
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf)) {
+        item { AxfPageHead(noun + "s", description = "${members.size} of ${MultiUserConfig.MAX_MEMBERS}. Tap one to switch to it.") }
+        if (members.isEmpty()) item { AxfEmptyState("No ${noun.lowercase()}s yet", message = "Add the first one below. The first ${noun.lowercase()} is the ${MultiUserConfig.ownerRole}.", icon = "users") }
+        items(members, key = { it.id }) { m ->
+            AxfListItem(
+                m.name,
+                subtitle = if (m.id == activeId) "Active" else null,
+                icon = "user",
+                selected = m.id == activeId,
+                onClick = { store.switchTo(m.id) },
+                trailing = {
+                    AxfBadge(m.role, tone = if (m.role == MultiUserConfig.ownerRole) "accent" else "muted")
+                    if (store.canManage && m.id != activeId) AxfIconButton("trash", "Remove ${m.name}", { store.remove(m.id) }, tint = Axf.colors.danger)
+                },
+            )
+        }
+        if (store.canManage) item {
+            AxfCard(title = "Add ${noun.lowercase()}", icon = "plus") {
+                Column(verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+                    AxfTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = "Name")
+                    if (members.isNotEmpty() && roleOptions.size > 1) AxfSelectField("Role", newRole, roleOptions, { newRole = it }, Modifier.fillMaxWidth())
+                    if (store.isFull) AxfText("This app holds up to ${MultiUserConfig.MAX_MEMBERS} ${noun.lowercase()}s.", muted = true)
+                    AxfButton("Add", { if (store.add(newName, newRole) != null) newName = "" }, tone = ButtonTone.PRIMARY, icon = "plus", enabled = newName.isNotBlank() && !store.isFull)
+                }
+            }
+        }
+        else item { AxfText("Only a ${MultiUserConfig.ownerRole} can add or remove ${noun.lowercase()}s.", muted = true) }
+    }
+}

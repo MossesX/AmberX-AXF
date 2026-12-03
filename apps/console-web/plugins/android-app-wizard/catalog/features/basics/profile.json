@@ -1,0 +1,193 @@
+{
+  "id": "profile",
+  "category": "basics",
+  "name": "Profile",
+  "label": "Profile",
+  "summary": "Name, bio, contact, visibility and custom fields.",
+  "description": "Profile editor for the signed-in user: display name, bio, contact, visibility and any custom fields you add. Uses the framework profile library and stores the profile on the device, one per account.",
+  "icon": "user",
+  "tags": [
+    "profile",
+    "user",
+    "name",
+    "bio",
+    "contact",
+    "privacy",
+    "about me"
+  ],
+  "voice": {
+    "phrases": [
+      "user profile",
+      "about me",
+      "my details",
+      "edit profile",
+      "profile page"
+    ]
+  },
+  "requires": [],
+  "suggests": [
+    "account-login"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "tabbed",
+      "drawer",
+      "chat-social",
+      "dashboard"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "lib-profile",
+      "source": "framework",
+      "gradle": ":lib-profile",
+      "module": "ai.amberx.axf.profile.ProfileModule",
+      "why": "Profile per account, stored on the device"
+    }
+  ],
+  "gradleDeps": [
+    {
+      "configuration": "implementation",
+      "project": ":lib-profile"
+    },
+    {
+      "configuration": "implementation",
+      "project": ":axf-ui"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-serialization-json",
+      "catalog": "kotlinx-serialization-json"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+      "catalog": "kotlinx-coroutines-android"
+    }
+  ],
+  "permissions": [],
+  "config": [
+    {
+      "id": "showBio",
+      "label": "Bio field",
+      "kind": "toggle",
+      "default": true,
+      "help": "A multi-line About me field."
+    },
+    {
+      "id": "showContact",
+      "label": "Contact field",
+      "kind": "toggle",
+      "default": true,
+      "help": "Phone or email the user shares with others."
+    },
+    {
+      "id": "defaultPrivacy",
+      "label": "Default visibility",
+      "kind": "choice",
+      "default": "private",
+      "options": [
+        {
+          "value": "private",
+          "label": "Private"
+        },
+        {
+          "value": "contacts",
+          "label": "Contacts"
+        },
+        {
+          "value": "public",
+          "label": "Public"
+        }
+      ],
+      "help": "Visibility a new profile starts with."
+    },
+    {
+      "id": "extraFields",
+      "label": "Custom fields",
+      "kind": "text",
+      "default": "",
+      "help": "Comma-separated extra fields, for example: Phone, Emergency contact, Blood type."
+    }
+  ],
+  "data": [
+    {
+      "id": "profile.current",
+      "label": "My profile",
+      "kinds": [
+        "detail",
+        "card",
+        "header"
+      ]
+    }
+  ],
+  "shell": {
+    "screens": [
+      {
+        "id": "profile",
+        "label": "Profile",
+        "icon": "user",
+        "nav": true
+      }
+    ],
+    "appMenu": [
+      {
+        "id": "profile",
+        "label": "Profile",
+        "icon": "user",
+        "action": "app.profile.open"
+      }
+    ],
+    "toolbarActions": [],
+    "dataViews": [
+      {
+        "source": "profile.current",
+        "screen": "profile",
+        "region": "main",
+        "kind": "detail"
+      }
+    ],
+    "settings": {
+      "id": "profile",
+      "label": "Profile",
+      "provided": true,
+      "items": [
+        {
+          "id": "privacy",
+          "kind": "choice",
+          "label": "Profile visibility",
+          "default": "config.defaultPrivacy",
+          "options": [
+            "private",
+            "contacts",
+            "public"
+          ]
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/basics/profile",
+    "module": {
+      "class": "features.profile.ProfileFeature",
+      "args": []
+    },
+    "composables": {
+      "screens": {
+        "profile": "features.profile.ProfileEditorScreen"
+      }
+    },
+    "files": [
+      {
+        "src": "ProfileFeature.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/profile/ProfileFeature.kt"
+      },
+      {
+        "src": "ProfileEditorScreen.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/profile/ProfileEditorScreen.kt"
+      }
+    ]
+  },
+  "policy": []
+}

@@ -1,0 +1,207 @@
+{
+  "id": "multi-user",
+  "category": "basics",
+  "name": "Multi-user",
+  "label": "Multi-user",
+  "summary": "Members with roles, switch the active member.",
+  "description": "Several people on one app: a member list with roles (for example parent and child), add and remove members, and switch the active member from the app menu. Roles map onto the app's access policy.",
+  "icon": "users",
+  "tags": [
+    "users",
+    "members",
+    "family",
+    "roles",
+    "switch user",
+    "household",
+    "team"
+  ],
+  "voice": {
+    "phrases": [
+      "family members",
+      "multiple users",
+      "parent and child",
+      "switch user",
+      "household",
+      "team members"
+    ]
+  },
+  "requires": [
+    "account-login"
+  ],
+  "suggests": [
+    "profile"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "drawer",
+      "tabbed",
+      "dashboard",
+      "map-centric"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "lib-accounts",
+      "source": "framework",
+      "gradle": ":lib-accounts",
+      "module": "ai.amberx.axf.accounts.AccountsModule",
+      "why": "Sign-in providers, sessions, roles"
+    },
+    {
+      "id": "lib-profile",
+      "source": "framework",
+      "gradle": ":lib-profile",
+      "module": "ai.amberx.axf.profile.ProfileModule",
+      "why": "Profile per account, stored on the device"
+    }
+  ],
+  "gradleDeps": [
+    {
+      "configuration": "implementation",
+      "project": ":lib-accounts"
+    },
+    {
+      "configuration": "implementation",
+      "project": ":lib-profile"
+    },
+    {
+      "configuration": "implementation",
+      "project": ":axf-ui"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-serialization-json",
+      "catalog": "kotlinx-serialization-json"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+      "catalog": "kotlinx-coroutines-android"
+    }
+  ],
+  "permissions": [],
+  "config": [
+    {
+      "id": "maxMembers",
+      "label": "Maximum members",
+      "kind": "slider",
+      "default": 6,
+      "min": 2,
+      "max": 50,
+      "help": "How many members one app install can hold.",
+      "step": 1
+    },
+    {
+      "id": "roles",
+      "label": "Roles",
+      "kind": "text",
+      "default": "owner, member",
+      "help": "Comma-separated role ids. The first role is the owner role; new members get the second."
+    },
+    {
+      "id": "memberNoun",
+      "label": "Member name",
+      "kind": "text",
+      "default": "Member",
+      "help": "What a member is called in the app (Member, Family member, Player)."
+    },
+    {
+      "id": "switchFromMenu",
+      "label": "Switch from the app menu",
+      "kind": "toggle",
+      "default": true,
+      "help": "Adds Switch member to the app menu."
+    },
+    {
+      "id": "ownerOnlyManage",
+      "label": "Only the owner manages members",
+      "kind": "toggle",
+      "default": true,
+      "help": "Add and remove are limited to members with the owner role."
+    }
+  ],
+  "data": [
+    {
+      "id": "multi-user.members",
+      "label": "Members",
+      "kinds": [
+        "list",
+        "cards",
+        "grid"
+      ]
+    },
+    {
+      "id": "multi-user.active",
+      "label": "Active member",
+      "kinds": [
+        "detail",
+        "card"
+      ]
+    }
+  ],
+  "shell": {
+    "screens": [
+      {
+        "id": "members",
+        "label": "Members",
+        "icon": "users",
+        "nav": true
+      }
+    ],
+    "appMenu": [
+      {
+        "id": "switch-member",
+        "label": "Switch member",
+        "icon": "users",
+        "action": "app.members.switch",
+        "when": "config.switchFromMenu"
+      }
+    ],
+    "toolbarActions": [],
+    "dataViews": [
+      {
+        "source": "multi-user.members",
+        "screen": "members",
+        "region": "main",
+        "kind": "list"
+      }
+    ],
+    "settings": {
+      "id": "members",
+      "label": "Members",
+      "provided": true,
+      "items": [
+        {
+          "id": "manage",
+          "kind": "link",
+          "label": "Manage members",
+          "default": "members"
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/basics/multi-user",
+    "module": {
+      "class": "features.multiuser.MultiUserFeature",
+      "args": []
+    },
+    "composables": {
+      "screens": {
+        "members": "features.multiuser.MembersScreen"
+      }
+    },
+    "files": [
+      {
+        "src": "MultiUserFeature.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/multiuser/MultiUserFeature.kt"
+      },
+      {
+        "src": "MembersScreen.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/multiuser/MembersScreen.kt"
+      }
+    ]
+  },
+  "policy": []
+}

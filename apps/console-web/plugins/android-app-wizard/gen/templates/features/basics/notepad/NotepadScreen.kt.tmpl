@@ -1,0 +1,105 @@
+package {{package}}.features.notepad
+
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfEmptyState
+import ai.amberx.axf.ui.components.AxfIconButton
+import ai.amberx.axf.ui.components.AxfListItem
+import ai.amberx.axf.ui.components.AxfPageHead
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.AxfTextField
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.rememberService
+import ai.amberx.axf.ui.theme.Axf
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import java.text.DateFormat
+import java.util.Date
+
+private const val NEW = "__new__"
+
+/** Notes list with search, pin and delete; tapping a note (or New note) opens the editor in place. */
+@Composable
+public fun NotepadScreen(modifier: Modifier = Modifier) {
+    val store = rememberService<NoteStore>()
+    if (store == null) { AxfEmptyState("Notes unavailable", message = "The notepad feature is not installed.", icon = "edit"); return }
+    val notes by store.notes.collectAsState()
+    val newRequested by NotepadNav.newRequested.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(newRequested) { if (newRequested) { editing = NEW; NotepadNav.newRequested.value = false } }
+
+    editing?.let { id ->
+        NoteEditor(store, store.get(id), modifier, onClose = { editing = null })
+        return
+    }
+
+    val shown = remember(notes, query) { store.sorted(notes, query) }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+        item {
+            AxfPageHead(NotepadConfig.SCREEN_TITLE, description = if (notes.isEmpty()) null else "${notes.size} note" + if (notes.size == 1) "" else "s",
+                actions = { AxfButton("New note", { editing = NEW }, tone = ButtonTone.PRIMARY, icon = "plus") })
+        }
+        if (NotepadConfig.SHOW_SEARCH && notes.isNotEmpty()) item {
+            AxfTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Search notes", leadingIcon = "search")
+        }
+        when {
+            notes.isEmpty() -> item { AxfEmptyState("No notes yet", message = "Write down anything you want to keep.", icon = "edit", action = { AxfButton("New note", { editing = NEW }, tone = ButtonTone.PRIMARY, icon = "plus") }) }
+            shown.isEmpty() -> item { AxfText("No notes match \"$query\".", muted = true) }
+        }
+        items(shown, key = { it.id }) { n ->
+            AxfListItem(
+                n.title.ifBlank { n.body.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Untitled" },
+                subtitle = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.updated)),
+                icon = if (n.pinned && NotepadConfig.ALLOW_PINNING) "star" else "file",
+                onClick = { editing = n.id },
+                trailing = {
+                    if (NotepadConfig.ALLOW_PINNING) AxfIconButton("star", if (n.pinned) "Unpin" else "Pin", { store.togglePin(n.id) }, active = n.pinned)
+                    AxfIconButton("trash", "Delete note", { store.delete(n.id) }, tint = Axf.colors.danger)
+                },
+            )
+        }
+    }
+}
+
+/** Title and body editor. Saves on Done and on back; an empty note is discarded. */
+@Composable
+private fun NoteEditor(store: NoteStore, note: Note?, modifier: Modifier, onClose: () -> Unit) {
+    var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
+    var body by remember(note?.id) { mutableStateOf(note?.body.orEmpty()) }
+    fun done() { store.save(note?.id, title, body); onClose() }
+    BackHandler { done() }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Axf.space.two), verticalArrangement = Arrangement.spacedBy(Axf.space.oneHalf)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+            AxfButton("Done", { done() }, tone = ButtonTone.PRIMARY, icon = "check")
+            AxfButton("Cancel", onClose, tone = ButtonTone.GHOST)
+            if (note != null) AxfButton("Delete", { store.delete(note.id); onClose() }, tone = ButtonTone.DANGER, icon = "trash")
+        }
+        AxfCard {
+            Column(verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+                AxfTextField(title, { title = it }, Modifier.fillMaxWidth(), label = "Title")
+                AxfTextField(body, { if (it.length <= NotepadConfig.MAX_LENGTH) body = it }, Modifier.fillMaxWidth(), label = "Note", singleLine = false, minLines = 10)
+                AxfText("${body.length} / ${NotepadConfig.MAX_LENGTH}", style = Axf.type.labelSmall, muted = true)
+            }
+        }
+    }
+}

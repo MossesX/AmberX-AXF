@@ -1,0 +1,194 @@
+{
+  "id": "notepad",
+  "category": "basics",
+  "name": "Notepad",
+  "label": "Notepad",
+  "summary": "Notes with pin, search and per-user storage.",
+  "description": "Notes with a title and body: create, edit, pin, search and delete. Notes live on the device, kept separate per signed-in user when accounts are on. No framework library covers notes yet, so this feature ships its own small store on the framework key-value store.",
+  "icon": "edit",
+  "tags": [
+    "notes",
+    "notepad",
+    "memo",
+    "text",
+    "journal",
+    "list"
+  ],
+  "voice": {
+    "phrases": [
+      "notes",
+      "notepad",
+      "write notes",
+      "memo",
+      "journal",
+      "to do notes"
+    ]
+  },
+  "requires": [],
+  "suggests": [
+    "account-login"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "basic",
+      "tabbed",
+      "drawer"
+    ]
+  },
+  "libraries": [],
+  "gradleDeps": [
+    {
+      "configuration": "implementation",
+      "project": ":axf-ui"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-serialization-json",
+      "catalog": "kotlinx-serialization-json"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+      "catalog": "kotlinx-coroutines-android"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "androidx.activity:activity-compose",
+      "catalog": "androidx-activity-compose"
+    }
+  ],
+  "permissions": [],
+  "config": [
+    {
+      "id": "screenTitle",
+      "label": "Screen title",
+      "kind": "text",
+      "default": "Notes",
+      "help": "Heading of the notes screen."
+    },
+    {
+      "id": "sortOrder",
+      "label": "Sort notes by",
+      "kind": "choice",
+      "default": "updated",
+      "options": [
+        {
+          "value": "updated",
+          "label": "Last edited"
+        },
+        {
+          "value": "created",
+          "label": "Date created"
+        },
+        {
+          "value": "title",
+          "label": "Title"
+        }
+      ],
+      "help": "Pinned notes always come first."
+    },
+    {
+      "id": "allowPinning",
+      "label": "Pin notes",
+      "kind": "toggle",
+      "default": true,
+      "help": "Lets users pin notes to the top."
+    },
+    {
+      "id": "showSearch",
+      "label": "Search",
+      "kind": "toggle",
+      "default": true,
+      "help": "A search field above the list."
+    },
+    {
+      "id": "perUser",
+      "label": "Separate notes per user",
+      "kind": "toggle",
+      "default": true,
+      "help": "Each signed-in user sees only their own notes."
+    },
+    {
+      "id": "maxLength",
+      "label": "Maximum note length",
+      "kind": "slider",
+      "default": 20000,
+      "min": 200,
+      "max": 200000,
+      "help": "Characters per note.",
+      "step": 100
+    }
+  ],
+  "data": [
+    {
+      "id": "notepad.notes",
+      "label": "Notes",
+      "kinds": [
+        "list",
+        "cards",
+        "grid"
+      ]
+    },
+    {
+      "id": "notepad.pinned",
+      "label": "Pinned notes",
+      "kinds": [
+        "list",
+        "cards"
+      ]
+    }
+  ],
+  "shell": {
+    "screens": [
+      {
+        "id": "notes",
+        "label": "config.screenTitle",
+        "icon": "edit",
+        "nav": true
+      }
+    ],
+    "appMenu": [],
+    "toolbarActions": [
+      {
+        "toolbar": "top",
+        "screen": "notes",
+        "id": "new-note",
+        "label": "New note",
+        "icon": "plus",
+        "action": "app.notepad.new"
+      }
+    ],
+    "dataViews": [
+      {
+        "source": "notepad.notes",
+        "screen": "notes",
+        "region": "main",
+        "kind": "list"
+      }
+    ]
+  },
+  "template": {
+    "dir": "gen/templates/features/basics/notepad",
+    "module": {
+      "class": "features.notepad.NotepadFeature",
+      "args": []
+    },
+    "composables": {
+      "screens": {
+        "notes": "features.notepad.NotepadScreen"
+      }
+    },
+    "files": [
+      {
+        "src": "NotepadFeature.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/notepad/NotepadFeature.kt"
+      },
+      {
+        "src": "NotepadScreen.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/notepad/NotepadScreen.kt"
+      }
+    ]
+  },
+  "policy": []
+}

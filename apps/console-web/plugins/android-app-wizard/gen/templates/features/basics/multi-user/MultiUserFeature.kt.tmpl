@@ -1,0 +1,127 @@
+package {{package}}.features.multiuser
+
+import ai.amberx.axf.accounts.AccountsModule
+import ai.amberx.axf.kernel.contract.RouteSpec
+import ai.amberx.axf.kernel.contract.SessionProvider
+import ai.amberx.axf.kernel.contract.SettingKind
+import ai.amberx.axf.kernel.contract.SettingSpec
+import ai.amberx.axf.kernel.contract.SettingsGroup
+import ai.amberx.axf.kernel.engine.ActionMeta
+import ai.amberx.axf.kernel.module.ActionContribution
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.Capability
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.RouteContribution
+import ai.amberx.axf.kernel.module.SettingsContribution
+import ai.amberx.axf.kernel.platform.KeyValueStore
+import ai.amberx.axf.kernel.runtime.AxfRuntime
+import ai.amberx.axf.profile.ProfileModule
+import ai.amberx.axf.ui.AxfUiPoints
+import ai.amberx.axf.ui.ViewContribution
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** Values chosen in the App Wizard. */
+internal object MultiUserConfig {
+    const val MAX_MEMBERS: Int = {{config.maxMembers}}
+    const val ROLES: String = {{config.roles}}
+    const val MEMBER_NOUN: String = {{config.memberNoun}}
+    const val SWITCH_FROM_MENU: Boolean = {{config.switchFromMenu}}
+    const val OWNER_ONLY_MANAGE: Boolean = {{config.ownerOnlyManage}}
+
+    val roles: List<String> = ROLES.split(',').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("owner", "member") }
+    val ownerRole: String get() = roles.first()
+    val defaultRole: String get() = roles.getOrElse(1) { roles.first() }
+}
+
+public data class Member(val id: String, val name: String, val role: String)
+
+/**
+ * The members of this app install and which one is active. Kept per signed-in account in the framework
+ * key-value store; switching sets the active member's role on the runtime so the access policy follows.
+ */
+public class MemberStore(private val kv: KeyValueStore?, private val session: SessionProvider?, private val runtime: AxfRuntime?) {
+    private fun key(): String = "app.members." + (session?.current?.principal?.id ?: "anonymous")
+    private val _members = MutableStateFlow(load())
+    private val _active = MutableStateFlow(kv?.get(key() + ".active") ?: _members.value.firstOrNull()?.id)
+    public val members: StateFlow<List<Member>> get() = _members
+    public val activeId: StateFlow<String?> get() = _active
+    public val active: Member? get() = _members.value.firstOrNull { it.id == _active.value }
+    public val canManage: Boolean get() = !MultiUserConfig.OWNER_ONLY_MANAGE || active?.role == MultiUserConfig.ownerRole || _members.value.isEmpty()
+    public val isFull: Boolean get() = _members.value.size >= MultiUserConfig.MAX_MEMBERS
+
+    /** Adds a member; the first one becomes the owner. Returns null when full, unnamed or not allowed. */
+    public fun add(name: String, role: String? = null): Member? {
+        val clean = name.trim()
+        if (clean.isEmpty() || isFull || !canManage) return null
+        val r = if (_members.value.isEmpty()) MultiUserConfig.ownerRole else (role?.takeIf { it in MultiUserConfig.roles } ?: MultiUserConfig.defaultRole)
+        val m = Member("m" + System.currentTimeMillis().toString(36), clean, r)
+        save(_members.value + m)
+        if (_active.value == null) switchTo(m.id)
+        return m
+    }
+
+    public fun remove(id: String) {
+        if (!canManage || id == _active.value) return
+        save(_members.value.filterNot { it.id == id })
+    }
+
+    public fun setRole(id: String, role: String) {
+        if (!canManage || role !in MultiUserConfig.roles) return
+        val next = _members.value.map { if (it.id == id) it.copy(role = role) else it }
+        if (next.none { it.role == MultiUserConfig.ownerRole }) return // always keep one owner
+        save(next)
+    }
+
+    public fun switchTo(id: String) {
+        val m = _members.value.firstOrNull { it.id == id } ?: return
+        _active.value = m.id
+        kv?.put(key() + ".active", m.id)
+        runtime?.setRole(m.role)
+    }
+
+    private fun save(list: List<Member>) {
+        _members.value = list
+        kv?.put(key(), buildJsonArray { list.forEach { m -> add(buildJsonObject { put("id", JsonPrimitive(m.id)); put("name", JsonPrimitive(m.name)); put("role", JsonPrimitive(m.role)) }) } }.toString())
+    }
+
+    private fun load(): List<Member> = runCatching {
+        (Json.parseToJsonElement(kv?.get(key()) ?: return emptyList()) as JsonArray).mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            Member(o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null, o["name"]?.jsonPrimitive?.content ?: "", o["role"]?.jsonPrimitive?.content ?: MultiUserConfig.defaultRole)
+        }
+    }.getOrDefault(emptyList())
+}
+
+/** Multi-user: member list screen, Switch member action and a Members settings link. */
+public class MultiUserFeature : BaseModule(ID, "Multi-user") {
+    override val dependsOn: List<String> = listOf(AccountsModule.ID, ProfileModule.ID)
+    override val provides: List<Capability> = listOf(Capability("app.multi-user", "Members with roles and an active member"))
+
+    override fun register(ctx: ModuleContext) {
+        val runtime = ctx.service(AxfRuntime::class)
+        val store = MemberStore(ctx.service(KeyValueStore::class), ctx.service(SessionProvider::class), runtime)
+        ctx.services.register(MemberStore::class, store, "app.multi-user")
+        ctx.extensions.contribute(ExtensionPoints.ROUTES, id, RouteContribution(RouteSpec(ROUTE, MultiUserConfig.MEMBER_NOUN + "s", icon = "users", module = id)))
+        ctx.extensions.contribute(AxfUiPoints.VIEWS, id, ViewContribution(ROUTE, MultiUserConfig.MEMBER_NOUN + "s", "users") { MembersScreen() })
+        if (MultiUserConfig.SWITCH_FROM_MENU) {
+            ctx.extensions.contribute(ExtensionPoints.ACTIONS, id, ActionContribution("app.members.switch", ActionMeta("Switch " + MultiUserConfig.MEMBER_NOUN.lowercase(), module = id)) { _, _ -> runtime?.navigate(ROUTE) })
+        }
+        ctx.extensions.contribute(ExtensionPoints.SETTINGS, id, SettingsContribution(SettingsGroup("app.members", MultiUserConfig.MEMBER_NOUN + "s", "users", id, order = 35, settings = listOf(
+            SettingSpec("app.members.open", "Manage " + MultiUserConfig.MEMBER_NOUN.lowercase() + "s", SettingKind.LINK, target = ROUTE, icon = "users"),
+        ))))
+    }
+
+    public companion object {
+        public const val ID: String = "app.features.multi-user"
+        public const val ROUTE: String = "members"
+    }
+}

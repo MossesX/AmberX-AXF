@@ -1,0 +1,188 @@
+{
+  "id": "notifications",
+  "category": "basics",
+  "name": "Notifications",
+  "label": "Notifications",
+  "summary": "Channels, permission prompt and notification settings.",
+  "description": "Notification channels, the Android 13+ permission prompt with a clear explanation, and settings to turn notifications and alerts on or off. Built on the framework notifications library: lock-screen text stays private.",
+  "icon": "bell",
+  "tags": [
+    "notifications",
+    "alerts",
+    "push",
+    "reminders",
+    "channels",
+    "permission"
+  ],
+  "voice": {
+    "phrases": [
+      "notifications",
+      "alerts",
+      "push notifications",
+      "remind me",
+      "notify me"
+    ]
+  },
+  "requires": [],
+  "suggests": [
+    "settings"
+  ],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "basic",
+      "tabbed",
+      "drawer",
+      "chat-social",
+      "map-centric",
+      "dashboard"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "lib-notifications",
+      "source": "framework",
+      "gradle": ":lib-notifications",
+      "module": "ai.amberx.axf.notifications.NotificationsModule",
+      "why": "Channels, permission checks, private lock-screen alerts",
+      "moduleArgs": [
+        "context"
+      ]
+    }
+  ],
+  "gradleDeps": [
+    {
+      "configuration": "implementation",
+      "project": ":lib-notifications"
+    },
+    {
+      "configuration": "implementation",
+      "project": ":axf-ui"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-serialization-json",
+      "catalog": "kotlinx-serialization-json"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+      "catalog": "kotlinx-coroutines-android"
+    }
+  ],
+  "permissions": [
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "when": "always",
+      "runtime": true,
+      "minSdk": 33,
+      "title": "Notifications",
+      "text": "config.rationale"
+    }
+  ],
+  "config": [
+    {
+      "id": "channelName",
+      "label": "Main channel name",
+      "kind": "text",
+      "default": "General",
+      "help": "Name Android shows for the app's main notifications."
+    },
+    {
+      "id": "importance",
+      "label": "Main channel importance",
+      "kind": "choice",
+      "default": "default",
+      "options": [
+        {
+          "value": "low",
+          "label": "Low (silent)"
+        },
+        {
+          "value": "default",
+          "label": "Default"
+        },
+        {
+          "value": "high",
+          "label": "High (pops up)"
+        }
+      ],
+      "help": "How noticeable the main notifications are. Users can change it in Android settings."
+    },
+    {
+      "id": "alertsChannel",
+      "label": "Separate alerts channel",
+      "kind": "toggle",
+      "default": true,
+      "help": "A high-importance channel for urgent alerts only."
+    },
+    {
+      "id": "askOnFirstLaunch",
+      "label": "Ask on first launch",
+      "kind": "toggle",
+      "default": false,
+      "help": "Off asks when the user first turns notifications on, which Google recommends."
+    },
+    {
+      "id": "rationale",
+      "label": "Permission explanation",
+      "kind": "text",
+      "default": "Turn on notifications to get messages and alerts from this app.",
+      "help": "Shown before Android's permission prompt."
+    }
+  ],
+  "data": [],
+  "shell": {
+    "screens": [],
+    "appMenu": [],
+    "toolbarActions": [],
+    "dataViews": [],
+    "settings": {
+      "id": "notifications",
+      "label": "Notifications",
+      "provided": true,
+      "items": [
+        {
+          "id": "enabled",
+          "kind": "toggle",
+          "label": "Notifications",
+          "default": true
+        },
+        {
+          "id": "alerts",
+          "kind": "toggle",
+          "label": "Urgent alerts",
+          "default": true,
+          "when": "config.alertsChannel"
+        }
+      ]
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/basics/notifications",
+    "module": {
+      "class": "features.notifications.AppNotificationsFeature",
+      "args": [
+        "context"
+      ]
+    },
+    "composables": {
+      "slots": {
+        "home.top": "features.notifications.NotificationPermissionCard"
+      }
+    },
+    "files": [
+      {
+        "src": "AppNotifications.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/notifications/AppNotifications.kt"
+      },
+      {
+        "src": "NotificationPermissionCard.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/notifications/NotificationPermissionCard.kt"
+      }
+    ]
+  },
+  "policy": [
+    "Android 13+ asks before an app may notify; the app explains why first (config.rationale)."
+  ]
+}

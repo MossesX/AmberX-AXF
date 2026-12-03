@@ -1,0 +1,46 @@
+package {{package}}.features.profile
+
+import ai.amberx.axf.kernel.contract.RouteSpec
+import ai.amberx.axf.kernel.engine.ActionMeta
+import ai.amberx.axf.kernel.module.ActionContribution
+import ai.amberx.axf.kernel.module.BaseModule
+import ai.amberx.axf.kernel.module.Capability
+import ai.amberx.axf.kernel.module.ExtensionPoints
+import ai.amberx.axf.kernel.module.ModuleContext
+import ai.amberx.axf.kernel.module.RouteContribution
+import ai.amberx.axf.kernel.runtime.AxfRuntime
+import ai.amberx.axf.profile.ProfileModule
+import ai.amberx.axf.ui.AxfUiPoints
+import ai.amberx.axf.ui.ViewContribution
+
+/** Values chosen in the App Wizard. */
+internal object ProfileConfig {
+    const val SHOW_BIO: Boolean = {{config.showBio}}
+    const val SHOW_CONTACT: Boolean = {{config.showContact}}
+    const val DEFAULT_PRIVACY: String = {{config.defaultPrivacy}}
+    const val EXTRA_FIELDS: String = {{config.extraFields}}
+
+    val extraFields: List<String> = EXTRA_FIELDS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+}
+
+/**
+ * Profile: the app's profile editor on top of lib-profile's [ai.amberx.axf.profile.ProfileService]
+ * (one profile per signed-in account, stored on the device). lib-profile adds the Profile settings group.
+ */
+public class ProfileFeature : BaseModule(ID, "Profile") {
+    override val dependsOn: List<String> = listOf(ProfileModule.ID)
+    override val provides: List<Capability> = listOf(Capability("app.profile", "Profile editor with the app's own fields"))
+
+    override fun register(ctx: ModuleContext) {
+        val runtime = ctx.service(AxfRuntime::class)
+        ctx.extensions.contribute(ExtensionPoints.ROUTES, id, RouteContribution(RouteSpec(ROUTE, "Profile", icon = "user", module = id)))
+        ctx.extensions.contribute(AxfUiPoints.VIEWS, id, ViewContribution(ROUTE, "Profile", "user") { ProfileEditorScreen() })
+        ctx.extensions.contribute(ExtensionPoints.ACTIONS, id, ActionContribution("app.profile.open", ActionMeta("Edit profile", module = id)) { _, _ -> runtime?.navigate(ROUTE) })
+    }
+
+    public companion object {
+        public const val ID: String = "app.features.profile"
+        /** Same route as lib-profile's own screen: the app's view wins for the same id. */
+        public const val ROUTE: String = "profile"
+    }
+}

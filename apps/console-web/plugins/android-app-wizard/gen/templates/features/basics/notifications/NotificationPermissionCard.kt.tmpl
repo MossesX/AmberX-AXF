@@ -1,0 +1,70 @@
+package {{package}}.features.notifications
+
+import ai.amberx.axf.kernel.platform.KeyValueStore
+import ai.amberx.axf.kernel.platform.PermissionGateway
+import ai.amberx.axf.kernel.platform.PermissionState
+import ai.amberx.axf.settings.SettingsEngine
+import ai.amberx.axf.ui.components.AxfButton
+import ai.amberx.axf.ui.components.AxfCard
+import ai.amberx.axf.ui.components.AxfText
+import ai.amberx.axf.ui.components.ButtonTone
+import ai.amberx.axf.ui.rememberService
+import ai.amberx.axf.ui.theme.Axf
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+
+private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+
+/**
+ * Explains why the app wants to notify, then shows Android's prompt (Android 13+). Shown on first launch
+ * when the wizard's "Ask on first launch" is on (until granted or "Not now"), otherwise when the user turns
+ * Notifications on in Settings and Android has not granted it yet. Place it at the top of the home screen.
+ */
+@Composable
+public fun NotificationPermissionCard(modifier: Modifier = Modifier) {
+    if (Build.VERSION.SDK_INT < 33) return
+    val permissions = rememberService<PermissionGateway>() ?: return
+    val kv = rememberService<KeyValueStore>()
+    val settings = rememberService<SettingsEngine>()
+    val enabled = settings?.let { s -> s.values.collectAsState().value; s.bool(AppNotificationsFeature.KEY_ENABLED, true) } ?: true
+    var state by remember { mutableStateOf(permissions.state(POST_NOTIFICATIONS)) }
+    // First launch asks only when the wizard said so; otherwise the card waits until the user turns Notifications on.
+    var prompted by remember { mutableStateOf(NotificationsConfig.ASK_ON_FIRST_LAUNCH && kv?.get(AppNotificationsFeature.KEY_ASKED) != "1") }
+    var previous by remember { mutableStateOf(enabled) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(enabled) {
+        state = permissions.state(POST_NOTIFICATIONS)
+        if (enabled && !previous) prompted = true
+        previous = enabled
+    }
+
+    val wanted = prompted && enabled && state != PermissionState.GRANTED
+    if (!wanted) return
+    AxfCard(modifier, title = "Notifications", icon = "bell") {
+        Column(verticalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+            AxfText(NotificationsConfig.RATIONALE, style = Axf.type.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(Axf.space.one)) {
+                if (state == PermissionState.DENIED_FOREVER) {
+                    AxfButton("Open settings", { permissions.openSettings() }, tone = ButtonTone.PRIMARY, icon = "external")
+                } else {
+                    AxfButton("Turn on", {
+                        scope.launch { state = permissions.request(listOf(POST_NOTIFICATIONS), NotificationsConfig.RATIONALE)[POST_NOTIFICATIONS] ?: permissions.state(POST_NOTIFICATIONS) }
+                    }, tone = ButtonTone.PRIMARY, icon = "bell")
+                }
+                AxfButton("Not now", { kv?.put(AppNotificationsFeature.KEY_ASKED, "1"); prompted = false }, tone = ButtonTone.GHOST)
+            }
+        }
+    }
+}

@@ -1,0 +1,186 @@
+{
+  "id": "settings",
+  "category": "basics",
+  "name": "Settings",
+  "label": "Settings",
+  "summary": "Settings screen, app section, About and legal links.",
+  "description": "The app's Settings screen from the framework settings library (appearance, every asset slot, plugins), plus an app section with About, support contact and legal links. Every feature you add puts its own settings here.",
+  "icon": "settings",
+  "tags": [
+    "settings",
+    "preferences",
+    "about",
+    "support",
+    "privacy policy",
+    "terms"
+  ],
+  "voice": {
+    "phrases": [
+      "settings",
+      "preferences",
+      "options",
+      "about screen",
+      "privacy policy"
+    ]
+  },
+  "requires": [],
+  "suggests": [],
+  "conflicts": [],
+  "boilerplates": {
+    "recommended": [
+      "basic",
+      "tabbed",
+      "drawer",
+      "chat-social",
+      "map-centric",
+      "media-recorder",
+      "dashboard"
+    ]
+  },
+  "libraries": [
+    {
+      "id": "lib-settings",
+      "source": "framework",
+      "gradle": ":lib-settings",
+      "module": "ai.amberx.axf.settings.SettingsModule",
+      "why": "Settings screen, values, every asset slot"
+    }
+  ],
+  "gradleDeps": [
+    {
+      "configuration": "implementation",
+      "project": ":lib-settings"
+    },
+    {
+      "configuration": "implementation",
+      "project": ":axf-ui"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-serialization-json",
+      "catalog": "kotlinx-serialization-json"
+    },
+    {
+      "configuration": "implementation",
+      "notation": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+      "catalog": "kotlinx-coroutines-android"
+    }
+  ],
+  "permissions": [],
+  "config": [
+    {
+      "id": "sectionLabel",
+      "label": "App section name",
+      "kind": "text",
+      "default": "General",
+      "help": "Name of the app's own section in Settings."
+    },
+    {
+      "id": "includeAbout",
+      "label": "About screen",
+      "kind": "toggle",
+      "default": true,
+      "help": "Adds About with the app name, version and links."
+    },
+    {
+      "id": "aboutText",
+      "label": "About text",
+      "kind": "text",
+      "default": "",
+      "help": "A short description shown on About."
+    },
+    {
+      "id": "supportEmail",
+      "label": "Support email",
+      "kind": "text",
+      "default": "",
+      "help": "Shown as Contact support when set."
+    },
+    {
+      "id": "privacyPolicyUrl",
+      "label": "Privacy policy URL",
+      "kind": "text",
+      "default": "",
+      "help": "Required by Google Play for apps that handle personal data."
+    },
+    {
+      "id": "termsUrl",
+      "label": "Terms URL",
+      "kind": "text",
+      "default": "",
+      "help": "Shown as Terms of use when set."
+    }
+  ],
+  "data": [],
+  "shell": {
+    "screens": [
+      {
+        "id": "settings",
+        "label": "Settings",
+        "icon": "settings",
+        "nav": true
+      },
+      {
+        "id": "about",
+        "label": "About",
+        "icon": "info",
+        "nav": false,
+        "when": "config.includeAbout"
+      }
+    ],
+    "appMenu": [
+      {
+        "id": "settings",
+        "label": "Settings",
+        "icon": "settings",
+        "action": "nav:settings"
+      }
+    ],
+    "toolbarActions": [
+      {
+        "toolbar": "top",
+        "screen": "all",
+        "id": "settings",
+        "label": "Settings",
+        "icon": "settings",
+        "action": "nav:settings"
+      }
+    ],
+    "dataViews": [],
+    "settings": {
+      "id": "general",
+      "label": "config.sectionLabel",
+      "provided": false,
+      "items": []
+    }
+  },
+  "template": {
+    "dir": "gen/templates/features/basics/settings",
+    "module": {
+      "class": "features.settings.AppSettingsFeature",
+      "args": []
+    },
+    "composables": {
+      "screens": {
+        "about": "features.settings.AboutScreen"
+      }
+    },
+    "files": [
+      {
+        "src": "AppSettingsFeature.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/settings/AppSettingsFeature.kt"
+      },
+      {
+        "src": "ShellSettings.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/settings/ShellSettings.kt"
+      },
+      {
+        "src": "AboutScreen.kt.tmpl",
+        "dest": "app/src/main/kotlin/{{packagePath}}/features/settings/AboutScreen.kt"
+      }
+    ]
+  },
+  "policy": [
+    "Apps that handle personal data need a privacy policy URL in the Play listing and inside the app."
+  ]
+}
