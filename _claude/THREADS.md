@@ -853,56 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-01 12:52 UTC · `close-side-doors-stopped-builds-go-to` note (all) · claude
-- 2026-12-01 14:03 UTC · `pipeline-control-room-live-visual-map` added (0 steps) (all) · claude
-- 2026-12-01 14:04 UTC · `pipeline-control-room-live-visual-map` note (all) · orchestrator
-- 2026-12-01 14:12 UTC · `pipeline-tighten-up-all-in-one-build` added (0 steps) (all) · claude
-- 2026-12-01 14:13 UTC · `pipeline-control-room-live-visual-map` → archived, note (all) · cli
-- 2026-12-01 14:13 UTC · `close-side-doors-stopped-builds-go-to` → archived, note (all) · cli
-- 2026-12-01 14:14 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
-- 2026-12-01 14:15 UTC · `console-clear-stale-approval-dialog-flag` → archived, note (all) · cli
-- 2026-12-01 14:16 UTC · `fix-console-clear-stale-approval-dialog` → archived, note (all) · cli
-- 2026-12-01 14:16 UTC · `build-orchestrator-collapsible` → archived, note (all) · cli
-- 2026-12-01 21:58 UTC · `pipeline-tighten-up-all-in-one-build` → queued, note (all) · claude (Brett said run it, voice Dec 1)
-- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` → running, note (all) · pipeline
-- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` branch claude/pipeline-tighten-up-all-in-one-build (all) · pipeline
-- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
-- 2026-12-01 22:00 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
-- 2026-12-01 22:49 UTC · `watchdog-fix-unknown-started-axf` added (1 steps) (all) · orchestrator
-- 2026-12-01 22:51 UTC · `watchdog-fix-unknown-started-axf-2` added (1 steps) (all) · orchestrator
-- 2026-12-01 22:53 UTC · `watchdog-fix-unknown-started-axf-3` added (1 steps) (all) · orchestrator
-- 2026-12-01 22:55 UTC · `watchdog-fix-unknown-started-axf-4` added (1 steps) (all) · orchestrator
-- 2026-12-01 23:06 UTC · `watchdog-fix-unknown-started-axf-5` added (1 steps) (all) · orchestrator
-- 2026-12-01 23:08 UTC · `watchdog-fix-unknown-started-axf-6` added (1 steps) (all) · orchestrator
-- 2026-12-01 23:11 UTC · `watchdog-fix-systemd-claude-loop-2` added (1 steps) (all) · orchestrator
-- 2026-12-01 23:12 UTC · `watchdog-fix-unknown-started-claude-p-2` added (1 steps) (all) · orchestrator
-- 2026-12-02 01:50 UTC · `pipeline-tighten-up-all-in-one-build` PR #1061, note (all) · reconciler
-- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
-- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
-- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · pipeline
-- 2026-12-02 01:56 UTC · `pipeline-tighten-up-all-in-one-build` → build-complete, note (all) · dispatcher
-- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` → merging-pr, note (all) · lander
-- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` PR 1061 (all) · lander
-- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` → pr-pulling-main (all) · lander
-- 2026-12-02 02:01 UTC · `pipeline-tighten-up-all-in-one-build` → running-ci (all) · lander
-- 2026-12-02 02:37 UTC · `pipeline-tighten-up-all-in-one-build` → failed, note (all) · lander
-- 2026-12-02 02:37 UTC · `fix-pipeline-tighten-up-all-one-build-1` added (1 steps) (all) · lander
-- 2026-12-02 02:37 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
-- 2026-12-02 02:38 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
-- 2026-12-02 02:38 UTC · `fix-pipeline-tighten-up-all-one-build-1` PR 1062, note (all) · orchestrator
-- 2026-12-02 02:38 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
-- 2026-12-02 03:43 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
-- 2026-12-02 03:43 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
-- 2026-12-02 03:56 UTC · `fix-pipeline-tighten-up-all-one-build-1` s1 done (all) · orchestrator
-- 2026-12-02 03:56 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
-- 2026-12-02 04:00 UTC · `fix-pipeline-tighten-up-all-one-build-1` → build-complete (all) · headless
-- 2026-12-02 04:05 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
-- 2026-12-02 04:08 UTC · `fix-pipeline-tighten-up-all-one-build-1` → merging-pr, note (all) · lander
-- 2026-12-02 04:08 UTC · `fix-pipeline-tighten-up-all-one-build-1` PR 1062 (all) · lander
-- 2026-12-02 04:09 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · orchestrator
-- 2026-12-02 04:09 UTC · `fix-pipeline-tighten-up-all-one-build-1` → pr-pulling-main (all) · lander
-- 2026-12-02 04:09 UTC · `fix-pipeline-tighten-up-all-one-build-1` → running-ci (all) · lander
-- 2026-12-02 04:49 UTC · `fix-pipeline-tighten-up-all-one-build-1` → merging-main (all) · lander
 - 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` → landed, merged, note (all) · lander
 - 2026-12-02 04:50 UTC · `fix-pipeline-tighten-up-all-one-build-1` note (all) · reconciler
 - 2026-12-02 04:50 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
@@ -1253,6 +1203,56 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → merging-main (all) · lander
 - 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · lander
 - 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` → landed, merged, note (all) · lander
+- 2026-12-03 07:33 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` note (all) · orchestrator
+- 2026-12-03 07:34 UTC · `check-follows-brett-orders-queue-when` → pulling-main (all) · orchestrator
+- 2026-12-03 07:34 UTC · `check-follows-brett-orders-queue-when` branch lander/check-follows-brett-orders-queue-when, PR 1078, note (all) · orchestrator
+- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` → assigning-models (all) · orchestrator
+- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` → ready, note (all) · orchestrator
+- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:36 UTC · `check-follows-brett-orders-queue-when` → sending (all) · orchestrator
+- 2026-12-03 07:37 UTC · `check-follows-brett-orders-queue-when` → building (all) · orchestrator
+- 2026-12-03 07:37 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:38 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:39 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:39 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:39 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` s1 undone (all) · orchestrator
+- 2026-12-03 07:40 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:41 UTC · `check-follows-brett-orders-queue-when` s1 done (all) · headless
+- 2026-12-03 07:41 UTC · `check-follows-brett-orders-queue-when` s3 done (all) · headless
+- 2026-12-03 07:42 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:42 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:43 UTC · `check-follows-brett-orders-queue-when` s2 done (all) · headless
+- 2026-12-03 07:44 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:44 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:45 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:45 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 07:47 UTC · `check-follows-brett-orders-queue-when` → build-complete (all) · headless
+- 2026-12-03 07:52 UTC · `check-follows-brett-orders-queue-when` → merging-pr, note (all) · lander
+- 2026-12-03 07:52 UTC · `check-follows-brett-orders-queue-when` PR 1078 (all) · lander
+- 2026-12-03 07:52 UTC · `check-follows-brett-orders-queue-when` → pr-pulling-main (all) · lander
+- 2026-12-03 07:53 UTC · `check-follows-brett-orders-queue-when` → running-ci (all) · lander
+- 2026-12-03 07:53 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 08:33 UTC · `check-follows-brett-orders-queue-when` → failed, note (all) · lander
+- 2026-12-03 08:33 UTC · `fix-check-follows-brett-orders-queue` added (1 steps) (all) · lander
+- 2026-12-03 08:33 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
+- 2026-12-03 08:34 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
+- 2026-12-03 08:34 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
+- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` s1 done (all) · headless
+- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` PR 1079, note (all) · orchestrator
+- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` → build-complete, note (all) · headless
+- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
+- 2026-12-03 08:37 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
+- 2026-12-03 08:38 UTC · `fix-check-follows-brett-orders-queue` note (all) · orchestrator
+- 2026-12-03 08:39 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
+- 2026-12-03 08:43 UTC · `fix-check-follows-brett-orders-queue` → merging-pr, note (all) · lander
+- 2026-12-03 08:44 UTC · `fix-check-follows-brett-orders-queue` → pr-pulling-main (all) · lander
+- 2026-12-03 08:44 UTC · `fix-check-follows-brett-orders-queue` → running-ci (all) · lander
+- 2026-12-03 09:26 UTC · `fix-check-follows-brett-orders-queue` → merging-main (all) · lander
+- 2026-12-03 09:27 UTC · `fix-check-follows-brett-orders-queue` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
