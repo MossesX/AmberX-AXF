@@ -513,7 +513,8 @@ export function unqueue(id, { by = process.env.AXF_ACTOR || 'console' } = {}) {
  * The Queue / Archive / Deleted actions (Brett, Nov 10 2026: "Anything in the queue you can send back to pending, leave in
  * queue on hold, move to the archive, or delete … A deleted tab where all deleted builds stay saved forever"):
  *   unqueue    Queue → Pending                         hold / release   stays in the Queue, the dispatcher skips it / not
- *   archive    any build without a live session → Archive (status archived; the Queue fields are cleared)
+ *   archive    any build without a live session → Archive (status archived; the Queue fields are cleared); a Pipeline 2.0
+ *              build is archived from any status and its step sessions are stopped with it
  *   unarchive  Archive → built / complete when every step is done, else Pending
  *   delete     soft delete: the record stays in the store forever (Deleted tab); a queued build leaves the Queue first
  *   restore    Deleted → back where it was (a build that was queued comes back in Pending)
@@ -559,6 +560,9 @@ export function buildAction(action, ids, { by = process.env.AXF_ACTOR || 'consol
         b.notes.push({ text: note, at: now }); b.updatedAt = now; out = b;
       }, { by, action: `pipeline:${action}`, note: id });
       logLine({ event: action, build: out.id, by });
+      // a Pipeline 2.0 build can be archived or deleted while its steps are in their slots: a session runs only for an
+      // open build, so the ones the dispatcher started for it are ended now (on the host; elsewhere its next pass does it)
+      if ((action === 'archive' || action === 'delete') && out.flow === P2.FLOW) { try { P2F.stopClosedSessions({ build: out.id, by }); } catch (e) { logLine({ event: 'closed-sweep-failed', build: out.id, error: str(e.message, 300) }); } }
       done.push({ id: out.id, status: out.status, tab: BP.tabOf(out) });
     } catch (e) { refused.push({ id, error: e.message }); }
   }

@@ -59,7 +59,7 @@ export const BUILD_ACTIONS: { id: BuildActionId; label: string; icon: string; ab
   { id: 'stop', label: 'Stop', icon: 'lock', about: 'It is held where it is and gives up the active place. Only a release or an archive moves it.', confirm: true },
   { id: 'release', label: 'Release', icon: 'play', about: 'Off hold: it takes its turn again, or goes on where it was stopped.', confirm: false },
   { id: 'retry', label: 'Retry', icon: 'refresh', about: 'It leaves failed forward from where it failed; the attempt counts start again.', confirm: false },
-  { id: 'archive', label: 'Archive', icon: 'package', about: 'Out of the flow for good. A session still running ends on its own and nothing of it is landed.', confirm: true },
+  { id: 'archive', label: 'Archive', icon: 'package', about: 'Out of the flow for good. A session still running is stopped and nothing of it is landed.', confirm: true },
 ];
 export interface ActAnswer { id: string; action: string; status: string; label: string; held: boolean; say: string }
 

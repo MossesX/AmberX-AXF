@@ -164,6 +164,30 @@ test('a real pass: every stop names its launcher, blocks it, files one Fable fix
   assert.equal(t.run('clear', 'nothing-here', '--why', 'none').status, 3);
 });
 
+test('the gate starts no session for a build that is not open, block or no block', () => {
+  const t = scratch();
+  writeFileSync(t.env.AXF_EXPECTED_STATE_GATE_EVIDENCE, JSON.stringify({ chain: ['node apps/console-web/plugins/build-orchestrator/orchestrator.mjs tick'] })); // axf-plugin:build-orchestrator
+  const seen = (builds) => writeFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ sessions: [], processes: [], builds, storeCount: 1086 }));
+  // Dec 3 2026: archived from the CLI while the dispatcher was launching its step; no launcher was blocked yet
+  seen([{ id: 'wizard', status: 'archived' }, { id: 'live', status: 'building' }, { id: 'done', status: 'landed' }, { id: 'binned', status: 'building', deleted: true }, { id: 'autofix-run-7', status: 'archived' }]);
+  assert.deepEqual(JSON.parse(t.run('blocks', '--json').stdout).blocks, []);
+  const g = t.run('gate', '--session', 'axf-wizard--s1--rhonda', '--build', 'wizard');
+  assert.equal(g.status, 3);
+  assert.match(g.stdout, /refused: session axf-wizard--s1--rhonda may not start: its build wizard is archived/);
+  assert.deepEqual(JSON.parse(t.run('gate', '--session', 'axf-wizard--s1--rhonda', '--build', 'wizard', '--json').stdout).closed, { build: 'wizard', why: 'its build wizard is archived' });
+  assert.equal(t.run('gate', '--session', 'axf-done--s1--a', '--build', 'done').status, 3);
+  assert.match(t.run('gate', '--session', 'axf-binned--s1--a', '--build', 'binned').stdout, /its build binned is deleted/);
+  // an open build, a build the store does not know yet (a hand build), a launch that names no build, and the Autofixer start
+  const open = t.run('gate', '--session', 'axf-live--s1--a', '--build', 'live');
+  assert.equal(open.status, 0); assert.equal(open.stdout.trim(), 'dispatcher:orchestrator.mjs tick');
+  assert.equal(t.run('gate', '--session', 'axf-new--s1--a', '--build', 'new').status, 0);
+  assert.equal(t.run('gate', '--session', 'axf-wizard--s1--a').status, 0);
+  assert.equal(t.run('gate', '--session', 'axf-autofix-run-7--a', '--build', 'autofix-run-7').status, 0);
+  // an unreadable store refuses nothing: the gate never stops a launch it cannot judge
+  writeFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, 'not json');
+  assert.equal(t.run('gate', '--session', 'axf-wizard--s1--rhonda', '--build', 'wizard').status, 0);
+});
+
 test('dry run: causes reported, nothing blocked, nothing handed off', () => {
   const t = scratch();
   writeFileSync(join(t.dir, 'watchdog-settings.json'), JSON.stringify({ dryRun: true }));
