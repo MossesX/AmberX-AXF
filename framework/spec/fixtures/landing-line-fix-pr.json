@@ -278,52 +278,34 @@
     "mainSha": "e8eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
    },
    {
-    "type": "merged-main",
+    "type": "merged-after-fix",
     "id": "pr-701",
     "at": "2026-11-14T22:38:00Z",
-    "sha": "c1cccccccccccccccccccccccccccccccccccccc"
+    "sha": "e1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "mainSha": "e8eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
    },
    {
-    "type": "check",
+    "type": "smoke-running",
     "id": "pr-701",
-    "at": "2026-11-14T22:39:00Z",
-    "runs": [
-     {
-      "name": "android",
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "c1cccccccccccccccccccccccccccccccccccccc",
-      "html_url": "https://x/run/android"
-     },
-     {
-      "name": "conformance",
-      "status": "completed",
-      "conclusion": "success",
-      "head_sha": "c1cccccccccccccccccccccccccccccccccccccc",
-      "html_url": "https://x/run/conformance"
-     },
-     {
-      "name": "web",
-      "status": "completed",
-      "conclusion": "failure",
-      "head_sha": "c1cccccccccccccccccccccccccccccccccccccc",
-      "html_url": "https://x/run/web"
-     }
-    ]
+    "at": "2026-11-14T22:39:00Z"
+   },
+   {
+    "type": "smoke-passed",
+    "id": "pr-701",
+    "at": "2026-11-14T22:40:00Z"
    },
    {
     "type": "landed",
     "id": "pr-701",
-    "at": "2026-11-14T22:40:00Z",
-    "sha": "e1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    "at": "2026-11-14T22:41:00Z"
    }
   ]
  },
  "out": {
   "line": {
    "$axf": "landing-line@1",
-   "rev": 27,
-   "at": "2026-11-14T22:40:00Z",
+   "rev": 28,
+   "at": "2026-11-14T22:41:00Z",
    "on": true,
    "mainSha": "",
    "entries": [
@@ -517,9 +499,9 @@
      "url": "",
      "agent": "",
      "priority": "",
-     "head": "c1cccccccccccccccccccccccccccccccccccccc",
+     "head": "b1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
      "state": "landed",
-     "since": "2026-11-14T22:40:00Z",
+     "since": "2026-11-14T22:41:00Z",
      "addedAt": "2026-11-14T22:16:00Z",
      "attempts": [
       {
@@ -551,12 +533,14 @@
        "head": "b1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
        "steps": [
         "landing-on-fix",
-        "landing",
+        "merged-after-fix",
+        "smoke-running",
+        "smoke-passed",
         "landed"
        ],
        "onFix": 2,
-       "mergeSha": "c1cccccccccccccccccccccccccccccccccccccc",
-       "endedAt": "2026-11-14T22:40:00Z",
+       "mergeSha": "e1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+       "endedAt": "2026-11-14T22:41:00Z",
        "result": "landed",
        "landedSha": "e1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
       }
@@ -595,21 +579,43 @@
      ],
      "ci": {
       "verdict": "green",
-      "at": "2026-11-14T22:39:00Z",
-      "runUrl": "https://x/run/android",
+      "at": "2026-11-14T22:38:00Z",
       "by": "fixed-by-pr",
       "fix": 802,
       "checks": [
        "android",
        "conformance"
-      ]
+      ],
+      "rerun": false
      },
-     "landedAt": "2026-11-14T22:40:00Z",
+     "afterFix": {
+      "fix": 2,
+      "pr": 802,
+      "fixSha": "e8eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "mainSha": "e8eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "mainMoved": false,
+      "clash": "not-needed",
+      "mergeSha": "e1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "at": "2026-11-14T22:38:00Z"
+     },
+     "smoke": {
+      "state": "passed",
+      "checks": [
+       "lander",
+       "pipeline",
+       "account-switch",
+       "console-health"
+      ],
+      "on": "e1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "startedAt": "2026-11-14T22:39:00Z",
+      "endedAt": "2026-11-14T22:40:00Z"
+     },
+     "landedAt": "2026-11-14T22:41:00Z",
      "landedSha": "e1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
      "outcome": {
       "kind": "landed",
-      "text": "landed on main as e1eeeeee on top of fix #802",
-      "at": "2026-11-14T22:40:00Z"
+      "text": "landed on main as e1eeeeee on top of fix #802, no second CI run; the smoke test passed",
+      "at": "2026-11-14T22:41:00Z"
      }
     }
    ]
@@ -745,14 +751,21 @@
     "pr-802": "landed"
    },
    {
-    "pr-701": "landing-on-fix",
+    "pr-701": "merged-after-fix",
     "pr-703": "waiting",
     "pr-801": "ci-red",
     "pr-702": "landed",
     "pr-802": "landed"
    },
    {
-    "pr-701": "landing",
+    "pr-701": "smoke-running",
+    "pr-703": "waiting",
+    "pr-801": "ci-red",
+    "pr-702": "landed",
+    "pr-802": "landed"
+   },
+   {
+    "pr-701": "smoke-passed",
     "pr-703": "waiting",
     "pr-801": "ci-red",
     "pr-702": "landed",

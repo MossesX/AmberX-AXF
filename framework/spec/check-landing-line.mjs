@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /**
  * landing-line@1 conformance: one line, one entry at a time, cancelled runs are never a verdict, red CI is fixed by its
- * own PR off main (never a re-run or a fix on the branch) and the line moves on, hands can pause / skip / move, and the merge queue migrates in its old order.
+ * own PR off main (never a re-run or a fix on the branch) and the line moves on, the original merges right after its green fix
+ * with no second CI run (a clash check only when main moved), a smoke test on main decides and a failed one is reverted
+ * (fix-merge-failed), hands can pause / skip / move, and the merge queue migrates in its old order.
  *   node framework/spec/check-landing-line.mjs           check
  *   node framework/spec/check-landing-line.mjs --write   regenerate the expected output of fixtures/landing-line-migrate.json
- *                                                        and fixtures/landing-line-fix-pr.json
+ *                                                        fixtures/landing-line-fix-pr.json and
+ *                                                        fixtures/landing-line-merge-after-fix.json
  */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +21,7 @@ import { clashBounceStep } from '../../apps/console-web/plugins/build-orchestrat
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FIX = join(ROOT, 'framework/spec/fixtures/landing-line-migrate.json');
 const FIX_PR = join(ROOT, 'framework/spec/fixtures/landing-line-fix-pr.json');
+const AFTER_FIX = join(ROOT, 'framework/spec/fixtures/landing-line-merge-after-fix.json');
 const SCHEMA = JSON.parse(readFileSync(join(ROOT, 'framework/schemas/landing-line.json'), 'utf8'));
 const WRITE = process.argv.includes('--write');
 let n = 0; const t = (name, fn) => { try { fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
@@ -115,6 +119,11 @@ t('schema and engine agree on the vocabularies', () => {
   assert.deepEqual(SCHEMA.$defs.terminal.enum, [...L.TERMINAL]);
   assert.deepEqual(SCHEMA.$defs.attemptResult.enum, [...L.ATTEMPT_RESULTS]);
   assert.deepEqual(SCHEMA.$defs.fixLinkState.enum, [...L.FIX_LINK_STATES]);
+  assert.deepEqual(SCHEMA.$defs.onMain.enum, [...L.ON_MAIN]);
+  assert.deepEqual(SCHEMA.$defs.smokeState.enum, [...L.SMOKE_STATES]);
+  for (const st of L.AFTER_FIX_FLOW) assert.ok(L.STATES.includes(st) && L.EVENTS.includes(st), st);
+  for (const st of L.ON_MAIN) assert.ok(L.IN_FLIGHT.includes(st) && L.LIVE.includes(st), st);
+  assert.ok(L.LIVE.includes('fix-merge-failed') && !L.IN_FLIGHT.includes('fix-merge-failed'), 'a failed fix merge is off main: the slot is free');
   for (const st of L.FIX_FLOW) assert.ok(L.STATES.includes(st), st);
   assert.deepEqual(SCHEMA.$defs.event.enum, [...L.EVENTS]);
   assert.equal(SCHEMA.properties.$axf.const, L.LINE_FRAME);
@@ -234,7 +243,7 @@ t('transitions: the engine never mutates its input', () => {
 });
 t('transitions: every illegal move throws with the state named', () => {
   let l = fresh();
-  for (const type of ['merged-main', 'regenerated', 'check', 'land', 'landed', 'land-rejected', 'resume', 'rejoin', 'main-moved']) assert.throws(() => L.transition(l, { type, id: 'pr-701', at: T(1) }), /not allowed from waiting/, type);
+  for (const type of ['merged-main', 'regenerated', 'check', 'land', 'landed', 'land-rejected', 'resume', 'rejoin', 'main-moved', 'merged-after-fix', 'smoke-running', 'smoke-passed', 'fix-merge-failed']) assert.throws(() => L.transition(l, { type, id: 'pr-701', at: T(1) }), /not allowed from waiting/, type);
   assert.throws(() => L.transition(l, { type: 'nope', id: 'pr-701' }), /unknown event/);
   assert.throws(() => L.transition(l, { type: 'start', id: 'pr-999', at: T(1) }), /no entry/);
   l = fly(l, 'pr-701', 1);
@@ -310,7 +319,8 @@ t('checking: a cancelled run keeps the entry checking, logs a retry on the attem
 // ------------------------------------------------------------------ red → fix filed, the line advances
 
 // The fix-PR scenario every port replays (fixtures/landing-line-fix-pr.json): 701 goes red, fix attempt 1 goes red too,
-// fix attempt 2 lands, 701 lands on top with only the red checks read; 702 lands in between (the line moves on).
+// fix attempt 2 lands, 701 merges right after it with no second CI run (main has not moved: no clash check), the smoke
+// test on main passes and it is landed; 702 lands in between (the line moves on).
 const H1 = sha('b', 1);
 const fixEntry = (n, pr) => ({ pr, build: `fix-b701-${n}`, branch: fixBranchName('b701', n), title: 'Fix CI: Build 701', head: sha('d', n), fixFor: { entry: 'pr-701', build: 'b701', attempt: n, failedHead: H1, failedChecks: ['android', 'conformance'] } });
 const FIX_EVENTS = [
@@ -335,9 +345,10 @@ const FIX_EVENTS = [
   { type: 'check', id: 'pr-802', at: T(19), runs: [run('success', sha('d', 2), 'android'), run('success', sha('d', 2), 'conformance'), run('success', sha('d', 2), 'web')] },
   { type: 'landed', id: 'pr-802', at: T(20), sha: sha('e', 8) },
   { type: 'start', id: 'pr-701', at: T(21), mainSha: sha('e', 8) },
-  { type: 'merged-main', id: 'pr-701', at: T(22), sha: sha('c', 1) },
-  { type: 'check', id: 'pr-701', at: T(23), runs: [run('success', sha('c', 1), 'android'), run('success', sha('c', 1), 'conformance'), run('failure', sha('c', 1), 'web')] },
-  { type: 'landed', id: 'pr-701', at: T(24), sha: sha('e', 1) },
+  { type: 'merged-after-fix', id: 'pr-701', at: T(22), sha: sha('e', 1), mainSha: sha('e', 8) },
+  { type: 'smoke-running', id: 'pr-701', at: T(23) },
+  { type: 'smoke-passed', id: 'pr-701', at: T(24) },
+  { type: 'landed', id: 'pr-701', at: T(25) },
 ];
 const FIX_IN = { line: fresh(), events: FIX_EVENTS };
 const replay = (line, events, upTo = events.length) => events.slice(0, upTo).reduce((l, ev) => L.transition(l, ev), line);
@@ -409,7 +420,52 @@ t('fix red: the fix leaves as ci-red, attempt 2 is filed off main, never a fix o
   assert.equal(L.view(l).redFixes.length, 3);
   schemaOk(l, 'after three red fixes');
 });
-t('fix landed: the original is fix-landed, takes the slot next, and lands on top with only the red checks read', () => {
+// The merge-after-fix scenarios every port replays (fixtures/landing-line-merge-after-fix.json). Both start where the
+// fix-PR fixture stands after event 20 (fix #802 landed as e8, 701 is fix-landed).
+//   mainMoved:    something else landed on main in between: the merge needs the clash check, then smoke passes, landed.
+//   smokeFailed:  the smoke test fails: the merge is reverted, 701 is fix-merge-failed, the line moves on (703 lands),
+//                 the Fable fix lands on the branch (a new head), 701 rejoins and gets its one CI run on that head.
+const AFTER_FIX_BASE = replay(fresh(), FIX_EVENTS, 20);
+const MERGE = sha('e', 1); const REVERT = sha('e', 5);
+const AFTER_FIX_CASES = {
+  mainMoved: [
+    { type: 'start', id: 'pr-701', at: T(21), mainSha: sha('e', 8) },
+    { type: 'main-moved', id: 'pr-701', at: T(22), mainSha: sha('e', 9) },
+    { type: 'merged-after-fix', id: 'pr-701', at: T(23), sha: MERGE, clash: 'clean' },
+    { type: 'smoke-running', id: 'pr-701', at: T(24), checks: ['lander', 'pipeline', 'account-switch', 'console-health'] },
+    { type: 'smoke-passed', id: 'pr-701', at: T(25) },
+    { type: 'landed', id: 'pr-701', at: T(26) },
+  ],
+  smokeFailed: [
+    { type: 'start', id: 'pr-701', at: T(21), mainSha: sha('e', 8) },
+    { type: 'merged-after-fix', id: 'pr-701', at: T(22), sha: MERGE, mainSha: sha('e', 8) },
+    { type: 'smoke-running', id: 'pr-701', at: T(23) },
+    { type: 'fix-merge-failed', id: 'pr-701', at: T(24), failedChecks: ['lander', 'console-health'], revertSha: REVERT },
+    { type: 'start', id: 'pr-703', at: T(25), mainSha: REVERT },
+    { type: 'merged-main', id: 'pr-703', at: T(26), sha: sha('a', 3) },
+    { type: 'regenerated', id: 'pr-703', at: T(27), head: sha('b', 3) },
+    { type: 'check', id: 'pr-703', at: T(28), runs: [run('success', sha('b', 3))] },
+    { type: 'landed', id: 'pr-703', at: T(29), sha: sha('e', 3) },
+    { type: 'rejoin', id: 'pr-701', at: T(30), head: sha('c', 7) },
+    { type: 'start', id: 'pr-701', at: T(31), mainSha: sha('e', 3) },
+    { type: 'merged-main', id: 'pr-701', at: T(32), sha: sha('a', 7) },
+    { type: 'regenerated', id: 'pr-701', at: T(33), head: sha('b', 7) },
+    { type: 'check', id: 'pr-701', at: T(34), runs: [run('success', sha('b', 7), 'android'), run('success', sha('b', 7), 'conformance'), run('success', sha('b', 7), 'web')] },
+    { type: 'landed', id: 'pr-701', at: T(35), sha: sha('e', 7) },
+  ],
+};
+const statesOf = (l) => Object.fromEntries([...l.entries, ...l.history].map((e) => [e.id, e.state]));
+const AFTER_FIX_IN = Object.fromEntries(Object.entries(AFTER_FIX_CASES).map(([k, events]) => [k, { line: AFTER_FIX_BASE, events }]));
+const afterFixActual = Object.fromEntries(Object.entries(AFTER_FIX_IN).map(([k, c]) => [k, { line: replay(c.line, c.events), states: c.events.map((_, i) => statesOf(replay(c.line, c.events, i + 1))) }]));
+if (WRITE) { writeFileSync(AFTER_FIX, `${JSON.stringify({ $axf: 'landing-line-merge-after-fix@1', note: 'Generated by framework/spec/check-landing-line.mjs --write; for every case a port applies `in.<case>.events` to `in.<case>.line` in order and must answer `out.<case>.line`, with `out.<case>.states[k]` (entry id → state) after event k. The original merges right after its green fix with no second CI run, a smoke test on main decides: framework/spec/LANDING-LINE.md.', in: AFTER_FIX_IN, out: afterFixActual }, null, 1)}\n`); console.log(`wrote ${AFTER_FIX}`); }
+const fxAfter = JSON.parse(readFileSync(AFTER_FIX, 'utf8'));
+t('merge-after-fix fixture: inputs are the ones in this file', () => assert.ok(same(fxAfter.in, AFTER_FIX_IN), 'inputs drifted: run with --write'));
+for (const k of Object.keys(AFTER_FIX_CASES)) {
+  t(`merge-after-fix fixture replay: ${k}, the line and every state on the way`, () => { assert.deepEqual(afterFixActual[k].line, fxAfter.out[k].line); assert.deepEqual(afterFixActual[k].states, fxAfter.out[k].states); });
+  t(`merge-after-fix fixture: every line on the way fits the schema: ${k}`, () => { for (let i = 1; i <= AFTER_FIX_CASES[k].length; i++) schemaOk(replay(AFTER_FIX_BASE, AFTER_FIX_CASES[k], i), `${k} after event ${i}`); });
+}
+
+t('fix landed: the original is fix-landed, takes the slot next, and merges right away with no second CI run', () => {
   let l = replay(fresh(), FIX_EVENTS, 20);
   const e = L.findEntry(l, 'pr-701');
   assert.equal(e.state, 'fix-landed');
@@ -419,40 +475,121 @@ t('fix landed: the original is fix-landed, takes the slot next, and lands on top
   l = L.transition(l, FIX_EVENTS[20]);
   assert.equal(L.findEntry(l, 'pr-701').state, 'landing-on-fix'); assert.equal(L.inFlight(l).id, 'pr-701');
   assert.equal(L.findEntry(l, 'pr-701').attempts.at(-1).onFix, 2);
-  // CI is never read on the head that was red: main (with the fix) goes in first
-  assert.throws(() => L.transition(l, { type: 'check', id: 'pr-701', at: T(22), runs: [run('success', H1, 'android')] }), /not run again on/);
+  // no second CI run: a check is refused whatever it says, on the red head or any other, and mayCheck says no
+  for (const runs of [[run('success', H1, 'android')], [run('success', sha('c', 1), 'android'), run('success', sha('c', 1), 'conformance')], [run('failure', sha('c', 1), 'web')]]) assert.throws(() => L.transition(l, { type: 'check', id: 'pr-701', at: T(22), runs }), /no second CI run after a green fix \(#802 is on main\)/);
+  assert.equal(L.mayCheck(L.findEntry(l, 'pr-701')).ok, false); assert.match(L.mayCheck(L.findEntry(l, 'pr-701'), sha('c', 1)).why, /fix #802 is on main: it merges with no second CI run/);
+  assert.equal(L.mayCheck(L.findEntry(l, 'pr-701'), H1).ok, false);
+  assert.throws(() => L.transition(l, { type: 'land', id: 'pr-701', at: T(22) }), /not allowed from landing-on-fix/);
+  // main has not moved since the fix landed: no clash check, merged right away
+  assert.deepEqual(L.afterFixMerge(L.findEntry(l, 'pr-701'), { mainSha: sha('e', 8) }), { ok: true, ci: false, clashCheck: false, why: 'main is still fix #802 (e8eeeeee): merge right away, no second CI run, no clash check' });
+  assert.throws(() => L.transition(l, { type: 'merged-after-fix', id: 'pr-701', at: T(22) }), /needs the merge commit/);
   l = L.transition(l, FIX_EVENTS[21]);
-  assert.equal(L.mayCheck(L.findEntry(l, 'pr-701')).ok, true); assert.equal(L.mayCheck(L.findEntry(l, 'pr-701'), H1).ok, false);
-  // a check outside the red ones is not read: `web` red on the merged head changes nothing, nor does `web` alone green
-  const only = L.transition(l, { type: 'check', id: 'pr-701', at: T(23), runs: [run('success', sha('c', 1), 'web')] });
-  assert.equal(L.findEntry(only, 'pr-701').state, 'landing-on-fix'); assert.equal(L.findEntry(only, 'pr-701').ci.verdict, 'none');
-  const half = L.transition(l, { type: 'check', id: 'pr-701', at: T(23), runs: [run('success', sha('c', 1), 'android'), run('', sha('c', 1), 'conformance', 'in_progress')] });
-  assert.equal(L.findEntry(half, 'pr-701').ci.verdict, 'running');
-  l = L.transition(l, FIX_EVENTS[22]);
   const g = L.findEntry(l, 'pr-701');
-  assert.equal(g.state, 'landing'); assert.deepEqual(g.ci, { verdict: 'green', at: T(23), runUrl: 'https://x/run/android', by: 'fixed-by-pr', fix: 802, checks: ['android', 'conformance'] });
+  assert.equal(g.state, 'merged-after-fix'); assert.equal(L.inFlight(l).id, 'pr-701', 'on main, it still holds the slot: the smoke test is not done');
+  assert.deepEqual(g.afterFix, { fix: 2, pr: 802, fixSha: sha('e', 8), mainSha: sha('e', 8), mainMoved: false, clash: 'not-needed', mergeSha: sha('e', 1), at: T(22) });
+  assert.deepEqual(g.ci, { verdict: 'green', at: T(22), by: 'fixed-by-pr', fix: 802, checks: ['android', 'conformance'], rerun: false });
   assert.equal(L.view(l).items.find((x) => x.id === 'pr-701').verdict, 'fixed-by-pr');
-  // main moved / merge refused: round again on the fix, never the full cycle
-  const moved = L.transition(l, { type: 'land-rejected', id: 'pr-701', at: T(24), why: 'not mergeable' });
-  assert.equal(L.findEntry(moved, 'pr-701').state, 'landing-on-fix'); assert.equal(L.findEntry(moved, 'pr-701').attempts.at(-1).onFix, 2);
+  assert.equal(L.next(l), null);
+  // its merge is on main: no hand takes it out, and nothing but the smoke test moves it on
+  for (const type of ['pause', 'skip', 'remove']) assert.throws(() => L.transition(l, { type, id: 'pr-701', at: T(23) }), /its merge is on main \(merged-after-fix\)/, type);
+  for (const type of ['landed', 'smoke-passed', 'fix-merge-failed', 'check', 'rejoin', 'main-moved']) assert.throws(() => L.transition(l, { type, id: 'pr-701', at: T(23), sha: sha('e', 1), failedChecks: ['lander'], revertSha: REVERT, head: sha('c', 9) }), /not allowed from merged-after-fix/, type);
+  l = L.transition(l, FIX_EVENTS[22]);
+  assert.equal(L.findEntry(l, 'pr-701').state, 'smoke-running');
+  assert.deepEqual(L.findEntry(l, 'pr-701').smoke, { state: 'running', checks: ['lander', 'pipeline', 'account-switch', 'console-health'], on: sha('e', 1), startedAt: T(23) });
+  assert.deepEqual([...L.SMOKE_CHECKS], ['lander', 'pipeline', 'account-switch', 'console-health']);
+  assert.throws(() => L.transition(l, { type: 'landed', id: 'pr-701', at: T(24) }), /not allowed from smoke-running/, 'never landed before the smoke test passed');
   l = L.transition(l, FIX_EVENTS[23]);
+  assert.equal(L.findEntry(l, 'pr-701').state, 'smoke-passed'); assert.equal(L.findEntry(l, 'pr-701').smoke.state, 'passed'); assert.equal(L.inFlight(l).id, 'pr-701');
+  assert.deepEqual(L.view(l).items.find((x) => x.id === 'pr-701').smoke, { state: 'passed', checks: ['lander', 'pipeline', 'account-switch', 'console-health'] });
+  l = L.transition(l, FIX_EVENTS[24]);
   const done = l.history.at(-1);
-  assert.equal(done.state, 'landed'); assert.match(done.outcome.text, /on top of fix #802/);
+  assert.equal(done.state, 'landed'); assert.equal(done.landedSha, sha('e', 1), 'the merge commit of merged-after-fix');
+  assert.equal(done.outcome.text, 'landed on main as e1eeeeee on top of fix #802, no second CI run; the smoke test passed');
   assert.deepEqual(done.attempts.map((a) => a.result), ['red', 'landed']);
-  assert.deepEqual(done.attempts[1].steps, ['landing-on-fix', 'landing', 'landed']);
+  assert.deepEqual(done.attempts[1].steps, ['landing-on-fix', 'merged-after-fix', 'smoke-running', 'smoke-passed', 'landed']);
+  assert.equal(done.attempts[1].mergeSha, sha('e', 1));
+  assert.equal(L.next(l).id, 'pr-703');
 });
-t('landing on a fix goes red again: the next fix attempt, same way; a conflict with the fix is a conflict fix on the branch', () => {
-  let l = replay(fresh(), FIX_EVENTS, 22);
-  const red = L.transition(l, { type: 'check', id: 'pr-701', at: T(23), runs: [run('failure', sha('c', 1), 'android'), run('success', sha('c', 1), 'conformance')] });
-  const e = L.findEntry(red, 'pr-701');
-  assert.equal(e.state, 'fix-pending'); assert.deepEqual(e.fixes.map((f) => f.state), ['ci-red', 'fix-landed', 'fix-pending']);
-  assert.equal(e.fixes[2].failedHead, sha('c', 1)); assert.deepEqual(e.fixes[2].failedChecks, ['android']); assert.equal(e.fix.branch, 'fix/b701-3');
-  assert.equal(L.mayCheck(e, sha('c', 1)).ok, false);
-  schemaOk(red, 'red on top of a fix');
-  l = replay(fresh(), FIX_EVENTS, 21);
-  const clash = L.transition(l, { type: 'conflict', id: 'pr-701', at: T(22), files: ['framework/core/x.mjs'] });
+t('main moved in between: the merge needs the clash check first, and only then; a clash is a conflict fix on the branch', () => {
+  // main is no longer the fix's merge commit when the slot is taken
+  let l = L.transition(AFTER_FIX_BASE, { type: 'start', id: 'pr-701', at: T(21), mainSha: sha('e', 9) });
+  const plan = L.afterFixMerge(L.findEntry(l, 'pr-701'), { mainSha: sha('e', 9) });
+  assert.deepEqual({ ok: plan.ok, ci: plan.ci, clashCheck: plan.clashCheck }, { ok: true, ci: false, clashCheck: true });
+  assert.equal(plan.why, 'main moved to e9eeeeee since fix #802 landed (e8eeeeee): check for a clash, then merge with no second CI run');
+  assert.throws(() => L.transition(l, { type: 'merged-after-fix', id: 'pr-701', at: T(22), sha: MERGE }), /main moved to e9eeeeee since fix #802 landed \(e8eeeeee\): check for a clash first/);
+  const ok = L.transition(l, { type: 'merged-after-fix', id: 'pr-701', at: T(22), sha: MERGE, clash: 'clean' });
+  assert.deepEqual([L.findEntry(ok, 'pr-701').afterFix.clash, L.findEntry(ok, 'pr-701').afterFix.mainMoved, L.findEntry(ok, 'pr-701').ci.rerun], ['clean', true, false], 'a clash check, still no CI run');
+  // main moves while it holds the slot: it stays in the same attempt, and the clash check is owed
+  l = replay(AFTER_FIX_BASE, AFTER_FIX_CASES.mainMoved, 2);
+  assert.equal(L.findEntry(l, 'pr-701').state, 'landing-on-fix'); assert.equal(L.findEntry(l, 'pr-701').attempts.length, 2, 'no new attempt: there is no cycle to go round again');
+  assert.throws(() => L.transition(l, { type: 'merged-after-fix', id: 'pr-701', at: T(23), sha: MERGE }), /check for a clash first/);
+  const clash = L.transition(l, { type: 'conflict', id: 'pr-701', at: T(23), files: ['framework/core/x.mjs'] });
   assert.equal(L.findEntry(clash, 'pr-701').state, 'fix-filed'); assert.equal(L.findEntry(clash, 'pr-701').fix.kind, 'conflict');
-  assert.equal(L.findEntry(clash, 'pr-701').fix.branch, 'claude/b701', 'a conflict is resolved on the branch');
+  assert.equal(L.findEntry(clash, 'pr-701').fix.branch, 'claude/b701', 'a clash is resolved on the branch');
+  schemaOk(clash, 'a clash with what landed in between');
+  // GitHub refused the merge: once more on the fix, main taken as moved (the clash check runs), never a CI run
+  l = L.transition(replay(AFTER_FIX_BASE, AFTER_FIX_CASES.smokeFailed, 1), { type: 'land-rejected', id: 'pr-701', at: T(22), why: 'not mergeable' });
+  assert.equal(L.findEntry(l, 'pr-701').state, 'landing-on-fix'); assert.equal(L.findEntry(l, 'pr-701').attempts.at(-1).onFix, 2); assert.equal(L.findEntry(l, 'pr-701').attempts.at(-2).result, 'retry');
+  assert.throws(() => L.transition(l, { type: 'merged-after-fix', id: 'pr-701', at: T(23), sha: MERGE }), /is not known: check for a clash first/);
+  assert.equal(L.findEntry(L.transition(l, { type: 'merged-after-fix', id: 'pr-701', at: T(23), sha: MERGE, mainSha: sha('e', 8) }), 'pr-701').afterFix.clash, 'not-needed', 'main read again and it is still the fix');
+  schemaOk(l, 'merge refused on a fix');
+  // unknown is not "has not moved": no fix sha or no main sha means the check runs; no landed fix means no merge at all
+  assert.equal(L.afterFixMerge(L.findEntry(AFTER_FIX_BASE, 'pr-701')).clashCheck, true);
+  assert.deepEqual(L.afterFixMerge(replay(fresh(), FIX_EVENTS, 5).entries[1], { mainSha: sha('e', 8) }), { ok: false, ci: false, clashCheck: false, why: 'fix attempt 1 is fix-open: nothing merges before a fix is on main' });
+  assert.equal(L.afterFixMerge(fresh().entries[0]).ok, false);
+});
+t('smoke test failed: the merge is reverted, the entry is fix-merge-failed with merge sha, revert sha and failed checks, a Fable fix has it', () => {
+  let l = replay(AFTER_FIX_BASE, AFTER_FIX_CASES.smokeFailed, 3);
+  assert.throws(() => L.transition(l, { type: 'fix-merge-failed', id: 'pr-701', at: T(24), revertSha: REVERT }), /needs the smoke checks that failed/);
+  assert.throws(() => L.transition(l, { type: 'fix-merge-failed', id: 'pr-701', at: T(24), failedChecks: ['lander'] }), /needs the revert commit on main/);
+  l = L.transition(l, AFTER_FIX_CASES.smokeFailed[3]);
+  const e = L.findEntry(l, 'pr-701');
+  assert.equal(e.state, 'fix-merge-failed');
+  assert.deepEqual(e.fixMerge, { mergeSha: MERGE, revertSha: REVERT, failedChecks: ['lander', 'console-health'], at: T(24), fix: 2, pr: 802, head: H1 });
+  assert.deepEqual(e.smoke, { state: 'failed', checks: ['lander', 'pipeline', 'account-switch', 'console-health'], on: MERGE, startedAt: T(23), failed: ['lander', 'console-health'], endedAt: T(24) });
+  assert.equal(e.outcome.kind, 'smoke');
+  assert.equal(e.outcome.text, '#701 broke the smoke test on main right after it merged on top of fix #802 (failed: lander, console-health). The merge e1eeeeee was reverted on main as e5eeeeee; a Fable fix has it.');
+  assert.deepEqual({ id: e.fix.id, kind: e.fix.kind, model: e.fix.model, branch: e.fix.branch, priority: e.fix.priority, failing: e.fix.failing, mergeSha: e.fix.mergeSha, revertSha: e.fix.revertSha, ask: e.fix.ask },
+    { id: 'fix-b701-smoke-e1eeeee', kind: 'smoke', model: 'Fable', branch: 'claude/b701', priority: 'P0', failing: ['lander', 'console-health'], mergeSha: MERGE, revertSha: REVERT, ask: 'Fix b701 smoke' });
+  assert.equal(e.needsLook, true, 'said out loud: the host alerts');
+  assert.ok(!e.ci && !e.afterFix, 'it is off main again: no verdict and no merge stand');
+  const a = e.attempts.at(-1);
+  assert.deepEqual([a.result, a.mergeSha, a.revertSha, a.failing, a.fix, a.steps], ['reverted', MERGE, REVERT, ['lander', 'console-health'], 'fix-b701-smoke-e1eeeee', ['landing-on-fix', 'merged-after-fix', 'smoke-running', 'fix-merge-failed']]);
+  assert.equal(L.inFlight(l), null); assert.equal(L.next(l).id, 'pr-703', 'the revert is on main: the line moves on');
+  const v = L.view(l).items.find((x) => x.id === 'pr-701');
+  assert.deepEqual([v.label, v.tone, v.fix], ['Fix merge failed', 'danger', 'fix-b701-smoke-e1eeeee']);
+  assert.deepEqual(v.fixMerge, { mergeSha: MERGE, revertSha: REVERT, failedChecks: ['lander', 'console-health'], at: T(24) });
+  assert.deepEqual(L.chip(l).fixMergeFailed, ['pr-701']); assert.equal(L.chip(l).tone, 'warning'); assert.deepEqual(L.chip(l).needsLook, ['pr-701']);
+  // nothing but its fix moves it on: no CI on the head that was merged, no start, no second merge
+  for (const ev of [{ type: 'start' }, { type: 'check', runs: [run('success', H1)] }, { type: 'merged-after-fix', sha: MERGE, clash: 'clean' }, { type: 'smoke-running' }, { type: 'land' }, { type: 'landed', sha: MERGE }]) assert.throws(() => L.transition(l, { ...ev, id: 'pr-701', at: T(25) }), /not allowed from fix-merge-failed/, ev.type);
+  assert.equal(L.mayCheck(e, sha('c', 7)).ok, false, 'no CI run while the fix is on its way');
+  assert.throws(() => L.transition(l, { type: 'rejoin', id: 'pr-701', at: T(25), head: H1 }), /new head/);
+  // a pause keeps the place and resumes to fix-merge-failed with its words; a skip by hand stays possible
+  let p = L.transition(l, { type: 'pause', id: 'pr-701', at: T(25), by: 'Brett' });
+  p = L.transition(p, { type: 'resume', id: 'pr-701', at: T(26), by: 'Brett' });
+  assert.equal(L.findEntry(p, 'pr-701').state, 'fix-merge-failed'); assert.equal(L.findEntry(p, 'pr-701').outcome.kind, 'smoke'); schemaOk(p, 'resumed onto a failed fix merge');
+  assert.equal(L.transition(l, { type: 'skip', id: 'pr-701', at: T(25), by: 'Brett' }).history.at(-1).state, 'skipped');
+  // the fix lands on the branch: it rejoins on the new head and gets its one CI run there, the full cycle
+  l = replay(AFTER_FIX_BASE, AFTER_FIX_CASES.smokeFailed, 10);
+  const r = L.findEntry(l, 'pr-701');
+  assert.equal(r.state, 'waiting'); assert.equal(r.head, sha('c', 7)); assert.ok(!r.fix && !r.outcome && !r.needsLook && !r.smoke);
+  assert.equal(r.fixMerge.revertSha, REVERT, 'what the failed merge cost stays on the entry');
+  assert.equal(L.mayCheck(r).ok, true); assert.equal(L.mayCheck(r, H1).ok, false, 'never again on the head that was red');
+  l = replay(AFTER_FIX_BASE, AFTER_FIX_CASES.smokeFailed);
+  const done = l.history.at(-1);
+  assert.equal(done.id, 'pr-701'); assert.equal(done.state, 'landed'); assert.equal(done.outcome.text, 'landed on main as e7eeeeee');
+  assert.deepEqual(done.attempts.map((x) => x.result), ['red', 'reverted', 'landed']);
+  assert.deepEqual(l.history.map((h) => `${h.id}:${h.state}`), ['pr-801:ci-red', 'pr-702:landed', 'pr-802:landed', 'pr-703:landed', 'pr-701:landed']);
+});
+t('validateLine: an entry on main needs its merge commit, a smoke state its smoke record, fix-merge-failed its record', () => {
+  const onMain = replay(AFTER_FIX_BASE, AFTER_FIX_CASES.smokeFailed, 3);
+  const strip = (l, f) => ({ ...l, entries: l.entries.map((e) => { const x = { ...e }; if (e.id === 'pr-701') delete x[f]; return x; }) });
+  assert.ok(L.validateLine(strip(onMain, 'afterFix')).errors.includes('entry.afterFix missing while smoke-running pr-701'));
+  assert.ok(L.validateLine(strip(onMain, 'smoke')).errors.includes('entry.smoke missing while smoke-running pr-701'));
+  const failed = replay(AFTER_FIX_BASE, AFTER_FIX_CASES.smokeFailed, 4);
+  assert.ok(L.validateLine(strip(failed, 'fixMerge')).errors.includes('entry.fixMerge missing while fix-merge-failed pr-701'));
+  assert.equal(L.normFixMerge({ mergeSha: MERGE, revertSha: REVERT, failedChecks: [] }), null); assert.equal(L.normFixMerge({ mergeSha: MERGE, failedChecks: ['lander'] }), null);
+  assert.deepEqual(L.normEntry(L.findEntry(failed, 'pr-701')).fixMerge, L.findEntry(failed, 'pr-701').fixMerge, 'normEntry keeps the record');
 });
 t('hands in the fix flow: pause keeps the place and resumes to where the fix stands; a fix taken out by hand is pending again', () => {
   let l = replay(fresh(), FIX_EVENTS, 5);
@@ -622,7 +759,7 @@ t('sequences: any run of events either applies cleanly or throws; the line is ne
       const type = L.EVENTS[rnd(L.EVENTS.length)]; const id = ids[rnd(ids.length)]; k += 1;
       const at = `2026-11-15T${String(Math.floor(k / 60) % 24).padStart(2, '0')}:${String(k % 60).padStart(2, '0')}:00Z`;
       const head = sha('b', rnd(10));
-      const ev = { type, id, at, by: 'fuzz', why: 'fuzz', to: rnd(5), head, sha: head, mainSha: sha('f', rnd(10)), files: rnd(2) ? ['a.css'] : [],
+      const ev = { type, id, at, by: 'fuzz', why: 'fuzz', to: rnd(5), head, sha: head, mainSha: sha('f', rnd(10)), files: rnd(2) ? ['a.css'] : [], ...(rnd(2) ? { clash: 'clean' } : {}), failedChecks: rnd(4) ? ['lander'] : [], revertSha: sha('e', rnd(10)),
         entry: { pr: 700 + rnd(12), build: `b${rnd(6)}`, head, title: 'Fuzz', ...(rnd(3) === 0 ? { fixFor: { entry: ids[rnd(4)], attempt: 1 + rnd(3) } } : {}) }, runs: [run(conclusions[rnd(conclusions.length)], rnd(3) ? (L.findEntry(l, id)?.head || head) : sha('z'))] };
       let next;
       try { next = L.transition(l, ev); applied += 1; } catch (e) { refused += 1; assert.ok(e instanceof Error && e.message, 'a refusal is an Error with words'); continue; }
