@@ -25,10 +25,19 @@
  *   Sonnet or Haiku) · claudeAccount ('' = the launcher's worker routing, else a saved Claude account's name) ·
  *   timeLimitMin (5-120, default 25: a check-in older than this is ended by the next run).
  * `set` also takes the short names interval=, model=, account=, timeout= (input only).
- * It never queues or starts a build: it has no such command (deploy/claude-loop/test.sh).
  *
- * Environment: AXF_LOOP_DATA (the data folder), AXF_LOOP_SHARED (the shared folder), AXF_SYSTEMD_DIR, AXF_SYSTEMCTL,
- * AXF_TMUX (tests).
+ * Brett's orders (the one way the check-in moves a build forward). It never queues, starts or releases a build on its
+ * own. A line in the memory file tagged BRETT ORDER or BRETT STANDING ORDER (Brett's own words, written by him or
+ * relayed by Claude from his voice or chat) that says to queue a named build, optionally when a condition is met, is
+ * Brett queueing it: parseOrders() reads those lines, queueDecision() is the guard, queueOnOrder() does it through
+ * Pipeline 2 (send, split, wait for the split, queue), notes the result in the memory file and pushes Brett once.
+ * A note that is not tagged authorizes nothing. A held or stopped build stays so unless the order names it.
+ *   node deploy/claude-loop/loop.mjs orders [--json]                       the orders in the memory file
+ *   node deploy/claude-loop/loop.mjs follow-order <build> [--met "<how>"]  act on Brett's order for one build; --met
+ *                                                                          says how a free-text condition was checked
+ *
+ * Environment: AXF_LOOP_DATA (the data folder), AXF_LOOP_SHARED (the shared folder), AXF_LOOP_REPO (the checkout the
+ * pipeline commands run from), AXF_SYSTEMD_DIR, AXF_SYSTEMCTL, AXF_TMUX, AXF_LOOP_NOTIFY_LOG (tests).
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -165,10 +174,204 @@ export function status({ env = process.env, at = new Date().toISOString() } = {}
   return st;
 }
 
+// ------------------------------------------------------------------ Brett's orders: the only way a build is queued here
+/** The tag that makes a memory line Brett's order. Upper case, exactly; nothing else authorizes a queue. */
+export const ORDER_TAG_RE = /\bBRETT (STANDING )?ORDER\b/;
+/** The check-in's own result line for an order (never read as an order, whatever it quotes). */
+export const RESULT_TAG = 'ORDER RESULT';
+const RESULT_RE = /\bORDER RESULT ([A-Za-z0-9][A-Za-z0-9._-]*): (queued|failed)\b/;
+const ID_RE = /^[a-z0-9][a-z0-9._]*(?:-[a-z0-9._]+)+$/; // a build ID: lower case, at least one hyphen
+const COND_WORDS = ['when', 'once', 'after', 'if'];
+const bare = (tok) => tok.replace(/^[`"'“”‘’([{<*_]+|[`"'“”‘’)\]}>*_.,;:!?]+$/g, '');
+const LANDED = Object.freeze(['landed', 'complete']);
+const BUILT = Object.freeze(['build-complete', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main', 'built', 'landing', ...LANDED]);
+
+/** A condition's words → { text, build, state }: build + state ('landed' | 'built') when it is another build's progress. */
+function parseCondition(text) {
+  const t = text.replace(/[\s.;,]+$/, '').trim();
+  if (!t) return null;
+  const toks = t.split(/\s+/).map(bare);
+  const build = toks.find((x) => ID_RE.test(x)) || '';
+  const state = /\b(lands|landed|merges|merged)\b/i.test(t) ? 'landed' : /\b(built|builds|completes?|completed|finishes|finished|done)\b/i.test(t) ? 'built' : '';
+  return { text: t, build: build && state ? build : '', state: build && state ? state : '' };
+}
+
+/**
+ * The memory file → Brett's orders to queue a build. Only a line tagged BRETT ORDER / BRETT STANDING ORDER counts; any
+ * other line (a note, a task, a plan of Claude's own) is ignored. Each order:
+ *   { n (line number), raw, text (the words after the tag), standing, build, condition: null | { text, build, state }, done }
+ * An order that does not say "queue" with a build ID, or says not to, is not a queue order and is left out. `done`: the
+ * line is ticked ([x]) or the file holds the check-in's "ORDER RESULT <build>: queued" line for it.
+ */
+export function parseOrders(memory) {
+  const lines = String(memory ?? '').split('\n');
+  const queued = new Set(lines.map((l) => RESULT_RE.exec(l)).filter((m) => m && m[2] === 'queued').map((m) => m[1]));
+  const orders = [];
+  lines.forEach((raw, i) => {
+    const tag = ORDER_TAG_RE.exec(raw);
+    if (!tag || raw.includes(RESULT_TAG)) return;
+    const text = raw.slice(tag.index + tag[0].length).replace(/^[\s:*_–—-]+/, '').trim();
+    const toks = text.split(/\s+/).filter(Boolean);
+    const qi = toks.findIndex((x) => /^(re-?)?queue[sd]?$/i.test(bare(x)));
+    if (qi < 0) return;
+    if (toks.slice(Math.max(0, qi - 3), qi).some((x) => /^(not|never|no|don['’]?t|do(es)?n['’]?t|cannot|can['’]?t|stop)$/i.test(bare(x)))) return;
+    const bi = toks.findIndex((x, j) => j > qi && ID_RE.test(bare(x)));
+    if (bi < 0) return;
+    // the condition: "queue <build> when …", or "when …, queue <build>"
+    const after = toks.findIndex((x, j) => j > bi && COND_WORDS.includes(bare(x).toLowerCase()));
+    const before = toks.findIndex((x, j) => j < qi && COND_WORDS.includes(bare(x).toLowerCase()));
+    const cond = after >= 0 ? toks.slice(after + 1).join(' ') : before >= 0 ? toks.slice(before + 1, qi).join(' ').replace(/[\s,]*(then|please)?$/i, '') : '';
+    const build = bare(toks[bi]);
+    orders.push({ n: i + 1, raw, text, standing: !!tag[1], build, condition: parseCondition(cond), done: /^\s*(?:[-*+]\s*)?\[[xX]\]/.test(raw) || queued.has(build) });
+  });
+  return orders;
+}
+
+/**
+ * The guard. May the check-in queue this build now? Only for an open order of Brett's that names it, with its condition
+ * met. → { allow, reason, order, release, say }; reason: 'brett-order' | 'no-order' | 'held' | 'done' | 'condition-not-met'.
+ *   build         the build ID
+ *   orders        parseOrders(memory)
+ *   state         what is known of the build: { held } (a held or stopped build is released only for an order naming it)
+ *   conditionMet  true/false, or (condition, order) => true/false; asked only for an order that has a condition
+ */
+export function queueDecision({ build, orders = [], state = null, conditionMet = false } = {}) {
+  const id = String(build ?? '').trim();
+  const held = !!(state && (state.held || state.pipeline?.heldAt));
+  const mine = (Array.isArray(orders) ? orders : []).filter((o) => o && o.build === id && id);
+  if (!mine.length) return { allow: false, reason: held ? 'held' : 'no-order', order: null, release: false, say: held ? `${id} is held or stopped and no order of Brett's names it: it stays stopped.` : `No order of Brett's names ${id || 'that build'}: the check-in never queues a build on its own.` };
+  const open = mine.filter((o) => !o.done);
+  if (!open.length) return { allow: false, reason: 'done', order: mine[0], release: false, say: `Brett's order for ${id} was already carried out.` };
+  const met = (o) => !o.condition || (typeof conditionMet === 'function' ? conditionMet(o.condition, o) === true : conditionMet === true);
+  const order = open.find(met);
+  if (!order) return { allow: false, reason: 'condition-not-met', order: open[0], release: false, say: `Brett's order for ${id} waits for its condition: ${open[0].condition.text}.` };
+  return { allow: true, reason: 'brett-order', order, release: held, say: `Brett ordered it${order.condition ? ` (condition met: ${order.condition.text})` : ''}: ${id} goes to the Queue.` };
+}
+
+/** Is the build split and ready to queue (status split, steps there, a model on each)? → { ready, failed, fable, steps, why } */
+export function splitReady(b) {
+  const status = String(b?.status ?? ''); const steps = Array.isArray(b?.stepList) ? b.stepList : Array.isArray(b?.steps) ? b.steps : [];
+  const fable = steps.filter((x) => String(x?.model ?? '').toLowerCase() === 'fable').length;
+  const base = { ready: false, failed: false, fable, steps: steps.length };
+  if (!b) return { ...base, why: 'not in the builds store yet' };
+  if (['failed', 'rejected'].includes(status)) return { ...base, failed: true, why: `it is ${status}` };
+  if (!['split', 'pending', 'splitting'].includes(status)) return { ...base, ready: true, why: `already past the split (${status})` };
+  if (status === 'splitting' || !steps.length) return { ...base, why: `${status || 'no status'}, ${steps.length} step(s)` };
+  if (steps.some((x) => !String(x?.model ?? '').trim())) return { ...base, why: 'a step has no model yet' };
+  return { ...base, ready: true, why: `${status}, ${steps.length} step(s), ${fable} on Fable` };
+}
+
+const repoOf = (env) => resolve(env.AXF_LOOP_REPO || join(HERE, '..', '..'));
+const lastLine = (t) => String(t || '').trim().split('\n').pop() || '';
+/**
+ * The Pipeline 2 commands the queue path runs, each (buildId, env) → { ok, out, error, json }. queueOnOrder() takes a
+ * replacement for any of them (`commands`), which is how the tests run it without a pipeline.
+ */
+export function pipelineCommands() {
+  const node = (env, file, args, timeout) => {
+    const r = sh(process.execPath, [join(repoOf(env), ...file), ...args, '--json'], { timeout, cwd: repoOf(env), env: { ...env, AXF_ACTOR: 'brett (order, by the check-in)' } });
+    const line = lastLine(r.stdout); let json = null; try { json = JSON.parse(line); } catch { json = null; }
+    const ok = !r.error && r.status === 0 && json?.ok !== false;
+    return { ok, out: String(json?.say || line).slice(0, 300), error: ok ? '' : String(json?.error || lastLine(r.stderr) || line || r.error?.message || `exit ${r.status}`).slice(0, 300), json };
+  };
+  const PIPE = ['apps', 'console-web', 'plugins', 'build-orchestrator', 'pipeline.mjs'];
+  const TREE = ['apps', 'console-web', 'plugins', 'plan-studio-2', 'tree.mjs'];
+  return {
+    show: (id, env) => node(env, PIPE, ['show', id], 60e3),                                  // the build as the pipeline sees it
+    tree: (id, env) => node(env, TREE, ['build', id], 300e3),                                // send the plan as a build
+    split: (id, env) => node(env, PIPE, ['split', id, '--provider', 'claude'], 1500e3),      // design its steps
+    release: (id, env) => node(env, PIPE, ['release', id], 120e3),                           // a held build the order names
+    queue: (id, env) => node(env, PIPE, ['queue', id], 660e3),
+  };
+}
+
+/** One alert to Brett's phone through the console's alert hub. AXF_LOOP_NOTIFY_LOG=<file> records it instead (tests). */
+export function pushBrett(alert, env = process.env) {
+  if (env.AXF_LOOP_NOTIFY_LOG) { appendFileSync(env.AXF_LOOP_NOTIFY_LOG, `${JSON.stringify(alert)}\n`); return { sent: true }; } // axf-data: not data (test sink)
+  const name = env.AXF_PIPELINE_CONSOLE || 'axf-console';
+  if (name === 'off') return { sent: false, why: 'AXF_PIPELINE_CONSOLE=off' };
+  const cmd = `curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $AXF_TOKEN" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${env.AXF_CONSOLE_PORT || 7090}/api/alerts"`;
+  const r = env.AXF_IN_CONSOLE === '1' ? sh('sh', ['-c', cmd], { input: JSON.stringify(alert), timeout: 30e3, env }) : sh('docker', ['exec', '-i', name, 'sh', '-c', cmd], { input: JSON.stringify(alert), timeout: 30e3 });
+  const code = String(r.stdout || '').trim();
+  return !r.error && r.status === 0 && /^2\d\d$/.test(code) ? { sent: true } : { sent: false, why: code && code !== '000' ? `the console refused it (HTTP ${code})` : 'the console did not answer' };
+}
+
+/** One line into the memory file's "## Log" section (the end of the file when it has none). */
+function noteInMemory(file, line) {
+  let text = ''; try { text = readFileSync(file, 'utf8'); } catch { text = ''; }
+  const lines = text.replace(/\n+$/, '').split('\n'); const log = lines.findIndex((l) => /^##\s+Log\b/.test(l));
+  let at = lines.length;
+  if (log >= 0) { const next = lines.findIndex((l, i) => i > log && /^##\s/.test(l)); at = next >= 0 ? next : lines.length; while (at > log + 1 && !lines[at - 1].trim()) at -= 1; }
+  lines.splice(at, 0, line);
+  mkdirSync(dirname(file), { recursive: true }); const t = `${file}.${process.pid}.tmp`; writeFileSync(t, `${lines.join('\n').replace(/^\n+/, '')}\n`); renameSync(t, file); // axf-data: not data (the check-in's own memory file, outside the checkout)
+}
+
+const easternStamp = (d) => `${d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET`;
+const sleepSync = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+
+/**
+ * Queue one build because Brett ordered it. Nothing happens without an open order of his that names the build, with its
+ * condition met (queueDecision): no command runs, nothing is written, nobody is pushed. With one, through Pipeline 2:
+ * send the plan as a build (when it is not in the builds store yet), release it when it is held and the order names it,
+ * split it with Claude, wait until it is split with a model on every step, then queue it. The result goes into the
+ * memory file as one "ORDER RESULT" line naming the order, and to Brett as one push.
+ *   build         the build ID
+ *   conditionMet  for a condition in free words: true/false or (condition, order) => bool, i.e. the caller checked it.
+ *                 A condition on another build ("when <build> lands / is built") is checked here, live.
+ *   commands      replacements for pipelineCommands() entries · push (alert, env) · sleep (ms) · now () => Date
+ *   waitMs / pollMs   how long to wait for the split (10 minutes), and how often to look (15 seconds)
+ * → { ok, queued, reason, order, steps: [{ step, ok, out }], note, pushed, say }
+ */
+export function queueOnOrder({ build, conditionMet = false, how = '', env = process.env, commands = {}, push = pushBrett, sleep = sleepSync, now = () => new Date(), waitMs = 600e3, pollMs = 15e3 } = {}) {
+  const id = String(build ?? '').trim(); const p = paths(env); const cmds = { ...pipelineCommands(), ...commands };
+  let memory = ''; try { memory = readFileSync(p.memory, 'utf8'); } catch { memory = ''; }
+  const orders = parseOrders(memory);
+  const read = (x) => { try { const r = cmds.show(x, env); return r?.ok ? (r.json?.build ?? null) : null; } catch { return null; } };
+  // no order names it: stop before anything is read or run
+  if (!orders.some((o) => o.build === id && id)) { const d = queueDecision({ build: id, orders }); return { ok: false, queued: false, reason: d.reason, order: null, steps: [], note: '', pushed: false, say: d.say }; }
+  let state = read(id);
+  const met = (c, o) => {
+    if (c.build && c.state) { const s = String(read(c.build)?.status ?? ''); return (c.state === 'landed' ? LANDED : BUILT).includes(s); }
+    return typeof conditionMet === 'function' ? conditionMet(c, o) === true : conditionMet === true;
+  };
+  const d = queueDecision({ build: id, orders, state, conditionMet: met });
+  if (!d.allow) return { ok: false, queued: false, reason: d.reason, order: d.order, steps: [], note: '', pushed: false, say: d.say };
+
+  const steps = []; let error = '';
+  const step = (name, fn) => { if (error) return null; let r; try { r = fn() || {}; } catch (e) { r = { ok: false, error: String(e?.message || e).slice(0, 300) }; } steps.push({ step: name, ok: !!r.ok, out: String((r.ok ? r.out : r.error) || '').slice(0, 300) }); if (!r.ok) error = `${name}: ${r.error || r.out || 'failed'}`; return r; };
+  if (!state) { step('send', () => cmds.tree(id, env)); if (!error) state = read(id); }
+  if (d.release && !error) { step('release', () => cmds.release(id, env)); if (!error) state = read(id); }
+  let ready = splitReady(state);
+  if (!error && !(ready.ready && String(state?.status) !== 'pending')) step('split', () => cmds.split(id, env));
+  step('wait for the split', () => {
+    const until = now().getTime() + waitMs;
+    for (;;) {
+      ready = splitReady(read(id));
+      if (ready.ready) return { ok: true, out: ready.why };
+      if (ready.failed) return { ok: false, error: ready.why };
+      if (now().getTime() >= until) return { ok: false, error: `not split after ${Math.round(waitMs / 60e3)} min (${ready.why})` };
+      sleep(pollMs);
+    }
+  });
+  const q = step('queue', () => cmds.queue(id, env));
+  const queued = !error;
+  const words = d.order.text.replace(/\s+/g, ' ').slice(0, 200);
+  const result = queued ? `queued${ready.steps ? ` (${ready.steps} step${ready.steps === 1 ? '' : 's'}, ${ready.fable} on Fable)` : ''}${q?.out ? `: ${q.out}` : ''}` : `failed (${error})`;
+  const note = `- ${easternStamp(now())} ${RESULT_TAG} ${id}: ${result}. Brett's ${d.order.standing ? 'standing order' : 'order'} (line ${d.order.n}): "${words}"${d.order.condition ? `. Condition met: ${d.order.condition.text}${how ? ` (${String(how).slice(0, 160)})` : ''}` : ''}${d.release ? '. It was held; the order names it, so it was released' : ''}.`;
+  let noted = true; try { noteInMemory(p.memory, note); } catch { noted = false; }
+  const alert = { source: 'pipeline', key: `check-in:order:${id}:${now().toISOString()}`, severity: queued ? 'info' : 'error', link: 'view:pipeline',
+    title: queued ? `Queued ${id} on your order` : `Could not queue ${id} on your order`,
+    body: (queued ? `You said: "${words}". ${d.order.condition ? `The condition is met (${d.order.condition.text}). ` : ''}It is split${ready.steps ? ` into ${ready.steps} step${ready.steps === 1 ? '' : 's'}` : ''} and in the Queue.` : `You said: "${words}". It stopped at ${error}. The check-in tries again on its next run.`).slice(0, 1500),
+    meta: { kind: queued ? 'check-in.order-queued' : 'check-in.order-failed', build: id, by: 'check-in' } }; // flat: the console refuses nested meta
+  let pushed = false; try { pushed = push(alert, env)?.sent === true; } catch { pushed = false; }
+  return { ok: queued, queued, reason: queued ? 'brett-order' : 'failed', order: d.order, steps, note: noted ? note : '', pushed, say: queued ? `${id} is queued on Brett's order.` : `${id} was not queued: ${error}` };
+}
+
 function main(argv) {
   const json = argv.includes('--json'); const shOut = argv.includes('--sh');
   const bi = argv.indexOf('--by'); const by = (bi >= 0 && argv[bi + 1]) || process.env.AXF_ACTOR || 'cli';
-  const rest = argv.filter((a, i) => !a.startsWith('--') && !(bi >= 0 && i === bi + 1));
+  const mti = argv.indexOf('--met');
+  const rest = argv.filter((a, i) => !a.startsWith('--') && !(bi >= 0 && i === bi + 1) && !(mti >= 0 && i === mti + 1));
   const [cmd = 'get', ...args] = rest;
   const print = (o, text) => { console.log(json ? JSON.stringify(o) : text); };
   const refuse = (e) => { process.exitCode = e.code === 'invalid' ? 2 : 1; print({ ok: false, error: e.message, code: e.code || 'error', key: e.key || '' }, `refused: ${e.message}`); };
@@ -188,11 +391,23 @@ function main(argv) {
     }
     if (cmd === 'run') { const r = runNow({ by }); if (!r.ok) process.exitCode = 1; return print(r, r.ok ? r.say : `failed: ${r.error}`); }
     if (cmd === 'apply') { const r = apply(); if (!r.ok) process.exitCode = 1; return print(r, `interval ${r.everyMin} min · timer ${r.timer}${r.ran ? ' · a requested check-in started' : ''}${r.note ? ` · ${r.note}` : ''}`); }
+    if (cmd === 'orders') {
+      let memory = ''; try { memory = readFileSync(paths().memory, 'utf8'); } catch { memory = ''; }
+      const orders = parseOrders(memory);
+      return print({ ok: true, orders }, orders.map((o) => `${o.done ? '[done] ' : ''}${o.build}${o.condition ? `  when ${o.condition.text}` : ''}  (${o.standing ? 'standing order' : 'order'}, line ${o.n})`).join('\n') || 'No order of Brett\'s to queue a build.');
+    }
+    if (cmd === 'follow-order') {
+      if (!args[0]) { process.exitCode = 2; return print({ ok: false, error: 'follow-order takes a build ID', code: 'usage' }, 'usage: loop.mjs follow-order <build> [--met "<how the condition was checked>"]'); }
+      const mi = argv.indexOf('--met'); const how = mi >= 0 ? String(argv[mi + 1] ?? '') : '';
+      const r = queueOnOrder({ build: args[0], conditionMet: mi >= 0 && !!how.trim() && !how.startsWith('--'), how });
+      if (!r.ok) process.exitCode = r.reason === 'failed' ? 1 : 3;
+      return print(r, r.say);
+    }
     if (cmd === 'status') {
       const st = status();
       return print({ ok: true, ...st }, [`check-in: ${st.settings.checkinOn ? 'on' : 'off'} · every ${st.settings.everyMin} min · ${st.settings.claudeModel}${st.settings.claudeAccount ? ` · ${st.settings.claudeAccount}` : ''}`, st.host ? `timer ${st.timer.state}${st.timer.next ? `, next ${st.timer.next}` : ''}` : `seen from the console (host status of ${st.seenAt || 'never'})`, st.session ? `running: ${st.session}` : 'not running now', ...st.lastRuns.slice(-3)].join('\n'));
     }
-    process.exitCode = 2; return print({ ok: false, error: `unknown command "${cmd}"`, code: 'usage' }, 'usage: loop.mjs get [key] | set key=value… | on | off | run | status | apply   [--json] [--by who]');
+    process.exitCode = 2; return print({ ok: false, error: `unknown command "${cmd}"`, code: 'usage' }, 'usage: loop.mjs get [key] | set key=value… | on | off | run | status | apply | orders | follow-order <build> [--met how]   [--json] [--by who]');
   } catch (e) { return refuse(e); }
 }
 
