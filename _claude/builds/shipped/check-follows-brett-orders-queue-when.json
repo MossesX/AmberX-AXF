@@ -1,0 +1,154 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-check-follows-brett-orders-queue-when",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-03T10:10:46Z",
+ "build": {
+  "id": "check-follows-brett-orders-queue-when",
+  "title": "Check-in follows Brett orders: queue when Brett ordered it, never on its own",
+  "profile": "all",
+  "category": "",
+  "priority": "P1",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "I am me. If I tell him to queue a build, that is me. He only cannot do it on his own.",
+  "verbatim": true,
+  "at": "",
+  "source": "voice",
+  "by": "check-follows-brett-orders-queue-when--s5",
+  "addenda": []
+ },
+ "brief": "# Check-in follows Brett orders: queue when Brett ordered it, never on its own: step s5\n\nBuild check-follows-brett-orders-queue-when (Pipeline 2.0), step s5 of 5. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/check-follows-brett-orders-queue-when--s5 (already cut from main) · branch claude/check-follows-brett-orders-queue-when--s5.\n\n## Your step\nRun the deploy/claude-loop tests plus node framework/spec/check-json-data-writes.mjs and node framework/cli/tracker.mjs --check. Write _claude/builds/reports/check-follows-brett-orders-queue-when.md covering the rule before and after, the tag format, the Pipeline 2 path and the test results. Add the THREADS.md row. Push the branch and open the PR, noting there is no UI so there is no API surface to add. Commit.\n\nFiles: _claude/builds/reports/check-follows-brett-orders-queue-when.md, _claude/THREADS.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett (voice, Dec 2 10:44 PM): \"I am me. If I tell him to queue a build, that is me. He only cannot do it on his own.\" Change deploy/claude-loop/brief.md line 6 (and any matching rule in loop.mjs / README / tests): the check-in still never queues, starts or releases a build ON ITS OWN, but when the memory file holds an order from Brett (lines tagged BRETT ORDER / BRETT STANDING ORDER, written by Brett or by Claude relaying Brett's voice/chat words) to queue a build or to queue it when a condition is met, the check-in checks the condition and queues it through Pipeline 2 (tree.mjs build, pipeline.mjs split --provider claude, wait for status split with Fable steps, pipeline.mjs queue), notes what it did, and pushes Brett. A note from Claude that is NOT tagged as Brett's order still does not authorize a queue. Stopped/held builds still stay stopped unless Brett's order names them. Update loop.test.mjs to cover: order present + condition met => queues; untagged note => does not; no order => does not. Small, one step, Fable.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-check-follows-brett-orders-queue-when--s5--paulie",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-03T07:39:27.688Z",
+   "endedAt": "2026-12-03T07:45:44.630Z",
+   "exit": 0,
+   "costUsd": 1.3729
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Rewrite the check-in rule in deploy/claude-loop/brief.md (line 6): the check-in still never queues, starts or releases a build on its own, but when the memory file holds a line tagged BRETT ORDER or BRETT STANDING ORDER to queue a build (now or when a condition is met), it checks the condition and queues that build through Pipeline 2, notes what it did and pushes Brett. State that an untagged Claude note never authorizes a queue, and that stopped or held builds stay stopped unless Brett's order names them. Commit.",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-12-03T07:39:27.688Z",
+   "doneAt": "2026-12-03T07:41:45.059Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "- In deploy/claude-loop/loop.mjs, add order parsing for the memory file. Only lines tagged BRETT ORDER or BRETT STANDING ORDER count; untagged notes are ignored. Read the target build id and an optional condition from each tagged line. Make the existing never-queue guard allow a queue only for a parsed Brett order whose condition is met. Keep stopped and held builds blocked unless the order names them. Export the parser and decision function so they can be tested. Commit.\n- Add the queue path to deploy/claude-loop/loop.mjs for an authorized order, through Pipeline 2: run tree.mjs build, then pipeline.mjs split --provider claude, then wait until the status is split with its Fable steps, then pipeline.mjs queue. Write a note line in the memory file naming the order it acted on and the result, and send one push to Brett. Make each command injectable so tests can fake it. Commit.",
+   "model": "Fable",
+   "estimate": "30 min",
+   "estimateMin": 30,
+   "startedAt": "2026-12-03T07:41:52.477Z",
+   "doneAt": "2026-12-03T07:43:12.194Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Update deploy/claude-loop/README.md to describe the new rule: never queue on its own, and queue only on a BRETT ORDER or BRETT STANDING ORDER tag. Cover the tag format, what counts as a condition, the Pipeline 2 sequence it runs, and that stopped or held builds are only touched when an order names them. Commit.",
+   "model": "Fable",
+   "estimate": "8 min",
+   "estimateMin": 8,
+   "startedAt": "2026-12-03T07:41:45.059Z",
+   "doneAt": "2026-12-03T07:41:52.477Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Extend deploy/claude-loop/loop.test.mjs with fake pipeline commands. Cover four cases: a tagged order whose condition is met queues the build (tree build, split, wait for split, queue, note, push); an untagged Claude note does not queue; no order does not queue; a held build that the order does not name is not queued. Run the tests until they are green. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T07:43:12.194Z",
+   "doneAt": "2026-12-03T07:43:41.217Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Run the deploy/claude-loop tests plus node framework/spec/check-json-data-writes.mjs and node framework/cli/tracker.mjs --check. Write _claude/builds/reports/check-follows-brett-orders-queue-when.md covering the rule before and after, the tag format, the Pipeline 2 path and the test results. Add the THREADS.md row. Push the branch and open the PR, noting there is no UI so there is no API surface to add. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-03T07:43:41.217Z",
+   "doneAt": "2026-12-03T07:45:20.122Z",
+   "actualMin": 2,
+   "done": true
+  }
+ ],
+ "branch": "claude/check-follows-brett-orders-queue-when--s5",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1078,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1078"
+ },
+ "landedCommit": "a696a0ccff8b8a6b4fa57b1e17d70435f8e4b69b",
+ "commits": [
+  "132db2919244de51ff1369d928c777c17431c1b6"
+ ],
+ "mergedAt": "2026-12-03T10:05:26.729Z",
+ "landedAt": "2026-12-03T07:52:42Z",
+ "files": [
+  "_claude/THREADS.md",
+  "_claude/builds/reports/check-follows-brett-orders-queue-when.md",
+  "deploy/claude-loop/test.sh"
+ ],
+ "areas": [
+  {
+   "kind": "deploy",
+   "id": "deploy",
+   "files": [
+    "deploy/claude-loop/test.sh"
+   ]
+  },
+  {
+   "kind": "docs",
+   "id": "docs",
+   "files": [
+    "_claude/THREADS.md"
+   ]
+  },
+  {
+   "kind": "builds",
+   "id": "builds",
+   "files": [
+    "_claude/builds/reports/check-follows-brett-orders-queue-when.md"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 1.3729,
+  "estimated": false,
+  "tokens": {
+   "input": 30,
+   "output": 819,
+   "cacheRead": 469247,
+   "cacheWrite": 46965
+  }
+ },
+ "report": "",
+ "open": []
+}

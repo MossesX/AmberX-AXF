@@ -853,96 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-02 05:32 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · lander
-- 2026-12-02 05:33 UTC · `pipeline-tighten-up-all-in-one-build` → landed, merged, note (all) · lander
-- 2026-12-02 05:34 UTC · `pipeline-tighten-up-all-in-one-build` note (all) · orchestrator
-- 2026-12-02 05:51 UTC · `fix-builds-open-their-draft-pr-their-own` → queued, note (all) · claude (Brett: fix it)
-- 2026-12-02 05:52 UTC · `fix-builds-open-their-draft-pr-their-own` → running, note (all) · pipeline
-- 2026-12-02 05:53 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-02 05:54 UTC · `fix-sessions-push-to-their-pr-s-own` added (0 steps) (all) · claude
-- 2026-12-02 05:54 UTC · `fix-builds-open-their-draft-pr-their-own` → build-complete, note (all) · dispatcher
-- 2026-12-02 05:54 UTC · `fix-sessions-push-to-their-pr-s-own` → queued, note (all) · claude (Brett: rebuild it)
-- 2026-12-02 05:54 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-02 05:55 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-02 05:55 UTC · `axhub-pass-pick-length-in-hours-1-to-24` added (0 steps) (all) · claude
-- 2026-12-02 05:55 UTC · `axhub-pass-pick-length-in-hours-1-to-24` → queued, note (all) · claude (Brett: yeah)
-- 2026-12-02 05:57 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 05:57 UTC · `axhub-pass-pick-length-in-hours-1-to-24` note (all) · orchestrator
-- 2026-12-02 05:58 UTC · `fix-builds-open-their-draft-pr-their-own` → merging-pr, note (all) · lander
-- 2026-12-02 05:58 UTC · `axhub-pass-pick-length-in-hours-1-to-24` → pending, note (all) · cli
-- 2026-12-02 05:58 UTC · `fix-sessions-push-to-their-pr-s-own` → running, note (all) · pipeline
-- 2026-12-02 05:58 UTC · `fix-builds-open-their-draft-pr-their-own` PR 1063 (all) · lander
-- 2026-12-02 05:58 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 05:59 UTC · `fix-builds-open-their-draft-pr-their-own` → pr-pulling-main (all) · lander
-- 2026-12-02 05:59 UTC · `fix-sessions-push-to-their-pr-s-own` branch claude/fix-sessions-push-to-their-pr-s-own (all) · pipeline
-- 2026-12-02 05:59 UTC · `fix-builds-open-their-draft-pr-their-own` → running-ci (all) · lander
-- 2026-12-02 05:59 UTC · `axhub-pass-pick-length-in-hours-1-to-24` note (all) · pipeline
-- 2026-12-02 06:20 UTC · `fix-sessions-push-to-their-pr-s-own` → build-complete, note (all) · dispatcher
-- 2026-12-02 06:20 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 06:20 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 06:26 UTC · `pipeline-2-only-old-dispatcher-can-no` added (0 steps) (all) · plan-studio-2
-- 2026-12-02 06:27 UTC · `pipeline-2-only-old-dispatcher-can-no` → splitting (all) · orchestrator
-- 2026-12-02 06:27 UTC · `pipeline-2-only-old-dispatcher-can-no` → split, note (all) · orchestrator
-- 2026-12-02 06:28 UTC · `pipeline-2-only-old-dispatcher-can-no` → pulling-main (all) · orchestrator
-- 2026-12-02 06:28 UTC · `pipeline-2-only-old-dispatcher-can-no` branch lander/pipeline-2-only-old-dispatcher-can-no, PR 1065, note (all) · orchestrator
-- 2026-12-02 06:29 UTC · `pipeline-2-only-old-dispatcher-can-no` → assigning-models (all) · orchestrator
-- 2026-12-02 06:29 UTC · `pipeline-2-only-old-dispatcher-can-no` → ready, note (all) · orchestrator
-- 2026-12-02 06:29 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:29 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:29 UTC · `pipeline-2-only-old-dispatcher-can-no` → sending (all) · orchestrator
-- 2026-12-02 06:30 UTC · `pipeline-2-only-old-dispatcher-can-no` → building (all) · orchestrator
-- 2026-12-02 06:31 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:31 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:32 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:34 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:34 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:34 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · watchdog
-- 2026-12-02 06:35 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:36 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:37 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:37 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:37 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:37 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:37 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:38 UTC · `pipeline-2-only-old-dispatcher-can-no` s3 done (all) · headless
-- 2026-12-02 06:39 UTC · `pipeline-2-only-old-dispatcher-can-no` s1 done (all) · headless
-- 2026-12-02 06:39 UTC · `pipeline-2-only-old-dispatcher-can-no` → build-complete (all) · headless
-- 2026-12-02 06:39 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 06:41 UTC · `fix-builds-open-their-draft-pr-their-own` → merging-main (all) · lander
-- 2026-12-02 06:41 UTC · `fix-builds-open-their-draft-pr-their-own` → landed, merged, note (all) · lander
-- 2026-12-02 06:41 UTC · `fix-builds-open-their-draft-pr-their-own` note (all) · orchestrator
-- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` → merging-pr, note (all) · lander
-- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` PR 1064 (all) · lander
-- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` → pr-pulling-main (all) · lander
-- 2026-12-02 06:48 UTC · `fix-sessions-push-to-their-pr-s-own` → failed, note (all) · lander
-- 2026-12-02 06:55 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
-- 2026-12-02 07:01 UTC · `fix-sessions-push-to-their-pr-s-own` → running-ci, note (all) · lander
-- 2026-12-02 07:27 UTC · `watchdog-fix-unknown-started-axf-7` added (1 steps) (all) · orchestrator
-- 2026-12-02 07:45 UTC · `fix-sessions-push-to-their-pr-s-own` → failed, note (all) · lander
-- 2026-12-02 07:45 UTC · `fix-fix-sessions-push-to-their-pr-s-own` added (1 steps) (all) · lander
-- 2026-12-02 07:45 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
-- 2026-12-02 07:46 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
-- 2026-12-02 07:46 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 07:52 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 07:52 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 07:53 UTC · `pipeline-2-only-old-dispatcher-can-no` → merging-pr, note (all) · lander
-- 2026-12-02 07:53 UTC · `pipeline-2-only-old-dispatcher-can-no` → pr-pulling-main (all) · lander
-- 2026-12-02 07:54 UTC · `pipeline-2-only-old-dispatcher-can-no` → running-ci (all) · lander
-- 2026-12-02 07:56 UTC · `fix-fix-sessions-push-to-their-pr-s-own` s1 done (all) · orchestrator
-- 2026-12-02 07:56 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → build-complete (all) · headless
-- 2026-12-02 07:57 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
-- 2026-12-02 08:33 UTC · `pipeline-2-only-old-dispatcher-can-no` → failed, note (all) · lander
-- 2026-12-02 08:33 UTC · `fix-pipeline-2-only-old-dispatcher-can` added (1 steps) (all) · lander
-- 2026-12-02 08:33 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 08:34 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 08:34 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 08:37 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 08:37 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 08:40 UTC · `fix-pipeline-2-only-old-dispatcher-can` PR 1067, note (all) · orchestrator
-- 2026-12-02 08:41 UTC · `fix-pipeline-2-only-old-dispatcher-can` → failed, note (all) · lander
-- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → merging-pr, note (all) · lander
-- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` PR 1068 (all) · lander
-- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → pr-pulling-main (all) · lander
 - 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → running-ci (all) · lander
 - 2026-12-02 08:43 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
 - 2026-12-02 08:43 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
@@ -1253,6 +1163,96 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` → merging-main (all) · lander
 - 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` note (all) · lander
 - 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` → landed, merged, note (all) · lander
+- 2026-12-03 10:10 UTC · `check-follows-brett-orders-queue-when` note (all) · orchestrator
+- 2026-12-03 10:11 UTC · `ci-scope-job-shallow-partial-clone` → pulling-main (all) · orchestrator
+- 2026-12-03 10:11 UTC · `ci-scope-job-shallow-partial-clone` branch lander/ci-scope-job-shallow-partial-clone, PR 1080, note (all) · orchestrator
+- 2026-12-03 10:12 UTC · `ci-scope-job-shallow-partial-clone` → assigning-models (all) · orchestrator
+- 2026-12-03 10:12 UTC · `ci-scope-job-shallow-partial-clone` → ready, note (all) · orchestrator
+- 2026-12-03 10:12 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:13 UTC · `ci-scope-job-shallow-partial-clone` → sending (all) · orchestrator
+- 2026-12-03 10:13 UTC · `ci-scope-job-shallow-partial-clone` → building (all) · orchestrator
+- 2026-12-03 10:14 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:14 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:15 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:15 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:17 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:17 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:18 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:18 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:19 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:19 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` s2 undone (all) · orchestrator
+- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:20 UTC · `ci-scope-job-shallow-partial-clone` s3 undone, note (all) · watchdog
+- 2026-12-03 10:21 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:21 UTC · `ci-scope-job-shallow-partial-clone` s3 done (all) · headless
+- 2026-12-03 10:22 UTC · `ci-scope-job-shallow-partial-clone` s1 undone (all) · orchestrator
+- 2026-12-03 10:22 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:22 UTC · `ci-scope-job-shallow-partial-clone` s4 undone (all) · orchestrator
+- 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:24 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:24 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:25 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:25 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:26 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:27 UTC · `ci-scope-job-shallow-partial-clone` s1 undone (all) · orchestrator
+- 2026-12-03 10:28 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:29 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:29 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:31 UTC · `ci-scope-job-shallow-partial-clone` s1 undone (all) · orchestrator
+- 2026-12-03 10:32 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:32 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:32 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:33 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:33 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:34 UTC · `ci-scope-job-shallow-partial-clone` s2 undone (all) · orchestrator
+- 2026-12-03 10:34 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:35 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:35 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:35 UTC · `ci-scope-job-shallow-partial-clone` s1 undone, note (all) · watchdog
+- 2026-12-03 10:37 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:37 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:38 UTC · `ci-scope-job-shallow-partial-clone` s2 undone (all) · orchestrator
+- 2026-12-03 10:38 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:43 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:43 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:45 UTC · `ci-scope-job-shallow-partial-clone` → build-complete (all) · headless
+- 2026-12-03 10:45 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 10:49 UTC · `ci-scope-job-shallow-partial-clone` → merging-pr, note (all) · lander
+- 2026-12-03 10:50 UTC · `ci-scope-job-shallow-partial-clone` → pr-pulling-main (all) · lander
+- 2026-12-03 10:50 UTC · `ci-scope-job-shallow-partial-clone` → running-ci (all) · lander
+- 2026-12-03 11:16 UTC · `ci-scope-job-shallow-partial-clone` → failed, note (all) · lander
+- 2026-12-03 11:16 UTC · `fix-ci-scope-job-shallow-partial-clone-1` added (1 steps) (all) · lander
+- 2026-12-03 11:16 UTC · `ci-scope-job-shallow-partial-clone` note (all) · lander
+- 2026-12-03 11:17 UTC · `ci-scope-job-shallow-partial-clone` note (all) · lander
+- 2026-12-03 11:17 UTC · `fix-ci-scope-job-shallow-partial-clone-1` note (all) · orchestrator
+- 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` note (all) · orchestrator
+- 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` s1 done (all) · headless
+- 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → build-complete, note (all) · headless
+- 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` note (all) · orchestrator
+- 2026-12-03 11:22 UTC · `ci-scope-job-shallow-partial-clone` note (all) · lander
+- 2026-12-03 11:26 UTC · `lander-merge-original-right-after-fix` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 11:27 UTC · `lander-merge-original-right-after-fix` → splitting (all) · orchestrator
+- 2026-12-03 11:27 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → merging-pr, note (all) · lander
+- 2026-12-03 11:28 UTC · `fix-ci-scope-job-shallow-partial-clone-1` PR 1081 (all) · lander
+- 2026-12-03 11:28 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → pr-pulling-main (all) · lander
+- 2026-12-03 11:28 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → running-ci (all) · lander
+- 2026-12-03 11:28 UTC · `lander-merge-original-right-after-fix` note (all) · cli
+- 2026-12-03 11:28 UTC · `lander-merge-original-right-after-fix` → split, note (all) · orchestrator
+- 2026-12-03 11:33 UTC · `lander-merge-original-right-after-fix` note (all) · claude (Brett voice 6:32 AM: no way this is 11 steps)
+- 2026-12-03 11:33 UTC · `lander-merge-original-right-after-fix` note (all) · claude (Brett voice 6:32 AM: no way this is 11 steps)
+- 2026-12-03 11:38 UTC · `lander-merge-original-right-after-fix` note (all) · cli
+- 2026-12-03 11:41 UTC · `lander-merge-original-right-after-fix` → archived, note (all) · cli
+- 2026-12-03 11:41 UTC · `lander-merge-the-original-right--6tgq` added (0 steps) (all) · plan-studio-2
+- 2026-12-03 11:41 UTC · `lander-merge-the-original-right--6tgq` → splitting (all) · orchestrator
+- 2026-12-03 11:42 UTC · `lander-merge-the-original-right--6tgq` note (all) · cli
+- 2026-12-03 11:42 UTC · `lander-merge-the-original-right--6tgq` → split, note (all) · orchestrator
+- 2026-12-03 11:43 UTC · `lander-merge-the-original-right--6tgq` note (all) · claude (Brett 6:35 AM: API + screens, no docs; Urgent)
+- 2026-12-03 12:03 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → merging-main (all) · lander
+- 2026-12-03 12:03 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
