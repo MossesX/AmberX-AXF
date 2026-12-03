@@ -83,7 +83,11 @@ check(kit.prompt.includes('MossesX/AmberX-AXF') && kit.prompt.includes('_claude/
 check(/never invent|Never invent/i.test(kit.prompt) && kit.prompt.includes('INSTRUCTIONS.md') && kit.prompt.includes('context/'), 'prompt: secrets asked for, Project instructions + knowledge');
 check(/same repo/.test(kit.prompt) && /never create a new repository, fork it/.test(kit.prompt), 'prompt: keep working on the same repo (no new repo, no fork)');
 const ownFiles = kit.files.filter((f) => !f.path.startsWith('context/') && !f.path.startsWith('user/'));
-check(ownFiles.every((f) => !/clon/i.test(f.content)) && !/clon/i.test(kit.prompt), `the kit's own files never talk about cloning the repo (${ownFiles.filter((f) => /clon/i.test(f.content)).map((f) => f.path).join(', ') || 'none'})`);
+// The kit's own wording, not the names of the repo files it lists: a source may be called anything (a doc about shallow clones).
+const sourceNames = repo.flatMap((s) => [s.path, core.contextName(s.path)]).sort((a, b) => b.length - a.length);
+const wording = (text) => sourceNames.reduce((t, n) => t.split(n).join(''), text);
+const cloning = ownFiles.filter((f) => /clon/i.test(wording(f.content)));
+check(!cloning.length && !/clon/i.test(kit.prompt), `the kit's own files never talk about cloning the repo (${cloning.map((f) => f.path).join(', ') || 'none'})`);
 check(kit.prompt.length < 4000, `prompt is short enough to type/paste (${kit.prompt.length} chars)`);
 const hm = JSON.parse(kit.files.find((f) => f.path === 'handoff.json').content);
 check(hm.$axf === core.FORMAT && hm.fingerprint === kit.fingerprint && hm.sources.length === repo.length && hm.machines[0].host === 'vps', 'handoff.json: format, fingerprint, sources, machines');
