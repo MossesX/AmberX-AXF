@@ -5916,6 +5916,18 @@
    "from": "brief",
    "addenda": []
   },
+  "lander-merge-the-original-right-6tgq": {
+   "said": "when a build's CI fix PR merges green, merge the original PR right away. No second CI run on it (it happened tonight with PR 1064 after fix PR 1068). Only if something else landed on main in between, check for a clash first. Right after that merge, run a quick smoke test on main on the VPS (lander, pipeline and account-switch tests, plus console health). If it fails: revert the merge on main, give the build a new status 'fix-merge-failed' (shown in the orchestrator, the Pipeline screen and the API), hand it to a Fable fix, and push Brett a phone alert saying what broke and what was done. If it passes, carry on to install as usual. Steps 30 minutes or less, tests included.",
+   "at": "2026-12-02T00:00:00Z",
+   "source": "voice",
+   "session": "",
+   "link": "",
+   "by": "lander-merge-the-original-right--6tgq--s11",
+   "brief": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s9\n\nBuild lander-merge-the-original-right--6tgq (Pipeline 2.0), step s9 of 11. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-merge-the-original-right--6tgq--s9 (already cut from main) · branch claude/lander-merge-the-original-right--6tgq--s9.\n\n## Your step\nShow the status 'fix-merge-failed' in the console UI: the Build orchestrator view, the Pipeline screen and the read-only merge queue view in apps/console-web/plugins/build-orchestrator (web source only, not its server). Add a status label 'Fix merge failed' drawn with framework Chip/controls and tokens only, a detail line from `fixMergeFailure` (which smoke checks failed, the revert sha, a link to the Fable fix build), and a filter/group entry wherever statuses are listed. Register any new target with data-axf-target. Run check-theme, check-controls and check-console-control. Take desktop and phone screenshots with seeded data and submit them to UI Review (3 options for the status row, each as an asset, or --single-option with the reason if it is only a label on an existing chip).\n\nFiles: apps/console-web/plugins/build-orchestrator/web/, apps/console-web/plugins/build-orchestrator/assets/. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Dec 2 2026 ~5 AM (voice). Rule on the VPS, in the lander: when a build's CI fix PR merges green, merge the original PR right away. No second CI run on it (it happened tonight with PR 1064 after fix PR 1068). Only if something else landed on main in between, check for a clash first. Right after that merge, run a quick smoke test on main on the VPS (lander, pipeline and account-switch tests, plus console health). If it fails: revert the merge on main, give the build a new status 'fix-merge-failed' (shown in the orchestrator, the Pipeline screen and the API), hand it to a Fable fix, and push Brett a phone alert saying what broke and what was done. If it passes, carry on to install as usual. Steps 30 minutes or less, tests included.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "report",
+   "addenda": []
+  },
   "lander-no-ci-rerun-real-failures": {
    "said": "",
    "at": "",

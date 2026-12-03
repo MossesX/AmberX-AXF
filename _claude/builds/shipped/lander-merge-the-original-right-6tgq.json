@@ -1,0 +1,301 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-lander-merge-the-original-right-6tgq",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-03T15:33:59Z",
+ "build": {
+  "id": "lander-merge-the-original-right-6tgq",
+  "title": "Lander: merge the original right after its fix lands, smoke test, revert on break",
+  "profile": "all",
+  "category": "",
+  "priority": "P0",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "when a build's CI fix PR merges green, merge the original PR right away. No second CI run on it (it happened tonight with PR 1064 after fix PR 1068). Only if something else landed on main in between, check for a clash first. Right after that merge, run a quick smoke test on main on the VPS (lander, pipeline and account-switch tests, plus console health). If it fails: revert the merge on main, give the build a new status 'fix-merge-failed' (shown in the orchestrator, the Pipeline screen and the API), hand it to a Fable fix, and push Brett a phone alert saying what broke and what was done. If it passes, carry on to install as usual. Steps 30 minutes or less, tests included.",
+  "verbatim": false,
+  "at": "2026-12-02T00:00:00Z",
+  "source": "voice",
+  "by": "lander-merge-the-original-right--6tgq--s11",
+  "addenda": []
+ },
+ "brief": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s9\n\nBuild lander-merge-the-original-right--6tgq (Pipeline 2.0), step s9 of 11. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/lander-merge-the-original-right--6tgq--s9 (already cut from main) · branch claude/lander-merge-the-original-right--6tgq--s9.\n\n## Your step\nShow the status 'fix-merge-failed' in the console UI: the Build orchestrator view, the Pipeline screen and the read-only merge queue view in apps/console-web/plugins/build-orchestrator (web source only, not its server). Add a status label 'Fix merge failed' drawn with framework Chip/controls and tokens only, a detail line from `fixMergeFailure` (which smoke checks failed, the revert sha, a link to the Fable fix build), and a filter/group entry wherever statuses are listed. Register any new target with data-axf-target. Run check-theme, check-controls and check-console-control. Take desktop and phone screenshots with seeded data and submit them to UI Review (3 options for the status row, each as an asset, or --single-option with the reason if it is only a label on an existing chip).\n\nFiles: apps/console-web/plugins/build-orchestrator/web/, apps/console-web/plugins/build-orchestrator/assets/. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nBrett, Dec 2 2026 ~5 AM (voice). Rule on the VPS, in the lander: when a build's CI fix PR merges green, merge the original PR right away. No second CI run on it (it happened tonight with PR 1064 after fix PR 1068). Only if something else landed on main in between, check for a clash first. Right after that merge, run a quick smoke test on main on the VPS (lander, pipeline and account-switch tests, plus console health). If it fails: revert the merge on main, give the build a new status 'fix-merge-failed' (shown in the orchestrator, the Pipeline screen and the API), hand it to a Fable fix, and push Brett a phone alert saying what broke and what was done. If it passes, carry on to install as usual. Steps 30 minutes or less, tests included.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-lander-merge-the-original-right--6tgq--s9--rhonda",
+   "account": "hulu0241",
+   "model": "Opus",
+   "startedAt": "2026-12-03T13:12:23.633Z",
+   "endedAt": "2026-12-03T13:40:23.012Z",
+   "exit": 0,
+   "costUsd": 3.7036
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Add the build status 'fix-merge-failed' to the builds@1 / build-pipeline@1 contract: allowed status lists, transitions (landing -> fix-merge-failed -> queued once its Fable fix build lands), normBuild keeping a new `fixMergeFailure` field ({at, mergeSha, revertSha, failed:[check names], fixBuild}), and the projections (the status must not count as built or complete, and must not be dispatched as a normal Queue build). Extend check-builds-store.mjs and check-build-pipeline cases for the new status. Do not touch the lander or any UI.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:07:17.655Z",
+   "doneAt": "2026-12-03T13:10:47.029Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Write the pure decision core for 'merge the original right after its fix lands' as a new file deploy/lander/merge-after-fix.mjs with unit tests in deploy/lander/merge-after-fix.test.mjs. Export `decideMergeAfterFix({original, fixPr, mainCommitsSinceFixBase})`, returning {action:'merge-now'|'clash-check'|'wait', reason}: merge-now when the fix PR merged green and nothing but the fix landed on main in between (no second CI run on the original); clash-check when other commits landed in between. Export `clashCheck({git, originalHead, mainHead})`, which uses an injected git runner (git merge-tree) and returns {clash:boolean, files:[]}. No network or store writes in this file; everything is injected. Cover the PR 1064 after fix PR 1068 case as a test.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:12:23.633Z",
+   "doneAt": "2026-12-03T13:01:13.137Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Write the post-merge smoke test runner as a new file deploy/lander/post-merge-smoke.mjs with its own test deploy/lander/post-merge-smoke.test.mjs. Export `runPostMergeSmoke({cwd, run, fetchHealth, timeoutMs})`, returning {ok, checks:[{name, ok, ms, output}]}. It runs the existing lander tests, pipeline tests and account-switch (worker accounts) tests on the VPS main checkout, plus a console health read (the /api health endpoint), each with a timeout, heavy commands wrapped in `node framework/cli/agent-slots.mjs heavy --`. Also give it a CLI form (`node deploy/lander/post-merge-smoke.mjs [--json]`, exit 0 on pass, 1 on fail). The session finds the real test commands in the repo; the test file uses injected fakes only. Results are returned, never written to a JSON file.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:10:56.178Z",
+   "doneAt": "2026-12-03T13:11:09.214Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Write the revert-and-hand-off module as a new file deploy/lander/revert-merge.mjs with tests in deploy/lander/revert-merge.test.mjs. Export `revertMergeOnMain({git, mergeSha, build, reason})`, which does `git revert -m 1` of the original's merge commit on main and pushes it (returns {revertSha}); a revert that fails raises an error and never force-pushes. Export `handToFableFix({build, smoke, mergeSha, revertSha, deps})`, which asks the one build ID maker (framework/cli/build-id.mjs, never an invented id) for a fix build pinned to Fable with `fixFor` set, writes its brief from a new template deploy/lander/fix-merge-brief.md (what was merged, which smoke checks failed with output, the revert sha; fix only the break), and returns the fix build id. All git, store and maker calls are injected so the tests run with fakes.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:11:09.214Z",
+   "doneAt": "2026-12-03T13:13:19.074Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Add the phone alert for a failed fix merge: declare notification type `lander.fix-merge-failed` in the build-orchestrator plugin's notify.json (notify-types@1) and write a new file deploy/lander/fix-merge-alert.mjs exporting `alertFixMergeFailed({build, failedChecks, revertSha, fixBuild, send})`. It sends one alert through the console's alert hub / axf.notify@1 (Phone Connect) saying in plain words what broke (the failing smoke checks), and what was done (merge reverted on main, status fix-merge-failed, handed to Fable fix build <id>), with the deep link row:<build>. Also register a health@1 systems-check item for a build sitting in fix-merge-failed. Add a test with an injected sender in deploy/lander/fix-merge-alert.test.mjs, and make sure the notify-control test still names every alert source.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:01:13.137Z",
+   "doneAt": "2026-12-03T13:07:17.655Z",
+   "actualMin": 6,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Wire the new flow into the lander loop in deploy/lander/run.mjs (and deploy/lander/fix-pr.mjs where the fix PR's green merge is detected). When a build's fix PR merges green: call `decideMergeAfterFix` / `clashCheck` from ./merge-after-fix.mjs (a clash goes down the existing conflict path), merge the original PR at once with its head pinned and no CI run or check re-read, then call `runPostMergeSmoke` from ./post-merge-smoke.mjs on main. On pass, carry on to install as usual. On fail, call `revertMergeOnMain` and `handToFableFix` from ./revert-merge.mjs, set the status to 'fix-merge-failed' with `fixMergeFailure` through the builds store, and call `alertFixMergeFailed` from ./fix-merge-alert.mjs. Those modules are built by sibling steps in the same PR: import them by the exact names above and do not re-implement them. Keep lander-state idempotent across ticks (never merge, smoke or revert the same head twice), and update the expected-state calls where the lander launches the fix session.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:10:47.029Z",
+   "doneAt": "2026-12-03T13:10:56.178Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "Update the landing-line@1 contract for the new flow: in framework/core/landing-line.mjs add the states/events `merged-after-fix`, `smoke-running`, `smoke-passed`, `fix-merge-failed` (with merge sha, revert sha and failed checks) and the rule that the original lands with no second CI run after a green fix PR, with a clash check only when main moved in between. Document it in framework/spec/LANDING-LINE.md, extend framework/spec/check-landing-line.mjs and regenerate its fixture with --write. Record the Android twin as a deferred gap in framework/spec/PORTING.md if landing-line has a row there.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:17:07.630Z",
+   "doneAt": "2026-12-03T13:19:01.058Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "Update gate-rules@1 for the verdict change: `fixed-by-pr` now means the original merges right after its green fix PR with no CI run on it; add the post-merge smoke as a named gate step (`post-merge-smoke`, with a settings row for timeout and on/off, default on) and the outcome `fix-merge-failed`. Edit framework/core/gate-rules.mjs (and the lander-state@1 shape it owns), framework/spec/GATE.md and framework/spec/check-gate-rules.mjs, and regenerate the fixture with --write. Do not touch the landing-line files.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:13:19.074Z",
+   "doneAt": "2026-12-03T13:17:07.630Z",
+   "actualMin": 4,
+   "done": true
+  },
+  {
+   "id": "s9",
+   "text": "Show the status 'fix-merge-failed' in the console UI: the Build orchestrator view, the Pipeline screen and the read-only merge queue view in apps/console-web/plugins/build-orchestrator (web source only, not its server). Add a status label 'Fix merge failed' drawn with framework Chip/controls and tokens only, a detail line from `fixMergeFailure` (which smoke checks failed, the revert sha, a link to the Fable fix build), and a filter/group entry wherever statuses are listed. Register any new target with data-axf-target. Run check-theme, check-controls and check-console-control. Take desktop and phone screenshots with seeded data and submit them to UI Review (3 options for the status row, each as an asset, or --single-option with the reason if it is only a label on an existing chip).",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:27:48.939Z",
+   "doneAt": "2026-12-03T13:39:49.917Z",
+   "actualMin": 12,
+   "done": true
+  },
+  {
+   "id": "s10",
+   "text": "Expose the status through the API, CLI and MCP: in the build-orchestrator plugin's server routes and orchestrator.mjs / pipeline.mjs, make every build list and get return 'fix-merge-failed' with `fixMergeFailure`, add a status filter value and a read command `orchestrator.mjs fix-merge <id>` (same data over REST and MCP by plugin-commands, with a description for the glossary), and make the dispatcher in pipeline.mjs skip a build in this status until its fix build is complete, then put it back in the Queue. Update the plugin's README and the console-control address docs for the new state. Add route/CLI tests in the plugin's test file.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:25:48.527Z",
+   "doneAt": "2026-12-03T13:27:48.939Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s11",
+   "text": "Tests and report. Write an end-to-end flow test as a new file deploy/lander/test-merge-after-fix-flow.mjs that drives the sibling modules by their agreed exports (decideMergeAfterFix, clashCheck, runPostMergeSmoke, revertMergeOnMain, handToFableFix, alertFixMergeFailed) against a temp git repo and fakes for GitHub, the store and the sender. Cases: fix green and nothing in between -> the original merges with zero CI runs; main moved with no clash -> merges; main moved with a clash -> conflict path; smoke pass -> install continues; smoke fail -> merge reverted on main, status fix-merge-failed, a Fable fix build created through the ID maker, one alert; a second tick repeats nothing. Add the new deploy/lander test files to the CI workflow (.github/workflows/android.yml or the lander test job). Write _claude/builds/reports/lander-merge-the-original-right--6tgq.md: what changed, before/after against the PR 1064 / fix PR 1068 night, test results as run, known gaps, and the deferred Android twin.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-03T13:19:01.058Z",
+   "doneAt": "2026-12-03T13:25:48.527Z",
+   "actualMin": 7,
+   "done": true
+  }
+ ],
+ "branch": "claude/lander-merge-the-original-right--6tgq--s9",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1082,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1082"
+ },
+ "landedCommit": "dd9d1c234a2e649c27eafff687df8d40882a8965",
+ "commits": [
+  "66d82a6f3989dfb27d89cf607d419a1fe2ea5ed8",
+  "064a9615890c4a5ec4e225b5f25334c8abc7581f"
+ ],
+ "mergedAt": "2026-12-03T15:05:23Z",
+ "landedAt": "2026-12-03T13:49:48Z",
+ "files": [
+  "apps/console-web/plugins/build-orchestrator/assets/badge/fix-merge-row-checks.json",
+  "apps/console-web/plugins/build-orchestrator/assets/badge/fix-merge-row-chip.json",
+  "apps/console-web/plugins/build-orchestrator/assets/badge/fix-merge-row-line.json",
+  "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/attempts.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline-view-core.mjs",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline/DetailDrawer.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline/ListView.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline/MapView.tsx",
+  "apps/console-web/plugins/build-orchestrator/web/pipeline/api.ts",
+  "apps/console-web/plugins/build-orchestrator/web/status-table-core.d.mts",
+  "apps/console-web/plugins/build-orchestrator/web/status-table-core.mjs",
+  "apps/console-web/plugins/build-orchestrator/web/status-table.css",
+  "apps/console-web/plugins/build-orchestrator/web/ui.tsx"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-orchestrator",
+   "files": [
+    "apps/console-web/plugins/build-orchestrator/assets/badge/fix-merge-row-checks.json",
+    "apps/console-web/plugins/build-orchestrator/assets/badge/fix-merge-row-chip.json",
+    "apps/console-web/plugins/build-orchestrator/assets/badge/fix-merge-row-line.json",
+    "apps/console-web/plugins/build-orchestrator/web/StatusTable.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/attempts.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/index.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline-view-core.mjs",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline/DetailDrawer.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline/ListView.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline/MapView.tsx",
+    "apps/console-web/plugins/build-orchestrator/web/pipeline/api.ts",
+    "apps/console-web/plugins/build-orchestrator/web/status-table-core.d.mts",
+    "apps/console-web/plugins/build-orchestrator/web/status-table-core.mjs",
+    "apps/console-web/plugins/build-orchestrator/web/status-table.css",
+    "apps/console-web/plugins/build-orchestrator/web/ui.tsx"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "name": "Fix green, nothing in between: the original merges with zero CI runs and no clash check, smoke passes, install runs.",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "Main moved, no clash: one merge-tree, the original merges on top, zero CI runs.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "Main moved, clash: the file is named, nothing merges, main and the checkout are untouched, no smoke test; a second tick tries nothing again.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "Fix not merged, or merged without green CI: wait.",
+   "command": "",
+   "result": "pass",
+   "detail": ""
+  },
+  {
+   "name": "Smoke fails: main is the revert (the build's files gone, the fix PR's file kept, one push, never forced), the smoke test passes on the reverted main, status fix-merge-failed with its record through the real status rule, one fix build (fix-skins-1, Fable, fixFor set, linked, brief names merge, revert",
+   "command": "",
+   "result": "fail",
+   "detail": ""
+  },
+  {
+   "name": "A tick that died after the merge and runs the stages again: the same revert is found, the same fix build is taken, the maker is not asked twice, the alert carries the same key.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "The status is refused without the merge and its revert on record.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  },
+  {
+   "name": "Console health down counts as a smoke failure: reverted, alerted with the health line.",
+   "command": "",
+   "result": "unknown",
+   "detail": ""
+  }
+ ],
+ "uiReview": [
+  {
+   "id": "r-20261203-79634595",
+   "name": "Fix merge failed: build status in the orchestrator, merge queue and Pipeline",
+   "status": "waiting",
+   "group": "g-20261203-3f196c78",
+   "url": "/review/r-20261203-79634595"
+  }
+ ],
+ "cost": {
+  "usd": 3.7036,
+  "estimated": false,
+  "tokens": {
+   "input": 124,
+   "output": 813,
+   "cacheRead": 7249387,
+   "cacheWrite": 178974
+  }
+ },
+ "report": "_claude/builds/reports/lander-merge-the-original-right--6tgq.md",
+ "open": [
+  "The flow test drives the modules through its own small driver, not through `run.mjs`'s tick. It proves the modules fit together by their agreed exports and that each is safe to call twice. The real tick's ordering and its `landing.afterFix` record are s6's to cover: s6 added no test file of its own, and the existing 229 lander tests pass with it but run with the direct merge switched off under test (`UNDER_TEST` → the checked way only). A test of the real tick with the six functions injected is",
+  "\"Zero CI runs\" is asserted against the fake GitHub in the flow test. Nothing here checks it against GitHub itself: the first real fix PR that merges green is the live proof. Watch the lander log for that build.",
+  "The smoke test has not been run for real on the VPS main checkout in this step (only its fakes). Its three test runs take the heavy lock, so on a busy night they wait for a slot before the revert decision.",
+  "A revert that clashes with newer main (someone changed the same lines after the merge) throws: main stays broken and the lander reports it; nothing is forced. This needs a person or the fix build.",
+  "An alert the console does not take is not retried by `alertFixMergeFailed` (the systems check item still shows the build). In the dead-tick case two sends go out with the same key; one alert relies on the hub keeping one per key.",
+  "Steps s9 and s10 (the orchestrator, the Pipeline screen and the API showing `fix-merge-failed`) had not pushed when this was written: not merged into the test tree, not verified, not described above. If they change the UI they owe a UI Review submit.",
+  "The GitHub merge the lander makes is a merge commit. A squash merge is reverted too (covered by s4's test), not by the flow test."
+ ]
+}

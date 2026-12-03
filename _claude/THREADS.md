@@ -853,26 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-02 15:59 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` → build-complete (all) · headless
-- 2026-12-02 16:14 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 16:20 UTC · `ci-run-only-what-changed-no-second-run` → merging-pr, note (all) · lander
-- 2026-12-02 16:21 UTC · `ci-run-only-what-changed-no-second-run` → pr-pulling-main (all) · lander
-- 2026-12-02 16:21 UTC · `ci-run-only-what-changed-no-second-run` → running-ci (all) · lander
-- 2026-12-02 17:02 UTC · `ci-run-only-what-changed-no-second-run` → merging-main (all) · lander
-- 2026-12-02 17:03 UTC · `ci-run-only-what-changed-no-second-run` → landed, merged, note (all) · lander
-- 2026-12-02 17:03 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 17:26 UTC · `big-pipeline-test-every-gate-constraint` added (0 steps) (all) · plan-studio-2
-- 2026-12-02 17:27 UTC · `big-pipeline-test-every-gate-constraint` → splitting (all) · orchestrator
-- 2026-12-02 17:27 UTC · `big-pipeline-test-every-gate-constraint` → split, note (all) · orchestrator
-- 2026-12-02 17:27 UTC · `big-pipeline-test-every-gate-constraint` → pulling-main (all) · orchestrator
-- 2026-12-02 17:28 UTC · `big-pipeline-test-every-gate-constraint` branch lander/big-pipeline-test-every-gate-constraint, PR 1073, note (all) · orchestrator
-- 2026-12-02 17:29 UTC · `big-pipeline-test-every-gate-constraint` → assigning-models (all) · orchestrator
-- 2026-12-02 17:29 UTC · `big-pipeline-test-every-gate-constraint` → ready, note (all) · orchestrator
-- 2026-12-02 17:30 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
-- 2026-12-02 17:30 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
 - 2026-12-02 17:30 UTC · `big-pipeline-test-every-gate-constraint` → sending (all) · orchestrator
 - 2026-12-02 17:31 UTC · `big-pipeline-test-every-gate-constraint` → building (all) · orchestrator
 - 2026-12-02 17:33 UTC · `big-pipeline-test-every-gate-constraint` note (all) · orchestrator
@@ -1253,6 +1233,26 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 14:29 UTC · `fix-lander-merge-original-right-6tgq-1` → running-ci (all) · lander
 - 2026-12-03 14:58 UTC · `fix-lander-merge-original-right-6tgq-1` → merging-main (all) · lander
 - 2026-12-03 14:58 UTC · `fix-lander-merge-original-right-6tgq-1` → landed, merged, note (all) · lander
+- 2026-12-03 14:58 UTC · `lander-merge-the-original-right--6tgq` note (all) · lander
+- 2026-12-03 14:59 UTC · `fix-lander-merge-original-right-6tgq-1` note (all) · orchestrator
+- 2026-12-03 15:05 UTC · `lander-merge-the-original-right--6tgq` → merging-pr, merged (all) · claude (Brett order: merge original right after its fix)
+- 2026-12-03 15:06 UTC · `lander-merge-the-original-right-6tgq` added (11 steps) (all) · orchestrator
+- 2026-12-03 15:08 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:09 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:11 UTC · `lander-merge-the-original-right--6tgq` note (all) · lander
+- 2026-12-03 15:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:14 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:18 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:20 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:23 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:28 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:30 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 15:34 UTC · `lander-merge-the-original-right--6tgq` → landed, note (all) · lander
 
 ## Token passes (log)
 
