@@ -1,8 +1,9 @@
 # CI scope job: shallow clone instead of full history (ci-scope-job-shallow-partial-clone) — Dec 3 2026
 
 Found by the overnight check-in on Dec 2 2026. Built in four steps on Fable, one PR (the lander merges the steps).
-This report was written in step s4, at the same time as steps s1 to s3: it describes what each step was briefed to
-change. Read the merged diff for the exact lines, and fill in the timing table from the PR's own run.
+This report was written in step s4, at the same time as steps s1 to s3. The workflow rows and the fallbacks were
+checked against s1's pushed branch (`58026cde8`); the s2 and s3 rows describe what those steps were briefed to change.
+Read the merged diff for the exact lines, and fill in the timing table from the PR's own run.
 
 ## The problem
 
@@ -19,8 +20,8 @@ Every other job waits on the scope job, so a one-file build could not clear CI i
 
 | Step | File | Change |
 |---|---|---|
-| s1 | `.github/workflows/android.yml`, scope job | `fetch-depth: 2` plus `filter: blob:none` instead of `fetch-depth: 0`. A new inline step fetches the base with `git fetch --no-tags --filter=blob:none --depth=1`, then deepens in small steps (`--deepen=50`, capped loop) until `git merge-base` resolves. The job's outputs are unchanged. |
-| s1 | `.github/workflows/android.yml`, sweep job | The `--unshallow` is gone from the tracking-files step. It does the same bounded fetch of main and the same capped deepen loop. No `--unshallow` anywhere in the file. |
+| s1 | `.github/workflows/android.yml`, scope job | `fetch-depth: 2` plus `filter: blob:none` instead of `fetch-depth: 0`. A new inline step fetches the base with `git fetch --no-tags --filter=blob:none --depth=1`, then deepens 50 commits at a time (20 rounds at most, 1000 commits) until `git merge-base` resolves. The job's outputs are unchanged. |
+| s1 | `.github/workflows/android.yml`, sweep job | The `--unshallow` is gone from the tracking-files step. A new step before it does the same bounded fetch of main and the same capped deepen loop, and fails with a clear error at the cap. No `--unshallow` anywhere in the file. |
 | s2 | `framework/cli/check-tracking-files.mjs` | Works on a shallow or partial clone. Takes the base from `AXF_CI_BASE` or an argument (default `origin/main`). Exit codes and output format unchanged. |
 | s3 | `framework/cli/ci-scope.mjs` (+ `framework/spec/check-ci-scope.mjs`) | Takes base and head SHAs from env or args, diffs `<base>...<head>` when the merge base is there. Never unshallows, never fetches everything. |
 | s4 | `framework/spec/check-ci-shallow-clone.mjs` (new) | The guard below. |
@@ -30,10 +31,13 @@ Every other job waits on the scope job, so a one-file build could not clear CI i
 A shallow clone may run more checks than a full one. It must never run fewer.
 
 1. Merge base found (the normal case): diff from the merge base to the head. Same list as a full clone.
-2. Merge base not found inside the deepen cap: two-dot diff against the base tip (`<base>..<head>`), with a one-line
-   notice. This list also holds files that changed on main since the branch was cut, so extra parts may run.
-3. Diff cannot be read at all: the scope answers "everything changed" and every check runs.
-4. Push to main and `workflow_dispatch`: base is the previous commit (`github.event.before`) or main, as before.
+2. Scope job, merge base not found within 20 rounds (a branch more than 1000 commits from main): a warning, and
+   the scope answers "everything changed", so every check runs.
+3. Sweep job, same case: the fetch step fails with "bring the branch up to date with main". It does not unshallow.
+4. Push to main: the base is the commit before the push (`github.event.before`), fetched at depth 1, then deepened
+   until it joins HEAD. If it never joins, a warning, and the two commits are compared as they are (two-dot diff).
+   This list can hold extra files, so extra parts may run.
+5. Diff cannot be read at all: the scope answers "everything changed" and every check runs.
 
 ## The guard: framework/spec/check-ci-shallow-clone.mjs
 
@@ -63,9 +67,14 @@ check-ci-shallow-clone: ok (26 checks)
 ```
 
 **This guard is red against main alone. That is expected.** It passes only once step s1's workflow change is merged
-into the same PR. It has not been run against the merged workflow yet: s1 had not committed when this step finished.
+into the same PR. Run against the workflow file on s1's pushed branch (`58026cde8`), it passes:
 
-**The guard is not wired into CI by this step** (the workflow file belongs to s1). If s1 did not add it, wiring it is
+```
+$ node framework/spec/check-ci-shallow-clone.mjs --file <android.yml from s1>
+check-ci-shallow-clone: ok (27 checks)
+```
+
+**The guard is not wired into CI.** This step does not own the workflow file, and s1 did not add it. Wiring it is
 a one-line follow-up in the `cheap` job of `.github/workflows/android.yml`, next to `check-ci-scope.mjs`:
 
 ```yaml
@@ -101,8 +110,9 @@ Until that line exists, nothing stops a later edit from putting `fetch-depth: 0`
 - **The guard's own deepen loop is a copy of the idea, not of s1's code.** It deepens 2 commits at a time for 10
   rounds; the workflow deepens 50 at a time. If the workflow's inline shell has a bug, this self-test does not see it.
   Only the PR's run does.
-- **A branch far behind main can hit the deepen cap** and take the two-dot fallback: more parts run, the run is slower,
-  nothing is hidden. The lander merges main in before its run, so this should be rare. Not measured.
+- **A branch more than 1000 commits from main hits the deepen cap.** The scope job then runs everything and the sweep
+  job fails until the branch is brought up to date. The lander merges main in before its run, so this should be rare.
+  Not measured.
 - **The `light` job still has `fetch-depth: 0`** (about line 93). It never runs (no `pull_request` trigger; it is kept
   because main's ruleset names it), so it costs nothing today. The guard only checks the scope job for `fetch-depth: 0`
   and would not flag it if that job came back.
