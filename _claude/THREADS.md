@@ -853,91 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-02 09:23 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 09:26 UTC · `fix-pipeline-2-only-old-dispatcher-can` → building, note (all) · claude-loop
-- 2026-12-02 09:26 UTC · `fix-pipeline-2-only-old-dispatcher-can` → build-complete (all) · headless
-- 2026-12-02 09:27 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → merging-main (all) · lander
-- 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → landed, merged, note (all) · lander
-- 2026-12-02 09:29 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · lander
-- 2026-12-02 09:29 UTC · `fix-fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 09:33 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 09:36 UTC · `fix-sessions-push-to-their-pr-s-own` → pr-pulling-main, note (all) · lander
-- 2026-12-02 09:37 UTC · `fix-sessions-push-to-their-pr-s-own` → running-ci (all) · lander
-- 2026-12-02 10:03 UTC · `fix-sessions-push-to-their-pr-s-own` → merging-pr, note (all) · lander
-- 2026-12-02 10:06 UTC · `watchdog-fix-unknown-started-axf-8` added (1 steps) (all) · orchestrator
-- 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` merged, note (all) · reconciler
-- 2026-12-02 10:10 UTC · `fix-sessions-push-to-their-pr-s-own` note (all) · orchestrator
-- 2026-12-02 10:17 UTC · `fix-sessions-push-to-their-pr-s-own` → landed, note (all) · lander
-- 2026-12-02 10:24 UTC · `fix-pipeline-2-only-old-dispatcher-can` → merging-pr, note (all) · lander
-- 2026-12-02 10:25 UTC · `fix-pipeline-2-only-old-dispatcher-can` → pr-pulling-main (all) · lander
-- 2026-12-02 10:25 UTC · `fix-pipeline-2-only-old-dispatcher-can` → running-ci (all) · lander
-- 2026-12-02 11:07 UTC · `fix-pipeline-2-only-old-dispatcher-can` → merging-main (all) · lander
-- 2026-12-02 11:08 UTC · `fix-pipeline-2-only-old-dispatcher-can` → landed, merged, note (all) · lander
-- 2026-12-02 11:08 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 11:09 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 11:15 UTC · `pipeline-2-only-old-dispatcher-can-no` → pr-pulling-main, note (all) · lander
-- 2026-12-02 11:16 UTC · `pipeline-2-only-old-dispatcher-can-no` → running-ci (all) · lander
-- 2026-12-02 11:29 UTC · `pipeline-2-only-old-dispatcher-can-no` → failed, note (all) · lander
-- 2026-12-02 11:30 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` added (1 steps) (all) · lander
-- 2026-12-02 11:30 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 11:31 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 11:31 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` note (all) · orchestrator
-- 2026-12-02 11:50 UTC · `watchdog-fix-unknown-started-axf-9` added (1 steps) (all) · orchestrator
-- 2026-12-02 11:52 UTC · `watchdog-fix-unknown-started-axf-10` added (1 steps) (all) · orchestrator
-- 2026-12-02 11:53 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` PR 1070, note (all) · orchestrator
-- 2026-12-02 11:55 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` note (all) · orchestrator
-- 2026-12-02 11:55 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` s1 done (all) · headless
-- 2026-12-02 11:55 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → build-complete, note (all) · headless
-- 2026-12-02 11:55 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` note (all) · orchestrator
-- 2026-12-02 11:55 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 11:55 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` note (all) · orchestrator
-- 2026-12-02 11:59 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → merging-pr, note (all) · lander
-- 2026-12-02 11:59 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → pr-pulling-main (all) · lander
-- 2026-12-02 11:59 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → running-ci (all) · lander
-- 2026-12-02 12:41 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → merging-main (all) · lander
-- 2026-12-02 12:41 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` → landed, merged, note (all) · lander
-- 2026-12-02 12:41 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 12:41 UTC · `fix-pipeline-2-only-old-dispatcher-can-2` note (all) · orchestrator
-- 2026-12-02 12:49 UTC · `pipeline-2-only-old-dispatcher-can-no` → pr-pulling-main, note (all) · lander
-- 2026-12-02 12:49 UTC · `pipeline-2-only-old-dispatcher-can-no` → running-ci (all) · lander
-- 2026-12-02 13:27 UTC · `pipeline-2-only-old-dispatcher-can-no` → failed, note (all) · lander
-- 2026-12-02 13:27 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` added (1 steps) (all) · lander
-- 2026-12-02 13:27 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 13:28 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 13:29 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
-- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
-- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` s1 done (all) · headless
-- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → build-complete, note (all) · headless
-- 2026-12-02 13:32 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
-- 2026-12-02 13:33 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → merging-pr, note (all) · lander
-- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` PR 1071 (all) · lander
-- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → pr-pulling-main (all) · lander
-- 2026-12-02 13:37 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → running-ci (all) · lander
-- 2026-12-02 14:16 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → merging-main (all) · lander
-- 2026-12-02 14:16 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` → landed, merged, note (all) · lander
-- 2026-12-02 14:16 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 14:18 UTC · `fix-pipeline-2-only-old-dispatcher-can-3` note (all) · orchestrator
-- 2026-12-02 14:24 UTC · `pipeline-2-only-old-dispatcher-can-no` → pr-pulling-main, note (all) · lander
-- 2026-12-02 14:25 UTC · `pipeline-2-only-old-dispatcher-can-no` → running-ci (all) · lander
-- 2026-12-02 15:03 UTC · `pipeline-2-only-old-dispatcher-can-no` → merging-main (all) · lander
-- 2026-12-02 15:04 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · lander
-- 2026-12-02 15:04 UTC · `pipeline-2-only-old-dispatcher-can-no` → landed, merged, note (all) · lander
-- 2026-12-02 15:05 UTC · `pipeline-2-only-old-dispatcher-can-no` note (all) · orchestrator
-- 2026-12-02 15:55 UTC · `ci-run-only-what-changed-no-second-run` → queued, note (all) · claude-loop
-- 2026-12-02 15:56 UTC · `ci-run-only-what-changed-no-second-run` → pending, note (all) · dispatcher
-- 2026-12-02 15:56 UTC · `ci-run-only-what-changed-no-second-run` → splitting (all) · orchestrator
-- 2026-12-02 15:56 UTC · `ci-run-only-what-changed-no-second-run` → split (all) · orchestrator
-- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` → pulling-main (all) · orchestrator
-- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` branch lander/ci-run-only-what-changed-no-second-run, PR 1072, note (all) · orchestrator
-- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` → assigning-models (all) · orchestrator
-- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` → ready, note (all) · orchestrator
-- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 15:57 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 15:58 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
-- 2026-12-02 15:58 UTC · `ci-run-only-what-changed-no-second-run` → sending (all) · orchestrator
-- 2026-12-02 15:58 UTC · `ci-run-only-what-changed-no-second-run` → building (all) · orchestrator
 - 2026-12-02 15:59 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
 - 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
 - 2026-12-02 16:13 UTC · `ci-run-only-what-changed-no-second-run` note (all) · orchestrator
@@ -1253,6 +1168,91 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 12:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
 - 2026-12-03 12:22 UTC · `ci-scope-job-shallow-partial-clone` note (all) · claude
 - 2026-12-03 12:48 UTC · `ci-scope-job-shallow-partial-clone` → landed, note (all) · lander
+- 2026-12-03 12:48 UTC · `lander-merge-the-original-right--6tgq` → pulling-main (all) · orchestrator
+- 2026-12-03 12:48 UTC · `lander-merge-the-original-right--6tgq` branch lander/lander-merge-the-original-right--6tgq, PR 1082, note (all) · orchestrator
+- 2026-12-03 12:51 UTC · `lander-merge-the-original-right--6tgq` → assigning-models (all) · orchestrator
+- 2026-12-03 12:52 UTC · `lander-merge-the-original-right--6tgq` → ready, note (all) · orchestrator
+- 2026-12-03 12:52 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:52 UTC · `lander-merge-the-original-right--6tgq` → sending (all) · orchestrator
+- 2026-12-03 12:53 UTC · `lander-merge-the-original-right--6tgq` → building (all) · orchestrator
+- 2026-12-03 12:54 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:54 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:55 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:55 UTC · `lander-merge-the-original-right--6tgq` note (all) · watchdog
+- 2026-12-03 12:56 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:57 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:57 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:58 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:58 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 12:58 UTC · `lander-merge-the-original-right--6tgq` s2 undone (all) · orchestrator
+- 2026-12-03 12:59 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:00 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:00 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:00 UTC · `lander-merge-the-original-right--6tgq` s3 undone, note (all) · watchdog
+- 2026-12-03 13:01 UTC · `lander-merge-the-original-right--6tgq` s2 done (all) · headless
+- 2026-12-03 13:05 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:05 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:06 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:07 UTC · `lander-merge-the-original-right--6tgq` s5 done (all) · headless
+- 2026-12-03 13:07 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:07 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:08 UTC · `lander-merge-the-original-right--6tgq` s6 undone (all) · orchestrator
+- 2026-12-03 13:08 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:09 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:09 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:09 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:10 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:10 UTC · `lander-merge-the-original-right--6tgq` s1 done (all) · headless
+- 2026-12-03 13:10 UTC · `lander-merge-the-original-right--6tgq` s6 done (all) · headless
+- 2026-12-03 13:11 UTC · `lander-merge-the-original-right--6tgq` s3 undone, note (all) · watchdog
+- 2026-12-03 13:11 UTC · `lander-merge-the-original-right--6tgq` s3 done (all) · headless
+- 2026-12-03 13:11 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:11 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:12 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:13 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:13 UTC · `lander-merge-the-original-right--6tgq` s4 done (all) · headless
+- 2026-12-03 13:13 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:16 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:17 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:17 UTC · `lander-merge-the-original-right--6tgq` s8 done (all) · headless
+- 2026-12-03 13:18 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:18 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:19 UTC · `lander-merge-the-original-right--6tgq` s7 done (all) · headless
+- 2026-12-03 13:20 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:20 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:22 UTC · `lander-merge-the-original-right--6tgq` s11 undone (all) · orchestrator
+- 2026-12-03 13:23 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:24 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:25 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:25 UTC · `lander-merge-the-original-right--6tgq` s11 done (all) · headless
+- 2026-12-03 13:27 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:27 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:27 UTC · `lander-merge-the-original-right--6tgq` s10 done (all) · headless
+- 2026-12-03 13:40 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:40 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:42 UTC · `lander-merge-the-original-right--6tgq` → build-complete (all) · headless
+- 2026-12-03 13:42 UTC · `lander-merge-the-original-right--6tgq` note (all) · orchestrator
+- 2026-12-03 13:46 UTC · `android-app-wizard-plugin-build--dwdc` note (all) · claude (Brett voice order)
+- 2026-12-03 13:49 UTC · `lander-merge-the-original-right--6tgq` → merging-pr, note (all) · lander
+- 2026-12-03 13:50 UTC · `lander-merge-the-original-right--6tgq` → pr-pulling-main (all) · lander
+- 2026-12-03 13:50 UTC · `lander-merge-the-original-right--6tgq` → running-ci (all) · lander
+- 2026-12-03 14:17 UTC · `lander-merge-the-original-right--6tgq` → failed, note (all) · lander
+- 2026-12-03 14:17 UTC · `fix-lander-merge-original-right-6tgq-1` added (1 steps) (all) · lander
+- 2026-12-03 14:17 UTC · `lander-merge-the-original-right--6tgq` note (all) · lander
+- 2026-12-03 14:18 UTC · `lander-merge-the-original-right--6tgq` note (all) · lander
+- 2026-12-03 14:19 UTC · `fix-lander-merge-original-right-6tgq-1` note (all) · orchestrator
+- 2026-12-03 14:22 UTC · `fix-lander-merge-original-right-6tgq-1` s1 done (all) · headless
+- 2026-12-03 14:22 UTC · `fix-lander-merge-original-right-6tgq-1` note (all) · orchestrator
+- 2026-12-03 14:22 UTC · `fix-lander-merge-original-right-6tgq-1` → build-complete, note (all) · headless
+- 2026-12-03 14:22 UTC · `fix-lander-merge-original-right-6tgq-1` note (all) · orchestrator
+- 2026-12-03 14:24 UTC · `lander-merge-the-original-right--6tgq` note (all) · lander
+- 2026-12-03 14:25 UTC · `fix-lander-merge-original-right-6tgq-1` PR #1083, note (all) · reconciler
+- 2026-12-03 14:28 UTC · `fix-lander-merge-original-right-6tgq-1` → merging-pr, note (all) · lander
+- 2026-12-03 14:29 UTC · `fix-lander-merge-original-right-6tgq-1` PR 1083 (all) · lander
+- 2026-12-03 14:29 UTC · `fix-lander-merge-original-right-6tgq-1` → pr-pulling-main (all) · lander
+- 2026-12-03 14:29 UTC · `fix-lander-merge-original-right-6tgq-1` → running-ci (all) · lander
+- 2026-12-03 14:58 UTC · `fix-lander-merge-original-right-6tgq-1` → merging-main (all) · lander
+- 2026-12-03 14:58 UTC · `fix-lander-merge-original-right-6tgq-1` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
