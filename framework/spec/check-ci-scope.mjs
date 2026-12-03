@@ -1,16 +1,17 @@
 // ci-scope@1 self-test (build rule ci-only-what-changed): the path → part map on sample file lists, the modes (a build's
 // branch, main after a merge with the switch off and on, code with no green run), the runOnMainAfterMerge switch read,
 // written and published, the light checks, and the workflow wiring (every heavy job waits on ci-scope and reads its
-// part). Run: node framework/spec/check-ci-scope.mjs
+// part), and the changed-file list on shallow and partial clones (merge-base diff, two-dot fallback, unreadable =
+// everything, nothing fetched or deepened). Run: node framework/spec/check-ci-scope.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   PARTS, CODE_PARTS, FLAG_KEY, FLAG_REL, partsOf, partsFor, partsOutputs, readFlag, readFlagLive, writeFlag, flagText, publishFlag, testedCandidates,
-  scopeFor, sameCode, lightCommands, touchedPlugins, queueIsOn,
+  scopeFor, sameCode, lightCommands, touchedPlugins, queueIsOn, diffFiles, diffEnds, changedFiles,
 } from '../cli/ci-scope.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -149,6 +150,102 @@ await t('runOnMainAfterMerge: publish puts one [skip ci] commit on main that cha
   assert.equal((await publishFlag(false, { root: work })).value, false); assert.equal(readFlagLive({ root: work }), false);
 });
 
+// ------------------------------------------------------------------ the changed-file list on shallow and partial clones
+
+{
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
+  const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8', env }); assert.equal(r.status, 0, `git ${a.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
+  const put = (cwd, file, text, msg) => { mkdirSync(dirname(join(cwd, file)), { recursive: true }); writeFileSync(join(cwd, file), text); git(cwd, 'add', '.'); git(cwd, 'commit', '-q', '-m', msg); return git(cwd, 'rev-parse', 'HEAD'); };
+  // origin: main m1 → m2 → m3 → m4; the branch leaves at m2 and adds b1 → b2 → b3 (b2 renames a file)
+  const src = join(tmp, 'shallow-src');
+  git(tmp, 'init', '-q', '-b', 'main', src);
+  git(src, 'config', 'uploadpack.allowFilter', 'true'); git(src, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  put(src, 'README.md', 'one\n', 'm1');
+  const m2 = put(src, 'apps/console-web/src/old.ts', 'export const a = 1;\nexport const b = 2;\nexport const c = 3;\n', 'm2');
+  git(src, 'checkout', '-q', '-b', 'build');
+  put(src, '_claude/notes.md', 'note\n', 'b1');
+  git(src, 'mv', 'apps/console-web/src/old.ts', 'apps/console-web/src/new.ts'); git(src, 'commit', '-q', '-m', 'b2');
+  const b3 = put(src, 'framework/cli/tool.mjs', 'export {};\n', 'b3');
+  git(src, 'checkout', '-q', 'main');
+  const m3 = put(src, 'framework/android/K.kt', 'class K\n', 'm3');
+  const m4 = put(src, 'README.md', 'two\n', 'm4');
+  const url = `file://${src}`;
+  const BRANCH = ['_claude/notes.md', 'apps/console-web/src/new.ts', 'apps/console-web/src/old.ts', 'framework/cli/tool.mjs'];
+  const clone = (name, ...a) => { const d = join(tmp, name); git(tmp, 'clone', '-q', '--no-tags', ...a, url, d); return d; };
+  const shallow = (d) => git(d, 'rev-parse', '--is-shallow-repository') === 'true';
+  const count = (d) => Number(git(d, 'rev-list', '--count', '--all'));
+
+  await t('changed files, full clone: the merge-base diff lists what the branch changed, a rename as both paths, nothing main did since', () => {
+    const d = clone('full', '-b', 'build');
+    const r = diffFiles('origin/main', 'HEAD', { root: d });
+    assert.equal(r.how, 'merge-base'); assert.deepEqual(r.files, BRANCH);
+    assert.deepEqual(changedFiles({ event: 'workflow_dispatch', ref: 'build', root: d, env: {} }), BRANCH);
+    assert.deepEqual(diffFiles(m2, b3, { root: d }).files, BRANCH);
+  });
+  await t('changed files, shallow partial clone with the merge base in reach (depth + blob:none, base fetched): the same list as the full clone, nothing fetched', () => {
+    const d = clone('reach', '-b', 'build', '--depth=4', '--filter=blob:none', '--single-branch');
+    git(d, 'fetch', '-q', '--no-tags', '--filter=blob:none', '--depth=3', 'origin', '+refs/heads/main:refs/remotes/origin/main');
+    assert.equal(shallow(d), true); const had = count(d);
+    const said = [];
+    assert.deepEqual(changedFiles({ event: 'workflow_dispatch', ref: 'build', root: d, env: {}, say: (m) => said.push(m) }), BRANCH);
+    assert.match(said[0], /^merge-base diff /);
+    assert.equal(shallow(d), true); assert.equal(count(d), had, 'no commit was fetched');
+  });
+  await t('changed files, shallow clone with no merge base in reach: the two-dot diff, which holds every branch file (and may hold more), still shallow afterwards', () => {
+    const d = clone('cut', '-b', 'build', '--depth=2', '--filter=blob:none', '--single-branch');
+    git(d, 'fetch', '-q', '--no-tags', '--filter=blob:none', '--depth=1', 'origin', m4);   // the base by SHA, as the workflow fetches it
+    assert.notEqual(spawnSync('git', ['merge-base', m4, 'HEAD'], { cwd: d, env }).status, 0, 'the clone holds no merge base');
+    const had = count(d); const said = [];
+    const files = changedFiles({ event: 'workflow_dispatch', ref: 'build', base: m4, head: b3, root: d, env: {}, say: (m) => said.push(m) });
+    assert.match(said[0], /^two-dot diff .*no merge base in this clone/);
+    for (const f of BRANCH) assert.ok(files.includes(f), `${f} is in the two-dot list`);
+    assert.ok(files.includes('framework/android/K.kt'), 'what main changed since is listed too: more checks, never fewer');
+    assert.deepEqual(changedFiles({ event: 'workflow_dispatch', ref: 'build', root: d, env: { AXF_CI_BASE: m4, AXF_CI_HEAD: b3 } }), files);   // the same from the environment
+    assert.equal(shallow(d), true); assert.equal(count(d), had, 'no commit was fetched');
+  });
+  await t('changed files, nothing to compare with: a base or head this clone does not hold, an all-zero base, base = head → null, which the outputs turn into every part', () => {
+    const d = clone('bare-depth', '-b', 'build', '--depth=2', '--single-branch');
+    const said = [];
+    assert.equal(changedFiles({ event: 'workflow_dispatch', ref: 'build', root: d, env: {}, say: (m) => said.push(m) }), null);   // origin/main was never fetched
+    assert.match(said[0], /^no base commit here \(origin\/main\): everything$/);
+    assert.equal(diffFiles(m3, 'HEAD', { root: d }).files, null);                              // a SHA outside the clone
+    assert.equal(diffFiles('HEAD', 'f'.repeat(40), { root: d }).files, null);
+    assert.equal(diffFiles('0'.repeat(40), 'HEAD', { root: d }).files, null);
+    assert.equal(diffFiles('', 'HEAD', { root: d }).files, null);
+    assert.equal(diffFiles('HEAD', 'HEAD', { root: d }).how, 'base is head');
+    assert.equal(changedFiles({ event: 'push', ref: 'main', before: m2, root: d, env: {} }), null);   // the commit before the push is below the cut
+    assert.equal(shallow(d), true);
+    assert.deepEqual(on(partsOutputs({ event: 'workflow_dispatch', ref: 'build', files: null || ['*'] })), [...CODE_PARTS, 'molly', 'walkthrough']);
+  });
+  await t('changed files, a push to main: the commit before the push is the base when the clone holds it (depth 2)', () => {
+    const d = clone('main2', '-b', 'main', '--depth=2', '--filter=blob:none', '--single-branch');
+    assert.deepEqual(changedFiles({ event: 'push', ref: 'main', before: m3, root: d, env: {} }), ['README.md']);
+    assert.deepEqual(diffEnds({ event: 'push', ref: 'main', before: m3, env: {} }), { base: m3, head: 'HEAD' });
+    assert.deepEqual(diffEnds({ event: 'push', ref: 'queue/pr-1', before: m3, env: {} }), { base: 'origin/main', head: 'HEAD' });
+    assert.deepEqual(diffEnds({ event: 'push', ref: 'main', before: m3, base: 'a', head: 'b', env: { AXF_CI_BASE: 'x', AXF_CI_HEAD: 'y' } }), { base: 'a', head: 'b' });   // arguments win
+    assert.deepEqual(diffEnds({ event: 'workflow_dispatch', ref: 'build', env: { AXF_CI_BASE: 'x', AXF_CI_HEAD: 'y' } }), { base: 'x', head: 'y' });
+  });
+  await t('changed files, a diff git cannot read (a tree missing from the clone) → null, never an empty list', () => {
+    const d = clone('broken', '-b', 'build', '--depth=3', '--single-branch');
+    assert.deepEqual(diffFiles('HEAD~1', 'HEAD', { root: d }).files, ['framework/cli/tool.mjs']);
+    const packs = join(d, '.git/objects/pack'); const held = join(tmp, 'held-packs'); mkdirSync(held);
+    for (const f of readdirSync(packs)) renameSync(join(packs, f), join(held, f));
+    for (const f of readdirSync(held).filter((x) => x.endsWith('.pack'))) { const r = spawnSync('git', ['unpack-objects', '-q'], { cwd: d, input: readFileSync(join(held, f)), env }); assert.equal(r.status, 0); }
+    const tree = git(d, 'rev-parse', 'HEAD^{tree}');
+    rmSync(join(d, '.git/objects', tree.slice(0, 2), tree.slice(2)));
+    const r = diffFiles('HEAD~1', 'HEAD', { root: d });
+    assert.equal(r.files, null); assert.match(r.how, /git could not read the diff/);
+    assert.equal(changedFiles({ event: 'workflow_dispatch', ref: 'build', base: 'HEAD~1', root: d, env: {} }), null);
+  });
+  await t('ci-scope.mjs never deepens or unshallows a clone, and every diff it reads skips rename detection', () => {
+    const cli = readFileSync(CLI, 'utf8');
+    assert.doesNotMatch(cli, /--unshallow|--deepen/);
+    for (const m of cli.matchAll(/'diff', '--name-only'(, '--no-renames')?/g)) assert.ok(m[1], 'a diff without --no-renames reads blobs a blob:none clone does not hold');
+    // the one history fetch (the queue heads, main pushes only) takes tips only on a shallow clone
+    assert.match(cli, /is-shallow-repository'\]\)\.out === 'true' \? \['--depth=1'\] : \[\]/);
+  });
+}
+
 // ------------------------------------------------------------------ light checks (by hand: ci-scope.mjs light --run)
 
 await t('light checks: validators always, console type-check, the touched plugin tests', () => {
@@ -177,11 +274,11 @@ await t('the queue switch: the repo variable wins, else the committed .github/me
 const y = readFileSync(join(ROOT, '.github/workflows/android.yml'), 'utf8');
 const job = (id) => { const at = y.indexOf(`\n  ${id}:\n`); assert.ok(at >= 0, `job ${id}`); const next = y.slice(at + 1).search(/\n  [a-z][a-z0-9-]*:\n/); return y.slice(at, next < 0 ? y.length : at + 1 + next); };
 const head = (id) => { const b = job(id); return b.slice(0, b.indexOf('\n    steps:')); };
-await t('android.yml: no pull_request trigger; ci-scope checks out the whole history, runs `ci-scope.mjs parts` and has one output per part', () => {
+await t('android.yml: no pull_request trigger; ci-scope checks out the repo (how deep is check-ci-shallow-clone.mjs\'s to say), runs `ci-scope.mjs parts` and has one output per part', () => {
   assert.match(y, /branches: \[main, 'queue\/\*\*'\]/);
   assert.doesNotMatch(y, /^\s*pull_request/m);
   const b = job('ci-scope');
-  assert.match(b, /fetch-depth: 0/);
+  assert.match(b, /uses: actions\/checkout@v\d+/);
   assert.match(b, /node framework\/cli\/ci-scope\.mjs parts --event "\$\{\{ github\.event_name \}\}" --ref "\$\{\{ github\.ref_name \}\}" --before "\$\{\{ github\.event\.before \}\}" >> "\$GITHUB_OUTPUT"/);
   for (const k of [...PARTS, 'mode', 'cheap', 'light', 'molly', 'walkthrough']) assert.match(b, new RegExp(`\\n      ${k}: \\$\\{\\{ steps\\.s\\.outputs\\.${k} \\}\\}`), `output ${k}`);
   assert.match(y, /\n  actions: read/, 'the token may read workflow runs (already tested?)');

@@ -5,7 +5,7 @@
  * to main is code CI already tested before the merge. Plain Node, no install, no model calls.
  * `.github/workflows/android.yml`'s `ci-scope` job runs it first and every other job reads its outputs.
  *
- *   node framework/cli/ci-scope.mjs parts --event <e> --ref <r> [--before <sha>]   GitHub Actions outputs (key=value lines)
+ *   node framework/cli/ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>]   GitHub Actions outputs (key=value lines)
  *   node framework/cli/ci-scope.mjs parts --range <a>..<b> | parts <file>…          dry run: the parts of a range or of these paths (JSON)
  *   node framework/cli/ci-scope.mjs flag [get] | flag set <on|off> [--publish]      the committed switch runOnMainAfterMerge
  *   node framework/cli/ci-scope.mjs files <file>…                                   the light-check scope of these paths (JSON)
@@ -26,6 +26,13 @@
  *   main-untested  a push to main while the switch is off, but no green run is on record for this code (a CI skip, a
  *                  push by hand): the jobs of the touched parts run, so main-hold@1 still gets a real answer;
  *   main           a push to main while the switch is on: the jobs of the touched parts run again.
+ *
+ * Shallow and partial clones (_claude/memory/docs/ci-scope-shallow-clone.md): the changed-file list is read from the
+ * commits the checkout already holds. This file never deepens the clone and never fetches history; the workflow
+ * fetches the base. Base and head come from --base / --head or AXF_CI_BASE / AXF_CI_HEAD (default: the commit before
+ * the push on main, origin/main everywhere else, and HEAD). A merge base in reach: `git diff <base>...<head>`. No
+ * merge base in reach (the history is cut): `git diff <base>..<head>`, which can only list more files. A base, head
+ * or diff git cannot read counts as everything changed, so a shallow clone can never hide a check.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -296,16 +303,51 @@ export function lightCommands(files, { exists = () => false, list = () => [] } =
 
 // ------------------------------------------------------------------ IO (CI only)
 
-const git = (args) => { const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }); return { code: r.status ?? 1, out: (r.stdout || '').trim() }; };
+// GIT_NO_LAZY_FETCH: a partial clone (blob:none) answers from what it holds; a missing object is an error, never a download
+const git = (args, cwd = ROOT) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1' } }); return { code: r.status ?? 1, out: (r.stdout || '').trim() }; };
 const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+const ZERO = /^0+$/;
 
-/** The files this change touches: main pushes against the previous main, everything else against where it left main. */
-export function changedFiles({ event, ref, before = '' }) {
-  const zero = /^0+$/.test(before);
-  if (event === 'push' && ref === 'main' && before && !zero && git(['cat-file', '-e', `${before}^{commit}`]).code === 0) return lines(git(['diff', '--name-only', before, 'HEAD']).out);
-  const base = git(['merge-base', 'origin/main', 'HEAD']);
-  if (base.code || !base.out || base.out === git(['rev-parse', 'HEAD']).out) return null; // no base, or this is main itself: everything
-  return lines(git(['diff', '--name-only', base.out, 'HEAD']).out);
+/**
+ * The files that differ between two commits, read from what this clone holds (no fetch, nothing deepened):
+ *   { files, how: 'merge-base' }  `git diff --name-only <base>...<head>`: what head changed since it left base;
+ *   { files, how: 'two-dot' }     no merge base in reach (a shallow clone cut the history): `<base>..<head>`, every
+ *                                 path that differs between the two trees. It also lists what base changed since, so
+ *                                 it can only add checks;
+ *   { files: null, how: <why> }   base or head is not a commit here, or git could not read the diff: the caller runs
+ *                                 everything.
+ * Renames are listed as both paths (--no-renames): rename detection reads blobs, which a blob:none clone does not hold.
+ */
+export function diffFiles(base, head = 'HEAD', { root = ROOT } = {}) {
+  const sha = (x) => { const r = git(['rev-parse', '--verify', '--quiet', `${x}^{commit}`], root); return r.code === 0 ? r.out : ''; };
+  const b = base && !ZERO.test(base) ? sha(base) : ''; const h = sha(head || 'HEAD');
+  if (!b) return { files: null, how: `no base commit here (${base || 'none'})` };
+  if (!h) return { files: null, how: `no head commit here (${head})` };
+  if (b === h) return { files: null, how: 'base is head' };
+  const three = git(['merge-base', b, h], root).code === 0;
+  const d = git(['diff', '--name-only', '--no-renames', three ? `${b}...${h}` : `${b}..${h}`], root);
+  if (d.code) return { files: null, how: `git could not read the diff (${three ? 'merge-base' : 'two-dot'})` };
+  return { files: lines(d.out), how: three ? 'merge-base' : 'two-dot', base: b, head: h };
+}
+
+/** Where a change is compared from and to: --base / --head, AXF_CI_BASE / AXF_CI_HEAD, else the commit before the push (main) or origin/main, and HEAD. */
+export function diffEnds({ event, ref, before = '', base = '', head = '', env = process.env } = {}) {
+  return {
+    base: base || env.AXF_CI_BASE || (event === 'push' && ref === 'main' ? before : 'origin/main'),
+    head: head || env.AXF_CI_HEAD || 'HEAD',
+  };
+}
+
+/**
+ * The files this change touches: main pushes against the previous main, everything else against where it left main.
+ * null = no answer (no base, main itself, a diff git cannot read): the caller treats it as everything changed.
+ * Safe on a shallow or partial clone: see diffFiles. `say` gets one line on how the list was read.
+ */
+export function changedFiles({ event, ref, before = '', base = '', head = '', root = ROOT, env = process.env, say = () => {} } = {}) {
+  const ends = diffEnds({ event, ref, before, base, head, env });
+  const d = diffFiles(ends.base, ends.head, { root });
+  say(d.files ? `${d.how} diff ${d.base.slice(0, 9)}${d.how === 'two-dot' ? '..' : '...'}${d.head.slice(0, 9)}${d.how === 'two-dot' ? ' (no merge base in this clone: the list may hold more than the change)' : ''}` : `${d.how}: everything`);
+  return d.files;
 }
 
 /**
@@ -346,12 +388,14 @@ export function testedCandidates({ parents = [], queueRefs = [] } = {}) {
  * Anything that cannot be read counts as not tested: main then runs its own CI.
  */
 export async function mergeTested({ before = '', repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN, workflow = process.env.GITHUB_WORKFLOW } = {}) {
-  git(['fetch', '-q', 'origin', '+refs/heads/queue/*:refs/remotes/origin/queue/*']);
+  // the queue heads only: on a shallow clone a plain fetch of a new branch brings its whole history, and the compare below needs just the tip
+  const tips = git(['rev-parse', '--is-shallow-repository']).out === 'true' ? ['--depth=1'] : [];
+  spawnSync('git', ['fetch', '-q', '--no-tags', ...tips, 'origin', '+refs/heads/queue/*:refs/remotes/origin/queue/*'], { cwd: ROOT, encoding: 'utf8', timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
   const queueRefs = lines(git(['for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/queue/']).out);
   const range = before && !/^0+$/.test(before) && git(['cat-file', '-e', `${before}^{commit}`]).code === 0 ? `${before}..HEAD` : 'HEAD~1..HEAD';
   const parents = lines(git(['log', '--first-parent', '--format=%P', range]).out).map((l) => l.split(/\s+/));
   for (const sha of testedCandidates({ parents, queueRefs })) {
-    const d = git(['diff', '--name-only', sha, 'HEAD']);
+    const d = git(['diff', '--name-only', '--no-renames', sha, 'HEAD']);
     if (d.code || !sameCode(lines(d.out))) continue;
     if (!repo || !token) return { tested: false, why: 'no token to read the run' };
     if (await greenRun(sha, { repo, token, workflow })) return { tested: true, sha };
@@ -371,8 +415,8 @@ async function main(argv) {
     };
     if (opt('event')) {
       const event = opt('event'); const ref = opt('ref'); const before = opt('before');
-      // no base to compare with (main itself, a brand-new history): treat it as touching everything
-      const files = changedFiles({ event, ref, before }) || ['*'];
+      // no base to compare with (main itself, a brand-new history, a clone too shallow to read the diff): treat it as touching everything
+      const files = changedFiles({ event, ref, before, base: opt('base'), head: opt('head'), say: (m) => console.error(`ci-scope: ${m}`) }) || ['*'];
       const onMain = event === 'push' && ref === 'main';
       const runOnMain = readFlag();
       const tested = onMain && !runOnMain ? (await mergeTested({ before })).tested : false;
@@ -381,7 +425,13 @@ async function main(argv) {
       if (onMain) console.error(`ci-scope: ${FLAG_KEY} is ${runOnMain ? 'on' : 'off'}${runOnMain ? '' : `; this code ${tested ? 'already has a green run' : 'has no green run on record'}`}`);
       return say(o, files[0] === '*' ? {} : partsFor(files).why, files);
     }
-    const files = opt('range') ? lines(git(['diff', '--name-only', ...opt('range').split('..')]).out) : rest.filter((x) => !x.startsWith('--'));
+    let files = rest.filter((x) => !x.startsWith('--'));
+    if (opt('range')) {
+      const [a, b] = opt('range').split(/\.{2,3}/);
+      const d = diffFiles(a, b || 'HEAD');
+      if (!d.files) { console.error(`ci-scope: ${d.how}`); process.exitCode = 1; return; }
+      files = d.files;
+    }
     const o = partsFor(files);
     console.log(JSON.stringify(o));
     return say(o, o.why, files);
@@ -407,7 +457,7 @@ async function main(argv) {
     }
     return;
   }
-  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] | flag set <on|off> [--publish] | files <file>… | light [--run]');
+  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] | flag set <on|off> [--publish] | files <file>… | light [--run]');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
