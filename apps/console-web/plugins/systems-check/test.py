@@ -647,6 +647,25 @@ b = hc.builds_stuck([{"id": "a", "title": "Build A", "status": "running", "lastS
                      {"id": "c", "title": "Headless C", "status": "failed", "startedAt": iso(nm - 3600_000), "finishedAt": iso(nm - 3600_000 + 20_000), "result": {"summary": "go-pass ended"}}], nm)
 check(b["status"] == "error" and b["stuck"] == 1 and b["quick"] == 1 and "go-pass" in " ".join(b["details"]), "stuck builds: no heartbeat 30 min + launch that exited at once")
 check(hc.builds_stuck([{"id": "b", "status": "running", "lastSeenAt": iso(nm - 60_000)}], nm)["status"] == "ok", "a live build isn't stuck")
+
+# fix-merge-failed: a build whose merge was reverted on main stays on the banner until it leaves the status
+fm = sys.modules["axf_console_plugins.systems_check_test.fix_merge"]
+check(fm.judge([{"id": "a", "status": "running"}, {"id": "gone", "status": "fix-merge-failed", "deleted": True}])["status"] == "ok", "fix-merge-failed: no build in the status is green (deleted ones don't count)")
+fj = fm.judge([{"id": "b-new", "title": "Newer", "status": "fix-merge-failed", "statusAt": "2026-12-02T06:00:00.000Z"},
+               {"id": "b-old", "title": "Build Old", "status": "fix-merge-failed", "statusAt": "2026-12-02T05:10:00.000Z",
+                "failure": {"why": "lander tests: 2 failed"}, "fixPrs": [{"build": "fix-b-old-1", "pr": 7}]},
+               {"id": "c", "status": "complete"}])
+check(fj["status"] == "error" and fj["count"] == 2 and fj["builds"] == ["b-old", "b-new"] and fj["link"] == "row:b-old", "fix-merge-failed: red, oldest first, linked to its row")
+check("Build Old" in fj["details"][0] and "lander tests: 2 failed" in fj["details"][0] and "2026-12-02 05:10 UTC" in fj["details"][0] and "fix build fix-b-old-1" in fj["details"][0], "fix-merge-failed: what broke, since when, the fix build")
+check("no fix build on record" in fj["details"][1], "fix-merge-failed: says so when no fix build is on record")
+f1 = fm.judge([{"id": "x", "title": "Only one", "status": "fix-merge-failed", "fixMerge": {"fixBuild": {"id": "fix-x"}}}])
+check(f1["summary"].startswith("Only one:") and "fix build fix-x" in f1["details"][0], "fix-merge-failed: one build is named in the summary; the lander's own record of the fix build wins")
+check(fm.judge(None)["status"] == "unknown", "fix-merge-failed: an unreadable builds store is unknown, not green")
+check(len(fm.judge([{"id": f"n{i}", "status": "fix-merge-failed"} for i in range(12)])["details"]) == fm.MAX_LINES + 1, "fix-merge-failed: a long list is cut")
+_freg = health.Registry()
+fm.register(_freg, "systems-check", read=lambda: [{"id": "z", "status": "fix-merge-failed"}])
+_fc = _freg.checks()[fm.CHECK_ID]
+check(_fc["run"]()["status"] == "error" and _fc["push"] is False and _fc["breaks"] == fm.BREAKS and _fc["owner"] == "systems-check", "fix-merge-failed: registered on health@1, no second push (the lander sends the alert)")
 v = hc.veto_calls([{"id": "host-mosh", "state": "failed", "message": "Denied on the hub", "updatedAt": NOW - 60},
                    {"id": "x", "state": "failed", "message": "exit 1", "updatedAt": NOW - 60}], nm)
 check(v["status"] == "warn" and len(v["details"]) == 1, "veto calls denied or expired: amber, one line each")
