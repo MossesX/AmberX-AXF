@@ -853,48 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:23 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:24 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:24 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:25 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:25 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:26 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:27 UTC · `ci-scope-job-shallow-partial-clone` s1 undone (all) · orchestrator
-- 2026-12-03 10:28 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:29 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:29 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:31 UTC · `ci-scope-job-shallow-partial-clone` s1 undone (all) · orchestrator
-- 2026-12-03 10:32 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:32 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:32 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:33 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:33 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:34 UTC · `ci-scope-job-shallow-partial-clone` s2 undone (all) · orchestrator
-- 2026-12-03 10:34 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:35 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:35 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:35 UTC · `ci-scope-job-shallow-partial-clone` s1 undone, note (all) · watchdog
-- 2026-12-03 10:37 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:37 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:38 UTC · `ci-scope-job-shallow-partial-clone` s2 undone (all) · orchestrator
-- 2026-12-03 10:38 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:43 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:43 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:45 UTC · `ci-scope-job-shallow-partial-clone` → build-complete (all) · headless
-- 2026-12-03 10:45 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
-- 2026-12-03 10:49 UTC · `ci-scope-job-shallow-partial-clone` → merging-pr, note (all) · lander
-- 2026-12-03 10:50 UTC · `ci-scope-job-shallow-partial-clone` → pr-pulling-main (all) · lander
-- 2026-12-03 10:50 UTC · `ci-scope-job-shallow-partial-clone` → running-ci (all) · lander
-- 2026-12-03 11:16 UTC · `ci-scope-job-shallow-partial-clone` → failed, note (all) · lander
-- 2026-12-03 11:16 UTC · `fix-ci-scope-job-shallow-partial-clone-1` added (1 steps) (all) · lander
-- 2026-12-03 11:16 UTC · `ci-scope-job-shallow-partial-clone` note (all) · lander
-- 2026-12-03 11:17 UTC · `ci-scope-job-shallow-partial-clone` note (all) · lander
-- 2026-12-03 11:17 UTC · `fix-ci-scope-job-shallow-partial-clone-1` note (all) · orchestrator
-- 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` note (all) · orchestrator
-- 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` s1 done (all) · headless
-- 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → build-complete, note (all) · headless
 - 2026-12-03 11:19 UTC · `fix-ci-scope-job-shallow-partial-clone-1` note (all) · orchestrator
 - 2026-12-03 11:22 UTC · `ci-scope-job-shallow-partial-clone` note (all) · lander
 - 2026-12-03 11:26 UTC · `lander-merge-original-right-after-fix` added (0 steps) (all) · plan-studio-2
@@ -1253,6 +1211,48 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 18:52 UTC · `android-app-wizard-plugin-build--tzxu` → sending (all) · orchestrator
 - 2026-12-03 18:52 UTC · `android-app-wizard-plugin-build--tzxu` → building (all) · orchestrator
 - 2026-12-03 18:53 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 18:54 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 18:55 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 18:57 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · watchdog
+- 2026-12-03 18:57 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` note (all) · orchestrator
+- 2026-12-03 18:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 18:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 19:01 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 19:02 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · watchdog
+- 2026-12-03 19:03 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 19:03 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:03 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:05 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:06 UTC · `android-app-wizard-plugin-build--tzxu` s2 undone (all) · orchestrator
+- 2026-12-03 19:07 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 19:08 UTC · `android-app-wizard-plugin-build--tzxu` s2 done (all) · headless
+- 2026-12-03 19:09 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 19:09 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:10 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:10 UTC · `android-app-wizard-plugin-build--tzxu` s3 done (all) · headless
+- 2026-12-03 19:11 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:11 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:12 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:12 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:13 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:14 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:14 UTC · `android-app-wizard-plugin-build--tzxu` s1 undone (all) · orchestrator
+- 2026-12-03 19:15 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:15 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:15 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:15 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
+- 2026-12-03 19:16 UTC · `android-app-wizard-plugin-build--tzxu` s5 undone (all) · orchestrator
+- 2026-12-03 19:17 UTC · `android-app-wizard-plugin-build--tzxu` s4 undone, note (all) · watchdog
+- 2026-12-03 19:17 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:17 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:18 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:18 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:18 UTC · `android-app-wizard-plugin-build--tzxu` s4 done (all) · headless
+- 2026-12-03 19:19 UTC · `android-app-wizard-plugin-build--tzxu` s6 undone (all) · orchestrator
+- 2026-12-03 19:20 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:20 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:20 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
+- 2026-12-03 19:21 UTC · `android-app-wizard-plugin-build--tzxu` note (all) · orchestrator
 
 ## Token passes (log)
 
