@@ -165,8 +165,12 @@ echo 'Here you go: {"steps":[{"text":"Add the plan-build schema field","model":"
     const PL = await import('../pipeline.mjs');
     const home = join(tmp, 'home'); const bin = join(home, '.local', 'bin'); mkdirSync(bin, { recursive: true }); // askSplitter puts ~/.local/bin first
     writeFileSync(join(bin, 'claude'), `#!/bin/bash\ncat >/dev/null; printf '%s\\n' "$@" > "${tmp}/claude-args"; echo '{"result":"{}"}'\n`); chmodSync(join(bin, 'claude'), 0o755);
+    // the call runs for an open build, inside that build's tmux session (a fake tmux that runs the session's command)
+    writeFileSync(join(bin, 'tmux'), `#!/usr/bin/env bash\ncase "$1" in\n  new-session) shift; while [ $# -gt 0 ]; do case "$1" in -d) shift;; -s|-x|-y|-c) shift 2;; *) break;; esac; done; touch "${tmp}/tmux-live"; "$@"; rm -f "${tmp}/tmux-live"; exit 0;;\n  has-session) [ -f "${tmp}/tmux-live" ]; exit;;\n  *) exit 0;;\nesac\n`); chmodSync(join(bin, 'tmux'), 0o755);
+    writeFileSync(join(tmp, 'open-builds.json'), JSON.stringify({ builds: [{ id: 'plan-fable', status: 'splitting' }] }));
+    const splitEnv = () => ({ ...process.env, AXF_PIPELINE_SPLITTER: '', AXF_EXPECTED_STATE_BUILDS: join(tmp, 'open-builds.json'), AXF_EXPECTED_STATE_DIR: join(tmp, 'expected-state') });
     const realHome = process.env.HOME; process.env.HOME = home;
-    let a; try { a = PL.askSplitter('design', { splitProvider: 'claude' }, { ...process.env, AXF_PIPELINE_SPLITTER: '', PATH: `${bin}:${process.env.PATH}` }, { model: 'fable' }); } finally { process.env.HOME = realHome; }
+    let a; try { a = PL.askSplitter('design', { splitProvider: 'claude' }, { ...splitEnv(), PATH: `${bin}:${process.env.PATH}` }, { model: 'fable', build: 'plan-fable' }); } finally { process.env.HOME = realHome; }
     const args = readFileSync(join(tmp, 'claude-args'), 'utf8').trim().split('\n');
     eq(a.error, '', 'the split call answered');
     ok(args.includes('--strict-mcp-config') && args[args.indexOf('--tools') + 1] === '' && args[args.indexOf('--max-turns') + 1] === '1', `the split call has no tools at all (${args.join(' ')})`);
@@ -174,7 +178,7 @@ echo 'Here you go: {"steps":[{"text":"Add the plan-build schema field","model":"
     // an answer printed before a late exit is kept
     writeFileSync(join(bin, 'claude'), `#!/bin/bash\ncat >/dev/null; echo '{"type":"result","subtype":"success","is_error":false,"result":"{\\"steps\\":[]}"}'; exit 143\n`);
     process.env.HOME = home;
-    let late; try { late = PL.askSplitter('design', { splitProvider: 'claude' }, { ...process.env, AXF_PIPELINE_SPLITTER: '' }, { model: 'fable' }); } finally { process.env.HOME = realHome; }
+    let late; try { late = PL.askSplitter('design', { splitProvider: 'claude' }, splitEnv(), { model: 'fable', build: 'plan-fable' }); } finally { process.env.HOME = realHome; }
     eq([late.error, late.text], ['', '{"steps":[]}'], 'an answer already printed survives a late exit');
   }
 

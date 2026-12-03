@@ -11,6 +11,10 @@ const T = mkdtempSync(join(tmpdir(), 'axf-split-switch-'));
 const bin = join(T, 'home', '.local', 'bin'); mkdirSync(bin, { recursive: true });
 const calls = join(T, 'calls');
 writeFileSync(join(bin, 'claude'), `#!/usr/bin/env bash\necho call >> "${calls}"\necho "Claude AI usage limit reached|4102444800"\nexit 1\n`); chmodSync(join(bin, 'claude'), 0o755);
+// the split call runs inside the build's own tmux session: a fake tmux that runs the session's command to the end
+writeFileSync(join(bin, 'tmux'), `#!/usr/bin/env bash\ncase "$1" in\n  new-session) shift; while [ $# -gt 0 ]; do case "$1" in -d) shift;; -s|-x|-y|-c) shift 2;; *) break;; esac; done; touch "${T}/live"; "$@"; rm -f "${T}/live"; exit 0;;\n  has-session) [ -f "${T}/live" ]; exit;;\n  *) exit 0;;\nesac\n`); chmodSync(join(bin, 'tmux'), 0o755);
+// and only for an open build: the builds the expected-state check reads
+writeFileSync(join(T, 'builds.json'), JSON.stringify({ builds: [{ id: 'b1', status: 'splitting' }] }));
 // two saved subscription accounts: console (any model) and w1 (Opus only), so Fable has one account
 const A = join(T, 'accounts'); const SH = join(T, 'claude-home'); const W = join(T, 'workers');
 for (const d of [SH, W]) mkdirSync(d, { recursive: true });
@@ -20,7 +24,8 @@ writeFileSync(join(A, '.active'), 'console\n'); writeFileSync(join(SH, '.credent
 writeFileSync(join(W, 'workers.json'), JSON.stringify({ $axf: 'claude-workers@1', workers: ['w1'], perAccount: { w1: { models: ['Opus'] } } }));
 Object.assign(process.env, { HOME: join(T, 'home'), AXF_CLAUDE_ACCOUNTS: A, AXF_CLAUDE_HOME: SH, AXF_CLAUDE_GLOBAL: join(T, 'g.json'), AXF_CLAUDE_SEEN: join(W, 'seen.json'),
   AXF_CLAUDE_WORKERS: W, AXF_HEADLESS_DIR: join(T, 'headless'), AXF_ACCOUNT_SWITCH_DIR: join(T, 'switches'), AXF_WORKERS_ALIVE: '', AXF_DATA_DIR: 'off',
-  AXF_ACCOUNT_NOTIFY: 'off', AXF_LOGIN_NOTIFY: 'off', AXF_LOGIN_VERIFY: 'off', AXF_CREW_SAY: 'off' });
+  AXF_ACCOUNT_NOTIFY: 'off', AXF_LOGIN_NOTIFY: 'off', AXF_LOGIN_VERIFY: 'off', AXF_CREW_SAY: 'off',
+  AXF_EXPECTED_STATE_BUILDS: join(T, 'builds.json'), AXF_EXPECTED_STATE_DIR: join(T, 'expected-state'), AXF_PIPELINE_CONSOLE: 'off' });
 delete process.env.AXF_PIPELINE_SPLITTER;
 
 const { askSplitter } = await import('./pipeline.mjs');
