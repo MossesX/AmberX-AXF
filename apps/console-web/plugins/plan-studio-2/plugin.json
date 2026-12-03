@@ -42,6 +42,7 @@
       "AXF_PLAN_TREE_DIR"
     ],
     "mentions": [
+      "_claude/RESTART-PROMPT.md",
       "apps/console-web/plugins/README.md",
       "apps/console-web/plugins/wake-listener/catalog.mjs",
       "framework/cli/project-seed.mjs",
