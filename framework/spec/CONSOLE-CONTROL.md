@@ -125,6 +125,12 @@ plugin never writes per-view code for this: it gets addresses from the framework
 needs `useControlTarget` (or the `data-axf-target="<address>"` attribute, which the registry picks up from the DOM and resolves with
 `press` = click, `state` = text / aria state, `focus` = scroll + flash).
 
+A build row's `state` is the build's status as the builds store keeps it. `fix-merge-failed` is one of them (the lander
+merged the build right after its green fix PR, the smoke test on main failed and the merge was reverted): the row's
+address stays `row:<build>` (it sits in the Errors tab, in no Queue grid) and `state` answers `fix-merge-failed`. The
+record behind it (`fixMergeFailure`: the failed smoke checks, the merge and revert commits, the fix build) is read with
+the plugin command `fix-merge` of the plugin that owns the builds (plugin-commands@1: REST, MCP and CLI answer alike).
+
 A snapshot of the registry (`{ $axf: 'console-control-targets@1', view, targets: [...] }`) is what the engine resolves against,
 what the console reports to the server (as catalog items of kind `target`), and what `list` answers.
 
