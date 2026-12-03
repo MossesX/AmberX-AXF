@@ -383,7 +383,7 @@ function PipelineTable({ view, rows, sel, toggle, focusId, detail }: { view: Bui
   return (
     <DataGrid<Row> id={`build-orchestrator.${view}`} label={TAB_LABEL[view]} groups={groups} columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title} hidden={[]}
       expanded={open} onToggleExpand={flip} selected={focusId || null} onRowClick={(r, e) => { if (e.detail <= 1) flip(r.id); }}
-      rowTone={(r) => (r.deleted ? 'danger' : r.held ? 'warning' : r.status === 'running' || r.status === 'landing' ? 'accent' : r.status === 'fixing' ? 'warning' : r.status === 'failed' || r.status === 'escalated' ? 'danger' : 'muted')}
+      rowTone={(r) => (r.deleted ? 'danger' : r.held ? 'warning' : r.status === 'running' || r.status === 'landing' ? 'accent' : r.status === 'fixing' ? 'warning' : r.status === 'failed' || r.status === 'escalated' || r.status === 'fix-merge-failed' ? 'danger' : 'muted')}
       rowRef={(r) => ({ kind: 'build', id: r.id })}
       renderDetail={detail} empty={<p className="fx-muted">{EMPTY[view]}</p>} />
   );

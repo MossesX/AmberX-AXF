@@ -7,7 +7,7 @@ import { pluginApi } from '@console/plugins';
 import * as consoleApi from '@console/api';
 import { addLoadedSource } from '@console/control/search';
 import { AccountsPanel, ApprovalsPanel, FOLDER, GroupsPanel, OrchestratorPage, RulesPanel, SETTINGS_TABS, TABS, WatchdogStatusPanel, openTab } from './ui';
-import { FIX_PR_LAYOUTS, StatusTable, fixPrAnchor, fixPrLayout, setFixPrLayout } from './StatusTable';
+import { FIX_MERGE_LAYOUTS, FIX_PR_LAYOUTS, StatusTable, fixMergeLayout, fixPrAnchor, fixPrLayout, setFixMergeLayout, setFixPrLayout } from './StatusTable';
 import type { FixLink } from './status-table-core.mjs';
 import { MERGE_QUEUE, ensureViews, statusLabel, type TableRow } from './status-table-core.mjs';
 import { focusBuild } from './focus';
@@ -177,6 +177,12 @@ export const plugin: AxfWebLibrary = {
       if (!(FIX_PR_LAYOUTS as readonly string[]).includes(want)) { rt.toast(`Pick one of: ${FIX_PR_LAYOUTS.join(', ')}`, 'warning', 'Build orchestrator'); return fixPrLayout(); }
       const v = setFixPrLayout(want); rt.toast(`Fix PRs on a build row now show as: ${v}`, 'success', 'Build orchestrator'); return v;
     }, { label: 'Build orchestrator: how a build row shows its fix PRs (chip = the newest attempt, chain = every attempt, dot = a quiet dot and count)', params: true });
+    rt.actions.register('build-orchestrator.fix-merge-layout', ([arg]) => {
+      const want = decodeURIComponent(arg ?? '').trim().toLowerCase();
+      if (!want) { rt.toast(`A failed fix merge shows as: ${fixMergeLayout()} (${FIX_MERGE_LAYOUTS.join(', ')})`, 'info', 'Build orchestrator'); return fixMergeLayout(); }
+      if (!(FIX_MERGE_LAYOUTS as readonly string[]).includes(want)) { rt.toast(`Pick one of: ${FIX_MERGE_LAYOUTS.join(', ')}`, 'warning', 'Build orchestrator'); return fixMergeLayout(); }
+      const v = setFixMergeLayout(want); rt.toast(`A failed fix merge on a build row now shows as: ${v}`, 'success', 'Build orchestrator'); return v;
+    }, { label: 'Build orchestrator: how a build row shows a failed fix merge (chip = one chip, checks = a chip per failed check, line = the plain line)', params: true });
     // voice (AmberX): "fix PRs of <build>", "where is the fix for <build>"
     rt.actions.register('build.fixPrs', ([arg]) => { const a = fixArg(arg ?? ''); return showFixPr(a.build, a.n); }, { label: "Fix PRs of a build: is its red CI being fixed, by which PR, which attempt (say 'fix PRs of <build>')", params: true, effect: 'navigate' });
     registerWatchdogActions(rt);
@@ -338,8 +344,8 @@ export const plugin: AxfWebLibrary = {
     });
   },
   views: {
-    'build-orchestrator': { title: 'Build orchestrator', icon: 'layers', keywords: ['orchestrator', 'builds', 'build manager', 'status', 'pending', 'splitting', 'pulling main', 'assigning models', 'ready', 'sending', 'building', 'build complete', 'merging', 'running ci', 'landed', 'failed', 'attempt', 'timer', 'account', 'slot', 'fable', 'opus', 'steps'], render: () => <OrchestratorPage /> },
-    [PIPELINE_VIEW]: { title: 'Pipeline', icon: 'layout', keywords: ['pipeline', 'map', 'stages', 'pending', 'queue', 'building', 'landing', 'landed', 'installed', 'slots', 'lanes', 'gates', 'services', 'lander', 'watchdog', 'check-in', 'gate drill', 'activity', 'held', 'stopped', 'failed', 'stuck'], render: () => <PipelinePage /> }, // axf-not-plugin:activity (the Pipeline screen's Activity view, a search word)
+    'build-orchestrator': { title: 'Build orchestrator', icon: 'layers', keywords: ['orchestrator', 'builds', 'build manager', 'status', 'pending', 'splitting', 'pulling main', 'assigning models', 'ready', 'sending', 'building', 'build complete', 'merging', 'running ci', 'landed', 'failed', 'fix merge failed', 'smoke test', 'reverted', 'attempt', 'timer', 'account', 'slot', 'fable', 'opus', 'steps'], render: () => <OrchestratorPage /> },
+    [PIPELINE_VIEW]: { title: 'Pipeline', icon: 'layout', keywords: ['pipeline', 'map', 'stages', 'pending', 'queue', 'building', 'landing', 'landed', 'installed', 'slots', 'lanes', 'gates', 'services', 'lander', 'watchdog', 'check-in', 'gate drill', 'activity', 'held', 'stopped', 'failed', 'fix merge failed', 'stuck'], render: () => <PipelinePage /> }, // axf-not-plugin:activity (the Pipeline screen's Activity view, a search word)
     [ES_VIEW]: { title: 'VPS watchdog', icon: 'shield', keywords: ['watchdog', 'expected state', 'vps', 'allowed', 'running', 'stopped', 'parked', 'killed', 'launcher', 'blocked', 'fix build', 'undo', 'unarchive', 'dry run'], render: () => <ExpectedStatePage /> },
   },
   nav: { label: 'Builds', items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', view: 'build-orchestrator' }, { id: PIPELINE_VIEW, label: 'Pipeline', icon: 'layout', view: PIPELINE_VIEW }, { id: ES_VIEW, label: 'VPS watchdog', icon: 'shield', view: ES_VIEW }] },

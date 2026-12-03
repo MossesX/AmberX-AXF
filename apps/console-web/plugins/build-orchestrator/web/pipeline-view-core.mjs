@@ -11,7 +11,8 @@
  * Used by web/status-table-core.mjs (buildRow), so the console table and the CLI behind GET /table agree.
  */
 
-/** Every state a build shows a badge for, in pipeline order (the lander's four come after the build's own). */
+/** Every state a build shows a badge for, in pipeline order (the lander's four come after the build's own). fix-merge-failed
+ * (builds@1) sits beside the flow like rejected: it has a badge and a line of its own but no place in this order. */
 export const PIPELINE_STATES = Object.freeze(['pending', 'splitting', 'split', 'pulling-main', 'assigning-models', 'ready', 'sending', 'building', 'build-complete', 'failed', 'waiting-to-merge', 'merging', 'running-ci', 'landed']);
 /** The states the lander writes. */
 export const LANDER_STATES = Object.freeze(['waiting-to-merge', 'merging', 'running-ci', 'landed']);
@@ -29,6 +30,7 @@ const META = Object.freeze({
   building: { label: 'Building', tone: 'accent', icon: 'zap', line: 'The steps are building.' },
   'build-complete': { label: 'Build complete', tone: 'success', icon: 'check', line: 'Every step is built. Waiting for the lander.' },
   failed: { label: 'Failed', tone: 'danger', icon: 'alert', line: 'It failed. The VPS tries again by itself.' },
+  'fix-merge-failed': { label: 'Fix merge failed', tone: 'danger', icon: 'alert', line: 'Merged right after its fix PR, then the smoke test on main failed. The merge was reverted and a Fable fix build is on it.' }, // builds@1, Dec 2 2026
   rejected: { label: 'Rejected', tone: 'danger', icon: 'alert', line: 'The intake gate refused it. It will not run again until a person un-rejects it.' }, // build-id@1
   'waiting-to-merge': { label: 'Waiting to merge', tone: 'warning', icon: 'clock', line: 'Built and waiting its turn to merge.' },
   merging: { label: 'Merging', tone: 'warning', icon: 'branch', line: 'The lander is merging it.' },
@@ -140,6 +142,11 @@ function fallbackLine(b, state) {
   if (LEGACY_LINE[status]) return LEGACY_LINE[status];
   if (state === 'split' && steps.length) return `Split into ${steps.length} step${steps.length === 1 ? '' : 's'}. Waiting for the active place.`;
   if (state === 'building' && steps.length) return `Building: ${done} of ${steps.length} step${steps.length === 1 ? '' : 's'} done.`;
+  if (state === 'fix-merge-failed') {
+    const fm = obj(b?.fixMergeFailure); const failed = (Array.isArray(fm?.failed) ? fm.failed : []).map(str).filter(Boolean);
+    const rev = str(fm?.revertSha).slice(0, 7); const fix = str(fm?.fixBuild);
+    return `Merged right after its fix PR, then the smoke test on main failed${failed.length ? ` (${failed.join(', ')})` : ''}. The merge was reverted${rev ? ` (${rev})` : ''}. ${fix ? `Fix build ${fix} is on it; it goes back to the lander when that lands.` : 'A Fable fix build is being filed.'}`;
+  }
   if (state === 'failed') { const n = num(b?.attempt) || 1; const from = str(b?.failedFrom); return `Failed on attempt ${n}${from ? ` while ${stateLabel(AS_STATE[from] ?? from).toLowerCase()}` : ''}.`; }
   return META[state]?.line ?? '';
 }

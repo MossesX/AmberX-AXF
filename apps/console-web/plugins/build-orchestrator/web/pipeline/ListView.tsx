@@ -37,7 +37,7 @@ export function ListView({ s, live, focus, onOpen }: { s: Snapshot; live: boolea
     { id: 'stage', label: 'Stage', width: em(7.5), sortable: true, sortValue: (r) => r.stageAt, render: (r) => <span className="fx-small">{r.stageLabel}</span> },
     { id: 'status', label: 'Status', width: em(10.5), sortable: true, sortValue: (r) => r.label.toLowerCase(), render: (r) => {
       const t = chipTrouble(r);
-      return <span className="axp-pipeline-list__status"><span className="fx-small">{r.label}</span>{t && <Chip tone={live ? t.tone : undefined}>{t.word}</Chip>}{r.flags.active && live && <Chip tone="accent">Active</Chip>}</span>;
+      return <span className="axp-pipeline-list__status"><span className="fx-small">{r.label}</span>{t && t.word !== r.label && <Chip tone={live ? t.tone : undefined}>{t.word}</Chip>}{r.flags.active && live && <Chip tone="accent">Active</Chip>}</span>;
     } },
     { id: 'priority', label: 'Priority', width: em(4.5), sortable: true, sortValue: (r) => PRIORITY_AT[r.priority] ?? 9, render: (r) => <span className="fx-small">{r.priority || '—'}</span> },
     { id: 'model', label: 'Model', width: em(4.5), sortable: true, sortValue: (r) => r.model, render: (r) => (r.model ? <ModelBadge model={r.model} compact /> : <span className="fx-muted">—</span>) },

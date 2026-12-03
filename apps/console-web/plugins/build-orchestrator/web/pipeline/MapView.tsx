@@ -36,6 +36,7 @@ export const chipAddress = (build: string) => `${MAP_GRID}/row:${build.replace(/
 export const chipElementId = (build: string) => `axp-pipeline-chip-${build}`;
 /** What is wrong with a build, in one word, worst first (the chip's badge). */
 export function chipTrouble(b: BuildChip): { word: string; tone: 'danger' | 'warning' } | null {
+  if (b.status === 'fix-merge-failed') return { word: 'Fix merge failed', tone: 'danger' }; // builds@1: the merge after its fix PR was reverted
   if (b.flags.failed) return { word: 'Failed', tone: 'danger' };
   if (b.flags.stopped) return { word: 'Stopped', tone: 'warning' };
   if (b.flags.held) return { word: 'On hold', tone: 'warning' };

@@ -5,6 +5,8 @@
  */
 import { pluginApi } from '@console/plugins';
 import { FOLDER } from '../ui';
+import { FIX_MERGE_FAILED, fixMergeOf, type RowFixMerge } from '../status-table-core.mjs';
+export { fixMergeOf, type RowFixMerge };
 
 export type Tone = 'muted' | 'info' | 'accent' | 'warning' | 'success' | 'danger';
 export interface ChipFlags { active: boolean; held: boolean; stopped: boolean; failed: boolean; stuck: boolean; emergency: boolean; hand: boolean; fix: boolean }
@@ -45,6 +47,8 @@ export interface BuildDetail extends Omit<BuildChip, 'steps'> {
   notes: { at: string; by: string; text: string }[];
   failure: { kind: string; why: string; at: string; retry: string; notBefore: string } | null;
   fixOnBranch: { reason: string; files: string[] } | null;
+  /** builds@1 fix-merge-failed: the smoke checks that failed after the merge, its revert and the Fable fix build (when the read carries it) */
+  fixMergeFailure?: { at?: string; mergeSha?: string; revertSha?: string; failed?: string[]; fixBuild?: string } | null;
   log: { source: string; lines: string[] };
 }
 
@@ -64,6 +68,15 @@ export const pipelineApi = pluginApi(FOLDER, 'Pipeline', { unavailable: 'The bui
 export const loadStatus = () => pipelineApi.call<StatusAnswer>('pipeline-status');
 /** One build in detail (the same answer as GET /api/pipeline/build/<id>). */
 export const loadBuild = (id: string) => pipelineApi.call<{ ok: boolean; build: BuildDetail; generatedAt: string }>(`pipeline-build/${encodeURIComponent(id)}`);
+/**
+ * The failed merge after a fix PR of one build, as the builds table draws it (GET /table?status=fix-merge-failed: the
+ * same rows MCP and the CLI read). Null when the build is not in that status.
+ */
+export async function loadFixMerge(id: string): Promise<RowFixMerge | null> {
+  const r = await pipelineApi.call<{ ok: boolean; rows?: { id: string; fixMerge?: RowFixMerge | null }[] }>(`table?status=${FIX_MERGE_FAILED}&limit=200`);
+  return r.rows?.find((x) => x.id === id)?.fixMerge ?? null;
+}
+
 /** What happened since `cursor` ('' = the newest), optionally for one build or one service. */
 export const loadEvents = (cursor = '', q: { build?: string; service?: string; limit?: number } = {}) => {
   const p = new URLSearchParams();
