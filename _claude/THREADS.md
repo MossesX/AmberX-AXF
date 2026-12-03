@@ -853,15 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-02 08:42 UTC · `fix-fix-sessions-push-to-their-pr-s-own` → running-ci (all) · lander
-- 2026-12-02 08:43 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 08:43 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 08:51 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 08:51 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 08:55 UTC · `fix-pipeline-2-only-old-dispatcher-can` s1 done (all) · orchestrator
-- 2026-12-02 09:04 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 09:05 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
-- 2026-12-02 09:23 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
 - 2026-12-02 09:23 UTC · `fix-pipeline-2-only-old-dispatcher-can` note (all) · orchestrator
 - 2026-12-02 09:26 UTC · `fix-pipeline-2-only-old-dispatcher-can` → building, note (all) · claude-loop
 - 2026-12-02 09:26 UTC · `fix-pipeline-2-only-old-dispatcher-can` → build-complete (all) · headless
@@ -1253,6 +1244,15 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-03 11:43 UTC · `lander-merge-the-original-right--6tgq` note (all) · claude (Brett 6:35 AM: API + screens, no docs; Urgent)
 - 2026-12-03 12:03 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → merging-main (all) · lander
 - 2026-12-03 12:03 UTC · `fix-ci-scope-job-shallow-partial-clone-1` → landed, merged, note (all) · lander
+- 2026-12-03 12:03 UTC · `ci-scope-job-shallow-partial-clone` note (all) · lander
+- 2026-12-03 12:03 UTC · `fix-ci-scope-job-shallow-partial-clone-1` note (all) · orchestrator
+- 2026-12-03 12:12 UTC · `ci-scope-job-shallow-partial-clone` → merging-pr, note (all) · lander
+- 2026-12-03 12:18 UTC · `ci-scope-job-shallow-partial-clone` note (all) · cli
+- 2026-12-03 12:20 UTC · `ci-scope-job-shallow-partial-clone` merged, note (all) · reconciler
+- 2026-12-03 12:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · claude
+- 2026-12-03 12:20 UTC · `ci-scope-job-shallow-partial-clone` note (all) · orchestrator
+- 2026-12-03 12:22 UTC · `ci-scope-job-shallow-partial-clone` note (all) · claude
+- 2026-12-03 12:48 UTC · `ci-scope-job-shallow-partial-clone` → landed, note (all) · lander
 
 ## Token passes (log)
 
