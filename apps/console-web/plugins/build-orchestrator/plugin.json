@@ -43,6 +43,7 @@
     "dataDir": ".axf-console/plugins/build-orchestrator",
     "env": [],
     "mentions": [
+      "_claude/RESTART-PROMPT.md",
       "apps/console-web/plugins/gate/build-cap.mjs",
       ".github/workflows/android.yml",
       "CLAUDE.md",
