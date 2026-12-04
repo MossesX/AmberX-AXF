@@ -4,6 +4,11 @@
  * mic that both go through the server's `say`. Framework controls and tokens only; phone first (the editor drops under
  * the tree on a narrow screen).
  *
+ * Folding: one flag, the item's saved `collapsed`. Every plan row has the fold arrow (a sent or landed plan too, with or
+ * without rows under it) and a folded plan is one line: title, state badge, steps done. A sent plan's build panel opens
+ * and closes with the same flag. A deep link unfolds the plan it opens (and its ancestors) for this view only: nothing
+ * of that is saved, the next fold or Collapse all ends it.
+ *
  * Sent plans (live.tsx): a plan sent to the orchestrator is locked (a lock where the grip sits, no edit or drag) and
  * lists the steps the orchestrator filed, marked "From orchestrator", each with its state badge; they check off in
  * place while the page keeps reading the state (useLiveProgress). All of it comes from the server.
@@ -20,6 +25,7 @@ import type { LiveState, Look } from './live-core.mjs';
 import { LiveBadge, LiveMark, LockMark, OrchBadge, SentEditor, readLooks, readOrchMark, type OrchMark } from './live';
 import { BuildPanel } from './build-panel';
 import { ShippedMark, ShippedPanel } from './shipped';
+import { ClampedNotes } from './notes';
 import * as lc from './layout-core.mjs';
 import { LayoutSwitcher, SectionLayout, showSection, type SectionDef } from './layout';
 import { canListen, isEnd, listenOnce, micLease, speakOut } from './voice';
@@ -29,6 +35,10 @@ const setting = (rt: ReturnType<typeof useRuntime>, k: string, d: string) => { t
 const flag = (rt: ReturnType<typeof useRuntime>, k: string, d: boolean) => { try { const v = rt.settings.get(k); return typeof v === 'boolean' ? v : d; } catch { return d; } };
 const kindOptions = tc.KINDS.map((k) => ({ value: k, label: tc.KIND_LABEL[k] }));
 const opt = (xs: readonly string[], none: string) => xs.map((x) => ({ value: x, label: x || none }));
+/** A title that only says who added the item ("Added by Brett") is no title: the row shows the item's own text first. */
+const BY_ONLY = /^\s*(added|comment(ed)?|said|noted)\s+by\b/i;
+const rowText = (i: Item) => { const t = i.title.trim(); if (t && !BY_ONLY.test(t)) return t; return i.body.trim().split('\n').map((l) => l.trim()).find(Boolean) || t; };
+const EMPTY = new Set<string>();
 
 /* ---------------------------------------------------------------- the page */
 
@@ -40,17 +50,18 @@ export function PlanStudio2Page() {
   const showDone = flag(rt, KEYS.showDone, true);
   const listRef = useRef<HTMLUListElement>(null);
   const looks = readLooks(rt);
+  // the deep-link override: ids shown unfolded for this view only (never saved)
+  const [peek, setPeek] = useState<Set<string>>(EMPTY);
   const orchMark = readOrchMark(rt);
   useLiveProgress(Number(setting(rt, KEYS.livePoll, String(POLL_SECONDS))) || 0);
 
-  // a deep link (plan-studio-2.focus:<id or words>): select it, open its ancestors, scroll to it
+  // a deep link (plan-studio-2.focus:<id or words>): select it, show it and its ancestors unfolded (view only), scroll to it
   useEffect(() => {
     if (!focus || !state) return;
     const it = tc.resolve(state, focus);
     tookFocus();
     if (!it) { rt.toast(`Nothing in Plan Studio 2.0 matches "${focus}".`, 'warning', 'Plan Studio 2.0'); return; }
-    const shut = tc.ancestors(state, it.id).filter((a) => a.collapsed).map((a) => a.id);
-    if (shut.length) setCollapsed(shut, false);
+    setPeek(new Set([it.id, ...tc.ancestors(state, it.id).map((a) => a.id)]));
     select(it.id); showSection(rt, 'tree');
     setTimeout(() => listRef.current?.querySelector<HTMLElement>(`[data-axf-drop-id="${it.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
   }, [focus, state, rt]);
@@ -70,12 +81,18 @@ export function PlanStudio2Page() {
     },
   }), [state]);
 
+  // what is folded on screen: the saved flag, less the deep-link override
+  const shut = useMemo(() => new Set(state ? state.items.filter((i) => i.collapsed && !peek.has(i.id)).map((i) => i.id) : []), [state, peek]);
+  const fold = (id: string, to: boolean) => {
+    if (peek.has(id)) setPeek((p) => { const n = new Set(p); n.delete(id); return n; });
+    setCollapsed([id], to);
+  };
   const rows = useMemo(() => {
     if (!state) return [];
     if (q.trim()) { const ids = new Set(tc.find(state, q, { limit: 500 }).map((h) => h.id)); return state.items.filter((i) => ids.has(i.id)).map((item) => ({ item, depth: 0, kids: tc.children(state, item.id).length, path: tc.pathOf(state, item.id) })); }
     // a sent plan's build steps are listed in the build panel under the plan (a table), not as rows of their own
-    return tc.flatten(state).filter((r) => r.item.origin !== live.ORIGIN && (showDone || !(tc.CHECKABLE.has(r.item.kind) && r.item.done))).map((r) => ({ ...r, path: '' }));
-  }, [state, q, showDone]);
+    return tc.flatten(state, { collapsed: shut }).filter((r) => r.item.origin !== live.ORIGIN && (showDone || !(tc.CHECKABLE.has(r.item.kind) && r.item.done))).map((r) => ({ ...r, path: '' }));
+  }, [state, q, showDone, shut]);
   /** The step rows the tree carries for a sent plan (they open a step in the editor and stand in until its build is read). */
   const stepRows = (id: string) => (state ? tc.children(state, id).filter((c) => c.origin === live.ORIGIN) : []);
   const isSentPlan = (i: Item) => !!i.live && !i.origin && i.live.split !== undefined;
@@ -87,8 +104,8 @@ export function PlanStudio2Page() {
   useToolbarHandlers(VIEW, {
     'plan-studio-2.new-plan': () => { newPlan(); return { kind: 'plan' }; },
     'plan-studio-2.undo': async () => { const r = await undoDelete(); rt.toast(r.say ?? 'Undone.', 'success', 'Plan Studio 2.0'); return r; },
-    'plan-studio-2.expand': () => { setCollapsed(null, false); return { expanded: true }; },
-    'plan-studio-2.collapse': () => { setCollapsed(null, true); return { collapsed: true }; },
+    'plan-studio-2.expand': () => { setPeek(EMPTY); setCollapsed(null, false); return { expanded: true }; },
+    'plan-studio-2.collapse': () => { setPeek(EMPTY); setCollapsed(null, true); return { collapsed: true }; },
     'plan-studio-2.export': async () => { const t = await exportText(null, 'md'); download('plan-studio-2.md', t); return { bytes: t.length }; },
     'plan-studio-2.reload': async () => { await reload(); return { reloaded: true }; },
   });
@@ -103,12 +120,18 @@ export function PlanStudio2Page() {
         <EmptyState icon="branch" action={{ label: 'New plan', icon: 'plus', onClick: newPlan }}>Nothing here yet. Plan Studio 2.0 starts empty and nothing is synced into it: start a plan, or say “new plan” followed by its name.</EmptyState>
       ) : !rows.length ? <EmptyState icon="search" compact>Nothing matches “{q}”.</EmptyState> : (
         <ul className={`${B}__tree`} ref={listRef} role="tree" aria-label="Plan tree">
-          {rows.map((r) => (
-            <Fragment key={r.item.id}>
-              <Row item={r.item} depth={r.depth} kids={r.kids} path={r.path} state={state} selected={selected === r.item.id} looks={looks} orchMark={orchMark} />
-              {!q.trim() && isSentPlan(r.item) && <BuildPanel item={r.item} rows={stepRows(r.item.id)} open={!r.item.collapsed} depth={r.depth} selected={selected} looks={looks} />}
-            </Fragment>
-          ))}
+          {rows.map((r) => {
+            const sent = isSentPlan(r.item);
+            // every plan folds (a sent or landed one with no rows of its own too), and so does any row with rows under it
+            const foldable = !q.trim() && (r.kids > 0 || sent || r.item.kind === 'plan');
+            const folded = foldable && shut.has(r.item.id);
+            return (
+              <Fragment key={r.item.id}>
+                <Row item={r.item} depth={r.depth} kids={r.kids} path={r.path} state={state} selected={selected === r.item.id} looks={looks} orchMark={orchMark} foldable={foldable} folded={folded} onFold={(to) => fold(r.item.id, to)} />
+                {!q.trim() && sent && <BuildPanel item={r.item} rows={stepRows(r.item.id)} open={!folded} depth={r.depth} selected={selected} looks={looks} />}
+              </Fragment>
+            );
+          })}
         </ul>
       )}
       {state && state.items.length > 0 && !q && <div className={`${B}__topdrop`} data-axf-drop={DND_ZONE} data-axf-drop-id={TOP}><Icon name="move" size={14} /> Drop here for the top level</div>}
@@ -145,9 +168,12 @@ export function PlanStudio2Page() {
 
 /* ---------------------------------------------------------------- rows */
 
-function Row({ item, depth, kids, path, state, selected, looks, orchMark }: { item: Item; depth: number; kids: number; path: string; state: State; selected: boolean; looks: Record<LiveState, Look>; orchMark: OrchMark }) {
+function Row({ item, depth, kids, path, state, selected, looks, orchMark, foldable, folded, onFold }: { item: Item; depth: number; kids: number; path: string; state: State; selected: boolean; looks: Record<LiveState, Look>; orchMark: OrchMark; foldable: boolean; folded: boolean; onFold: (collapsed: boolean) => void }) {
   const rt = useRuntime();
-  const prog = kids ? tc.progress(state, item.id) : null;
+  // steps done: a sent plan counts its build's steps (the server's read), any other row its own checkable rows
+  const prog = item.live?.steps && !item.origin ? item.live.steps : kids ? tc.progress(state, item.id) : null;
+  const showProg = !!prog && (prog.total > 0 || item.kind === 'plan');
+  const text = rowText(item);
   const open = () => select(item.id);
   const ctx = (e: { clientX: number; clientY: number; currentTarget: Element }) => { const r = e.currentTarget.getBoundingClientRect(); rt.openContext(e.clientX || r.left, e.clientY || r.bottom, CTX_TARGET, item.id); };
   const done = tc.CHECKABLE.has(item.kind) && item.done;
@@ -156,16 +182,18 @@ function Row({ item, depth, kids, path, state, selected, looks, orchMark }: { it
   const look = lv ? looks[lv.state as LiveState] : null;
   const orch = item.origin === live.ORIGIN;
   const locked = !!item.locked;
-  const cls = [`${B}__row`, selected && 'is-selected', done && !look && 'is-done', locked && 'is-locked', orch && 'is-orch', orch && orchMark !== 'badge' && 'is-orch-tint', look && `is-live ${live.lookClasses(look)}`].filter(Boolean).join(' ');
+  const cls = [`${B}__row`, folded && `${B}__row--folded`, selected && 'is-selected', done && !look && 'is-done', locked && 'is-locked', orch && 'is-orch', orch && orchMark !== 'badge' && 'is-orch-tint', look && `is-live ${live.lookClasses(look)}`].filter(Boolean).join(' ');
   return (
-    <li className={cls} data-ps2-state={lv?.state} style={{ ['--axp-ps2-depth' as string]: depth }} role="treeitem" aria-selected={selected} aria-expanded={kids ? !item.collapsed : undefined}
+    <li className={cls} data-ps2-state={lv?.state} style={{ ['--axp-ps2-depth' as string]: depth }} role="treeitem" aria-selected={selected} aria-expanded={foldable ? !folded : undefined}
       data-fx-ctx-target={CTX_TARGET} data-fx-ctx-payload={item.id} data-axf-drop={DND_ZONE} data-axf-drop-id={item.id}>
       {locked ? <LockMark orch={orch} /> : <span className={`${B}__grip axf-dnd-grip`} title="Drag to move" onPointerDown={(e: RPointerEvent) => startDrag(e, { kind: `${DND_ZONE}:item`, id: item.id, label: item.title, icon: tc.KIND_ICON[item.kind], trashable: true, onTrash: () => void deleteItem(item.id).then((r) => rt.toast(r.say ?? 'Deleted.', 'info', 'Plan Studio 2.0')) })}><Icon name="grip" size={14} /></span>}
-      {kids ? <IconButton icon={item.collapsed ? 'chevron-right' : 'chevron-down'} label={item.collapsed ? `Expand ${item.title}` : `Collapse ${item.title}`} className={`${B}__fold`} onClick={() => setCollapsed([item.id], !item.collapsed)} /> : <span className={`${B}__fold is-leaf`} />}
+      {foldable ? <IconButton icon={folded ? 'chevron-right' : 'chevron-down'} label={folded ? `Expand ${text}` : `Collapse ${text}`} className={`${B}__fold`} onClick={() => onFold(!folded)} /> : <span className={`${B}__fold is-leaf`} />}
       {tc.CHECKABLE.has(item.kind) ? (look ? <LiveMark item={item} look={look} /> : <Checkbox label="" title={locked ? 'Locked: sent to the orchestrator' : item.done ? 'Done' : 'Not done'} checked={item.done} disabled={locked} onChange={(v) => void editItem(item.id, { done: v })} />) : <Icon name={tc.KIND_ICON[item.kind]} size={14} className={`${B}__kind`} />}
-      <button type="button" data-fx-row className={`${B}__title`} data-axf-target={`button:item.${item.id}`} onClick={open} onDoubleClick={() => { if (!locked) rt.openDialog(DIALOGS.item, { id: item.id }); }} title={path || `${tc.KIND_LABEL[item.kind]}: ${item.title}`}>
-        <span className={`${B}__text`}>{item.title}</span>
-        {path && <span className={`${B}__path fx-muted`}>{path}</span>}
+      <button type="button" data-fx-row className={`${B}__title ${B}__row-title`} data-axf-target={`button:item.${item.id}`} onClick={open} onDoubleClick={() => { if (!locked) rt.openDialog(DIALOGS.item, { id: item.id }); }} title={path || `${tc.KIND_LABEL[item.kind]}: ${text}`}>
+        <span className={`${B}__text`}>{text}</span>
+        {path && !folded && <span className={`${B}__path fx-muted`}>{path}</span>}
+        {/* who added it: a small detail on the open row, never the row's text */}
+        {selected && !folded && depth > 0 && item.by && <span className={`${B}__row-meta`}>Added by {item.by}{item.createdAt ? ` · ${new Date(item.createdAt).toLocaleDateString()}` : ''}</span>}
       </button>
       {(lv || orch) && (
         <span className={`${B}__live`}>
@@ -173,13 +201,13 @@ function Row({ item, depth, kids, path, state, selected, looks, orchMark }: { it
           {lv && look?.badge && <LiveBadge l={lv} look={look} />}
         </span>
       )}
+      {item.status && item.status !== 'draft' && !lv && <span className={`${B}__badge`} data-status={item.status}><Chip tone={item.status === 'active' ? 'accent' : item.status === 'done' ? 'success' : undefined}>{item.status}</Chip></span>}
+      {showProg && prog && <span className={`${B}__n ${B}__done`} title="Steps done">{prog.done}/{prog.total}</span>}
       <span className={`${B}__meta`}>
         {item.priority && <Chip tone={item.priority === 'P0' ? 'danger' : item.priority === 'P1' ? 'warning' : undefined}>{item.priority}</Chip>}
-        {item.status && item.status !== 'draft' && !lv && <span data-status={item.status}><Chip tone={item.status === 'active' ? 'accent' : item.status === 'done' ? 'success' : undefined}>{item.status}</Chip></span>}
         <ShippedMark item={item} />
         {item.model && <span className={`${B}__n`}>{item.model}</span>}
         {item.minutes > 0 && <span className={`${B}__n`}>{item.minutes} min</span>}
-        {prog && prog.total > 0 && <span className={`${B}__n`} title="Steps done">{prog.done}/{prog.total}</span>}
         {item.links.length > 0 && <span className={`${B}__n`} title={item.links.map((l) => `${LINK_LABEL[l.type]}: ${l.label || l.ref}`).join('\n')}><Icon name="external" size={12} /> {item.links.length}</span>}
       </span>
       {!locked && <IconButton icon="plus" label={`New inside ${item.title}`} className={`${B}__act`} onClick={() => rt.openDialog(DIALOGS.item, { parent: item.id, kind: tc.CHILD_KIND[item.kind] })} />}
@@ -215,7 +243,7 @@ function Editor({ item, state }: { item: Item; state: State }) {
       <p className="fx-eyebrow">{path.length ? path.map((a) => a.title).join(' › ') : 'Top level'} · {tc.KIND_LABEL[item.kind]}</p>
       <PageToolbar view="plan-studio-2" slot="item" label="Item actions" className={`${B}__editrow`} />
       <TextField label="Title" value={draft.title} onChange={(v) => setDraft({ ...draft, title: v })} />
-      <TextField label="Notes" value={draft.body} onChange={(v) => setDraft({ ...draft, body: v })} rows={5} placeholder="What it is, why, how far it got…" />
+      <ClampedNotes text={draft.body} id={item.id} edit={<TextField label="Notes" value={draft.body} onChange={(v) => setDraft({ ...draft, body: v })} rows={5} placeholder="What it is, why, how far it got…" />} />
       <div className={`${B}__fields`}>
         <SelectField label="Kind" value={draft.kind} options={kindOptions} onChange={(v) => setDraft({ ...draft, kind: v as Kind })} />
         <SelectField label="Status" value={draft.status} options={opt(tc.STATUSES, 'none')} onChange={(v) => setDraft({ ...draft, status: v as Item['status'] })} empty="none" />

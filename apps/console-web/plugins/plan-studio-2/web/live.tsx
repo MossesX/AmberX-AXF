@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Button, Checkbox, Chip, Container, Icon, Note, SelectField, Switch, useAxfState, useRuntime } from '@console/axf/react';
 import { LoadingSkeleton } from '@console/emptyState';
 import { ShippedPanel } from './shipped';
+import { ClampedNotes } from './notes';
 import * as tc from './tree-core.mjs';
 import type { Item, Live, State } from './tree-core.mjs';
 import * as live from './live-core.mjs';
@@ -79,7 +80,7 @@ export function SentEditor({ item, state }: { item: Item; state: State }) {
         ? 'The orchestrator filed this step. It is read from the builds store and checks off here as the orchestrator moves it; it is not changed in Plan Studio.'
         : `Sent to the orchestrator${sent ? ` as ${sent.build}` : ''}. Locked until the build lands or is cancelled: nothing in it is edited, moved, added or deleted.`}</Note>
       <p className={`${B}__senttitle`}>{item.title}</p>
-      {item.body.trim() && <p className={`${B}__sentbody`}>{item.body}</p>}
+      <ClampedNotes text={item.body} id={item.id} className={`${B}__sentbody`} />
       <p className={`${B}__sentmeta`}>
         {own && <LiveBadge l={own} look={looks[own.state as LiveState]} />}
         {orch && <OrchBadge />}

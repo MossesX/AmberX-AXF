@@ -33,6 +33,18 @@
 .axp-plan-studio-2__meta { display: none; align-items: center; gap: var(--fx-dens-gap-sm); flex: 0 0 auto; }
 @container axp-ps2 (min-width: 560px) { .axp-plan-studio-2__meta { display: inline-flex; } }
 .axp-plan-studio-2__act { flex: 0 0 auto; }
+/* the state badge and steps done: outside the meta strip, so a phone sees them too */
+.axp-plan-studio-2__badge, .axp-plan-studio-2__done { display: inline-flex; align-items: center; flex: 0 0 auto; }
+/* who added a row: a small muted line under the text of the open row, never the row text */
+.axp-plan-studio-2__row-meta { font-size: var(--fx-type-scale-xs); color: var(--fx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* a folded plan is one line: title (shrinks first, ellipsis), state badge and steps done (never shrink); nothing wraps */
+.axp-plan-studio-2__row-title { min-width: 0; }
+.axp-plan-studio-2__row-title .axp-plan-studio-2__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-plan-studio-2__row--folded { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; box-sizing: content-box; block-size: max(var(--fx-row-h), var(--fx-size-icon-button-size)); padding-block: 0; }
+.axp-plan-studio-2__row--folded .axp-plan-studio-2__row-title { flex: 1 1 0; min-width: 0; flex-direction: row; align-items: center; padding-block: 0; overflow: hidden; }
+.axp-plan-studio-2__row--folded .axp-plan-studio-2__path, .axp-plan-studio-2__row--folded .axp-plan-studio-2__row-meta, .axp-plan-studio-2__row--folded .axp-plan-studio-2__meta { display: none; }
+.axp-plan-studio-2__row--folded .axp-plan-studio-2__live { flex: 0 0 auto; flex-wrap: nowrap; }
+.axp-plan-studio-2__row--folded .axp-plan-studio-2__live, .axp-plan-studio-2__row--folded .axp-plan-studio-2__badge, .axp-plan-studio-2__row--folded .axp-plan-studio-2__done { flex-shrink: 0; }
 .axp-plan-studio-2__topdrop { display: flex; align-items: center; justify-content: center; gap: var(--fx-dens-gap-sm); border: var(--fx-border-w) dashed var(--fx-border); border-radius: var(--fx-radius-sm); padding: var(--fx-dens-gap-md); color: var(--fx-muted); font-size: var(--fx-type-scale-sm); }
 
 /* sent plans: the lock, the state badge, the "From orchestrator" mark, and the look of each state (settings → classes → tokens) */
@@ -124,6 +136,10 @@
 .axp-plan-studio-2__links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
 .axp-plan-studio-2__links li { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); min-width: 0; }
 .axp-plan-studio-2__steps { margin: 0; padding-inline-start: var(--fx-dens-gap-2xl); display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
+/* long notes: the first 4 lines, Show more for the rest (web/notes.tsx) */
+.axp-plan-studio-2__notes-box { display: flex; flex-direction: column; align-items: stretch; gap: var(--fx-dens-gap-xs); min-width: 0; }
+.axp-plan-studio-2__notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fx-type-scale-sm); }
+.axp-plan-studio-2__notes--clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 
 /* the Shipped box: the shipped-manifest@1 a sent plan received (web/shipped.tsx) */
 .axp-plan-studio-2__shipped { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; border-top: var(--fx-border-w) solid var(--fx-border); padding-top: var(--fx-dens-gap-md); }
