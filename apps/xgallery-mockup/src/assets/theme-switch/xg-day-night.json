@@ -1,0 +1,20 @@
+{
+  "$axf": "asset@1",
+  "type": "theme-switch",
+  "id": "xg-day-night",
+  "name": "X Gallery day / night",
+  "version": "1.0.0",
+  "description": "Switches between the X Gallery Light and X Gallery Dark color themes.",
+  "author": "AmberX AXF",
+  "tags": [
+    "theme-switch",
+    "xgallery"
+  ],
+  "data": {
+    "light": "xg-light",
+    "dark": "xg-dark",
+    "show": "icon",
+    "lightLabel": "Light",
+    "darkLabel": "Dark"
+  }
+}

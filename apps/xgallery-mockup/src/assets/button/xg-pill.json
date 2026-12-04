@@ -1,0 +1,20 @@
+{
+  "$axf": "asset@1",
+  "type": "button",
+  "id": "xg-pill",
+  "name": "X Gallery Pill",
+  "version": "1.0.0",
+  "description": "X Gallery buttons: solid pills, semibold label, no lift; the primary action fills with the accent.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery"
+  ],
+  "data": {
+    "shape": "pill",
+    "fill": "solid",
+    "weight": 600,
+    "uppercase": false,
+    "size": "md",
+    "elevation": false
+  }
+}

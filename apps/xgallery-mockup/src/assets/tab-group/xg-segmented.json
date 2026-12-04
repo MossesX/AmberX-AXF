@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "tab-group",
+  "id": "xg-segmented",
+  "name": "X Gallery Segmented",
+  "version": "1.0.0",
+  "description": "X Gallery tab rows: a pill track with the active tab filled in the accent, tabs stretched across, no rule underneath.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery"
+  ],
+  "data": {
+    "style": "segmented",
+    "align": "stretch",
+    "position": "top",
+    "density": "regular",
+    "overflow": "scroll",
+    "display": "text",
+    "divider": false
+  }
+}
