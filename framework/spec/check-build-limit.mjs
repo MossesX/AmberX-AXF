@@ -235,6 +235,9 @@ const hasTmux = !spawnSync('tmux', ['-V']).error && spawnSync('ps', ['-V']).stat
 if (hasTmux) {
   L.saveLimit({ maxBuilds: 2 }, { by: 'test', owner: true });
   delete process.env.AXF_SLOTS_TMUX;
+  // a tmux server of the test's own (TMUX_TMPDIR; TMUX dropped so a run from inside a session cannot reach that session's
+  // server): these sessions belong to no open build, so the launcher refuses them on the VPS's shared server
+  process.env.TMUX_TMPDIR = join(tmp, 'tmux'); mkdirSync(process.env.TMUX_TMPDIR, { recursive: true, mode: 0o700 }); delete process.env.TMUX; delete process.env.TMUX_PANE;
   const bin = join(tmp, 'bin'); mkdirSync(bin);
   // the stand-in ends by itself once its folder is gone, this test is gone, or after 3 min: it can never outlive the run
   // (Nov 20 2026: stand-ins waiting on a "go" file in a deleted /tmp/axf-limit-* folder held real build places for hours)
@@ -288,6 +291,7 @@ if (hasTmux) {
     for (const p of sandboxProcs()) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } }
   }
   ok(!sandboxProcs().length, `no process outlives the test: ${JSON.stringify(sandboxProcs())}`);
+  spawnSync('tmux', ['kill-server']);
 } else console.log('(tmux or ps missing: skipped the claude-headless.sh end-to-end checks)');
 
 rmSync(tmp, { recursive: true, force: true });

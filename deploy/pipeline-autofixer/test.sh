@@ -34,6 +34,7 @@ sessions() { tmux ls -F '#{session_name}' 2>/dev/null | grep -E "^axf-$NAME(--|-
 cleanup() {
   for s in $(sessions); do tmux kill-session -t "=$s" 2>/dev/null; done
   [[ -f "$tmp/home/rt/transcript.pid" ]] && kill "$(cut -d' ' -f1 "$tmp/home/rt/transcript.pid")" 2>/dev/null
+  declare -F private_tmux_end >/dev/null && private_tmux_end
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -63,10 +64,13 @@ export AXF_SLOTS_DIR="$tmp/slots" AXF_SLOTS_PREFIX="axf-$NAME" AXF_BUILD_LIMIT_O
 export AXF_HEADLESS_DIR="$tmp/headless" AXF_WATCH_LIVE=off AXF_AGENT_BOOK=off AXF_OWN_LOGIN=off AXF_WORKERS=off \
   AXF_LOOK_GATE=off AXF_ORIGIN=off AXF_BUILD_SLICE=off AXF_LOGIN_NOTE=off AXF_BRIEF_ONLY=off AXF_CREW_SAY=off \
   AXF_PIPELINE_EXIT=off AXF_MODEL_TRIAGE=off AXF_CLAUDE_SETTINGS_FILE="$tmp/no-settings.json"
-# the shared tmux server's global environment is whatever the launch that started it had: values the inner run reads
-# from it are pinned here (the launcher passes non-empty ones with tmux -e)
+# a tmux server's global environment is whatever the launch that started it had: values the inner run reads from it
+# are pinned here (the launcher passes non-empty ones with tmux -e)
 export AXF_CLAUDE_ACCOUNT=active
-unset TMUX INVOCATION_ID
+unset INVOCATION_ID
+# a tmux server of the test's own: axf-afxtest-<pid> belongs to no open build, so the launcher refuses it on the VPS's
+# shared server (and the expected-state watchdog would stop it there)
+. "$HERE/../test/private-tmux.sh"; private_tmux "$tmp"
 af() { (cd "$tmp/repo" && node "$PLUGIN/autofixer.mjs" "$@"); }
 wd() { (cd "$tmp/repo" && node "$HERE/watchdog.mjs" "$@"); }
 jq_() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let v=JSON.parse(s);for(const k of process.argv[1].split("."))v=v?.[k];process.stdout.write(v==null?"":typeof v=="object"?JSON.stringify(v):String(v))})' "$1"; }
