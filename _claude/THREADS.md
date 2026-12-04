@@ -853,25 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-04 06:51 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:53 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:56 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:01 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:03 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:05 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:06 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:08 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:09 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:11 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:14 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:15 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-04 07:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-04 07:19 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-04 07:21 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
@@ -1253,6 +1234,25 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-04 21:40 UTC · `axhub-raise-per-project-memory-file-cap` branch claude/axhub-raise-per-project-memory-file-cap-from-500-to-750, note (fresh-dec-4) · reconciler
 - 2026-12-04 22:03 UTC · `watchdog-fix-unknown-started-axf-11` → merging-main (all) · lander
 - 2026-12-04 22:03 UTC · `watchdog-fix-unknown-started-axf-11` → landed, merged, note (all) · lander
+- 2026-12-04 22:03 UTC · `watchdog-fix-unknown-started-axf-12` → pulling-main (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-12` branch lander/watchdog-fix-unknown-started-axf-12, PR 1099, note (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-12` → assigning-models (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-12` → ready, note (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-12` → sending (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-12` → building (all) · orchestrator
+- 2026-12-04 22:04 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
+- 2026-12-04 22:05 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · watchdog
+- 2026-12-04 22:16 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · orchestrator
+- 2026-12-04 22:16 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · orchestrator
+- 2026-12-04 22:17 UTC · `watchdog-fix-unknown-started-axf-12` → build-complete (all) · headless
+- 2026-12-04 22:17 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · orchestrator
+- 2026-12-04 22:17 UTC · `watchdog-fix-unknown-started-axf-12` → merging-pr, note (all) · lander
+- 2026-12-04 22:17 UTC · `watchdog-fix-unknown-started-axf-12` → pr-pulling-main (all) · lander
+- 2026-12-04 22:17 UTC · `watchdog-fix-unknown-started-axf-12` → running-ci (all) · lander
+- 2026-12-04 22:48 UTC · `watchdog-fix-unknown-started-axf-12` → merging-main (all) · lander
+- 2026-12-04 22:48 UTC · `watchdog-fix-unknown-started-axf-12` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
