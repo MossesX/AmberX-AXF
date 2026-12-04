@@ -102,6 +102,69 @@ ok(c.post(f"/api/plugins/agent-slots/queue/{b['id']}/cancel").status_code == 409
 ok(c.post("/api/plugins/agent-slots/queue/bad$id/up").status_code in (400, 404), "bad id refused")
 ok(plugin_services.get("axf.agent-slots@1").status()["queued"] == 1, "capability axf.agent-slots@1")
 
+# slot view on the live store: every slot (ordinary, then emergency), what holds each, the queue with why it waits
+mod._cache["value"] = None
+v = c.get("/api/plugins/agent-slots/status").json().get("view") or {}
+builds = [x for x in v.get("slots", []) if x["pool"] == "builds"]
+ems = [x for x in v.get("slots", []) if x["pool"] == "emergency"]
+ok(len(builds) == 1 and builds[0]["state"] != "free" and builds[0]["build"] == "a" and builds[0]["key"] == "builds-1", f"view: the one slot holds a ({builds})")
+ok(len(ems) == v["counts"]["emergency"]["cap"] and all(x["emergency"] and x["state"] == "free" for x in ems), f"view: every emergency slot listed, free ({ems})")
+ok([q["name"] for q in v.get("queue", [])] == ["c"] and v["queue"][0]["wait"]["kind"] == "cap", f"view: c waits for a slot ({v.get('queue')})")
+ok(v.get("pipeline", {}).get("stopped") is False and v["pipeline"].get("mainHold") is None, "view: pipeline running, no main hold")
+
+# slot view route on a shaped status: clash, no account, main hold, stopped, emergency, missing fields
+FAKE = {
+    "cap": 2, "used": 2, "emergency": {"cap": 1, "used": 1},
+    "running": [
+        {"id": "r1", "name": "b1", "build": "b1", "step": "s3", "account": "acct-a", "state": "running", "startedAt": "2026-12-04T10:00:00Z"},
+        {"id": "r2", "name": "b2", "state": "starting"},
+        {"id": "r3", "name": "e1", "build": "e1", "step": "s1", "pool": "emergency", "state": "running"},
+        {"id": "r4", "name": "old", "state": "finished"},
+        "junk",
+    ],
+    "queue": [
+        {"id": "q1", "name": "c1", "position": 1, "why": "files clash with s2 of build-x (a.ts)", "clashWith": "build-x"},
+        {"id": "q2", "name": "c2", "position": 2, "why": "no account with usage left for fable (tried acct-a)"},
+        {"id": "q3", "name": "c3", "position": 3, "mainHold": True},
+        {"id": "q4", "name": "c4", "position": 4, "wait": {"kind": "clash"}, "why": "files clash with build-y"},
+        {"id": "q5", "name": "c5"},
+        {"id": "q6", "name": "e2", "pool": "emergency", "position": 1, "waitReason": "no-account", "model": "Opus"},
+    ],
+}
+real_status = mod.status
+mod.status = lambda fresh=False: FAKE
+try:
+    r = c.get("/api/plugins/agent-slots/status")
+    v = r.json().get("view") or {}
+    ok(r.status_code == 200 and r.json().get("cap") == 2, "status route keeps the engine's fields")
+    sl = {x["key"]: x for x in v.get("slots", [])}
+    ok(list(sl) == ["builds-1", "builds-2", "emergency-1"], f"every slot, ordinary then emergency ({list(sl)})")
+    ok(sl["builds-1"]["build"] == "b1" and sl["builds-1"]["step"] == "s3" and sl["builds-1"]["account"] == "acct-a" and sl["builds-1"]["since"].startswith("2026-12-04"), "slot: build, step, account, since")
+    ok(sl["builds-2"]["build"] == "b2" and sl["builds-2"]["step"] == "" and sl["builds-2"]["account"] == "", "missing fields come back empty")
+    ok(sl["emergency-1"]["emergency"] and sl["emergency-1"]["build"] == "e1", "emergency slot marked")
+    w = {q["name"]: q["wait"] for q in v.get("queue", [])}
+    ok(w["c1"]["kind"] == "clash" and w["c1"]["clashWith"] == "build-x" and "build-x" in w["c1"]["label"], f"clash names the build ({w['c1']})")
+    ok(w["c2"]["kind"] == "account" and w["c2"]["model"] == "Fable", f"no account names the model ({w['c2']})")
+    ok(w["c3"]["kind"] == "main-hold", f"main hold ({w['c3']})")
+    ok(w["c4"]["kind"] == "clash" and w["c4"]["clashWith"] == "build-y", f"clash build read from the text ({w['c4']})")
+    ok(w["c5"]["kind"] == "cap", f"no reason, slots full = waits for a slot ({w['c5']})")
+    ok(w["e2"]["kind"] == "account" and w["e2"]["model"] == "Opus" and v["queue"][-1]["emergency"], f"emergency entry, explicit reason ({w['e2']})")
+    ok(v["pipeline"]["stopped"] is False, "not stopped when the status says nothing")
+
+    FAKE.update(pipeline={"stopped": True, "by": "Brett", "reason": "fixing main"}, mainHold={"reason": "CI red", "builds": []})
+    v = c.get("/api/plugins/agent-slots/status").json()["view"]
+    w = {q["name"]: q["wait"] for q in v["queue"]}
+    ok(v["pipeline"]["stopped"] and v["pipeline"]["by"] == "Brett" and v["pipeline"]["mainHold"]["reason"] == "CI red", f"pipeline stopped + main hold ({v['pipeline']})")
+    ok(w["c5"]["kind"] == "stopped" and w["c5"]["detail"] == "fixing main" and w["c1"]["kind"] == "clash", f"stopped explains an entry with no reason of its own ({w['c5']})")
+
+    mod.status = lambda fresh=False: {"cap": "x", "running": None, "queue": [{"id": "z"}], "stopped": True}
+    v = c.get("/api/plugins/agent-slots/status").json()["view"]
+    ok(v["slots"] == [] and v["queue"][0]["wait"]["kind"] == "stopped" and v["pipeline"]["stopped"], f"bare `stopped` and junk fields tolerated ({v})")
+    mod.status = lambda fresh=False: {"error": "no answer"}
+    ok(c.get("/api/plugins/agent-slots/status").json() == {"error": "no answer"}, "an engine error passes through")
+finally:
+    mod.status = real_status
+
 # systems-check probe
 base = {"used": 1, "cap": 6, "queued": 0, "memory": {"availGb": 6, "floorGb": 2}, "settings": {"guardWarnTrips": 5, "swapWarnMin": 30}, "guard": {"tripsLastHour": 0}, "swap": {"since": None, "mb": 0}}
 ok(mod.health_probe(base)["status"] == "ok", "probe ok")

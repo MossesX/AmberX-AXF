@@ -5,7 +5,7 @@ framework/cli/agent-slots.mjs, so the VPS launcher (deploy/claude-headless.sh), 
 and one set of rules (the store is in the hub's shared data, mounted in this container at /projects). Nothing here
 starts a session: the queue starts itself on the VPS when a slot frees.
 
-Routes: GET status · GET/PUT settings · POST queue/{id}/up · POST queue/{id}/cancel · GET/PUT hard-limit.
+Routes: GET status (the engine's status plus `view`: every slot, the queue with why each waits, the pipeline's stop) · GET/PUT settings · POST queue/{id}/up · POST queue/{id}/cancel · GET/PUT hard-limit.
 
 Hard build limit (build-limit@1, framework/cli/build-limit.mjs, Nov 12 2026): the VPS refuses the N+1st headless build
 whatever the queue thinks, and runs every build in axf-builds.slice (CPU / memory caps). GET hard-limit = the limit, live
@@ -136,10 +136,159 @@ def ensure_health() -> bool:
     return True
 
 
+WAIT_LABEL = {"stopped": "Pipeline stopped", "main-hold": "Main hold", "clash": "Clash", "account": "No account", "cap": "Waiting for a slot",
+              "memory": "Waiting for memory", "other": "Waiting"}
+_CLASH = re.compile(r"clash(?:es)? with (?:build )?[`'\"]?([A-Za-z0-9._/-]+)", re.I)
+_MODEL = re.compile(r"\b(fable|opus|sonnet|haiku)\b", re.I)
+
+
+def _str(v: Any, n: int = 200) -> str:
+    return str(v)[:n] if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
+
+
+def _dict(v: Any) -> dict[str, Any]:
+    return v if isinstance(v, dict) else {}
+
+
+def _list(v: Any) -> list[Any]:
+    return v if isinstance(v, list) else []
+
+
+def _int(v: Any, dflt: int = 0) -> int:
+    try:
+        return max(0, int(v))
+    except (TypeError, ValueError):
+        return dflt
+
+
+def pipeline_state(s: dict[str, Any]) -> dict[str, Any]:
+    """Whether the pipeline is stopped and whether main is held, from whichever shape the status carries:
+    `pipeline` { stopped, by, at, reason } or a bare `stopped` / `pipelineStopped`, and `mainHold` (object or bool)."""
+    p = _dict(s.get("pipeline"))
+    raw = p.get("stopped", s.get("pipelineStopped", s.get("stopped")))
+    stop = _dict(raw)
+    stopped = bool(stop.get("stopped", True)) if stop else bool(raw)
+    hold_raw = s.get("mainHold", p.get("mainHold"))
+    hold = _dict(hold_raw)
+    return {
+        "stopped": stopped,
+        "by": _str(stop.get("by") or p.get("stoppedBy") or p.get("by"), 80) if stopped else "",
+        "at": _str(stop.get("at") or p.get("stoppedAt") or p.get("at"), 40) if stopped else "",
+        "reason": _str(stop.get("reason") or p.get("reason") or p.get("why"), 300) if stopped else "",
+        "mainHold": {"held": True, "reason": _str(hold.get("reason"), 300), "since": _str(hold.get("since"), 40),
+                     "builds": [_str(b, 120) for b in _list(hold.get("builds")) if _str(b)]} if (hold.get("held", True) if hold else bool(hold_raw)) else None,
+    }
+
+
+def wait_of(q: dict[str, Any], pipe: dict[str, Any], free: int) -> dict[str, Any]:
+    """Why a queue entry waits: { kind, label, detail, clashWith?, model? }. Explicit fields win (`wait` object or kind,
+    `waitReason`, `reason`, `clashWith`, `mainHold`, `noAccount`); a free-text `why` is read for the clash build, the
+    model and a main hold; otherwise the pipeline's stop or hold, then the slot cap. Unknown shapes never fail."""
+    w = _dict(q.get("wait"))
+    why = _str(w.get("why") or w.get("detail") or q.get("why") or q.get("waitWhy") or (q.get("wait") if isinstance(q.get("wait"), str) else ""), 300)
+    kind = _str(w.get("kind") or w.get("reason") or q.get("waitReason") or q.get("reason"), 40).lower().replace("_", "-")
+    clash = _str(w.get("clashWith") or w.get("build") or q.get("clashWith") or q.get("blockedBy"), 120)
+    model = _str(w.get("model") or q.get("model"), 40)
+    if kind in ("main", "mainhold", "hold", "held"):
+        kind = "main-hold"
+    elif kind in ("no-account", "noaccount", "accounts", "limit", "usage"):
+        kind = "account"
+    elif kind in ("clashes", "files", "file-clash"):
+        kind = "clash"
+    elif kind in ("stop", "paused"):
+        kind = "stopped"
+    if kind not in ("stopped", "main-hold", "clash", "account"):
+        low = why.lower()
+        if clash or q.get("clash") or "clash" in low:
+            kind = "clash"
+        elif q.get("noAccount") or "no account" in low or "waiting for an account" in low:
+            kind = "account"
+        elif q.get("mainHold") or "main is red" in low or "main hold" in low:
+            kind = "main-hold"
+        elif "stopped" in low or pipe["stopped"]:
+            kind = "stopped"
+        elif pipe["mainHold"] and (not pipe["mainHold"]["builds"] or (q.get("build") or q.get("name")) in pipe["mainHold"]["builds"]):
+            kind = "main-hold"
+        elif kind in ("cap", "memory"):
+            pass
+        elif why and _int(q.get("position"), 1) <= free:
+            kind = "other"
+        else:
+            kind = "cap"
+    if kind == "clash" and not clash:
+        m = _CLASH.search(why)
+        clash = m.group(1).rstrip(".,;:)") if m else ""
+    if kind == "account" and not model:
+        m = _MODEL.search(why)
+        model = m.group(1).capitalize() if m else ""
+    if kind == "clash":
+        label = f"Clashes with {clash}" if clash else "Clashes with a running build"
+    elif kind == "account":
+        label = f"No account for {model}" if model else "No account for its model"
+    elif kind == "main-hold":
+        label = "Main hold: main is red"
+    elif kind == "stopped":
+        label = "Pipeline stopped"
+    else:
+        label = WAIT_LABEL[kind]
+    detail = why
+    if not detail and kind == "main-hold":
+        detail = (pipe["mainHold"] or {}).get("reason", "")
+    if not detail and kind == "stopped":
+        detail = pipe["reason"]
+    return {"kind": kind, "label": label, "detail": detail, **({"clashWith": clash} if clash else {}), **({"model": model} if model else {})}
+
+
+def slot_view(s: dict[str, Any]) -> dict[str, Any]:
+    """Every slot (the ordinary pool, then the emergency pool), what holds each (build, step, account, since), the queue
+    with the reason each entry waits, and the pipeline's stop / main hold. Built from `agent-slots.mjs status` and
+    tolerant of any missing field: a slot past the cap (the cap was lowered under running work) is shown, marked over."""
+    pipe = pipeline_state(s)
+    em = _dict(s.get("emergency"))
+    caps = {"builds": _int(s.get("cap")), "emergency": _int(em.get("cap"), _int(_dict(s.get("settings")).get("emergencySlots")))}
+    holders: dict[str, list[dict[str, Any]]] = {"builds": [], "emergency": []}
+    for r in _list(s.get("running")):
+        if isinstance(r, dict) and _str(r.get("state")) in ("running", "starting", ""):
+            holders["emergency" if r.get("pool") == "emergency" else "builds"].append(r)
+    slots = []
+    for pool in ("builds", "emergency"):
+        rows = holders[pool]
+        for i in range(max(caps[pool], len(rows))):
+            r = rows[i] if i < len(rows) else None
+            base = {"key": f"{pool}-{i + 1}", "pool": pool, "n": i + 1, "emergency": pool == "emergency", "over": i >= caps[pool]}
+            if r is None:
+                slots.append({**base, "state": "free"})
+                continue
+            slots.append({**base, "state": _str(r.get("state"), 20) or "running", "id": _str(r.get("id"), 80), "name": _str(r.get("name"), 160),
+                          "build": _str(r.get("build") or r.get("name"), 160), "step": _str(r.get("step"), 40), "account": _str(r.get("account"), 60),
+                          "model": _str(r.get("model"), 40), "session": _str(r.get("session"), 120), "kind": _str(r.get("kind"), 20),
+                          "since": _str(r.get("startedAt") or r.get("enqueuedAt"), 40), "priority": _str(r.get("priority"), 20)})
+    free = {p: max(0, caps[p] - len(holders[p])) for p in caps}
+    queue = []
+    for q in _list(s.get("queue")):
+        if not isinstance(q, dict):
+            continue
+        pool = "emergency" if q.get("pool") == "emergency" else "builds"
+        queue.append({"id": _str(q.get("id"), 80), "name": _str(q.get("name"), 160), "build": _str(q.get("build") or q.get("name"), 160),
+                      "step": _str(q.get("step"), 40), "model": _str(q.get("model"), 40), "kind": _str(q.get("kind"), 20), "by": _str(q.get("by"), 80),
+                      "priority": _str(q.get("priority"), 20) or "normal", "position": _int(q.get("position"), len(queue) + 1), "pool": pool,
+                      "emergency": pool == "emergency", "since": _str(q.get("enqueuedAt"), 40), "wait": wait_of(q, pipe, free[pool])})
+    return {"slots": slots, "queue": queue, "pipeline": pipe,
+            "counts": {p: {"cap": caps[p], "used": len(holders[p]), "free": free[p]} for p in caps}}
+
+
 @router.get("/status")
 def get_status() -> dict[str, Any]:
+    """The engine's status as it is, plus `view`: every slot, the queue with wait reasons, the pipeline's stop."""
     ensure_health()
-    return status()
+    s = status()
+    if s.get("error"):
+        return s
+    try:
+        view = slot_view(s)
+    except Exception as e:  # noqa: BLE001 — the raw status still answers when an unexpected shape trips the view
+        view = {"error": f"{type(e).__name__}: {e}"[:300]}
+    return {**s, "view": view}
 
 
 @router.get("/settings")

@@ -6,7 +6,10 @@
  *   max running agents, max heavy test/build steps, memory floor, close-after, priority rules. Saved to the shared
  *   store and read fresh by every launch (hot reload: nothing to restart).
  * - Activity banner summary (slot `activity.summary`): "slots 4/6 · 2 queued".
- * - Builds page (slot `builds.top`) and Build queue screen (slot `build.queue.top`): running + waiting with priority tags, priority and waiting since, Move up and Cancel.
+ * - Builds page (slot `builds.top`) and Build queue screen (slot `build.queue.top`): the slot view (status `view`): every
+ *   slot, ordinary then emergency, with what holds it (build, step, account, since); the queue with why each entry waits
+ *   (clash with a named build, no account for its model, main hold, pipeline stopped, cap); the pipeline's stop and
+ *   main hold; Move up and Cancel.
  * - Swarm cards (slot `swarm.agent.status`): on-duty agents past the free slots show "Waiting for a desk".
  *
  * - Builds at once (build-limit@1, framework/cli/build-limit.mjs; settings-sources@1 `builds.atOnce`): one setting, one
@@ -42,7 +45,12 @@ interface HardLimit { max: number; live: number | null; free: number | null; sou
   emergency?: { live: number | null; max: number; free: number | null; builds: { id: string; by: string; at: string }[] }
   limit: { maxBuilds: number; emergencySlots?: number; cpuQuotaPct: number; memoryMaxGb: number; memoryHighGb: number; tasksMax: number; dockerCpus: number; dockerMemoryGb: number; dockerImages: string; setBy?: string; setAt?: string }
   slice: { name: string; memoryGb?: number; memoryMaxGb?: number | null; cpuQuotaPct?: number | null; tasks?: number; active?: boolean } }
-interface Status { used: number; cap: number; free: number; queued: number; hard?: Hard; running: Entry[]; queue: Entry[]; heavy: { used: number; cap: number }; memory: { availGb: number | null; swapMb: number | null; floorGb: number }; guard: { tripsLastHour: number }; settings: Settings; error?: string }
+/** The server's `view` (GET status): every slot, the queue with why each entry waits, the pipeline's stop and main hold. */
+type WaitKind = 'stopped' | 'main-hold' | 'clash' | 'account' | 'cap' | 'memory' | 'other';
+interface Slot { key: string; pool: 'builds' | 'emergency'; n: number; emergency: boolean; over: boolean; state: string; id?: string; name?: string; build?: string; step?: string; account?: string; model?: string; session?: string; kind?: string; since?: string; priority?: string }
+interface ViewItem { id: string; name: string; build: string; step: string; model: string; kind: string; by: string; priority: string; position: number; pool: 'builds' | 'emergency'; emergency: boolean; since: string; wait: { kind: WaitKind; label: string; detail: string; clashWith?: string; model?: string } }
+interface View { slots: Slot[]; queue: ViewItem[]; pipeline: { stopped: boolean; by: string; at: string; reason: string; mainHold: { held: boolean; reason: string; since: string; builds: string[] } | null }; counts: Record<'builds' | 'emergency', { cap: number; used: number; free: number }>; error?: string }
+interface Status { used: number; cap: number; free: number; queued: number; hard?: Hard; running: Entry[]; queue: Entry[]; heavy: { used: number; cap: number }; memory: { availGb: number | null; swapMb: number | null; floorGb: number }; guard: { tripsLastHour: number }; settings: Settings; view?: View; error?: string }
 
 const api = pluginApi(FOLDER, 'Agent cap', { unavailable: 'The Agent cap plugin is switched off or its server part is not running.' });
 
@@ -102,7 +110,36 @@ function SummaryChip() {
   );
 }
 
-/* ---------------- Builds page: the queue ---------------- */
+/* ---------------- Builds page: the slot view ---------------- */
+
+const WAIT_TONE: Record<WaitKind, 'danger' | 'warning' | undefined> = { stopped: 'danger', 'main-hold': 'danger', clash: 'warning', account: 'warning', cap: undefined, memory: 'warning', other: undefined };
+const lvl = (p?: string): Level => (LEVELS as readonly string[]).includes(p ?? '') ? (p as Level) : 'normal';
+
+function SlotRow({ s }: { s: Slot }) {
+  const label = `${s.emergency ? 'Emergency slot' : 'Slot'} ${s.n}`;
+  if (s.state === 'free') {
+    return (
+      <li data-axf-target={`row:slot-${s.key}`} className="axp-slots__row is-free">
+        <span className="axp-slots__pos">{s.emergency ? `E${s.n}` : `#${s.n}`}</span>
+        <span className="axp-slots__name"><span className="fx-muted">{label}: free</span></span>
+        {s.emergency && <Chip tone="accent">Emergency</Chip>}
+      </li>
+    );
+  }
+  const what = [s.step && `step ${s.step}`, s.account && `account ${s.account}`, s.model, s.since && `since ${ago(s.since)}`].filter(Boolean).join(' · ');
+  return (
+    <li data-axf-target={`row:slot-${s.key}`} className="axp-slots__row">
+      <span className="axp-slots__pos">{s.emergency ? `E${s.n}` : `#${s.n}`}</span>
+      <span className="axp-slots__name">
+        <b>{s.build || s.name || s.id || 'unknown'}</b>
+        <span className="fx-small fx-muted">{label} · {s.kind === 'legacy' ? 'started before the cap' : s.state}{what ? ` · ${what}` : ''}{s.session ? ` · ${s.session}` : ''}</span>
+      </span>
+      {s.emergency && <Chip tone="accent">Emergency</Chip>}
+      {s.over && <Chip tone="warning">Over the cap</Chip>}
+      <PriorityTag build={s.build || s.name || ''} fallback={<Chip tone={LEVEL_TONE[lvl(s.priority)]}>{LEVEL_LABEL[lvl(s.priority)]}</Chip>} />
+    </li>
+  );
+}
 
 function QueuePanel() {
   const rt = useRuntime();
@@ -115,40 +152,61 @@ function QueuePanel() {
     catch (e) { rt.toast((e as Error).message, 'danger'); }
     finally { setBusy(''); }
   };
-  const running = status?.running.filter((r) => r.state !== 'finished') ?? [];
+  const view = status?.view && !status.view.error ? status.view : null;
   const b = status ? buildsNow(status) : null;
-  const title = b ? `${WORDING} ${b.running}/${b.cap}${status?.queued ? ` · ${status.queued} waiting` : ''}` : WORDING;
+  const em = view?.counts?.emergency;
+  const title = b ? `${WORDING} ${b.running}/${b.cap}${em?.cap ? ` · emergency ${em.used}/${em.cap}` : ''}${status?.queue?.length ? ` · ${status.queue.length} waiting` : ''}` : WORDING;
+  const pipe = view?.pipeline;
+  const slots = view?.slots ?? [];
+  const queue = view?.queue ?? [];
   return (
     <Container title={title} icon="layers" className="axp-slots">
       {error && <p className="fx-small" role="alert"><Icon name="alert" size={14} /> {error}</p>}
+      {status?.view?.error && <p className="fx-small" role="alert"><Icon name="alert" size={14} /> Slot view unavailable: {status.view.error}</p>}
+      {pipe?.stopped && (
+        <p className="axp-slots__state" role="status" data-axf-target="row:pipeline-stopped">
+          <Chip tone="danger">Pipeline stopped</Chip>
+          <span className="fx-small fx-muted">Nothing new starts{pipe.by ? ` · by ${pipe.by}` : ''}{pipe.at ? ` · ${ago(pipe.at)} ago` : ''}{pipe.reason ? ` · ${pipe.reason}` : ''}</span>
+        </p>
+      )}
+      {pipe?.mainHold && (
+        <p className="axp-slots__state" role="status" data-axf-target="row:main-hold">
+          <Chip tone="danger">Main hold</Chip>
+          <span className="fx-small fx-muted">Main is red: no build starts until it is green{pipe.mainHold.reason ? ` · ${pipe.mainHold.reason}` : ''}{pipe.mainHold.since ? ` · since ${ago(pipe.mainHold.since)}` : ''}</span>
+        </p>
+      )}
       {status && (
         <>
           <p className="fx-small fx-muted axp-slots__meta">
-            Heavy steps {status.heavy.used}/{status.heavy.cap} · memory {status.memory.availGb ?? '?'} GB free (floor {status.memory.floorGb} GB){status.memory.swapMb ? ` · swap ${status.memory.swapMb} MB` : ''}
+            {pipe && !pipe.stopped ? 'Pipeline running · ' : ''}Heavy steps {status.heavy?.used ?? '?'}/{status.heavy?.cap ?? '?'} · memory {status.memory?.availGb ?? '?'} GB free (floor {status.memory?.floorGb ?? '?'} GB){status.memory?.swapMb ? ` · swap ${status.memory.swapMb} MB` : ''}
           </p>
-          {status.queue.length ? (
-            <ol className="axp-slots__list" aria-label="Waiting for a slot">
-              {status.queue.map((q) => (
-                <li key={q.id} data-axf-target={`row:queued-${q.id}`} className="axp-slots__row">
-                  <span className="axp-slots__pos" aria-label={`Position ${q.position}`}>#{q.position}</span>
-                  <span className="axp-slots__name"><b>{q.name}</b><span className="fx-small fx-muted">{q.pool === 'emergency' ? 'emergency slot · ' : ''}{q.kind === 'swarm' ? 'swarm job' : 'headless session'}{q.by ? ` · ${q.by}` : ''} · waiting {ago(q.enqueuedAt)}</span></span>
-                  <PriorityTag build={q.build || q.name} fallback={<Chip tone={LEVEL_TONE[q.priority]}>{LEVEL_LABEL[q.priority] ?? q.priority}</Chip>} />
-                  <span className="axp-slots__acts">
-                    <Button size="sm" icon="chevron-up" disabled={busy === q.id || q.position === 1} onClick={() => void act(q.id, 'up')}>Move up</Button>
-                    <Button size="sm" icon="close" tone="quiet" disabled={busy === q.id} onClick={() => void act(q.id, 'cancel')}>Cancel</Button>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : <p className="fx-small fx-muted">Nothing waiting: new sessions start at once while slots are free.</p>}
-          {running.length > 0 && (
-            <details className="axp-slots__running" open>
-              <summary className="fx-small">Holding a slot ({running.length})</summary>
-              <ul className="axp-slots__list">
-                {running.map((r) => <li key={r.id} data-axf-target={`row:running-${r.id}`} className="axp-slots__row"><span className="axp-slots__name"><b>{r.name}</b><span className="fx-small fx-muted">{r.pool === 'emergency' ? 'emergency slot · ' : ''}{r.kind === 'legacy' ? 'started before the cap' : r.kind} · {r.session || r.state} · {ago(r.startedAt)}</span></span><PriorityTag build={r.build || r.name} fallback={<Chip tone={LEVEL_TONE[r.priority]}>{LEVEL_LABEL[r.priority] ?? r.priority}</Chip>} /></li>)}
-              </ul>
-            </details>
+          {slots.length > 0 && (
+            <ul className="axp-slots__list" aria-label="Slots">
+              {slots.map((s) => <SlotRow key={s.key} s={s} />)}
+            </ul>
           )}
+          {queue.length ? (
+            <>
+              <p className="fx-small axp-slots__head"><b>Waiting ({queue.length})</b></p>
+              <ol className="axp-slots__list" aria-label="Waiting for a slot">
+                {queue.map((q) => (
+                  <li key={q.id} data-axf-target={`row:queued-${q.id}`} className="axp-slots__row">
+                    <span className="axp-slots__pos" aria-label={`Position ${q.position}`}>{q.emergency ? `E${q.position}` : `#${q.position}`}</span>
+                    <span className="axp-slots__name">
+                      <b>{q.build || q.name}</b>
+                      <span className="fx-small fx-muted">{q.emergency ? 'emergency slot · ' : ''}{q.step ? `step ${q.step} · ` : ''}{q.model ? `${q.model} · ` : ''}{q.kind === 'swarm' ? 'swarm job' : 'headless session'}{q.by ? ` · ${q.by}` : ''} · waiting {ago(q.since)}{q.wait.detail ? ` · ${q.wait.detail}` : ''}</span>
+                    </span>
+                    <Chip tone={WAIT_TONE[q.wait.kind]}>{q.wait.label}</Chip>
+                    <PriorityTag build={q.build || q.name} fallback={<Chip tone={LEVEL_TONE[lvl(q.priority)]}>{LEVEL_LABEL[lvl(q.priority)]}</Chip>} />
+                    <span className="axp-slots__acts">
+                      <Button size="sm" icon="chevron-up" disabled={busy === q.id || q.position === 1} onClick={() => void act(q.id, 'up')}>Move up</Button>
+                      <Button size="sm" icon="close" tone="quiet" disabled={busy === q.id} onClick={() => void act(q.id, 'cancel')}>Cancel</Button>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : <p className="fx-small fx-muted">Nothing waiting{pipe?.stopped ? '.' : ': new sessions start at once while slots are free.'}</p>}
         </>
       )}
     </Container>

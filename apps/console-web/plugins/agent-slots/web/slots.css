@@ -12,3 +12,6 @@
 .axp-slots__num > :first-child { flex: 1 1 14em; }
 .axp-slots__running { margin-top: var(--fx-dens-gap-md); }
 .axp-slots__hard-now { margin: 0; display: flex; align-items: center; gap: var(--fx-dens-gap-sm); flex-wrap: wrap; }
+.axp-slots__row.is-free { opacity: var(--fx-opacity-muted); }
+.axp-slots__state { margin: 0 0 var(--fx-dens-gap-md) 0; display: flex; align-items: center; gap: var(--fx-dens-gap-sm); flex-wrap: wrap; }
+.axp-slots__head { margin: var(--fx-dens-gap-md) 0 var(--fx-dens-gap-sm) 0; }
