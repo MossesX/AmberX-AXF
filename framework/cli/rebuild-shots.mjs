@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // rebuild-shots — screenshots of the web Dev Console for rebuild logs (rebuild-log rule, Oct 20 2026).
 //
-//   node framework/cli/rebuild-shots.mjs --repo <checkout> --out <dir> --shots <shots.json> [--label before|after] [--web-port N] [--env K=V …] [--nav-timeout ms] [--start-timeout ms]
+//   node framework/cli/rebuild-shots.mjs --repo <checkout> --out <dir> --shots <shots.json> [--label before|after] [--web-port N] [--env K=V …] [--nav-timeout ms] [--start-timeout ms] [--capture main|page|<css>]
 //
 // --web-port pins Vite's port (an app that must be on a known origin, e.g. allow-listed on a local axHub); --env adds
 // variables for the API and Vite (AXF_APPEARANCE_HUB=http://127.0.0.1:18080 points the console at a local hub). A shot
@@ -14,7 +14,12 @@
 // <out>/<label>/<name>-<phone|desktop>.png. Shots file: [{ "name": "plugin-manager", "steps": [
 //   {"search": "Plugin Manager"}            // Ctrl+K, type, Enter (the console's global search)
 //   {"press": "Escape"} {"click": "text=Cards"} {"type": "abc"} {"wait": 800} {"eval": "js expression"}
+//   {"scroll": 600} {"scroll": "bottom"}    // scroll the main content pane (pixels from the top)
 // ], "viewports": ["phone","desktop"] }].
+// What is captured (capturePane in shot.mjs, one capture path for both CLIs): the MAIN CONTENT PANE at the scroll
+// position the steps left it at, not the top of the page and not the shell around it. Per shot: "fullPage": true is
+// the pane's whole content height; "capture": "page" is the whole viewport, shell included (a dialog, a toolbar, the
+// navigation), or a CSS selector for another pane. --capture sets the default for shots that do not say.
 // --submit <kind> sends what was captured to UI Review for Brett's approval (the plugin providing ui-review@1, its
 // review.mjs) as one ui-review-item@1: --name "…" (--title is the same) and --app are required, --group "<name>" (ask
 // Brett; headless builds name it after the build), the screen is the shots' names (or --screen), --source / --by
@@ -27,22 +32,19 @@ import { mkdirSync, readFileSync, mkdtempSync, existsSync, readdirSync } from 'n
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { createRequire } from 'node:module';
 import net from 'node:net';
+import { VIEWPORTS, capturePane, loadPlaywright, scrollPane } from './shot.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[i + 1]?.startsWith('--') || all[i + 1] === undefined ? true : all[i + 1]]] : a), []));
 if (!args.repo || !args.out || !args.shots) { console.error('usage: rebuild-shots --repo <checkout> --out <dir> --shots <shots.json> [--label after]'); process.exit(2); }
 const repo = resolve(args.repo), web = join(repo, 'apps/console-web'), label = args.label || 'after';
 const shots = JSON.parse(readFileSync(args.shots, 'utf8'));
-const VIEWPORTS = { phone: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1366, height: 860 }, deviceScaleFactor: 1 }, laptop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 } };
 
 const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const waitFor = async (url, ms = 90000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const r = await fetch(url); if (r.status < 500) return; } catch { /* not up */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error(`timeout waiting for ${url}`); };
 
-let playwright;
-const globalRoot = (() => { try { return execSync('npm root -g', { encoding: 'utf8' }).trim(); } catch { return ''; } })();
-for (const base of [web, repo, process.cwd(), globalRoot && join(globalRoot, '..')].filter(Boolean)) { try { playwright = createRequire(join(base, 'x.js'))('playwright'); break; } catch { /* next */ } }
-if (!playwright) { try { playwright = await import('playwright'); } catch { console.error('playwright not found: npm i -D playwright (browsers come from PLAYWRIGHT_BROWSERS_PATH)'); process.exit(2); } }
+const playwright = await loadPlaywright([web, repo]);
+if (!playwright) { console.error('playwright not found: npm i -D playwright (browsers come from PLAYWRIGHT_BROWSERS_PATH)'); process.exit(2); }
 
 const token = 'shots-' + Math.random().toString(36).slice(2, 12);
 const data = mkdtempSync(join(tmpdir(), 'axf-shots-'));
@@ -70,6 +72,7 @@ try {
       // "userAgent" (a host app's marker, e.g. "AXF-Embed/host") and "path" (e.g. "/?axf-embed=host") show the console as another app embeds it (embed@1).
       const ctx = await browser.newContext({ ...VIEWPORTS[vp], colorScheme: shot.colorScheme || 'dark', ...(shot.userAgent ? { userAgent: `Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 ${shot.userAgent}` } : {}) });
       await ctx.addInitScript((t) => { try { localStorage.setItem('axf-console:token', t); } catch { /* blocked */ } }, token);
+      const capture = shot.capture || (typeof args.capture === 'string' ? args.capture : 'main');
       const page = await ctx.newPage(); page.setDefaultNavigationTimeout(Number(args['nav-timeout']) || 30_000); page.on('pageerror', (e) => console.error(`[page error] ${shot.name}: ${e.message}\n${(e.stack ?? '').split('\n').slice(0, 4).join('\n')}`));
       // AXF_SHOTS_DEBUG=1: the page's console errors too (a React render crash shows only there)
       if (process.env.AXF_SHOTS_DEBUG) page.on('console', (m) => { if (m.type() === 'error') console.error(`[console] ${shot.name}/${vp}: ${m.text().slice(0, 600)}`); });
@@ -87,11 +90,13 @@ try {
         else if (s.click) await page.click(s.click, { timeout: 8000 });
         else if (s.type) await page.keyboard.type(s.type, { delay: 20 });
         else if (s.eval) await page.evaluate(s.eval);
+        else if (s.scroll !== undefined) await scrollPane(page, s.scroll, capture);
         await page.waitForTimeout(s.wait ?? 700);
       }
       const dir = join(resolve(args.out), label); mkdirSync(dir, { recursive: true });
       const file = join(dir, `${shot.name}-${vp}.png`);
-      await page.screenshot({ path: file, fullPage: !!shot.fullPage });
+      const got = await capturePane(page, { path: file, capture, full: !!shot.fullPage });
+      if (got.truncated) console.error(`[shot] ${shot.name}/${vp}: the content is taller than one image; the first ${Math.round(got.height)}px were captured`);
       saved.push(file); await ctx.close();
     }
   }
