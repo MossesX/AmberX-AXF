@@ -191,7 +191,9 @@ const canAskFable = (env) => !!env.AXF_PIPELINE_SPLITTER || !!env.AXF_P2_ACCOUNT
  * The build steps of a build Plan Studio sent as one plan (planning steps only, no build steps): Fable designs them,
  * each with minutes and a model (pipeline-core p2SplitPrompt, checked by normDesign). When Fable cannot answer (no
  * credits, no login, the split provider off, an answer that does not pass) the split falls back to one step per planning
- * step (fallbackDesign) and the build's note says why. → { steps: [{ text, model, minutes, files }], by, why }
+ * step (fallbackDesign) and the build's note says why. Either way every step carries `needs`, the indexes of the
+ * earlier steps whose output it uses: Fable's `dependsOn`, or what the rules can see (pipeline-core rulesDeps); [] is an
+ * independent step. → { steps: [{ text, model, minutes, files, needs }], by, why }
  */
 export function designSteps(b, { env = process.env, slots = 1 } = {}) {
   let settings = { splitProvider: 'claude' }; try { settings = PL.loadSettings(env); } catch { /* defaults */ }
@@ -200,13 +202,37 @@ export function designSteps(b, { env = process.env, slots = 1 } = {}) {
     try {
       const a = PL.askSplitter(PC.p2SplitPrompt(b, { slots, maxStepMinutes: P2.STEP_MAX_MINUTES }), settings, env, { model: 'fable', build: b.id });
       if (!a.error) {
-        const d = P2.normDesign(PC.answerJson(a.text));
-        if (!d.errors.length) return { steps: d.steps, by: 'fable', why: '' };
-        why = `the answer did not pass: ${d.errors.slice(0, 3).map((x) => `${x.path} ${x.why}`).join('; ')}`;
+        const answer = PC.answerJson(a.text);
+        const d = P2.normDesign(answer);
+        const asked = Array.isArray(answer) ? answer : Array.isArray(answer?.steps) ? answer.steps : [];
+        const problems = [];
+        const needs = d.steps.map((_, i) => (PC.splitDeps(asked[i]?.dependsOn ?? asked[i]?.needs ?? asked[i]?.after, i, d.steps.length, problems) ?? []).map((id) => Number(id.slice(1)) - 1));
+        if (!d.errors.length && !problems.length) return { steps: d.steps.map((x, i) => ({ ...x, needs: needs[i] })), by: 'fable', why: '' };
+        why = `the answer did not pass: ${[...d.errors.slice(0, 3).map((x) => `${x.path} ${x.why}`), ...problems.slice(0, 3)].join('; ')}`;
       } else why = a.error;
     } catch (e) { why = str(e.message); }
   } else why = `split provider is ${settings.splitProvider}`;
-  return { steps: P2.fallbackDesign(b), by: 'fallback', why: str(why, 300) };
+  const rows = P2.fallbackDesign(b); const needs = PC.rulesDeps(rows);
+  return { steps: rows.map((x, i) => ({ ...x, needs: needs[i] })), by: 'fallback', why: str(why, 300) };
+}
+
+/**
+ * The parts of a design and what each waits on. Steps that share a file go together (build-clash@1 disjointParts), and
+ * so does a part that would wait on a later one (two parts tied both ways by their steps are one session's work). What
+ * is left is recorded per part: the earlier parts whose output it needs. A dependency inside a part needs no record:
+ * its session does those steps in order. → { parts: [[step…]…], after: [[part index…]…] }
+ */
+export function dependentParts(steps = []) {
+  const at = new Map(steps.map((s, i) => [s, i]));
+  let parts = BC.disjointParts(steps);
+  for (;;) {
+    const partOf = new Map(); parts.forEach((p, k) => p.forEach((s) => partOf.set(at.get(s), k)));
+    const after = parts.map((p, k) => [...new Set(p.flatMap((s) => (s.needs ?? []).map((i) => partOf.get(i))).filter((q) => q !== undefined && q !== k))].sort((x, y) => x - y));
+    const k = after.findIndex((list, i) => list.some((q) => q > i));
+    if (k < 0) return { parts, after };
+    const q = after[k].find((x) => x > k);
+    parts = parts.map((p, i) => (i === k ? [...p, ...parts[q]].sort((x, y) => at.get(x) - at.get(y)) : p)).filter((_, i) => i !== q);
+  }
 }
 
 /**
@@ -254,18 +280,21 @@ function splitAll(store, env, out, only = '') {
     if (planningOnly && !canAskFable(env)) { out.waits.push({ id: b.id, why: 'Fable designs its steps on the VPS host (the next host tick)' }); continue; }
     if (!claimSplit(b.id, planningOnly ? 'Fable is designing its steps' : 'the orchestrator is splitting it')) { out.waits.push({ id: b.id, why: 'another pass is splitting it (one splitter per build)' }); continue; }
     const slots = slotCount(env);
-    let parts; let note = ''; let splitBy = 'vps-rules';
+    let parts; let after = null; let note = ''; let splitBy = 'vps-rules';
     if (planningOnly) {
       const d = designSteps(b, { env, slots });
       // a model Fable's design gave is the splitter's judgement (the gate's `designer` rule reads it); the fallback gives none
-      const steps = d.steps.map((x) => ({ text: x.text, model: x.model, ...(d.by === 'fable' ? { suggestedBy: 'splitter' } : {}), ...(x.pin ? { pin: x.pin, pinBy: 'Plan Studio' } : {}), estimate: `${x.minutes} min`, files: x.files, phase: 1 }));
+      const steps = d.steps.map((x) => ({ needs: x.needs ?? [], text: x.text, model: x.model, ...(d.by === 'fable' ? { suggestedBy: 'splitter' } : {}), ...(x.pin ? { pin: x.pin, pinBy: 'Plan Studio' } : {}), estimate: `${x.minutes} min`, files: x.files, phase: 1 }));
       // one row per designed step; steps that share a file, directly or through a third, go together (build-clash@1), so
       // no two rows touch the same file and each merges cleanly alone
-      parts = BC.disjointParts(steps);
+      // and a step waits on another only when it needs its output: the split records that per step (`after`), [] when
+      // it needs none, so nothing reads a split as one chain in step order
+      ({ parts, after } = dependentParts(steps));
+      for (const x of steps) delete x.needs;
       splitBy = d.by === 'fable' ? 'vps-fable' : 'vps-rules';
       const minutes = d.steps.reduce((m, x) => m + x.minutes, 0);
       note = d.by === 'fable'
-        ? `Split by Fable into ${d.steps.length} step${d.steps.length === 1 ? '' : 's'} (${minutes} min). The triage gate assigns the models.`
+        ? `Split by Fable into ${d.steps.length} step${d.steps.length === 1 ? '' : 's'} (${minutes} min): ${after.filter((x) => !x.length).length} of ${parts.length} can start at once, ${after.filter((x) => x.length).length} wait on another step's output. The triage gate assigns the models.`
         : `Fable could not split it (${d.why}): one step per planning step instead (${d.steps.length}, ${minutes} min). Review the steps.`;
       logLine({ event: 'design', build: b.id, by: d.by, steps: d.steps.length, why: d.why });
     } else parts = BC.separateParts(P2.splitParts(b.steps.filter((s) => !s.skip), slots)); // parts for the slots, joined until none shares a file
@@ -273,7 +302,7 @@ function splitAll(store, env, out, only = '') {
     // the model of every step is the triage gate's: what the step came with (the splitter's model, an older record's) is a suggestion
     const gated = gate(b, parts.map((p, i) => partStep(p, i, { at: when, by: 'orchestrator' })), env, { at: when });
     // the rows as they are stored: each with its unique id (uid) and who split it
-    const rows = gated.steps.map((st, i) => Object.assign(storeCore.normStep(st, i), { splitBy }));
+    const rows = gated.steps.map((st, i) => Object.assign(storeCore.normStep(after ? { ...st, after: after[i].map((k) => `s${k + 1}`) } : st, i), { splitBy }));
     // split provenance: where it ran, the model that really ran, when, how many steps
     const split = { by: 'vps', model: splitBy === 'vps-fable' ? SPLIT_MODEL : 'rules', at: when, stepCount: rows.length, host: hostname() };
     // intake: a build that touches what another build has not landed yet carries the clash on its record; it is never held for it

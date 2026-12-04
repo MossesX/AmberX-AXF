@@ -176,26 +176,26 @@ t('endOutcome: a phase done with steps left goes back to the Queue whatever the 
 const raw = build('raw', 'pending', [], { title: 'Icon browser', detail: 'Add an icon browser plugin.\nList every icon pack.\nSearch by name.', origin: { said: 'I want an icon browser, dude.', addenda: [] } });
 t('splitPrompt carries the title, detail, his words and the JSON shape', () => {
   const p = P.splitPrompt(raw);
-  assert.match(p, /Icon browser/); assert.match(p, /icon browser, dude/); assert.match(p, /"steps"/); assert.match(p, /15 minutes or less/); assert.match(p, /checkpoints inside ONE session/); assert.match(p, /no step gets its own prompt or relaunch/); assert.match(p, /Fable ONLY for/);
+  assert.match(p, /Icon browser/); assert.match(p, /icon browser, dude/); assert.match(p, /"steps"/); assert.match(p, /15 minutes or less/); assert.match(p, /Independent steps run at the same time, each in its own agent slot/); assert.match(p, /Fable ONLY for/);
   assert.match(P.splitPrompt(raw, { maxStepMinutes: 30 }), /every step 15 minutes or less/, 'a stored 30 reads as the 15-minute ceiling (the one step cap, pipeline-2@1 STEP_MAX_MINUTES)');
   assert.match(P.splitPrompt(raw, { maxStepMinutes: 5 }), /every step 5 minutes or less/, 'the rule can lower it');
 });
-t('splitPrompt asks for dependsOn (default: the previous step) and files', () => {
+t('splitPrompt asks for dependsOn (only a step whose output it needs; [] by default) and files', () => {
   const p = P.splitPrompt(raw);
-  assert.match(p, /"dependsOn":\["s1"\]/); assert.match(p, /by default that is the step right before it/); assert.match(p, /"files"/);
+  assert.match(p, /"dependsOn":\[\]/); assert.match(p, /the earlier steps whose output it needs/); assert.doesNotMatch(p, /by default that is the step right before it/); assert.match(p, /"files"/);
 });
 t('parseSplit: dependsOn by id or number, self dropped; unknown, later and cyclic dependencies refused', () => {
   const st = (x) => ({ text: `Step text ${JSON.stringify(x)}`, model: 'Opus', estimate: '5 min', ...x });
   const ok = P.parseSplit(JSON.stringify({ steps: [st({ dependsOn: [] }), st({ dependsOn: ['s1', 2] }), st({ dependsOn: [1, 's1'], files: ['a.mjs'] }), st({})] }));
   assert.equal(ok.error, '');
-  assert.deepEqual(ok.steps.map((s) => s.dependsOn), [[], ['s1'], ['s1'], undefined], 'self and duplicates dropped; absent stays absent');
+  assert.deepEqual(ok.steps.map((s) => s.dependsOn), [[], ['s1'], ['s1'], []], 'self and duplicates dropped; a step that names nothing is independent');
   assert.deepEqual(ok.steps[2].files, ['a.mjs']);
   assert.match(P.parseSplit(JSON.stringify({ steps: [st({}), st({ dependsOn: ['s9'] })] })).error, /"s9", which is not a step of the split/);
   assert.match(P.parseSplit(JSON.stringify({ steps: [st({ dependsOn: ['s2'] }), st({})] })).error, /depends on a later step \(s2\)/);
   assert.match(P.parseSplit(JSON.stringify({ steps: [st({}), st({ dependsOn: 's1' })] })).error, /not a list/);
   assert.deepEqual(P.splitCycle([{ id: 's1', dependsOn: ['s3'] }, { id: 's2' }, { id: 's3', dependsOn: ['s2'] }]), ['s1', 's3', 's2', 's1']);
   assert.equal(P.splitCycle(ok.steps), null);
-  assert.equal(P.rulesSplit(raw).some((s) => 'dependsOn' in s), false, 'rules splits stay sequential');
+  assert.equal(P.rulesSplit(raw).every((s) => Array.isArray(s.dependsOn)), true, 'a rules split records every step\'s dependencies too (test/split-deps.test.mjs)');
 });
 t('stepStates: done, running in a slot, ready, waiting on, own session; fillIdle fires on free slots with ready steps', () => {
   const now = Date.parse('2026-11-13T12:00:00Z');

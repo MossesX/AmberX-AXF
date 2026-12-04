@@ -158,7 +158,7 @@ echo 'Here you go: {"steps":[{"text":"Add the plan-build schema field","model":"
   ok(P.steps.every((s) => s.status === 'pending'), 'every designed step row exists (pending)');
   ok(/Split by Fable into 3 steps/.test(P.notes.at(-1)?.text ?? ''), 'the build says Fable split it');
   const prompt = readFileSync(join(tmp, 'fable-prompt'), 'utf8');
-  ok(/Planning steps:\n1\. Schema field\n2\. Dialog \(noted: Opus, 45 min\)/.test(prompt) && /never share|must not touch the same files/.test(prompt), 'Fable gets the planning steps (with their hints) as context and the parallel-steps rule');
+  ok(/Planning steps:\n1\. Schema field\n2\. Dialog \(noted: Opus, 45 min\)/.test(prompt) && /independent steps with their own files/.test(prompt) && /whose output it needs/.test(prompt), 'Fable gets the planning steps (with their hints) as context and the parallel-steps rule');
   eq(P.planning.length, 2, 'the planning context stays on the build');
   ok(/You have no tools and cannot read the repository/.test(prompt), 'Fable is told it has no tools: design from the plan in this one reply (a tool call ends the turn unanswered)');
   { // the real one-shot call: no built-in tools and no MCP servers (the repo's .mcp.json, the login's own)

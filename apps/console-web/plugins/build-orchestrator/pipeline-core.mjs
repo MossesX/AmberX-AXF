@@ -41,6 +41,7 @@ import { limitHolds, limitScoped } from '../../../../framework/core/account-swit
 import { DEMO_MARK, isDemo } from '../../../../framework/core/demo-build.mjs';
 import { stepKey } from '../../../../framework/plan/builds-store-core.mjs';
 import { FOUNDATION_MODEL, MODEL_LABELS, modelForWork, modelKey } from '../../../../framework/core/model-policy.mjs';
+import { filesOverlap } from '../../../../framework/core/pipeline-status.mjs';
 import { API_RULE, estimateMinutes, maxStep, nextUp as orchNextUp, phases as orchPhases, MODEL_GUIDE, STEP_MINUTES, stepLimit } from './web/orchestrator-core.mjs';
 
 export const SCHEMA = 'pipeline-settings@1';
@@ -501,20 +502,28 @@ export function stuckAfterPhase(b) {
 
 // ------------------------------------------------------------------ split
 
+/**
+ * The dependency rule of every split (Dec 4 2026). Until then the prompt made "the step right before it" the default
+ * dependency and the rules fallback wrote none (which resolves to the same thing), so every build came out as one
+ * chain and used one slot. A step now waits on another only when it needs that step's output, and says so itself.
+ */
+export const DEPENDS_RULE = 'Dependencies: steps are numbered s1, s2, … in your order. Give every step "dependsOn", the ids of the earlier steps whose output it needs (code, a schema, an API or a file that step creates and this one uses). That is the only reason to name a step: order in the plan, the same topic or the same screen is not a dependency. A step that needs no other step\'s output has "dependsOn": [] and starts at once in a free slot; most steps should. Never name a later step or the step itself; no cycles.';
+export const FILES_RULE = 'Files: give every step "files", the repo paths (files or folders) it changes. Cut the work so independent steps have their own files: two steps that change the same file cannot run at the same time, so put that work in one step, or make the later step depend on the earlier one.';
+
 /** The one-shot prompt the orchestrator sends to Claude to split a build. The answer must be JSON only. */
 export function splitPrompt(b, rules = { maxStepMinutes: STEP_MINUTES }) {
   const max = maxStep(rules);
   const said = str(b.origin?.said, 6000).trim();
   const addenda = list(b.origin?.addenda).map((a, i) => `Addendum ${i + 1}: ${str(a.said, 2000)}`).join('\n');
   return [
-    `You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does one after another in one repo checkout.`,
-    `Steps are checkpoints inside ONE session, not separate launches: the session works through them in order, commits and ticks each one as it finishes it, so nothing is lost if it dies; no step gets its own prompt or relaunch. Small steps cost nothing extra, so cut fine.`,
+    `You are the AmberX AXF build orchestrator. Split the build below into small steps for headless Claude Code sessions. Independent steps run at the same time, each in its own agent slot, so cut the work into pieces that do not need each other and the build fills as many slots as it can.`,
+    `A step that depends on other steps runs after them, as a checkpoint of the build's own session: that session commits and ticks each step as it finishes it, so nothing is lost if it dies. Small steps cost nothing extra, so cut fine.`,
     `Rules: every step ${max} minutes or less, with an estimate; 3 to 40 steps; each step is one concrete piece of work naming the files or folders it touches and ending in something that can be committed; anything bigger than ${max} minutes is cut into several steps; the last step is tests, report (_claude/builds/reports/<build id>.md), THREADS row and PR.`,
     `API rule: ${API_RULE} So every step that adds or changes UI names its API part (deep link, state read, actions, settings; REST + MCP + CLI + voice) in the same step or the step right after it.`,
     `Model per step, Opus by default. Fable ONLY for: ${MODEL_GUIDE.Fable} Opus for: ${MODEL_GUIDE.Opus} Put Fable steps first when the work allows, so the build switches model at most once.`,
-    `Dependencies: steps are numbered s1, s2, … in your order. Give every step "dependsOn", the ids of the steps it needs finished first; by default that is the step right before it (["s3"] for s4), and [] for the first step. Only when a step truly needs none of the steps before it (it touches other files and does not use their results), list just the ones it needs, so idle agent slots can run it beside them. Never name a later step or the step itself; no cycles.`,
-    `Files: give every step "files", the repo paths (files or folders) it changes. Two steps sharing a file never run at once.`,
-    `Answer with JSON only, no prose: {"steps":[{"text":"…","model":"Fable|Opus","estimate":"<n> min","why":"<one line when Fable>","dependsOn":["s1"],"files":["…"]}]}`,
+    `${DEPENDS_RULE} The closing step (tests, report, PR) depends on every step it checks.`,
+    `${FILES_RULE}`,
+    `Answer with JSON only, no prose: {"steps":[{"text":"…","model":"Fable|Opus","estimate":"<n> min","why":"<one line when Fable>","dependsOn":[],"files":["…"]}]}`,
     '', `Build id: ${b.id}`, `Title: ${str(b.title, 300)}`, b.category ? `Category: ${str(b.category, 60)}` : '', b.detail ? `Details:\n${str(b.detail, 8000)}` : '',
     said ? `Brett said (verbatim):\n${said}` : '', addenda,
   ].filter(Boolean).join('\n');
@@ -541,7 +550,7 @@ export function parseSplit(text, rules = { maxStepMinutes: STEP_MINUTES }) {
     if (minutes == null) problems.push(`step ${i + 1} has no estimate`); else if (minutes > max) problems.push(`step ${i + 1} is ${minutes} min (limit ${max})`);
     const model = modelKey(r?.model) === FOUNDATION_MODEL ? 'Fable' : 'Opus';
     const deps = splitDeps(r?.dependsOn ?? r?.after, i, raw.length, problems);
-    steps.push({ id: `s${i + 1}`, text, model, estimate: minutes != null ? `${minutes} min` : '', why: str(r?.why, 300), ...(deps ? { dependsOn: deps } : {}), files: list(r?.files).map((f) => str(f, 300)).filter(Boolean).slice(0, 30), checks: list(r?.checks).map((f) => str(f, 300)).filter(Boolean).slice(0, 20) });
+    steps.push({ id: `s${i + 1}`, text, model, estimate: minutes != null ? `${minutes} min` : '', why: str(r?.why, 300), dependsOn: deps ?? [], files: list(r?.files).map((f) => str(f, 300)).filter(Boolean).slice(0, 30), checks: list(r?.checks).map((f) => str(f, 300)).filter(Boolean).slice(0, 20) });
   });
   if (!problems.length) { const cyc = splitCycle(steps); if (cyc) problems.push(`dependency cycle: ${cyc.join(' → ')}`); }
   return problems.length ? { steps, error: problems.join('; ') } : { steps, error: '' };
@@ -549,8 +558,9 @@ export function parseSplit(text, rules = { maxStepMinutes: STEP_MINUTES }) {
 
 /**
  * One step's `dependsOn` from the splitter's answer (build-pipeline@1): ids `s<n>` or step numbers, deduplicated, the
- * step itself dropped. Absent = undefined (the step keeps the implicit "previous step" order). An id outside the split
- * or a later step is a problem (the split is refused and falls back to rules).
+ * step itself dropped. Absent = undefined (parseSplit records it as [], an independent step: a split never leaves the
+ * implicit "previous step" order). An id outside the split or a later step is a problem (the split is refused and falls
+ * back to rules).
  */
 export function splitDeps(v, i, total, problems = []) {
   if (v === undefined || v === null) return undefined;
@@ -689,10 +699,45 @@ export function stepStates(b, { now = Date.now(), root = '/root/axf-builds', ses
 /** Is this step blocked by a merge conflict (its newest note line says so)? */
 export const isConflictBlocked = (step) => str(step?.note, 1000).split('\n').filter(Boolean).pop()?.startsWith(BLOCKED_PREFIX) === true && !step?.done;
 
+const PATH_RE = /(?:^|[\s(`'"\[,])((?:\.{0,2}\/)?[\w@.-]+(?:\/[\w@.*-]+)+\/?|[\w@-]+(?:\.[\w-]+)*\.(?:mjs|cjs|js|jsx|ts|tsx|py|json|md|sh|css|html|yml|yaml|kt|sql|toml))(?=$|[\s)`'"\],;:.!?])/g;
+/** The repo paths a step's words name ("in framework/cli/x.mjs", "deploy/lander/"): the files a rules step owns. */
+export function pathsIn(text) {
+  const out = [];
+  for (const m of str(text, 4000).matchAll(PATH_RE)) {
+    const p = m[1].replace(/^\.\//, '').replace(/\.+$/, '');
+    // "and/or", "3/4": a bare word pair is a path only with a folder slash, a file ending or a second level
+    const pathLike = /\/$/.test(p) || /\.[a-z][\w-]*$/i.test(p) || p.split('/').length > 2;
+    if (p && pathLike && /[a-z]/.test(p) && !/^\/\//.test(p) && !out.includes(p)) out.push(p);
+  }
+  return out.slice(0, 30);
+}
+const CONTINUES_RE = /^(?:and\s+)?(?:then\b|after\s+(?:that|this|which)\b|afterwards\b|next\b[,:]|finally\b|lastly\b|once\s+(?:that|this|it)\b|when\s+(?:that|this)\s+is\b|with\s+(?:that|this)\b|using\s+(?:that|this|it|the\s+(?:result|output))\b|building\s+on\b|on\s+top\s+of\s+(?:that|this)\b)/i;
+const NAMES_STEP_RE = /\b(?:(?:step|item|part)\s+#?(\d{1,2})|s(\d{1,2}))\b/gi;
+/**
+ * The dependencies a split made without a model can see, per row of [{ text, files }] → [[earlier index…]…]. A row
+ * waits on an earlier one only when it needs its output: it names that row ("step 2", "s2"), it carries on from the row
+ * before it ("Then …", "After that …", "Using the result …"), or it changes a file an earlier row changes (the nearest
+ * such row; the rest follow through it). Everything else is independent ([]), so it can take a free slot.
+ */
+export function rulesDeps(rows = []) {
+  const all = list(rows);
+  return all.map((r, i) => {
+    const deps = new Set(); const text = str(r?.text, 4000).trim();
+    for (const m of text.matchAll(NAMES_STEP_RE)) { const n = Number(m[1] ?? m[2]); if (n >= 1 && n <= i) deps.add(n - 1); }
+    if (i > 0 && CONTINUES_RE.test(text)) deps.add(i - 1);
+    const files = list(r?.files);
+    if (files.length) for (let j = i - 1; j >= 0; j -= 1) if (filesOverlap(files, list(all[j]?.files))) { deps.add(j); break; }
+    return [...deps].sort((x, y) => x - y);
+  });
+}
+
 /**
  * Steps without a model: one per numbered line, bullet or sentence of the detail (and Brett's words when the detail
  * is bare), each ${max} min, Fable when its words name foundation work; a closing test + report + PR step. Marked for
  * review: it is the fallback when no model can be asked (`split.provider: rules`).
+ * Every step carries its own `dependsOn` (rulesDeps) and the files its words name: a step waits on another only when it
+ * needs that step's output, and the rest are independent so the build fills the free slots. Only the closing step waits
+ * on all of them.
  */
 export function rulesSplit(b, rules = { maxStepMinutes: STEP_MINUTES }) {
   const max = maxStep(rules);
@@ -702,18 +747,26 @@ export function rulesSplit(b, rules = { maxStepMinutes: STEP_MINUTES }) {
   if (!parts.length) parts = [str(b.title, 300)];
   const seen = new Set();
   parts = parts.filter((p) => { const k = p.toLowerCase().slice(0, 80); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 19);
-  const steps = parts.map((text, i) => ({ id: `s${i + 1}`, text: text.slice(0, 2000), model: modelForWork(text) === FOUNDATION_MODEL ? 'Fable' : 'Opus', estimate: `${max} min`, why: modelForWork(text) === FOUNDATION_MODEL ? 'foundation words in the step' : '', files: [], checks: [] }));
-  // Fable first so the build switches model once at most (a downgrade needs nobody)
-  steps.sort((a, c) => (a.model === 'Fable' ? 0 : 1) - (c.model === 'Fable' ? 0 : 1));
-  steps.forEach((s, i) => { s.id = `s${i + 1}`; });
-  steps.push({ id: `s${steps.length + 1}`, text: `Tests green, report _claude/builds/reports/${b.id}.md, THREADS row, commit, push, PR`, model: 'Opus', estimate: `${max} min`, why: '', files: [`_claude/builds/reports/${b.id}.md`, '_claude/THREADS.md'], checks: [] });
+  const rows = parts.map((text) => ({ text: text.slice(0, 2000), model: modelForWork(text) === FOUNDATION_MODEL ? 'Fable' : 'Opus', estimate: `${max} min`, why: modelForWork(text) === FOUNDATION_MODEL ? 'foundation words in the step' : '', files: pathsIn(text), checks: [] }));
+  const needs = rulesDeps(rows);
+  // Fable first so the build switches model once at most (a downgrade needs nobody), but never before a step it needs
+  const order = []; const placed = new Set();
+  while (order.length < rows.length) {
+    const free = rows.map((_, i) => i).filter((i) => !placed.has(i) && needs[i].every((d) => placed.has(d)));
+    const pick = free.find((i) => rows[i].model === 'Fable') ?? free[0];
+    order.push(pick); placed.add(pick);
+  }
+  const idOf = new Map(order.map((from, to) => [from, `s${to + 1}`]));
+  const steps = order.map((from) => ({ id: idOf.get(from), ...rows[from], dependsOn: needs[from].map((d) => idOf.get(d)).sort((x, y) => Number(x.slice(1)) - Number(y.slice(1))) }));
+  steps.push({ id: `s${steps.length + 1}`, text: `Tests green, report _claude/builds/reports/${b.id}.md, THREADS row, commit, push, PR`, model: 'Opus', estimate: `${max} min`, why: '', dependsOn: steps.map((x) => x.id), files: [`_claude/builds/reports/${b.id}.md`, '_claude/THREADS.md'], checks: [] });
   return steps;
 }
 
 /**
  * Pipeline 2.0 (pipeline-2@1): the one-shot prompt for Fable to design the build steps of a build Plan Studio sent as one
  * plan (title, body, planning steps; no build steps). Steps run at the same time, each in its own worktree cut from
- * main, so they never share files. The answer is JSON only and must pass pipeline-status normDesign.
+ * main, so they never share files; a step names the steps whose output it needs (`dependsOn`), and every other step is
+ * independent. The answer is JSON only and must pass pipeline-status normDesign.
  */
 export function p2SplitPrompt(b, { slots = 1, maxStepMinutes = STEP_MINUTES } = {}) {
   const planning = list(b.planning);
@@ -721,12 +774,14 @@ export function p2SplitPrompt(b, { slots = 1, maxStepMinutes = STEP_MINUTES } = 
   return [
     'You are the AmberX AXF build orchestrator\'s splitting stage. Design the build steps for the plan below.',
     `The plan's steps are planning notes from Plan Studio, not build steps: use them as context, merge, cut or reorder them as the work needs.`,
-    `Each build step is a separate headless Claude Code session in its own git worktree cut from main; up to ${Math.max(1, Number(slots) || 1)} run at the same time and their branches land as one PR. So steps must not depend on each other's unmerged work and must not touch the same files.`,
+    `Each build step is a separate headless Claude Code session in its own git worktree cut from main; up to ${Math.max(1, Number(slots) || 1)} run at the same time and their branches land as one PR. So cut the work into independent steps with their own files: a build fills as many slots as it has steps that can start.`,
+    `${DEPENDS_RULE} A step that does depend on another says in its text what it builds on.`,
+    `${FILES_RULE}`,
     `Rules: every step ${maxStepMinutes} minutes or less, estimated in whole minutes; 1 to 40 steps; each step is one concrete piece of work naming the files or folders it touches and ending in something that can be committed; the last step covers tests and the report (_claude/builds/reports/<build id>.md).`,
     `Suggest a model per step, Opus by default (the VPS model triage gate decides what each step runs on; your model is one of its inputs). Fable ONLY for: ${MODEL_GUIDE.Fable} Opus for: ${MODEL_GUIDE.Opus} Never Sonnet or Haiku.`,
     // a split asked to "name the files" reached for tools to look at the repo and never answered (Nov 20 2026)
     'You have no tools and cannot read the repository: design from the plan below alone, in this one reply. Name files or folders from the plan and the AXF layout (apps/console-web/plugins/<plugin>/, apps/console-web/server/, framework/…) as best you can; each step\'s session explores the code itself.',
-    'Answer with JSON only, no prose: {"steps":[{"text":"…","model":"Fable|Opus","minutes":<n>,"files":["…"]}]}',
+    'Answer with JSON only, no prose: {"steps":[{"text":"…","model":"Fable|Opus","minutes":<n>,"dependsOn":[],"files":["…"]}]}',
     '', `Build id: ${b.id}`, `Title: ${str(b.title, 300)}`, b.detail ? `Body:\n${str(b.detail, 8000)}` : '',
     planning.length ? `Planning steps:\n${planning.map((s, i) => `${i + 1}. ${str(s.text, 2000)}${s.model || s.minutes ? ` (noted: ${[s.model, s.minutes ? `${s.minutes} min` : ''].filter(Boolean).join(', ')})` : ''}${list(s.files).length ? ` [files: ${list(s.files).join(', ')}]` : ''}`).join('\n')}` : '',
     said ? `Brett said (verbatim):\n${said}` : '',

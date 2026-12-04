@@ -714,8 +714,8 @@ export function splitBuild(id, { provider = '', by = 'orchestrator' } = {}) {
     if (a.wait) { logLine({ event: 'split-waiting', build: b.id, reason: a.wait.reason, retryAt: a.wait.retryAt || '' }); throw Object.assign(new Error(a.error), { code: SW.WAIT_EXIT, wait: a.wait }); }
     if (!a.error) { const p = P.parseSplit(a.text, rules); if (!p.error && p.steps.length) { steps = p.steps; used = 'claude'; } else error = p.error || 'empty answer'; } else error = a.error;
   }
-  if (!steps.length) { steps = P.rulesSplit(b, rules); used = 'rules'; note = `Split by rules${error ? ` (Claude: ${str(error, 200)})` : ''}: one step per line of the request, review the steps.`; }
-  else { const par = steps.filter((s, i) => i > 0 && Array.isArray(s.dependsOn) && !(s.dependsOn.length === 1 && s.dependsOn[0] === `s${i}`)).length; note = `Split by Claude into ${steps.length} steps (${steps.filter((s) => s.model === 'Fable').length} Fable${par ? `, ${par} can run beside earlier steps` : ''}).`; }
+  if (!steps.length) { steps = P.rulesSplit(b, rules); used = 'rules'; note = `Split by rules${error ? ` (Claude: ${str(error, 200)})` : ''}: one step per line of the request, ${steps.filter((s) => !s.dependsOn?.length).length} of ${steps.length} can start at once, review the steps.`; }
+  else { const free = steps.filter((s) => !s.dependsOn?.length).length; note = `Split by Claude into ${steps.length} steps (${steps.filter((s) => s.model === 'Fable').length} Fable, ${free} can start at once, ${steps.length - free} wait on another step's output).`; }
   // the model of every step is the VPS triage gate's (model-triage@1): the splitter's model is a suggestion it reads
   let gated = null;
   try { gated = modelTriage.triageSteps(b, steps.map((st, i) => ({ ...st, id: st.id || `s${i + 1}` })), { lane: 'orchestrator' }); steps = gated.steps.map((st) => ({ ...st, why: st.why || (st.model === 'Fable' ? str(st.triage?.why, 300) : '') })); note = note.replace(/\((\d+) Fable/, `(${steps.filter((x) => x.model === 'Fable').length} Fable`); }
