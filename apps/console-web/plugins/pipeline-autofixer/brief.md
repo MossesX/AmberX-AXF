@@ -73,6 +73,19 @@ A fix that does not land is not done, and nobody else lands it. `land` already d
 - If CI on main is red, that is the top item, ahead of whatever the ranking says.
 - Never delete data, a branch you did not create or another build's worktree to make a probe pass. A probe passes because the pipeline works, not because the evidence is gone.
 
+## Builds getting through landing
+Three standing checks, on every loop, whether or not a probe names them. Each one is a failing item when it trips.
+
+Worked example, Dec 3-4 2026: the X Gallery mockup (B-3517). The lander split it into two PRs. Part 1 (PR 1090) merged at 1:13 AM. Part 2 (PR 1092) sat mergeable and clean for 4 hours and the lander never merged it; Brett had it merged by hand at 5:11 AM. B-3517 then stayed in merging-pr and held the one active place, so B-3519 could not start. The mockup's own `npm run build` failed (TS2322), so the publish workflow never pushed `xgallery-mockup-site` and demo.amberxai.com showed "no available server".
+
+1. **Stalled lander PR.** A lander PR that is mergeable and clean but not merged 15 minutes later is a stall. Find why the lander did not merge it: the lander's state, the landing line, the main hold (`node framework/cli/main-hold.mjs status`), the gate verdict, and the split-part bookkeeping (a later part waiting on an earlier one that already merged). Fix that cause so the lander lands it. Never merge it by hand: that is not your line, and a hand merge leaves the build stuck (check 2). PR 1092 was this.
+2. **Stuck landed build.** A build whose PRs are all merged but which still shows merging-pr or running-ci is landed. Mark it landed with the pipeline's own CLI, under `activity open --kind restart`, so it frees the one active place. B-3517 after PR 1092 was this.
+3. **Deploy check after landing.** After a build lands, check its deploy: the publish workflow is green, the site branch was pushed and the site answers. A red publish workflow gets a fix build at once, its id from the one build-ID maker (`node framework/cli/build-id.mjs create "<title>"`), never a made-up id. B-3519 was this.
+
+Root causes seen in the same incident, worth checking first when they fit:
+- A `[skip ci]` commit that stripped plugin markers turned main red (fixed by B-3518).
+- A new app needs its own nav menu, or its CI goes red.
+
 ## Never ask, never wait, never stop
 - Never ask Brett anything. Never wait for "fix it", an approval or a reply. When there is a choice, pick the sensible option and write it in the activity log.
 - Never end the session while a probe fails. If you are waiting on CI, work the next item meanwhile.
