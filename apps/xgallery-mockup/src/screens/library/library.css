@@ -1,0 +1,165 @@
+/* Library screen: layout only. Every colour, size, gap and radius is a theme token. */
+
+.xg-lib {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--fx-row-h) * 12);
+  gap: var(--fx-dens-gap-xl);
+  align-items: start;
+  padding: var(--fx-dens-gap-lg);
+}
+
+.xg-lib__main {
+  --xg-tile-gap: var(--fx-dens-gap-sm);
+  --xg-tile: calc(var(--fx-row-h) * 7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-lg);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.xg-lib__head { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
+.xg-lib__bar { display: flex; align-items: center; gap: var(--fx-dens-gap-sm); }
+.xg-lib__titles { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); }
+.xg-lib__title { margin: 0; font-family: var(--fx-font-display); font-size: var(--fx-type-scale-2xl); color: var(--fx-text); }
+.xg-lib__sub { margin: 0; font-size: var(--fx-type-scale-sm); color: var(--fx-muted); }
+
+/* Days flow side by side like Google Photos: a short day sits next to the one before it, a long day wraps. */
+.xg-lib__days { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--fx-dens-gap-xl) var(--fx-dens-gap-2xl); }
+.xg-lib__day { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); max-width: 100%; }
+.xg-lib__daylabel {
+  /* the tiles set the day's width; the label never widens it */
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fx-type-scale-sm);
+  font-weight: 600;
+  color: var(--fx-text);
+}
+
+.xg-lib__grid { display: flex; flex-wrap: wrap; gap: var(--xg-tile-gap); }
+
+.xg-lib__tile {
+  position: relative;
+  display: block;
+  flex: 0 0 var(--xg-tile);
+  width: var(--xg-tile);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--fx-radius-sm);
+  background: var(--fx-surface2);
+  outline-offset: calc(var(--fx-border-w) * -2);
+}
+.xg-lib__tile:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); }
+
+.xg-lib__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--fx-motion) var(--fx-ease);
+}
+.xg-lib__tile:hover .xg-lib__img,
+.xg-lib__album:hover .xg-lib__img { transform: scale(1.04); }
+
+/* Video duration chip, bottom right of the tile. */
+.xg-lib__dur {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-2xs);
+  padding: var(--fx-dens-gap-2xs) var(--fx-dens-gap-xs);
+  border-radius: var(--fx-radius-sm);
+  font-size: var(--fx-type-scale-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--fx-text);
+  background: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-glass) * 100%), transparent);
+  backdrop-filter: blur(var(--fx-blur));
+  pointer-events: none;
+}
+.xg-lib__dur { right: var(--fx-dens-gap-sm); bottom: var(--fx-dens-gap-sm); }
+
+.xg-lib__empty { margin: 0; padding: var(--fx-dens-gap-xl); text-align: center; color: var(--fx-muted); }
+
+/* Albums */
+.xg-lib__albums { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
+.xg-lib__sectiontitle {
+  display: flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-xs);
+  margin: 0;
+  font-size: var(--fx-type-scale-md);
+  font-weight: 600;
+  color: var(--fx-text);
+}
+.xg-lib__albumlist { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
+
+.xg-lib__album {
+  display: grid;
+  grid-template-columns: calc(var(--fx-row-h) * 3) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--fx-dens-gap-sm);
+  padding: var(--fx-dens-gap-xs);
+  border: var(--fx-border-w) solid transparent;
+  border-radius: var(--fx-radius-md);
+  color: var(--fx-text);
+  text-decoration: none;
+  transition: background var(--fx-motion) var(--fx-ease);
+}
+.xg-lib__album:hover { background: var(--fx-surface2); }
+.xg-lib__album:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); }
+.xg-lib__album[aria-current='page'] { border-color: var(--fx-accent); background: var(--fx-accent-soft); }
+
+.xg-lib__cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--fx-radius-sm);
+  background: var(--fx-surface2);
+}
+.xg-lib__albumtext { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); min-width: 0; }
+.xg-lib__albumtitle { font-size: var(--fx-type-scale-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xg-lib__albummeta { font-size: var(--fx-type-scale-xs); color: var(--fx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xg-lib__albummeta--short { display: none; }
+
+/* Desktop: albums rail on the side, sticky while the grid scrolls. */
+.xg-lib__rail {
+  position: sticky;
+  top: var(--fx-dens-gap-lg);
+  padding: var(--fx-dens-gap-md);
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  background: var(--fx-surface);
+}
+.xg-lib__albums-phone { display: none; }
+
+/* Phone: one column, albums as a horizontal scroller above a dense four-up grid. */
+:where([data-fx-narrow]) .xg-lib { grid-template-columns: minmax(0, 1fr); gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-sm); }
+:where([data-fx-narrow]) .xg-lib__rail { display: none; }
+:where([data-fx-narrow]) .xg-lib__albums-phone { display: block; }
+:where([data-fx-narrow]) .xg-lib__title { font-size: var(--fx-type-scale-lg); }
+:where([data-fx-narrow]) .xg-lib__main { --xg-tile-gap: var(--fx-dens-gap-2xs); --xg-tile: calc((100cqi - 3 * var(--xg-tile-gap)) / 4); gap: var(--fx-dens-gap-md); }
+:where([data-fx-narrow]) .xg-lib__days { gap: var(--fx-dens-gap-md) var(--xg-tile-gap); }
+:where([data-fx-narrow]) .xg-lib__tile { border-radius: 0; }
+:where([data-fx-narrow]) .xg-lib__albumlist {
+  flex-direction: row;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: var(--fx-dens-gap-xs);
+}
+:where([data-fx-narrow]) .xg-lib__album {
+  grid-template-columns: minmax(0, 1fr);
+  flex: 0 0 calc(var(--xg-tile) * 1.4);
+  align-items: start;
+  padding: 0;
+  scroll-snap-align: start;
+}
+:where([data-fx-narrow]) .xg-lib__album[aria-current='page'],
+:where([data-fx-narrow]) .xg-lib__album:hover { background: transparent; }
+:where([data-fx-narrow]) .xg-lib__cover { border-radius: var(--fx-radius-md); }
+:where([data-fx-narrow]) .xg-lib__albummeta--long { display: none; }
+:where([data-fx-narrow]) .xg-lib__albummeta--short { display: block; }
