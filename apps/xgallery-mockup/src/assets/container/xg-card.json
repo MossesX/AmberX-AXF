@@ -1,0 +1,19 @@
+{
+  "$axf": "asset@1",
+  "type": "container",
+  "id": "xg-card",
+  "name": "X Gallery Card",
+  "version": "1.0.0",
+  "description": "X Gallery cards: flat surface, hairline border, 12 px corners, plain header, no shadow.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery"
+  ],
+  "data": {
+    "variant": "card",
+    "header": "plain",
+    "padding": "md",
+    "elevation": 0,
+    "collapsible": false
+  }
+}

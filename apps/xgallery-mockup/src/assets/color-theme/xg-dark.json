@@ -1,0 +1,35 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "xg-dark",
+  "name": "X Gallery Dark",
+  "version": "1.0.0",
+  "description": "The X Gallery night look: warm near-black surfaces, ember-orange accent, cream text, warm grey hairlines, red for live, gold for highlights.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "warm",
+    "xgallery"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0f0d0b",
+      "surface": "#1a1713",
+      "surface2": "#241f19",
+      "surface3": "#2e2820",
+      "text": "#f7f2ea",
+      "muted": "#9c9083",
+      "border": "#2a2621",
+      "accent": "#ff7a1a",
+      "accentText": "#0f0d0b",
+      "accentSoft": "rgba(255,122,26,0.16)",
+      "danger": "#e5484d",
+      "success": "#3fb27f",
+      "warning": "#f5a623",
+      "info": "#4f8ef7",
+      "focus": "#ff7a1a",
+      "shadow": "rgba(0,0,0,0.45)"
+    }
+  }
+}

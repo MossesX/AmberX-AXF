@@ -1,0 +1,68 @@
+name: Build and publish the X Gallery mockup
+
+# Builds apps/xgallery-mockup (a static, clickable mockup: no server) and publishes dist/ to the
+# `xgallery-mockup-site` branch. The VPS (set up once with deploy/xgallery-mockup/install.sh) pulls that branch
+# every 2 minutes and serves it at demo.amberxai.com, so no server credentials are stored in GitHub.
+# Same pattern as deploy.yml (apps/demo → `site`).
+
+# Run only what changed (build rule ci-only-what-changed): a push to main that touches neither the mockup nor the
+# framework it is baked from publishes nothing. workflow_dispatch still publishes on demand.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/xgallery-mockup/**', 'framework/**', '.github/workflows/xgallery-mockup.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: publish-xgallery-mockup
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/xgallery-mockup/package-lock.json
+
+      # The app ships a baked copy of the framework (src/axf); bake the current one in, so a framework change
+      # reaches the live mockup without a separate re-bake PR. Shared assets are baked only when the app ships them.
+      - name: Re-bake the framework into the mockup
+        working-directory: apps/xgallery-mockup
+        run: |
+          had_assets=false; [ -d src/axf/assets ] && had_assets=true
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done
+          if [ "$had_assets" = true ]; then node ../../framework/cli/shared-assets.mjs bake .; fi
+
+      - name: Validate AmberX AXF app
+        run: node framework/cli/axf.mjs validate apps/xgallery-mockup
+
+      - name: Install
+        working-directory: apps/xgallery-mockup
+        run: npm ci
+
+      - name: Build
+        working-directory: apps/xgallery-mockup
+        run: npm run build
+
+      - name: Check the mockup (screens, routes, offline, sample ids, themes)
+        run: node apps/xgallery-mockup/scripts/check-mockup.mjs
+
+      - name: Publish to the xgallery-mockup-site branch
+        run: |
+          test -f apps/xgallery-mockup/dist/index.html || { echo "::error::The build left no dist/index.html"; exit 1; }
+          cd apps/xgallery-mockup/dist
+          git init -q -b xgallery-mockup-site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "X Gallery mockup build from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" xgallery-mockup-site
+          echo "::notice::Published build ${GITHUB_SHA::7} to xgallery-mockup-site. demo.amberxai.com picks it up within 2 minutes."

@@ -131,6 +131,7 @@ export const PART_RULES = Object.freeze([
   { re: /^apps\/(molly|walkthrough-studio)\//, parts: ['web'] },
   { re: /^apps\/(console|console-droid|voicevault|axhub-android|phone-connect)\//, parts: ['android'] },
   { re: /^apps\/demo\//, parts: ['framework'] },          // validated by the sweep; deploy.yml builds and publishes it
+  { re: /^apps\/xgallery-mockup\//, parts: ['framework'] }, // static mockup: xgallery-mockup.yml builds and publishes it
   { re: /^(deploy|services)\//, parts: ['framework', 'console'] },
   { re: /^(tracker\.json|project\.manifest\.json|\.mcp\.json)$/, parts: ['framework'] },
   // docs and status data: nothing heavy (the always-on cheap checks still read the tracker and the framework data)

@@ -1,0 +1,99 @@
+/* X Gallery mockup look: avatars and logo in the old AmberX demo's style. Every colour, size and weight is a theme
+   token (--fx-*); light/dark swaps the tokens, so nothing here branches on the scheme. */
+
+/* ── Avatar ─────────────────────────────────────────────────────────────────────────── */
+.xg-avatar {
+  --xg-avatar-size: calc(var(--fx-space) * 4);
+  --xg-avatar-tint: var(--fx-brand-1);
+  --xg-avatar-ring-w: calc(var(--fx-border-w) * 2);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: var(--xg-avatar-size);
+  block-size: var(--xg-avatar-size);
+  border-radius: 999px;
+  overflow: hidden;
+  vertical-align: middle;
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--xg-avatar-tint) calc(var(--fx-opacity-muted) * 100%), var(--fx-surface3)),
+    var(--fx-surface2));
+  transition: box-shadow var(--fx-motion) var(--fx-ease);
+}
+.xg-avatar--sm { --xg-avatar-size: calc(var(--fx-space) * 3); --xg-avatar-ring-w: calc(var(--fx-border-w) * 1.5); }
+.xg-avatar--md { --xg-avatar-size: calc(var(--fx-space) * 5); }
+.xg-avatar--lg { --xg-avatar-size: calc(var(--fx-space) * 10); --xg-avatar-ring-w: calc(var(--fx-border-w) * 3); }
+
+.xg-avatar--tone-0 { --xg-avatar-tint: var(--fx-brand-1); }
+.xg-avatar--tone-1 { --xg-avatar-tint: var(--fx-brand-2); }
+.xg-avatar--tone-2 { --xg-avatar-tint: var(--fx-brand-3); }
+
+/* silhouette under the photo: shows while it loads or when it fails */
+.xg-avatar__figure { display: block; inline-size: 100%; block-size: 100%; }
+.xg-avatar__figure circle,
+.xg-avatar__figure path { fill: color-mix(in srgb, var(--xg-avatar-tint) calc(var(--fx-opacity-muted) * 100%), var(--fx-text)); }
+
+.xg-avatar__photo {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* ring + soft glow (the demo's signed-in ring) */
+.xg-avatar.is-ring {
+  box-shadow:
+    inset 0 0 0 var(--xg-avatar-ring-w) var(--fx-accent),
+    0 0 var(--fx-space) color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent);
+}
+.xg-avatar.is-ring .xg-avatar__photo,
+.xg-avatar.is-live .xg-avatar__photo { inset: var(--xg-avatar-ring-w); inline-size: auto; block-size: auto; }
+
+/* live ring: the demo's live red, a halo and a slow pulse */
+.xg-avatar.is-live {
+  overflow: visible;
+  box-shadow:
+    inset 0 0 0 var(--xg-avatar-ring-w) var(--fx-danger),
+    0 0 0 calc(var(--xg-avatar-ring-w) * 1.5) color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 100%), transparent),
+    0 0 calc(var(--fx-space) * 1.5) color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-muted) * 100%), transparent);
+  animation: xg-avatar-live calc(var(--fx-motion) * 12) var(--fx-ease) infinite;
+}
+.xg-avatar.is-live .xg-avatar__figure { border-radius: 999px; }
+@keyframes xg-avatar-live {
+  50% {
+    box-shadow:
+      inset 0 0 0 var(--xg-avatar-ring-w) var(--fx-danger),
+      0 0 0 calc(var(--xg-avatar-ring-w) * 2.5) color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 50%), transparent),
+      0 0 calc(var(--fx-space) * 2) color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-muted) * 100%), transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xg-avatar.is-live { animation: none; }
+}
+
+/* ── Logo ───────────────────────────────────────────────────────────────────────────── */
+.xg-logo {
+  --xg-logo-size: calc(var(--fx-space) * 3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-sm);
+  flex: none;
+  color: var(--fx-text);
+  line-height: var(--fx-type-line-tight);
+}
+.xg-logo__mark { display: block; inline-size: var(--xg-logo-size); block-size: var(--xg-logo-size); flex: none; }
+.xg-logo__gem { fill: var(--fx-brand-1); }
+/* brand-3 is the pack's pale amber in AmberX skins and the text colour elsewhere: kept light so it reads as a facet in both schemes */
+.xg-logo__facet { fill: var(--fx-brand-3); opacity: calc(var(--fx-opacity-tint) * 2.5); }
+.xg-logo__cut { fill: none; stroke: var(--fx-bg); stroke-width: 2.2; stroke-linecap: round; }
+.xg-logo__name {
+  font-family: var(--fx-font-display);
+  font-size: var(--fx-type-root-lg);
+  font-weight: var(--fx-type-weights-strong);
+  letter-spacing: -0.02em;
+  color: var(--fx-text);
+  white-space: nowrap;
+}

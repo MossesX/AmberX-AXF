@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(121 70% 62%)"/>
+      <stop offset="1" stop-color="hsl(158 65% 30%)"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="60"/></filter></defs>
+  <rect width="1080" height="1920" fill="url(#bg)"/>
+  <g filter="url(#soft)"><circle cx="617" cy="1060" r="316" fill="hsl(194 84% 68%)" opacity="0.74"/><circle cx="90" cy="1839" r="266" fill="hsl(125 60% 52%)" opacity="0.43"/><circle cx="397" cy="1877" r="340" fill="hsl(157 78% 54%)" opacity="0.69"/><circle cx="749" cy="553" r="492" fill="hsl(236 72% 64%)" opacity="0.52"/><circle cx="12" cy="1551" r="345" fill="hsl(193 76% 53%)" opacity="0.67"/></g>
+  <path d="M0 1439 Q 324 1285.4 594 1439 T 1080 1362.2 V 1920 H 0 Z" fill="hsl(198 35% 25%)" opacity="0.85"/><text x="1037" y="1877" text-anchor="end" font-family="system-ui, sans-serif" font-size="43" fill="#fff" opacity="0.7">sample video</text>
+</svg>

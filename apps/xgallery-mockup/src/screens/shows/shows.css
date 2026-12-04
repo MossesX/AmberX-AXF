@@ -1,0 +1,82 @@
+/* Shows screen: layout only. Colours, sizes, radii and type come from the xg-* theme tokens; controls keep their own look. */
+
+.xg-shows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-xl);
+  width: 100%;
+  max-width: calc(var(--fx-dialog-w) * 1.25);
+  margin-inline: auto;
+}
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-shows { gap: var(--fx-dens-gap-lg); }
+
+/* ---- Head ---- */
+.xg-shows__head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--fx-dens-gap-md); }
+.xg-shows__head-text { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); min-width: 0; }
+.xg-shows__title { margin: 0; font-size: var(--fx-type-scale-2xl); font-weight: var(--fx-type-weights-strong); }
+.xg-shows__sub { margin: 0; font-size: var(--fx-type-scale-sm); }
+.xg-shows__toolbar { display: flex; gap: var(--fx-dens-gap-sm); }
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-shows__toolbar { width: 100%; }
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-shows__toolbar > * { flex: 1; }
+
+/* ---- Sections ---- */
+.xg-shows__section { display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); }
+.xg-shows__section-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--fx-dens-gap-sm);
+  margin: 0;
+  font-size: var(--fx-type-scale-md);
+  font-weight: var(--fx-type-weights-strong);
+}
+.xg-shows__empty { margin: 0; text-align: center; padding-block: var(--fx-dens-gap-2xl); }
+
+/* ---- Card ---- */
+.xg-shows__card { scroll-margin-block: var(--fx-dens-gap-3xl); border-radius: var(--fx-radius-lg); }
+.xg-shows__card.is-focused { outline: var(--fx-border-w) solid var(--fx-accent); outline-offset: var(--fx-dens-gap-2xs); }
+.xg-shows__card--now { box-shadow: 0 0 0 var(--fx-border-w) color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-muted) * 100%), transparent); }
+.xg-shows__card--past .xg-shows__card-title { color: var(--fx-muted); }
+
+.xg-shows__card-body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); }
+.xg-shows__card-top { display: flex; align-items: center; gap: var(--fx-dens-gap-md); }
+.xg-shows__card-text { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); flex: 1; min-width: 0; }
+.xg-shows__card-title { font-size: var(--fx-type-scale-md); overflow-wrap: anywhere; }
+.xg-shows__card-link { color: inherit; text-decoration: none; }
+.xg-shows__card-link:hover { text-decoration: underline; }
+.xg-shows__card-link:focus-visible { outline: var(--fx-border-w) solid var(--fx-focus); outline-offset: var(--fx-dens-gap-2xs); border-radius: var(--fx-radius-sm); }
+.xg-shows__when { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs); color: var(--fx-muted); font-size: var(--fx-type-scale-sm); }
+.xg-shows__status { flex: none; align-self: flex-start; }
+.xg-shows__countdown { font-variant-numeric: tabular-nums; }
+.xg-shows__dot {
+  display: inline-block;
+  width: var(--fx-dens-gap-sm);
+  height: var(--fx-dens-gap-sm);
+  border-radius: 50%;
+  background: currentColor;
+  animation: xg-shows-pulse calc(var(--fx-anim-dur) * 4) var(--fx-ease) infinite;
+}
+@keyframes xg-shows-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: var(--fx-opacity-muted); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xg-shows__dot { animation: none; }
+}
+
+.xg-shows__blurb { margin: 0; line-height: var(--fx-type-line-normal); overflow-wrap: anywhere; }
+
+.xg-shows__card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); }
+.xg-shows__invited { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs); font-size: var(--fx-type-scale-sm); font-variant-numeric: tabular-nums; }
+.xg-shows__spacer { flex: 1; }
+
+/* On a phone the status chip drops under the title so long titles keep their room. */
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-shows__card-top { flex-wrap: wrap; }
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-shows__status { order: 3; flex-basis: 100%; }
+
+/* ---- Dialog forms ---- */
+.xg-shows__form { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); }
+.xg-shows__form-when { display: grid; grid-template-columns: 1fr 1fr; gap: var(--fx-dens-gap-md); }
+.xg-shows__form-actions { display: flex; justify-content: flex-end; gap: var(--fx-dens-gap-sm); }
+.xg-shows__note { margin: 0; font-size: var(--fx-type-scale-sm); }
+.xg-shows__link { display: flex; align-items: flex-end; gap: var(--fx-dens-gap-sm); }
+.xg-shows__link-field { flex: 1; min-width: 0; }

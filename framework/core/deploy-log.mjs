@@ -40,6 +40,7 @@ export const TARGETS = {
   molly: { label: 'Molly', url: 'https://molly.amberxai.com', repo: 'amberx-axf' },
   walkthrough: { label: 'Walkthrough Studio', url: 'https://walkthrough.amberxai.com', repo: 'amberx-axf' },
   expenses: { label: 'Expense Tracker', url: 'https://expenses.amberxai.com', repo: 'amberx-axf' },
+  'xgallery-mockup': { label: 'X Gallery mockup', url: 'https://demo.amberxai.com', repo: 'amberx-axf' },
   'apk:amberx': { label: 'AmberX APK', url: '', repo: 'amberx-axf' },
   'apk:console': { label: 'Console APK', url: '', repo: 'amberx-axf' },
   maven: { label: 'Maven packages', url: '', repo: 'amberx-axf' },
