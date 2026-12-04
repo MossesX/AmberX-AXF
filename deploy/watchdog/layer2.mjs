@@ -15,6 +15,11 @@
  *   build whose step branches are all in origin/main → landed, with the merging PR (the rule "keep landed":
  *                                            framework/cli/watchdog-keep-landed.mjs)
  *
+ * A stopped pipeline stays stopped (deploy/watchdog/stop.mjs: the dispatcher is switched off): the pass reads that
+ * before anything else, logs one line, beats its heartbeat and changes nothing. No transition is re-run, nothing is
+ * failed, retried or relaunched, and no other watcher is started. A layer 3 that was switched off or stopped is never
+ * restarted from here either.
+ *
  * The decisions are deploy/watchdog/core.mjs (pure). Every action is a note on the build in the builds store
  * (`by: watchdog`) and a line in <dir>/actions.jsonl. The pass writes <dir>/heartbeat.json for layer 3.
  *
@@ -36,6 +41,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as C from './core.mjs';
 import { LOCK_FILE, release as releaseBuildLock } from '../../framework/cli/build-lock.mjs';
+import { pipelineStop, serviceOff, stopLine } from './stop.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 export const REPO = resolve(dirname(SELF), '../..');
@@ -230,6 +236,15 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
   const started = new Date().toISOString();
   const S = loadSettings(env);
   if (!S.enabled) { writeJson(f.heartbeat, { $axf: C.SCHEMA, at: started, ok: true, off: true }); return { off: true, actions: [] }; }
+  // stop means stop: with the dispatcher switched off nothing is nudged, failed, retried, relaunched or restarted
+  const stop = pipelineStop({ env });
+  if (stop.stopped) {
+    const line = stopLine('Watchdog', stop);
+    // the action log gets the line when the stop begins; every pass prints it (the cron log)
+    if (readJson(f.heartbeat, null)?.stopped !== true) logAction(env, { action: 'stopped', note: line });
+    writeJson(f.heartbeat, { $axf: C.SCHEMA, at: new Date().toISOString(), started, ok: true, stopped: true, why: stop.why, pid: process.pid, issues: 0, actions: 0 });
+    return { stopped: true, why: stop.why, line, issues: [], actions: [] };
+  }
   const api = await storeApi(env);
   const { issues, decisions, memory, probes } = await scan({ env, now });
   const st0 = acting0(decisions) ? api.loadStore() : null;
@@ -287,7 +302,10 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
   // the watchers watch each other: a layer-3 heartbeat older than 10 min restarts its timer
   const l3 = readJson(join(f.dir, 'l3-heartbeat.json'), null);
   const l3Age = l3 ? (now - Date.parse(l3.at)) / 60000 : null;
-  if (l3 && l3Age > 10 && !dry(env)) {
+  // (a layer 3 that was switched off or stopped on purpose stays off: only a running timer that went quiet is restarted)
+  const l3Off = l3 && l3Age > 10 ? serviceOff('watchdog-l3', { env }) : null;
+  if (l3Off?.off) actions.push({ action: 'l3-off', ok: true, note: `Watchdog: layer 3 last ran ${Math.round(l3Age)} min ago and was left alone: ${l3Off.why}.` });
+  else if (l3 && l3Age > 10 && !dry(env)) {
     const r = spawnSync('systemctl', ['restart', 'axf-watchdog-l3.timer'], { encoding: 'utf8', timeout: 30000 });
     actions.push({ action: 'l3-restart', ok: r.status === 0, note: `Watchdog: layer 3 last ran ${Math.round(l3Age)} min ago: restarted its timer${r.status === 0 ? '' : ' (failed)'}.` });
   }
@@ -314,7 +332,7 @@ async function main(argv = process.argv.slice(2)) {
     const r = await scan();
     return out({ issues: r.issues, decisions: r.decisions.map((x) => ({ ...x.issue, ...x.d })) }, r.decisions.length ? r.decisions.map(({ issue: i, d }) => `${i.build}${i.step ? `/${i.step}` : ''} ${i.status} ${i.kind} → ${d.action}: ${d.why}`).join('\n') : 'nothing stuck');
   }
-  if (cmd === 'run') { const r = await run(); return out(r, r.off ? 'watchdog off' : `${new Date().toISOString()} ${r.issues.length} issue(s), ${r.actions.length} action(s)${r.actions.map((a) => `\n  ${a.note}`).join('')}`); }
+  if (cmd === 'run') { const r = await run(); return out(r, r.off ? 'watchdog off' : r.stopped ? r.line : `${new Date().toISOString()} ${r.issues.length} issue(s), ${r.actions.length} action(s)${r.actions.map((a) => `\n  ${a.note}`).join('')}`); }
   if (cmd === 'status') { const s = status(); return out(s, `layer 2: last pass ${s.lastPass || 'never'}${s.ageMin != null ? ` (${s.ageMin} min ago)` : ''}${s.stale ? ' STALE' : ''}\n${s.recent.map((a) => `  ${a.at} ${a.note}`).join('\n')}`); }
   if (cmd === 'settings') return out(loadSettings(), JSON.stringify(loadSettings(), null, 1));
   if (cmd === 'set') {

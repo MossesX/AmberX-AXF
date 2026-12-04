@@ -20,11 +20,15 @@
  *   1. reads the newest push run of the CI workflow on main (a token from framework/cli/github-token.mjs) and gives its
  *      conclusion to the engine. A run on a commit that does not contain the skip merge proves nothing (`covers`).
  *   2. main is red and no session is on it: starts ONE fix-forward session on Fable through deploy/claude-headless.sh,
- *      which takes an agent slot (or queues for one). The session works in its own worktree on the branch
- *      claude/fix-forward-<pr>-<attempt>, cut from main, so the launcher files it as a hand build (hand-build@1) and
- *      the lander lands its branch: it is the one build the hold lets through. Its brief names the red run, the skipped
- *      PR and the rule "fix forward, do not revert". The attempt is put on record before the launch, so two ticks
- *      never start two sessions.
+ *      which takes an agent slot (or queues for one). Before anything is created or started the pipeline's stop state
+ *      is read (deploy/watchdog/stop.mjs: the dispatcher or the lander switched off or paused): while it is stopped
+ *      the tick logs one line and starts nothing, and no attempt is used. The session's name is a build ID asked of
+ *      the one maker (framework/cli/build-id.mjs, titled "Fix forward <pr | commit> <attempt>"): no name is made here,
+ *      and without an ID from the maker no session starts. The session works in its own worktree on the branch
+ *      claude/<build id>, cut from main, so the launcher files it as a hand build (hand-build@1) and the lander lands
+ *      its branch: it is the one build the hold lets through. Its brief names the red run, the skipped PR and the
+ *      rule "fix forward, do not revert". The attempt is put on record before the ID is asked for and before the
+ *      launch, so two ticks never start two sessions.
  *   3. a fix session that ended without a green main puts the hold back to red, and the next attempt starts. After 3
  *      attempts no further session starts: the hold stays and `needsHand` is true in status and in tick's answer.
  *
@@ -42,6 +46,8 @@
  *                              root, the CI workflow file (default android.yml)
  *   AXF_MAIN_HOLD_CI           a JSON file read instead of GitHub (tests): { sha, conclusion, runId, url, failing, covers }
  *   AXF_MAIN_HOLD_LAUNCHER     the launcher script (default deploy/claude-headless.sh)
+ *   AXF_CRON_DIR / AXF_PIPELINE_STATUS_DIR / AXF_LANDER_DIR   where the stop state is read (deploy/watchdog/stop.mjs);
+ *                              a scratch run reads only the folders it names, never the host's
  *   AXF_MAIN_HOLD_GIT=off      no worktree is cut (tests): the session folder is only created
  *   AXF_MAIN_HOLD_ALIVE        a JSON answer instead of the liveness probe (tests): { alive, exit }
  *   AXF_MAIN_HOLD_FIX_GONE_MIN / _FIX_WAIT_MIN   see FIX_GONE_MIN / FIX_WAIT_MIN
@@ -55,6 +61,9 @@ import { fileURLToPath } from 'node:url';
 import * as H from '../core/main-hold.mjs';
 import * as DF from '../core/data-files.mjs';
 import { MODEL_IDS } from '../core/model-policy.mjs';
+import { isBuildId } from '../core/build-id.mjs';
+import { requestBuildIdSync } from './build-id.mjs';
+import { pipelineStop, stopLine } from '../../deploy/watchdog/stop.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -247,15 +256,33 @@ export function fileReader(file) {
 
 // ------------------------------------------------------------------ the fix-forward session
 
-/** The session's name, which is also its hand build's id and (after `claude/`) its branch: fix-forward-<pr | commit>-<attempt>. */
-export function fixName(plan) {
+/**
+ * The words the fix-forward build is asked for under: "Fix forward <pr | commit> <attempt>". They are a title, not a
+ * name: the build ID (also the session's name and, after `claude/`, its branch) is whatever the maker answers.
+ */
+export function fixTitle(plan) {
   const key = slug(plan?.skip?.pr) || slug(str(plan?.sha, 9)) || 'main';
-  return `fix-forward-${key}-${Math.max(1, Number(plan?.attempt) || 1)}`;
+  return `Fix forward ${key} ${Math.max(1, Number(plan?.attempt) || 1)}`;
+}
+
+/**
+ * Ask the one build ID maker (framework/cli/build-id.mjs) for the fix-forward build's ID. → { id, record }; throws
+ * when the maker gives none. Nothing here turns words into an ID.
+ */
+export function requestFixId({ plan, ci = null }, { env = process.env } = {}) {
+  const sk = plan?.skip;
+  const body = [
+    `Main is red${sk?.pr ? ` after PR #${sk.pr} landed without CI` : ''}${plan?.sha ? ` (commit ${str(plan.sha, 12)})` : ''}.`,
+    `Fix-forward session ${plan?.attempt || 1} of ${MAX_FIX_ATTEMPTS}, on Fable, started by the hold on main (main-hold@1).`,
+    ...(ci?.url ? [`The red run: ${str(ci.url, 300)}`] : []),
+  ].join('\n');
+  return requestBuildIdSync({ title: fixTitle(plan), via: 'cli', by: 'main-hold', body, env });
 }
 export const fixWorktree = (name, env = process.env) => join(env.AXF_PIPELINE_WORKTREES || '/root/axf-builds', name);
 
 /** The brief, pure. `plan` = the engine's fixForwardPlan, `ci` = the red run as the reader gave it. */
-export function fixBrief({ plan, ci = null, name = fixName(plan), worktree = '', of = MAX_FIX_ATTEMPTS, repo = 'MossesX/AmberX-AXF' }) {
+export function fixBrief({ plan, ci = null, name, worktree = '', of = MAX_FIX_ATTEMPTS, repo = 'MossesX/AmberX-AXF' }) {
+  if (!isBuildId(name)) throw new Error('the fix-forward brief needs the build ID the maker gave (framework/cli/build-id.mjs)');
   const sk = plan?.skip;
   const sha = str(plan?.sha || ci?.sha, 64);
   const run = ci?.runId ? `run ${ci.runId}${ci.url ? ` (${ci.url})` : ''}` : 'the newest push run of CI on main';
@@ -310,9 +337,11 @@ export function cutWorktree(name, dir, { env = process.env } = {}) {
 /**
  * Start the fix-forward session through deploy/claude-headless.sh (an agent slot, a worker account, the console's
  * Terminal). → { ok, session, queued, worktree } | { ok: false, why }. `session` is the tmux session, or the slot
- * queue's id while it waits for a slot (the launcher starts it by itself).
+ * queue's id while it waits for a slot (the launcher starts it by itself). `name` is the build ID the maker gave: there
+ * is no default and no name is made here, so a session never starts under an invented one.
  */
-export function launchFix({ plan, ci = null, name = fixName(plan) }, { env = process.env } = {}) {
+export function launchFix({ plan, ci = null, name }, { env = process.env } = {}) {
+  if (!isBuildId(name)) return { ok: false, why: 'no build ID from the maker (framework/cli/build-id.mjs): no session is started under an invented name' };
   const launcher = env.AXF_MAIN_HOLD_LAUNCHER || join(REPO, 'deploy', 'claude-headless.sh');
   const dir = fixWorktree(name, env);
   const cut = cutWorktree(name, dir, { env });
@@ -340,7 +369,8 @@ export function launchFix({ plan, ci = null, name = fixName(plan) }, { env = pro
  */
 export function fixAlive(fix, { env = process.env } = {}) {
   if (env.AXF_MAIN_HOLD_ALIVE) { try { const a = JSON.parse(env.AXF_MAIN_HOLD_ALIVE); return { alive: a.alive ?? null, exit: a.exit ?? null }; } catch { return { alive: null, exit: null }; } }
-  if (!fix?.build) return { alive: null, exit: null };
+  // an attempt claimed by a tick that ended before the maker answered: no build, no session, nothing to probe
+  if (!fix?.build) return { alive: str(fix?.session).startsWith('starting:') ? false : null, exit: null };
   const r = spawnSync(process.execPath, [join(REPO, 'framework', 'cli', 'agent-slots.mjs'), 'alive', fix.build, '--dir', fixWorktree(fix.build, env), ...(fix.startedAt ? ['--since', fix.startedAt] : []), '--json'], { encoding: 'utf8', timeout: 30000, env });
   try {
     const a = JSON.parse(r.stdout);
@@ -362,17 +392,18 @@ export function fixEnding(fix, probe, { now = Date.now(), goneMin = FIX_GONE_MIN
 
 /**
  * One round: CI on main → the engine → the fix-forward session. Nothing is read from GitHub while no hold is on
- * (unless AXF_MAIN_HOLD_WATCH=always). `reader`, `launch` and `alive` are injectable (the check passes fakes).
- * → { ok, state, was, holding, ci, started, ended, needsHand, line, notes }
+ * (unless AXF_MAIN_HOLD_WATCH=always). `reader`, `launch`, `alive`, `makeId` (the ask of the build ID maker) and `stop`
+ * (the pipeline's stop state) are injectable (the check passes fakes).
+ * → { ok, state, was, holding, ci, started, ended, stopped, needsHand, line, notes }
  */
-export async function tick({ env = process.env, reader, launch = launchFix, alive = fixAlive, now, by, log = () => {} } = {}) {
+export async function tick({ env = process.env, reader, launch = launchFix, alive = fixAlive, makeId = requestFixId, stop = pipelineStop, now, by, log = () => {} } = {}) {
   const at = iso(now);
   const opts = { env, now, by };
   const notes = [];
   const note = (t) => { notes.push(t); log(t); };
   let rec = H.norm(await readHold({ env }));
   const was = rec.state;
-  const out = { ok: true, was, state: was, holding: false, ci: null, started: null, ended: '', needsHand: false, line: '', notes };
+  const out = { ok: true, was, state: was, holding: false, ci: null, started: null, ended: '', stopped: '', needsHand: false, line: '', notes };
 
   // 1. CI on main
   if (H.HOLDING.includes(rec.state) || env.AXF_MAIN_HOLD_WATCH === 'always') {
@@ -403,28 +434,45 @@ export async function tick({ env = process.env, reader, launch = launchFix, aliv
     }
   }
 
-  // 3. main is red and nobody is on it: ONE fix-forward session. The attempt goes on record first (red → fixing), so a
-  //    second tick finds the hold already fixing and starts nothing; then the launch, then the session's real name.
+  // 3. main is red and nobody is on it: ONE fix-forward session. The stop state is read first: a stopped pipeline
+  //    starts nothing (one line, no attempt used). Then the attempt goes on record (red → fixing), so a second tick
+  //    finds the hold already fixing and starts nothing; then the build ID from the maker, the launch, and the
+  //    session's real name.
+  let halted = null;
   if (H.wantsFixForward(rec, POLICY)) {
-    let plan = null; let name = '';
+    try { halted = stop({ env, lander: true }); } catch (e) { halted = { stopped: true, why: `the stop state could not be read (${str(e.message, 200)})` }; }
+    if (halted?.stopped) { out.stopped = str(halted.why, 300) || 'the pipeline is stopped'; note(stopLine('fix-forward', halted)); }
+  }
+  if (H.wantsFixForward(rec, POLICY) && !out.stopped) {
+    let plan = null;
+    const claimed = `starting:attempt-${rec.fix.attempts + 1}`;
     const claim = await change((cur) => {
       plan = H.fixForwardPlan(cur, POLICY);
       if (!plan) return cur;
-      name = fixName(plan);
-      return { record: H.onFixStarted(cur, { session: `starting:${name}`, build: name }, { at }), event: { event: 'fix-started', sha: plan.sha, build: name } };
+      return { record: H.onFixStarted(cur, { session: claimed, build: '' }, { at }), event: { event: 'fix-started', sha: plan.sha } };
     }, opts);
     rec = claim.record;
-    if (plan && claim.changed && rec.fix.session === `starting:${name}`) {
+    if (plan && claim.changed && rec.fix.session === claimed) {
       const ci = (await readHold({ env })).ci;
-      let res;
-      try { res = await launch({ plan, ci, name }, { env }); } catch (e) { res = { ok: false, why: str(e.message, 300) }; }
+      // the build ID: asked of the one maker, never made here; without one no session starts
+      let name = ''; let res;
+      try {
+        name = str((await makeId({ plan, ci }, { env }))?.id, 200);
+        if (!isBuildId(name)) { res = { ok: false, why: `the build ID maker gave no usable ID${name ? ` ("${str(name, 80)}")` : ''}: no session is started under an invented name` }; name = ''; }
+      } catch (e) { res = { ok: false, why: `no build ID was made (${str(e.message, 240)}): no session is started under an invented name` }; }
+      if (name) {
+        const named = await change((cur) => (cur.state === 'fixing' && cur.fix.session === claimed ? { record: { ...cur, fix: { ...cur.fix, session: `starting:${name}`, build: name } }, event: { event: 'fix-build', sha: plan.sha, build: name } } : cur), opts);
+        rec = named.record;
+        if (rec.fix.session === `starting:${name}`) { try { res = await launch({ plan, ci, name }, { env }); } catch (e) { res = { ok: false, why: str(e.message, 300) }; } } else res = { ok: false, why: 'the attempt was taken over before its launch' };
+      }
+      const mark = name ? `starting:${name}` : claimed;
       if (res?.ok && res.session) {
-        const r = await change((cur) => (cur.state === 'fixing' && cur.fix.session === `starting:${name}` ? { ...cur, fix: { ...cur.fix, session: str(res.session, 200) } } : cur), opts);
+        const r = await change((cur) => (cur.state === 'fixing' && cur.fix.session === mark ? { ...cur, fix: { ...cur.fix, session: str(res.session, 200) } } : cur), opts);
         rec = r.record;
         out.started = { session: res.session, build: name, attempt: plan.attempt, queued: !!res.queued, model: plan.model };
         note(`fix-forward session ${res.session} started (attempt ${plan.attempt} of ${MAX_FIX_ATTEMPTS})${res.queued ? ', waiting for a slot' : ''}`);
       } else {
-        const r = await change((cur) => ({ record: H.onFixEnded(cur, { session: `starting:${name}`, result: 'failed' }), event: { event: 'fix-start-failed', build: name } }), opts);
+        const r = await change((cur) => ({ record: H.onFixEnded(cur, { session: mark, result: 'failed' }), event: { event: 'fix-start-failed', build: name } }), opts);
         rec = r.record;
         out.ok = false;
         note(`fix-forward attempt ${plan.attempt} did not start: ${str(res?.why, 300) || 'no reason given'}`);
@@ -436,6 +484,7 @@ export async function tick({ env = process.env, reader, launch = launchFix, aliv
   out.holding = H.HOLDING.includes(rec.state);
   out.needsHand = H.needsHand(rec, POLICY);
   out.line = H.describe(rec);
+  if (out.stopped) out.line = `${out.line} The pipeline is stopped: no fix-forward session starts.`;
   if (out.needsHand) note(`main is red and ${rec.fix.attempts} fix-forward session(s) did not fix it: it needs a hand`);
   return out;
 }

@@ -8,16 +8,20 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as M from '../cli/main-hold.mjs';
+import * as BID from '../cli/build-id.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CLI = join(ROOT, 'framework/cli/main-hold.mjs');
 const tmp = mkdtempSync(join(tmpdir(), 'axf-main-hold-'));
-const scratch = (name) => ({ ...process.env, AXF_DATA_DIR: 'off', AXHUB_PROJECTS_DIR: join(tmp, name, 'projects'), AXF_PIPELINE_WORKTREES: join(tmp, name, 'builds'), AXF_MAIN_HOLD_GIT: 'off', AXF_MAIN_HOLD_FILE: '', AXF_MAIN_HOLD_WATCH: '', AXF_MAIN_HOLD_CI: '', AXF_MAIN_HOLD_ALIVE: '', AXF_MAIN_HOLD_LAUNCHER: '', AXF_ACTOR: 'check' });
+const scratch = (name) => ({ ...process.env, AXF_DATA_DIR: 'off', AXHUB_PROJECTS_DIR: join(tmp, name, 'projects'), AXF_PIPELINE_WORKTREES: join(tmp, name, 'builds'), AXF_MAIN_HOLD_GIT: 'off', AXF_MAIN_HOLD_FILE: '', AXF_MAIN_HOLD_WATCH: '', AXF_MAIN_HOLD_CI: '', AXF_MAIN_HOLD_ALIVE: '', AXF_MAIN_HOLD_LAUNCHER: '', AXF_ACTOR: 'check',
+  // the build ID maker works on its own scratch records and store; the stop state is read from no host folder
+  AXF_BUILD_IDS_DIR: join(tmp, name, 'build-ids'), AXF_BUILDS_STORE: join(tmp, name, 'store.json'), AXF_BUILD_ID_MAKER: '', AXF_PLAN_TREE_DIR: '', AXF_PENDING_FILE: '',
+  AXF_CRON_DIR: '', AXF_WATCHDOG2_CRON_DIR: '', AXF_PIPELINE_STATUS_DIR: '', AXF_LANDER_DIR: '' });
 let n = 0;
 const t = async (name, fn) => { try { await fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
 
@@ -113,7 +117,8 @@ const min = (m) => T0 + m * 60e3;
     assert.match(brief, /Fix forward, do not revert\./);
     assert.match(brief, /Never push to main/); assert.match(brief, /session 1 of 3, on Fable/);
     assert.match(brief, /branch `claude\/fix-forward-945-1`/);
-    assert.equal(M.fixName({ sha: RED, attempt: 2 }), 'fix-forward-bbbbbbbbb-2', 'no skip on record: named after the red commit');
+    assert.equal(M.fixTitle({ sha: RED, attempt: 2 }), 'Fix forward bbbbbbbbb 2', 'no skip on record: asked for under the red commit');
+    assert.equal(BID.readRecord('fix-forward-945-1', { env })?.by, 'main-hold', 'the name is a build ID the maker made, with its record');
   });
 
   await t('only the fix-forward build builds and lands through the hold', async () => {
@@ -199,7 +204,114 @@ const min = (m) => T0 + m * 60e3;
     const seen = [];
     const r = await M.tick({ env: e2, reader: { mainCi: async () => run(RED, 'failure') }, launch: (o) => { seen.push(o); return { ok: true, session: 'hl-queued-1', queued: true }; }, alive, now: min(0) });
     assert.equal(r.state, 'fixing'); assert.equal(r.started.queued, true); assert.equal(seen[0].name, 'fix-forward-bbbbbbbbb-1');
-    assert.match(M.fixBrief({ plan: seen[0].plan, ci: seen[0].ci }), /No CI skip is on record/);
+    assert.match(M.fixBrief({ plan: seen[0].plan, ci: seen[0].ci, name: seen[0].name }), /No CI skip is on record/);
+  });
+
+  // ---------------------------------------------------------------- a stopped pipeline starts nothing
+  const redHold = async (name, more = {}) => {
+    const e = { ...scratch(name), ...more };
+    await M.skip('late-step', { pr: '945', sha: SKIP, env: e, now: min(0) });
+    return e;
+  };
+  const counting = () => { const seen = []; const ids = []; return { seen, ids, launch: (o) => { seen.push(o); return { ok: true, session: `axf-${o.name}--amber`, queued: false }; }, makeId: (o, opts) => { const r = M.requestFixId(o, opts); ids.push(r.id); return r; } }; };
+  const redRun = { mainCi: async () => run(RED, 'failure') };
+
+  await t('stopped pipeline: the tick logs one line and creates and starts nothing', async () => {
+    const e = await redHold('stopped');
+    const c = counting();
+    const lines = [];
+    const stop = () => ({ stopped: true, why: 'Orchestrator tick is off (switched off by brett at 2026-12-04T10:55:00Z)' });
+    for (const m of [30, 31, 32]) {
+      const r = await M.tick({ env: e, reader: redRun, alive, ...c, stop, now: min(m), log: (l) => lines.push(l) });
+      assert.equal(r.state, 'red', 'CI on main is still read: the hold knows main is red');
+      assert.equal(r.started, null); assert.match(r.stopped, /Orchestrator tick is off/); assert.match(r.line, /The pipeline is stopped: no fix-forward session starts\./);
+      assert.equal(r.notes.length, 1, 'one line'); assert.match(r.notes[0], /^fix-forward: the pipeline is stopped: Orchestrator tick is off .*Nothing was created or started\.$/);
+    }
+    assert.equal(lines.length, 3, 'one line a tick');
+    assert.equal(c.seen.length, 0, 'no session'); assert.equal(c.ids.length, 0, 'no build ID asked for');
+    assert.equal(BID.listRecords({ env: e }).length, 0, 'no build was created');
+    const s = await M.status({ env: e });
+    assert.equal(s.fix.attempts, 0, 'no attempt is used while stopped'); assert.equal(s.fix.session, ''); assert.equal(s.wantsFix, true);
+    assert.equal(s.history.filter((h) => h.event.startsWith('fix-')).length, 0);
+    // the stop is lifted: the next tick starts the session
+    const r = await M.tick({ env: e, reader: redRun, alive, ...c, stop: () => ({ stopped: false }), now: min(33) });
+    assert.equal(r.stopped, ''); assert.equal(r.started.build, 'fix-forward-945-1'); assert.equal(c.seen.length, 1);
+  });
+
+  await t('stopped pipeline: the stop is read from the switches the pipeline already has', async () => {
+    const job = '* * * * * root S=/opt/axf/x.mjs; [ -f $S ] && node $S tick >> /var/log/x.log 2>&1';
+    // 1. the dispatcher's cron job switched off (service-act's mark), 2. commented out by hand
+    for (const [name, text] of [['cron-off', `# the tick\n#off# ${job}\n`], ['cron-hand', `# the tick\n# ${job}\n`]]) {
+      const dir = join(tmp, name, 'cron.d'); mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'axf-orchestrator-tick'), text);
+      const e = await redHold(name, { AXF_CRON_DIR: dir });
+      const c = counting();
+      const r = await M.tick({ env: e, reader: redRun, alive, ...c, now: min(30) });
+      assert.match(r.stopped, /^Orchestrator tick is off \(its cron job is commented out\)/, name); assert.equal(c.seen.length + c.ids.length, 0, name);
+      writeFileSync(join(dir, 'axf-orchestrator-tick'), `# the tick\n${job}\n`);
+      assert.equal((await M.tick({ env: e, reader: redRun, alive, ...c, now: min(31) })).started?.attempt, 1, `${name}: switched back on, it starts`);
+    }
+    // 3. the switch journal (the console's container has no cron files): the last switch of the dispatcher is off
+    {
+      const dir = join(tmp, 'journal', 'status'); mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'service-actions.jsonl'), `${JSON.stringify({ at: '2026-12-04T10:55:00.000Z', id: 'orchestrator-tick', action: 'off', by: 'brett' })}\n`);
+      const e = await redHold('journal', { AXF_PIPELINE_STATUS_DIR: dir });
+      const c = counting();
+      const r = await M.tick({ env: e, reader: redRun, alive, ...c, now: min(30) });
+      assert.match(r.stopped, /Orchestrator tick is off \(switched off by brett at 2026-12-04T10:55:00\.000Z\)/); assert.equal(c.seen.length + c.ids.length, 0);
+      writeFileSync(join(dir, 'service-actions.jsonl'), `${JSON.stringify({ at: '2026-12-04T12:00:00.000Z', id: 'orchestrator-tick', action: 'on', by: 'brett' })}\n`, { flag: 'a' });
+      assert.equal((await M.tick({ env: e, reader: redRun, alive, ...c, now: min(31) })).started?.attempt, 1);
+    }
+    // 4. a paused lander, 5. a lander switched off: the fix could not land, so it is not started
+    for (const [name, file, doc, re] of [['lander-paused', 'control.json', { paused: true, pausedBy: 'brett', why: 'stop everything' }, /Lander is off \(the lander is paused by brett: stop everything\)/], ['lander-off', 'config.json', { enabled: false }, /Lander is off \(the lander is switched off\)/]]) {
+      const dir = join(tmp, name, 'lander'); mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, file), JSON.stringify(doc));
+      const e = await redHold(name, { AXF_LANDER_DIR: dir });
+      const c = counting();
+      const r = await M.tick({ env: e, reader: redRun, alive, ...c, now: min(30) });
+      assert.match(r.stopped, re, name); assert.equal(c.seen.length + c.ids.length, 0, name);
+    }
+  });
+
+  // ---------------------------------------------------------------- no session under an invented name
+  await t('no invented ID: the session runs under the ID the maker gave, with its record', async () => {
+    const e = await redHold('maker');
+    // the words are already a build: the maker answers with another ID, and that is the name
+    BID.createBuildIdSync({ title: 'Fix forward 945 1', via: 'cli', by: 'someone-else', env: e });
+    const c = counting();
+    const r = await M.tick({ env: e, reader: redRun, alive, ...c, now: min(30) });
+    assert.equal(r.state, 'fixing'); assert.equal(c.ids.length, 1);
+    assert.notEqual(c.ids[0], 'fix-forward-945-1', 'the taken ID is not reused'); assert.match(c.ids[0], /^fix-forward-945-1-/);
+    assert.equal(c.seen[0].name, c.ids[0]); assert.equal(r.started.build, c.ids[0]); assert.equal(r.started.session, `axf-${c.ids[0]}--amber`);
+    const rec = BID.readRecord(c.ids[0], { env: e });
+    assert.equal(rec.origin, 'plan-studio'); assert.equal(rec.by, 'main-hold'); assert.equal(rec.title, 'Fix forward 945 1');
+    const s = await M.status({ env: e });
+    assert.equal(s.fix.build, c.ids[0]); assert.equal((await M.blocksLanding(c.ids[0], { env: e })).held, false);
+    assert.deepEqual(s.history.filter((h) => h.event.startsWith('fix-')).map((h) => [h.event, h.build]), [['fix-started', ''], ['fix-build', c.ids[0]]]);
+  });
+
+  await t('no invented ID: no ID from the maker, no session', async () => {
+    const e = await redHold('no-id');
+    const seen = [];
+    const launch = (o) => { seen.push(o); return { ok: true, session: `axf-${o.name}`, queued: false }; };
+    const down = await M.tick({ env: e, reader: redRun, alive, launch, makeId: () => { throw new Error('no build ID was made: the console did not answer'); }, now: min(30) });
+    assert.equal(down.ok, false); assert.equal(down.started, null); assert.equal(down.state, 'red');
+    assert.match(down.notes.join(' '), /fix-forward attempt 1 did not start: no build ID was made \(.*the console did not answer\): no session is started under an invented name/);
+    for (const [i, bad] of [null, {}, { id: '' }, { id: 'Fix Forward 945' }, { id: 'fix forward' }].entries()) {
+      const eb = await redHold(`bad-id-${i}`);
+      const r = await M.tick({ env: eb, reader: redRun, alive, launch, makeId: () => bad, now: min(30) });
+      assert.equal(r.started, null, JSON.stringify(bad)); assert.match(r.notes.join(' '), /did not start: the build ID maker gave no usable ID/);
+      assert.equal((await M.status({ env: eb })).fix.build, '', 'nothing is on record as its build');
+    }
+    for (const m of [31, 32]) await M.tick({ env: e, reader: redRun, alive, launch, makeId: () => ({ id: '' }), now: min(m) });
+    assert.equal(seen.length, 0, 'the launcher was never asked');
+    const s = await M.status({ env: e });
+    assert.equal(s.state, 'red'); assert.equal(s.fix.session, ''); assert.equal(s.needsHand, true, 'the attempts ran out: it needs a hand, not a made-up name');
+    // the launcher's side: there is no default name, and a name that is not a build ID starts nothing
+    assert.deepEqual(M.launchFix({ plan: { attempt: 1, sha: RED, skip: null } }, { env: e }), { ok: false, why: 'no build ID from the maker (framework/cli/build-id.mjs): no session is started under an invented name' });
+    assert.equal(M.launchFix({ plan: { attempt: 1 }, name: 'Fix Forward!' }, { env: e }).ok, false);
+    assert.equal(existsSync(join(e.AXF_PIPELINE_WORKTREES, '.main-hold')), false, 'no brief was written');
+    assert.throws(() => M.fixBrief({ plan: { attempt: 1 } }), /needs the build ID the maker gave/);
+    assert.equal(M.fixName, undefined, 'main-hold makes no name of its own');
+    assert.deepEqual(M.fixAlive({ session: 'starting:attempt-1', build: '' }, { env: { ...e, AXF_MAIN_HOLD_ALIVE: '' } }), { alive: false, exit: null }, 'a claim whose tick ended before the maker answered is not a live session');
   });
 }
 

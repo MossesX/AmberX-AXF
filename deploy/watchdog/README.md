@@ -17,6 +17,24 @@ watchdog and the stale-row cleaner) skip Pipeline 2.0 builds.
 `cron.mjs install` writes every schedule (called by `deploy/install-console.sh` and the orchestrator plugin's installer)
 and removes the retired `axf-pipeline`, `axf-auto-land` and `axf-watchdog` crons, so a deploy never brings them back.
 
+## Stop means stop
+
+`stop.mjs` reads the pipeline's stop state from the switches that already exist; it writes nothing and adds no flag.
+A service is off when `axf pipeline service <id> off` switched it (the cron job's lines carry the off mark, the timer is
+disabled, the switch journal says so) or when it was stopped by hand (job lines commented out, a stopped timer, a
+paused lander). The pipeline is stopped while the dispatcher (`orchestrator-tick`) is off.
+
+| Who | While stopped |
+|---|---|
+| Layer 2 | Reads the stop first, prints one line, beats its heartbeat, changes nothing: no nudge, fail, retry, relaunch or account switch |
+| Layer 3 | A switched-off tick or layer 2 is not a problem: no tick and no layer-2 pass is run, one line in `actions.jsonl` when the stop begins |
+| `cron.mjs install` / `status` | A switched-off cron file is rewritten still switched off and counts as in order; a disabled or stopped layer-3 timer is not enabled |
+| Layer 2 → layer 3 | A layer 3 that was switched off is never restarted |
+| Fix-forward (`framework/cli/main-hold.mjs tick`) | Starts no session and uses no attempt (an off or paused lander counts too); one line |
+
+The watchdog creates no build and starts no session of its own, so it never names one. The fix-forward starter asks
+the build ID maker (`framework/cli/build-id.mjs`) and starts nothing without its answer.
+
 ## Layer 2: what it fixes
 
 | Found | Fix |

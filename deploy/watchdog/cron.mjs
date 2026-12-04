@@ -13,6 +13,9 @@
  *   /etc/cron.d/axf-auto-land  the old push-banner lander (the server auto-lander and the 2.0 lander replace it)
  *   /etc/cron.d/axf-watchdog   the old recovery watchdog (its slot filling ran the old pipeline tick)
  * Each line runs under its own flock and a timeout, and does nothing once its script is gone.
+ * A schedule that was switched off stays off (deploy/watchdog/stop.mjs): install rewrites a switched-off cron file with
+ * its job lines still commented out, never enables a layer-3 timer that was disabled or stopped, and status counts
+ * `off` as in order, so neither a deploy nor layer 3's schedule check turns a stopped service back on.
  *
  *   node deploy/watchdog/cron.mjs install [--dir /opt/axf] [--json] · remove · status [--json] · print
  * Tests: AXF_WATCHDOG2_CRON_DIR, AXF_WATCHDOG2_SYSTEMD_DIR, AXF_WATCHDOG2_NO_SYSTEMCTL=1.
@@ -22,6 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO } from './layer2.mjs';
+import { cronIsOff, cronOffText, serviceOff } from './stop.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 // the orchestrator's tick script (layer 1). The marked line goes with the build-orchestrator plugin: then no tick
@@ -86,22 +90,27 @@ const systemctl = (...a) => spawnSync('systemctl', a, { encoding: 'utf8', timeou
 
 export function install({ dir = REPO, env = process.env } = {}) {
   const cd = cronDir(env); mkdirSync(cd, { recursive: true });
-  const done = { written: [], removed: [], systemd: false };
+  const done = { written: [], removed: [], off: [], systemd: false };
   for (const [name, text] of Object.entries(cronTexts(dir, env))) {
     const f = join(cd, name);
     let cur = ''; try { cur = readFileSync(f, 'utf8'); } catch { /* new */ }
-    if (cur !== text) { writeFileSync(f, text, { mode: 0o644 }); done.written.push(name); }
+    // switched off (its job lines commented out): the new text goes in switched off as well
+    const next = cronIsOff(cur) ? cronOffText(text) : text;
+    if (cur !== next) { writeFileSync(f, next, { mode: 0o644 }); done.written.push(name); }
+    if (next !== text) done.off.push(name);
   }
   for (const name of RETIRED) { const f = join(cd, name); if (existsSync(f)) { rmSync(f, { force: true }); done.removed.push(name); } }
   if (hasSystemd(env)) {
     const sd = systemdDir(env); mkdirSync(sd, { recursive: true });
     let changed = false;
+    // a timer that is installed and was disabled or stopped is left that way; a first install enables it
+    const l3Off = existsSync(join(sd, 'axf-watchdog-l3.timer')) && serviceOff('watchdog-l3', { env }).off;
     for (const [name, text] of Object.entries(systemdTexts(dir))) {
       const f = join(sd, name); let cur = ''; try { cur = readFileSync(f, 'utf8'); } catch { /* new */ }
       if (cur !== text) { writeFileSync(f, text); changed = true; done.written.push(name); }
     }
     if (changed) systemctl('daemon-reload');
-    systemctl('enable', '--now', 'axf-watchdog-l3.timer');
+    if (l3Off) done.off.push('axf-watchdog-l3.timer'); else systemctl('enable', '--now', 'axf-watchdog-l3.timer');
     rmSync(join(cd, 'axf-watchdog-l3'), { force: true });
     done.systemd = true;
   }
@@ -115,21 +124,21 @@ export function remove({ env = process.env } = {}) {
   return removed;
 }
 
-/** What is installed: each wanted file present and current, each retired one gone. */
+/** What is installed: each wanted file present and current (or switched off: `off`), each retired one gone. */
 export function status({ dir = REPO, env = process.env } = {}) {
   const want = cronTexts(dir, env);
-  const files = Object.fromEntries(Object.entries(want).map(([n, t]) => { let cur = null; try { cur = readFileSync(join(cronDir(env), n), 'utf8'); } catch { /* missing */ } return [n, cur == null ? 'missing' : cur === t ? 'ok' : 'differs']; }));
+  const files = Object.fromEntries(Object.entries(want).map(([n, t]) => { let cur = null; try { cur = readFileSync(join(cronDir(env), n), 'utf8'); } catch { /* missing */ } return [n, cur == null ? 'missing' : cur === t ? 'ok' : cur === cronOffText(t) ? 'off' : 'differs']; }));
   const retired = RETIRED.filter((n) => existsSync(join(cronDir(env), n)));
   let timer = 'n/a';
-  if (hasSystemd(env)) timer = String(systemctl('is-active', 'axf-watchdog-l3.timer').stdout || '').trim() || 'unknown';
-  return { files, retiredPresent: retired, l3Timer: timer, ok: Object.values(files).every((v) => v === 'ok') && !retired.length && (timer === 'n/a' || timer === 'active') };
+  if (hasSystemd(env)) timer = serviceOff('watchdog-l3', { env }).off ? 'off' : String(systemctl('is-active', 'axf-watchdog-l3.timer').stdout || '').trim() || 'unknown';
+  return { files, retiredPresent: retired, l3Timer: timer, ok: Object.values(files).every((v) => v === 'ok' || v === 'off') && !retired.length && ['n/a', 'active', 'off'].includes(timer) };
 }
 
 async function main(argv = process.argv.slice(2)) {
   const cmd = argv[0] || 'status'; const json = argv.includes('--json');
   const di = argv.indexOf('--dir'); const dir = di >= 0 ? resolve(argv[di + 1]) : REPO;
   const out = (v, t) => console.log(json ? JSON.stringify(v, null, 1) : t);
-  if (cmd === 'install') { const r = install({ dir }); return out(r, `watchdog schedules: ${r.written.length ? `wrote ${r.written.join(', ')}` : 'up to date'}${r.removed.length ? `; removed retired ${r.removed.join(', ')}` : ''}${r.systemd ? '; layer 3 on the systemd timer' : '; layer 3 on cron'}`); }
+  if (cmd === 'install') { const r = install({ dir }); return out(r, `watchdog schedules: ${r.written.length ? `wrote ${r.written.join(', ')}` : 'up to date'}${r.removed.length ? `; removed retired ${r.removed.join(', ')}` : ''}${r.systemd ? '; layer 3 on the systemd timer' : '; layer 3 on cron'}${r.off.length ? `; left switched off: ${r.off.join(', ')}` : ''}`); }
   if (cmd === 'remove') { const r = remove(); return out(r, `removed ${r.join(', ') || 'nothing'}`); }
   if (cmd === 'print') return console.log(Object.entries({ ...cronTexts(dir), ...systemdTexts(dir) }).map(([n, t]) => `== ${n}\n${t}`).join('\n'));
   if (cmd === 'status') { const s = status({ dir }); if (!s.ok) process.exitCode = 1; return out(s, `${Object.entries(s.files).map(([n, v]) => `${n}: ${v}`).join('\n')}\nlayer 3 timer: ${s.l3Timer}${s.retiredPresent.length ? `\nretired still present: ${s.retiredPresent.join(', ')}` : ''}`); }

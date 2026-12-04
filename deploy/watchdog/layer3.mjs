@@ -8,6 +8,9 @@
  *   schedules   the 2.0 cron files are present and current  → cron.mjs install (also removes the retired ones)
  *   layer2      the layer-2 heartbeat is under 3 min old    → a hung layer-2 process is killed, then one pass is run here
  *   tick        the orchestrator tick ran in the last 5 min  → a hung tick is killed, then one tick is run here
+ * A stop is honoured first (deploy/watchdog/stop.mjs): a watcher that was switched off is not a problem and is never
+ * run or reinstalled from here, and while the pipeline is stopped (the dispatcher is off) no tick and no layer-2 pass
+ * is run. One line in actions.jsonl says so each time the answer changes.
  * A check still failing after its heal is retried on the next run; only when it has failed `alertAfter` runs in a row
  * does Brett get ONE alert (re-sent at most every 6 hours) with the exact steps. Every heal is a line in actions.jsonl
  * (by: watchdog); layer 3 writes its own heartbeat (l3-heartbeat.json), which layer 2 checks in turn.
@@ -22,6 +25,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO, files, logAction, pipeDir, readJson, sendAlert, writeJson } from './layer2.mjs';
 import * as cron from './cron.mjs';
+import { DISPATCHER, serviceOff } from './stop.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 export const STALE_MIN = Object.freeze({ layer2: 3, tick: 5 });
@@ -43,6 +47,14 @@ export function procs(pattern) {
     .map((m) => ({ pid: Number(m[1]), ageMin: Number(m[2]) / 60, args: m[3].slice(0, 200) }));
 }
 
+/** The services this layer keeps alive that are switched off or stopped on purpose: { tick?: why, layer2?: why }. */
+export function switchedOff(env = process.env) {
+  const out = {};
+  const tick = serviceOff(DISPATCHER, { env }); if (tick.off) out.tick = tick.why;
+  const l2 = serviceOff('watchdog-l2', { env }); if (l2.off) out.layer2 = l2.why;
+  return out;
+}
+
 /** Everything layer 3 looks at, gathered once. */
 export function facts(env = process.env, now = Date.now()) {
   if (env.AXF_WATCHDOG2_L3_FACTS) return JSON.parse(env.AXF_WATCHDOG2_L3_FACTS);
@@ -52,6 +64,7 @@ export function facts(env = process.env, now = Date.now()) {
   let sched = { ok: true };
   try { sched = cron.status({ env }); } catch (e) { sched = { ok: false, error: String(e.message || e) }; }
   return {
+    off: switchedOff(env),
     cronUp,
     schedules: sched,
     layer2AgeMin: ageMinOf(hb?.at, now),
@@ -63,9 +76,14 @@ export function facts(env = process.env, now = Date.now()) {
   };
 }
 
-/** Pure: which checks fail. */
+/**
+ * Pure: which checks fail. A service that is switched off (`f.off`) is not a problem: its heartbeat is meant to be old.
+ * With the dispatcher off the pipeline is stopped, so a quiet layer 2 is not healed either (its pass would do nothing).
+ */
 export function problems(f) {
   const out = [];
+  const off = f.off ?? {};
+  if (off.tick || off.layer2) f = { ...f, tickScript: off.tick ? false : f.tickScript, layer2AgeMin: 0 };
   if (!f.cronUp) out.push({ id: 'cron', why: 'the cron daemon is not running' });
   if (!f.schedules?.ok) out.push({ id: 'schedules', why: `schedules not as installed: ${JSON.stringify(f.schedules?.files ?? f.schedules?.error ?? {})}${f.schedules?.retiredPresent?.length ? `, retired back: ${f.schedules.retiredPresent.join(', ')}` : ''}` });
   if (f.layer2AgeMin == null || f.layer2AgeMin > STALE_MIN.layer2) out.push({ id: 'layer2', why: f.layer2AgeMin == null ? 'layer 2 never ran' : `layer 2 last ran ${Math.round(f.layer2AgeMin)} min ago` });
@@ -117,6 +135,9 @@ export function run({ env = process.env, now = Date.now(), healOn = true } = {})
   const f = facts(env, now);
   const found = problems(f);
   const healed = [];
+  // a stop is one line when it begins or changes, not a heal and not an alert
+  const offNow = Object.entries(f.off ?? {}).map(([k, why]) => `${k}: ${why}`).join('; ');
+  if (healOn && offNow && offNow !== (st.off ?? '')) logAction(env, { action: 'l3-stopped', ok: true, note: `Watchdog layer 3: left alone, nothing run or reinstalled: ${offNow}.` });
   if (healOn) for (const p of found) { const h = heal(p, f, env); healed.push({ ...p, ...h }); logAction(env, { action: `l3-${p.id}`, ok: h.ok, note: `Watchdog layer 3: ${p.why}: ${h.did}${h.ok ? '' : ' (failed)'}.` }); }
   const after = healOn && found.length ? problems(facts(env, Date.now())) : found;
   const fails = {}; const alerted = { ...(st.alerted ?? {}) };
@@ -129,8 +150,8 @@ export function run({ env = process.env, now = Date.now(), healOn = true } = {})
     if (healOn) { sendAlert(a, env); alerted[p.id] = new Date(now).toISOString(); logAction(env, { action: 'l3-alert', check: p.id, note: `Watchdog layer 3: alerted Brett: ${p.why}.` }); }
     alerts.push(a);
   }
-  if (healOn) writeJson(l3File(env), { $axf: 'watchdog-l3@1', at: new Date().toISOString(), ok: !after.length, fails, alerted, problems: after.map((p) => p.id) });
-  return { found, healed, remaining: after, alerts };
+  if (healOn) writeJson(l3File(env), { $axf: 'watchdog-l3@1', at: new Date().toISOString(), ok: !after.length, fails, alerted, problems: after.map((p) => p.id), ...(offNow ? { off: offNow } : {}) });
+  return { found, healed, remaining: after, alerts, off: f.off ?? {} };
 }
 
 async function main(argv = process.argv.slice(2)) {
@@ -138,7 +159,7 @@ async function main(argv = process.argv.slice(2)) {
   if (cmd !== 'run' && cmd !== 'check') { console.error('usage: layer3.mjs run|check [--json]'); process.exitCode = 2; return; }
   const r = run({ healOn: cmd === 'run' });
   if (r.remaining.length && cmd === 'check') process.exitCode = 1;
-  console.log(json ? JSON.stringify(r, null, 1) : `${new Date().toISOString()} ${r.found.length ? r.found.map((p) => p.why).join('; ') : 'all alive'}${r.healed.length ? `\n${r.healed.map((h) => `  ${h.id}: ${h.did}${h.ok ? '' : ' (failed)'}`).join('\n')}` : ''}${r.remaining.length && cmd === 'run' ? `\n  still failing: ${r.remaining.map((p) => p.id).join(', ')}` : ''}`);
+  console.log(json ? JSON.stringify(r, null, 1) : `${new Date().toISOString()} ${r.found.length ? r.found.map((p) => p.why).join('; ') : Object.keys(r.off).length ? `stopped, left alone: ${Object.values(r.off).join('; ')}` : 'all alive'}${r.healed.length ? `\n${r.healed.map((h) => `  ${h.id}: ${h.did}${h.ok ? '' : ' (failed)'}`).join('\n')}` : ''}${r.remaining.length && cmd === 'run' ? `\n  still failing: ${r.remaining.map((p) => p.id).join(', ')}` : ''}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === SELF) main().catch((e) => { console.error(`watchdog layer 3: ${e.message || e}`); process.exitCode = 1; });
