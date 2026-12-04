@@ -52,6 +52,9 @@ jobs:
         working-directory: apps/xgallery-mockup
         run: npm run build
 
+      - name: Check the mockup (screens, routes, offline, sample ids, themes)
+        run: node apps/xgallery-mockup/scripts/check-mockup.mjs
+
       - name: Publish to the xgallery-mockup-site branch
         run: |
           test -f apps/xgallery-mockup/dist/index.html || { echo "::error::The build left no dist/index.html"; exit 1; }
