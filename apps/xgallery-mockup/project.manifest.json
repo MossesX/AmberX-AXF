@@ -1,0 +1,36 @@
+{
+  "$manifest": "project-manifest@1",
+  "name": "xgallery-mockup",
+  "displayName": "X Gallery Mockup",
+  "description": "Clickable mockup of the new X Gallery: sample content, static build, nothing real behind it",
+  "kind": "app",
+  "status": "active",
+  "version": "0.1.0",
+  "platforms": [
+    "web"
+  ],
+  "framework": {
+    "relation": "built-on",
+    "version": "0.2.0",
+    "template": "react-ts",
+    "appManifest": "axf.manifest.json"
+  },
+  "repo": {
+    "host": "github",
+    "owner": "MossesX",
+    "name": "xgallery-mockup",
+    "exists": false,
+    "visibility": "private"
+  },
+  "location": {
+    "repo": "MossesX/AmberX-AXF",
+    "path": "apps/xgallery-mockup"
+  },
+  "data": {
+    "shared": []
+  },
+  "owners": [
+    "MossesX"
+  ],
+  "created": "2026-12-04"
+}

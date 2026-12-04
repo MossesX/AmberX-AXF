@@ -1,0 +1,29 @@
+{
+  "$axf": "asset@1",
+  "type": "layout",
+  "id": "xg-gallery",
+  "name": "X Gallery",
+  "version": "1.0.0",
+  "description": "X Gallery mockup shell: a side nav beside the screen on desktop, a bottom nav strip on a phone (sized for a Galaxy S26 Ultra). No menu bar, toolbar, status bar or inspector.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "phone",
+    "desktop"
+  ],
+  "data": {
+    "nav": "left",
+    "navWidth": 232,
+    "showMenubar": false,
+    "showToolbar": false,
+    "toolbarPosition": "top",
+    "showStatusbar": false,
+    "inspector": "none",
+    "inspectorWidth": 0,
+    "contentMaxWidth": 1280,
+    "phoneMainPadTop": 0,
+    "phoneMainPadX": 0,
+    "phoneMainPadBottom": 0,
+    "phoneNavItemMin": 56
+  }
+}

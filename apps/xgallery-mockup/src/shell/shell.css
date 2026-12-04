@@ -1,0 +1,31 @@
+/* X Gallery mockup shell: layout only. Every value is a framework token. */
+.xg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fx-dens-gap-xl);
+  min-height: var(--fx-banner-h);
+  padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl);
+  background: var(--fx-surface);
+  border-bottom: var(--fx-border-w) solid var(--fx-border);
+}
+.xg-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-md);
+  color: var(--fx-text);
+  text-decoration: none;
+}
+.xg-header__name {
+  font-family: var(--fx-font-display);
+  font-size: var(--fx-type-scale-md);
+  font-weight: var(--fx-type-weights-strong);
+}
+.xg-header__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-md);
+}
+.xg-placeholder {
+  padding: var(--fx-dens-gap-xl);
+}
