@@ -853,84 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-04 05:21 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:24 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:27 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:28 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:29 UTC · `fix-x-gallery-mockup-demo-amberxai-com-1` → merging-main (all) · lander
-- 2026-12-04 05:29 UTC · `fix-x-gallery-mockup-demo-amberxai-com-1` → landed, merged, note (all) · lander
-- 2026-12-04 05:29 UTC · `x-gallery-mockup-at-demo-amberxai-com` note (all) · lander
-- 2026-12-04 05:31 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:31 UTC · `fix-x-gallery-mockup-demo-amberxai-com-1` note (all) · orchestrator
-- 2026-12-04 05:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:35 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:37 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:38 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:39 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:40 UTC · `x-gallery-mockup-at-demo-amberxai-com` → pr-pulling-main, note (all) · lander
-- 2026-12-04 05:40 UTC · `x-gallery-mockup-at-demo-amberxai-com` → running-ci (all) · lander
-- 2026-12-04 05:41 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:42 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:43 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:46 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:47 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:48 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:49 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:50 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:52 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:53 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:56 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 05:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:01 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:03 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:04 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:05 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:07 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:09 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:10 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:13 UTC · `x-gallery-mockup-at-demo-amberxai-com` → merging-main (all) · lander
-- 2026-12-04 06:13 UTC · `x-gallery-mockup-at-demo-amberxai-com` note (all) · lander
-- 2026-12-04 06:13 UTC · `x-gallery-mockup-at-demo-amberxai-com` → merging-pr, note (all) · lander
-- 2026-12-04 06:13 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:14 UTC · `x-gallery-mockup-at-demo-amberxai-com` PR 1092 (all) · lander
-- 2026-12-04 06:14 UTC · `x-gallery-mockup-at-demo-amberxai-com` → pr-pulling-main (all) · lander
-- 2026-12-04 06:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:18 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:20 UTC · `x-gallery-mockup-at-demo-amberxai-com` → running-ci (all) · lander
-- 2026-12-04 06:20 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:23 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:24 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:27 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:28 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:29 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:30 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:35 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:36 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:37 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:38 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:39 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:40 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:42 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:43 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:44 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:45 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:46 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:47 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:48 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:49 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 06:50 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-04 06:51 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-04 06:53 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
 - 2026-12-04 06:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
@@ -1253,6 +1175,84 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-04 12:23 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
 - 2026-12-04 12:24 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
 - 2026-12-04 12:25 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:25 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s10 done (all) · headless
+- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s12 undone (all) · headless
+- 2026-12-04 12:27 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:27 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:28 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:28 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s13 done (all) · headless
+- 2026-12-04 12:28 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 12:54 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · Brett (voice order relayed by Claude)
+- 2026-12-04 12:56 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
+- 2026-12-04 12:59 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
+- 2026-12-04 13:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
+- 2026-12-04 16:56 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
+- 2026-12-04 17:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
+- 2026-12-04 17:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` → failed, note (all) · watchdog
+- 2026-12-04 17:02 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` → building, note (all) · watchdog
+- 2026-12-04 20:58 UTC · `x-gallery-photo-video-gallery-app-2` added (0 steps) (fresh-dec-4) · Brett (voice)
+- 2026-12-04 20:58 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · console
+- 2026-12-04 20:59 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
+- 2026-12-04 20:59 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · console
+- 2026-12-04 21:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:01 UTC · `watchdog-fix-unknown-started-axf-11` → pulling-main (all) · orchestrator
+- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` branch lander/watchdog-fix-unknown-started-axf-11, PR 1098, note (all) · orchestrator
+- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → assigning-models (all) · orchestrator
+- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → ready, note (all) · orchestrator
+- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
+- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → sending (all) · orchestrator
+- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → building (all) · orchestrator
+- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
+- 2026-12-04 21:03 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · watchdog
+- 2026-12-04 21:03 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · watchdog
+- 2026-12-04 21:03 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s12 done (all) · headless
+- 2026-12-04 21:06 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:06 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:07 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:07 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s14 done (all) · headless
+- 2026-12-04 21:07 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` added (1 steps) (all) · orchestrator
+- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · orchestrator
+- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` → splitting (all) · orchestrator
+- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` → split (all) · orchestrator
+- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` added (1 steps) (all) · orchestrator
+- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
+- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` → splitting (all) · orchestrator
+- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` → split (all) · orchestrator
+- 2026-12-04 21:11 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:11 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
+- 2026-12-04 21:11 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s15 done (all) · headless
+- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` added (1 steps) (all) · orchestrator
+- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
+- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` → splitting (all) · orchestrator
+- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` → split (all) · orchestrator
+- 2026-12-04 21:20 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
+- 2026-12-04 21:28 UTC · `axhub-raise-per-project-memory-file-cap` added (0 steps) (fresh-dec-4) · Brett (voice)
+- 2026-12-04 21:29 UTC · `axhub-raise-per-project-memory-file-cap` → splitting (fresh-dec-4) · orchestrator
+- 2026-12-04 21:29 UTC · `axhub-raise-per-project-memory-file-cap` → split, note (fresh-dec-4) · orchestrator
+- 2026-12-04 21:32 UTC · `fix-x-gallery-mockup-build-put-live-demo` added (0 steps) (fresh-dec-4) · Brett (voice)
+- 2026-12-04 21:33 UTC · `fix-x-gallery-mockup-build-put-live-demo` → splitting (fresh-dec-4) · orchestrator
+- 2026-12-04 21:33 UTC · `fix-x-gallery-mockup-build-put-live-demo` → split, note (fresh-dec-4) · orchestrator
+- 2026-12-04 21:35 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
+- 2026-12-04 21:35 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
+- 2026-12-04 21:35 UTC · `watchdog-fix-unknown-started-axf-11` → build-complete (all) · headless
+- 2026-12-04 21:36 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
+- 2026-12-04 21:36 UTC · `watchdog-fix-unknown-started-axf-11` → merging-pr, note (all) · lander
+- 2026-12-04 21:36 UTC · `watchdog-fix-unknown-started-axf-11` → pr-pulling-main (all) · lander
+- 2026-12-04 21:37 UTC · `watchdog-fix-unknown-started-axf-11` → running-ci (all) · lander
+- 2026-12-04 21:40 UTC · `axhub-raise-per-project-memory-file-cap` branch claude/axhub-raise-per-project-memory-file-cap-from-500-to-750, note (fresh-dec-4) · reconciler
+- 2026-12-04 22:03 UTC · `watchdog-fix-unknown-started-axf-11` → merging-main (all) · lander
+- 2026-12-04 22:03 UTC · `watchdog-fix-unknown-started-axf-11` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
