@@ -443,6 +443,7 @@ jobs:
           npx tsx scripts/interface-scope-check.mts     # two <InterfaceScope>s read their own interfaces, the app keeps its own
           npx tsx scripts/window-handles-check.mts      # every floating window has its 8 resize handles, windows stay under dialogs, settings 'Opens in' dialog
           npx tsx scripts/fetch-share-check.mts         # one shared /api GET per source, hidden tab quiet, 5xx exponential backoff
+          node ../../framework/cli/agent-slots.mjs heavy -- node plugins/plan-studio-2/test/collapse-one-line.test.mjs   # Plan Studio 2.0 on a phone: plans load folded, Collapse all folds every plan (a landed one with its build panel too) to one line and it is saved, added steps read as the step, long notes clamp with Show more  # axf-plugin:plan-studio-2
       - name: Alerts + MCP client + axf_server — engines match their fixtures (TS, Python), conflict detection, console alert server, web push encryption
         run: |
           set -o pipefail
