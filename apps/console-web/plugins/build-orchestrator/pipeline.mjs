@@ -2311,6 +2311,7 @@ export function tick({ env = process.env } = {}) {
   loadUpgradePolicy();
   const consoleApi = makeConsole(env);
   const state = loadState();
+  const prevTickAt = state.at || '';
   const sent = [];
   const alert = (kind, d) => { const a = P.alertFor(kind, d); consoleApi('POST', '/api/alerts', a); sent.push({ key: a.key, kind, at: nowIso(), title: a.title }); };
   const started = nowIso();
@@ -2425,12 +2426,13 @@ export function tick({ env = process.env } = {}) {
   const next = { ...state, at: nowIso(), plan: { launches: plan.launches, waits: plan.waits, queue: plan.queue, running: plan.running, pending: plan.pending }, fill: fill.plan ? { at: nowIso(), launches: fill.plan.launches, waits: fill.plan.waits, free: fill.plan.free, blocked: fill.plan.blocked, launched: fill.launched.map((l) => ({ id: l.id, step: l.step, account: l.account, session: l.session })), ended: fill.ended } : { at: nowIso(), off: !fill.settings?.fillSlots, ended: fill.ended }, slots: { used: sl.used, cap: sl.cap, free: sl.free, ...(sl.hard?.max ? { hard: { max: sl.hard.max, live: sl.hard.live, free: sl.hard.free } } : {}) }, accounts: accounts.map((a) => ({ name: a.name, fable: a.fable, parallel: a.parallel, running: a.running, usable: a.usable, why: a.why })), idle, alerts, mainHold: hold ? { since: hold.since, reason: hold.reason, builds: hold.builds, noted: hold.noted } : null,
     recent: [...state.recent, ...launched.map((l) => ({ at: nowIso(), event: 'launched', id: l.id, account: l.account, model: l.model })), ...ended.map((e) => ({ at: nowIso(), event: e.outcome, id: e.id })), ...failed.map((f) => ({ at: nowIso(), event: 'launch-failed', id: f.id, error: f.error }))].slice(-50) };
   saveState(next);
-  // self-check: asked for (console load, voice, API), or queued work waits and this tick started nothing
+  // self-check (P.checkDue): asked for (console load, voice, API), back after downtime, stuck, or the routine sweep
   try { if (existsSync(files().fillRequest)) { logLine({ event: 'fill-run', request: readJson(files().fillRequest) }); rmSync(files().fillRequest, { force: true }); } } catch { /* a courtesy */ }
   const asked = readJson(files().checkRequest);
   let check = null;
-  if (asked || (!hold && plan.queue.length && !launched.length && plan.waits.length)) {
-    try { check = selfCheck({ reason: asked ? asked.reason || 'on demand' : 'queued builds wait, nothing launched', by: asked?.by || 'dispatcher', env, alert: (kind, d) => consoleApi('POST', '/api/alerts', P.alertFor(kind, d)) }); }
+  const due = P.checkDue({ asked, stuck: !hold && plan.queue.length > 0 && !launched.length && plan.waits.length > 0, prevTickAt, lastCheckAt: state.selfCheck?.at || '', settings });
+  if (due) {
+    try { check = selfCheck({ reason: due.reason, by: due.by, env, alert: (kind, d) => consoleApi('POST', '/api/alerts', P.alertFor(kind, d)) }); }
     catch (e) { logLine({ event: 'self-check-failed', error: str(e.message, 300) }); }
   }
   // done-means-merged@1: a landed build's feature verify runs in the background (one at a time): pass = complete, fail = fixing
