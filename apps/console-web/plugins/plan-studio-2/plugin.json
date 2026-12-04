@@ -109,7 +109,7 @@
         "route": "POST /add",
         "id": "add",
         "title": "Add an item",
-        "description": "A new plan, section, step, note, list or list item, inside `parent` (an id or words; empty = top level) at `index`."
+        "description": "A new plan, section, step, note, list or list item, inside `parent` (an id or words; empty = top level) at `index`. Aimed at an existing plan (no kind, or step, note or comment) it adds a real step row under that plan with the text (`text` or `title`), never a comment; `said` and who added it stay on the step."
       },
       {
         "route": "POST /rename",
@@ -183,7 +183,26 @@
         "route": "POST /collapse",
         "id": "collapse",
         "title": "Collapse or expand",
-        "description": "One item (`id`) or everything (`all: true`); `collapsed: false` expands."
+        "description": "One item (`id`) or everything (`all: true`); `collapsed: false` expands. Sent and landed plans fold too, their build panel with them. Answers with the saved fold state of every plan."
+      },
+      {
+        "route": "POST /collapse-all",
+        "id": "collapse-all",
+        "title": "Collapse all plans",
+        "description": "Every plan folds to one line (title, state, steps done), sent and landed plans and their build panels included, and the fold is saved. `collapsed: false` expands everything. Answers with the saved fold state of every plan."
+      },
+      {
+        "route": "POST /fold",
+        "id": "fold",
+        "title": "Fold or unfold one plan",
+        "description": "One plan (`id`, an id or words in its title) folds to one line, or unfolds with `collapsed: false`. Sent and landed plans fold too, their build panel with them. Answers with the saved fold state of every plan."
+      },
+      {
+        "route": "GET /folds",
+        "id": "folds",
+        "title": "Saved fold state",
+        "description": "Every plan with whether it is folded, sent or landed, and how many are folded and open.",
+        "readOnly": true
       },
       {
         "route": "POST /import",

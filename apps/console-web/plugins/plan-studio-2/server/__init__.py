@@ -146,10 +146,54 @@ def export(format: str = "md", id: str = "") -> dict[str, Any]:
     return _answer(run({"op": "export", "format": "json" if format == "json" else "md", "id": id}))
 
 
+STEP_INTO_PLAN = ("", "step", "note", "comment", "task")  # what an add aimed at a plan makes a step of (never a comment)
+
+
+def said_note(said: str, title: str) -> str:
+    """What was said, kept on the step's notes when it is more than the step's own text."""
+    said = " ".join(str(said or "").split())[:2000]
+    return f'Said: "{said}"' if said and said.lower() != " ".join(str(title or "").split()).lower() else ""
+
+
+def shape_add(body: dict[str, Any], by: str = "") -> dict[str, Any]:
+    """An add aimed at an existing plan becomes a real step row under it (the tree's add-step command), with the text
+    as its title; `said` and who added it stay on the step (its notes and `by`). Anything else is left as asked.
+    `text` is taken for `title` (what voice and Claude send); `parent` may be `in` or `plan`."""
+    out = dict(body)
+    if not str(out.get("title") or "").strip() and str(out.get("text") or "").strip():
+        out["title"] = str(out["text"]).strip()
+    parent = out.get("parent") or out.get("in") or out.get("plan")
+    kind = str(out.get("kind") or "").strip().lower()
+    out.pop("plan", None)
+    out.pop("text", None)
+    said = str(out.pop("said", "") or "")
+    if not parent or kind not in STEP_INTO_PLAN:
+        return out
+    got = run({"op": "get", "id": str(parent)})
+    item = got.get("item") or {}
+    if not got.get("ok") or item.get("kind") != "plan":
+        if kind in ("comment", "task"):
+            out["kind"] = "note" if kind == "comment" else "step"
+        return out
+    out.update(kind="step", parent=item["id"])
+    out.pop("in", None)
+    note = said_note(said, str(out.get("title") or ""))
+    if note and not str(out.get("body") or "").strip():
+        out["body"] = note
+    if by and not out.get("by"):
+        out["by"] = by
+    return out
+
+
 @router.post("/add")
 async def add(request: Request) -> dict[str, Any]:
-    """Add a plan, section, step, note, list or list item inside `parent` (empty = top level) at `index`."""
-    return _write("add", request, await _body(request))
+    """Add a plan, section, step, note, list or list item inside `parent` (empty = top level) at `index`. Aimed at a
+    plan (no kind, or step / note / comment / task), it adds a real step row under that plan: {parent, text|title, said}."""
+    body = shape_add(await _body(request))
+    r = _write("add", request, body)
+    if body.get("kind") == "step":
+        r["step"] = True
+    return r
 
 
 @router.post("/rename")
@@ -218,10 +262,61 @@ async def unlink(request: Request) -> dict[str, Any]:
     return _write("unlink", request, await _body(request))
 
 
+def fold_state() -> dict[str, Any]:
+    """The saved fold state of every plan, read back after the change: {folded, open, plans: [{id, title, collapsed,
+    sent, landed}]}. Sent and landed plans are included (their build panel folds with the row)."""
+    items = run({"op": "state"}).get("items") or []
+    plans = []
+    for i in items:
+        if i.get("kind") != "plan" or i.get("origin"):
+            continue
+        live = i.get("live") or {}
+        plans.append({"id": i.get("id"), "title": i.get("title"), "collapsed": bool(i.get("collapsed")),
+                      "sent": bool(live.get("build")), "landed": live.get("state") == "landed" or bool(live.get("landed"))})
+    folded = sum(1 for p in plans if p["collapsed"])
+    return {"folded": folded, "open": len(plans) - folded, "plans": plans}
+
+
+def _fold(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    req = {"collapsed": body.get("collapsed") is not False}
+    if body.get("all") is True:
+        req["all"] = True
+    else:
+        ref = str(body.get("id") or body.get("plan") or "").strip()
+        if not ref:
+            raise HTTPException(400, "name the plan (`id`) or fold everything (`all: true`)")
+        req["id"] = ref
+    r = _write("collapse", request, req)
+    return {**r, **fold_state()}
+
+
 @router.post("/collapse")
 async def collapse(request: Request) -> dict[str, Any]:
-    """Collapse or expand one item ({id}) or everything ({all: true}); {collapsed: false} expands."""
-    return _write("collapse", request, await _body(request))
+    """Collapse or expand one item ({id}) or everything ({all: true}); {collapsed: false} expands. Sent and landed
+    plans fold too. Answers with the saved fold state of every plan."""
+    return _fold(request, await _body(request))
+
+
+@router.post("/collapse-all")
+async def collapse_all(request: Request) -> dict[str, Any]:
+    """Collapse all: every plan folds to one line, sent and landed plans and their build panels included, and the fold
+    is saved. {collapsed: false} expands everything. Answers with the saved fold state of every plan."""
+    body = await _body(request)
+    return _fold(request, {"all": True, "collapsed": body.get("collapsed")})
+
+
+@router.post("/fold")
+async def fold(request: Request) -> dict[str, Any]:
+    """Fold or unfold one plan: {id, collapsed} (collapsed defaults to true). Sent and landed plans fold too, their
+    build panel with them. Answers with the saved fold state of every plan."""
+    body = await _body(request)
+    return _fold(request, {"id": body.get("id") or body.get("plan"), "collapsed": body.get("collapsed")})
+
+
+@router.get("/folds")
+def folds() -> dict[str, Any]:
+    """The saved fold state of every plan: {folded, open, plans: [{id, title, collapsed, sent, landed}]}."""
+    return {"ok": True, **fold_state()}
 
 
 @router.post("/import")
@@ -366,8 +461,10 @@ class PlanTreeService:
     def find(self, q: str, kind: str = "", limit: int = 20) -> list[dict[str, Any]]:
         return run({"op": "find", "q": q, "kind": kind, "limit": limit}).get("hits", [])
 
-    def add(self, kind: str, title: str, parent: str = "", body: str = "", by: str = "") -> dict[str, Any]:
-        return run({"op": "add", "kind": kind, "title": title, "parent": parent or None, "body": body, "by": by, "via": "mcp"})
+    def add(self, kind: str, title: str, parent: str = "", body: str = "", by: str = "", said: str = "") -> dict[str, Any]:
+        """Aimed at a plan (kind empty, step, note or comment), the add is a step row under it (shape_add)."""
+        req = shape_add({"kind": kind, "title": title, "parent": parent or None, "body": body, "said": said}, by)
+        return run({**req, "op": "add", "by": by, "via": "mcp"})
 
     def link(self, item: str, type: str, ref: str, label: str = "") -> dict[str, Any]:
         return run({"op": "link", "id": item, "type": type, "ref": ref, "label": label})

@@ -98,6 +98,8 @@ export function savePlan(raw = {}, meta = {}) {
   const by = text(meta.by);
   let s = load();
   const was = planItem(s, raw.id);
+  const into = !was ? parentFor(s, raw.category) : null;
+  if (into && tc.byId(s, into)?.kind === 'plan') return addSteps(s, into, raw, by); // aimed at a plan: its steps, never a nested plan or a comment
   if (!was && !text(raw.title).trim()) throw new Error('a plan needs a title');
   const before = s;
   let id = was?.id; let changed = !was;
@@ -116,6 +118,35 @@ export function savePlan(raw = {}, meta = {}) {
   if (was && changed && shape(before, was.id) !== shape(s, was.id)) assertUnlocked(before, was.id);
   if (changed) s = save(s);
   return { ok: true, plan: toPlan(s, tc.byId(s, id)), created: !was, unchanged: !changed };
+}
+
+/** What was said, kept on the step's notes when it is more than the step's own text. */
+const saidNote = (said, title) => {
+  const t = text(said).replace(/\s+/g, ' ').trim().slice(0, 2000);
+  return t && t.toLowerCase() !== text(title).replace(/\s+/g, ' ').trim().toLowerCase() ? `Said: "${t}"` : '';
+};
+
+/**
+ * control@1 `add planner.plans` aimed at an existing plan (its `category` names a plan): the text becomes a real step
+ * row under that plan through the tree's add-step command (kind `step`), never a note or comment, so what Claude or
+ * voice adds shows as a step. `title` is the step's text (each of `steps` too); who added it is the step's `by`, and
+ * `said` is kept on its notes. A sent plan is locked: the add is refused until its build lands or is cancelled.
+ * → { ok, plan, created: false, step, steps }
+ */
+export function addSteps(state, planId, raw = {}, by = '') {
+  let s = state;
+  assertUnlocked(s, planId);
+  const texts = [text(raw.title).trim(), ...(Array.isArray(raw.steps) ? raw.steps.map((st) => text(st?.text).trim() || text(st?.title).trim()) : [])].filter(Boolean);
+  if (!texts.length) throw new Error('a step needs text');
+  const made = [];
+  for (const title of texts) {
+    const body = saidNote(raw.said, title) || (texts.length === 1 ? text(raw.body) || text(raw.summary) : '');
+    const r = addItem(s, { kind: 'step', parent: planId, title, body, by }, { via: 'mcp', by });
+    s = r.state; made.push(r.item.id);
+  }
+  s = save(s);
+  const steps = made.map((id) => tc.byId(s, id)).map((x) => ({ id: x.id, text: x.title, done: x.done, by: x.by, body: x.body }));
+  return { ok: true, plan: toPlan(s, tc.byId(s, planId)), created: false, step: steps[0], steps };
 }
 
 /** To the tree's trash (everything under the plan goes along); `restoreDeleted` brings it back. */
