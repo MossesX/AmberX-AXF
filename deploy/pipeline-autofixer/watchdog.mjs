@@ -10,8 +10,12 @@
  *   node deploy/pipeline-autofixer/watchdog.mjs beat [--cost <usd>]         the session's heartbeat: `autofixer.mjs run
  *                                                                           heartbeat`, plus the watchdog's nudge
  *   node deploy/pipeline-autofixer/watchdog.mjs status [--json]             what the last tick saw and did
+ *   node deploy/pipeline-autofixer/watchdog.mjs checks [--json]             the standing checks' last results
+ *   node deploy/pipeline-autofixer/watchdog.mjs checks run [--dry-run] [--json]   run the standing checks now
  *
- * One tick, from the run's state (`autofixer.mjs status --json`):
+ * One tick reads the pipeline's stop state first (checks.mjs: deploy/watchdog/stop.mjs, the dispatcher or the lander
+ * switched off or paused). While it is stopped nothing is launched, restarted or nudged (action `held`). Then, from the
+ * run's state (`autofixer.mjs status --json`):
  *   passed           stop relaunching: nothing is started again (a leftover transcript follower is stopped once the
  *                    session is gone).
  *   stopped          someone stopped the run on purpose: nothing is started again.
@@ -25,6 +29,10 @@
  *                    nudge: <home>/nudge.json, delivered by `beat` (the session's heartbeat command) as a NUDGE line
  *                    telling it to re-read its task memory now, and recorded as a `check` activity. One nudge per
  *                    re-read: the next one only after the session re-read. A dead transcript follower is restarted.
+ *
+ * After that the same tick runs the standing checks (checks.mjs, at most every 4 minutes): stalled lander PRs, builds
+ * left active after their PRs merged, post-landing deploys (a red publish run gets a fix build at once, never while
+ * the pipeline is stopped or main is held). Their last results are the `checks` record (data-store@1).
  *
  * A headless `claude -p` session reads its prompt once and takes no input after it, so the nudge travels on the one
  * command the session runs every few minutes anyway (its heartbeat); the launch brief run.sh writes tells it so.
@@ -42,8 +50,9 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as C from './checks.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STALE_MIN = 10;
@@ -83,9 +92,12 @@ export function world(env = process.env) {
     return { code: r.status ?? (r.error ? 1 : 0), out: String(r.stdout || ''), err: String(r.stderr || r.error?.message || '') };
   };
   const af = (...args) => run(process.execPath, [p.cli, ...args]);
+  const cw = C.checksWorld(env, { folder: basename(p.plugin) });
   const re = new RegExp(`^axf-${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(--[A-Za-z0-9._-]+|-[0-9]{6})*$`);
   return {
     p,
+    checks: cw,
+    stop: () => cw.stop(),
     status() { const r = af('status', '--json'); if (r.code !== 0) return { error: clip(r.err || r.out, 300) }; try { return JSON.parse(r.out); } catch { return { error: 'autofixer.mjs status --json printed no JSON' }; } },
     taskDue() { return af('task', 'due').code === EXIT.due; },
     af,
@@ -108,9 +120,11 @@ function alive(pid) { if (!pid) return false; try { process.kill(pid, 0); return
 
 /**
  * What one tick does. → { action, why, ageMin? }
- *   action: none | passed | stopped | launch | restart | backoff | nudge | follower | error
+ *   action: none | held | passed | stopped | launch | restart | backoff | nudge | follower | error
+ * `stop` is the pipeline's stop state ({ stopped, why }): while it is on, nothing is started (held).
  */
-export function decide({ status, sessions = [], launch = null, due = false, follower = null, restarts = [], now, staleMin = STALE_MIN, maxRestarts = MAX_RESTARTS, nudge = null }) {
+export function decide({ stop = null, status, sessions = [], launch = null, due = false, follower = null, restarts = [], now, staleMin = STALE_MIN, maxRestarts = MAX_RESTARTS, nudge = null }) {
+  if (stop?.stopped) return { action: 'held', why: `the pipeline is stopped: ${stop.why || 'a service is switched off'}. Nothing launched, restarted or nudged` };
   if (!status || status.error) return { action: 'error', why: `the run's state cannot be read: ${status?.error || 'nothing came back'}` };
   const run = status.run || {};
   if (run.state === 'passed') return { action: 'passed', why: `run ${run.id} passed: not relaunching`, stopFollower: !sessions.length && !!follower?.alive };
@@ -141,20 +155,22 @@ function openActivity(w, kind, title) {
   try { const j = JSON.parse(r.out); return j.id || j.activity?.id || ''; } catch { return lastLine(r.out).split(/\s+/)[0] || ''; }
 }
 
-export function tick({ env = process.env, w = world(env), dry = false } = {}) {
+export async function tick({ env = process.env, w = world(env), dry = false } = {}) {
   const p = w.p;
   const now = nowOf(env);
   const st = readJson(p.state, {}) || {};
+  const stop = await w.stop();
   const status = w.status();
   const sessions = status.error ? [] : w.sessions();
   const runState = status.run?.state;
   const live = !status.error && status.run?.id && !['passed', 'stopped'].includes(runState);
   const due = live && sessions.length ? w.taskDue() : false;
   const d = decide({
-    status, sessions, launch: readJson(p.launch), due, follower: status.run?.id ? w.follower() : null, restarts: st.restarts || [], now,
+    stop, status, sessions, launch: readJson(p.launch), due, follower: status.run?.id ? w.follower() : null, restarts: st.restarts || [], now,
     staleMin: num(env.AXF_AUTOFIX_STALE_MIN, STALE_MIN), maxRestarts: num(env.AXF_AUTOFIX_MAX_RESTARTS, MAX_RESTARTS), nudge: readJson(p.nudge),
   });
   const res = { at: iso(now), run: status.run?.id || '', state: runState || '', sessions: sessions.map((s) => s.name), ...d, dry };
+  res.checks = await standing({ env, w, now, dry });
   if (dry) return res;
   const restarts = (st.restarts || []).filter((t) => now - ms(t) < 3600000);
 
@@ -189,11 +205,28 @@ export function tick({ env = process.env, w = world(env), dry = false } = {}) {
     const f = w.follower(); res.ok = w.stopFollower(f.pid); rmSync(p.nudge, { force: true });
   }
   writeJson(p.state, { $axf: 'autofix-watchdog@1', lastTick: res, restarts });
-  if (!['none', 'passed', 'stopped'].includes(d.action) || d.stopFollower) {
+  // a stop is one log line when it begins, not one per tick
+  const quiet = ['none', 'passed', 'stopped'].includes(d.action) || (d.action === 'held' && st.lastTick?.action === 'held');
+  if (!quiet || d.stopFollower || res.checks?.actions?.length) {
     mkdirSync(dirname(p.log), { recursive: true });
     appendFileSync(p.log, `${JSON.stringify(res)}\n`); // axf-data: not data (host-local action log)
   }
   return res;
+}
+
+/**
+ * The standing checks inside the tick: at most every AXF_AUTOFIX_CHECKS_EVERY_MIN (4) minutes, never with
+ * AXF_AUTOFIX_CHECKS=off. A dry tick runs them dry (nothing started, nothing written). → a short summary, or null
+ */
+async function standing({ env, w, now, dry }) {
+  if (env.AXF_AUTOFIX_CHECKS === 'off' || !w.checks) return null;
+  try {
+    const prev = await w.checks.read().catch(() => null);
+    if (!dry && !C.due(prev, now, num(env.AXF_AUTOFIX_CHECKS_EVERY_MIN, C.EVERY_MIN))) return { ran: false, at: prev?.at || '' };
+    const doc = await C.runChecks({ env, w: w.checks, now, dry });
+    const actions = Object.values(doc.checks).flatMap((r) => r.actions || []);
+    return { ran: true, at: doc.at, halted: doc.halted, states: Object.fromEntries(Object.entries(doc.checks).map(([k, r]) => [k, r.state])), actions };
+  } catch (e) { return { ran: false, error: clip(e?.message, 300) }; }
 }
 
 // ---------------------------------------------------------------- beat
@@ -212,14 +245,20 @@ export function beat({ env = process.env, w = world(env), cost, write = (s) => p
 
 // ---------------------------------------------------------------- cli
 
-const HELP = `watchdog.mjs tick [--dry-run] [--json] | beat [--cost <usd>] | status [--json]`;
-export function main(argv = process.argv.slice(2), env = process.env) {
+const HELP = `watchdog.mjs tick [--dry-run] [--json] | beat [--cost <usd>] | status [--json] | checks [--json] | checks run [--dry-run] [--json]`;
+export async function main(argv = process.argv.slice(2), env = process.env) {
   const [cmd] = argv; const json = argv.includes('--json');
   const flag = (k) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined; };
   if (cmd === 'tick') {
-    const res = tick({ env, dry: argv.includes('--dry-run') });
+    const res = await tick({ env, dry: argv.includes('--dry-run') });
     process.stdout.write(json ? `${JSON.stringify(res)}\n` : `${res.at} ${res.action}: ${res.why}${res.launcher ? ` · ${res.launcher}` : ''}\n`);
     return res.action === 'error' || res.ok === false ? EXIT.failed : EXIT.ok;
+  }
+  if (cmd === 'checks') {
+    const cw = world(env).checks;
+    const doc = argv[1] === 'run' ? await C.runChecks({ env, w: cw, now: nowOf(env), dry: argv.includes('--dry-run') }) : await cw.read();
+    process.stdout.write(json ? `${JSON.stringify(C.view(doc))}\n` : `${C.lines(doc)}\n`);
+    return EXIT.ok;
   }
   if (cmd === 'beat') return beat({ env, cost: flag('cost') });
   if (cmd === 'status') {
@@ -231,4 +270,4 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   return cmd === 'help' || cmd === '--help' ? EXIT.ok : EXIT.usage;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

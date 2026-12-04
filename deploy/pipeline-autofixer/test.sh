@@ -16,6 +16,7 @@
 #   5. no heartbeat for 15 minutes → restart with the task memory first in the new brief, a restart row (pass)
 #   6. the session dies → restart ("the session is gone")
 #   7. the follower dies → it is started again
+#  7b. the pipeline is stopped (scratch stop state): the tick holds, nothing is started; the stop ends, it restarts
 #   8. the run passed → no relaunch, run.sh refuses (exit 3)
 #   9. decide(): the restart cap, never a wait for a slot, a stopped run
 #  10. install.sh --dry-run: units written with the checkout, systemctl calls printed, idempotent
@@ -58,6 +59,10 @@ chmod +x "$tmp/home/.local/bin/claude"
 for v in $(compgen -e | grep -E '^(AXF_|AXHUB_|CLAUDE)'); do unset "$v"; done
 export HOME="$tmp/home" AXF_AUTOFIX_REPO="$tmp/repo" AXF_AUTOFIX_HOME="$tmp/home/rt" AXF_AUTOFIX_NAME="$NAME" AXF_AUTOFIX_RUN_SH="$HERE/run.sh"
 export AXF_DATA_URL=off AXF_PLUGINS_DATA_DIR="$tmp/data" AXF_DATA_STORE_DIR="$tmp/ds" AXF_AUTOFIX_NOTIFY=off
+# the pipeline's stop state is a scratch answer (the host's switches are never read); the standing checks are covered by
+# checks.test.mjs (mocked GitHub and sites), so the tick here runs none
+echo '{"stopped":false}' > "$tmp/stop.json"
+export AXF_AUTOFIX_STOP_FILE="$tmp/stop.json" AXF_AUTOFIX_CHECKS=off
 # the real slot book and the real hard limit, on a scratch store that sees this test's sessions only
 export AXF_SLOTS_DIR="$tmp/slots" AXF_SLOTS_PREFIX="axf-$NAME" AXF_BUILD_LIMIT_ONLY="^axf-$NAME" AXF_BUILD_LIMIT_HOST=on AXF_SLOTS_MEM_GB=64 AXF_SLOTS_SWAP_MB=0
 export AXF_HEADLESS_DIR="$tmp/headless" AXF_WATCH_LIVE=off AXF_AGENT_BOOK=off AXF_OWN_LOGIN=off AXF_WORKERS=off \
@@ -170,6 +175,19 @@ ok '[[ "$(jq_ action <<<"$res")" == follower ]]' "a dead follower is noticed: $r
 npid="$(cut -d' ' -f1 "$AXF_AUTOFIX_HOME/transcript.pid")"
 ok '[[ "$npid" != "$fpid" ]] && kill -0 "$npid" 2>/dev/null' 'and started again'
 
+# ---------------------------------------------------------------- 7b. the pipeline is stopped: nothing is started
+for s in $(sessions); do tmux kill-session -t "=$s"; done
+n="$(launches)"
+echo '{"stopped":true,"why":"Dispatcher is off (switched off by test)"}' > "$tmp/stop.json"
+res="$(wd tick --json)"
+ok '[[ "$(jq_ action <<<"$res")" == held ]] && grep -q "switched off by test" <<<"$res"' "a stopped pipeline holds the tick: $res"
+sleep 2
+ok '[[ "$(launches)" == "$n" && -z "$(sessions)" ]]' 'nothing started while stopped'
+echo '{"stopped":false}' > "$tmp/stop.json"
+res="$(wd tick --json)"
+ok '[[ "$(jq_ action <<<"$res")" == restart ]]' "the stop ends: the session is started again: $res"
+wait_for '[[ -n "$(sessions)" ]]' 60
+
 # ---------------------------------------------------------------- 8. passed: stop relaunching
 af run state running >/dev/null; af run state passed >/dev/null
 ok '[[ "$(af status --json | jq_ run.state)" == passed ]]' 'the run passed'
@@ -191,6 +209,8 @@ ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"starting\" } }, queued: \"
 ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"stopped\" } } }")" == stopped ]]' 'a stopped run is not relaunched'
 ok '[[ "$(dec "{ status: { run: {} } }")" == launch ]]' 'no run yet: launch one'
 ok '[[ "$(dec "{ status: { error: \"x\" } }")" == error ]]' 'an unreadable state is an error, never a relaunch'
+ok '[[ "$(dec "{ stop: { stopped: true, why: \"x\" }, status: { run: {} } }")" == held ]]' 'the pipeline is stopped: nothing is launched'
+ok '[[ "$(dec "{ stop: { stopped: true, why: \"x\" }, status: { run: { id: \"r\", state: \"running\" } } }")" == held ]]' 'the pipeline is stopped: a dead session is not restarted'
 ok '[[ "$(dec "{ status: { run: { id: \"r\", state: \"running\", lastSeenAt: \"2026-11-28T11:55:00Z\" } }, sessions: [{ name: \"axf-x\", createdAt: 0 }] }")" == none ]]' 'heard from 5 minutes ago: alive'
 
 # ---------------------------------------------------------------- 10. install.sh --dry-run
