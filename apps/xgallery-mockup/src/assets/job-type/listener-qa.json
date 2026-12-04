@@ -1,0 +1,43 @@
+{
+  "$axf": "asset@1",
+  "type": "job-type",
+  "id": "listener-qa",
+  "name": "Voice listener QA",
+  "version": "1.0.0",
+  "description": "Find and fix voice and listener regressions in the console: wake word, push-to-talk, command routing, the shared listener rules.",
+  "author": "AmberX AXF",
+  "tags": [
+    "agent-job",
+    "voice",
+    "amberx"
+  ],
+  "data": {
+    "specialty": "listener-qa",
+    "model": "opus",
+    "budget": {
+      "tokens": 300000,
+      "maxTurns": 40,
+      "usd": 3
+    },
+    "trigger": {
+      "kind": "event",
+      "event": "amberx.voice-regression"
+    },
+    "inputs": [
+      {
+        "id": "symptom",
+        "label": "What broke",
+        "required": true
+      },
+      {
+        "id": "since",
+        "label": "Since",
+        "default": ""
+      }
+    ],
+    "brief": "Voice regression: {{symptom}} (since {{since}}).\nReproduce it from the tests first (framework/spec/check-listeners.mts and the wake-listener, agent-voice and amberx-listeners plugin tests); find the commit that broke it (git log on framework/libs/listeners and those plugins). Fix it on a branch named agent-jobs/listener-qa-{{stamp}} with a test that would have caught it. Web/TS code only (framework Android code is on hold).\nReport cause, fix, the new test, and anything you could not reproduce.",
+    "outputs": {
+      "report": "_claude/builds/reports/jobs/listener-qa/{{stamp}}.md"
+    }
+  }
+}
