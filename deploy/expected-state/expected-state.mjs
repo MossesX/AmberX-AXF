@@ -20,6 +20,9 @@
  *   … seed --why "…"                              write the first document from seed.json (no-op when one exists)
  *   … reset --why "…" --confirm                   back to the seed: only the Pipeline Autofixer runs
  *   … path                                        where the file and its history live
+ *   … watch [--limit n]                           the store watch's events, newest first (store-watch.mjs): rows nobody
+ *                                                 asked for, quarantined, with the writer that added each
+ *   … watch run [--dry-run]                       one store watch pass (axf-expected-state-store-watch.timer, every minute)
  *   … watchdog run|status|log|settings|restore    the watchdog (watchdog.mjs)
  *   … api <op>                                    the console routes: one JSON request on stdin, one JSON answer
  *
@@ -155,6 +158,7 @@ export async function run(op, input = {}, { dir = storeDir(), at = new Date().to
       const own = W.ownerOf(name, builds);
       return { allowed: own.open || W.isAutofixer('build', own.build), kind: 'session', name, entry: null, build: own.build, reason: own.why, seeded: l.seeded, rev: l.state.rev };
     }
+    case 'watch': return (await import('./store-watch.mjs')).events({ limit: input.limit });
     case 'path': return { ...files(dir), exists: existsSync(files(dir).state), seed: SEED_FILE };
     case 'allow': case 'disallow': return answer(commit({ ...meta, op, items: input.items, kind: input.kind, match: input.match, label: input.label, until: input.until }, { dir, at }));
     case 'launch': case 'finish': {
@@ -184,6 +188,14 @@ const EXIT = { usage: 2, invalid: 2, confirm: 3, protected: 3, not_found: 3, ret
 export async function main(argv) {
   if (argv[0] === 'watchdog') return (await import('./watchdog.mjs')).main(argv.slice(1)); // `expected-state watchdog …` = watchdog.mjs
   const json = argv.includes('--json');
+  if (argv[0] === 'watch') { // `expected-state watch …` = the store watch (store-watch.mjs)
+    try { return await (await import('./store-watch.mjs')).main(argv.slice(1)); } catch (e) {
+      if (!(e instanceof C.ExpectedStateError)) throw e;
+      if (json) process.stdout.write(`${JSON.stringify({ ok: false, code: e.code, message: e.message })}\n`);
+      process.stderr.write(`expected-state: ${e.message}\n`);
+      return EXIT[e.code] ?? 1;
+    }
+  }
   const args = argv.filter((a) => a !== '--json');
   const flag = (name) => { const i = args.indexOf(name); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
   const bool = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -228,7 +240,7 @@ export async function main(argv) {
     }
     if (cmd === 'seed') { const r = await run('seed', common()); out(r, text(r)); return 0; }
     if (cmd === 'reset') { const c = common(); const r = await run('reset', { ...c, confirm: bool('--confirm') }); out(r, text(r)); return 0; }
-    throw new C.ExpectedStateError('usage', `unknown command "${cmd}" (get, history, check, allow, disallow, launch, finish, store, seed, reset, path)`);
+    throw new C.ExpectedStateError('usage', `unknown command "${cmd}" (get, history, check, allow, disallow, launch, finish, store, watch, seed, reset, path)`);
   } catch (e) {
     if (!(e instanceof C.ExpectedStateError)) throw e;
     if (e.code === 'unchanged') { out({ unchanged: true, message: e.message }, e.message); return 0; }

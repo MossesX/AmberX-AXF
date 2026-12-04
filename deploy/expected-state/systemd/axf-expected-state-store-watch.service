@@ -1,0 +1,19 @@
+# axf-expected-state-store-watch.service: one pass of the store watch (deploy/expected-state/store-watch.mjs, run as
+# `expected-state.mjs watch run`): the expected-state store check against the active builds store. A build row that
+# appeared since the last pass and that nobody asked for (no Plan Studio build ID, or past the count the expected state
+# allows) is quarantined as Rejected, the writer that added it is named from the journal and stopped, and Brett is told
+# once. An unreadable store stops nothing and raises an alert. Never touches the Pipeline Autofixer.
+# Installed by deploy/expected-state/install.sh; @DIR@ is the checkout (/opt/axf).
+# Log: journalctl -u axf-expected-state-store-watch; the events: node deploy/expected-state/expected-state.mjs watch
+[Unit]
+Description=AXF expected-state store watch pass
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=@DIR@
+Environment=AXF_ROOT=@DIR@
+# Until the checkout has the store watch (installed before its merge reached /opt/axf) a pass is a no-op.
+ExecStart=/bin/sh -c 'f=@DIR@/deploy/expected-state/store-watch.mjs; [ -f "$$f" ] || { echo "no $$f yet"; exit 0; }; exec /usr/bin/env node @DIR@/deploy/expected-state/expected-state.mjs watch run'
+TimeoutStartSec=4min
+Nice=5

@@ -264,14 +264,14 @@ test('expected infrastructure: present or unchecked is quiet; missing is flagged
   assert.deepEqual(W.decide(seeded(), { ...base, infra: all(null) }).actions, [], 'a host that cannot be checked concludes nothing');
   assert.deepEqual(W.decide(seeded(), base).actions, [], 'no observation at all concludes nothing');
   const r = W.decide(seeded(), { ...base, infra: all(false) });
-  assert.deepEqual(r.actions.map((a) => [a.kind, a.infra]), [['infra-missing', 'lander-keep-tmux'], ['infra-missing', 'tmux-keepalive'], ['infra-missing', 'tmux-keepalive-timer'], ['infra-missing', 'claude-loop'], ['infra-missing', 'gate-drill'], ['infra-missing', 'pipeline-status']]);
+  assert.deepEqual(r.actions.map((a) => [a.kind, a.infra]), [['infra-missing', 'lander-keep-tmux'], ['infra-missing', 'tmux-keepalive'], ['infra-missing', 'tmux-keepalive-timer'], ['infra-missing', 'claude-loop'], ['infra-missing', 'gate-drill'], ['infra-missing', 'pipeline-status'], ['infra-missing', 'store-watch']]);
   assert.match(r.actions[0].why, /keep-tmux\.conf \(KillMode=process\) is expected and is not there \(gone\).*Put it back: bash deploy\/install-console\.sh/);
   assert.deepEqual(W.acting(r.actions), [], 'flagged only: the watchdog stops nothing for it');
   assert.match(W.line(r.actions[1]), /^found missing infra tmux-keepalive: /);
   const alert = W.alertOf({ at: AT, trigger: 'timer', dryRun: false, actions: r.actions });
-  assert.equal(alert.severity, 'warning'); assert.match(alert.title, /6 expected things are missing on the host \(lander-keep-tmux, tmux-keepalive, tmux-keepalive-timer, claude-loop, gate-drill, pipeline-status\)/);
+  assert.equal(alert.severity, 'warning'); assert.match(alert.title, /7 expected things are missing on the host \(lander-keep-tmux, tmux-keepalive, tmux-keepalive-timer, claude-loop, gate-drill, pipeline-status, store-watch\)/);
   const seen = W.seenOf(seeded(), { ...base, infra: [{ id: 'tmux-keepalive', present: false, detail: 'tmux-keepalive.scope is inactive' }] }, r.actions);
-  assert.deepEqual(seen.infra.map((x) => [x.id, x.present, x.verdict]), [['lander-keep-tmux', null, 'expected'], ['tmux-keepalive', false, 'missing'], ['tmux-keepalive-timer', null, 'expected'], ['claude-loop', null, 'expected'], ['gate-drill', null, 'expected'], ['pipeline-status', null, 'expected']]);
+  assert.deepEqual(seen.infra.map((x) => [x.id, x.present, x.verdict]), [['lander-keep-tmux', null, 'expected'], ['tmux-keepalive', false, 'missing'], ['tmux-keepalive-timer', null, 'expected'], ['claude-loop', null, 'expected'], ['gate-drill', null, 'expected'], ['pipeline-status', null, 'expected'], ['store-watch', null, 'expected']]);
 });
 
 test('expected infrastructure: a session named like the keepalive is never killed, even inside the judged prefix list', () => {
@@ -290,20 +290,20 @@ test('expected infrastructure: observeInfra reads the drop-in from the systemd f
   chmodSync(sc, 0o755);
   const env = { ...process.env, AXF_SYSTEMD_DIR: sd, AXF_SYSTEMCTL: sc };
   const by = (list) => Object.fromEntries(list.map((x) => [x.id, x.present]));
-  assert.deepEqual(by(observeInfra(env)), { 'lander-keep-tmux': false, 'tmux-keepalive': false, 'tmux-keepalive-timer': false, 'claude-loop': false, 'gate-drill': false, 'pipeline-status': false });
+  assert.deepEqual(by(observeInfra(env)), { 'lander-keep-tmux': false, 'tmux-keepalive': false, 'tmux-keepalive-timer': false, 'claude-loop': false, 'gate-drill': false, 'pipeline-status': false, 'store-watch': false });
   // the drop-in there but without KillMode=process is still missing
   mkdirSync(join(sd, 'axf-lander.service.d'), { recursive: true }); writeFileSync(join(sd, 'axf-lander.service.d', 'keep-tmux.conf'), '[Service]\n');
   assert.equal(by(observeInfra(env))['lander-keep-tmux'], false);
   writeFileSync(join(sd, 'axf-lander.service.d', 'keep-tmux.conf'), readFileSync(new URL('../systemd/axf-lander.service.d/keep-tmux.conf', import.meta.url), 'utf8'));
-  writeFileSync(state, 'is-active tmux-keepalive.scope\nis-enabled tmux-keepalive.timer\nis-enabled claude-loop.timer\nis-enabled axf-gate-drill.timer\nis-enabled axf-pipeline-status.timer\n');
+  writeFileSync(state, 'is-active tmux-keepalive.scope\nis-enabled tmux-keepalive.timer\nis-enabled claude-loop.timer\nis-enabled axf-gate-drill.timer\nis-enabled axf-pipeline-status.timer\nis-enabled axf-expected-state-store-watch.timer\n');
   const all = observeInfra(env);
-  assert.deepEqual(by(all), { 'lander-keep-tmux': true, 'tmux-keepalive': true, 'tmux-keepalive-timer': true, 'claude-loop': true, 'gate-drill': true, 'pipeline-status': true });
+  assert.deepEqual(by(all), { 'lander-keep-tmux': true, 'tmux-keepalive': true, 'tmux-keepalive-timer': true, 'claude-loop': true, 'gate-drill': true, 'pipeline-status': true, 'store-watch': true });
   assert.match(all.find((x) => x.id === 'tmux-keepalive').detail, /tmux-keepalive\.scope is active/);
   assert.deepEqual(W.decideInfra(all), []);
   // a timer turned off on the Pipeline screen's Services view is still flagged, and the flag says who did it
   const st = join(dir, 'status'); mkdirSync(st, { recursive: true });
   writeFileSync(join(st, 'service-actions.jsonl'), `${JSON.stringify({ at: '2026-12-01T22:10:00.000Z', id: 'gate-drill', action: 'on', by: 'cli' })}\n${JSON.stringify({ at: '2026-12-01T23:05:00.000Z', id: 'gate-drill', action: 'off', by: 'console:brett' })}\n${JSON.stringify({ at: '2026-12-01T23:06:00.000Z', id: 'gate-drill', action: 'run', by: 'cli' })}\n`);
-  writeFileSync(state, 'is-active tmux-keepalive.scope\nis-enabled tmux-keepalive.timer\nis-enabled claude-loop.timer\nis-enabled axf-pipeline-status.timer\n');
+  writeFileSync(state, 'is-active tmux-keepalive.scope\nis-enabled tmux-keepalive.timer\nis-enabled claude-loop.timer\nis-enabled axf-pipeline-status.timer\nis-enabled axf-expected-state-store-watch.timer\n');
   const offNow = observeInfra({ ...env, AXF_PIPELINE_STATUS_DIR: st });
   assert.equal(by(offNow)['gate-drill'], false);
   assert.match(offNow.find((x) => x.id === 'gate-drill').detail, /axf-gate-drill\.timer is disabled: turned off by console:brett at 2026-12-01 23:05 UTC on Pipeline > Services \(Turn on puts it back\)/);

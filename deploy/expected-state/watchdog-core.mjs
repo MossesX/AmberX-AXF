@@ -92,6 +92,9 @@ export const EXPECTED_INFRA = Object.freeze([
   // the pipeline status writer (deploy/pipeline-status): the snapshot the Pipeline screen, REST, MCP and voice read
   Object.freeze({ id: 'pipeline-status', kind: 'unit', unit: 'axf-pipeline-status.timer', enabled: true,
     label: 'Pipeline status timer (axf-pipeline-status.timer, every minute)', why: 'without it the console shows a stale pipeline ("VPS not reachable")', fix: 'bash deploy/pipeline-status/install.sh' }),
+  // the store watch (store-watch.mjs): every minute, a build row nobody asked for is quarantined and its writer stopped
+  Object.freeze({ id: 'store-watch', kind: 'unit', unit: 'axf-expected-state-store-watch.timer', enabled: true,
+    label: 'Store watch timer (axf-expected-state-store-watch.timer, every minute)', why: 'without it a build row nobody asked for stays in the store until the next 20 minute pass, and nothing names who added it', fix: 'bash deploy/expected-state/install.sh' }),
 ]);
 /** tmux sessions that are expected infrastructure: never judged, never stopped. */
 export const EXPECTED_SESSIONS = Object.freeze(EXPECTED_INFRA.map((e) => e.session).filter(Boolean));

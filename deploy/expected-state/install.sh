@@ -7,6 +7,8 @@
 #   axf-expected-state-watchdog@.service   one pass; %i = the trigger (timer, path, launch)
 #   axf-expected-state-watchdog.timer      a pass every 20 minutes (the setting intervalMin 5-20 is applied by the pass)
 #   axf-expected-state-watchdog.path       a pass on every change to the checkout's git refs (pulls, merges)
+#   axf-expected-state-store-watch.{service,timer} every minute: the store watch (expected-state.mjs watch run): a
+#                                          build row nobody asked for is quarantined, its writer stopped, Brett told
 #   axf-expected-state-guard.{service,timer} every 2 min: keeps the watchdog up, watches disk, load and the console (guard.mjs)
 # deploy/claude-headless.sh starts a `launch` pass after every session it starts. Settings live beside the
 # expected-state file (watchdog.mjs settings); a first install writes none, so the defaults hold: on, dry run.
@@ -32,11 +34,11 @@ done
 # checkout when there is no /opt/axf.
 if [[ -z "$DIR" ]]; then DIR=/opt/axf; [[ -d "$DIR" ]] || DIR="$SRC"; fi
 SD="${AXF_SYSTEMD_DIR:-/etc/systemd/system}"
-UNITS=(axf-expected-state-watchdog@.service axf-expected-state-watchdog.timer axf-expected-state-watchdog.path axf-expected-state-guard.service axf-expected-state-guard.timer)
+UNITS=(axf-expected-state-watchdog@.service axf-expected-state-watchdog.timer axf-expected-state-watchdog.path axf-expected-state-guard.service axf-expected-state-guard.timer axf-expected-state-store-watch.service axf-expected-state-store-watch.timer)
 sc() { if [[ -n "$dry" ]]; then echo "systemctl $*"; else systemctl "$@"; fi; }
 
 if [[ -n "$uninstall" ]]; then
-  sc disable --now axf-expected-state-guard.timer axf-expected-state-watchdog.timer axf-expected-state-watchdog.path
+  sc disable --now axf-expected-state-guard.timer axf-expected-state-store-watch.timer axf-expected-state-watchdog.timer axf-expected-state-watchdog.path
   for u in "${UNITS[@]}"; do rm -f "$SD/$u"; done
   sc daemon-reload
   echo "expected-state watchdog: units removed (settings, log and parked list stay)"
@@ -46,7 +48,7 @@ fi
 for u in "${UNITS[@]}"; do axf_systemd_unit "$HERE/systemd/$u" "$DIR" >/dev/null; done
 sc daemon-reload
 sc reset-failed axf-expected-state-watchdog.path 'axf-expected-state-watchdog@path.service' 2>/dev/null || true
-sc enable --now axf-expected-state-watchdog.timer axf-expected-state-watchdog.path axf-expected-state-guard.timer
+sc enable --now axf-expected-state-watchdog.timer axf-expected-state-watchdog.path axf-expected-state-guard.timer axf-expected-state-store-watch.timer
 # a timer already running keeps its old period until it is restarted (20 minutes since Nov 30 2026)
 sc restart axf-expected-state-watchdog.timer
 if [[ -n "$dry" ]]; then echo "systemctl start --no-block axf-expected-state-watchdog@install.service"; exit 0; fi
