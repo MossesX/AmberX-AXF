@@ -810,6 +810,36 @@ if [[ "${AXF_EXPECTED_STATE_GATE:-on}" != off ]] && command -v node >/dev/null &
   if (( g_st == 3 )); then echo "claude-headless: $gverdict" >&2; echo "$gverdict"; [[ -n "$slot" ]] && slots_on && node "$SLOTS" release "$slot" --exit 3 >/dev/null 2>&1; [[ -n "$limit_res" ]] && node "$LIMIT_JS" release "$limit_res" >/dev/null 2>&1; exit 3; fi
   (( g_st == 0 )) && launcher_key="$(printf '%s' "$gverdict" | tail -1)"
 fi
+# Open-build check (build-id@1): on the tmux server the expected-state watchdog watches, a session runs only for a build
+# with a build ID that is not complete. Asked here, before the session exists, so a launch for anything else is refused
+# with exit 3 instead of started, stopped by the watchdog a pass later and its launcher blocked (Dec 4 2026: a launcher
+# test opened axf-switchtest-two-<pid> on the VPS's server). No environment switch turns it off on that server,
+# AXF_EXPECTED_STATE_GATE=off included: a run that must not be judged (a test) uses a tmux server of its own
+# (TMUX_TMPDIR, deploy/test/private-tmux.sh), which the watchdog never sees. A hand build gets its record right after
+# the session starts, so it is asked after that. A check that cannot answer (no node, no builds store) never stops
+# the launch. AXF_EXPECTED_STATE_SHARED_SOCKET names the watched socket (default /tmp/tmux-<uid>/default).
+ES_JS="$HERE/expected-state/expected-state.mjs"
+tmux_socket() { if [[ -n "${TMUX:-}" ]]; then printf '%s' "${TMUX%%,*}"; else printf '%s' "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/default"; fi; }
+on_watched_tmux() {
+  local mine watched="${AXF_EXPECTED_STATE_SHARED_SOCKET:-/tmp/tmux-$(id -u)/default}"
+  mine="$(tmux_socket)"
+  [[ "$(readlink -m -- "$mine" 2>/dev/null || printf '%s' "$mine")" == "$(readlink -m -- "$watched" 2>/dev/null || printf '%s' "$watched")" ]]
+}
+open_build_check() {   # $1 = session; 0 = may run (or no answer), 3 = belongs to no open build (the verdict is in $ob_verdict)
+  ob_verdict=""
+  on_watched_tmux && command -v node >/dev/null && [[ -f "$ES_JS" ]] || return 0
+  ob_verdict="$(timeout 30 node "$ES_JS" check session "$1" 2>/dev/null)"; local st=$?
+  (( st == 3 )) && [[ "$ob_verdict" == *"may NOT run"* ]] && return 3
+  return 0
+}
+refuse_no_build() {   # $1 = session
+  local msg="refused: $ob_verdict. A session runs only for a build with a build ID that is not complete (node deploy/expected-state/expected-state.mjs check session $1)"
+  echo "claude-headless: $msg" >&2; echo "$msg"
+  [[ -n "$slot" ]] && slots_on && node "$SLOTS" release "$slot" --exit 3 >/dev/null 2>&1
+  [[ -n "$limit_res" ]] && node "$LIMIT_JS" release "$limit_res" >/dev/null 2>&1
+  exit 3
+}
+if ! hand_on; then open_build_check "$session" || refuse_no_build "$session"; fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
 for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL AXF_FIX_BUILD AXF_FIX_BRANCH; do
@@ -843,6 +873,8 @@ event session-start "$session"
 if hand_on; then
   hand_line="$(timeout 120 node "$HAND_JS" start --name "$name" --session "$session" --dir "$(pwd)" --brief "$brief" ${model:+--model "$model"} ${login_account:+--account "$login_account"} --by "${agent:-hand}" 2>&1 | tail -1)" || true
   [[ -n "$hand_line" ]] && echo "claude-headless: $hand_line" >&2
+  # the hand build's record exists now if it was going to: a session that still belongs to no open build is ended here
+  if ! open_build_check "$session"; then tmux kill-session -t "=$session" >/dev/null 2>&1 || true; slot=""; limit_res=""; refuse_no_build "$session"; fi
 fi
 # expected-state watchdog (expected-state-watchdog@1): a pass after every launch. The pass gives a session started in
 # the last graceSec one pass of grace, so a launcher that writes the expected-state file right after it starts is not

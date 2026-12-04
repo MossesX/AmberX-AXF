@@ -221,6 +221,9 @@ const hasTmux = !spawnSync('tmux', ['-V']).error;
 if (hasTmux) {
   reset({ maxAgents: 1, closeFinishedAfterSec: 0, pollSec: 2 });
   delete process.env.AXF_SLOTS_TMUX;
+  // a tmux server of the test's own (TMUX_TMPDIR; TMUX dropped so a run from inside a session cannot reach that session's
+  // server): these sessions belong to no open build, so the launcher refuses them on the VPS's shared server
+  process.env.TMUX_TMPDIR = join(tmp, 'tmux'); mkdirSync(process.env.TMUX_TMPDIR, { recursive: true, mode: 0o700 }); delete process.env.TMUX; delete process.env.TMUX_PANE;
   const bin = join(tmp, 'bin'); mkdirSync(bin);
   writeFileSync(join(bin, 'claude'), '#!/bin/sh\nwhile [ ! -f "$PWD/go" ]; do sleep 0.2; done\necho \'{"type":"result","result":"done"}\'\n');
   chmodSync(join(bin, 'claude'), 0o755);
@@ -254,6 +257,7 @@ if (hasTmux) {
   writeFileSync(join(d2, 'go'), '');
   ok(await until(() => S.status().used === 0), 'all slots free at the end');
   for (const s of [`axf-${tag}-a`, `axf-${tag}-b`]) spawnSync('tmux', ['kill-session', '-t', `=${s}`]);
+  spawnSync('tmux', ['kill-server']);
 } else console.log('(tmux missing: skipped the claude-headless.sh end-to-end checks)');
 
 // a killed session's last write can still land in the slot store while we remove it (ENOTEMPTY): rmSync retries

@@ -150,7 +150,7 @@ export async function run(op, input = {}, { dir = storeDir(), at = new Date().to
       const name = String(input.name).trim();
       if (W.isAutofixer(input.kind, name)) return { allowed: true, kind: input.kind, name, entry: null, build: '', reason: 'the Pipeline Autofixer is never touched', seeded: l.seeded, rev: l.state.rev };
       let builds;
-      try { builds = (await (await import('./watchdog.mjs')).observe()).builds; if (!Array.isArray(builds)) builds = []; } catch (e) { throw new C.ExpectedStateError('unavailable', `the builds store cannot be read: ${String(e?.message ?? e).slice(0, 200)}`); }
+      try { const seen = await (await import('./watchdog.mjs')).observe(); if (seen.storeError) throw new Error(seen.storeError); builds = seen.builds; if (!Array.isArray(builds)) builds = []; } catch (e) { throw new C.ExpectedStateError('unavailable', `the builds store cannot be read: ${String(e?.message ?? e).slice(0, 200)}`); }
       if (input.kind === 'build') { const b = builds.find((x) => x.id === name || (x.alias && x.alias === name)); const ok = W.isOpen(b); return { allowed: ok, kind: 'build', name, entry: null, build: b?.id ?? '', reason: b ? (ok ? `an open build (${b.status})` : `it is ${b.deleted ? 'deleted' : b.status}`) : 'no build has this ID', seeded: l.seeded, rev: l.state.rev }; }
       const own = W.ownerOf(name, builds);
       return { allowed: own.open || W.isAutofixer('build', own.build), kind: 'session', name, entry: null, build: own.build, reason: own.why, seeded: l.seeded, rev: l.state.rev };

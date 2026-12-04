@@ -41,6 +41,13 @@ store = alert, never silent. Autofixer stays never-touched." This section replac
 - **The document** keeps only the store reference (`store`: where the one builds store is and how many builds it
   should hold) and its history. `allow`, `disallow` and `replace` (and the commands `launch` / `finish`) are refused
   with code `retired` (HTTP 410). `check session|build <name>` answers from the builds store by the rules above.
+- **The launcher asks first.** `deploy/claude-headless.sh` runs `check session <name>` before it opens a session on
+  the tmux server the watchdog watches (`/tmp/tmux-<uid>/default`; `AXF_EXPECTED_STATE_SHARED_SOCKET` names another)
+  and refuses with exit 3 when the answer is no, so nothing is started only to be stopped a pass later. No switch
+  turns this off on that server (`AXF_EXPECTED_STATE_GATE=off` included); a run that must not be judged, such as a
+  test, uses a tmux server of its own (`TMUX_TMPDIR`), which the watchdog never sees. A hand build is asked right
+  after its record is written, and its session is ended if the answer is still no. A check that cannot answer
+  (exit 4: the builds store cannot be read) never stops a launch. Test: `deploy/test/claude-headless-open-build.test.sh`.
 - **Reach**: REST `GET /api/plugins/build-orchestrator/expected-state/check`, `…/watchdog`, `…/watchdog/settings`; <!-- axf-plugin:build-orchestrator -->
   the plugin commands `expected-state-check`, `expected-state-watchdog*` (MCP, CLI, voice);
   `node deploy/expected-state/expected-state.mjs check …`, `node deploy/expected-state/watchdog.mjs run|status|settings`.
