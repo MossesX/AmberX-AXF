@@ -45,8 +45,10 @@
  * Emergency slots (Brett, Nov 20 2026): besides the `maxBuilds` places there is a second, separately counted pool of
  * `emergencySlots` places (default 2) for builds Brett sends to emergency from his signed-in console. A session belongs
  * to that pool when its name is `axf-<build>--<step>` of a build with an emergency grant (build-limit-emergency.json,
- * written by `grantEmergency`, owner only). Emergency sessions never count against `maxBuilds` and ordinary builds can
- * never take an emergency place, so the host runs at most maxBuilds + emergencySlots builds.
+ * written by `grantEmergency`, owner only). Ordinary builds can never take an emergency place. Emergency sessions fill
+ * their own places first and then every free `maxBuilds` place (Brett, Dec 4 2026: the third step of an emergency build
+ * was refused at "2/2 emergency" while six ordinary places sat free); an emergency session past its own pool counts
+ * against `maxBuilds` while it runs. The host still runs at most maxBuilds + emergencySlots builds (`poolRoom`).
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { cpus, homedir, hostname, totalmem } from 'node:os';
@@ -228,11 +230,32 @@ export function countLive(facts, limit, opts = {}) {
 /** How many items each pool holds: { live (the builds pool), emergency }. */
 export function poolCounts(items = []) { const emergency = items.filter((i) => i.pool === 'emergency').length; return { live: items.length - emergency, emergency }; }
 
-/** The decision: may one more start in `pool`? Each pool has its own count and its own cap; neither borrows from the other. */
+/**
+ * The one lending rule between the pools, pure. `builds` / `emergency` = sessions of each pool that hold a place now.
+ * Emergency sessions fill their own `emergencySlots` places first; the ones past that (`lent`) sit in `maxBuilds`
+ * places. An emergency start may take a free place of its own pool, then any free `maxBuilds` place; an ordinary start
+ * only a free `maxBuilds` place. Counted, never assigned: when an emergency place frees, a lent session counts in it
+ * again and the ordinary place is free at once.
+ * → { own (free emergency places), lent, buildsUsed, buildsFree, emergencyFree (own + buildsFree) }
+ */
+export function poolRoom({ builds = 0, emergency = 0 } = {}, { maxBuilds = 0, emergencySlots = 0 } = {}) {
+  const n = (v) => Math.max(0, Number(v) || 0);
+  const lent = Math.max(0, n(emergency) - n(emergencySlots));
+  const own = Math.max(0, n(emergencySlots) - n(emergency));
+  const buildsUsed = n(builds) + lent;
+  const buildsFree = Math.max(0, n(maxBuilds) - buildsUsed);
+  return { own, lent, buildsUsed, buildsFree, emergencyFree: own + buildsFree };
+}
+
+/**
+ * The decision: may one more start in `pool`? (`poolRoom`.) builds: `live` counts the ordinary sessions plus the
+ * emergency sessions past their own pool. emergency: `live` / `max` are its own pool, `free` is every place an
+ * emergency session may take now (its own, then the free `maxBuilds` places).
+ */
 export function decide(count, limit, pool = 'builds') {
-  const [live, max] = pool === 'emergency' ? [count.emergency ?? 0, limit.emergencySlots] : [count.live, limit.maxBuilds];
-  const free = Math.max(0, max - live);
-  return { ok: free > 0, live, max, free };
+  const room = poolRoom({ builds: count.live, emergency: count.emergency ?? 0 }, limit);
+  if (pool === 'emergency') return { ok: room.emergencyFree > 0, live: count.emergency ?? 0, max: limit.emergencySlots, free: room.emergencyFree };
+  return { ok: room.buildsFree > 0, live: room.buildsUsed, max: limit.maxBuilds, free: room.buildsFree };
 }
 
 /** The axf-builds.slice unit for a config. */
@@ -399,8 +422,10 @@ export function usage({ facts = null, mode = 'launch' } = {}) {
   const fresh = snap && Date.now() - Date.parse(snap.at || 0) < SNAP_FRESH_MS;
   const live = fresh ? Number(snap.live) || 0 : null;
   const eLive = fresh ? Number(snap.emergency?.live) || 0 : null;
-  return { ok: live == null ? true : live < limit.maxBuilds, live, max: limit.maxBuilds, free: live == null ? null : Math.max(0, limit.maxBuilds - live),
-    emergency: { live: eLive, max: limit.emergencySlots, free: eLive == null ? null : Math.max(0, limit.emergencySlots - eLive) },
+  // the same rule as on the host: `live` in the snapshot is the ordinary sessions only
+  const d = fresh ? decide({ live, emergency: eLive }, limit) : null; const e = fresh ? decide({ live, emergency: eLive }, limit, 'emergency') : null;
+  return { ok: d ? d.ok : true, live: d ? d.live : null, max: limit.maxBuilds, free: d ? d.free : null,
+    emergency: { live: eLive, max: limit.emergencySlots, free: e ? e.free : null },
     items: snap?.items ?? [], ignored: snap?.ignored ?? [], at: snap?.at ?? null, source: fresh ? 'snapshot' : 'unknown', limit, slice: snap?.slice ?? null };
 }
 
@@ -620,7 +645,7 @@ async function cli(argv) {
         onWait: (x) => console.error(`build-limit: hard limit reached (${x.live}/${x.max} builds running): waiting for one to finish…`) }) : admit(opts);
       if (f.json) console.log(JSON.stringify(r));
       else if (r.ok) console.log(`res=${r.id} live=${r.live + 1} max=${r.max}`);
-      else if (r.pool === 'emergency') console.log(`refused: every emergency slot is taken (${r.live}/${r.max} emergency builds running). Nothing started. Running: ${r.items.map((i) => i.name).join(', ')}. Wait for one to finish.`);
+      else if (r.pool === 'emergency') console.log(`refused: every emergency slot and every build slot is taken (${r.live}/${r.max} emergency slots, no free build slot). Nothing started. Running: ${r.items.map((i) => i.name).join(', ')}. Wait for one to finish.`);
       else console.log(`refused: the VPS hard build limit is reached (${r.live}/${r.max} builds running). Nothing started. Running: ${r.items.map((i) => i.name).join(', ')}. Wait for one to finish, or Brett raises the limit (Settings → Plugins → Agent cap).`);
       process.exitCode = r.ok ? 0 : 3; return;
     }

@@ -183,7 +183,7 @@ eq(r4.adopted, ['axf-slotstest-live'], 'old session with a live claude is adopte
 const sm = S.status({ tmux: new Map() });
 ok(['used', 'cap', 'queued', 'queue', 'heavy', 'memory', 'guard', 'swap', 'settings'].every((k) => k in sm), 'status has every field the console reads');
 
-// emergency slots: a second pool with its own line and its own cap; the pools never lend
+// emergency slots: a second pool with its own line; emergency takes its own places first, then every free ordinary slot
 {
   const L = await import('../cli/build-limit.mjs');
   reset({ maxAgents: 2 });
@@ -198,13 +198,17 @@ ok(['used', 'cap', 'queued', 'queue', 'heavy', 'memory', 'guard', 'swap', 'setti
   eq([r3.started, r3.position, r3.reason], [false, 1, 'cap'], 'emergency 2 of 2: the third waits, first in the emergency line (not behind n3)');
   let st = S.status({ ...alive, hard: false });
   eq([st.used, st.cap, st.free, st.queued], [2, 2, 0, 1], 'status: the orchestrator pool counts only its own');
-  eq(st.emergency, { used: 2, cap: 2, free: 0, queued: 1 }, 'status: the emergency pool, counted apart');
+  eq(st.emergency, { used: 2, cap: 2, free: 0, queued: 1, own: 0, lent: 0 }, 'status: the emergency pool, counted apart');
   eq(st.running.filter((r) => r.pool === 'emergency').map((r) => r.name), ['rush--s1', 'rush--s2'], 'running emergency entries are tagged');
   S.release(n1.id);
-  eq(S.claim(r3.id, {}, alive).started, false, 'a freed orchestrator slot is not an emergency slot');
-  eq(S.claim(n3.id, {}, alive).started, true, 'it goes to the ordinary line');
+  eq(S.claim(n3.id, {}, alive).started, false, 'a freed orchestrator slot goes to the waiting emergency run first, not to the ordinary line');
+  eq(S.claim(r3.id, {}, alive).started, true, 'emergency full: the waiting emergency run takes the freed orchestrator slot');
+  st = S.status({ ...alive, hard: false });
+  eq([st.used, st.free, st.emergency], [2, 0, { used: 2, cap: 2, free: 0, queued: 0, own: 0, lent: 1 }], 'status: the lent slot counts against the cap');
   S.release(r1.id);
-  eq(S.claim(r3.id, {}, alive).started, true, 'a freed emergency slot starts the waiting emergency run');
+  st = S.status({ ...alive, hard: false });
+  eq([st.used, st.free, st.emergency.lent], [1, 1, 0], 'an emergency place frees: the lent session counts in it again and the orchestrator slot is free at once');
+  eq(S.claim(n3.id, {}, alive).started, true, 'the ordinary run takes it');
   // ordinary runs never take an emergency place, even with the emergency pool empty
   S.release(r2.id); S.release(r3.id);
   const n4 = S.enqueue({ name: 'n4' }, alive);

@@ -255,6 +255,12 @@ Nov 14 2026 (build `fix-build-whose-session-finishes-phase-e`): the exit transit
 crash-limited build in Pending; golden cases in `spec/fixtures/build-pipeline-exit.json` (`check-build-pipeline.mjs`).
 Same deferral: no Kotlin twin while Android is on hold; a port replays the fixture's `transition` block.
 
+Dec 4 2026 (build `vps-fixes-the-pipeline-end-to-end-dec-4` s7): emergency builds in the pick. `isEmergencyBuild`,
+`queueOrder` (emergency builds first, oldest tag first) and `planFill` (emergency builds before every other build;
+each launch takes `slots.emergency.own` first, then a free agent slot; `pool` on such a launch, `emergencyFree` in the
+answer; the default parallel cap does not hold them). The outputs of `fixtures/build-pipeline-fill.json` are unchanged
+(no emergency build in it); the cases are in `check-build-priority.mjs`. Same deferral: no Kotlin twin.
+
 ## Deferred: fix-merge-failed status (Dec 3 2026)
 
 `framework/core/build-pipeline.mjs` gained the builds@1 status `fix-merge-failed` (the lander merged a build right

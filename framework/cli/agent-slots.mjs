@@ -46,16 +46,21 @@
 
 /*
  * Emergency slots (Brett, Nov 20 2026): a second pool beside the cap. An entry of a build that holds an emergency grant
- * (build-limit.mjs grantEmergency: Brett's signed-in console only) queues and starts in the emergency pool
- * (`emergencySlots` places, default 2): it never waits behind the ordinary line and never takes one of its slots, and
- * ordinary entries never take an emergency place. Status carries `emergency` { used, cap, free, queued }.
+ * (build-limit.mjs grantEmergency: Brett's signed-in console only) queues in the emergency line, which never waits
+ * behind the ordinary line; ordinary entries never take an emergency place.
+ * Emergency first, then every free slot (Brett, Dec 4 2026): an emergency entry takes a free emergency place
+ * (`emergencySlots`, default 2) and, when those are full, any free ordinary slot, ahead of every ordinary entry. The
+ * rule is build-limit.mjs `poolRoom`, the same one the hard limit admits by, so this queue never offers a place the
+ * host then refuses. An emergency session past its own pool counts against the cap while it runs. Status carries
+ * `emergency` { used, cap, free, queued, own, lent }: `free` = every place an emergency entry may take now (`own` of
+ * its pool plus the free ordinary slots), `lent` = ordinary slots emergency sessions hold.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { emergencyIds, journal as limitJournal, loadLimit, poolOf, rawLimit, saveLimit, scopePrefix, usage as hardUsage } from './build-limit.mjs';
+import { emergencyIds, journal as limitJournal, loadLimit, poolOf, poolRoom, rawLimit, saveLimit, scopePrefix, usage as hardUsage } from './build-limit.mjs';
 import { buildMayTakeSlot } from './dispatch-gate.mjs';
 import { claudePids, readLock, sessionOf, tmuxSessions as buildTmux } from './build-lock.mjs';
 import * as dataFiles from '../core/data-files.mjs';
@@ -141,10 +146,29 @@ const poolCap = (settings, pool) => (pool === 'emergency' ? Math.max(0, Number(s
  */
 export const holding = (state, settings = null, pool = 'builds') => state.running.filter((r) => (r.state === 'running' || r.state === 'starting') && (!settings || poolOfEntry(r, settings) === pool));
 
+/** Where the two pools stand (build-limit.mjs poolRoom over the sessions holding a slot): { own, lent, buildsUsed, buildsFree, emergencyFree }. */
+export const roomOf = (state, settings) => poolRoom(
+  { builds: holding(state, settings).length, emergency: holding(state, settings, 'emergency').length },
+  { maxBuilds: settings.maxAgents, emergencySlots: poolCap(settings, 'emergency') });
+
 /**
- * May queue entry <id> start now? { go, position (1-based), reason: '' | 'cap' | 'memory' | 'gone', free, pool }.
- * Each pool has its own line and its own cap: the first `free` entries of the entry's pool may start. The memory
- * guard holds everyone, emergency entries too, while available memory is under the floor (it protects the host).
+ * The places the next entries of `pool` may take now. Emergency: its own free places, then every free ordinary slot.
+ * Ordinary: the free ordinary slots left once the waiting emergency entries that don't fit their own pool are served
+ * (they go first), so a freed slot is never taken from under a waiting emergency step.
+ */
+export function freeFor(state, settings, pool = 'builds') {
+  const room = roomOf(state, settings);
+  if (pool === 'emergency') return room.emergencyFree;
+  const eWaiting = ordered(state.queue).filter((q) => poolOfEntry(q, settings) === 'emergency').length;
+  return Math.max(0, room.buildsFree - Math.max(0, eWaiting - room.own));
+}
+
+/**
+ * May queue entry <id> start now? { go, position (1-based), reason: '' | 'cap' | 'memory' | 'gone', free }.
+ * Each pool has its own line (priority, then arrival: a build's steps in the order they were sent): the first `free`
+ * entries of the entry's line may start, `free` being freeFor() its pool. No wait beyond that: an entry that fits
+ * starts on the call that asks. The memory guard holds everyone, emergency entries too, while available memory is
+ * under the floor (it protects the host).
  */
 export function decide(state, settings, id, memAvailBytes = null) {
   const all = ordered(state.queue);
@@ -153,7 +177,7 @@ export function decide(state, settings, id, memAvailBytes = null) {
   const pool = poolOfEntry(me, settings);
   const line = all.filter((q) => poolOfEntry(q, settings) === pool);
   const i = line.findIndex((q) => q.id === id);
-  const free = Math.max(0, poolCap(settings, pool) - holding(state, settings, pool).length);
+  const free = freeFor(state, settings, pool);
   if (i >= free) return { go: false, position: i + 1, reason: 'cap', free };
   if (memAvailBytes != null && settings.minFreeGb > 0 && memAvailBytes < settings.minFreeGb * GIB) return { go: false, position: i + 1, reason: 'memory', free };
   return { go: true, position: i + 1, reason: '', free };
@@ -186,16 +210,20 @@ export function applyPriority(state, build, level) {
 export function summary(state, settings, mem = {}, now = Date.now()) {
   const all = ordered(state.queue);
   const line = all.filter((q) => poolOfEntry(q, settings) === 'builds');
-  const used = holding(state, settings).length;
-  const eUsed = holding(state, settings, 'emergency').length; const eCap = poolCap(settings, 'emergency');
+  const room = roomOf(state, settings);
+  const used = room.buildsUsed; // ordinary sessions plus the emergency sessions past their own pool
+  const eCap = poolCap(settings, 'emergency'); const eUsed = Math.min(eCap, holding(state, settings, 'emergency').length);
   const tag = (e) => (poolOfEntry(e, settings) === 'emergency' ? { ...e, pool: 'emergency' } : e);
   const eLine = all.filter((q) => poolOfEntry(q, settings) === 'emergency');
   return {
     $axf: 'agent-slots-status@1',
     used, cap: settings.maxAgents, free: Math.max(0, settings.maxAgents - used),
     queued: line.length,
-    /** The emergency pool, counted apart: never part of used / cap / free above. */
-    emergency: { used: eUsed, cap: eCap, free: Math.max(0, eCap - eUsed), queued: eLine.length },
+    /**
+     * The emergency pool. `used` / `cap` / `own` are its own places; `free` is every place an emergency entry may take
+     * now (own, then the free ordinary slots); `lent` ordinary slots are held by emergency sessions (part of `used` above).
+     */
+    emergency: { used: eUsed, cap: eCap, free: room.emergencyFree, queued: eLine.length, own: room.own, lent: room.lent },
     heavy: { used: state.heavy.length, cap: settings.maxHeavy, items: state.heavy },
     running: state.running.map(tag),
     queue: [...eLine.map((q, n) => ({ ...q, pool: 'emergency', position: n + 1 })), ...line.map((q, n) => ({ ...q, position: n + 1 }))],
@@ -281,7 +309,7 @@ export function withHard(sum, facts = {}) {
     const h = facts.hard ?? hardUsage();
     sum.hard = { max: h.max, live: h.live, free: h.free, source: h.source, at: h.at, items: h.items ?? [] };
     if (h.free != null) sum.free = Math.min(sum.free, h.free);
-    if (h.emergency) { sum.hard.emergency = h.emergency; if (h.emergency.free != null && sum.emergency) sum.emergency.free = Math.min(sum.emergency.free, h.emergency.free); }
+    if (h.emergency) { sum.hard.emergency = h.emergency; if (h.emergency.free != null && sum.emergency) { sum.emergency.free = Math.min(sum.emergency.free, h.emergency.free); sum.emergency.own = Math.min(sum.emergency.own ?? 0, sum.emergency.free); } }
   } catch (e) { sum.hard = { error: String(e.message).slice(0, 200) }; }
   return sum;
 }
@@ -509,17 +537,18 @@ function tryStart(st, settings, id, avail, facts = {}) {
   if (q0?.build && !mayTake(q0.build)) {
     st.queue = st.queue.filter((x) => x.id !== id);
     st.done = [...st.done, { ...q0, state: 'cancelled', cancelledBy: 'not-queued', closedAt: new Date(now).toISOString() }].slice(-KEEP_DONE);
-    return { started: false, gone: true, position: 0, reason: 'notqueued', used: holding(st, settings).length, cap: settings.maxAgents };
+    return { started: false, gone: true, position: 0, reason: 'notqueued', used: roomOf(st, settings).buildsUsed, cap: settings.maxAgents };
   }
   const d = decide(st, settings, id, avail);
   const pool = poolOfEntry(q0, settings); const cap = poolCap(settings, pool);
   if (d.reason === 'memory' && now - (st.guard.trips.at(-1) ?? 0) > 60_000) st.guard.trips.push(now);
-  if (!d.go) return { started: false, position: d.position, reason: d.reason, used: holding(st, settings, pool).length, cap };
+  const usedIn = () => (pool === 'emergency' ? holding(st, settings, pool).length : roomOf(st, settings).buildsUsed);
+  if (!d.go) return { started: false, position: d.position, reason: d.reason, used: usedIn(), cap };
   const q = st.queue.find((x) => x.id === id);
   st.queue = st.queue.filter((x) => x.id !== id);
   st.running.push({ id, name: q.name, kind: q.kind, priority: q.priority, ...(q.build ? { build: q.build } : {}), ...(q.step ? { step: q.step } : {}), ...(pool === 'emergency' ? { pool } : {}), state: 'starting', host: q.host, pid: q.pid, session: '', cwd: q.cwd, agent: q.agent, by: q.by,
     enqueuedAt: q.enqueuedAt, startedAt: new Date(now).toISOString(), waitedMs: now - Date.parse(q.enqueuedAt) });
-  return { started: true, position: 0, reason: '', used: holding(st, settings, pool).length, cap };
+  return { started: true, position: 0, reason: '', used: usedIn(), cap };
 }
 
 /** One try for a waiting entry: { started } | { started:false, position, reason } | { gone:true }. */
@@ -779,7 +808,7 @@ async function cli(argv) {
       if (!f['no-sweep']) sweep();
       const s = status();
       if (f.json) return json(s);
-      console.log(`slots ${s.used}/${s.cap} · emergency ${s.emergency.used}/${s.emergency.cap}${s.hard?.max ? ` · hard limit ${s.hard.live ?? '?'}/${s.hard.max} running on the VPS` : ''} · ${s.queued} queued · heavy ${s.heavy.used}/${s.heavy.cap} · memory ${s.memory.availGb ?? '?'} GB free (floor ${s.memory.floorGb})${s.memory.swapMb ? ` · swap ${s.memory.swapMb} MB` : ''}`);
+      console.log(`slots ${s.used}/${s.cap} · emergency ${s.emergency.used}/${s.emergency.cap}${s.emergency.lent ? ` (+${s.emergency.lent} in build slots)` : ''}${s.hard?.max ? ` · hard limit ${s.hard.live ?? '?'}/${s.hard.max} running on the VPS` : ''} · ${s.queued} queued · heavy ${s.heavy.used}/${s.heavy.cap} · memory ${s.memory.availGb ?? '?'} GB free (floor ${s.memory.floorGb})${s.memory.swapMb ? ` · swap ${s.memory.swapMb} MB` : ''}`);
       for (const r of s.running) console.log(`  ${r.state.padEnd(9)} ${r.name} (${r.kind}, ${r.pool === 'emergency' ? 'emergency' : r.priority}) ${r.session || `pid ${r.pid}`} · ${ago(r.startedAt)}`);
       for (const q of s.queue) console.log(`  #${q.position} waiting ${q.name} (${q.pool === 'emergency' ? 'emergency' : q.priority}) since ${ago(q.enqueuedAt)} · ${q.id}`);
       return;

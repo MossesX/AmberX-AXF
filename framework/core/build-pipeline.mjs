@@ -683,10 +683,18 @@ export function actionsFor(b) {
   return out;
 }
 
-/** Builds of the Queue in start order: priority first (P0 before P3), then the moment they were queued. */
+/** Is this an emergency build (the `emergency: { at, by }` tag, pipeline-status.mjs isEmergency)? It is picked before every other build. */
+export const isEmergencyBuild = (b) => !!b && !!b.emergency && typeof b.emergency === 'object' && !!str(b.emergency.at);
+/** Emergency builds first, the oldest tag first; 0 between two ordinary builds. */
+const emergencyFirst = (a, b) => (isEmergencyBuild(a) ? 0 : 1) - (isEmergencyBuild(b) ? 0 : 1) || (isEmergencyBuild(a) && isEmergencyBuild(b) ? str(a.emergency.at).localeCompare(str(b.emergency.at)) : 0);
+
+/**
+ * Builds of the Queue in start order: emergency builds first (the oldest tag first, whatever their priority), then
+ * priority (P0 before P3), then the moment they were queued.
+ */
 export function queueOrder(builds, priorityOf = () => 'P2') {
   const rank = (p) => { const n = parseInt(String(p).replace(/^P/, ''), 10); return Number.isInteger(n) ? n : 2; };
-  return [...builds].filter((b) => b.status === 'queued').sort((a, b) => rank(priorityOf(a)) - rank(priorityOf(b)) || str(a.pipeline?.queuedAt).localeCompare(str(b.pipeline?.queuedAt)) || str(a.createdAt).localeCompare(str(b.createdAt)));
+  return [...builds].filter((b) => b.status === 'queued').sort((a, b) => emergencyFirst(a, b) || rank(priorityOf(a)) - rank(priorityOf(b)) || str(a.pipeline?.queuedAt).localeCompare(str(b.pipeline?.queuedAt)) || str(a.createdAt).localeCompare(str(b.createdAt)));
 }
 
 // ------------------------------------------------------------------ step dependencies and claims (Nov 13 2026)
@@ -888,8 +896,17 @@ function noAccountLine(accounts, model) {
  * slot and one account slot on the step's / phase's pinned model (Fable only to accounts with Fable). Nothing is launched
  * under the memory floor, over the agent cap or the VPS hard limit, past the API budget cap or past a build's own
  * budget (pipeline.budgetUsd).
- * Returns { launches: [{ kind, id, step, model, account, accountKind, rule, branch, why }], waits: [{ id, step?, why }],
- *           free, blocked } where `blocked` is the one reason nothing more fits ('' when slots simply ran out).
+ * Emergency builds (isEmergencyBuild) are picked before every other build, in the same round they are first seen (no
+ * wait, no cooldown): their ready steps and their Queue launches come first, in step order with dependencies settled.
+ * Each launch of theirs takes a free emergency place first (slots.emergency.own, else .free), then any free agent
+ * slot; an ordinary build never takes an emergency place. The per-build parallel default does not hold an emergency
+ * build back (its own pipeline.maxParallel still does). The clash rule is the same for every build: a step or build
+ * on a file a running one holds is skipped (a wait line), never blocks the builds behind it, and is picked again in
+ * the first round after the clashing work has ended and a slot is free.
+ * Returns { launches: [{ kind, id, step, model, account, accountKind, rule, branch, why, pool? }], waits: [{ id, step?, why }],
+ *           free, emergencyFree, blocked } where `blocked` is the one reason nothing more fits for an ordinary build
+ * ('' when slots simply ran out), `pool: 'emergency'` marks a launch that took an emergency place and `emergencyFree`
+ * is the emergency places left.
  */
 export function planFill({ slots = {}, accounts = [], running = [], queue = [], pending = [], settings = {}, now = Date.now(), priorityOf = (b) => b?.priority || 'P2' } = {}) {
   const st = normFill(settings);
@@ -897,16 +914,22 @@ export function planFill({ slots = {}, accounts = [], running = [], queue = [], 
   const launches = []; const waits = [];
   let free = Math.max(0, Number(slots?.free) || 0);
   if (slots?.hard?.max) free = Math.min(free, Math.max(0, Number(slots.hard.free) || 0));
+  // the emergency pool's own free places (`own`; a status without it carries them as `free`): only emergency builds take them
+  let eOwn = Math.max(0, Number(slots?.emergency?.own ?? slots?.emergency?.free) || 0);
   const mem = slots?.memory;
   let blocked = '';
-  if (mem && mem.availGb != null && Number(mem.floorGb) > 0 && Number(mem.availGb) < Number(mem.floorGb)) blocked = `memory under the floor (${mem.availGb} GB free, floor ${mem.floorGb} GB)`;
+  const memBlocked = mem && mem.availGb != null && Number(mem.floorGb) > 0 && Number(mem.availGb) < Number(mem.floorGb) ? `memory under the floor (${mem.availGb} GB free, floor ${mem.floorGb} GB)` : '';
+  if (memBlocked) blocked = memBlocked;
   else if (free <= 0) blocked = slots?.hard?.max && Number(slots.hard.free) <= 0 ? `VPS hard build limit reached (${slots.hard.live ?? '?'}/${slots.hard.max} running)` : `no free agent slot (${slots?.used ?? '?'}/${slots?.cap ?? '?'} in use)`;
   let apiSpent = Number(st.budget?.spentUsd) || 0;
   const perLaunch = Number(st.budget?.perLaunchUsd) || 0;
   const buildSpent = new Map(); // build id → API spend counted this round on top of pipeline.spentUsd
   const take = (model, b, item) => {
     const route = b?.pipeline?.route || '';
-    if (blocked) { waits.push({ ...item, why: blocked }); return false; }
+    const em = isEmergencyBuild(b);
+    // an emergency build is held by memory, or when its own places and every agent slot are taken; an ordinary one by `blocked`
+    const held = em ? memBlocked || (eOwn + free <= 0 ? 'every emergency slot and every agent slot is filled' : '') : blocked;
+    if (held) { waits.push({ ...item, why: held }); return false; }
     if (launches.length >= st.maxLaunchesPerRound) { waits.push({ ...item, why: `round limit of ${st.maxLaunchesPerRound} launches reached` }); return false; }
     const pick = pickAccount(acc, model, { route, settings: st });
     if (!pick) { waits.push({ ...item, why: noAccountLine(acc, model) }); return false; }
@@ -914,9 +937,11 @@ export function planFill({ slots = {}, accounts = [], running = [], queue = [], 
     const cap = usd(b?.pipeline?.budgetUsd); const spent = usd(b?.pipeline?.spentUsd) + (buildSpent.get(b?.id) ?? 0);
     if (pick.kind === 'api' && cap > 0 && spent + perLaunch > cap) { waits.push({ ...item, why: `build budget cap reached ($${spent.toFixed(2)} of $${cap.toFixed(2)})` }); return false; }
     if (pick.kind === 'api') { apiSpent += perLaunch; buildSpent.set(b?.id, (buildSpent.get(b?.id) ?? 0) + perLaunch); }
-    pick.account.free -= 1; pick.account.running += 1; free -= 1;
-    if (free <= 0) blocked = 'every agent slot is filled';
-    launches.push({ ...item, model, account: pick.account.name, accountKind: pick.kind, rule: pick.rule });
+    pick.account.free -= 1; pick.account.running += 1;
+    const ownPlace = em && eOwn > 0; // emergency places first, then the agent slots
+    if (ownPlace) eOwn -= 1;
+    else { free -= 1; if (free <= 0) blocked = 'every agent slot is filled'; }
+    launches.push({ ...item, model, account: pick.account.name, accountKind: pick.kind, rule: pick.rule, ...(ownPlace ? { pool: 'emergency' } : {}) });
     return true;
   };
   // files other builds are on right now: every open step of a running build (and of each build launched this round)
@@ -925,14 +950,15 @@ export function planFill({ slots = {}, accounts = [], running = [], queue = [], 
   const live = list(running).filter((b) => b && !b.deleted && (b.status === 'running' || b.status === 'waiting'));
   for (const b of live) occupy(b);
   // 1. parallel-ready steps of running builds
-  for (const b of live) {
+  const fillSteps = (b) => {
     const ready = readySteps(b, { now });
     const claimed = (b.steps ?? []).filter((s) => claimLive(s.claim, now)).length;
     const mainTaken = claimed > 0 ? 0 : 1; // no claim anywhere: the build's own session is on the first ready step
     const parallel = ready.filter((s, i) => isParallelStep(s) && !(mainTaken && i === 0));
     const beside = mainTaken && ready[0] ? [ready[0]] : []; // steps started this round: no file of theirs may be touched twice
     const liveParallel = Math.max(0, claimed - 1); // one live claim is the build's own session
-    const cap = b.pipeline?.maxParallel > 0 ? b.pipeline.maxParallel : st.maxParallelPerBuild;
+    // an emergency build fills every slot it can reach: only its own maxParallel caps it, never the default
+    const cap = b.pipeline?.maxParallel > 0 ? b.pipeline.maxParallel : isEmergencyBuild(b) ? Infinity : st.maxParallelPerBuild;
     let room = Math.max(0, cap - liveParallel);
     for (const s of parallel) {
       const clash = fileClashes(b, s, { now, against: beside });
@@ -940,18 +966,23 @@ export function planFill({ slots = {}, accounts = [], running = [], queue = [], 
       if (room <= 0) { waits.push({ id: b.id, step: s.id, why: `build at its parallel cap (${cap})` }); continue; }
       if (take(s.model, b, { kind: 'step', id: b.id, step: s.id, branch: stepBranch(b, s, { parallel: true }), why: `ready step of a running build: ${dependsOn(b, s).length ? `after ${dependsOn(b, s).join(', ')}` : 'independent'}` })) { room -= 1; beside.push(s); }
     }
-  }
+  };
   // 2. the Queue, by priority then queue time
   const q = queueOrder(list(queue).filter((b) => b && !b.deleted), priorityOf);
-  for (const b of q) {
-    if (isHeld(b)) { waits.push({ id: b.id, why: `on hold${b.pipeline?.heldBy ? ` (${b.pipeline.heldBy})` : ''}` }); continue; }
-    if (!openSteps(b).length) { waits.push({ id: b.id, why: b.steps?.length ? 'every step is done' : 'no steps yet: waiting for the split' }); continue; }
-    if (take(nextModel(b), b, { kind: 'build', id: b.id, step: readySteps(b, { now })[0]?.id ?? openSteps(b)[0].id, branch: stepBranch(b, null), why: `next in the Queue (${priorityOf(b)})` })) occupy(b);
+  const fillQueued = (b) => {
+    if (isHeld(b)) { waits.push({ id: b.id, why: `on hold${b.pipeline?.heldBy ? ` (${b.pipeline.heldBy})` : ''}` }); return; }
+    if (!openSteps(b).length) { waits.push({ id: b.id, why: b.steps?.length ? 'every step is done' : 'no steps yet: waiting for the split' }); return; }
+    if (take(nextModel(b), b, { kind: 'build', id: b.id, step: readySteps(b, { now })[0]?.id ?? openSteps(b)[0].id, branch: stepBranch(b, null), why: isEmergencyBuild(b) ? 'emergency build: ahead of the Queue' : `next in the Queue (${priorityOf(b)})` })) occupy(b);
+  };
+  // emergency builds take their places before any other build is looked at (oldest tag first), then everyone else
+  for (const lane of [true, false]) {
+    for (const b of live.filter((x) => isEmergencyBuild(x) === lane).sort(emergencyFirst)) fillSteps(b);
+    for (const b of q.filter((x) => isEmergencyBuild(x) === lane)) fillQueued(b);
   }
   // 3. Pending, only when auto-queue is on: split builds whose files no running build is on
   if (st.autoQueuePending) {
     const p = list(pending).filter((b) => b && !b.deleted && !b.hidden && b.status === 'pending')
-      .sort((a, b) => prioRank(priorityOf(a)) - prioRank(priorityOf(b)) || str(a.createdAt).localeCompare(str(b.createdAt)));
+      .sort((a, b) => emergencyFirst(a, b) || prioRank(priorityOf(a)) - prioRank(priorityOf(b)) || str(a.createdAt).localeCompare(str(b.createdAt)));
     for (const b of p) {
       if (!openSteps(b).length) { waits.push({ id: b.id, why: b.steps?.length ? 'every step is done' : 'no steps yet: waiting for the split' }); continue; }
       const shared = [...new Set(openSteps(b).flatMap(stepFiles))].filter((f) => busy.has(f));
@@ -959,7 +990,7 @@ export function planFill({ slots = {}, accounts = [], running = [], queue = [], 
       if (take(nextModel(b), b, { kind: 'pending', id: b.id, step: readySteps(b, { now })[0]?.id ?? openSteps(b)[0].id, branch: stepBranch(b, null), why: `auto-queue: Pending build taken (${priorityOf(b)})` })) occupy(b);
     }
   } else if (list(pending).length && !blocked && free > 0) blocked = `${list(pending).length} Pending build${list(pending).length === 1 ? '' : 's'} wait for Brett (auto-queue is off)`;
-  return { launches, waits, free, blocked, at: nowIso(now) };
+  return { launches, waits, free, emergencyFree: eOwn, blocked, at: nowIso(now) };
 }
 
 /** The steps still to do (not done, not skipped). */

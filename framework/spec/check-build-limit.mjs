@@ -142,7 +142,7 @@ rmSync(join(process.env.AXF_SLOTS_DIR, 'build-limit-res.json'), { force: true })
   eq([cE.live, cE.emergency, cE.items.map((i) => i.pool)], [3, 1, ['builds', 'builds', 'builds', 'emergency']], 'counted apart: 3 in the builds pool, 1 in the emergency pool');
   eq([L.decide(cE, lim).ok, L.decide(cE, lim, 'emergency')], [false, { ok: true, live: 1, max: 2, free: 1 }], 'the builds pool is full, the emergency pool has a place');
   eq(L.countLive({ ...fxE, emergency: [] }, lim, {}).live, 4, 'without the grant the same session counts against maxBuilds');
-  // admit: the pool follows the session name; neither pool lends to the other
+  // admit: the pool follows the session name; an ordinary launch never takes an emergency place
   rmSync(join(process.env.AXF_SLOTS_DIR, 'build-limit-res.json'), { force: true });
   const fresh = () => ({ ...fxE, now: Date.now(), alive: () => true }); // the launcher of a reservation is this test: alive
   const refusedOrdinary = L.admit({ mode: 'launch', session: 'axf-limittest-n4', pid: process.pid, facts: fresh() });
@@ -150,11 +150,13 @@ rmSync(join(process.env.AXF_SLOTS_DIR, 'build-limit-res.json'), { force: true })
   const e2 = L.admit({ mode: 'launch', session: 'axf-limittest-rush--s2', pid: process.pid, facts: fresh() });
   eq([e2.ok, e2.pool, e2.live, e2.max], [true, 'emergency', 1, 2], 'the emergency build starts anyway, in the emergency pool');
   const e3 = L.admit({ mode: 'launch', session: 'axf-limittest-rush--s3', pid: process.pid, facts: fresh() });
-  eq([e3.ok, e3.pool, e3.live, e3.max], [false, 'emergency', 2, 2], 'emergency 2 of 2: the third emergency launch is refused');
-  // the ordinary pool empties: an emergency build still may not take one of the orchestrator's places
+  eq([e3.ok, e3.pool, e3.live, e3.max, e3.free], [false, 'emergency', 2, 2, 0], 'emergency 2 of 2 and the orchestrator slots busy: the third emergency launch is refused');
+  // the ordinary pool empties: the emergency build takes the orchestrator's free places (emergency first, then every free slot)
   const idle = { procs: [sh(400, 1), claude(401, 400)], tmux: new Map([['axf-limittest-rush--s1', { pid: 400, created: t0 - 3600e3 }]]), finished: () => false, now: Date.now(), alive: () => true, emergency: ['rush'] };
   const lent = L.admit({ mode: 'launch', session: 'axf-limittest-rush--s3', pid: process.pid, facts: idle });
-  eq([lent.ok, lent.pool, lent.live], [false, 'emergency', 2], 'emergency full with the orchestrator idle: still refused (the pools never lend)');
+  eq([lent.ok, lent.pool, lent.live, lent.free], [true, 'emergency', 2, 3], 'emergency full with the orchestrator idle: the third emergency launch starts in a free orchestrator place');
+  eq(L.poolRoom({ builds: 1, emergency: 4 }, { maxBuilds: 3, emergencySlots: 2 }), { own: 0, lent: 2, buildsUsed: 3, buildsFree: 0, emergencyFree: 0 }, 'lent places count against maxBuilds: never more than maxBuilds + emergencySlots at once');
+  eq([L.decide({ live: 1, emergency: 4 }, { maxBuilds: 3, emergencySlots: 2 }).ok, L.decide({ live: 1, emergency: 3 }, { maxBuilds: 3, emergencySlots: 2 })], [false, { ok: true, live: 2, max: 3, free: 1 }], 'an ordinary launch sees the lent places as taken');
   rmSync(join(process.env.AXF_SLOTS_DIR, 'build-limit-res.json'), { force: true });
   const u = L.usage({ facts: fresh() });
   eq([u.live, u.max, u.free, u.emergency], [3, 3, 0, { live: 1, max: 2, free: 1 }], 'usage: both pools, each with its own cap');
