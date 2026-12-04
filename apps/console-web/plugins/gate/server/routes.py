@@ -49,6 +49,9 @@ Every route runs the plugin's one Node implementation (gate.mjs api <op>), so th
   GET  ci-skip/hold                     the hold on main after a skip: state, the skip, the red run, the fix-forward
   POST ci-skip/decide {id, decision: approve|deny}   personOnly: Brett's own signed-in click, never a token or a session
   GET  ci-skip/rules                    the rule set's ciSkip section: which rules are on and who decides
+  The store watch (gate-store-watch@1, store-watch.mjs; read-only):
+  GET  store-watch [?limit]             the every-minute builds store check: last check, current state, every event
+                                        (row, writer, when, what was stopped, alert sent), read through data-store@1
 
 Writes take `by` and `reason` ({title, description} or text) from the body; `by` defaults to the signed-in user.
 """
@@ -518,7 +521,7 @@ def _node(cli: Path, args: list[str], timeout: int = 90) -> dict[str, Any]:
     try:
         p = subprocess.run(["node", str(cli), *args, "--json"], cwd=ROOT, capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
-        return {"ok": False, "code": "unavailable", "message": f"the build cap could not be read: {str(e)[:200]}"}
+        return {"ok": False, "code": "unavailable", "message": f"{cli.name} could not run: {str(e)[:200]}"}
     lines = p.stdout.strip().splitlines()
     try:
         r = json.loads(lines[-1]) if lines else None
@@ -646,6 +649,19 @@ async def build_cap_set(request: Request) -> JSONResponse:
         if not r.get("ok"):
             return _cap_answer(r, request)
     return _cap_answer(await run_in_threadpool(_node, CAP_CLI, ["status"]), request)
+
+
+# ---------------------------------------------------------------------- the store watch (gate-store-watch@1, store-watch.mjs)
+# The expected-state store watch's own rows on the data store (builds/store-watch/…), shaped for the tab and the MCP
+# tool vps_store_watch. Read-only: nothing here quarantines, stops or alerts.
+WATCH_CLI = PLUGIN_DIR / "store-watch.mjs"
+
+
+@router.get("/store-watch")
+async def store_watch_get(limit: int = 100) -> JSONResponse:
+    """The store watch: when it last checked, its current state and every event, newest first (empty when none)."""
+    r = await run_in_threadpool(_node, WATCH_CLI, ["status", "--limit", str(max(1, min(int(limit), 500)))])
+    return JSONResponse(r, status_code=200 if r.get("ok") else STATUS.get(str(r.get("code")), 500))
 
 
 # ---------------------------------------------------------------------- approval rules (approval-rules@1, approval-rules.mjs)

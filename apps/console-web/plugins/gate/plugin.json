@@ -487,6 +487,19 @@
         "description": "The ciSkip section of the gate rule set: the gate on or off, each rule (docs-only, last-step-only-failure) on or off and ask or auto, hold main until green, the fix-forward model, re-pull after a patch."
       },
       {
+        "id": "store-watch",
+        "route": "GET /store-watch",
+        "title": "Store watch: status and events",
+        "readOnly": true,
+        "tool": "vps_store_watch",
+        "input": {
+          "type": "object",
+          "properties": { "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "the newest events to return (100 when not given)" } },
+          "additionalProperties": false
+        },
+        "description": "The every-minute builds store check (gate-store-watch@1, read through data-store@1): when it last checked, its current state (ok, late, unreadable, mismatch, never run) and every event, newest first: the row nobody asked for, the writer that added it, when, what was stopped, whether it was quarantined and whether the alert was sent. Changes nothing."
+      },
+      {
         "id": "ci-skip-decide",
         "route": "POST /ci-skip/decide",
         "title": "CI skip: approve or deny a skip (Brett only)",
@@ -503,7 +516,7 @@
         "id": "settings-set",
         "route": "PUT /settings",
         "title": "Gate: change plugin settings",
-        "description": "Change the plugin's settings: refreshSec (5-600), historySize (50-20000), defaultTab (rules, build-rules, auto-lander, build-cap, model-triage, approvals, passes, history), runOnMainAfterMerge (true or false: run CI again on main after a merge; published to main as framework/schemas/ci-scope.json with one [skip ci] commit, logged in History)."
+        "description": "Change the plugin's settings: refreshSec (5-600), historySize (50-20000), defaultTab (rules, build-rules, auto-lander, build-cap, model-triage, approvals, store-watch, passes, history), runOnMainAfterMerge (true or false: run CI again on main after a merge; published to main as framework/schemas/ci-scope.json with one [skip ci] commit, logged in History)."
       },
       {
         "id": "build-rules-list",

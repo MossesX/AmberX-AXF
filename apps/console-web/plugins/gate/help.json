@@ -290,6 +290,23 @@
         "kind": "control"
       },
       {
+        "target": "store-watch",
+        "title": "Store watch",
+        "text": "What the every-minute builds store check found: when it last checked, whether it is watching, and every row nobody asked for, with the writer that added it, when, what was stopped and whether your phone was alerted. Same record as `axf gate store-watch` and the vps_store_watch MCP tool. It only shows; the watch itself runs on the VPS."
+      },
+      {
+        "target": "view:gate/tab:store-watch",
+        "title": "Store watch",
+        "text": "State says Watching, Late (no check for over 5 minutes: the timer may be stopped), Store unreadable (nothing is stopped while it cannot be read), Other store or Not run yet. Each event row opens to say why the row was rogue, whether it was quarantined (parked as Rejected), what was stopped and whether the alert went out. No events means the watch has found nothing.",
+        "kind": "screen"
+      },
+      {
+        "target": "cli:gate/store-watch",
+        "title": "axf gate store-watch",
+        "text": "`axf gate store-watch [--limit n] [--json]` prints the state, the last check and every event, newest first. Read-only.",
+        "kind": "control"
+      },
+      {
         "target": "ci-skip",
         "title": "CI skip",
         "text": "When a build may land without CI. CI stays the rule; this gate names the few cases that may skip it (a docs-only change, a build whose only CI failure is on its last step) and by default asks you first."

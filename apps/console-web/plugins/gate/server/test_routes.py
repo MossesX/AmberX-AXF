@@ -27,6 +27,19 @@ os.environ.update(AXF_CI_SCOPE_FILE=str(TMP / "ci-scope.json"))  # the CI switch
 os.environ.update(AXHUB_URL="http://127.0.0.1:9", AXHUB_TOKEN="test-token")  # approval rules: no hub answers here
 os.environ.update(AXF_MODEL_TRIAGE_DIR=str(TMP / "model-triage"), AXF_CLAUDE_SETTINGS_FILE=str(TMP / "no-claude-settings.json"))  # model triage: a scratch rule store
 os.environ.pop("AXF_FABLE_UPGRADE_APPROVAL", None)
+# the store watch reads its rows through data-store@1 (callSync): a fake data-call helper answers list / get from a JSON
+# file of { "<ns>/<path>": {at, data} }; no file = the data store is away
+ROWS = TMP / "store-rows.json"
+FAKE_DATA = TMP / "fake-data-call.mjs"
+FAKE_DATA.write_text("""import { readFileSync } from 'node:fs';
+const req = JSON.parse(readFileSync(0, 'utf8'));
+let rows; try { rows = JSON.parse(readFileSync(process.env.AXF_TEST_STORE_ROWS, 'utf8')); } catch { console.log(JSON.stringify({ ok: false, code: 'unavailable', message: 'axf-data is not answering' })); process.exit(0); }
+const say = (result) => console.log(JSON.stringify({ ok: true, result }));
+if (req.op === 'list') { const pre = `${req.ns}/${req.prefix}`; say({ items: Object.keys(rows).filter((k) => k.startsWith(pre)).sort().map((k) => ({ path: k.slice(req.ns.length + 1), at: rows[k].at, etag: '1-x' })), next: '' }); }
+else if (req.op === 'get') { if (rows[req.key]) say({ data: rows[req.key].data, etag: '1-x' }); else console.log(JSON.stringify({ ok: false, code: 'not_found', message: 'no row' })); }
+else console.log(JSON.stringify({ ok: false, code: 'invalid', message: 'read-only fake' }));
+""")
+os.environ.update(AXF_DATA_CALL_SYNC=str(FAKE_DATA), AXF_TEST_STORE_ROWS=str(ROWS))
 
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -129,6 +142,44 @@ try:
     r = c.post(f"{B}/approval-rules/draft", json={"op": "add", "service": "vps", "rule": {"match": "run", "policy": "veto"}})
     ok(r.status_code == 503 and "nothing was staged" in r.json()["message"], "nothing is staged while axHub can't be read")
     ok(c.put(f"{B}/approval-rules", json={}).status_code in (404, 405) and c.post(f"{B}/approval-rules", json={}).status_code in (404, 405), "no route writes the policy")
+
+    # the store watch (GET store-watch, read-only): the data store away is 503, none yet is an empty list, events newest first
+    r = c.get(f"{B}/store-watch")
+    ok(r.status_code == 503 and r.json()["code"] == "unavailable" and "cannot be read" in r.json()["message"], "GET store-watch: an unreadable data store is 503, never an empty list")
+    ROWS.write_text("{}")
+    w = c.get(f"{B}/store-watch").json()
+    ok(w["ok"] and w["$axf"] == "gate-store-watch@1" and w["events"] == [] and w["state"] == "never" and w["lastCheck"] is None, "GET store-watch: no rows yet is an empty list and 'never run'")
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    rogue = {"$axf": "expected-state-store-event@1", "id": "row-x-1", "at": "2026-12-04T10:00:00.000Z", "kind": "rogue-row", "dryRun": False,
+             "row": {"id": "fix-forward-fake", "title": "Fix forward", "status": "active", "createdAt": "2026-12-04T09:59:30.000Z"},
+             "reason": "not-from-plan-studio", "detail": "", "writer": {"found": True, "by": "axf-fix-forward", "action": "add", "rev": 812, "launcher": {"key": "main-hold"}},
+             "quarantine": {"ok": True, "from": "active"}, "stop": {"ok": True, "targets": ["session axf-fix-forward-fake--x", "unit axf-fix-forward.timer"]}, "alert": {"sent": True, "key": "k"}}
+    later = {**rogue, "id": "row-y-2", "at": "2026-12-04T11:00:00.000Z", "row": {"id": "nobody", "title": "", "status": "queued", "createdAt": ""}, "reason": "missing-id",
+             "writer": {"found": False}, "quarantine": {"ok": False, "error": "conflict"}, "stop": {"ok": False, "error": "", "block": "blk-1"}, "alert": {"sent": False, "why": "notify is off"}}
+    ROWS.write_text(json.dumps({
+        "builds/store-watch/state.json": {"at": now, "data": {"at": now, "baselineAt": "2026-12-04T08:00:00.000Z", "passes": 120, "known": ["a", "b", "c"], "count": 3, "last": {"dryRun": False}}},
+        "builds/store-watch/events/row-x-1.json": {"at": rogue["at"], "data": rogue},
+        "builds/store-watch/events/row-y-2.json": {"at": later["at"], "data": later},
+        "builds/store-watch/events/junk.json": {"at": "2026-12-04T12:00:00.000Z", "data": {"kind": "something-else"}},
+        "builds/other/row.json": {"at": now, "data": {"kind": "rogue-row", "id": "not-mine"}},
+    }))
+    w = c.get(f"{B}/store-watch").json()
+    ok(w["state"] == "ok" and w["lastCheck"] == now and w["rows"] == 3 and w["passes"] == 120, "GET store-watch: the last check and the current state")
+    ok([e["id"] for e in w["events"]] == ["row-y-2", "row-x-1"], "events newest first; unknown kinds and other keys are left out")
+    e = w["events"][1]
+    ok(e["row"]["id"] == "fix-forward-fake" and e["writer"] == "axf-fix-forward" and e["at"] == "2026-12-04T10:00:00.000Z", "an event names the row, the writer and when")
+    ok(e["stopped"] == "session axf-fix-forward-fake--x, unit axf-fix-forward.timer" and e["quarantined"] is True and e["alertSent"] is True, "… what was stopped, the quarantine and the alert")
+    e2 = w["events"][0]
+    ok(e2["writer"] == "" and "Unknown" in e2["writerText"] and "blk-1" in e2["stopped"] and e2["alertSent"] is False and "notify is off" in e2["alertText"], "an unknown writer, nothing stopped and no alert are said plainly")
+    ok(len(c.get(f"{B}/store-watch?limit=1").json()["events"]) == 1, "GET store-watch?limit")
+    data = json.loads(ROWS.read_text()); data["builds/store-watch/state.json"]["data"].update(at="2026-12-04T08:00:00.000Z"); ROWS.write_text(json.dumps(data))
+    ok(c.get(f"{B}/store-watch").json()["state"] == "late", "a last check minutes old is late (the timer runs every minute)")
+    data["builds/store-watch/state.json"]["data"].update(at=now, unreadable={"since": now, "error": "EACCES"}); ROWS.write_text(json.dumps(data))
+    ok(c.get(f"{B}/store-watch").json()["state"] == "unreadable", "an unreadable builds store is the state")
+    ok(c.post(f"{B}/store-watch", json={}).status_code == 405, "the store watch has no write route")
+    cmd = next(x for x in json.loads((HERE.parent / "plugin.json").read_text())["commands"]["items"] if x["id"] == "store-watch")
+    ok(cmd["route"] == "GET /store-watch" and cmd["readOnly"] is True and cmd["tool"] == "vps_store_watch", "the route is a read-only command / MCP tool")
 
     ad = routes.ad_health
     svc = lambda veto: [{"service": "axf-console", "counts": {"veto": veto}}, {"service": "github", "counts": {"veto": 9}}]  # noqa: E731

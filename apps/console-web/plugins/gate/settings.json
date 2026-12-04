@@ -25,6 +25,7 @@
         "build-cap",
         "model-triage",
         "approvals",
+        "store-watch",
         "passes",
         "history"
       ],
