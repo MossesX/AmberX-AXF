@@ -5,7 +5,7 @@
  "rev": 1,
  "source": "orchestrator",
  "by": "orchestrator",
- "shippedAt": "2026-12-04T03:59:51Z",
+ "shippedAt": "2026-12-04T05:28:53Z",
  "build": {
   "id": "lander-merge-the-original-right-6tgq",
   "title": "Lander: merge the original right after its fix lands, smoke test, revert on break",
