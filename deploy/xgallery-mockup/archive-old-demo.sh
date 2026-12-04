@@ -54,7 +54,7 @@ else
   if [ "$code" = 404 ]; then
     node -e 'process.stdout.write(JSON.stringify({ name: process.argv[1], description: process.argv[2], private: true, auto_init: false }))' "$REPO_NAME" "$DESC" > "$WORK/create.json"
     code="$(gh_api POST /user/repos "$WORK/create.json")"
-    [ "$code" = 201 ] || die "repo create failed (HTTP $code): $(node -e 'try{console.log(require(process.argv[1]).message)}catch{}' "$WORK/api.json")"
+    [ "$code" = 201 ] || die "repo create failed (HTTP $code): $(node -e 'try{console.log(require(process.argv[1]).message)}catch{}' "$WORK/api.json"). Either authorize the GitHub App (console: Settings > Plugins > GitHub > Authorize) or create the empty private repo $OWNER/$REPO_NAME by hand, then run this again."
     log "created $OWNER/$REPO_NAME"
   elif [ "$code" != 200 ]; then
     die "repo lookup failed (HTTP $code)"
