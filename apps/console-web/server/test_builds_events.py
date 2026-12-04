@@ -260,6 +260,68 @@ def test_no_runtime_file_writes() -> None:
         assert word not in src, f"builds_events.py keeps its state in memory ({word})"
 
 
+def table_read(store: dict[str, Any], since: int | None = None) -> dict[str, Any]:
+    """The orchestrator's GET /table as it reads: a shared read (readcache, stale served while it refreshes), then
+    `unchanged` when the store is still at the rev the screen holds."""
+    import readcache
+
+    res = readcache.cached("build-orchestrator:table:00", lambda: {"ok": True, "rev": store["rev"], "rows": [b["id"] for b in store["builds"] if not b.get("deleted")]}, ttl=60)
+    if since is not None and res["rev"] == since:
+        return {"ok": True, "unchanged": True, "rev": since}
+    return res
+
+
+def test_delete_then_event_reads_fresh() -> None:
+    """A build deleted from the store, then its event: the screen's re-read gets the rows without it. Before the fix the
+    shared read answered with the old rows at the old rev, the screen took `unchanged`, and the deleted build stayed."""
+    import readcache
+
+    readcache.invalidate("build-orchestrator:")
+
+    async def run() -> None:
+        store: dict[str, Any] = {"rev": 5, "builds": [{"id": "keep"}, {"id": "gone"}]}
+        hub = BE.Hub(marker=lambda: "1:", watch_s=0)  # the real invalidation: readcache + builds_store
+        screen = await opened(hub)
+        shown = table_read(store)
+        assert shown["rows"] == ["keep", "gone"] and shown["rev"] == 5
+        store["builds"][1]["deleted"] = True
+        store["rev"] = 6
+        # without an event the shared read still holds the old rows: this is what a screen saw
+        assert table_read(store, since=5)["unchanged"] is True
+        hub.command({"build": "gone", "state": "deleted", "rev": 6})
+        ev = parse(await asyncio.wait_for(screen.__anext__(), 2))
+        assert ev["data"]["build"] == "gone" and ev["data"]["rev"] == 6
+        # the screen's re-read on that event (since = the rev it holds): the fresh rows, without the deleted build
+        again = table_read(store, since=shown["rev"])
+        assert again.get("unchanged") is None and again["rev"] == 6 and again["rows"] == ["keep"], again
+        # status and step changes go the same way, and so does a change only the watcher saw
+        store["builds"].append({"id": "new"})
+        store["rev"] = 7
+        hub.publish({"build": "", "state": "", "rev": 7, "at": BE._now()})
+        await asyncio.wait_for(screen.__anext__(), 2)
+        assert table_read(store, since=6)["rows"] == ["keep", "new"]
+        assert hub.status()["invalidated"] == 2
+        await screen.aclose()
+
+    asyncio.run(run())
+    readcache.invalidate("build-orchestrator:")
+
+
+def test_invalidate_failure_still_sends() -> None:
+    async def run() -> None:
+        def boom() -> None:
+            raise RuntimeError("cache gone")
+
+        hub = BE.Hub(marker=lambda: "1:", watch_s=0, invalidate=boom)
+        s = await opened(hub)
+        assert hub.command(EV)["delivered"] == 1
+        assert parse(await asyncio.wait_for(s.__anext__(), 2))["data"] == EV
+        assert hub.status()["invalidated"] == 0
+        await s.aclose()
+
+    asyncio.run(run())
+
+
 if __name__ == "__main__":
     test_command_fans_out_to_two_subscribers()
     test_command_route_through_http()
@@ -268,4 +330,6 @@ if __name__ == "__main__":
     test_watcher_runs_only_while_someone_is_connected()
     test_stream_heartbeat_disconnect_and_slow_screen()
     test_no_runtime_file_writes()
-    print("builds events: command fans out to two subscribers, watcher emits on a rev change, auth refused without token, heartbeat + disconnect + slow screen OK")
+    test_delete_then_event_reads_fresh()
+    test_invalidate_failure_still_sends()
+    print("builds events: delete then event reads fresh, command fans out to two subscribers, watcher emits on a rev change, auth refused without token, heartbeat + disconnect + slow screen OK")

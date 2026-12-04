@@ -23,6 +23,14 @@ before the cut). When it moved and no command arrived for it, the watcher emits 
 state empty: "something changed"), so a missed command still refreshes every screen. With nobody connected nothing
 is polled.
 
+Every event first drops the console's shared reads of the builds store (readcache keys under STORE_READS, and
+builds_store's own short cache), so the read a screen makes on the event is answered from the store as it is now. Before
+this, the shared table read (stale-while-revalidate) answered the re-read with the rows from before the change at the
+old rev; the table took that as `unchanged` and kept a deleted build on screen until a manual refresh.
+
+A screen that reconnects (console restart, proxy drop) reads everything again by itself (build-orchestrator
+web/live-core.mjs): events sent while it was away are not replayed.
+
 Nothing is written to disk: subscribers, the last revision seen and the counters live in memory.
 """
 from __future__ import annotations
@@ -43,6 +51,8 @@ WATCH_S = 3.0  # the fallback watcher's beat
 HEARTBEAT_S = 20.0  # an idle stream gets a comment line this often
 QUEUE_MAX = 64  # events a slow screen may have waiting; past it they fold into one "read again"
 RETRY_MS = 3000  # what a dropped EventSource waits before it reconnects
+# the console's shared reads that hold builds store data (server/readcache.py keys): dropped on every event
+STORE_READS = ("build-orchestrator:", "builds-page:")
 
 _BUILD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$")
 _STATE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
@@ -79,8 +89,10 @@ class Hub:
     """Every connected screen, and the watcher that covers a missed command. `marker` reads what changes when the
     builds store does (default: builds_store.marker); it runs off the event loop, because it may ask axf-data."""
 
-    def __init__(self, marker: Callable[[], str] | None = None, *, watch_s: float = WATCH_S, heartbeat_s: float = HEARTBEAT_S) -> None:
+    def __init__(self, marker: Callable[[], str] | None = None, *, watch_s: float = WATCH_S, heartbeat_s: float = HEARTBEAT_S,
+                 invalidate: Callable[[], None] | None = None) -> None:
         self._marker = marker
+        self._invalidate = invalidate
         self.watch_s = watch_s
         self.heartbeat_s = heartbeat_s
         self._subs: set[asyncio.Queue[dict[str, Any]]] = set()
@@ -90,6 +102,26 @@ class Hub:
         self._commands_seen = 0  # … as of the watcher's last look
         self.sent = 0
         self.watched = 0  # events the watcher had to send itself
+        self.invalidated = 0  # times the shared store reads were dropped
+
+    # ---------------------------------------------------------------- the shared reads
+
+    def invalidate(self) -> None:
+        """Drop every shared read of the builds store, so the read a screen makes on this event sees the change.
+        Never raises: an event still goes out when a cache could not be dropped (the next poll reads fresh)."""
+        try:
+            if self._invalidate is not None:
+                self._invalidate()
+            else:
+                import builds_store
+                import readcache
+
+                for prefix in STORE_READS:
+                    readcache.invalidate(prefix)
+                builds_store.clear()
+            self.invalidated += 1
+        except Exception:  # noqa: BLE001 - see above
+            pass
 
     # ---------------------------------------------------------------- subscribers
 
@@ -99,7 +131,9 @@ class Hub:
 
     def publish(self, event: dict[str, Any]) -> int:
         """Fan one event out to every connection. A screen that is not reading (its queue is full) keeps one
-        "read again" in place of the backlog: it never holds the others up and never grows without bound."""
+        "read again" in place of the backlog: it never holds the others up and never grows without bound. The shared
+        store reads are dropped first, connected screens or not: the next read anywhere sees the change."""
+        self.invalidate()
         for q in list(self._subs):
             if q.full():
                 while not q.empty():
@@ -198,7 +232,7 @@ class Hub:
         self._task = None
 
     def status(self) -> dict[str, Any]:
-        return {"$axf": SCHEMA, "subscribers": len(self._subs), "sent": self.sent, "watched": self.watched, "commands": self._commands, "watching": self._task is not None and not self._task.done()}
+        return {"$axf": SCHEMA, "subscribers": len(self._subs), "sent": self.sent, "watched": self.watched, "invalidated": self.invalidated, "commands": self._commands, "watching": self._task is not None and not self._task.done()}
 
 
 HUB = Hub()
