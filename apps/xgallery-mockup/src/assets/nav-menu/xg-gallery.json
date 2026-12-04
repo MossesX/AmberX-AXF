@@ -13,6 +13,7 @@
     "style": "list",
     "sections": [],
     "density": "roomy",
-    "indicator": "fill"
+    "indicator": "fill",
+    "builtFor": "app:xgallery-mockup"
   }
 }
