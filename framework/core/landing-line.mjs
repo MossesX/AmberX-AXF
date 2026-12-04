@@ -35,6 +35,12 @@
  * check is owed (only when main is no longer the fix's merge commit), `check` is refused in landing-on-fix, and the
  * smoke test on main (SMOKE_CHECKS) is what stands between the merge and `landed`.
  *
+ * A stopped build never blocks the line (Brett, Dec 4 2026: a stopped build finished, kept first place, and nothing
+ * behind it landed). An entry that carries a `hold` (the stop's reason in plain words) is never first among the entries
+ * that can land: it joins behind them, an `add` that says it is stopped takes it out of the slot and puts it there, and
+ * the same `add` without the hold (the stop was lifted) releases it back to its place by age. `waitReason` says in
+ * one word and one line why each entry is not landing right now (WAIT_CODES).
+ *
  * A cancelled, superseded or stale CI run is never a verdict: a result is only success (green) or failure / timed_out
  * (red). Everything else re-runs on the same head and is logged as a retry on the attempt, never as a failure.
  */
@@ -85,13 +91,29 @@ export const STATE_TONE = Object.freeze({
   'merged-after-fix': 'accent', 'smoke-running': 'info', 'smoke-passed': 'ok', 'fix-merge-failed': 'danger',
 });
 
+/**
+ * Why an entry is not landing right now, one word (`waitReason`):
+ *   held       it is stopped / not ready (`hold`): passed over, behind the ones that can land, until it is released
+ *   stopped    paused by hand: it keeps its place and is passed over until it is resumed
+ *   ci         its CI run on the head has no verdict yet
+ *   main-hold  nothing new starts: the line is off, or the host says main is held (main-hold@1)
+ *   fix-pr     its fix is on the way (a fix PR off main, a conflict fix on the branch, a fix after a failed fix merge)
+ *   behind     it waits for the entry ahead of it
+ *   next       nothing is ahead of it: it is the next one the runner starts
+ * '' for an entry that is landing (it waits for nothing).
+ */
+export const WAIT_CODES = Object.freeze(['held', 'stopped', 'ci', 'main-hold', 'fix-pr', 'behind', 'next']);
+
 /** How one attempt ended. */
 export const ATTEMPT_RESULTS = Object.freeze(['landed', 'retry', 'red', 'conflict', 'aborted', 'reverted']);
 
 /**
  * Events the runner and the hands (console, CLI, MCP, voice) send. `by` on a hand event says who (Brett, an agent).
  *   add            a finished build / PR joins at the back        { entry }   (an entry with `fixFor` is a fix build: it
- *                  goes in right ahead of its original, which is fix-open from then on)
+ *                  goes in right ahead of its original, which is fix-open from then on). A stopped one (`entry.hold`,
+ *                  the reason) joins held, behind every entry that can land. For an entry already in the line only
+ *                  the stop is read: with a hold it is held (out of the slot, behind the ones that can land); without
+ *                  one a held entry is released and returns to its place by age
  *   start          the first waiting entry takes the slot          (the runner)
  *   merged-main    main merged into the branch                     { sha }
  *   conflict       merging main hit a code conflict → fix-filed    { files }
@@ -281,6 +303,34 @@ export function next(line) {
   return (line.entries || []).find((e) => (e.state === 'waiting' || e.state === 'fix-landed') && !e.hold) || null;
 }
 
+/** Is the entry held (stopped, not ready): it carries a reason and nothing starts it until the reason is gone? */
+export const isHeld = (e) => !!e?.hold;
+/** The short name an entry goes by in a sentence: "#701", else its build id. */
+export const entryName = (e) => (e?.pr ? `#${e.pr}` : e?.build || e?.id || '');
+
+/**
+ * Why entry `e` is not landing right now → { code, text }: one of WAIT_CODES and one plain line. Pure. `mainHold` is
+ * the host's word that main is held (main-hold@1: its reason, '' when main is free); the line being off reads the same.
+ * { code: '', text: '' } for an entry that is landing.
+ */
+export function waitReason(line, e, { mainHold = '' } = {}) {
+  if (!e) return { code: '', text: '' };
+  const fix = lastFix(e);
+  if (e.hold && !IN_FLIGHT.includes(e.state)) return { code: 'held', text: `held: ${e.hold}. It returns to the line when it is released.` };
+  if (e.state === 'paused') return { code: 'stopped', text: `stopped: ${e.outcome?.text || 'paused by hand'}. It keeps its place and goes on when it is resumed.` };
+  if (e.state === 'fix-pending') return { code: 'fix-pr', text: `waiting for its fix PR: attempt ${fix?.n || 1} is being made off main` };
+  if (e.state === 'fix-open') return { code: 'fix-pr', text: `waiting for its fix PR${fix?.pr ? ` #${fix.pr}` : fix?.build ? ` ${fix.build}` : ''} (attempt ${fix?.n || 1})` };
+  if (e.state === 'fix-filed') return { code: 'fix-pr', text: `waiting for a fix on its branch${e.fix?.id ? ` (${e.fix.id})` : ''}` };
+  if (e.state === 'fix-merge-failed') return { code: 'fix-pr', text: `waiting for a fix: its merge broke the smoke test on main and was reverted${e.fix?.id ? ` (${e.fix.id})` : ''}` };
+  if (e.state === 'checking' && e.ci?.verdict !== 'green') return { code: 'ci', text: e.ci?.verdict === 'retry' ? 'waiting on CI: the run was cancelled or stale, it runs again on the same head' : 'waiting on CI' };
+  if (e.state !== 'waiting' && e.state !== 'fix-landed') return { code: '', text: '' };
+  const busy = inFlight(line);
+  const ahead = busy && busy.id !== e.id ? busy : (line?.entries || []).find((x) => (x.state === 'waiting' || x.state === 'fix-landed') && !x.hold);
+  if (line?.on === false || mainHold) return { code: 'main-hold', text: str(mainHold, 300) || 'the line is off: nothing new starts until it is on again' };
+  if (ahead && ahead.id !== e.id) return { code: 'behind', text: `behind ${ahead.build ? `build ${ahead.build}` : entryName(ahead)}${ahead.pr && ahead.build ? ` (#${ahead.pr})` : ''}` };
+  return { code: 'next', text: 'next to land' };
+}
+
 /**
  * How an original lands once its fix PR merged green (Brett, Dec 2 2026): right away, with no second CI run. Pure.
  *   → { ok, ci: false, clashCheck, why }
@@ -395,7 +445,27 @@ export function transition(line, ev) {
 
   if (type === 'add') {
     const e = normEntry(ev.entry || ev, at);
-    if (L.entries.some((x) => x.id === e.id)) return L; // already in the line
+    const at0 = L.entries.findIndex((x) => x.id === e.id);
+    if (at0 >= 0) {
+      // already in the line: only its stop is read. Stopped → held, out of the slot and behind the ones that can land;
+      // the stop lifted → released, back to its place by age. Anything else: nothing changes
+      const was = L.entries[at0];
+      if (e.hold && e.hold !== was.hold && !ON_MAIN.includes(was.state) && !isFixEntry(was)) {
+        let held = { ...was, hold: e.hold, since: at };
+        if (IN_FLIGHT.includes(was.state)) held = { ...closeAttempt(held, at, 'aborted', { why: `stopped while ${was.state}: ${e.hold}`.slice(0, 300) }), state: was.state === 'landing-on-fix' ? 'fix-landed' : 'waiting' };
+        if (held.state === 'waiting') { delete held.ci; delete held.mainMoved; }
+        L.entries.splice(at0, 1);
+        L.entries.splice(heldPlace(L.entries, held), 0, held);
+        return bump(L);
+      }
+      if (!e.hold && was.hold) {
+        const free = { ...was, since: at }; delete free.hold;
+        L.entries.splice(at0, 1);
+        L.entries.splice(agePlace(L.entries, free), 0, free);
+        return bump(L);
+      }
+      return L;
+    }
     const done = L.history.find((x) => x.id === e.id && x.state === 'landed' && x.head && x.head === e.head);
     if (done) return L; // this head already landed
     if (e.fixFor) {
@@ -409,7 +479,8 @@ export function transition(line, ev) {
       L.entries.splice(k, 0, fixEntry);
       return bump(L);
     }
-    L.entries.push(e);
+    // at the back of the ones that can land: a held entry (stopped, not ready) never stands ahead of one that can go
+    L.entries.splice(e.hold ? heldPlace(L.entries, e) : backPlace(L.entries), 0, e);
     return bump(L);
   }
 
@@ -661,6 +732,28 @@ export function transition(line, ev) {
   }
 }
 
+/** A held entry that waits (it is passed over; nothing starts it). */
+const heldWaiting = (e) => !!e.hold && !IN_FLIGHT.includes(e.state);
+/** Where the held entries at the back of the line begin (entries.length when the last entry is not held). */
+function backPlace(entries) {
+  let k = entries.length;
+  while (k > 0 && heldWaiting(entries[k - 1])) k -= 1;
+  return k;
+}
+/** Where a held entry goes: behind every entry that is not held, among the held ones by age (oldest first). */
+function heldPlace(entries, e) {
+  let k = entries.length;
+  while (k > 0 && heldWaiting(entries[k - 1]) && String(entries[k - 1].addedAt || '') > String(e.addedAt || '')) k -= 1;
+  return k;
+}
+/** Where a released entry returns to: ahead of the first waiting entry that joined when it did or later, never ahead of the one in flight, else the back of the ones that can land. */
+function agePlace(entries, e) {
+  const floor = entries.findIndex((x) => IN_FLIGHT.includes(x.state)) + 1;
+  const back = backPlace(entries);
+  for (let k = floor; k < back; k++) if (entries[k].state === 'waiting' && !entries[k].hold && !isFixEntry(entries[k]) && String(entries[k].addedAt || '') >= String(e.addedAt || '')) return k;
+  return Math.max(floor, back);
+}
+
 /**
  * Put entry `id` at index `to` among the line's entries (0 = front). The in-flight entry, if any, keeps the front: no
  * move puts anything ahead of what is being landed right now. Pure.
@@ -740,6 +833,8 @@ export function view(line) {
     ...(e.fixes?.length ? { fixes: e.fixes.map((f) => ({ n: f.n, build: f.build, branch: f.branch, pr: f.pr, state: f.state, label: STATE_LABEL[f.state], tone: STATE_TONE[f.state], at: f.at })), fixAttempt: lastFix(e).n } : {}),
     ...(e.fixFor ? { fixFor: { entry: e.fixFor.entry, build: e.fixFor.build, attempt: e.fixFor.attempt } } : {}),
     ...(e.needsLook ? { needsLook: true } : {}), ...(e.ci?.by ? { verdict: e.ci.by } : {}),
+    // why it is not landing right now (WAIT_CODES): one word and one plain line
+    wait: waitReason(line, e), ...(e.hold ? { held: true } : {}),
     // merged after its fix: the merge on main, how the smoke test stands, and what a failed one cost
     ...(e.afterFix ? { afterFix: { fix: e.afterFix.fix, pr: e.afterFix.pr, mergeSha: e.afterFix.mergeSha, clash: e.afterFix.clash } } : {}),
     ...(e.smoke ? { smoke: { state: e.smoke.state, checks: [...e.smoke.checks], ...(e.smoke.failed ? { failed: [...e.smoke.failed] } : {}) } } : {}),
@@ -877,7 +972,7 @@ export function migrateMergeQueue(queue, control = {}, { at = new Date().toISOSt
 
 /** The commands, declared once: the CLI, the REST routes, MCP (plugin-commands@1) and voice say the same words. */
 export const LINE_COMMANDS = Object.freeze([
-  { id: 'landing-list', method: 'GET', path: '/landing', cli: 'list', title: 'Landing line: the line', description: 'Every finished build / PR in the landing line in order: title, agent, state (waiting, merging main in, regenerating, checking, landing, fix filed, fix pending, fix PR open, fix landed, landing on the fix, merged after its fix, smoke test running, smoke test passed, fix merge failed, paused), attempts, why, and under each build its fix PRs.', effect: 'read' },
+  { id: 'landing-list', method: 'GET', path: '/landing', cli: 'list', title: 'Landing line: the line', description: 'Every finished build / PR in the landing line in order: title, agent, why it waits (held, stopped, waiting on CI, main hold, fix PR, behind another build), state (waiting, merging main in, regenerating, checking, landing, fix filed, fix pending, fix PR open, fix landed, landing on the fix, merged after its fix, smoke test running, smoke test passed, fix merge failed, paused), attempts, why, and under each build its fix PRs.', effect: 'read' },
   { id: 'landing-add', method: 'POST', path: '/landing/add', cli: 'add', title: 'Landing line: add', description: 'Put a PR (or a finished build) at the back of the landing line.', effect: 'write', input: { pr: 'PR number', build: 'build id (when there is no PR yet)' } },
   { id: 'landing-pause', method: 'POST', path: '/landing/pause', cli: 'pause', title: 'Landing line: pause one', description: 'Pause one entry: it keeps its place but is passed over until it is resumed.', effect: 'write', input: { pr: 'PR number or build id', why: 'optional reason' } },
   { id: 'landing-resume', method: 'POST', path: '/landing/resume', cli: 'resume', title: 'Landing line: resume one', description: 'Resume a paused entry: it waits in its place again.', effect: 'write', input: { pr: 'PR number or build id' } },

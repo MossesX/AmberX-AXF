@@ -3,11 +3,13 @@
  * landing-line@1 conformance: one line, one entry at a time, cancelled runs are never a verdict, red CI is fixed by its
  * own PR off main (never a re-run or a fix on the branch) and the line moves on, the original merges right after its green fix
  * with no second CI run (a clash check only when main moved), a smoke test on main decides and a failed one is reverted
- * (fix-merge-failed), hands can pause / skip / move, and the merge queue migrates in its old order.
+ * (fix-merge-failed), hands can pause / skip / move, a stopped build never keeps first place (held behind the ones that
+ * can land, back by age when released, a `why` on every waiting entry), and the merge queue migrates in its old order.
  *   node framework/spec/check-landing-line.mjs           check
  *   node framework/spec/check-landing-line.mjs --write   regenerate the expected output of fixtures/landing-line-migrate.json
- *                                                        fixtures/landing-line-fix-pr.json and
- *                                                        fixtures/landing-line-merge-after-fix.json
+ *                                                        fixtures/landing-line-fix-pr.json,
+ *                                                        fixtures/landing-line-merge-after-fix.json and
+ *                                                        fixtures/landing-line-stopped.json
  */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,12 +18,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../core/landing-line.mjs';
 import { fixBranchName, isFixBranch, FIX_BRANCH_PREFIX } from '../core/fix-pr.mjs';
+import * as CLI from '../cli/landing-line.mjs';
 import { clashBounceStep } from '../../apps/console-web/plugins/build-orchestrator/pipeline-core.mjs'; // land-clash bounce: the dispatcher's side of a conflict (axf-plugin:build-orchestrator)
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FIX = join(ROOT, 'framework/spec/fixtures/landing-line-migrate.json');
 const FIX_PR = join(ROOT, 'framework/spec/fixtures/landing-line-fix-pr.json');
 const AFTER_FIX = join(ROOT, 'framework/spec/fixtures/landing-line-merge-after-fix.json');
+const STOPPED = join(ROOT, 'framework/spec/fixtures/landing-line-stopped.json');
 const SCHEMA = JSON.parse(readFileSync(join(ROOT, 'framework/schemas/landing-line.json'), 'utf8'));
 const WRITE = process.argv.includes('--write');
 let n = 0; const t = (name, fn) => { try { fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
@@ -725,6 +729,165 @@ t('holds: a not-ready entry is passed over, never started by force', () => {
   assert.throws(() => L.transition(l, { type: 'start', id: 'pr-701', at: T(1) }), /held/);
   assert.equal(L.view(l).items[0].why, 'not ready: its screenshots wait for Brett in UI Review');
 });
+// ------------------------------------------------------------------ a stopped build never blocks the line
+
+// The stopped-build scenario every port replays (fixtures/landing-line-stopped.json). 704 finished while it was stopped
+// and joins held; 705 joins after it and still stands ahead; 701 is stopped at the front and gives the place up; 702 is
+// stopped while its CI runs and gives the slot up; 703 and 705 land; 701 is released, returns to the front and lands.
+const STOP_WHY = 'stopped by Brett: it waits for the skins build';
+const stopEntry = (pr, k, hold) => ({ pr, build: `b${pr}`, branch: `claude/b${pr}`, title: `Build ${pr}`, head: sha(k), ...(hold ? { hold } : {}) });
+const landIt = (pr, k, t0, main) => [
+  { type: 'start', id: `pr-${pr}`, at: T(t0), mainSha: sha('f', main) },
+  { type: 'merged-main', id: `pr-${pr}`, at: T(t0 + 1), sha: sha('a', k) },
+  { type: 'regenerated', id: `pr-${pr}`, at: T(t0 + 2), head: sha('b', k) },
+  { type: 'check', id: `pr-${pr}`, at: T(t0 + 3), runs: [run('success', sha('b', k))] },
+  { type: 'landed', id: `pr-${pr}`, at: T(t0 + 4), sha: sha('e', k) },
+];
+const STOP_EVENTS = [
+  { type: 'add', at: T(1), entry: stopEntry(704, '4', STOP_WHY) },
+  { type: 'add', at: T(2), entry: stopEntry(705, '5') },
+  { type: 'add', at: T(3), entry: stopEntry(701, '1', 'stopped by Brett') },
+  { type: 'start', id: 'pr-702', at: T(4), mainSha: sha('f', 1) },
+  { type: 'merged-main', id: 'pr-702', at: T(5), sha: sha('a', 2) },
+  { type: 'regenerated', id: 'pr-702', at: T(6), head: sha('b', 2) },
+  { type: 'check', id: 'pr-702', at: T(7), runs: [run('', sha('b', 2), 'ci', 'in_progress')] },
+  { type: 'add', at: T(8), entry: stopEntry(702, '2', 'stopped: its plan changed') },
+  ...landIt(703, 3, 9, 1),
+  ...landIt(705, 5, 14, 3),
+  { type: 'add', at: T(19), entry: stopEntry(701, '1') },
+  ...landIt(701, 1, 20, 5),
+  { type: 'add', at: T(25), entry: stopEntry(704, '4') },
+  { type: 'add', at: T(26), entry: stopEntry(702, '2') },
+];
+const STOP_IN = { line: fresh(), events: STOP_EVENTS };
+const stopStep = (k) => { const l = replay(STOP_IN.line, STOP_EVENTS, k + 1); return { order: l.entries.map((e) => e.id), next: L.next(l)?.id || '', states: Object.fromEntries([...l.entries, ...l.history].map((e) => [e.id, e.state])), why: Object.fromEntries(l.entries.map((e) => [e.id, L.waitReason(l, e)])) }; };
+const stopActual = { line: replay(STOP_IN.line, STOP_EVENTS), steps: STOP_EVENTS.map((_, k) => stopStep(k)) };
+if (WRITE) { writeFileSync(STOPPED, `${JSON.stringify({ $axf: 'landing-line-stopped@1', note: 'Generated by framework/spec/check-landing-line.mjs --write; every port applies `in.events` to `in.line` in order and must answer `out.line`, with `out.steps[k]` after event k: the line order, the entry the runner starts next, every state, and why each entry waits (waitReason: { code, text }). A stopped build never keeps first place: an `add` with a hold holds it behind the ones that can land, the same `add` without one releases it.', in: STOP_IN, out: stopActual }, null, 1)}\n`); console.log(`wrote ${STOPPED}`); }
+const fxStop = JSON.parse(readFileSync(STOPPED, 'utf8'));
+t('stopped fixture: inputs are the ones in this file', () => assert.ok(same(fxStop.in, STOP_IN), 'inputs drifted: run with --write'));
+t('stopped fixture replay: the line, and the order, next entry, states and reasons on the way', () => { assert.deepEqual(stopActual.line, fxStop.out.line); assert.deepEqual(stopActual.steps, fxStop.out.steps); });
+t('stopped fixture: every line on the way fits the schema', () => { for (let k = 1; k <= STOP_EVENTS.length; k++) schemaOk(replay(STOP_IN.line, STOP_EVENTS, k), `after event ${k}`); });
+t('stopped: a build that finished while stopped joins held, behind every entry that can land, and later builds stand ahead of it', () => {
+  const s = stopActual.steps;
+  assert.deepEqual(s[0].order, ['pr-701', 'pr-702', 'pr-703', 'pr-704']);
+  assert.deepEqual(s[0].why['pr-704'], { code: 'held', text: `held: ${STOP_WHY}. It returns to the line when it is released.` });
+  assert.deepEqual(s[1].order, ['pr-701', 'pr-702', 'pr-703', 'pr-705', 'pr-704'], '705 joined after the held one and still stands ahead of it');
+  // alone in the line a held entry is first by place only: nothing is started, and the next one to join goes ahead
+  let l = L.transition(L.emptyLine(T(0)), { type: 'add', at: T(1), entry: stopEntry(704, '4', STOP_WHY) });
+  assert.equal(L.next(l), null);
+  l = L.transition(l, { type: 'add', at: T(2), entry: stopEntry(705, '5') });
+  assert.deepEqual(l.entries.map((e) => e.id), ['pr-705', 'pr-704']); assert.equal(L.next(l).id, 'pr-705');
+});
+t('stopped: the first entry, stopped, gives first place up at once and the next one lands', () => {
+  const s = stopActual.steps;
+  assert.equal(fresh().entries[0].id, 'pr-701');
+  assert.deepEqual(s[2].order, ['pr-702', 'pr-703', 'pr-705', 'pr-701', 'pr-704'], 'held ones behind, oldest first');
+  assert.equal(s[2].next, 'pr-702'); assert.equal(s[2].why['pr-701'].code, 'held'); assert.equal(s[2].states['pr-701'], 'waiting');
+  assert.deepEqual(s[2].why['pr-702'], { code: 'next', text: 'next to land' });
+  assert.deepEqual(s[2].why['pr-703'], { code: 'behind', text: 'behind build b702 (#702)' });
+  const l = replay(STOP_IN.line, STOP_EVENTS, 3);
+  assert.throws(() => L.transition(l, { type: 'start', id: 'pr-701', at: T(4) }), /held: stopped by Brett/);
+  assert.deepEqual(L.transition(l, { type: 'add', at: T(4), entry: stopEntry(701, '1', 'stopped by Brett') }), l, 'the same stop again changes nothing');
+});
+t('stopped: an entry stopped while it is in flight gives the slot up (attempt aborted, never a failure) and the line moves on', () => {
+  const s = stopActual.steps;
+  assert.deepEqual(s[6].why['pr-702'], { code: 'ci', text: 'waiting on CI' }); assert.equal(s[6].why['pr-703'].text, 'behind build b702 (#702)');
+  assert.deepEqual(s[7].order, ['pr-703', 'pr-705', 'pr-701', 'pr-702', 'pr-704']); assert.equal(s[7].next, 'pr-703'); assert.equal(s[7].states['pr-702'], 'waiting');
+  const e = L.findEntry(replay(STOP_IN.line, STOP_EVENTS, 8), 'pr-702');
+  assert.equal(e.attempts[0].result, 'aborted'); assert.match(e.attempts[0].why, /^stopped while checking: stopped: its plan changed/); assert.ok(!e.ci && !e.fixes, 'no verdict, no fix: it was stopped, it did not fail');
+  assert.deepEqual(s[12].states, { 'pr-705': 'waiting', 'pr-701': 'waiting', 'pr-702': 'waiting', 'pr-704': 'waiting', 'pr-703': 'landed' });
+  assert.equal(s[17].states['pr-705'], 'landed'); assert.equal(s[17].next, '', 'only held entries are left: nothing starts, nothing is blocked');
+});
+t('stopped: released, it returns to the line at its place by age and lands; a release never passes the one in flight', () => {
+  const s = stopActual.steps;
+  assert.deepEqual(s[18].order, ['pr-701', 'pr-702', 'pr-704']); assert.equal(s[18].next, 'pr-701'); assert.deepEqual(s[18].why['pr-701'], { code: 'next', text: 'next to land' });
+  assert.equal(s[23].states['pr-701'], 'landed');
+  assert.deepEqual(s[25].order, ['pr-702', 'pr-704'], 'both released: back in the order they joined'); assert.equal(s[25].next, 'pr-702');
+  assert.ok(!stopActual.line.entries.some((e) => e.hold));
+  // 701 is released while 702 is in flight and 703 (younger) waits: it goes ahead of 703, behind 702
+  let l = L.transition(fresh(), { type: 'add', at: T(1), entry: stopEntry(701, '1', 'stopped by Brett') });
+  l = fly(l, 'pr-702', 2);
+  l = L.transition(l, { type: 'add', at: T(6), entry: stopEntry(701, '1') });
+  assert.deepEqual(l.entries.map((e) => e.id), ['pr-702', 'pr-701', 'pr-703']); assert.equal(L.inFlight(l).id, 'pr-702');
+  assert.deepEqual(L.waitReason(l, L.findEntry(l, 'pr-701')), { code: 'behind', text: 'behind build b702 (#702)' });
+  schemaOk(l, 'released behind the one in flight');
+});
+t('stopped: an entry whose merge is on main and a fix entry are never held; a held original keeps its fix chain', () => {
+  let l = replay(FIX_IN.line, FIX_EVENTS, 22); // 701 merged-after-fix: on main
+  assert.deepEqual(L.transition(l, { type: 'add', at: T(30), entry: stopEntry(701, '1', 'stopped by Brett') }), l, 'on main: the smoke test decides');
+  l = replay(FIX_IN.line, FIX_EVENTS, 5); // fix #801 waits ahead of 701 (fix-open)
+  assert.deepEqual(L.transition(l, { type: 'add', at: T(30), entry: { ...fixEntry(1, 801), hold: 'stopped' } }), l, 'a fix entry is not a stopped build');
+  l = L.transition(l, { type: 'add', at: T(30), entry: stopEntry(701, '1', 'stopped by Brett') });
+  assert.deepEqual(l.entries.map((e) => [e.id, e.state]), [['pr-801', 'waiting'], ['pr-702', 'waiting'], ['pr-703', 'waiting'], ['pr-701', 'fix-open']]);
+  assert.equal(L.waitReason(l, L.findEntry(l, 'pr-701')).code, 'held'); schemaOk(l, 'a held original');
+  l = replay(FIX_IN.line, FIX_EVENTS, 21); // 701 landing-on-fix: in flight, nothing on main yet
+  l = L.transition(l, { type: 'add', at: T(30), entry: stopEntry(701, '1', 'stopped by Brett') });
+  assert.equal(L.findEntry(l, 'pr-701').state, 'fix-landed'); assert.equal(L.inFlight(l), null); assert.equal(L.next(l).id, 'pr-703', 'the slot is free: the next one lands'); schemaOk(l, 'stopped while landing on its fix');
+  l = L.transition(l, { type: 'add', at: T(31), entry: stopEntry(701, '1') });
+  assert.equal(L.next(l).id, 'pr-701', 'released: it lands on its fix again');
+});
+t('why: every waiting entry says why in one word and one line (held, stopped, waiting on CI, main hold, fix PR, behind)', () => {
+  assert.deepEqual(L.WAIT_CODES, ['held', 'stopped', 'ci', 'main-hold', 'fix-pr', 'behind', 'next']);
+  const why = (l, id, o) => L.waitReason(l, L.findEntry(l, id), o);
+  let l = fresh();
+  assert.deepEqual(why(l, 'pr-701'), { code: 'next', text: 'next to land' });
+  assert.deepEqual(why(l, 'pr-702'), { code: 'behind', text: 'behind build b701 (#701)' });
+  assert.deepEqual(why(l, 'pr-702', { mainHold: 'Main is red: a fix-forward session is wanted.' }), { code: 'main-hold', text: 'Main is red: a fix-forward session is wanted.' });
+  assert.deepEqual(why(L.transition(l, { type: 'off', at: T(1) }), 'pr-701'), { code: 'main-hold', text: 'the line is off: nothing new starts until it is on again' });
+  l = L.transition(l, { type: 'pause', id: 'pr-701', at: T(1), why: 'wait for the skins build', by: 'Brett' });
+  assert.deepEqual(why(l, 'pr-701'), { code: 'stopped', text: 'stopped: wait for the skins build. It keeps its place and goes on when it is resumed.' });
+  assert.deepEqual(why(l, 'pr-702'), { code: 'next', text: 'next to land' }, 'a paused entry ahead is not what it waits for');
+  l = L.transition(l, { type: 'start', id: 'pr-702', at: T(2) });
+  assert.deepEqual(why(l, 'pr-702'), { code: '', text: '' }, 'landing: it waits for nothing');
+  assert.deepEqual(why(l, 'pr-703'), { code: 'behind', text: 'behind build b702 (#702)' });
+  // the fix-PR flow
+  l = replay(FIX_IN.line, FIX_EVENTS, 4);
+  assert.deepEqual(why(l, 'pr-701'), { code: 'fix-pr', text: 'waiting for its fix PR: attempt 1 is being made off main' });
+  l = replay(FIX_IN.line, FIX_EVENTS, 5);
+  assert.deepEqual(why(l, 'pr-701'), { code: 'fix-pr', text: 'waiting for its fix PR #801 (attempt 1)' });
+  l = replay(FIX_IN.line, FIX_EVENTS, 20);
+  assert.deepEqual(why(l, 'pr-701'), { code: 'next', text: 'next to land' });
+  // the view carries it, and every code is one of the vocabulary
+  const v = L.view(replay(STOP_IN.line, STOP_EVENTS, 8));
+  assert.deepEqual(v.items.map((x) => [x.id, x.wait.code, !!x.held]), [['pr-703', 'next', false], ['pr-705', 'behind', false], ['pr-701', 'held', true], ['pr-702', 'held', true], ['pr-704', 'held', true]]);
+  for (const st of stopActual.steps) for (const w of Object.values(st.why)) assert.ok(w.code === '' ? w.text === '' : L.WAIT_CODES.includes(w.code) && w.text, JSON.stringify(w));
+});
+t('status CLI: a stopped build that finished has no place and the next build is first; every row says why (landing-line status --json)', () => {
+  const at = (h) => `2026-12-04T${h}:00:00.000Z`;
+  const done = (id, h, extra = {}) => ({ id, title: id, status: 'build-complete', completedAt: at(h), steps: [{ id: 's1', status: 'completed', branch: `claude/${id}` }], ...extra });
+  const stoppedDone = done('stopped-one', '09', { number: 40, pipeline: { heldAt: at('08'), heldBy: 'Brett', heldWhy: 'wait for the skins build' } });
+  const builds = [
+    stoppedDone,
+    done('first', '10', { number: 41 }), done('second', '11', { number: 42 }),
+    { id: 'skins', title: 'Skins', status: 'failed', failedFrom: 'running-ci', completedAt: at('07'), failure: { kind: 'ci-red', status: 'running-ci', retry: 'fix-pr', head: 'a'.repeat(40), pr: 1050 }, steps: [{ id: 's1', status: 'in-pr', prNumber: 1050 }], fixPrs: [{ build: 'fix-skins-1', pr: 1051, branch: 'fix/skins-1', attempt: 1, state: 'fix-open', at: at('08') }] },
+    { id: 'gave-up', title: 'Gave up', status: 'failed', failedFrom: 'running-ci', completedAt: at('06'), failure: { kind: 'merge', status: 'merging-main', retry: 'hold', needsBrett: true, stopped: 'attempt 3 of 3' }, steps: [{ id: 's1', status: 'in-pr', prNumber: 1040 }] },
+    { id: 'held-early', title: 'Held early', status: 'building', pipeline: { heldAt: at('05') } },
+  ];
+  const s = CLI.lineStatus(builds, at('12'));
+  assert.deepEqual(s.line.map((r) => [r.build, r.position, r.whyCode]), [['first', 1, 'next'], ['second', 2, 'behind'], ['skins', 3, 'fix-pr'], ['gave-up', 0, 'stopped'], ['stopped-one', 0, 'held']]);
+  const row = (id) => s.line.find((r) => r.build === id);
+  assert.equal(row('first').waitingFor, null, 'the stopped build is not what the first one waits for');
+  assert.equal(row('second').why, 'behind build 41');
+  assert.equal(row('skins').why, 'waiting for its fix PR: fix-skins-1 #1051 (attempt 1)');
+  assert.match(row('gave-up').why, /^stopped, needs Brett: attempt 3 of 3\. It has no place until it is re-sent \(lander retry gave-up\)\.$/);
+  assert.deepEqual([row('stopped-one').state, row('stopped-one').held, row('stopped-one').text], ['held', true, '']);
+  assert.equal(row('stopped-one').why, 'held: stopped by Brett (wait for the skins build) and finished while stopped. It is out of the merge line; release it and it returns.');
+  assert.ok(!s.line.some((r) => r.build === 'held-early'), 'a build held before it finished is not the line\'s');
+  for (const r of s.line) assert.ok(typeof r.why === 'string' && (r.whyCode === '' || CLI.WHY_CODES.includes(r.whyCode)), r.build);
+  assert.match(CLI.statusText(s), /^ 1\. first \(build 41\) · waiting-to-merge\n 2\. second \(build 42\) · waiting-to-merge · 2nd to merge, waiting for build 41\n/);
+  assert.match(CLI.statusText(s), / -\. stopped-one \(build 40\) · held · held: stopped by Brett/);
+  // the stop is lifted: it is released to land, at its place by age (it finished first)
+  const freed = CLI.lineStatus(builds.map((b) => (b.id === 'stopped-one' ? { ...b, pipeline: { heldAt: '' } } : b)), at('12'));
+  assert.deepEqual(freed.line.slice(0, 3).map((r) => [r.build, r.position, r.whyCode]), [['stopped-one', 1, 'next'], ['first', 2, 'behind'], ['second', 3, 'behind']]);
+  // waiting on CI, and the main hold: nothing lands but the fix-forward
+  const ci = [{ ...done('in-ci', '09'), status: 'running-ci' }, done('after', '10')];
+  assert.deepEqual(CLI.lineStatus(ci, at('12')).line.map((r) => [r.build, r.whyCode, r.why]), [['in-ci', 'ci', 'waiting on CI'], ['after', 'behind', 'behind in-ci']]);
+  assert.equal(CLI.lineStatus(ci, at('12')).landing, 'in-ci');
+  const hold = { state: 'red', skip: { build: 'x', pr: 9, sha: 'c'.repeat(40) } };
+  const held = CLI.lineStatus([done('a-build', '09'), done('b-build', '10')], at('12'), { mainHold: hold });
+  assert.deepEqual(held.line.map((r) => r.whyCode), ['main-hold', 'main-hold']); assert.match(held.line[0].why, /^main hold: Main is red/);
+  assert.deepEqual(CLI.lineStatus([done('a-build', '09')], at('12'), { mainHold: { state: 'clear' } }).line.map((r) => r.whyCode), ['next']);
+});
 t('entries by PR number, id or build; normEntry needs one of them', () => {
   const l = fresh();
   assert.equal(L.findEntry(l, 702).id, 'pr-702');
@@ -760,13 +923,15 @@ t('sequences: any run of events either applies cleanly or throws; the line is ne
       const at = `2026-11-15T${String(Math.floor(k / 60) % 24).padStart(2, '0')}:${String(k % 60).padStart(2, '0')}:00Z`;
       const head = sha('b', rnd(10));
       const ev = { type, id, at, by: 'fuzz', why: 'fuzz', to: rnd(5), head, sha: head, mainSha: sha('f', rnd(10)), files: rnd(2) ? ['a.css'] : [], ...(rnd(2) ? { clash: 'clean' } : {}), failedChecks: rnd(4) ? ['lander'] : [], revertSha: sha('e', rnd(10)),
-        entry: { pr: 700 + rnd(12), build: `b${rnd(6)}`, head, title: 'Fuzz', ...(rnd(3) === 0 ? { fixFor: { entry: ids[rnd(4)], attempt: 1 + rnd(3) } } : {}) }, runs: [run(conclusions[rnd(conclusions.length)], rnd(3) ? (L.findEntry(l, id)?.head || head) : sha('z'))] };
+        entry: { pr: 700 + rnd(12), build: `b${rnd(6)}`, head, title: 'Fuzz', ...(rnd(4) === 0 ? { hold: 'stopped by fuzz' } : {}), ...(rnd(3) === 0 ? { fixFor: { entry: ids[rnd(4)], attempt: 1 + rnd(3) } } : {}) }, runs: [run(conclusions[rnd(conclusions.length)], rnd(3) ? (L.findEntry(l, id)?.head || head) : sha('z'))] };
       let next;
       try { next = L.transition(l, ev); applied += 1; } catch (e) { refused += 1; assert.ok(e instanceof Error && e.message, 'a refusal is an Error with words'); continue; }
       const v = L.validateLine(next);
       assert.deepEqual(v.errors, [], `seed ${seed} step ${step} ${type} ${id}: ${v.errors.join('; ')}`);
       assert.ok(L.liveEntries(next).length === next.entries.length, 'the line holds live entries only');
       assert.ok(!(L.next(next) && L.inFlight(next)), 'next is null while one is in flight');
+      assert.ok(!L.next(next)?.hold && !L.inFlight(next)?.hold, 'a held entry is never started and never holds the slot');
+      for (const x of next.entries) { const w = L.waitReason(next, x); assert.ok(w.code === '' ? L.IN_FLIGHT.includes(x.state) : L.WAIT_CODES.includes(w.code) && w.text, `${x.id} ${x.state}: ${JSON.stringify(w)}`); }
       l = next;
     }
   }
