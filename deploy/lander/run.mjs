@@ -77,6 +77,11 @@
  *     build goes back to build-complete and lands again: its steps with the revert undone, on top of the fix, CI once.
  *     Every stage is on the record (`landing.afterFix`) before the next starts, so no head is merged, smoke tested or
  *     reverted twice, whatever tick dies in between. AXF_LANDER_MERGE_AFTER_FIX=off: the path above, as before.
+ *   A fix is used up by the merge of the PR it answered (Dec 4 2026; `landing.fixUsed`, fixUsed()): the build's next PR
+ *     starts clean, with its own one CI run, and a red run on it opens the next fix attempt. (PR 1092, part 2 of a build
+ *     whose part 1 had merged on top of fix PR 1091, was refused its CI run on every pass for four hours.)
+ *   Why an open PR was not merged is on the record after every pass (`landing.notMerged`: { pr, why, status, since };
+ *     written when the PR or the reason changes, cleared with the merge; `status`, `line`, `queue` and `show` carry it).
  *
  *   node deploy/lander/run.mjs tick [--dry-run] [--only <build>] [--json]   one tick
  *   … status [--json]                                       service, the build landing, the queue (merge-queue view rows)
@@ -376,6 +381,28 @@ export function defaultExpectLaunch(s, { env: e = process.env } = {}) {
 }
 
 // ------------------------------------------------------------------ one tick
+
+/**
+ * Is the build's landed fix used up? A fix PR answers the red CI run of one PR of the build. Once that PR is merged
+ * (on top of the fix, right after it, or by hand) the fix has done its work: the build's next PR starts clean, with its
+ * own one CI run, and a red run on it opens the next fix attempt. Read from `landing.fixUsed` ({ attempt, pr, by, at },
+ * written with the merge), or from a merge record that names the fix PR (records made before `fixUsed` was kept).
+ * Without this the next PR was refused its CI run on every pass, for a fix "not merged into the build yet" that had
+ * nothing left to merge into: PR 1092 sat four hours behind PR 1090 and fix PR 1091 (Dec 4 2026).
+ */
+export function fixUsed(b) {
+  const l = F.lastFixPr(b); if (!l || l.state !== 'fix-landed') return false;
+  const u = b?.landing?.fixUsed; const m = b?.landing?.lastMerge;
+  return Number(u?.attempt) === l.attempt || (!!l.pr && Number(m?.fixPr) === l.pr && !m.reverted && L.landingOf(b).merged.includes(Number(m.pr)));
+}
+/** The record of that, for the write that records the merge of PR `by` ({} when the build has no landed fix, or it is on the record already). */
+const fixUsedBy = (b, by, at) => {
+  const l = F.lastFixPr(b); if (l?.state !== 'fix-landed' || Number(b?.landing?.fixUsed?.attempt) === l.attempt) return {};
+  // an older record says it in its last merge only, which this merge replaces: the PR that used the fix is kept
+  return { fixUsed: { attempt: l.attempt, pr: l.pr, by: fixUsed(b) ? Number(b.landing.lastMerge.pr) : Number(by) || 0, at } };
+};
+/** A landed fix this build still has to land on top of (L.fixReady), and has not used up already. */
+const fixWaits = (b) => L.fixReady(b) && !fixUsed(b);
 
 /** The PR branch of the group in flight (or the next one): lander/<build>[-k], k = PRs opened so far + 1. A fix build's PR is never on it: its head is the fix branch itself (`fixPrHead`, fix-branch@1). */
 const branchFor = (b, opened) => L.groupBranch(b.id, opened);
@@ -714,7 +741,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     if (fixSaid.has(id)) return fixSaid.get(id);
     const said = (text) => { fixSaid.set(id, text); return text; };
     const b = known.get(id);
-    if (!b || dry || b.status !== 'failed' || b.failure?.retry !== 'fix-pr' || L.fixReady(b)) return '';
+    if (!b || dry || b.status !== 'failed' || b.failure?.retry !== 'fix-pr' || fixWaits(b)) return '';
     const fr = b.failure;
     const tell = (text) => { out.actions.push(`${b.id}: ${text}`); log(L.say(b, text)); };
     const link = F.lastFixPr(b);
@@ -962,7 +989,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const own = L.failedIn(b) === 'merging-main' && !!head && b.landing?.green?.head === head;
         const ci = own ? 'success' : await handCi(head, sha);
         const lastMerge = { pr: n, sha, head, at: str(pr.merged_at, 40) || at, ...(own ? {} : { byHand: true, ci, by: str(pr.merged_by?.login, 80) }) };
-        if (!write({ status: 'merging-pr', group: true, failure: null, landing: { merged: [...new Set([...L.landingOf(b).merged, n])], lastMerge, ...NEW_HEAD, mainPull: null, fixes: null }, note: own ? `Lander: PR #${n} is merged (${sha.slice(0, 9)}).` : `Lander: PR #${n} was merged by hand${lastMerge.by ? ` by ${lastMerge.by}` : ''} (${sha.slice(0, 9)}, CI ${ci}): recorded, the build goes on.` })) return 'stop';
+        if (!write({ status: 'merging-pr', group: true, failure: null, landing: { merged: [...new Set([...L.landingOf(b).merged, n])], lastMerge, ...NEW_HEAD, mainPull: null, fixes: null, onFix: null, notMerged: null, ...fixUsedBy(b, n, at) }, note: own ? `Lander: PR #${n} is merged (${sha.slice(0, 9)}).` : `Lander: PR #${n} was merged by hand${lastMerge.by ? ` by ${lastMerge.by}` : ''} (${sha.slice(0, 9)}, CI ${ci}): recorded, the build goes on.` })) return 'stop';
         act(own ? `PR #${n} is merged` : `PR #${n} was merged by hand (${sha.slice(0, 9)}, CI ${ci}): recorded`);
         const gone = str(pr.head?.ref, 250) || branchFor(b, openedCount(b));
         if (gone && gone !== s.base) git(['push', '-q', s.remote, '--delete', gone]);
@@ -1173,7 +1200,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const scoped = onFix && onFix.checks?.length ? L.scopedRuns(runs, onFix.checks) : null;
         // the rule of PR 1042, kept: CI is never started again on a red build's branch without a landed fix, and then
         // only on the head main was merged into
-        const may = L.mayRunCi(b, head);
+        // a fix that an earlier PR of this build was merged on is used up: this PR is a new one, and its one run is owed
+        const may = fixUsed(b) ? { ok: true, why: '' } : L.mayRunCi(b, head);
         const startFull = async (why) => {
           if (b.landing?.fullKick?.head === head || dry) return;
           if (!may.ok) { log(L.say(b, `no CI run started: ${may.why}`)); return; }
@@ -1340,7 +1368,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const direct = !!fixed?.afterFix;
         const lastMerge = { pr: g.inFlight.pr, sha: mergeSha || head, head, at, ...(skipped ? { ciSkipped: true, ciSkipRule: str(skipped.rule, 80) } : {}), ...(fixed ? { verdict: F.FIXED_BY_PR, fixPr: fixed.pr, checks: fixed.checks || [], ...(direct ? { afterFix: true } : {}) } : {}) };
         const together = mates();
-        if (!write({ landing: { merged, lastMerge, ...NEW_HEAD, mainPull: null, fixes: null, onFix: null }, failure: null, ...(direct ? { note: `Lander: PR #${g.inFlight.pr} merged right after fix PR #${fixed.pr} landed green (${F.FIXED_BY_PR}): pinned to ${head.slice(0, 9)}, no second CI run. The smoke test on main is next.` } : fixed ? { note: `Lander: PR #${g.inFlight.pr} merged on top of fix PR #${fixed.pr} (${F.FIXED_BY_PR}: ${(fixed.checks || []).slice(0, 4).join(', ') || 'the red checks'} green on ${head.slice(0, 9)}).` } : {}) })) return 'stop';
+        if (!write({ landing: { merged, lastMerge, ...NEW_HEAD, mainPull: null, fixes: null, onFix: null, notMerged: null, ...fixUsedBy(b, g.inFlight.pr, at) }, failure: null, ...(direct ? { note: `Lander: PR #${g.inFlight.pr} merged right after fix PR #${fixed.pr} landed green (${F.FIXED_BY_PR}): pinned to ${head.slice(0, 9)}, no second CI run. The smoke test on main is next.` } : fixed ? { note: `Lander: PR #${g.inFlight.pr} merged on top of fix PR #${fixed.pr} (${F.FIXED_BY_PR}: ${(fixed.checks || []).slice(0, 4).join(', ') || 'the red checks'} green on ${head.slice(0, 9)}).` } : {}) })) return 'stop';
         if (fixed) { for (const id of cancelAfterMerge) { try { await gh('POST', `/repos/${s.slug}/actions/runs/${id}/cancel`); } catch (e) { log(`cancel run ${id}: ${e.message}`); } } cancelAfterMerge = []; }
         act(`PR #${g.inFlight.pr} merged into main${direct ? ` right after fix PR #${fixed.pr} (${F.FIXED_BY_PR}, no second CI run)` : fixed ? ` on top of fix PR #${fixed.pr} (${F.FIXED_BY_PR})` : ''}${skipped ? ' without CI (CI skip)' : ''}${together.length ? ` (merge together: ${[b.id, ...together.map((m) => m.id)].join(', ')})` : ''}`);
         if (skipped) {
@@ -1522,7 +1550,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       // on its way, with its own backoff). Nothing here pushes to this branch or starts CI on it
       if (fr.retry === 'fix-pr') {
         // merged green → the original merges right away (merge-after-fix@1); anything in the way → the checked way
-        if (L.fixReady(b)) return (await mergeAfterFix()) || landOnFix();
+        if (fixWaits(b)) return (await mergeAfterFix()) || landOnFix();
         const w = await openFix(b.id); b = known.get(b.id) || b;
         out.waiting = w || 'waiting for its fix PR';
         return 'stop';
@@ -1665,6 +1693,32 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     out.build = pick.build?.id || ''; out.others = pick.others;
   };
 
+  /**
+   * Why a build's open PR was not merged on this pass, on the record (`landing.notMerged`: { pr, why, status, since }):
+   * what the pass ended on for the build it worked on (the wait, the failure, the error), and for every other build with
+   * a PR in flight what it waits behind. Every pass decides it again; the store is written only when the PR or the
+   * reason changed, so `since` is the first pass that gave this reason. Cleared with the merge.
+   */
+  const notMerged = (id, why) => {
+    if (dry || syncOnly) return;
+    const x = known.get(id); if (!x) return;
+    const pr = L.isLanding(x) ? L.prInFlight(x) : 0;
+    const was = x.landing?.notMerged || null;
+    if (!pr) { if (was) put(id, { landing: { notMerged: null } }); return; }
+    const text = str(why, 500).trim() || `no reason was given in ${L.failedIn(x)}`;
+    if (was && Number(was.pr) === pr && was.why === text) return;
+    put(id, { landing: { notMerged: { pr, why: text, status: L.failedIn(x), since: at } } });
+  };
+  /** The pass is over: every build with a PR in flight carries why that PR is still open. `worked` = the build the pass worked on ('' = none). */
+  const notMergedAll = (worked, why) => {
+    for (const x of [...known.values()].filter((y) => !y.deleted && (!only || y.id === only) && (y.landing?.notMerged || (L.isLanding(y) && L.prInFlight(y))))) {
+      try {
+        if (x.id === worked) { notMerged(x.id, why || (x.status === 'failed' ? `failed in ${x.failure?.status || 'landing'}: ${str(x.failure?.why, 300)}` : '')); continue; }
+        notMerged(x.id, out.held && holdAll ? `main is held: ${out.held}` : fixSaid.get(x.id) || (L.isHeld(x) ? `stopped, needs Brett (${x.failure?.stopped || x.failure?.kind || 'stopped'}): ${str(x.failure?.why, 300)}` : worked ? `one PR at a time: ${worked} lands first` : ''));
+      } catch (e) { log(`${x.id}: the reason its PR is not merged was not recorded (${str(e.message, 200)})`); }
+    }
+  };
+
   // fix-pr@1 upkeep, whichever build is picked: every build that waits for its fix PR has that fix on its way (opened,
   // its session running, started again when it ended with nothing). Not while main is held: a fix off a red main fixes nothing
   if (!dry && !syncOnly && !out.held) {
@@ -1679,6 +1733,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     out.status = (known.get(pick.build.id) || pick.build).status;
     out.waiting = `main is held: nothing lands until main is green again (${out.held})`;
     log(out.waiting);
+    notMergedAll('', '');
     return done();
   }
   /**
@@ -1774,6 +1829,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     }
   }
   out.status = (known.get(pick.build.id) || pick.build).status;
+  notMergedAll(pick.build.id, took === pick.build.id ? `the landing fallback has it${out.fallback?.waiting ? `: ${str(out.fallback.waiting, 300)}` : out.fallback?.error ? `: ${str(out.fallback.error, 300)}` : ''}` : out.waiting || out.error);
   syncLine();
   return done();
 }
@@ -1799,7 +1855,9 @@ export async function status(s = settings(), { store } = {}) {
   const svc = G.readJson(files(s).service, {}) || {};
   const ctl = readControl(s);
   const builds = store.read();
-  const rows = L.queueRows(builds);
+  // each row carries why its open PR was not merged on the last pass (`notMerged`: { pr, why, status, since })
+  const byId = new Map(builds.map((b) => [b.id, b]));
+  const rows = L.queueRows(builds).map((r) => { const n = notMergedOf(byId.get(r.build)); return n ? { ...r, notMerged: n } : r; });
   const current = rows.find((r) => L.LANDING.includes(r.status === 'failed' ? r.failure?.status : r.status)) || null;
   const cfg = readConfig(s);
   return {
@@ -1815,7 +1873,10 @@ export async function status(s = settings(), { store } = {}) {
   };
 }
 
-/** The merge line, in order: [{ build, number, title, status, state, position, waitingFor, together, text, fixState?, fixPrs?, fixFor? }]. */
+/** Why a build's open PR was not merged on the last pass (`landing.notMerged`), as every reader gets it: { pr, why, status, since }, or null. */
+export const notMergedOf = (b) => { const n = b?.landing?.notMerged; return n && Number(n.pr) && str(n.why) ? { pr: Number(n.pr), why: str(n.why, 500), status: str(n.status, 40), since: str(n.since, 40) } : null; };
+
+/** The merge line, in order: [{ build, number, title, status, state, position, waitingFor, together, text, fixState?, fixPrs?, fixFor?, notMerged? }]. */
 export function lineRows(builds) {
   const line = L.mergeLine(builds);
   return L.lineOf(builds).filter((b) => line.has(b.id)).map((b) => {
@@ -1824,7 +1885,7 @@ export function lineRows(builds) {
     const links = F.normFixPrs(b.fixPrs); const fixState = links.length ? (L.landsOnFix(b) ? 'landing-on-fix' : F.fixFlowState(b)) : '';
     const fixFor = F.normFixFor(b.fixFor);
     return { build: b.id, number: b.number ?? null, title: str(b.title || b.id, 200), status: b.status, state: L.landingState(b), ...m, ...(pr && L.togetherWith(builds, b).length ? { together: pr } : {}), text: L.lineText(m),
-      ...(links.length ? { fixState, fixPrs: links } : {}), ...(fixFor ? { fixFor: { build: fixFor.build, attempt: fixFor.attempt } } : {}) };
+      ...(links.length ? { fixState, fixPrs: links } : {}), ...(fixFor ? { fixFor: { build: fixFor.build, attempt: fixFor.attempt } } : {}), ...(notMergedOf(b) ? { notMerged: notMergedOf(b) } : {}) };
   });
 }
 
@@ -1833,6 +1894,7 @@ export function lineText(rows) {
   return rows.flatMap((r) => [
     `${String(r.position).padStart(2)}. ${r.build}${r.number != null ? ` (build ${r.number})` : ''} · ${r.fixState || r.state}${r.fixFor ? ` · fixes ${r.fixFor.build} (attempt ${r.fixFor.attempt})` : ''}${r.waitingFor ? ` · waiting for ${r.waitingFor.number ? `build ${r.waitingFor.number}` : r.waitingFor.id}` : ''}${r.together ? ` · together in #${r.together}` : ''}`,
     ...(r.fixPrs || []).map((l) => `      └ fix ${l.attempt}: ${l.build}${l.pr ? ` #${l.pr}` : ''} · ${l.branch} · ${F.FIX_STATE_LABEL[l.state] || l.state}`),
+    ...(r.notMerged ? [`      └ PR #${r.notMerged.pr} not merged (since ${r.notMerged.since}): ${r.notMerged.why}`] : []),
   ]).join('\n');
 }
 
@@ -1876,7 +1938,7 @@ export async function main(argv) {
     if (!b) { process.exitCode = 2; return print({ ok: false, error: `no build ${id || '<build>'}` }, `no build ${id || '<build>'}`); }
     const row = L.queueRows([b])[0] || null;
     const n = L.landingAttempt(b);
-    return print({ ok: true, build: id, row, status: b.status, attempt: n, needsBrett: L.isHeld(b), failure: b.failure || null, statusLog: b.statusLog || [], landing: L.landingOf(b) }, `${id}: ${b.status}${n ? ` (landing attempt ${n})` : ''}${L.isHeld(b) ? ` · stopped, needs Brett: ${b.failure?.stopped || ''}` : ''}\n${(b.statusLog || []).map((x) => `  ${x.at} ${x.status} by ${x.by}${x.why || x.note ? ` · ${x.why || x.note}` : ''}`).join('\n')}`);
+    return print({ ok: true, build: id, row, status: b.status, attempt: n, needsBrett: L.isHeld(b), failure: b.failure || null, statusLog: b.statusLog || [], landing: L.landingOf(b), notMerged: notMergedOf(b) }, `${id}: ${b.status}${n ? ` (landing attempt ${n})` : ''}${L.isHeld(b) ? ` · stopped, needs Brett: ${b.failure?.stopped || ''}` : ''}\n${(b.statusLog || []).map((x) => `  ${x.at} ${x.status} by ${x.by}${x.why || x.note ? ` · ${x.why || x.note}` : ''}`).join('\n')}`);
   }
   if (cmd === 'set') {
     // the lander's settings have one writer: deploy/lander/settings.mjs (validated; a refused value saves nothing).
