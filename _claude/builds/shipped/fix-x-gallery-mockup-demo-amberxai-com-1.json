@@ -1,0 +1,82 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-x-gallery-mockup-demo-amberxai-com-1",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-04T05:31:31Z",
+ "build": {
+  "id": "fix-x-gallery-mockup-demo-amberxai-com-1",
+  "title": "Fix CI: X Gallery mockup at demo.amberxai.com (attempt 1)",
+  "profile": "all",
+  "category": "",
+  "priority": "P0",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.",
+  "verbatim": true,
+  "at": "2026-11-30T00:00:00Z",
+  "source": "voice",
+  "by": "fix-x-gallery-mockup-demo-amberxai-com-1",
+  "addenda": []
+ },
+ "brief": "# Fix CI: X Gallery mockup at demo.amberxai.com (fix attempt 1)\n\nFix build `fix-x-gallery-mockup-demo-amberxai-com-1` for build `x-gallery-mockup-at-demo-amberxai-com` (PR #1090). You run headless on Fable; nobody is watching.\n\nBrett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.\"\n\n## What failed\n\nBuild `x-gallery-mockup-at-demo-amberxai-com` ran CI once and it was red on `de8efd9805892f23377c43ded0628dbabdc895b2`.\n\nFailing checks:\n- Web Dev Console (React/TS) + Python API\n- Build engine sweep (Node)\n\nCI is red on de8efd980 (Web Dev Console (React/TS) + Python API, Build engine sweep (Node))\n\n## Where you work\n\n- Branch: `fix/x-gallery-mockup-demo-amberxai-com-1`, cut from `main`. Worktree: `/root/axf-builds/fix-x-gallery-mockup-demo-amberxai-com-1`. This is the fix's own branch and the head of its own small PR: the lander opens the PR on exactly this branch, so only what is pushed to `fix/x-gallery-mockup-demo-amberxai-com-1` reaches CI and the merge.\n- Push only to `fix/x-gallery-mockup-demo-amberxai-com-1`. Never create, rename or push another branch for the fix (no `lander/…`, no `claude/…`, no second `fix/…`). `node deploy/lander/fix-pr.mjs branch fix-x-gallery-mockup-demo-amberxai-com-1` prints the branch if you need to check it.\n- Never commit to, push to or check out `claude/x-gallery-mockup-at-demo-amberxai-com--s15`, `claude/x-gallery-mockup-at-demo-amberxai-com--s1`, `claude/x-gallery-mockup-at-demo-amberxai-com--s2`, `claude/x-gallery-mockup-at-demo-amberxai-co` (the build's own branch). The lander pushes nothing onto it either.\n- The failed head is there to read, never to merge: `git fetch origin de8efd9805892f23377c43ded0628dbabdc895b2`, then `git diff origin/main...de8efd9805892f23377c43ded0628dbabdc895b2 --stat` shows what the build changes, and `git show de8efd9805892f23377c43ded0628dbabdc895b2:<path>` shows a file as the build has it.\n\n## What to do\n\n1. Reproduce the failing checks. Read the log below first; run the same check locally, against the failed head when the failure needs the build's code (a scratch worktree: `git worktree add --detach ../fix-x-gallery-mockup-demo-amberxai-com-1-repro de8efd9805892f23377c43ded0628dbabdc895b2`, remove it when done).\n2. Fix only what makes those checks red. Commit the fix on `fix/x-gallery-mockup-demo-amberxai-com-1`.\n   - Where the cause is in code `main` already has (a shared module, a check, a fixture, a generated file, a test that is wrong), fix it there.\n   - Where the cause is in a file only the build has, or that the build changed, take that file from the failed head (`git checkout de8efd9805892f23377c43ded0628dbabdc895b2 -- <path>`), fix it, and commit it whole. When the build lands on top, the lander takes your version of every file this PR changed.\n3. Make sure the fix stands by itself: the checks that were red pass on `fix/x-gallery-mockup-demo-amberxai-com-1` as it is, because this PR gets one CI run of its own and must be green on it. Run them, and the checks of every file you touched.\n4. Push: `git push origin HEAD:fix/x-gallery-mockup-demo-amberxai-com-1` (that branch and no other). Then end the session: the launcher hands the build to the lander.\n\n## Rules\n\n- Only the fix. No feature work, no refactors, no unrelated changes, no version bumps, no new steps.\n- Only the failing checks above. Another check that is red on `main` is not yours: leave it and say so in your last message.\n- Never open, merge or close a PR. Never push to `main`. Never force-push. The lander opens this branch's PR, runs CI on it once and merges it; then it merges `main` into `x-gallery-mockup-at-demo-amberxai-com` and lands it on top, reading only the checks above.\n- Never skip, disable, loosen or delete a failing check or test to get it green, unless the test itself is what is wrong; then say exactly why in the commit message.\n- If this attempt's CI run is red, the lander closes this PR and opens the next attempt from `main`. There is no fix by hand and no skip.\n- One session, no sub-agents. Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- If you cannot find a fix, push nothing and end the session; say what you found in your last message. The lander starts the attempt again.\n\n## The failing log (tail)\n\n```\n3510Z ✓ ai-keys: clean\n2026-12-04T04:05:21.6369306Z ✓ alerts-bell: clean\n2026-12-04T04:05:22.0909127Z ✓ amberx-listeners: clean\n2026-12-04T04:05:22.5631526Z ✓ approvals-banner: clean\n2026-12-04T04:05:23.0719546Z ✓ axhub-account: clean\n2026-12-04T04:05:23.5231072Z ✓ axhub-approvals: clean\n2026-12-04T04:05:23.9822867Z ✓ axhub-apps: clean\n2026-12-04T04:05:24.4407396Z ✓ axhub-handoff: clean\n2026-12-04T04:05:24.8883668Z ✓ axhub-users: clean\n2026-12-04T04:05:25.3495604Z ✓ brand-library: clean\n2026-12-04T04:05:25.8098040Z ✗ build-orchestrator:\n2026-12-04T04:05:25.8098768Z   stale reference _claude/RESTART-PROMPT.md:25: - Pipeline CLI: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs` (status, split `<id> --provider claude`, queue, archive `<id>`, exit). **Warning:** `exit <id> --step sN --kind stopped`\n2026-12-04T04:05:25.8206226Z ##[error]Process completed with exit code 1.\n2026-12-04T04:05:25.8295350Z Post job cleanup.\n2026-12-04T04:05:25.8870156Z [command]/usr/bin/git version\n2026-12-04T04:05:25.8897103Z git version 2.56.1\n2026-12-04T04:05:25.8923134Z Temporarily overriding HOME='/home/runner/work/_temp/a827a2f3-30bb-480b-b66c-d6245acf418e' before making global git config changes\n2026-12-04T04:05:25.8924049Z Adding repository directory to the temporary git global config as a safe directory\n2026-12-04T04:05:25.8927849Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AmberX-AXF/AmberX-AXF\n2026-12-04T04:05:25.8962924Z [command]/usr/bin/git config --local --name-only --get-regexp core\\.sshCommand\n2026-12-04T04:05:25.8996517Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'core\\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\"\n2026-12-04T04:05:25.9236150Z [command]/usr/bin/git config --local --name-only --get-regexp http\\.https\\:\\/\\/github\\.com\\/\\.extraheader\n2026-12-04T04:05:25.9273852Z http.https://github.com/.extraheader\n2026-12-04T04:05:25.9275248Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader\n2026-12-04T04:05:25.9334264Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'http\\.https\\:\\/\\/github\\.com\\/\\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\"\n2026-12-04T04:05:25.9570953Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\\.gitdir:\n2026-12-04T04:05:25.9613445Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url\n2026-12-04T04:05:25.9964590Z Cleaning up orphan processes\n2026-12-04T04:05:26.0228826Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/\n```\n\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-x-gallery-mockup-demo-amberxai-com-1--lenny",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-04T04:14:08.478Z",
+   "endedAt": "2026-12-04T04:48:20.113Z",
+   "exit": 0,
+   "costUsd": 3.9269
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix the red checks of x-gallery-mockup-at-demo-amberxai-com",
+   "model": "Fable",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "2026-12-04T04:14:08.478Z",
+   "doneAt": "2026-12-04T04:48:33.039Z",
+   "actualMin": 34,
+   "done": true
+  }
+ ],
+ "branch": "fix/x-gallery-mockup-demo-amberxai-com-1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1091,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1091"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-04T05:22:59.728Z",
+ "landedAt": "2026-12-04T05:22:59.728Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 3.9269,
+  "estimated": false,
+  "tokens": {
+   "input": 72,
+   "output": 1076,
+   "cacheRead": 1619387,
+   "cacheWrite": 66218
+  }
+ },
+ "report": "",
+ "open": []
+}
