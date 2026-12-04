@@ -1,0 +1,75 @@
+/* Tips: layout only. Colours, sizes, radii and type come from the theme tokens (--fx-*); the buttons, the text field
+   and the dialog surface are the framework's and keep their own look. */
+
+/* ---- tip bar ---- */
+.xg-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fx-dens-gap-sm);
+}
+.xg-tip__btn { flex: 1 1 0; min-inline-size: 0; }
+.xg-tip__btn > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-xs);
+}
+
+.xg-tip__mark {
+  inline-size: var(--fx-type-scale-md);
+  block-size: var(--fx-type-scale-md);
+  flex: none;
+}
+
+/* ---- dialog ---- */
+.xg-tip__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-lg);
+}
+.xg-tip__mock {
+  margin: 0;
+  padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-md);
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-radius-sm);
+  background: var(--fx-accent-soft);
+  color: var(--fx-text);
+  font-size: var(--fx-type-scale-sm);
+  font-weight: var(--fx-type-weights-strong);
+}
+.xg-tip__presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--fx-row-h) * 1.75), 1fr));
+  gap: var(--fx-dens-gap-sm);
+}
+.xg-tip__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--fx-dens-gap-sm);
+}
+
+/* ---- tip line in a chat ---- */
+.xg-tipline {
+  display: flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-sm);
+  padding: var(--fx-dens-gap-xs) var(--fx-dens-gap-sm);
+  border-radius: var(--fx-radius-md);
+  background: var(--fx-accent-soft);
+  color: var(--fx-text);
+  font-size: var(--fx-type-scale-sm);
+  line-height: var(--fx-type-line-normal);
+}
+.xg-tipline__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--fx-type-scale-md) * 1.6);
+  block-size: calc(var(--fx-type-scale-md) * 1.6);
+  flex: none;
+  border-radius: var(--fx-radius-lg);
+  background: var(--fx-accent);
+  color: var(--fx-accent-text);
+}
+.xg-tipline__text { min-inline-size: 0; }
+.xg-tipline__amount { color: var(--fx-accent); }
