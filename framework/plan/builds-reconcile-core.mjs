@@ -182,3 +182,90 @@ export function aliveIds({ sessions = [], slots = [], changes = [], now = new Da
   }
   return ids;
 }
+
+// ------------------------------------------------------------------ build status follows its PRs (Pipeline 2.0)
+
+/** GitHub's check rollup on a commit ('SUCCESS', 'PENDING', 'FAILURE'…) → success | running | failure | none. */
+export function ciWord(state) {
+  const s = str(state).toUpperCase();
+  return s === 'SUCCESS' ? 'success' : s === 'PENDING' || s === 'EXPECTED' ? 'running' : s === 'FAILURE' || s === 'ERROR' ? 'failure' : 'none';
+}
+/** The best word of several CI readings: green anywhere is green, then running, then red. */
+export function ciBest(words) {
+  const w = (words ?? []).filter(Boolean);
+  return w.includes('success') ? 'success' : w.includes('running') ? 'running' : w.includes('failure') ? 'failure' : 'none';
+}
+
+/** Landing phases of the Pipeline 2.0 flow: from build-complete on, every step's work is on the build's branch. */
+const P2_LANDING = ['build-complete', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main'];
+/** States of a merge-after-fix whose smoke test on main still has the word (the lander's, never settled here). */
+const SMOKE_OWED = ['merging', 'smoke-running', 'smoke-failed', 'reverted', 'handed'];
+const nums = (v) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
+
+/**
+ * Build status follows its PRs (Brett, Dec 4 2026: builds stayed active after their PRs merged). The lander lands a
+ * build only in a tick that works on it; a build it does not work on (main held, lander paused or busy, the build
+ * stopped at the back of the line, a PR merged by hand before the landing run started) kept its landing status, the
+ * one active place and its expected-state entry although all of its work was on main. This rule reads the same facts
+ * the lander's `landed` write records and says which Pipeline 2.0 builds are landed by them. Pure.
+ *
+ * A build's PRs: the PR of every step that lands (`in-pr`, prNumber: one PR, or 2 or 3 parts), or, when no step is in
+ * a PR yet and the build is built (build-complete or later), the build's own PR. A part still waiting for its PR means
+ * not every PR is out yet: nothing is decided.
+ *   every PR merged, CI green on the last merge     → land: the evidence of the `landed` write
+ *   every PR merged, CI not green on the last merge → open (ci): not landed until it is green (the lander's hand-merge rule)
+ *   a PR closed without merging                     → open (closed): the build stays open
+ *   a PR open, or one GitHub's list does not show   → nothing
+ * CI on a merge is green when the lander recorded it so (its own merge, or a hand merge it read green), or GitHub's
+ * rollup is green on the merge commit or the merged head, or main is green on a commit made after the merge
+ * (`mainCi: { state, at }`: the merge is in it).
+ *
+ * builds: store records · prs: [{ number, state, mergedAt, mergeSha, ci }] · → { land: [{ id, from, prs, byHand,
+ * mergedAt, landed: { pr, sha, mergedAt, ci, ciAt }, why }], open: [{ id, kind: 'closed'|'ci'|'evidence', pr, why }] }
+ */
+export function mergedPlan(builds, prs, { mainCi = null, now = new Date().toISOString() } = {}) {
+  const byNum = new Map((prs ?? []).map((p) => [Number(p.number), p]));
+  const land = []; const open = [];
+  for (const b of builds ?? []) {
+    if (!b || b.deleted || b.flow !== 'pipeline-2') continue;
+    const at = b.status === 'failed' ? str(b.failedFrom) || str(b.failure?.status) : str(b.status);
+    if (!P2_LANDING.includes(at)) continue; // not built yet, parked, landed, or handed to its fix build
+    const af = b.landing?.afterFix;
+    if (af && SMOKE_OWED.includes(str(af.state))) continue;
+    const steps = (b.steps ?? []).filter((s) => s && !s.skip && !s.removed);
+    if (!steps.length) continue;
+    const inPr = steps.filter((s) => s.status === 'in-pr' && Number(s.prNumber) > 0);
+    let own = [];
+    if (inPr.length === steps.length) own = [...new Set(inPr.map((s) => Number(s.prNumber)))];
+    else if (!inPr.length && steps.every((s) => s.done || s.status === 'completed') && prNumber(b.pr)) own = [prNumber(b.pr)];
+    if (!own.length) continue;
+    const recorded = new Set(nums(b.landing?.merged));
+    const stateOf = (n) => (byNum.get(n)?.state === 'merged' || (recorded.has(n) && byNum.get(n)?.state !== 'open') ? 'merged' : byNum.get(n)?.state ?? '');
+    const closed = own.find((n) => stateOf(n) === 'closed');
+    if (closed) { open.push({ id: b.id, kind: 'closed', pr: closed, why: `PR #${closed} was closed without merging: the build stays open` }); continue; }
+    if (!own.every((n) => stateOf(n) === 'merged')) continue;
+    // the last merge carries the evidence: the lander's record of it when it has one, else what GitHub shows
+    const lm = b.landing?.lastMerge;
+    const whenOf = (n) => (lm && Number(lm.pr) === n ? str(lm.at) : '') || str(byNum.get(n)?.mergedAt);
+    const last = [...own].sort((x, y) => (whenOf(x) > whenOf(y) ? 1 : whenOf(x) < whenOf(y) ? -1 : x - y)).at(-1);
+    const m = lm && Number(lm.pr) === last && str(lm.sha) ? lm : null;
+    const g = byNum.get(last);
+    const sha = str(m?.sha) || str(g?.mergeSha);
+    const mergedAt = str(m?.at) || str(g?.mergedAt) || now;
+    const byHand = m ? m.byHand === true : true; // no record of the lander's own merge: somebody else merged it
+    const names = own.map(prRef).join(', ');
+    if (!sha) { open.push({ id: b.id, kind: 'evidence', pr: last, why: `${names} merged, but the merge commit of PR #${last} is not known yet: read again on the next run` }); continue; }
+    const mainGreen = mainCi && ciWord(mainCi.state) === 'success' && str(mainCi.at) >= mergedAt;
+    const ci = m && !byHand ? 'success' : ciBest([str(m?.ci), str(g?.ci), mainGreen ? 'success' : '']);
+    if (ci !== 'success') {
+      open.push({ id: b.id, kind: 'ci', pr: last, why: `${names} merged, but CI on the merge of PR #${last} (${sha.slice(0, 9)}) is ${ci === 'failure' ? 'red' : ci === 'running' ? 'still running' : 'not there'}: not landed until it is green there, or on main with it in` });
+      continue;
+    }
+    land.push({
+      id: b.id, from: b.status, prs: own, byHand, mergedAt,
+      landed: { pr: last, sha, mergedAt, ci: 'success', ciAt: mergedAt },
+      why: `${own.length === 1 ? `PR ${names}` : `all ${own.length} PRs (${names})`} merged${byHand ? ' (by hand)' : ''}, CI green on the merge: landed`,
+    });
+  }
+  return { land, open };
+}

@@ -31,6 +31,16 @@
  * Pipeline 2.0 builds that are landing: a PR merged or closed by hand is recorded by the lander's own rule
  * (deploy/lander/run.mjs syncPrs: merged = the merge is recorded and the build goes on; closed = it stops once), so a
  * hand merge never leaves a build "failed" with a note only. Skipped where the lander is not installed.
+ *
+ * Build status follows its PRs (Dec 4 2026): the lander's rule only records a merge; the build is landed by a tick
+ * that works on it, and while main is held, the lander is paused or busy, the build is stopped or was merged by hand
+ * before its landing run, no tick does. So builds stayed active after their PRs merged, holding the one active place.
+ * After the lander's rule has had its say, the reconciler lands every Pipeline 2.0 build whose PRs are ALL merged with
+ * CI green on the last merge (builds-reconcile-core.mjs mergedPlan; 1, 2 or 3 parts, merged by the lander or by hand),
+ * through the flow contract with the lander's own evidence. `landed` is outside the active statuses and is not an open
+ * build, so that one write frees the active place and the build's expected-state entry (expected-state@1 reads what
+ * may run from the builds store: an open build and its sessions; no list is kept). A PR closed without merging, or a
+ * merge whose CI is not green, leaves the build open and says so in the report.
  */
 import { spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -38,10 +48,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as core from '../plan/builds-store-core.mjs';
 import * as merge from '../plan/builds-merge-core.mjs';
-import { aliveIds, idlePlan, plan } from '../plan/builds-reconcile-core.mjs';
+import { aliveIds, ciBest, ciWord, idlePlan, mergedPlan, plan } from '../plan/builds-reconcile-core.mjs';
 import { LANDED_KEEPS, claimLive, isLanded, isParallelStep, releaseStep, stepBranch } from '../core/build-pipeline.mjs';
 import { REPO_ROOT, persistRoot } from './persist.mjs';
-import { loadStore, withStore } from './builds-store.mjs';
+import { loadStore, setFlowStatus, withStore } from './builds-store.mjs';
 import { liveStatus, syncAll, install } from './builds-live.mjs';
 import { createGitHub, githubToken, parseRepo } from './github.mjs';
 import { loadState as slotState, tmuxSessions } from './agent-slots.mjs';
@@ -77,11 +87,14 @@ export function reconcileToken({ root = REPO_ROOT, env = process.env } = {}) {
 const PR_FIELDS = 'number headRefName title body state mergedAt updatedAt';
 const QUERY = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
   open: pullRequests(states: OPEN, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${PR_FIELDS} commits(last: 60) { nodes { commit { messageHeadline } } } } }
-  done: pullRequests(states: [MERGED, CLOSED], first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${PR_FIELDS} } } } }`;
+  done: pullRequests(states: [MERGED, CLOSED], first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${PR_FIELDS} mergeCommit { oid statusCheckRollup { state } } head: commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } }
+  main: defaultBranchRef { target { ... on Commit { history(first: 20) { nodes { oid committedDate statusCheckRollup { state } } } } } } } }`;
 
 /**
  * GitHub's side in one GraphQL query (its own rate budget, so the REST-heavy console can't starve it): open PRs with
- * their commit subjects, the last 100 merged or closed PRs, and the claude/* branches (local git).
+ * their commit subjects, the last 100 merged or closed PRs (each merged one with its merge commit and CI: the rollup on
+ * the merge commit or on the merged head), the newest commit on main that CI ran on (`mainCi: { sha, state, at }`,
+ * status commits that skip CI are passed over), and the claude/* branches (local git).
  */
 export async function gather({ gh = createGitHub({ token: reconcileToken, userAgent: 'axf-builds-reconcile' }), repo = repoName(), branches = true, root = REPO_ROOT } = {}) {
   const r = parseRepo(repo); if (!r) throw new Error(`not a repo: ${repo}`);
@@ -93,8 +106,11 @@ export async function gather({ gh = createGitHub({ token: reconcileToken, userAg
     number: p.number, branch: p.headRefName ?? '', title: p.title ?? '', body: p.body ?? '',
     state: p.mergedAt ? 'merged' : p.state === 'OPEN' ? 'open' : 'closed', mergedAt: p.mergedAt ?? '', updatedAt: p.updatedAt ?? '',
     commits: (p.commits?.nodes ?? []).map((c) => c?.commit?.messageHeadline ?? ''),
+    mergeSha: p.mergedAt ? p.mergeCommit?.oid ?? '' : '',
+    ci: p.mergedAt ? ciBest([ciWord(p.mergeCommit?.statusCheckRollup?.state), ...(p.head?.nodes ?? []).map((c) => ciWord(c?.commit?.statusCheckRollup?.state))]) : '',
   }));
-  const out = { prs, branches: [], gitError: '' };
+  const ran = (repoData.main?.target?.history?.nodes ?? []).find((c) => c?.statusCheckRollup?.state);
+  const out = { prs, branches: [], gitError: '', mainCi: ran ? { sha: ran.oid ?? '', state: ran.statusCheckRollup.state, at: ran.committedDate ?? '' } : null };
   if (!branches) return out;
   // claude/* branches: fetch their heads, count commits ahead of main (local git, no API calls per branch)
   const git = (args) => gitIn(root, args).out;
@@ -244,6 +260,37 @@ export async function syncLanding(builds, prs, { apply = false, root = REPO_ROOT
   catch (e) { return { asked: stuck, actions: [], error: String(e.message ?? e).slice(0, 300), skipped: '' }; }
 }
 
+/**
+ * Build status follows its PRs: every Pipeline 2.0 build whose PRs are all merged with CI green (mergedPlan) goes to
+ * `landed` through the flow contract, with the evidence the lander's own `landed` write carries (mergedAt, landed: pr,
+ * sha, ci) and its landing record completed. `landed` is outside the active statuses and no open build, so the one
+ * active place and the expected-state entry (the watchdog's "an open build may run", read from the store) are free in
+ * the same write. A move the store refuses (a build Brett stopped stays stopped) is reported, never forced. Dry run:
+ * the plan only.
+ * → { landed: [{ id, from, prs, byHand, why }], open: [{ id, kind, pr, why }], refused: [{ id, why }] }
+ */
+export async function landMerged(builds, prs, { apply = false, mainCi = null, now = new Date().toISOString(), by = 'reconciler' } = {}) {
+  const p = mergedPlan(builds, prs, { mainCi, now });
+  const out = { landed: [], open: p.open, refused: [] };
+  for (const x of p.land) {
+    const row = { id: x.id, from: x.from, prs: x.prs, byHand: x.byHand, why: x.why };
+    if (!apply) { out.landed.push(row); continue; }
+    try {
+      setFlowStatus(x.id, 'landed', {
+        by, why: x.why, action: 'reconcile-landed',
+        extra: { failure: null, mergeLine: null, mergedAt: x.mergedAt, landed: x.landed },
+        mutate: (b) => {
+          const l = b.landing && typeof b.landing === 'object' ? b.landing : {};
+          b.landing = { ...l, merged: [...new Set([...(Array.isArray(l.merged) ? l.merged : []), ...x.prs])], lastMerge: l.lastMerge && Number(l.lastMerge.pr) === x.landed.pr && l.lastMerge.sha ? l.lastMerge : { pr: x.landed.pr, sha: x.landed.sha, at: x.mergedAt, ...(x.byHand ? { byHand: true, ci: 'success' } : {}) } };
+          b.notes.push({ text: `Reconciler: ${x.why} (${x.prs.map((n) => `#${n}`).join(', ')}). It gives up the active place and may no longer run.`, at: now, by });
+        },
+      });
+    } catch (e) { out.refused.push({ id: x.id, why: String(e?.message ?? e).slice(0, 300) }); continue; }
+    out.landed.push(row);
+  }
+  return out;
+}
+
 export async function reconcile({ apply = false, gh, repo } = {}) {
   const at = new Date().toISOString();
   install(); // the merge driver for builds files, once per clone
@@ -277,13 +324,16 @@ export async function reconcile({ apply = false, gh, repo } = {}) {
   const applied = apply && (p.changes.length || p.stepResets.length) ? applyPlan(p) : { changes: [] };
   const requeued = await requeueParked(apply);
   const landing = error ? null : await syncLanding(builds, gathered.prs, { apply });
+  // build status follows its PRs: read again after the plan and the lander's rule wrote, then land what is all merged
+  let merged = { landed: [], open: [], refused: [] };
+  if (!error) { try { merged = await landMerged(loadStore().builds.filter((b) => !b.deleted), gathered.prs, { apply, mainCi: gathered.mainCi, now: at }); } catch (e) { merged.refused.push({ id: '', why: String(e?.message ?? e).slice(0, 300) }); } }
   const profiles = [...new Set(builds.flatMap((b) => b.profiles))];
   const report = {
     $axf: 'builds-reconcile@1', at, repo: repo ?? repoName(), apply, error: [error, gathered.gitError, landing?.error ? `lander: ${landing.error}` : ''].filter(Boolean).join('; '), pulled: pulled.ok ? (pulled.taken ?? []) : { error: pulled.error },
     profiles, prs: gathered.prs.length, branches: gathered.branches.length,
     changes: p.changes, suggestions: p.suggestions, orphans: p.orphans, live: liveStatus(), written: applied.changes.length,
     stepResets: p.stepResets, stepBranches: [...p.stepBranches.entries()].map(([id, list]) => ({ id, steps: list })),
-    requeued, landing,
+    requeued, landing, merged,
     running: alive ? builds.filter((b) => b.status === 'running' && alive.has(b.id)).map((b) => b.id) : null,
   };
   if (apply) writeReport(report);
@@ -296,14 +346,17 @@ function writeReport(report) { try { mkdirSync(dirname(reportFile()), { recursiv
  * the failure instead of the last good run. Pure.
  */
 export function failedReport(e, { at = new Date().toISOString(), apply = true, repo = '' } = {}) {
-  return { $axf: 'builds-reconcile@1', at, repo, apply, error: `the reconcile run failed: ${String(e?.message ?? e).slice(0, 300)}`, pulled: [], profiles: [], prs: 0, branches: 0, changes: [], suggestions: [], orphans: { prs: [], branches: [] }, live: { queued: 0 }, written: 0, requeued: null, landing: null, running: null, failed: true };
+  return { $axf: 'builds-reconcile@1', at, repo, apply, error: `the reconcile run failed: ${String(e?.message ?? e).slice(0, 300)}`, pulled: [], profiles: [], prs: 0, branches: 0, changes: [], suggestions: [], orphans: { prs: [], branches: [] }, live: { queued: 0 }, written: 0, requeued: null, landing: null, merged: { landed: [], open: [], refused: [] }, running: null, failed: true };
 }
 
-function text(r, brief) {
+export function text(r, brief) {
   const L = [];
   if (r.error) L.push(r.failed ? r.error : `Not read: ${r.error}`);
   for (const a of r.landing?.actions ?? []) L.push(`lander: ${a}`);
   if (r.landing?.skipped && r.landing.asked?.length) L.push(`lander: ${r.landing.asked.join(', ')} has a PR GitHub shows merged or closed (${r.landing.skipped})`);
+  for (const x of r.merged?.landed ?? []) L.push(`${r.apply ? 'landed' : 'would land'} ${x.id}: ${x.why}; the active place and its expected-state entry are free`);
+  for (const x of r.merged?.refused ?? []) L.push(`not landed ${x.id}: ${x.why}`);
+  for (const x of r.merged?.open ?? []) L.push(`open ${x.id}: ${x.why}`);
   for (const c of r.changes) L.push(`${r.apply ? 'fixed' : 'would fix'} ${c.id}: ${c.why.join('; ')}`);
   for (const x of r.stepResets ?? []) L.push(`${r.apply ? 'reset' : 'would reset'} ${x.id}/${x.step}: ${x.why}`);
   if (!brief) for (const s of r.suggestions) L.push(`check ${s.build ?? s.builds?.join('/') ?? ''}: ${s.why}`);
