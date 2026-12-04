@@ -8,13 +8,15 @@
 #  3. the dispatcher's brief builder (pipeline.mjs fitBriefFor) trims a brief over builds.briefMaxBytes and keeps
 #     "## Brett said (verbatim)" and the pipeline paragraph.
 # Real tmux and a fake claude in HOME/.local/bin (the launcher puts ~/.local/bin first on PATH). Skips 1–2 without tmux.
+# The session runs on the test's own tmux server (private-tmux.sh), never the VPS's shared one.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/axf-brief-test.XXXXXX")"
 pass=0 fail=0
 ok() { if eval "$1"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "✗ $2" >&2; fi; }
 tag="brieftest-$$"
-cleanup() { tmux kill-session -t "axf-$tag" 2>/dev/null; rm -rf "$tmp"; }
+. "$HERE/private-tmux.sh"; private_tmux "$tmp"
+cleanup() { tmux kill-session -t "axf-$tag" 2>/dev/null; private_tmux_end; rm -rf "$tmp"; }
 trap cleanup EXIT
 
 if command -v tmux >/dev/null && command -v node >/dev/null; then
