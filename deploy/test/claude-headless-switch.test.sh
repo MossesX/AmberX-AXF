@@ -6,13 +6,15 @@
 #     overflow off, the run does not switch: one waiting record, one wait alert (account-wait-alert), never another model.
 # Real tmux, a fake claude in HOME/.local/bin that answers by the account it was given (its token), saved accounts in a
 # temp folder, alerts to a file. Nothing reaches the real accounts, console or phone. Skips without tmux or node.
+# The sessions run on the test's own tmux server (private-tmux.sh), never the VPS's shared one.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/axf-switch-test.XXXXXX")"
 pass=0 fail=0
 ok() { if eval "$1"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "✗ $2" >&2; fi; }
 tags=()
-cleanup() { for t in "${tags[@]}"; do tmux kill-session -t "axf-$t" 2>/dev/null; done; rm -rf "$tmp"; }
+. "$HERE/private-tmux.sh"; private_tmux "$tmp"
+cleanup() { for t in "${tags[@]}"; do tmux kill-session -t "axf-$t" 2>/dev/null; done; private_tmux_end; rm -rf "$tmp"; }
 trap cleanup EXIT
 command -v tmux >/dev/null && command -v node >/dev/null || { echo "claude-headless-switch: skipped (no tmux or node)"; exit 0; }
 
@@ -52,6 +54,7 @@ launch() {   # $1 = case name; runs on w1 with --model fable and waits for the r
       AXF_LOGIN_NOTIFY=off AXF_LOGIN_VERIFY=off AXF_LOGIN_NOTE=off AXF_CREW_SAY=off AXF_SLOTS=off AXF_WATCH_LIVE=off AXF_AGENT_BOOK=off \
       AXF_LOOK_GATE=off AXF_ORIGIN=off AXF_BUILD_SLICE=off AXF_BUILD_LIMIT=off AXF_BRIEF_ONLY=off AXF_HAND_BUILDS=off AXF_EXPECTED_STATE_GATE=off \
       AXF_BUILD_ID= AXF_BUILD_STEP= AXF_AGENT= AXF_AGENT_NAME= AXF_DISPATCH_TOKEN= AXF_SURFACE= AXF_MODEL=fable AXF_MODEL_TRIAGED=1 \
+      AXF_ACCOUNT_SWITCHES= AXF_CLAUDE_ACCOUNT= AXF_JOB_KIND= AXF_SWITCH_BUILD= AXF_STEP_ID= AXF_SWITCH_BY= \
       AXF_MODEL_TRIAGE_DIR="$d/triage" AXF_CLAUDE_SETTINGS_FILE="$d/no-settings.json" AXF_FABLE_UPGRADE_APPROVAL= \
       bash "$ROOT/deploy/claude-headless.sh" --name "$tag" --account w1 --brief brief.md --log run.log -- --model claude-fable-5-2 > "$d/launch.out" 2>&1)
   for _ in $(seq 1 $(( ${AXF_SWITCH_TEST_WAIT:-180} * 5 ))); do tmux has-session -t "=axf-$tag" 2>/dev/null || break; sleep 0.2; done
