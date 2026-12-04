@@ -1,0 +1,19 @@
+{
+  "$axf": "asset@1",
+  "type": "nav-menu",
+  "id": "xg-gallery",
+  "name": "X Gallery",
+  "version": "1.0.0",
+  "description": "X Gallery mockup nav: a labelled list down the side on desktop, an icon strip along the bottom on a phone. Its entries are the screens the shell discovers (each screen's meta: nav, order).",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery"
+  ],
+  "data": {
+    "style": "list",
+    "sections": [],
+    "density": "roomy",
+    "indicator": "fill",
+    "builtFor": "app:xgallery-mockup"
+  }
+}
