@@ -1,0 +1,79 @@
+/* Owner login screen: one centred card. Layout only: every colour, size, gap and radius is a theme token. */
+
+.xg-login {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  inline-size: 100%;
+  padding: var(--fx-dens-gap-4xl) var(--fx-dens-gap-3xl);
+  box-sizing: border-box;
+}
+
+.xg-login__card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--fx-space) * 4);
+  inline-size: 100%;
+  max-inline-size: calc(var(--fx-row-h) * 18);
+  padding: calc(var(--fx-space) * 4);
+  box-sizing: border-box;
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-size-card-radius);
+  background: var(--fx-surface);
+  box-shadow: var(--fx-card-shadow);
+}
+
+.xg-login__brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fx-dens-gap-md);
+}
+
+.xg-login__body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--fx-dens-gap-4xl);
+  margin: 0;
+}
+
+/* signed in: the avatar leads, centred over the name */
+.xg-login__body > .xg-avatar { align-self: center; }
+.xg-login__body > .xg-avatar ~ .xg-login__head { text-align: center; }
+.xg-login__body > .xg-avatar ~ .xg-login__actions { justify-content: center; }
+
+.xg-login__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-xl);
+}
+
+.xg-login__title {
+  margin: 0;
+  font-family: var(--fx-font-display);
+  font-size: var(--fx-type-scale-2xl);
+  font-weight: var(--fx-type-weights-strong);
+  line-height: var(--fx-type-line-tight);
+  color: var(--fx-text);
+}
+
+.xg-login__sub {
+  margin: 0;
+  font-size: var(--fx-type-scale-sm);
+  line-height: var(--fx-type-line-normal);
+  color: var(--fx-muted);
+}
+
+.xg-login__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-3xl);
+}
+
+.xg-login__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fx-dens-gap-2xl);
+}
