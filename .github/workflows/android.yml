@@ -55,6 +55,7 @@ jobs:
       docs-only: ${{ steps.s.outputs.docs-only }}
       molly: ${{ steps.s.outputs.molly }}
       walkthrough: ${{ steps.s.outputs.walkthrough }}
+      apps: ${{ steps.apps.outputs.apps }}
     steps:
       # Shallow and blobless on purpose: the whole history took 10 to 15 minutes to check out before any check started.
       # Two commits (HEAD and its parents, so the merged branch heads of a merge commit) and no file contents but
@@ -104,6 +105,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node framework/cli/ci-scope.mjs parts --event "${{ github.event_name }}" --ref "${{ github.ref_name }}" --before "${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+      # The apps this change touches (framework/cli/ci-touched-apps.mjs): the matrix of the app-builds job below.
+      - id: apps
+        run: node framework/cli/ci-touched-apps.mjs matrix --event "${{ github.event_name }}" --ref "${{ github.ref_name }}" --before "${{ github.event.before }}" >> "$GITHUB_OUTPUT"
 
   # Always on, and light (Node only, no install): the framework's own data, the tracker and the CI scope rules. Runs on
   # every change, docs-only ones too; skipped only when a push to main runs nothing at all (mode main-skip).
@@ -293,6 +297,7 @@ jobs:
       - run: node framework/spec/check-landing-line.mjs              # landing-line@1: one entry in flight, cancelled / superseded / stale runs re-run and never fail, red files a fix and the line moves on, pause / skip / move, merge-queue migration fixture
       - run: node framework/spec/check-gate-rules.mjs                # gate-rules@1: default rule set, migration from the lander settings, verdicts (green, red CI, UI Review held, clash, draft, held by hand, warn / off / molly-owned rules), lander-state@1 from the merge queue, schema snapshots
       - run: node framework/spec/check-account-switch.mjs            # account-switch@1: a job that hits a credit or usage limit moves to another Claude account. Fails when a pick ever lacks the job's model or an API account is picked with overflow off; picker + limit detector against fixtures/account-switch.json
+      - run: node framework/spec/check-ci-touched-apps.mjs          # the apps a change touches (app-builds job): own folder, the baked framework, shared assets, archived apps, the build matrix, the mockup and the site covered, the workflow wiring
       - run: node framework/spec/check-ci-skip.mjs                   # ci-skip@1: when a build may land without CI: file kinds, docs-only, last-step-only failure (the PR 945 shape), ask / auto, settings, skip records; fixtures/ci-skip.json
       - run: node framework/spec/check-main-hold.mjs                 # main-hold@1: after a CI skip nothing builds or lands until main is green; red → one Fable fix-forward, attempts, patched → re-pull → clear; fixtures/main-hold.json
       - run: node framework/spec/check-main-hold-cli.mjs             # the main-hold driver: status / skip / tick / blocks / repull-needed / repulled with a fake reader, launcher and liveness probe; exit 0 = free, 4 = held
@@ -815,11 +820,47 @@ jobs:
         with:
           name: kernel-test-reports
           path: framework/android/axf-kernel/build/reports/tests/**
+  # Every app the change touches builds before the change lands (framework/cli/ci-touched-apps.mjs): the apps under
+  # apps/ with an npm build whose own files changed, plus the apps that bake the shared framework when
+  # framework/core|react|ui|schemas|libs changed. The console job already builds the console, Molly and Walkthrough
+  # Studio, so they are not in this matrix; the demo site, the X Gallery mockup and any app added later are. Before
+  # this job the site and the mockup were first built by their publish workflows (deploy.yml, xgallery-mockup.yml),
+  # after the merge: a change that broke one landed green and the publish run failed on main (Dec 3-4 2026).
+  app-builds:
+    name: App build (${{ matrix.app }})
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.mode != 'main-skip' && needs.ci-scope.outputs.apps != '' && needs.ci-scope.outputs.apps != '[]' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false   # every app that does not build is named, not only the first
+      matrix:
+        include: ${{ fromJSON(needs.ci-scope.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+      # The same re-bake the publish workflows and the console job do: the current framework, not the committed copy.
+      - name: Re-bake the framework into ${{ matrix.app }}
+        if: ${{ matrix.bake }}
+        working-directory: ${{ matrix.dir }}
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done
+          if [ "${{ matrix.assets }}" = true ]; then node ../../framework/cli/shared-assets.mjs bake .; fi
+      - name: Install
+        working-directory: ${{ matrix.dir }}
+        run: npm ci --no-audit --no-fund
+      - name: Build ${{ matrix.app }}
+        working-directory: ${{ matrix.dir }}
+        run: npm run build
+
   # main is green again: the "CI build errors" issue has nothing left to report. On a push to main where no job failed or
   # was cancelled, comment the green commit on the open issue and close it; the next red main run opens a new one.
   close-ci-errors:
     name: Close the CI build errors issue (main is green)
-    needs: [ci-scope, cheap, engine, console, android]
+    needs: [ci-scope, cheap, engine, console, android, app-builds]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-scope.outputs.mode != 'main-skip' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     env: { GH_TOKEN: '${{ github.token }}' }
