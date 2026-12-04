@@ -107,9 +107,44 @@ const baseDir = () => { const root = persistRoot(); return root ? join(root, FOL
 const tableHere = () => (process.env.AXF_PLAN_TREE_DIR ? process.env.AXF_PLAN_TREE_TABLE === '1' : storeDir() === baseDir());
 export const onTable = () => items.tableOn() && tableHere();
 let tableState = null;
+/*
+ * Fold rules (the one `collapsed` flag on an item; nothing else folds a plan):
+ *   - a plan with no saved fold state reads as folded (a new plan is created folded too: addItem);
+ *   - a plan whose build has landed always reads as folded, whatever was saved;
+ *   - folding (one plan, or Collapse all) sets the flag on every plan it names, with or without child rows, sent and
+ *     landed plans included, and is saved like any other change (setFolded, the `collapse` op).
+ */
+/** The raw tree with the default applied: a plan that never had a fold state saved is folded. */
+function foldUnsaved(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return raw;
+  if (!raw.items.some((i) => i && typeof i === 'object' && i.kind === 'plan' && typeof i.collapsed !== 'boolean')) return raw;
+  return { ...raw, items: raw.items.map((i) => (i && typeof i === 'object' && i.kind === 'plan' && typeof i.collapsed !== 'boolean' ? { ...i, collapsed: true } : i)) };
+}
+/** Has the plan's latest sent build landed? */
+const hasLanded = (builds, id) => live.isLanded(live.sentBuilds(builds, id).pop());
+/** The state with every landed plan folded (view fields kept; the same state when nothing is open). */
+export function foldLanded(state, builds) {
+  if (!builds?.length) return state;
+  const open = new Set(state.items.filter((i) => i.kind === 'plan' && !i.collapsed && !i.origin && hasLanded(builds, i.id)).map((i) => i.id));
+  return open.size ? { ...state, items: state.items.map((i) => (open.has(i.id) ? { ...i, collapsed: true } : i)) } : state;
+}
+/**
+ * tc.setCollapsed, and the plans it leaves out: a row with no child rows is skipped there, but a plan always folds
+ * (a sent plan's build panel hangs off the flag). `ids` = null is every item. → { state, changed }
+ */
+export function setFolded(state, ids, collapsed) {
+  const flag = !!collapsed;
+  const res = tc.setCollapsed(state, ids, flag);
+  const want = ids ? new Set(ids) : null;
+  const more = new Set(res.state.items.filter((i) => i.kind === 'plan' && !i.origin && (!want || want.has(i.id)) && i.collapsed !== flag).map((i) => i.id));
+  if (!more.size) return res;
+  return { state: { ...res.state, rev: res.changed ? res.state.rev : (res.state.rev || 0) + 1, items: res.state.items.map((i) => (more.has(i.id) ? { ...i, collapsed: flag } : i)) }, changed: res.changed + more.size };
+}
 export function load() {
-  if (onTable()) { const r = items.readTree(); tableState = r.state; return tc.normalize(r.exists ? r.tree : tc.emptyState()); }
-  return tc.normalize(readJson(file(), tc.emptyState()));
+  let raw;
+  if (onTable()) { const r = items.readTree(); tableState = r.state; raw = r.exists ? r.tree : tc.emptyState(); } else raw = readJson(file(), tc.emptyState());
+  // the landed builds as last read (the cache file, never the builds store: refreshBuilds reads the tree through here)
+  return foldLanded(tc.normalize(foldUnsaved(raw)), readCache()?.builds);
 }
 export function save(state) {
   const s = tc.normalize(tc.stored(state));
@@ -291,7 +326,7 @@ export function addItem(state, args = {}, { via = 'console', by = '' } = {}) {
   if (!String(args.title ?? '').trim()) throw new tc.TreeError('validation', 'a plan needs a title: its build ID is made from it');
   let made;
   try { made = BID.createBuildIdSync({ title: args.title, via: viaOf(via), by, plan: 'self', env: idEnv() }); } catch (e) { throw makerError(e); }
-  return { ...tc.add(state, { ...args, kind: 'plan', id: made.id }), record: made.record };
+  return { ...tc.add(state, { ...args, kind: 'plan', id: made.id, collapsed: true }), record: made.record }; // a new plan starts folded
 }
 /**
  * A new plan and its build ID in one go: what POST /api/build-id, the MCP tool, the CLI and voice run
@@ -425,7 +460,7 @@ export function api(r, { by = '' } = {}) {
   const builds = storeBuilds({ fresh: r.fresh === true || ['plan-build', 'shipped', 'check-shipped'].includes(r.op) }); // a plan's build is read from the store on every call
   // the stored tree (writes work on it), brought in line with the builds store first; `v` is what reads show
   const synced = sync({ by: who || 'plan-studio-2', builds });
-  const s = synced.state;
+  const s = foldLanded(synced.state, builds); // with the builds this call read, not only the ones load() last saw
   const v = builds ? live.liveView(s, builds) : s;
   /** A change to a sent plan (or to a step the orchestrator filed) is refused: `ref` is the item or the place it goes. */
   const guard = (ref) => {
@@ -505,7 +540,7 @@ export function api(r, { by = '' } = {}) {
     case 'undo': { guard((r.trashId ? s.trash.find((t) => t.id === r.trashId) : s.trash[s.trash.length - 1])?.parent); const res = tc.undo(s, r.trashId ?? ''); return done(res, res.item ? `Brought back "${res.item.title}".` : `Brought ${res.restored} items back.`); }
     case 'link': { if (live.parseStepRowId(String(r.id ?? ''))) guard(r.id); const res = tc.link(s, r.id, { type: r.type, ref: r.ref, label: r.label }); return done(res, res.changed ? `Linked "${res.item.title}" to the ${r.type} ${r.label || r.ref}.` : 'That link is already there.'); }
     case 'unlink': { const res = tc.unlink(s, r.id, { type: r.type, ref: r.ref }); return done(res, res.changed ? 'Link removed.' : 'No such link.'); }
-    case 'collapse': { const ids = r.all ? null : [tc.resolve(s, r.id)?.id].filter(Boolean); if (!r.all && !ids.length) throw new tc.TreeError('not_found', `no item "${r.id}"`); const res = tc.setCollapsed(s, ids, r.collapsed !== false); return done(res, `${r.collapsed === false ? 'Expanded' : 'Collapsed'} ${r.all ? 'everything' : 'it'}.`); }
+    case 'collapse': { const ids = r.all ? null : [tc.resolve(s, r.id)?.id].filter(Boolean); if (!r.all && !ids.length) throw new tc.TreeError('not_found', `no item "${r.id}"`); const res = setFolded(s, ids, r.collapsed !== false); return done(res, `${r.collapsed === false ? 'Expanded' : 'Collapsed'} ${r.all ? 'everything' : 'it'}.`); }
     case 'import': { guard(r.parent ?? r.in); const res = tc.importItems(s, r.data, { parent: r.parent ?? r.in ?? null, by: who }); return done(res, `Imported ${res.imported} items.`); }
     case 'validate': { const { plan, errors } = planOf(s, r.id, { id: r.buildId, said: r.said }); return { ok: !errors.length, plan, errors, say: errors.length ? `Not ready to send: ${errors.map((e) => `${e.path} ${e.why}`).join('; ')}.` : `Ready to send as ${plan.id}.` }; }
     case 'build': { const res = sendToBuild(s, r.id, { profile: r.profile, id: r.buildId, preview: !!r.preview, by: who, said: r.said, emergency: r.emergency === true, via: r.via }); if (res.preview) return res; const st = save(res.state); return { ok: true, rev: st.rev, build: res.build, planning: res.planning, emergency: res.emergency, say: res.emergency ? `Sent it as the emergency build ${res.build.id}. It skips the line, builds in the emergency slots and lands first.` : `Sent it to the build orchestrator as ${res.build.id}. Fable splits it into build steps.` }; }
