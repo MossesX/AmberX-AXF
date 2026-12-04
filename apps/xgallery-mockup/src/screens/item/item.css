@@ -1,0 +1,252 @@
+/* Item screen: layout only. Colours, sizes, radii and type come from the theme tokens (--fx-*).
+   Desktop: media on the left, a side column with caption, likes and comments on the right.
+   Phone (narrow / small / tiny): one column, media on top (the Design canvas phone single video screen). */
+
+.xg-item {
+  --xg-item-side: calc(var(--fx-dialog-w) * 0.8);
+  --xg-item-media-h: calc(100dvh - var(--fx-space) * 18);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--xg-item-side);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'bar bar'
+    'stage side';
+  gap: var(--fx-dens-gap-lg);
+  inline-size: 100%;
+  max-inline-size: calc(var(--fx-dialog-w) * 2.6);
+  margin-inline: auto;
+  color: var(--fx-text);
+}
+
+.xg-item--missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fx-dens-gap-lg);
+  padding-block: var(--fx-dens-gap-4xl);
+  text-align: center;
+}
+
+/* ---- top bar: back, position, previous / next ---- */
+.xg-item__bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-md);
+}
+.xg-item__pos { flex: 1; text-align: center; font-size: var(--fx-type-scale-sm); font-variant-numeric: tabular-nums; }
+.xg-item__step { display: inline-flex; gap: var(--fx-dens-gap-xs); }
+
+/* ---- stage: the photo or the mock player ---- */
+.xg-item__stage {
+  grid-area: stage;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  border-radius: var(--fx-radius-lg);
+  background: var(--fx-surface3);
+  box-shadow: var(--fx-shadow-md);
+  overflow: hidden;
+}
+
+.xg-item__media {
+  position: relative;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+}
+.xg-item__media img {
+  position: relative;
+  z-index: 0;
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: var(--xg-item-media-h);
+  inline-size: auto;
+  block-size: auto;
+  object-fit: contain;
+  user-select: none;
+}
+.xg-item__media--video img { cursor: pointer; }
+
+/* previous / next floating on the media edges (desktop) */
+.xg-item__edge {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
+  backdrop-filter: blur(var(--fx-blur));
+  box-shadow: var(--fx-shadow-sm);
+  display: inline-flex;
+  opacity: var(--fx-opacity-muted);
+  transition: opacity var(--fx-motion) var(--fx-ease);
+}
+.xg-item__edge--prev { inset-inline-start: var(--fx-dens-gap-md); }
+.xg-item__edge--next { inset-inline-end: var(--fx-dens-gap-md); }
+.xg-item__stage:hover .xg-item__edge,
+.xg-item__edge:focus-within { opacity: 1; }
+
+/* ---- mock player ---- */
+.xg-item__bigplay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.xg-item__bigplay-disc {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--fx-space) * 9);
+  block-size: calc(var(--fx-space) * 9);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
+  backdrop-filter: blur(var(--fx-blur));
+  box-shadow: var(--fx-shadow-lg);
+}
+
+.xg-item__controls {
+  position: absolute;
+  inset-inline: var(--fx-dens-gap-md);
+  inset-block-end: var(--fx-dens-gap-md);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-sm);
+  padding: var(--fx-dens-gap-xs) var(--fx-dens-gap-md);
+  border-radius: var(--fx-radius-lg);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
+  backdrop-filter: blur(var(--fx-blur));
+  box-shadow: var(--fx-shadow-sm);
+}
+.xg-item__time { font-size: var(--fx-type-scale-xs); font-variant-numeric: tabular-nums; flex: none; }
+
+.xg-item__track {
+  position: relative;
+  flex: 1;
+  block-size: calc(var(--fx-space) * 3);
+  cursor: pointer;
+  touch-action: none;
+  border-radius: var(--fx-radius-sm);
+}
+.xg-item__track::before,
+.xg-item__fill {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  block-size: calc(var(--fx-border-w) * 4);
+  transform: translateY(-50%);
+  border-radius: var(--fx-radius-sm);
+}
+.xg-item__track::before { inline-size: 100%; background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.xg-item__fill { inline-size: var(--xg-item-pct); background: var(--fx-accent); transition: inline-size var(--fx-motion) linear; }
+.xg-item__knob {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--xg-item-pct);
+  inline-size: calc(var(--fx-space) * 1.5);
+  block-size: calc(var(--fx-space) * 1.5);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--fx-accent);
+  box-shadow: var(--fx-shadow-sm);
+  transition: inset-inline-start var(--fx-motion) linear;
+}
+.xg-item__track:focus-visible { outline: var(--fx-border-w) solid var(--fx-focus); outline-offset: var(--fx-dens-gap-2xs); }
+
+.xg-item__note {
+  position: absolute;
+  inset-block-start: var(--fx-dens-gap-md);
+  inset-inline-end: var(--fx-dens-gap-md);
+  padding: var(--fx-dens-gap-2xs) var(--fx-dens-gap-sm);
+  border-radius: var(--fx-radius-sm);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
+  font-size: var(--fx-type-scale-2xs);
+  color: var(--fx-text);
+}
+
+/* ---- side column: author, caption, date, likes, comments, comment box ---- */
+.xg-item__side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-md);
+  min-block-size: 0;
+  max-block-size: var(--xg-item-media-h);
+  padding: var(--fx-dens-gap-lg);
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  background: var(--fx-surface);
+  box-shadow: var(--fx-shadow-sm);
+}
+
+.xg-item__author { display: flex; align-items: center; gap: var(--fx-dens-gap-md); }
+.xg-item__author-text { display: flex; flex-direction: column; min-inline-size: 0; font-size: var(--fx-type-scale-sm); }
+
+.xg-item__caption {
+  margin: 0;
+  font-size: var(--fx-type-scale-lg);
+  font-weight: var(--fx-type-weights-strong);
+  line-height: var(--fx-type-line-tight);
+}
+.xg-item__date { font-size: var(--fx-type-scale-xs); }
+
+.xg-item__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--fx-dens-gap-md);
+  padding-block: var(--fx-dens-gap-xs);
+  border-block: var(--fx-border-w) solid var(--fx-border);
+}
+.xg-item__count { font-size: var(--fx-type-scale-sm); }
+
+.xg-item__none { margin: 0; font-size: var(--fx-type-scale-sm); }
+.xg-item__comments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-md);
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+.xg-item__comment { display: flex; align-items: flex-start; gap: var(--fx-dens-gap-sm); }
+.xg-item__comment-text { font-size: var(--fx-type-scale-sm); line-height: var(--fx-type-line-normal); min-inline-size: 0; overflow-wrap: anywhere; }
+.xg-item__comment-at { font-size: var(--fx-type-scale-xs); }
+
+.xg-item__reply { display: flex; align-items: flex-end; gap: var(--fx-dens-gap-sm); }
+.xg-item__reply-field { flex: 1; min-inline-size: 0; }
+
+/* ---- phone: one column, media on top ---- */
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-item {
+  --xg-item-media-h: calc(100dvh * 0.6);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  grid-template-areas:
+    'bar'
+    'stage'
+    'side';
+  gap: var(--fx-dens-gap-md);
+}
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-item__side {
+  max-block-size: none;
+  padding: var(--fx-dens-gap-md);
+}
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-item__comments { overflow: visible; }
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .xg-item__edge { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xg-item__fill, .xg-item__knob, .xg-item__edge { transition: none; }
+}
