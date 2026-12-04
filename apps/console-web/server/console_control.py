@@ -7,8 +7,14 @@ list, search and check addresses while no console is open.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
+import time
 from pathlib import Path
 from typing import Any
 
@@ -453,8 +459,107 @@ def press_spec(address: str) -> dict[str, Any] | None:
     return None
 
 
-def check_press(spec: dict[str, Any] | None, address: str, confirm: Any) -> None:
-    """Deciding actions are Brett's own tap; destructive ones need `confirm` (the same rule the open console applies)."""
+# ---------------------------------------------------------------------- confirm tokens (one yes for a delete)
+
+CONFIRM_TTL_S = 600        # a confirm token is good for ten minutes
+CONFIRM_MAX_TARGETS = 200  # the most targets one yes can cover
+_confirm_salt: bytes | None = None
+
+
+def confirm_salt() -> bytes:
+    """The server's secret a confirm token is signed with: AXF_CONSOLE_CONTROL_SALT, else a random one kept in the
+    console-control data folder (so every worker and a restart agree), else one for this process."""
+    global _confirm_salt
+    if _confirm_salt is None:
+        env = os.environ.get("AXF_CONSOLE_CONTROL_SALT")
+        if env:
+            _confirm_salt = env.encode()
+        else:
+            f = Path(os.environ.get("AXF_CONSOLE_CONTROL_DATA_DIR") or APP.parent.parent / ".axf-console" / "console-control") / "confirm-salt"
+            try:
+                if not f.is_file():
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+                    tmp.write_text(secrets.token_hex(32))
+                    tmp.chmod(0o600)
+                    if not f.exists():
+                        tmp.replace(f)
+                    else:
+                        tmp.unlink()
+                _confirm_salt = f.read_text().strip().encode() or secrets.token_bytes(32)
+            except OSError:
+                _confirm_salt = secrets.token_bytes(32)
+    return _confirm_salt
+
+
+def confirm_key(address: Any, value: Any = None) -> str:
+    """What one press deletes: its address plus its value (the record, or the list of records, it is pressed with)."""
+    a = str(address or "").strip()
+    return a if value is None else f"{a}={json.dumps(value, sort_keys=True, separators=(',', ':'), default=str)}"
+
+
+def _key_id(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
+def _sign(body: str) -> str:
+    return hmac.new(confirm_salt(), body.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def confirm_token(keys: list[str], now: float | None = None) -> str:
+    """One token for every listed target (confirm_key): signed, bound to exactly those targets, good for CONFIRM_TTL_S."""
+    exp = int((time.time() if now is None else now) + CONFIRM_TTL_S)
+    body = base64.urlsafe_b64encode(json.dumps({"e": exp, "t": sorted({_key_id(k) for k in keys})}, separators=(",", ":")).encode()).decode().rstrip("=")
+    return f"cc1.{body}.{_sign(body)}"
+
+
+def confirm_check(token: Any, key: str, now: float | None = None) -> str:
+    """Does `token` confirm this target? "" = yes; else why not: missing, wrong (not one of ours), expired, or
+    other-target (a real token, made for something else)."""
+    if not token or token is True or not isinstance(token, str):
+        return "missing" if not token or token is True else "wrong"
+    parts = token.strip().split(".")
+    if len(parts) != 3 or parts[0] != "cc1" or not hmac.compare_digest(_sign(parts[1]), parts[2]):
+        return "wrong"
+    try:
+        data = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+        exp, ids = float(data["e"]), list(data["t"])
+    except (ValueError, KeyError, TypeError):
+        return "wrong"
+    if (time.time() if now is None else now) >= exp:
+        return "expired"
+    return "" if _key_id(key) in ids else "other-target"
+
+
+def _is_deciding(address: str) -> bool:
+    spec = press_spec(address)
+    return bool(spec and spec.get("personOnly")) or bool(DECIDING_RE.search(address.rsplit("/", 1)[-1].split(":", 1)[-1]))
+
+
+def press_targets(address: str, value: Any = None, listed: Any = None) -> list[dict[str, Any]]:
+    """The targets one yes covers: this press, plus every other press the caller lists with it (`options.targets`:
+    addresses, or {address, value}). Raises invalid for a list that is malformed or too long."""
+    out: list[dict[str, Any]] = [{"address": str(address or "").strip(), **({"value": value} if value is not None else {})}]
+    if listed in (None, "", []):
+        return out
+    if not isinstance(listed, list) or len(listed) > CONFIRM_MAX_TARGETS:
+        raise ControlError("invalid", f"options.targets is a list of at most {CONFIRM_MAX_TARGETS} addresses (or {{address, value}})", field="options.targets")
+    seen = {confirm_key(out[0]["address"], value)}
+    for t in listed:
+        a = str((t.get("address") if isinstance(t, dict) else t) or "").strip()
+        v = t.get("value") if isinstance(t, dict) else None
+        if not a or not isinstance(t, (str, dict)):
+            raise ControlError("invalid", "options.targets entries are addresses or {address, value}", field="options.targets")
+        if confirm_key(a, v) not in seen:
+            seen.add(confirm_key(a, v))
+            out.append({"address": a, **({"value": v} if v is not None else {})})
+    return out
+
+
+def check_press(spec: dict[str, Any] | None, address: str, confirm: Any, value: Any = None, listed: Any = None, now: float | None = None) -> None:
+    """Deciding actions are Brett's own tap. A destructive press runs only with a confirm token: the first call answers
+    confirmation_required with a token covering this press and every target listed with it (`options.targets`), so one
+    yes deletes one item or the whole list. The token expires and confirms nothing but those targets."""
     leaf = (address or "").rsplit("/", 1)[-1]
     word = leaf.split(":", 1)[-1]
     person = bool(spec and spec.get("personOnly")) or bool(DECIDING_RE.search(word))
@@ -462,8 +567,20 @@ def check_press(spec: dict[str, Any] | None, address: str, confirm: Any) -> None
     label = (spec or {}).get("label") or word
     if person:
         raise ControlError("denied", f"{label} is a decision only Brett makes with his own tap", requires="person", personOnly=True)
-    if destructive and not confirm:
-        raise ControlError("confirmation_required", f"{label} deletes or resets something: send it again with confirm", confirm="required")
+    if not destructive:
+        return
+    why = confirm_check(confirm, confirm_key(address, value), now)
+    if not why:
+        return
+    targets = press_targets(address, value, listed)
+    for t in targets[1:]:
+        if _is_deciding(t["address"]):
+            raise ControlError("denied", f"{t['address']} is a decision only Brett makes with his own tap", requires="person", personOnly=True)
+    token = confirm_token([confirm_key(t["address"], t.get("value")) for t in targets], now)
+    said = {"missing": "", "wrong": "that confirm token is not valid; ", "expired": "that confirm token has expired; ", "other-target": "that confirm token was made for other targets; "}[why]
+    what = f"{label} deletes or resets something" if len(targets) == 1 else f"{label} and {len(targets) - 1} more delete or reset something"
+    raise ControlError("confirmation_required", f"{said}{what}: tell Brett what goes, and after his yes send it again with this confirm token within {CONFIRM_TTL_S // 60} minutes",
+                       confirm=token, targets=targets, expiresInS=CONFIRM_TTL_S, **({"confirmRefused": why} if why != "missing" else {}))
 
 
 # ---------------------------------------------------------------------- plugins

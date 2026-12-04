@@ -271,7 +271,8 @@ def server_side(cmd: dict[str, Any], by: str) -> dict[str, Any] | None:
             if p is not None:
                 return cc.ok("state", p["address"], state=cc.plugin_state(p))
     if verb == "press":
-        cc.check_press(cc.press_spec(address), address, cmd.get("confirm"))
+        opts = cmd.get("options") if isinstance(cmd.get("options"), dict) else {}
+        cc.check_press(cc.press_spec(address), address, cmd.get("confirm"), cmd.get("value"), opts.get("targets"))
     return None
 
 

@@ -3,16 +3,19 @@
     python apps/console-web/server/tests/test_console_control.py      (pytest picks up the test_* functions too)
 
 Covers targets / state / do / search / focus / scroll, plugin enable / disable (core refusal, dependency effects),
-owner-only and deciding refusals, destructive confirm, the no-console error with openUrl, the rate limit, the audit
+owner-only and deciding refusals, destructive confirm (the token: a single delete, a list delete, a wrong or expired
+token, a token reused for other targets, control_act passing it on), the no-console error with openUrl, the rate limit, the audit
 line, the voice route (and its Python twin against spec/fixtures/console-control-voice.json), and the MCP tools.
 """
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -212,8 +215,11 @@ def test_person_only_and_confirm() -> None:
     assert r.status_code == 403 and r.json()["personOnly"] is True and r.json()["policy"]["tag"] == "person"
     r = client.post(f"{U}/do", json={"verb": "press", "address": "function:snapshots.delete"})
     assert r.status_code == 409 and r.json()["code"] == "confirmation_required" and r.json()["policy"]["tag"] == "confirm"
+    token = r.json()["confirm"]
     r = client.post(f"{U}/do", json={"verb": "press", "address": "function:snapshots.delete", "confirm": True})
-    assert r.status_code == 200 and fake.sent[-1]["confirm"] is True
+    assert r.status_code == 409, "a bare true is not a yes: the press needs the token (tests/test_confirm_tokens.py)"
+    r = client.post(f"{U}/do", json={"verb": "press", "address": "function:snapshots.delete", "confirm": token})
+    assert r.status_code == 200 and fake.sent[-1]["confirm"] == token
     owner = next((s for s in cc.inventory().get("settings", []) if s.get("personOnly")), None)
     if owner is not None:
         r = client.post(f"{U}/do", json={"verb": "set", "address": owner["address"], "value": True})
@@ -511,6 +517,218 @@ def test_open_by_name() -> None:
     assert v["ok"] and fake.sent[-1]["address"] == "view:pipeline-autofixer" and v["say"].startswith("Opened"), v
     v = client.post(f"{U}/voice", json={"text": "open approval"}).json()
     assert v["code"] == "ambiguous" and v["say"].startswith("Which one"), v
+
+
+# ---------------------------------------------------------------------- confirm tokens: one yes deletes one item or a whole list
+
+DELETE = "function:snapshots.delete"
+
+
+def press_do(address: str = DELETE, **more: Any) -> Any:
+    return client.post(f"{U}/do", json={"verb": "press", "address": address, **more})
+
+
+def ran(n: int) -> list[dict[str, Any]]:
+    """The presses that reached the console since `n` commands were sent."""
+    return [c for c in fake.sent[n:] if c["verb"] == "press"]
+
+
+def test_single_delete_runs_after_one_yes() -> None:
+    reset()
+    r = press_do()
+    j = r.json()
+    assert r.status_code == 409 and j["code"] == "confirmation_required" and j["policy"]["tag"] == "confirm"
+    assert isinstance(j["confirm"], str) and j["confirm"].startswith("cc1.") and j["targets"] == [{"address": DELETE}] and j["expiresInS"] == cc.CONFIRM_TTL_S
+    assert not ran(0), "nothing is pressed before the yes"
+    r = press_do(confirm=j["confirm"])
+    assert r.status_code == 200 and r.json()["ok"] and len(ran(0)) == 1 and fake.sent[-1]["address"] == DELETE
+    assert press_do(confirm=j["confirm"]).status_code == 200, "the same press again inside the ten minutes needs no second yes"
+
+
+def test_a_bare_true_is_not_a_yes() -> None:
+    reset()
+    for bad in (True, "true", "required", "yes"):
+        r = press_do(confirm=bad)
+        assert r.status_code == 409 and r.json()["code"] == "confirmation_required" and r.json()["confirm"].startswith("cc1."), bad
+    assert not ran(0)
+
+
+def test_wrong_token() -> None:
+    reset()
+    good = press_do().json()["confirm"]
+    head, body, sig = good.split(".")
+    forged = f"{head}.{body}.{'0' * len(sig)}"
+    for bad in (forged, good[:-1], "cc1.e30.abc", "not-a-token"):
+        r = press_do(confirm=bad)
+        j = r.json()
+        assert r.status_code == 409 and j["code"] == "confirmation_required" and j["confirmRefused"] == "wrong", bad
+        assert j["confirm"] != bad and "not valid" in j["message"]
+    assert not ran(0), "a wrong token presses nothing"
+
+
+def test_expired_token() -> None:
+    reset()
+    now = time.time()
+    old = cc.confirm_token([cc.confirm_key(DELETE)], now - cc.CONFIRM_TTL_S - 1)
+    assert cc.confirm_check(old, cc.confirm_key(DELETE)) == "expired"
+    r = press_do(confirm=old)
+    j = r.json()
+    assert r.status_code == 409 and j["confirmRefused"] == "expired" and "expired" in j["message"] and not ran(0)
+    assert press_do(confirm=j["confirm"]).status_code == 200, "the fresh token it answers with works"
+    fresh = cc.confirm_token([cc.confirm_key(DELETE)], now)
+    assert cc.confirm_check(fresh, cc.confirm_key(DELETE), now + cc.CONFIRM_TTL_S - 1) == ""
+    assert cc.confirm_check(fresh, cc.confirm_key(DELETE), now + cc.CONFIRM_TTL_S) == "expired"
+
+
+def test_list_delete_in_one_press_do() -> None:
+    """A delete button pressed with a list of records: one token for exactly that list."""
+    reset()
+    ids = ["snap-1", "snap-2", "snap-3"]
+    j = press_do(value=ids).json()
+    assert j["code"] == "confirmation_required" and j["targets"] == [{"address": DELETE, "value": ids}]
+    r = press_do(value=ids, confirm=j["confirm"])
+    assert r.status_code == 200 and fake.sent[-1]["value"] == ids and len(ran(0)) == 1
+    n = len(fake.sent)
+    for other in (["snap-1", "snap-2"], ["snap-1", "snap-2", "snap-3", "snap-4"], "snap-9", None):
+        r = press_do(confirm=j["confirm"], **({"value": other} if other is not None else {}))
+        assert r.status_code == 409 and r.json()["confirmRefused"] == "other-target", other
+    assert not ran(n), "the token deletes no other list"
+
+
+def test_list_delete_over_several_presses() -> None:
+    """Several delete presses named up front: one token, one yes, each press runs with it."""
+    reset()
+    rows = [f"grid:snapshots/row:s{i}/button:delete" for i in (1, 2, 3)]
+    j = press_do(rows[0], options={"targets": rows}).json()
+    assert j["code"] == "confirmation_required" and [t["address"] for t in j["targets"]] == rows
+    assert "2 more" in j["message"] and not ran(0)
+    for a in rows:
+        assert press_do(a, confirm=j["confirm"]).status_code == 200, a
+    assert [c["address"] for c in ran(0)] == rows
+    # {address, value} entries, and the pressed target is always covered even when the list leaves it out
+    j = press_do(DELETE, value="a", options={"targets": [{"address": DELETE, "value": "b"}, rows[0]]}).json()
+    assert j["targets"] == [{"address": DELETE, "value": "a"}, {"address": DELETE, "value": "b"}, {"address": rows[0]}]
+    assert press_do(DELETE, value="b", confirm=j["confirm"]).status_code == 200
+    assert press_do(DELETE, value="c", confirm=j["confirm"]).json()["confirmRefused"] == "other-target"
+    assert press_do(DELETE, options={"targets": "all"}).status_code == 400, "a list that is not a list is invalid"
+    assert press_do(DELETE, options={"targets": [f"button:delete-{i}" for i in range(cc.CONFIRM_MAX_TARGETS + 1)]}).status_code == 400
+
+
+def test_token_reused_for_other_targets() -> None:
+    reset()
+    rows = [f"grid:snapshots/row:s{i}/button:delete" for i in (1, 2)]
+    token = press_do(rows[0], options={"targets": rows}).json()["confirm"]
+    n = len(fake.sent)
+    for other in ("grid:snapshots/row:s3/button:delete", DELETE, "function:builds.purge", "grid:plans/row:s1/button:delete"):
+        r = press_do(other, confirm=token)
+        j = r.json()
+        assert r.status_code == 409 and j["code"] == "confirmation_required" and j["confirmRefused"] == "other-target", other
+        assert j["targets"] == [{"address": other}] and "other targets" in j["message"]
+    assert not ran(n), "a token for one list deletes nothing else"
+    assert press_do(rows[1], confirm=token).status_code == 200, "and it still covers its own"
+
+
+def test_decisions_and_owner_settings_stay_non_commands() -> None:
+    reset()
+    token = press_do().json()["confirm"]
+    for a in ("function:approvals.approve", "function:approvals.deny"):
+        for confirm in (None, True, token, cc.confirm_token([cc.confirm_key(a)])):
+            r = press_do(a, **({"confirm": confirm} if confirm is not None else {}))
+            assert r.status_code == 403 and r.json()["personOnly"] is True and r.json()["policy"]["tag"] == "person", (a, confirm)
+    r = press_do(DELETE, options={"targets": ["function:approvals.approve"]})
+    assert r.status_code == 403 and r.json()["personOnly"] is True, "a decision can't ride in a delete list"
+    owner = next((s for s in cc.inventory().get("settings", []) if s.get("personOnly")), None)
+    if owner is not None:
+        r = client.post(f"{U}/do", json={"verb": "set", "address": owner["address"], "value": True, "confirm": token})
+        assert r.status_code == 403 and r.json()["personOnly"] is True, "a confirm token never sets an owner-only setting"
+    assert not ran(0)
+
+
+def test_toolbar_press_route_takes_the_token() -> None:
+    reset()
+    tb = next((t for t in cc.inventory().get("toolbars", []) or [] if t.get("id")), None)
+    if tb is None:
+        return
+    r = client.post(f"{U}/toolbars/{tb['id']}/press", json={"button": "delete"})
+    if r.status_code != 409:
+        return  # this inventory has no destructive toolbar button under that id
+    j = r.json()
+    assert client.post(f"{U}/toolbars/{tb['id']}/press", json={"button": "delete", "confirm": True}).status_code == 409
+    assert client.post(f"{U}/toolbars/{tb['id']}/press", json={"button": "delete", "confirm": j["confirm"]}).status_code == 200
+
+
+def _console_commands() -> Any:
+    """The Console commands plugin's server part (the control@1 console domain control_act lands in)."""
+    f = HERE.parents[1] / "plugins" / "console-commands" / "server" / "__init__.py"
+    spec = importlib.util.spec_from_file_location("console_commands_server_under_test", f)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_mcp_control_act_passes_the_token_on() -> None:
+    reset()
+    ccs = _console_commands()
+    seen: list[dict[str, Any]] = []
+
+    def control(command: dict[str, Any]) -> dict[str, Any]:
+        seen.append(command)
+        fn = {"console.control": ccs.control_target, "console.toolbars": ccs.toolbars_target}[command["target"]]
+        return fn(command, ["*"], str(command.get("by") or "mcp"), api.OWNER)
+
+    def run(body: dict[str, Any]) -> dict[str, Any]:
+        return api.command(body, "mcp")
+
+    srv = mcp_server.build_server(lambda op, **a: {}, control=control, console=lambda c: {"ok": True}, console_control=run)
+    tools = {t.name: t for t in asyncio.run(srv.list_tools())}
+    schema = getattr(tools["control_act"], "input_schema", None) or getattr(tools["control_act"], "inputSchema", None) or {}
+    assert "confirm" in schema["properties"], "control_act takes the confirm token"
+
+    def call(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        res = asyncio.run(srv.call_tool(name, args))
+        if isinstance(res, tuple):  # (content, structured) on older SDKs
+            res = res[1]
+        if isinstance(res, dict):
+            return res.get("result", res)
+        if getattr(res, "structured_content", None):
+            sc = res.structured_content
+            return sc.get("result", sc)
+        return json.loads(res.content[0].text)
+
+    act = {"target": "console.control", "path": DELETE, "action": "press"}
+    # a single delete: the first call answers the token (returned, not raised), the second runs
+    first = call("control_act", {**act, "input": {"value": "snap-1", "confirm": False}})
+    assert first["ok"] is False and first["code"] == "confirmation_required" and first["confirm"].startswith("cc1."), first
+    assert first["targets"] == [{"address": DELETE, "value": "snap-1"}] and not ran(0)
+    done = call("control_act", {**act, "input": {"value": "snap-1", "confirm": False}, "confirm": first["confirm"]})
+    assert done["ok"] is True and seen[-1]["confirm"] == first["confirm"] and len(ran(0)) == 1 and fake.sent[-1]["value"] == "snap-1"
+    # input.confirm=true is not a yes, and the token does not delete another record
+    assert call("control_act", {**act, "input": {"value": "snap-1", "confirm": True}})["code"] == "confirmation_required"
+    other = call("control_act", {**act, "input": {"value": "snap-2", "confirm": False}, "confirm": first["confirm"]})
+    assert other["code"] == "confirmation_required" and other["data"]["confirmRefused"] == "other-target" and len(ran(0)) == 1
+    # a list: every press named on the first call, one token, one yes
+    rows = [f"grid:snapshots/row:s{i}/button:delete" for i in (1, 2, 3)]
+    n = len(fake.sent)
+    ask = call("control_act", {"target": "console.control", "path": rows[0], "action": "press", "input": {"value": None, "confirm": False, "options": {"targets": rows}}})
+    assert ask["code"] == "confirmation_required" and [t["address"] for t in ask["targets"]] == rows and not ran(n)
+    for a in rows:
+        assert call("control_act", {"target": "console.control", "path": a, "action": "press", "input": {"value": None, "confirm": False}, "confirm": ask["confirm"]})["ok"] is True, a
+    assert [c["address"] for c in ran(n)] == rows
+    # approve / deny stay refused whatever is sent
+    try:
+        call("control_act", {"target": "console.control", "path": "function:approvals.approve", "action": "press", "input": {"value": None, "confirm": True}, "confirm": ask["confirm"]})
+        raise AssertionError("an approve press must be refused")
+    except AssertionError:
+        raise
+    except Exception as e:  # noqa: BLE001 — the SDK's ToolError
+        assert "denied" in str(e), e
+    # the direct console_control_do tool takes the same token
+    d = call("console_control_do", {"verb": "press", "address": DELETE, "targets": [rows[0]]})
+    assert d["code"] == "confirmation_required" and len(d["targets"]) == 2
+    assert call("console_control_do", {"verb": "press", "address": DELETE, "confirm": d["confirm"]})["ok"] is True
+    assert call("console_control_do", {"verb": "press", "address": rows[0], "confirm": d["confirm"]})["ok"] is True
+    assert call("console_control_do", {"verb": "press", "address": rows[1], "confirm": d["confirm"]})["code"] == "confirmation_required"
 
 
 if __name__ == "__main__":

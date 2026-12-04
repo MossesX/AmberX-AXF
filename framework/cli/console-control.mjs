@@ -309,8 +309,8 @@ export async function main(argv, io = { log: (s) => console.log(s), error: (s) =
   const { flags } = parseArgs(argv);
   const o = { ...(typeof flags.remote === 'string' ? { base: flags.remote } : {}), ...opts };
   let r = await send(req, o);
-  // --confirm on a driver command: the engine answers with the token it wants; send it once more with that token
-  if (req.driver && flags.confirm === true && r.code === 'confirmation_required' && typeof r.confirm === 'string') r = await send({ ...req, body: { ...req.body, confirm: r.confirm } }, o);
+  // --confirm on a driver command or a destructive press: the answer carries the token it wants; send it once more with that token
+  if ((req.driver || req.body?.confirm === true) && flags.confirm === true && r.code === 'confirmation_required' && typeof r.confirm === 'string') r = await send({ ...req, body: { ...req.body, confirm: r.confirm } }, o);
   if (flags.json) io.log(JSON.stringify(r, null, 2));
   else for (const line of describe(r)) (r.ok ? io.log : io.error)(line);
   return exitCode(r);

@@ -988,11 +988,11 @@ def _register_expenses_tools(mcp: MCPServer) -> None:
 CONTROL_TARGETS = ("tokens.theme", "tokens.style", "tokens.layout", "tokens.typography", "tokens.density", "tokens.sizing", "tokens.look",
                    "tokens.custom", "tokens.slots", "amberx.items", "amberx.lists", "planner.plans", "planner.builds",
                    "console.screens", "console.dialogs", "console.settings", "console.actions", "console.nav", "console.clients", "pass.scopes",
-                   "plugins.commands", "plugins.reads", "tokens.nav")
+                   "plugins.commands", "plugins.reads", "tokens.nav", "console.control", "console.pluginsettings", "console.toolbars")
 ControlTarget = Literal["tokens.theme", "tokens.style", "tokens.layout", "tokens.typography", "tokens.density", "tokens.sizing", "tokens.look",
                         "tokens.custom", "tokens.slots", "amberx.items", "amberx.lists", "planner.plans", "planner.builds",
                         "console.screens", "console.dialogs", "console.settings", "console.actions", "console.nav", "console.clients", "pass.scopes",
-                        "plugins.commands", "plugins.reads", "tokens.nav"]
+                        "plugins.commands", "plugins.reads", "tokens.nav", "console.control", "console.pluginsettings", "console.toolbars"]
 PassScope = Literal["all", "theme", "style", "layout", "tokens"]
 # all = everything (the default since build pass-all); tokens = theme, style and layout together
 PASS_SCOPE_IDS = {"all": "all", "theme": "tokens.theme", "style": "tokens.style", "layout": "tokens.layout", "tokens": "tokens.*"}
@@ -1053,7 +1053,7 @@ def _register_control_tools(mcp: MCPServer, control: Callable[[dict[str, Any]], 
         return await go({"op": "remove", "target": target, "path": path, "confirm": confirm, "by": by, "reason": reason})
 
     @mcp.tool(annotations=WRITE)
-    async def control_act(target: ControlTarget, path: str, action: str, input: dict[str, Any] | None = None, by: str = "", reason: str = "") -> dict[str, Any]:
+    async def control_act(target: ControlTarget, path: str, action: str, input: dict[str, Any] | None = None, confirm: str = "", by: str = "", reason: str = "") -> dict[str, Any]:
         """Run a verb on a record. amberx.items: done, undone, move {list}, merge {ids}, pin {on}, star {on},
         check {item, done}. amberx.lists: move {parent}, reorder {ids}, rename {name}. planner.plans: park,
         build {profile, buildId}, restore {version}, export {format json|md}, step {step, done}, comment {text}.
@@ -1062,8 +1062,12 @@ def _register_control_tools(mcp: MCPServer, control: Callable[[dict[str, Any]], 
         skip-step {step, why}, remove-step {step, why}, move-step {step, to}, archive, hide, unhide
         (input.profile picks the build profile). pass.scopes (path all|tokens.theme|style|layout|*): grant {minutes,
         reason, include_irreversible} (a request Brett approves), revoke, undo; approve / deny only work from Brett's
-        own session."""
-        return await go({"op": "act", "target": target, "path": path, "action": action, "input": input or {}, "by": by, "reason": reason})
+        own session. A press that deletes or resets (console.control press, console.toolbars press, console.actions
+        run) answers confirmation_required with a `confirm` token and the `targets` it covers: tell Brett what goes,
+        and after his one yes call again with the same target, path and input plus confirm=<that token>. A list is
+        one yes too: name every press in input.options.targets ([address | {address, value}]) on the first call, then
+        send each press with the one token. The token expires in 10 minutes and confirms only those targets."""
+        return await go({"op": "act", "target": target, "path": path, "action": action, "input": input or {}, "confirm": confirm, "by": by, "reason": reason})
 
     # AmberX shortcuts (the same commands, named for what people ask)
 
@@ -1426,7 +1430,8 @@ def console_control_runner() -> Callable[[dict[str, Any]], dict[str, Any]]:
 def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
     """console_control_* (= CONSOLE_CONTROL_TOOLS): drive every part of the console by address. Reads and navigation are
     read-only (axHub runs them at once); press / set / plugin are writes (veto); a destructive press answers
-    confirmation_required until it is sent with confirm=true; a deciding one (approve, deny) is always refused."""
+    confirmation_required with a confirm token (bound to its targets, good for ten minutes) until it is sent again with
+    that token; a deciding one (approve, deny) is always refused."""
     global _control_run
     _control_run = run
 
@@ -1453,14 +1458,19 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
 
     @mcp.tool(annotations=WRITE)
     async def console_control_do(verb: Literal["open", "state", "press", "set", "scroll", "focus", "search", "list", "plugin.enable", "plugin.disable"], address: str = "",
-                                 value: Any = None, confirm: bool = False, reason: str = "", scroll_dir: str = "", amount: float = 0, q: str = "", to: str = "recent") -> dict[str, Any]:
+                                 value: Any = None, confirm: str = "", reason: str = "", scroll_dir: str = "", amount: float = 0, q: str = "", to: str = "recent",
+                                 targets: list[Any] | None = None) -> dict[str, Any]:
         """Any console-control@1 command. address = a full or short address ("setting:axf.display.fontScale",
         "button:save", "view:settings/tab:settings.tabs=plugins"); value = for set / press. A press that deletes answers
-        confirmation_required: tell Brett, then send again with confirm=true. Approve / deny are never pressed by a command.
+        confirmation_required with a `confirm` token: tell Brett, then after his yes send it again with confirm=<that token>.
+        To delete a list on one yes, name every press in `targets` ([address | {address, value}]) on the first call and
+        send each with the one token (it expires in 10 minutes and covers only those). Approve / deny are never pressed by a command.
         The answer carries `state` (screen, tabs, scroll, focus) and `policy`. No console open: unavailable + openUrl."""
         body: dict[str, Any] = {"verb": verb, "address": address, "value": value, "reason": reason, "to": to}
         if confirm:
-            body["confirm"] = True
+            body["confirm"] = confirm
+        if targets and verb == "press":
+            body["options"] = {"targets": targets}
         if verb == "scroll":
             body["scroll"] = {"dir": scroll_dir or "down", **({"amount": amount} if amount else {}), **({"to": address} if scroll_dir == "to" else {})}
             if scroll_dir == "to":
@@ -1494,11 +1504,11 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
         return await go({"verb": "plugin.enable" if enabled else "plugin.disable", "address": plugin, "reason": reason, **({"options": {"force": True}} if force else {})})
 
     @mcp.tool(annotations=WRITE)
-    async def console_control_toolbar(toolbar: str = "", button: str = "", value: Any = None, confirm: bool = False, open: bool = False, view: str = "", reason: str = "", to: str = "recent") -> dict[str, Any]:
+    async def console_control_toolbar(toolbar: str = "", button: str = "", value: Any = None, confirm: str = "", open: bool = False, view: str = "", reason: str = "", to: str = "recent") -> dict[str, Any]:
         """Page toolbars (page-toolbar@1). No toolbar: list every toolbar the open console shows (view= one page), each with
         its buttons. toolbar=<settings id> (gate.auto-lander): its state (look, buttons with enabled / visible / pressed /
         badge / action / inMore). With button=<id>: press that button (value = its argument); a destructive button answers
-        confirmation_required until confirm=true. open=true brings the toolbar onto the screen. Same as
+        confirmation_required with a `confirm` token until it is sent again with confirm=<that token>. open=true brings the toolbar onto the screen. Same as
         GET /api/console-control/toolbars[/<id>], POST …/toolbars/<id>/press and `axf console toolbar list|get|press`."""
         import console_control as cc  # noqa: PLC0415 — the same module REST uses
         if not toolbar:
@@ -1508,7 +1518,7 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
         except cc.ControlError as e:
             raise ToolError(f"{e.code}: {e.message}") from e
         if button:
-            return await go({"verb": "press", "address": address, **({"value": value} if value is not None else {}), **({"confirm": True} if confirm else {}), "reason": reason, "to": to})
+            return await go({"verb": "press", "address": address, **({"value": value} if value is not None else {}), **({"confirm": confirm} if confirm else {}), "reason": reason, "to": to})
         if open:
             return await go({"verb": "open", "address": address, "reason": reason, "to": to})
         return await go({"verb": "state", "address": address, "to": to})

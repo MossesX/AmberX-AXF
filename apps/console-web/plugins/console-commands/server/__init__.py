@@ -992,14 +992,14 @@ def control_target(command: dict[str, Any], grants: list[str], by: str, audience
         if verb not in CONTROL_VERBS:
             return {"$axf": "control@1", "ok": False, "code": "invalid", "message": f"console.control act takes one of {', '.join(CONTROL_VERBS)}"}
         body = {"verb": verb, **({"address": path} if path else {}), **{k: inp[k] for k in ("value", "options", "scroll", "query", "reason") if k in inp}}
-        if inp.get("confirm") or command.get("confirm"):
-            body["confirm"] = True
+        if command.get("confirm") or inp.get("confirm"):
+            body["confirm"] = command.get("confirm") or inp["confirm"]  # the confirm token, as sent: the press check verifies it
         r = api.command({**body, "to": str(inp.get("to") or "recent")}, by or "control", audience, set(grants))
     else:
         return {"$axf": "control@1", "ok": False, "code": "invalid", "message": "console.control takes list, get or act"}
     out = {"$axf": "control@1", "ok": bool(r.get("ok")), "target": "console.control", "op": op, **({"path": path} if path else {}), "data": r}
     if not r.get("ok"):
-        out.update({k: r[k] for k in ("code", "message", "openUrl") if k in r})
+        out.update({k: r[k] for k in ("code", "message", "openUrl", "confirm", "targets", "expiresInS") if k in r})
     _recent.appendleft({"at": _iso(_now()), "by": by, "target": "console.control", "path": path, "action": command.get("action") or op, "ok": out["ok"],
                         "code": out.get("code", ""), "message": out.get("message", ""), "audience": audience, "how": "control@1", "delivered": []})
     return out
@@ -1079,7 +1079,9 @@ def toolbars_target(command: dict[str, Any], grants: list[str], by: str, audienc
                 if inp.get("value") is not None:
                     body["value"] = inp["value"]
                 if command.get("confirm"):
-                    body["confirm"] = True
+                    body["confirm"] = command["confirm"]  # the confirm token, as sent: the press check verifies it
+                if isinstance(inp.get("options"), dict):
+                    body["options"] = inp["options"]
             elif action == "open":
                 body = {"verb": "open", "address": cc.toolbar_address(path)}
             else:
@@ -1093,7 +1095,7 @@ def toolbars_target(command: dict[str, Any], grants: list[str], by: str, audienc
         r = e.envelope()
     out = {"$axf": "control@1", "ok": bool(r.get("ok")), "target": "console.toolbars", "op": op, **({"path": path} if path else {}), "data": r}
     if not r.get("ok"):
-        out.update({k: r[k] for k in ("code", "message", "openUrl") if k in r})
+        out.update({k: r[k] for k in ("code", "message", "openUrl", "confirm", "targets", "expiresInS") if k in r})
     _recent.appendleft({"at": _iso(_now()), "by": by, "target": "console.toolbars", "path": path, "action": command.get("action") or op, "ok": out["ok"],
                         "code": out.get("code", ""), "message": out.get("message", ""), "audience": audience, "how": "control@1", "delivered": []})
     return out
