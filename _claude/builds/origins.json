@@ -4754,6 +4754,18 @@
    "from": "brief",
    "addenda": []
   },
+  "fix-x-gallery-mockup-publish-workflow": {
+   "said": "Find out why xgallery-mockup-site isn't published: did the workflow run, and is it red? If red, hand it to a Fable fix build through the orchestrator. Don't fix CI by hand.",
+   "at": "2026-12-04T10:23:31.099Z",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "",
+   "brief": "",
+   "verbatim": true,
+   "from": "",
+   "addenda": []
+  },
   "flagship-professional-skin-covering": {
    "said": "build a skin with Fable Ultra Code, really sick professional skin that covers everything: context menus, app menus, navigation menus, animations, colors, behavior, hooks, everything. Show me where the data sets go, the layouts, every single thing. Professional. One app: axHub, console, AmberX all as one app.",
    "at": "2026-11-17T21:29:59.240Z",
