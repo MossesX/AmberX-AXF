@@ -1,0 +1,367 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.xgallery",
+  "name": "X Gallery",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "X Gallery in the console: the page for Brett's photo and video gallery at xgallery.amberxai.com (System → X Gallery, Apps → X Gallery). One tab row whose tabs are panel files (panels/*.panel.tsx), starting with Overview: whether the app is up, how many photos and videos, albums, posts and comments it holds, a link into the app and a restart. The server part relays to the gallery's own API (xgallery@1) with the owner service token, which never reaches the browser: media, albums, posts and comments can be read and written from the console, the API, MCP and the CLI. The systems check item xgallery.up goes red when the app stops answering and restarts it through Coolify before it alerts.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "view:xgallery",
+    "settings-tab:xgallery"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [
+    "axf.health@1"
+  ],
+  "banner": false,
+  "tabable": false,
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/xgallery",
+    "env": [
+      "XGALLERY_URL",
+      "XGALLERY_SERVICE_TOKEN",
+      "XGALLERY_UPLOAD_MAX_MB",
+      "XGALLERY_COOLIFY_UUID",
+      "COOLIFY_URL",
+      "COOLIFY_TOKEN"
+    ],
+    "mentions": [
+      "apps/console-web/plugins/README.md"
+    ]
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "route": "GET /status",
+        "id": "status",
+        "title": "X Gallery status",
+        "description": "Whether X Gallery is up, what it reports about itself (data store, signing secret, web app), whether it takes the console's owner service token, and how many photos and videos, albums, posts and comments it holds.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "fresh": {
+              "type": "boolean",
+              "description": "true skips the 15-second cache"
+            }
+          }
+        }
+      },
+      {
+        "route": "GET /config",
+        "id": "config",
+        "title": "X Gallery connection",
+        "description": "Where the console reads X Gallery from, whether the owner service token is set, the upload limit and whether a restart through Coolify is set up. No secrets.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /restart",
+        "id": "restart",
+        "title": "Restart X Gallery",
+        "description": "Restart the app through Coolify. The gallery is offline for a few seconds. Needs confirm: true.",
+        "destructive": true,
+        "confirm": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "confirm": {
+              "type": "boolean",
+              "description": "must be true"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      },
+      {
+        "route": "GET /media",
+        "id": "media-list",
+        "title": "List media",
+        "description": "Every photo and video in the gallery as the owner sees it, newest first (kind=photo|video|all, filter=unfiled, limit, after).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /media/{rest:path}",
+        "id": "media-get",
+        "title": "Media: read",
+        "description": "One media item, or something under it: <id>, <id>/likes, <id>/comments.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/media"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "route": "POST /media",
+        "id": "media-create",
+        "title": "Upload media",
+        "description": "Upload one photo or video (multipart: file, caption, takenAt, albumId)."
+      },
+      {
+        "route": "POST /media/{rest:path}",
+        "id": "media-write",
+        "title": "Media: write",
+        "description": "Write under a media item: <id>/comments adds a comment. With _method=PATCH on <id> it edits the caption or date; with _method=DELETE and confirm=true it deletes the item or a comment.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/media"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "route": "GET /albums",
+        "id": "albums-list",
+        "title": "List albums",
+        "description": "Every album, public and private (visibility=public|private|all, limit, after).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /albums/{rest:path}",
+        "id": "albums-get",
+        "title": "Albums: read",
+        "description": "One album, or something under it: <id>, <id>/items (kind=photo|video|all), <id>/shares.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/albums"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "route": "POST /albums",
+        "id": "albums-create",
+        "title": "Create an album",
+        "description": "Create an album (title, description, private)."
+      },
+      {
+        "route": "POST /albums/{rest:path}",
+        "id": "albums-write",
+        "title": "Albums: write",
+        "description": "Write under an album: <id>/items adds media, <id>/shares makes a private link. With _method=PATCH or PUT it edits the album, its privacy or its order; with _method=DELETE and confirm=true it deletes the album, an item from it or a link.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/albums"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "route": "GET /posts",
+        "id": "posts-list",
+        "title": "List posts",
+        "description": "Every post, hidden ones included, newest first (limit, after).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /posts/{rest:path}",
+        "id": "posts-get",
+        "title": "Posts: read",
+        "description": "One post, or something under it: <id>, <id>/likes, <id>/comments.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/posts"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "route": "POST /posts",
+        "id": "posts-create",
+        "title": "Publish a post",
+        "description": "Publish a post (text, mediaIds)."
+      },
+      {
+        "route": "POST /posts/{rest:path}",
+        "id": "posts-write",
+        "title": "Posts: write",
+        "description": "Write under a post: <id>/comments adds a comment. With _method=PATCH on <id> it edits the post; with _method=DELETE and confirm=true it deletes the post or a comment.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/posts"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "route": "GET /comments",
+        "id": "comments-list",
+        "title": "Recent comments",
+        "description": "Every comment on every photo, video and post, newest first, hidden ones flagged: the moderation queue.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /comments/{rest:path}",
+        "id": "comments-get",
+        "title": "Comments: read",
+        "description": "A comment route of the app, e.g. recent.",
+        "readOnly": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/comments"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "route": "POST /comments",
+        "id": "comments-create",
+        "title": "Comments: post",
+        "description": "A comment route of the app that takes a POST."
+      },
+      {
+        "route": "POST /comments/{rest:path}",
+        "id": "comments-write",
+        "title": "Comments: write",
+        "description": "A comment route of the app that takes a POST, under a sub-path.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string",
+              "description": "the path under /api/comments"
+            }
+          },
+          "required": [
+            "rest"
+          ]
+        }
+      },
+      {
+        "action": "xgallery.open",
+        "id": "open",
+        "title": "Open X Gallery in the console",
+        "description": "Open the X Gallery page of the console.",
+        "navigate": true
+      },
+      {
+        "action": "xgallery.tab",
+        "id": "tab",
+        "title": "Show an X Gallery tab",
+        "description": "Open the X Gallery page on one of its tabs, e.g. overview.",
+        "navigate": true,
+        "input": {
+          "type": "object",
+          "properties": {
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "the tab, e.g. [\"overview\"]"
+            }
+          },
+          "required": [
+            "args"
+          ]
+        }
+      },
+      {
+        "action": "xgallery.refresh",
+        "id": "refresh",
+        "title": "Refresh X Gallery",
+        "description": "Read the status and counts again on the open X Gallery page."
+      },
+      {
+        "action": "xgallery.open-app",
+        "id": "open-app",
+        "title": "Open the X Gallery app",
+        "description": "Open xgallery.amberxai.com (the App URL setting) in a new browser tab."
+      },
+      {
+        "action": "xgallery.restart",
+        "id": "restart-app",
+        "title": "Restart X Gallery from the open console",
+        "description": "Restart the app through Coolify from the open console and show the result as a toast. The gallery is offline for a few seconds.",
+        "destructive": true,
+        "confirm": true
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [
+      "--fx-border",
+      "--fx-border-w",
+      "--fx-card-pad",
+      "--fx-dens-gap-2xs",
+      "--fx-dens-gap-lg",
+      "--fx-dens-gap-md",
+      "--fx-dens-gap-xl",
+      "--fx-dens-gap-xs",
+      "--fx-muted",
+      "--fx-radius-md",
+      "--fx-space",
+      "--fx-surface2",
+      "--fx-text",
+      "--fx-type-line-normal",
+      "--fx-type-scale-xl",
+      "--fx-type-weights-strong"
+    ],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "fable",
+    "builtAt": "2026-12-05"
+  },
+  "help": "help.json",
+  "opens": "main"
+}
