@@ -10,8 +10,8 @@
  * page toolbar. The handwritten bar is its fallback while the asset is not loaded.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, PageToolbar, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers, type TabDef } from '@console/axf/react';
-import { getConfig, page, restartApp, TABS_ID, TITLE, usePage, useXGallerySettings, VIEW_ID, type XGalleryPanel } from './web/api';
+import { Button, PageToolbar, SkinScope, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers, type TabDef } from '@console/axf/react';
+import { getConfig, page, PLUGIN_ID, restartApp, TABS_ID, TITLE, usePage, useXGallerySettings, VIEW_ID, type XGalleryPanel } from './web/api';
 import './web/xgallery.css';
 
 const modules = import.meta.glob('./panels/*.panel.tsx', { eager: true }) as Record<string, { panel?: XGalleryPanel }>;
@@ -66,7 +66,7 @@ export function XGalleryConsole() {
   const tabs = useMemo<TabDef[]>(() => panels.map((p) => ({ value: p.id, label: p.label, icon: p.icon })), []);
   const current = panels.find((p) => p.id === tab) ?? panels[0];
   return (
-    <div className="fx-stack fx-stack--lg axp-xgallery">
+    <SkinScope kind="plugin" id={PLUGIN_ID} className="fx-stack fx-stack--lg axp-xgallery" attrs={{ 'data-axf-target': `view:${VIEW_ID}` }}>
       <header className="fx-pagehead"><div><p className="fx-eyebrow">Apps</p><h1>{TITLE}</h1></div></header>
       <PageToolbar view={VIEW_ID} label={TITLE} fallback={(
         <div className="fx-row fx-row--tight fx-row--wrap" role="toolbar" aria-label={TITLE}>
@@ -80,6 +80,6 @@ export function XGalleryConsole() {
           <div className="axp-xgallery__panel" key={current.id}>{current.render()}</div>
         </TabGroup>
       )}
-    </div>
+    </SkinScope>
   );
 }

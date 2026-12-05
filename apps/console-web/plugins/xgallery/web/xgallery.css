@@ -1,6 +1,6 @@
 /* X Gallery console plugin: layout only. Every value is an asset token; controls keep the framework's look. */
 .axp-xgallery__panel { display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); min-width: 0; }
-.axp-xgallery__counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--fx-space) * 16), 1fr)); gap: var(--fx-dens-gap-md); }
+.axp-xgallery__counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--fx-row-h) * 4)), 1fr)); gap: var(--fx-dens-gap-md); }
 .axp-xgallery__count { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); padding: var(--fx-card-pad); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-surface2); min-width: 0; }
 .axp-xgallery__count-n { font-size: var(--fx-type-scale-xl); font-weight: var(--fx-type-weights-strong); line-height: var(--fx-type-line-normal); color: var(--fx-text); }
 .axp-xgallery__count-label { color: var(--fx-muted); }
