@@ -1,0 +1,35 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "xgallery-studio-light",
+  "name": "X Gallery Studio Light",
+  "version": "1.0.0",
+  "description": "X Gallery Studio by day: white paper, neutral grey fills, deep AmberX gold accent that passes contrast on white.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "xgallery",
+    "clean"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#ffffff",
+      "surface": "#ffffff",
+      "surface2": "#f3f4f6",
+      "surface3": "#e8eaed",
+      "text": "#1f2328",
+      "muted": "#5f6672",
+      "border": "#e3e5e9",
+      "accent": "#a86200",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(168,98,0,0.12)",
+      "danger": "#c62f33",
+      "success": "#1f7a50",
+      "warning": "#9a6200",
+      "info": "#2563c9",
+      "focus": "#a86200",
+      "shadow": "rgba(31,35,40,0.12)"
+    }
+  }
+}

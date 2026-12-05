@@ -1,0 +1,61 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "xgallery-studio",
+  "name": "X Gallery Studio",
+  "version": "1.0.0",
+  "description": "The X Gallery Studio feel: system sans at 14 px, medium-weight headings, 6 px tiles under 16 / 24 px cards, soft low shadows, pill tabs, unhurried motion. Tab pills and chips are set through the tab token family.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "clean"
+  ],
+  "data": {
+    "fontFamily": "'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif",
+    "fontDisplay": "'Segoe UI', system-ui, -apple-system, sans-serif",
+    "fontMono": "'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace",
+    "fontSize": 14,
+    "radius": {
+      "sm": 6,
+      "md": 16,
+      "lg": 24
+    },
+    "space": 8,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "0 1px 2px var(--fx-shadow)",
+      "md": "0 2px 10px var(--fx-shadow)",
+      "lg": "0 12px 36px var(--fx-shadow)"
+    },
+    "density": "spacious",
+    "motion": 180,
+    "blur": 12,
+    "headingWeight": 600,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.8,
+    "opacityHover": 0.06,
+    "opacityTint": 0.16,
+    "opacityScrim": 0.55,
+    "opacityGlass": 0.86,
+    "scrollbar": "thin",
+    "tabs": {
+      "radiusPills": "999px",
+      "radiusSegmented": "999px",
+      "radiusChips": "999px",
+      "pillsActiveBg": "accent",
+      "pillsActiveText": "accentText",
+      "segmentedBg": "surface2",
+      "segmentedBorder": "border",
+      "segmentedRadius": "999px",
+      "segmentedActiveBg": "accent",
+      "segmentedActiveShadow": "none",
+      "activeText": "accentText",
+      "chipsBg": "surface2",
+      "chipsBorder": "border",
+      "chipsActiveBg": "accent",
+      "chipsActiveBorder": "accent",
+      "activeWeight": 600
+    }
+  }
+}

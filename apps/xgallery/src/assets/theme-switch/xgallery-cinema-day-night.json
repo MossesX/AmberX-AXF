@@ -1,0 +1,22 @@
+{
+  "$axf": "asset@1",
+  "type": "theme-switch",
+  "id": "xgallery-cinema-day-night",
+  "name": "X Gallery Cinema day / night",
+  "version": "1.0.0",
+  "description": "Switches X Gallery Cinema between its light and dark colour themes (xgallery-cinema-light, xgallery-cinema-dark).",
+  "author": "AmberX AXF",
+  "tags": [
+    "theme-switch",
+    "xgallery",
+    "dramatic"
+  ],
+  "data": {
+    "light": "xgallery-cinema-light",
+    "dark": "xgallery-cinema-dark",
+    "show": "icon",
+    "lightLabel": "Light",
+    "darkLabel": "Dark",
+    "tooltip": "Switch between the light and dark look"
+  }
+}

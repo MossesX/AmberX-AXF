@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "nav-menu",
+  "id": "xgallery",
+  "name": "X Gallery",
+  "version": "1.0.0",
+  "description": "X Gallery navigation: a labelled list down the side on desktop, an icon strip along the bottom on a phone. Its entries are the screens the app finds (each view's nav export: label, icon, order), so the asset names none.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "warm"
+  ],
+  "data": {
+    "style": "list",
+    "sections": [],
+    "density": "roomy",
+    "indicator": "fill",
+    "showIcons": true,
+    "builtFor": "app:xgallery"
+  }
+}

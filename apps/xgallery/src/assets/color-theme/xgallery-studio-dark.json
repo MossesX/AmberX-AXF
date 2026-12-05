@@ -1,0 +1,35 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "xgallery-studio-dark",
+  "name": "X Gallery Studio Dark",
+  "version": "1.0.0",
+  "description": "X Gallery Studio after dark: charcoal surfaces, cool grey text, AmberX gold accent.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "xgallery",
+    "clean"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#121316",
+      "surface": "#1a1c20",
+      "surface2": "#24272c",
+      "surface3": "#2f3339",
+      "text": "#eceef1",
+      "muted": "#9aa1ac",
+      "border": "#2b2f35",
+      "accent": "#f5a623",
+      "accentText": "#16130b",
+      "accentSoft": "rgba(245,166,35,0.16)",
+      "danger": "#ef5350",
+      "success": "#4cb782",
+      "warning": "#f0b429",
+      "info": "#5b9cf8",
+      "focus": "#f5a623",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}
