@@ -1,0 +1,11 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+httpx>=0.27
+# Uploads: multipart forms, photo thumbnails (video posters come from the ffmpeg binary in the image).
+python-multipart>=0.0.9
+Pillow>=10
+# Password hashes: the owner's login and private-album passwords.
+argon2-cffi>=23
+bcrypt>=4
+# Tests only.
+pytest>=8
