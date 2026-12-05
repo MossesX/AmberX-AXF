@@ -71,6 +71,7 @@ plugin namespaces are open under one prefix so a new plugin needs no registry ch
 | `phone` | phone-connect@1 (PHONE-CONNECT.md): the plugin folder `phone-connect` is this namespace, like `ui-review`: `devices/<deviceId>.json` (phone-device@1), `pairings/<code>.json` (phone-pairing@1), `commands/<id>.json` (phone-command@1 + its results) → `phone/<same path>`; `log.jsonl` → journal `phone/log`. Nothing to migrate: the namespace is new with the plugin. | record, journal |
 | `ci-skip` | the CI skip gate: `/projects/amberx-axf/_data/ci-skip/skips/<id>.json` (ci-skip@1, one skip decision) → `ci-skip/skips/<id>.json`; `main-hold.json` (main-hold@1, the hold on main after a skip) → `ci-skip/main-hold.json` | record |
 | `accounts` | the Claude account switch log: `/projects/amberx-axf/_data/accounts/switches/<id>.json` (account-switch@1, one job that moved accounts on a limit or waits for one; ACCOUNT-SWITCH.md) → `accounts/switches/<id>.json` | record |
+| `xgallery` | X Gallery (xgallery.amberxai.com): no file anywhere, rows from the first write. `media/<id>.json`, `albums/<id>.json`, `album-items/<albumId>/<mediaId>.json`, `posts/<id>.json`, `post-media/<postId>/<mediaId>.json`, `comments/<id>.json`, `likes/<targetType>/<targetId>/<visitorId>.json`, `shares/<id>.json` are one row each in the `xg_*` tables (DATA-INVENTORY.md → X Gallery tables); the photo and video bytes and their thumbnails are blobs under `files/` | record, blob |
 | `_meta` | the store's own state: `_meta/mode` (data-store-mode@1 per namespace), `_meta/manifests/<id>`, `_meta/tokens` (issued token ids, never the tokens) | record |
 
 A namespace's `kinds` says which kinds a key may be; a journal key cannot later become a record. `plugins/<folder>`
@@ -162,7 +163,7 @@ and notes). The document is never assembled.
 `<namespace>` names the table: a data namespace that holds one such table (`ui-review`, `settings`, `planner`,
 `changes`) or the table's own name (`ui_review_items`, `settings`, `planner_items`, `codebase_changes`, `build_items`,
 `builds`, and the ones that share `console`, `plugins` or `ci-skip`: `agent_slots`, `control_targets`, `projects`,
-`autofix_runs`, `ci_skips`, `account_switches`…). Anything else, including a namespace that exists but has no rows (`notes`), is
+`autofix_runs`, `ci_skips`, `account_switches`, `xg_media`…). Anything else, including a namespace that exists but has no rows (`notes`), is
 `404 not_found`.
 
 The builds (the one table, build-item@1): a plan or a build is one `build_items` row, the builds@1 record under its
