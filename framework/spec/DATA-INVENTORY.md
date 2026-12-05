@@ -267,6 +267,37 @@ Indexes: unique `fixer_run_events (run_id, seq)` (one event per position of a ru
 seq is refused) and `(run_id, kind, seq)` (one tab's events in order). A resume reads `WHERE run_id = … AND seq > <!-- axf-plugin:fixer-watch -->
 cursor ORDER BY seq`. Test: `services/axf-data/test_pg.py` → `test_fixer_run_events_table`. <!-- axf-plugin:fixer-watch -->
 
+## X Gallery tables (Dec 5 2026, Fable, build `x-gallery-photo-video-gallery-app-2` s2)
+
+Namespace `xgallery` (registered in `framework/schemas/data-store.json`; its keys are listed under `remoteOnly` in
+`framework/schemas/data-store-paths.json`, because no file is ever mapped to them). The gallery at xgallery.amberxai.com
+is rows from its first write: no JSON file holds a photo, an album, a post, a comment, a like or a share link
+(no-json-data@1). New tables only, nothing was migrated. The bytes of a photo or video and its thumbnail are blobs in
+the same namespace (`xgallery/files/<mediaId>/<name>`); a media row names them in `blob` and `thumb`.
+
+| Key under `xgallery/` | Table | Shape | Columns (the rest of each item stays in `extra`) |
+|---|---|---|---|
+| `media/<id>.json` | `xg_media` | RecordTable, one row per photo or video | id, kind (photo, video), blob, thumb, width, height, duration (seconds, videos), caption, created_at |
+| `albums/<id>.json` | `xg_albums` | RecordTable, one row per album | id, title, cover (a media id), private, created_at |
+| `album-items/<albumId>/<mediaId>.json` | `xg_album_items` | RecordTable, one row per photo or video in an album | album_id, media_id, position |
+| `posts/<id>.json` | `xg_posts` | RecordTable, one row per post of the main feed | id, text, created_at |
+| `post-media/<postId>/<mediaId>.json` | `xg_post_media` | RecordTable, one row per photo or video on a post | post_id, media_id, position |
+| `comments/<id>.json` | `xg_comments` | RecordTable, one row per visitor comment | id, target_type (media, post), target_id, name, text, visitor_id, hidden, created_at |
+| `likes/<targetType>/<targetId>/<visitorId>.json` | `xg_likes` | RecordTable, one row per like | target_type (media, post), target_id, visitor_id |
+| `shares/<id>.json` | `xg_shares` | RecordTable, one row per private link to an album | id, album_id, token, password_hash (NULL when the link has no password; never the password), revoked, created_at |
+
+JSON keys are camelCase (`createdAt`, `albumId`, `mediaId`, `postId`, `targetType`, `targetId`, `visitorId`,
+`passwordHash`); the columns are their snake_case twins.
+
+Indexes: unique `id` on `xg_media`, `xg_albums`, `xg_posts`, `xg_comments` and `xg_shares`; unique
+`xg_album_items (album_id, media_id)` and `xg_post_media (post_id, media_id)`; unique
+`xg_likes (target_type, target_id, visitor_id)` (a visitor likes a target once: a second key with the same three is
+refused); unique `xg_shares (token)` (a link opens one album); and for the reads `xg_media (kind, created_at)` (photos
+only, videos only), `xg_albums (private, created_at)`, `xg_album_items (album_id, position)` and `(media_id)`,
+`xg_posts (created_at)`, `xg_post_media (post_id, position)` and `(media_id)`,
+`xg_comments (target_type, target_id, created_at)`, `xg_shares (album_id)`.
+Test: `services/axf-data/test_pg.py` → `test_xgallery_tables`.
+
 ## Not data (stays where it is)
 
 Asset@1 assets, `framework/schemas/*.json` (contracts), `plugin.json` manifests, `project.manifest.json` in the repo,
