@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "banner",
+  "id": "xgallery-cinema",
+  "name": "X Gallery Cinema",
+  "version": "1.0.0",
+  "description": "X Gallery Cinema banner: one 32 px line with the AmberX logo from the logo pack and the gallery's name on the left and the light / dark switch on the right. Plugins attach their badges to it.",
+  "author": "AmberX AXF",
+  "tags": [
+    "banner",
+    "xgallery",
+    "dramatic"
+  ],
+  "data": {
+    "height": 32,
+    "surface": "flat",
+    "logo": {
+      "show": true,
+      "text": "{app}"
+    },
+    "attach": [
+      {
+        "type": "theme-switch",
+        "id": "xgallery-cinema-day-night",
+        "at": "right",
+        "order": 40
+      },
+      {
+        "type": "avatar",
+        "id": "account",
+        "at": "right",
+        "order": 50
+      }
+    ],
+    "divider": false
+  }
+}

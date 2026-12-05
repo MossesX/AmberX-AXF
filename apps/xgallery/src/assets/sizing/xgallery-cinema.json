@@ -1,0 +1,70 @@
+{
+  "$axf": "asset@1",
+  "type": "sizing",
+  "id": "xgallery-cinema",
+  "name": "X Gallery Cinema",
+  "version": "1.0.0",
+  "description": "X Gallery Cinema piece sizes, and the post card's box: a square outlined post card with a divided header. Touch-sized buttons and chips for the like and comment row.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "dramatic",
+    "post-card"
+  ],
+  "data": {
+    "button": {
+      "height": 2.4,
+      "padX": 1.2,
+      "font": 0.92,
+      "icon": 1.1
+    },
+    "iconButton": {
+      "size": 2.4
+    },
+    "chip": {
+      "height": 1.8,
+      "padX": 0.9,
+      "font": 0.82,
+      "radius": "sm"
+    },
+    "field": {
+      "height": 2.6,
+      "padX": 0.9,
+      "font": 1
+    },
+    "tab": {
+      "padY": 0.8,
+      "padX": 1.2,
+      "font": 0.92
+    },
+    "segment": {
+      "padY": 0.45,
+      "padX": 1.1,
+      "font": 0.88
+    },
+    "card": {
+      "pad": 1.2,
+      "headFont": 0.92,
+      "radius": "sm"
+    },
+    "listRow": {
+      "minHeight": 3,
+      "padX": 1.25,
+      "metaFont": 0.85
+    },
+    "countStrip": {
+      "number": 1.1,
+      "label": 0.74,
+      "pad": 0.5
+    },
+    "table": {
+      "padY": 0.75,
+      "padX": 1.25,
+      "font": 0.9
+    },
+    "pageHead": {
+      "descriptionFont": 0.95,
+      "descriptionLines": 2
+    }
+  }
+}

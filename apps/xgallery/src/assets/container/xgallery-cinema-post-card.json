@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "container",
+  "id": "xgallery-cinema-post-card",
+  "name": "X Gallery Cinema post card",
+  "version": "1.0.0",
+  "description": "The feed's post card under X Gallery Cinema: a square outlined post card with a divided header.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "dramatic",
+    "post-card"
+  ],
+  "data": {
+    "variant": "outline",
+    "header": "divided",
+    "padding": "sm",
+    "elevation": 0,
+    "collapsible": false
+  }
+}

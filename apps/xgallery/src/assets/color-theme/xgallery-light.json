@@ -1,0 +1,35 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "xgallery-light",
+  "name": "X Gallery Light",
+  "version": "1.0.0",
+  "description": "X Gallery by day: cream paper, white cards, burnt-orange accent, sand hairlines.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "xgallery",
+    "warm"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#f6f2ea",
+      "surface": "#fffdf9",
+      "surface2": "#efe9dd",
+      "surface3": "#e5ddcf",
+      "text": "#1c1a17",
+      "muted": "#6f685f",
+      "border": "#ddd3c2",
+      "accent": "#c2571b",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(194,87,27,0.12)",
+      "danger": "#cc3a3f",
+      "success": "#24855a",
+      "warning": "#b36f08",
+      "info": "#2f6bd6",
+      "focus": "#c2571b",
+      "shadow": "rgba(60,40,20,0.14)"
+    }
+  }
+}

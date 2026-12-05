@@ -1,0 +1,55 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "xgallery",
+  "name": "X Gallery",
+  "version": "1.0.0",
+  "description": "The X Gallery look, from the X Gallery mockup: the mockup as built: warm near-black with an ember-orange accent, cream paper by day, a labelled side nav, soft 12 px cards and a mosaic with a clear gutter. Light and dark colour themes, its own style theme, layout, navigation, toolbar and banner (AmberX logo pack), and the scale assets that shape the media mosaic and the post card.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "skin",
+    "default",
+    "warm"
+  ],
+  "data": {
+    "layoutTheme": "xgallery",
+    "colorTheme": "xgallery-dark",
+    "colorThemes": {
+      "light": "xgallery-light",
+      "dark": "xgallery-dark"
+    },
+    "styleTheme": "xgallery",
+    "behaviorTheme": "standard",
+    "assets": {
+      "nav-menu": "xgallery",
+      "toolbar": "xgallery",
+      "banner": "xgallery",
+      "container": "xgallery-post-card",
+      "theme-switch": "xgallery-day-night",
+      "density": "xgallery",
+      "sizing": "xgallery",
+      "typography": "standard",
+      "button": "rounded-solid",
+      "tab-group": "pills",
+      "branding": "amberx",
+      "app-menu": "default-xgallery-appmenu",
+      "context-menu": "compact-classic",
+      "dialog": "centered-modal",
+      "popup": "corner-solid"
+    },
+    "preview": {
+      "caption": "Ember: the mockup as built: warm near-black with an ember-orange accent, cream paper by day, a labelled side nav, soft 12 px cards and a mosaic with a clear gutter."
+    },
+    "extras": {
+      "spacing": "regular",
+      "hidden": {
+        "banner": false,
+        "toolbar": false,
+        "nav-menu": false,
+        "app-menu": true
+      }
+    },
+    "iconPack": "amberx-outline"
+  }
+}

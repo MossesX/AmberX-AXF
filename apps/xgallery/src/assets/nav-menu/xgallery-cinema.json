@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "nav-menu",
+  "id": "xgallery-cinema",
+  "name": "X Gallery Cinema",
+  "version": "1.0.0",
+  "description": "X Gallery Cinema navigation: an icon rail down the side on desktop, an icon strip along the bottom on a phone. Its entries are the screens the app finds (each view's nav export: label, icon, order), so the asset names none.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "dramatic"
+  ],
+  "data": {
+    "style": "rail",
+    "sections": [],
+    "density": "regular",
+    "indicator": "bar",
+    "showIcons": true,
+    "builtFor": "app:xgallery"
+  }
+}
