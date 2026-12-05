@@ -1,0 +1,75 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "xgallery-help",
+  "name": "X Gallery help",
+  "version": "0.1.0",
+  "description": "Help mode entries of the X Gallery console plugin (help@1).",
+  "author": "Brett",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:xgallery",
+    "entries": [
+      {
+        "target": "view:xgallery",
+        "title": "X Gallery",
+        "text": "Your photo and video gallery, seen from the console. Overview shows whether the gallery is up and how much is in it. The other tabs manage what is in it.",
+        "kind": "screen"
+      },
+      {
+        "target": "xgallery",
+        "title": "X Gallery settings",
+        "text": "The gallery's public address, the largest file the console uploads, and install and uninstall."
+      },
+      {
+        "target": "refresh",
+        "title": "Refresh",
+        "text": "Checks the gallery again now and reads the counts again."
+      },
+      {
+        "target": "open-x-gallery",
+        "title": "Open X Gallery",
+        "text": "Opens the gallery itself in a new browser tab."
+      },
+      {
+        "target": "restart-app",
+        "title": "Restart app",
+        "text": "Restarts the gallery through Coolify. It asks first. The gallery is offline for a few seconds; nothing in it is lost. Use it when the gallery is down or stuck."
+      },
+      {
+        "target": "app-url",
+        "title": "App URL",
+        "text": "The gallery's public address. Open X Gallery goes here."
+      },
+      {
+        "target": "upload-size-cap-mb",
+        "title": "Upload size cap",
+        "text": "The largest photo or video the console will upload, in megabytes. Bigger files are refused before they are sent."
+      },
+      {
+        "target": "x-gallery",
+        "title": "X Gallery",
+        "text": "The tabs of the X Gallery page. Overview comes first; each other tab manages one part of the gallery.",
+        "kind": "tab"
+      }
+    ],
+    "intros": [
+      {
+        "screen": "xgallery",
+        "title": "X Gallery",
+        "steps": [
+          {
+            "say": "This page is your gallery seen from the console. The chips say whether it is up and whether the console is signed in as you.",
+            "target": ""
+          },
+          {
+            "say": "The numbers show what is in the gallery. Open X Gallery takes you to the app itself.",
+            "target": ""
+          }
+        ]
+      }
+    ]
+  }
+}
