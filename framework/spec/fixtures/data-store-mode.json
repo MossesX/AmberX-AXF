@@ -800,6 +800,14 @@
        "manifest": "",
        "drift": 0,
        "lastDriftAt": ""
+      },
+      "xgallery": {
+       "mode": "shadow",
+       "since": "2026-11-15T06:00:00.000Z",
+       "cursor": 0,
+       "manifest": "",
+       "drift": 0,
+       "lastDriftAt": ""
       }
      }
     },
@@ -891,6 +899,14 @@
       "event": "start-shadow",
       "at": "2026-11-15T06:00:00.000Z",
       "by": "svc:cli"
+     },
+     {
+      "ns": "xgallery",
+      "from": "local",
+      "to": "shadow",
+      "event": "start-shadow",
+      "at": "2026-11-15T06:00:00.000Z",
+      "by": "svc:cli"
      }
     ]
    }
@@ -908,7 +924,8 @@
     "console: shadow since 2026-11-15T06:00:00.000Z",
     "phone: shadow since 2026-11-15T06:00:00.000Z",
     "ci-skip: shadow since 2026-11-15T06:00:00.000Z",
-    "accounts: shadow since 2026-11-15T06:00:00.000Z"
+    "accounts: shadow since 2026-11-15T06:00:00.000Z",
+    "xgallery: shadow since 2026-11-15T06:00:00.000Z"
    ]
   },
   {
@@ -952,7 +969,8 @@
     "console: local (store default)",
     "phone: local (store default)",
     "ci-skip: local (store default)",
-    "accounts: local (store default)"
+    "accounts: local (store default)",
+    "xgallery: local (store default)"
    ]
   },
   {

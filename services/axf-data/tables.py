@@ -884,15 +884,64 @@ ACCOUNT_SWITCHES = RecordTable('account_switches', 'accounts', ACCOUNT_SWITCH_CO
                                'limit, or that waits for one; the matched message and the overflow flag in extra',
                                r'^switches/[^/]+\.json$')
 
+# X Gallery (xgallery.amberxai.com; namespace `xgallery`, no-json-data@1): the photo and video gallery keeps everything
+# it shows as rows from its first write. One key is one row; keys under xgallery/:
+#   media/<id>.json                             xg_media        one photo or video; `blob` and `thumb` are the data-store
+#                                                               keys of its bytes and its thumbnail (blobs under xgallery/files/)
+#   albums/<id>.json                            xg_albums       one album; `cover` is a media id; private albums stay out of the feed
+#   album-items/<albumId>/<mediaId>.json        xg_album_items  one photo or video in an album, ordered by position
+#   posts/<id>.json                             xg_posts        one post of the main feed
+#   post-media/<postId>/<mediaId>.json          xg_post_media   one photo or video on a post, ordered by position
+#   comments/<id>.json                          xg_comments     one visitor comment on a photo, video or post
+#   likes/<targetType>/<targetId>/<visitorId>.json  xg_likes    one like: a visitor likes a target once (unique index)
+#   shares/<id>.json                            xg_shares       one private link to an album; `passwordHash` only when the
+#                                                               link has a password (never the password), revoked links stay as rows
+# The media bytes are blobs in the same namespace; nothing here is a JSON file.
+_XG = 'xgallery'
+XG_MEDIA_COLS = [Col('id'), Col('kind'), Col('blob'), Col('thumb'), Col('width', type='int'), Col('height', type='int'), Col('duration', type='num'),
+                 Col('caption'), Col('created_at', 'createdAt')]
+XG_ALBUM_COLS = [Col('id'), Col('title'), Col('cover'), Col('private', type='bool'), Col('created_at', 'createdAt')]
+XG_ALBUM_ITEM_COLS = [Col('album_id', 'albumId'), Col('media_id', 'mediaId'), Col('position', type='int')]
+XG_POST_COLS = [Col('id'), Col('text'), Col('created_at', 'createdAt')]
+XG_POST_MEDIA_COLS = [Col('post_id', 'postId'), Col('media_id', 'mediaId'), Col('position', type='int')]
+XG_COMMENT_COLS = [Col('id'), Col('target_type', 'targetType'), Col('target_id', 'targetId'), Col('name'), Col('text'), Col('visitor_id', 'visitorId'),
+                   Col('hidden', type='bool'), Col('created_at', 'createdAt')]
+XG_LIKE_COLS = [Col('target_type', 'targetType'), Col('target_id', 'targetId'), Col('visitor_id', 'visitorId')]
+XG_SHARE_COLS = [Col('id'), Col('album_id', 'albumId'), Col('token'), Col('password_hash', 'passwordHash'), Col('revoked', type='bool'), Col('created_at', 'createdAt')]
+XG_MEDIA = RecordTable('xg_media', _XG, XG_MEDIA_COLS,
+                       'X Gallery media (xgallery/media/<id>.json): one row per photo or video (kind photo or video), with the keys of its blob and its thumbnail',
+                       r'^media/[^/]+\.json$')
+XG_ALBUMS = RecordTable('xg_albums', _XG, XG_ALBUM_COLS,
+                        'X Gallery albums (xgallery/albums/<id>.json): one row per album; private albums never show in the public feed',
+                        r'^albums/[^/]+\.json$')
+XG_ALBUM_ITEMS = RecordTable('xg_album_items', _XG, XG_ALBUM_ITEM_COLS,
+                             'X Gallery album items (xgallery/album-items/<albumId>/<mediaId>.json): one row per photo or video in an album, ordered by position',
+                             r'^album-items/[^/]+/[^/]+\.json$')
+XG_POSTS = RecordTable('xg_posts', _XG, XG_POST_COLS, 'X Gallery posts (xgallery/posts/<id>.json): one row per post of the main feed',
+                       r'^posts/[^/]+\.json$')
+XG_POST_MEDIA = RecordTable('xg_post_media', _XG, XG_POST_MEDIA_COLS,
+                            'X Gallery post media (xgallery/post-media/<postId>/<mediaId>.json): one row per photo or video on a post, ordered by position',
+                            r'^post-media/[^/]+/[^/]+\.json$')
+XG_COMMENTS = RecordTable('xg_comments', _XG, XG_COMMENT_COLS,
+                          'X Gallery comments (xgallery/comments/<id>.json): one row per visitor comment on a photo, video or post (target_type media or post); hidden ones stay as rows',
+                          r'^comments/[^/]+\.json$')
+XG_LIKES = RecordTable('xg_likes', _XG, XG_LIKE_COLS,
+                       'X Gallery likes (xgallery/likes/<targetType>/<targetId>/<visitorId>.json): one row per like, one per visitor and target',
+                       r'^likes/[^/]+/[^/]+/[^/]+\.json$')
+XG_SHARES = RecordTable('xg_shares', _XG, XG_SHARE_COLS,
+                        'X Gallery share links (xgallery/shares/<id>.json): one row per private link to an album, with its token, an optional password hash and whether it is revoked',
+                        r'^shares/[^/]+\.json$')
+XG_TABLES = [XG_MEDIA, XG_ALBUMS, XG_ALBUM_ITEMS, XG_POSTS, XG_POST_MEDIA, XG_COMMENTS, XG_LIKES, XG_SHARES]
+
 TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
-                 *AUTOFIX_TABLES, FIXER_RUN_EVENTS]
+                 *AUTOFIX_TABLES, FIXER_RUN_EVENTS, *XG_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
 BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
-            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events'}
+            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in XG_TABLES)}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',
@@ -988,6 +1037,24 @@ CREATE INDEX IF NOT EXISTS autofix_terminal_run ON autofix_terminal (run_id, seq
 CREATE INDEX IF NOT EXISTS autofix_missing_notified ON autofix_missing (notified);
 CREATE UNIQUE INDEX IF NOT EXISTS fixer_run_events_run_seq ON fixer_run_events (run_id, seq);
 CREATE INDEX IF NOT EXISTS fixer_run_events_kind ON fixer_run_events (run_id, kind, seq);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_media_id ON xg_media (id);
+CREATE INDEX IF NOT EXISTS xg_media_kind_created ON xg_media (kind, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_albums_id ON xg_albums (id);
+CREATE INDEX IF NOT EXISTS xg_albums_private_created ON xg_albums (private, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_album_items_album_media ON xg_album_items (album_id, media_id);
+CREATE INDEX IF NOT EXISTS xg_album_items_album_position ON xg_album_items (album_id, position);
+CREATE INDEX IF NOT EXISTS xg_album_items_media ON xg_album_items (media_id);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_posts_id ON xg_posts (id);
+CREATE INDEX IF NOT EXISTS xg_posts_created ON xg_posts (created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_post_media_post_media ON xg_post_media (post_id, media_id);
+CREATE INDEX IF NOT EXISTS xg_post_media_post_position ON xg_post_media (post_id, position);
+CREATE INDEX IF NOT EXISTS xg_post_media_media ON xg_post_media (media_id);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_comments_id ON xg_comments (id);
+CREATE INDEX IF NOT EXISTS xg_comments_target ON xg_comments (target_type, target_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_likes_target_visitor ON xg_likes (target_type, target_id, visitor_id);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_shares_id ON xg_shares (id);
+CREATE UNIQUE INDEX IF NOT EXISTS xg_shares_token ON xg_shares (token);
+CREATE INDEX IF NOT EXISTS xg_shares_album ON xg_shares (album_id);
 CREATE OR REPLACE VIEW tracker AS
   SELECT path, rid AS id, status, wave, module, COALESCE(notes, note) AS notes, extra
   FROM catalog_features WHERE ns = 'console' AND list = '*';
