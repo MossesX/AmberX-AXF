@@ -151,6 +151,14 @@
       ],
       "today": "/projects/amberx-axf/_data/accounts"
     },
+    "xgallery": {
+      "label": "X Gallery media, albums, posts, comments, likes and share links",
+      "kinds": [
+        "record",
+        "blob"
+      ],
+      "today": ""
+    },
     "_meta": {
       "label": "Store state",
       "kinds": [
