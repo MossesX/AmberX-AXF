@@ -28,6 +28,14 @@
  *   … retry <id> [strategy] [--why w] Retry by hand: the ladder starts over (a strategy given runs at once, never above the pin).
  *                                     A Pipeline 2.0 build: the build and its failed steps leave `failed` forward with
  *                                     their attempt counts reset (the one way on after a give-up; no strategy)
+ *                                     A build on hold is refused ("on hold: release it first"): the same answer release reads
+ *   … hold-state <id>                 build-hold@1: is the build on hold (the one field, pipeline.heldAt; build-hold.mjs),
+ *                                     since when, by whom, why. A leftover hold mark anywhere else on the record is folded
+ *                                     into that field on this read (journalled) and reported in `migrated`
+ *   … hold <id> [--why w]             put it on hold (the one field). Refused when it is on hold already
+ *   … release <id>                    release it: the one field and every legacy mark are cleared in one journalled write.
+ *                                     Reads the same hold as retry, so the two never disagree; "not on hold" only when
+ *                                     retry would not be refused for a hold either
  *   … fix-prs <id>                    fix-pr@1: a build's fix PRs (red CI is fixed by its own PR off main): each attempt's
  *                                     fix build, PR, branch and state; for a fix build, the build it fixes. The same
  *                                     record as GET /api/plugins/build-orchestrator/fix-prs/<id>, MCP
@@ -61,6 +69,8 @@ import { briefBudget } from '../../../../framework/core/headless-context.mjs';
 import * as BR from '../../../../framework/core/build-rules.mjs';
 import * as FX from '../../../../framework/core/fix-pr.mjs';
 import { FIX_MERGE_FAILED, fixBuildLanded, fixMergeReturn, normFixMergeFailure } from '../../../../framework/core/build-pipeline.mjs';
+import { besideLine as p2BesideLine, FLOW as P2_FLOW } from '../../../../framework/core/pipeline-status.mjs';
+import * as BH from './build-hold.mjs';
 
 /** The session's share of the build rules for one build (brief-blocks@1); null when the store can't be read. */
 function storeBlocks(b) { try { return BR.briefBlocks(BR.load().store, { id: b.id, title: b.title, text: b.detail || '' }); } catch { return null; } }
@@ -212,6 +222,81 @@ export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
   return r;
 }
 
+/* ------------------------------------------------------------------ build-hold@1: one true source for the hold */
+
+export { isOnHold, setHold, clearHold } from './build-hold.mjs';
+const refuseHold = (msg) => { throw Object.assign(new Error(msg), { code: 2 }); };
+const holdActor = (by) => String(by || process.env.AXF_ACTOR || 'cli').slice(0, 80);
+/** The build a hold call names (id or alias), as the store has it now; refused when it is not there. */
+function heldBuild(store, id) {
+  const real = resolveId(store, id);
+  const b = store.builds.find((x) => x.id === real && !x.deleted);
+  if (!b) refuseHold(`no build "${id}"`);
+  return b;
+}
+const holdView = (b, extra = {}) => { const hold = BH.holdOf(b); return { ok: true, id: b.id, status: b.status, held: !!hold, hold, field: BH.HOLD_FIELD, line: BH.holdLine(b), ...extra }; };
+
+/**
+ * Is the build on hold: THE read every hold question in this file goes through (retry, hold, release, hold-state).
+ * Migration on read: a hold mark anywhere but the one field (build-hold.mjs LEGACY_MARKS) is folded into it in one
+ * journalled write (action `orchestrator:hold-migrate`, the folded paths in the journal note and in a build note).
+ * → { ok, id, status, held, hold: { at, by, why } | null, field, line, migrated: [paths] }
+ */
+export function holdState(id, { by = '' } = {}) {
+  const b = heldBuild(loadStore(), id);
+  if (!BH.foldLegacy(structuredClone(b)).changed) return holdView(b, { migrated: [] });
+  const who = holdActor(by);
+  let folded = [];
+  const w = withStore((s) => {
+    const rec = heldBuild(s, b.id); const at = new Date().toISOString();
+    const r = BH.foldLegacy(rec, { at });
+    if (r.changed) { folded = r.folded; rec.notes = [...(rec.notes ?? []), { text: `Hold mark migrated (${who}): ${r.note}.`, at, by: who }]; rec.updatedAt = at; }
+    return s;
+  }, { by: who, action: 'orchestrator:hold-migrate', note: `${b.id}: legacy hold mark folded into ${BH.HOLD_FIELD}` });
+  return holdView(heldBuild(w.store, b.id), { migrated: folded });
+}
+
+/** Put a build on hold (the one field). Refused when it is on hold already, or is a build that is never held. */
+export function holdBuild(id, { by = '', why = '' } = {}) {
+  const st = holdState(id, { by });
+  if (st.held) refuseHold(`${st.id} is on hold already`);
+  const who = holdActor(by);
+  const w = withStore((s) => {
+    const rec = heldBuild(s, st.id); const at = new Date().toISOString();
+    if (['archived', 'landed', 'complete', 'rejected'].includes(rec.status)) refuseHold(`${rec.id} is ${rec.status}: nothing to hold`);
+    if (rec.flow === P2_FLOW && p2BesideLine(rec)) refuseHold(`${rec.id} runs beside the line (emergency or hand build): it is never held`);
+    BH.setHold(rec, { at, by: who, why });
+    rec.notes = [...(rec.notes ?? []), { text: `On hold (${who})${why ? `: ${String(why).slice(0, 200)}` : ''}. It is skipped where it is until released.`, at, by: who }]; rec.updatedAt = at;
+    return s;
+  }, { by: who, action: 'orchestrator:hold', note: st.id });
+  return holdView(heldBuild(w.store, st.id), { migrated: st.migrated });
+}
+
+/**
+ * Release a build. It reads the hold exactly as retry does (holdState), so "not on hold" here means retry is not
+ * refused for a hold either. One journalled write clears the one field and every legacy mark (clearHold); the store's
+ * own guard still applies (a started build is not released into the active place while another build has it), and a
+ * refusal is an error, never a silent "released". Verified after the write: the build no longer reads as held.
+ * → { ok, id, status, held: false, released: { at, by, why }, cleared: [paths], migrated: [paths], line }
+ */
+export function releaseBuild(id, { by = '' } = {}) {
+  const st = holdState(id, { by });
+  if (!st.held) refuseHold(`${st.id} is not on hold`);
+  const who = holdActor(by);
+  let cleared = [];
+  const w = withStore((s) => {
+    const rec = heldBuild(s, st.id); const at = new Date().toISOString();
+    cleared = BH.clearHold(rec).cleared;
+    rec.notes = [...(rec.notes ?? []), { text: `Released from hold (${who}): it takes its turn again.`, at, by: who }]; rec.updatedAt = at;
+    return s;
+  }, { by: who, action: 'orchestrator:release', release: true, note: st.id });
+  const no = [...(w?.flowRefused ?? []), ...(w?.refused ?? [])].filter((x) => x.id === st.id);
+  if (no.length) refuseHold(`${st.id} stays on hold: ${[...new Set(no.map((x) => x.why))].join('; ')}`);
+  const now = heldBuild(w.store, st.id);
+  if (BH.isOnHold(now) || BH.legacyMarks(now).length) throw new Error(`${st.id}: the release was written but the build still reads as held (${BH.holdLine(now)})`);
+  return holdView(now, { released: st.hold, cleared, migrated: st.migrated, line: `${st.id} is released (was on hold since ${st.hold.at}${st.hold.by ? `, ${st.hold.by}` : ''})` });
+}
+
 /** The change with the approver this process may give (never one it was handed): Brett only, from the environment. */
 export function withApprover(change, env = process.env) {
   const { approver: _drop, ...c } = change && typeof change === 'object' ? change : {};
@@ -340,8 +425,18 @@ async function main(argv) {
     const real = resolveId(loadStore(), id);
     if (cmd === 'attempts') { const b = (await import('../../../../framework/plan/builds-store-core.mjs')).findBuild(loadStore(), real); if (!b) throw new Error(`no build "${id}"`); const v = pl.attemptsView(b); return out({ ok: true, id: b.id, status: b.status, ...v }, `${b.id}: ${b.status} · ${v.attempts.length} attempt(s)${v.failure ? ` · fixing ${v.failure.kind}: ${v.failure.why}` : ''}${v.escalation ? ` · escalated: ${v.escalation.why}` : ''}\n${v.attempts.map((a) => `  ${a.n} ${a.kind} ${a.strategy}${a.fixStrategy ? `:${a.fixStrategy}` : ''} ${a.model || '-'} ${a.account || a.source} ${a.result}`).join('\n')}`); }
     const wi = rest.indexOf('--why'); const strategy = rest[1] && !rest[1].startsWith('--') ? rest[1] : '';
+    // build-hold@1: the hold retry reads is the one release reads (holdState); a held build is released first
+    { const h = holdState(real, { by: process.env.AXF_ACTOR || 'cli' }); if (h.held) throw Object.assign(new Error(`${h.id} is on hold: release it first`), { code: 2 }); }
     const r = pl.retryBuild(real, { strategy, by: process.env.AXF_ACTOR || 'cli', why: wi >= 0 ? rest[wi + 1] || '' : '' });
     return out({ ok: true, ...r }, `${r.id}: ${r.status}${r.strategy ? ` (${r.strategy})` : ''}${r.launch ? ` · ${r.launch.action}` : ' · the next tick carries on'}`);
+  }
+  if (cmd === 'hold-state' || cmd === 'hold' || cmd === 'release') {
+    const id = rest.find((x, i) => !x.startsWith('--') && rest[i - 1] !== '--why'); if (!id) throw new Error(`${cmd} <build>${cmd === 'hold' ? ' [--why "…"]' : ''}`);
+    const wi = rest.indexOf('--why'); const by = process.env.AXF_ACTOR || 'cli';
+    const r = cmd === 'hold-state' ? holdState(id, { by }) : cmd === 'hold' ? holdBuild(id, { by, why: wi >= 0 ? rest[wi + 1] || '' : '' }) : releaseBuild(id, { by });
+    return out(r, `${r.line}${r.migrated?.length ? `
+  migrated: ${r.migrated.join(', ')} → ${r.field}` : ''}${r.cleared?.length ? `
+  cleared: ${r.cleared.join(', ')}` : ''}`);
   }
   if (cmd === 'fix-prs') {
     const id = rest.find((x) => !x.startsWith('--')); if (!id) throw new Error('fix-prs <build>');
