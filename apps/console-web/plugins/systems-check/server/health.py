@@ -39,6 +39,7 @@ CAPABILITY = "axf.health@1"
 INTERVAL_S = 15 * 60   # the schedule (Brett: every 15 minutes, plus console start and Check now)
 FIRST_RUN_S = 20       # after the console starts, once its routes are up
 MIN_FORCE_S = 30
+TICK_S = 60            # checks registered with tick: True also run on their own interval between the 15-minute passes
 HOLD_S = 10 * 60       # "couldn't reach it" stays amber this long before it turns red
 STATUSES = ("ok", "warn", "error", "info", "unknown")
 AUTOFIX_MODES = ("auto", "ask", "off")
@@ -94,7 +95,8 @@ class Registry:
                                  "fix": spec.get("fix"), "links": list(spec.get("links") or []), "instructions": list(spec.get("instructions") or []),
                                  "interval": max(60, int(spec.get("interval") or INTERVAL_S)), "order": int(spec.get("order") or 80),
                                  "owner": owner or str(spec.get("owner") or ""), "when": spec.get("when"),
-                                 "push": spec.get("push") is not False}  # push: False = its owner sends its own push
+                                 "push": spec.get("push") is not False,  # push: False = its owner sends its own push
+                                 "tick": spec.get("tick") is True}  # tick: run on its own interval, not only every 15 min
         if spec.get("autoFix") is not None:
             self.add_autofix(cid, spec["autoFix"], owner)
         return cid
@@ -216,6 +218,22 @@ class Monitor:
             self.last_run = now
         return self.annotate(self.items())  # pushes new red items even when no browser is open
 
+    def run_ticks(self) -> list[Item]:
+        """Between the scheduled passes: run only the `tick` checks that are due (a watchdog that stops is seen within
+        minutes, not at the next 15-minute pass), then annotate, so a new red item is pushed at once."""
+        now = self.clock()
+        due = [s for s in self.reg.checks().values() if s.get("tick") and now - self._results.get(s["id"], (0.0, {}))[0] >= s["interval"]]
+        if not due:
+            return []
+        got = [self._one(s) for s in due]
+        with self._lock:
+            for s, it in zip(due, got):
+                if it is None:
+                    self._results.pop(s["id"], None)
+                else:
+                    self._results[s["id"]] = (now, it)
+        return self.annotate(self.items())
+
     def run_ids(self, ids: list[str]) -> list[Item]:
         """Run these checks now (a row's Check again); answers only the ones that apply here."""
         specs = [self.reg.checks()[i] for i in ids if i in self.reg.checks()]
@@ -252,12 +270,17 @@ class Monitor:
     def _loop(self) -> None:
         if self._stop.wait(FIRST_RUN_S):
             return
+        full = 0.0
         while not self._stop.is_set():
             try:
-                self.run(force=True)
+                if self.clock() - full >= INTERVAL_S:
+                    full = self.clock()
+                    self.run(force=True)
+                else:
+                    self.run_ticks()
             except Exception as e:  # noqa: BLE001
                 self.log("system", f"health checks failed to run: {str(e)[:160]}", "warn")
-            if self._stop.wait(INTERVAL_S):
+            if self._stop.wait(TICK_S):
                 break
 
     # ---------------------------------------------------- memory: since when, pushed once

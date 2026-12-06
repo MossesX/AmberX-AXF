@@ -1,0 +1,49 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "systems-check.watchdog-l2",
+      "label": "Pipeline watchdog stopped",
+      "group": "health",
+      "app": "console",
+      "source": "Systems check",
+      "description": "The pipeline watchdog (layer 2, every minute) has not logged a pass in 5 minutes, or its log cannot be read. Nothing looks at stuck builds until it runs again; the Auto fix runs a pass. Pushed once per red spell.",
+      "match": { "source": "system", "keyPrefix": "system:watchdog-l2-pass" },
+      "push": true,
+      "priority": "high"
+    },
+    {
+      "id": "systems-check.session-watchdog",
+      "label": "Session watchdog or audits not passing",
+      "group": "health",
+      "app": "console",
+      "source": "Systems check",
+      "description": "The 20-minute session watchdog or the watchdog audits (:17 and :47) have not passed in 45 minutes, or the last audit failed (e.g. verify:exit 1). The Auto fix runs a pass and the audits once. Pushed once per red spell.",
+      "match": { "source": "system", "keyPrefix": "system:session-watchdog" },
+      "push": true,
+      "priority": "high"
+    },
+    {
+      "id": "systems-check.check-in",
+      "label": "Overnight check-in failed or stopped",
+      "group": "health",
+      "app": "console",
+      "source": "Systems check",
+      "description": "claude-loop.service, the session that repairs the pipeline every 30 minutes, is failed or has not run in 45 minutes. The Auto fix resets and starts it. Pushed once per red spell.",
+      "match": { "source": "system", "keyPrefix": "system:check-in-service" },
+      "push": true,
+      "priority": "high"
+    },
+    {
+      "id": "systems-check.recovery-watchdog",
+      "label": "Recovery watchdog stopped",
+      "group": "health",
+      "app": "console",
+      "source": "Systems check",
+      "description": "The recovery watchdog's cron (axf-build-watchdog) is installed but logged no pass in its period. No alert when the cron is not installed. The Auto fix runs one pass. Pushed once per red spell.",
+      "match": { "source": "system", "keyPrefix": "system:recovery-watchdog" },
+      "push": true,
+      "priority": "high"
+    }
+  ]
+}

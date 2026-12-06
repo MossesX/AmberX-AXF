@@ -24,6 +24,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 os.environ["AXF_SYSTEMS_CHECK_DIR"] = tempfile.mkdtemp(prefix="axf-sc-test-")
 os.environ["AXF_SYSCHECK_NO_SCHEDULE"] = "1"  # no background health runs during the test
+WD = Path(tempfile.mkdtemp(prefix="axf-sc-wd-"))  # the watchdog checks read fixture logs here, never the host's
+os.environ.update({"AXF_SYSCHECK_LOG_DIR": str(WD / "log"), "AXF_SYSCHECK_CRON_DIR": str(WD / "cron"), "AXF_SYSCHECK_SYSTEMCTL": "off",
+                   "AXF_PIPELINE_STATUS_DIR": str(WD / "status"), "AXF_EXPECTED_STATE_DIR": str(WD / "es")})
 sys.path.insert(0, str(HERE.parent.parent / "server"))
 import console_context as cx  # noqa: E402
 import credentials  # noqa: E402
@@ -914,6 +917,125 @@ plugin_services.provide("axf.crew-sections@1", type("Broken", (), {"say": lambda
 mod._record_fix({"state": "done", "title": "Disk", "check": "disk", "message": "ok"})
 check(True, "systems check: a broken chat never breaks the monitor")
 plugin_services.withdraw("fake-crew")
+
+# watchdogs (Dec 5 2026, "I didn't know the watchdog wasn't running."): fixture logs; stale → red, fresh → ok, missing → red
+wh = sys.modules["axf_console_plugins.systems_check_test.watchdog_health"]
+hl = sys.modules["axf_console_plugins.systems_check_test.health"]
+WD_IDS = ["watchdog-l2-pass", "session-watchdog", "check-in-service", "recovery-watchdog"]
+check(all(i in mod.REGISTRY.checks() and mod.REGISTRY.autofix(i) and mod.REGISTRY.checks()[i]["tick"] for i in WD_IDS), "watchdogs: four health@1 checks registered, each with an auto-fix, run on the minute tick")
+check(not wh.applies() and not any(mod.REGISTRY.checks()[i]["when"]() for i in WD_IDS), "watchdogs: no pipeline here (no cron, no shared status folder) → no items at all")
+now = time.time()
+iso = lambda ago_s: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(now - ago_s))  # noqa: E731
+clk = lambda: now  # noqa: E731
+(WD / "log").mkdir()
+(WD / "cron").mkdir()
+(WD / "es").mkdir()
+(WD / "cron" / "axf-watchdog-l2").write_text("# layer 2\n* * * * * root node layer2.mjs run >> /var/log/axf-watchdog-l2.log 2>&1\n")
+check(wh.applies() and mod.REGISTRY.checks()["watchdog-l2-pass"]["when"](), "watchdogs: the layer 2 cron is here → the checks apply")
+L = lambda name, text: (WD / "log" / f"{name}.log").write_text(text)  # noqa: E731
+
+# (1) layer 2
+r = wh.check_l2(clk)
+check(r["status"] == "error" and "cannot be read" in r["summary"], "layer 2: missing log → red (unreadable counts as stopped)")
+L("axf-watchdog-l2", f"{iso(900)} 0 issue(s), 0 action(s)\n{iso(420)} 2 issue(s), 2 action(s)\n  Watchdog: step s1 stuck\nwatchdog layer 2: ENOSPC: no space left on device, write\n")
+r = wh.check_l2(clk)
+check(r["status"] == "error" and "has not logged a pass since" in r["summary"] and "7 min ago" in r["summary"], "layer 2: stale log (last pass 7 min ago, error lines after it) → red, says since when")
+L("axf-watchdog-l2", f"{iso(900)} 0 issue(s), 0 action(s)\n{iso(40)} 0 issue(s), 0 action(s)\n")
+check(wh.check_l2(clk)["status"] == "ok", "layer 2: fresh log → ok")
+
+# (2) session watchdog + audits
+r = wh.check_session(clk)
+check(r["status"] == "error" and "cannot be read" in r["summary"], "session watchdog: missing watchdog-last.json and audits log → red")
+(WD / "es" / "watchdog-last.json").write_text(json.dumps({"at": iso(300), "timerAt": iso(300)}))
+L("axf-watchdog-audits", f"{iso(2000)} ran verify:ok model-gate:ok build-origin:ok\n{iso(200)} ran verify:ok model-gate:ok build-origin:ok\n")
+check(wh.check_session(clk)["status"] == "ok", "session watchdog: fresh pass and fresh passing audit → ok")
+L("axf-watchdog-audits", f"{iso(200)} ran verify:exit 1 model-gate:ok build-origin:ok\n")
+r = wh.check_session(clk)
+check(r["status"] == "error" and "last audit failed: verify:exit 1" in r["summary"], "session watchdog: the last audit failed (verify:exit 1) → red, names the audit")
+L("axf-watchdog-audits", f"{iso(200)} ran verify:ok model-gate:ok build-origin:ok\nwatchdog audits: ENOSPC: no space left on device, write\n")
+check(wh.check_session(clk)["status"] == "error", "session watchdog: an audit run that crashed after its last result → red")
+L("axf-watchdog-audits", f"{iso(3600)} ran verify:ok model-gate:ok build-origin:ok\n")
+r = wh.check_session(clk)
+check(r["status"] == "error" and "audits have not run since" in r["summary"], "session watchdog: stale audits log (60 min) → red")
+L("axf-watchdog-audits", f"{iso(200)} ran verify:ok model-gate:ok build-origin:ok\n")
+(WD / "es" / "watchdog-last.json").write_text(json.dumps({"at": iso(3000)}))
+r = wh.check_session(clk)
+check(r["status"] == "error" and "20-minute session watchdog has not passed" in r["summary"], "session watchdog: no pass in 50 minutes → red")
+(WD / "es" / "watchdog-last.json").write_text(json.dumps({"at": iso(60)}))
+
+# (3) the check-in: systemctl (a fake one), then the snapshot
+r = wh.check_checkin(clk)
+check(r["status"] == "error" and "cannot be read" in r["summary"], "check-in: no systemd and no snapshot → red")
+fake_sc = WD / "systemctl"
+def fake_systemctl(active, result, started):
+    fake_sc.write_text(f"#!/bin/sh\nprintf 'LoadState=loaded\\nActiveState={active}\\nResult={result}\\nExecMainStartTimestamp={started}\\n'\n")
+    fake_sc.chmod(0o755)
+sd = lambda ago_s: time.strftime("%a %Y-%m-%d %H:%M:%S UTC", time.gmtime(now - ago_s))  # noqa: E731
+os.environ["AXF_SYSCHECK_SYSTEMCTL"] = str(fake_sc)
+fake_systemctl("failed", "exit-code", sd(600))
+r = wh.check_checkin(clk)
+check(r["status"] == "error" and "claude-loop.service is failed" in r["summary"], "check-in: claude-loop.service failed → red")
+fake_systemctl("inactive", "success", sd(3600))
+r = wh.check_checkin(clk)
+check(r["status"] == "error" and "has not run since" in r["summary"], "check-in: last run 60 min ago → red")
+fake_systemctl("inactive", "success", sd(600))
+check(wh.check_checkin(clk)["status"] == "ok", "check-in: ran 10 min ago and succeeded → ok")
+os.environ["AXF_SYSCHECK_SYSTEMCTL"] = "off"
+
+# the container's view: no host log or unit, only the host's pipeline-status snapshot (fresh or stale)
+(WD / "status").mkdir()
+def snap(gen_ago, services):
+    (WD / "status" / "snapshot.json").write_text(json.dumps({"$axf": "pipeline-snapshot@1", "generatedAt": iso(gen_ago), "services": services}))
+svc_l2 = lambda last: {"id": "watchdog-l2", "state": "on", "lastRun": {"at": iso(last)}, "log": {"source": "/var/log/axf-watchdog-l2.log", "lines": [f"{iso(last)} 0 issue(s), 0 action(s)"]}}  # noqa: E731
+svc_in = lambda st, last: {"id": "check-in", "state": st, "lastRun": {"at": iso(last), "result": "failed" if st == "failed" else "ok"}}  # noqa: E731
+(WD / "log" / "axf-watchdog-l2.log").unlink()
+snap(60, [svc_l2(30), svc_in("on", 300)])
+check(wh.check_l2(clk)["status"] == "ok" and wh.check_checkin(clk)["status"] == "ok", "snapshot: fresh snapshot, fresh pass and check-in → ok")
+snap(60, [svc_l2(900), svc_in("failed", 300)])
+check(wh.check_l2(clk)["status"] == "error" and wh.check_checkin(clk)["status"] == "error", "snapshot: stale pass, failed check-in → red")
+snap(3600, [svc_l2(30), svc_in("on", 300)])
+r = wh.check_l2(clk)
+check(r["status"] == "error" and "snapshot is" in r["summary"], "snapshot: the snapshot itself is an hour old → red (its writer stopped too)")
+L("axf-watchdog-l2", f"{iso(40)} 0 issue(s), 0 action(s)\n")
+
+# (4) the recovery watchdog: skipped without its cron, red when the cron is there and the log is stale or missing
+rw = mod.REGISTRY.checks()["recovery-watchdog"]
+check(not rw["when"](), "recovery watchdog: cron absent → no item (skipped)")
+(WD / "cron" / "axf-build-watchdog").write_text("* * * * * root node watchdog.mjs cron >> /var/log/axf-build-watchdog.log 2>&1\n")
+check(rw["when"](), "recovery watchdog: cron installed → checked")
+r = wh.check_recovery(clk)
+check(r["status"] == "error" and "cannot be read" in r["summary"], "recovery watchdog: missing log → red")
+L("axf-build-watchdog", f"watchdog pass {iso(5 * 86400)} · 1 watch(es) ran · 0 caught\n  ✓ sessions: 0 caught of 0 watched\n  – rows: this watch is off\n")
+r = wh.check_recovery(clk)
+check(r["status"] == "error" and "has not logged a pass since" in r["summary"] and "5 days" in r["summary"], "recovery watchdog: stale log (no pass for 5 days) → red")
+L("axf-build-watchdog", f"watchdog pass {iso(50)} · 1 watch(es) ran · 0 caught\n  ✓ sessions: 0 caught of 0 watched\n")
+check(wh.check_recovery(clk)["status"] == "ok", "recovery watchdog: fresh log → ok")
+check([wh.cron_period_s(x) for x in ("* * * * *", "*/10 * * * *", "17,47 * * * *", "17 3 * * *")] == [60, 600, 1800, 86400], "recovery watchdog: its period comes from the cron line")
+
+# pushed once on first failure, through the alert hub (system:<id>, the notify types this plugin declares)
+nt = json.loads((HERE / "notify.json").read_text())
+prefixes = {t["match"]["keyPrefix"] for t in nt["types"] if t.get("match", {}).get("source") == "system"}
+check(all(f"system:{i}" in prefixes for i in WD_IDS) and all(t["id"].startswith("systems-check.") for t in nt["types"]), "notify.json declares an alert type for each watchdog check")
+pushed: list[dict] = []
+vps: list[str] = []
+reg2 = hl.Registry()
+reg2.vps_run = lambda command: (vps.append(command), {"state": "started", "message": "sent as a veto call"})[1]
+mon = hl.Monitor(reg2, lambda cid, svc, title, st, summary, **k: {"id": cid, "service": svc, "title": title, "status": st, "summary": summary, **k},
+                 lambda: WD / "health-state.json", raise_alert=pushed.append, clock=clk, mode_of=lambda cid: "off", background=False)
+reg2.register({"id": "slow-one", "label": "not a tick check", "run": lambda: {"status": "error", "summary": "x"}}, "t")
+wh.register(reg2, clock=clk)
+(WD / "log" / "axf-watchdog-l2.log").write_text(f"{iso(900)} 0 issue(s), 0 action(s)\n")
+snap(60, [svc_in("on", 300)])  # everything else green
+mon.run_ticks()
+check([a["key"] for a in pushed] == ["system:watchdog-l2-pass"] and pushed[0]["severity"] == "error" and "has not logged a pass" in pushed[0]["body"], "monitor tick: a stopped layer 2 is pushed to the phone on first failure")
+check("slow-one" not in [i["id"] for i in mon.items()], "monitor tick: only the tick checks run between the 15-minute passes")
+mon._results.clear()  # noqa: SLF001
+mon.run_ticks()
+check(len(pushed) == 1, "monitor tick: still red on the next pass → not pushed again")
+r = reg2.autofix("check-in-service")["run"]()
+check(r["state"] == "started" and "systemctl reset-failed claude-loop.service" in vps[-1] and "systemctl start --no-block claude-loop.service" in vps[-1], "check-in auto-fix: reset-failed + start, as a veto call")
+reg2.autofix("watchdog-l2-pass")["run"]()
+check("/etc/cron.d/axf-watchdog-l2" in vps[-1] and "sh -c" in vps[-1], "layer 2 auto-fix: runs one pass, exactly as its cron line says")
 
 root = os.environ["AXF_SYSTEMS_CHECK_DIR"]
 check(all((p.stat().st_mode & 0o077) == 0 for p in Path(root).rglob("*") if p.is_file()), "data files private")
