@@ -1,0 +1,127 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.watchdog-status",
+  "name": "Watchdog status",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "Every watcher of the pipeline in one read (watchdog-status@1), so a watchdog that stops is seen: the layer 2 pipeline watchdog, the 20 minute session watchdog, the audits, the recovery watchdog and the overnight check-in, each with when it last passed, whether that pass was ok or failed, its last log line, its issues and actions, and whether it has gone quiet (stale). Also the standing sessions (the one list, and whether each is running) and the builds that stand still, read from the builds store by this plugin itself so the list does not depend on any watchdog being right. Read from each watcher's own trace: its log, systemd, the cron folder, or in the console's container the pipeline snapshot the VPS writes; a watcher that cannot be read is shown as never passed and stale, never as an error. Run now starts one pass of a watcher (confirm). A build seen standing still alerts the phone once (watchdog-status.stuck). On REST /api/plugins/watchdog-status (status, run/<watcher>), the MCP tools watchdog_status_status and watchdog_status_run, `axf watchdog-status status | run --watcher <id> --yes`, and `node apps/console-web/plugins/watchdog-status/status.mjs`.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "view:watchdog-status"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [
+    "axf.notify@1"
+  ],
+  "banner": false,
+  "tabable": false,
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/watchdog-status",
+    "env": [
+      "AXF_WATCHDOG_STATUS_LOG_DIR",
+      "AXF_WATCHDOG_STATUS_CRON_DIR",
+      "AXF_WATCHDOG_STATUS_BUILDS",
+      "AXF_WATCHDOG_STATUS_SESSIONS",
+      "AXF_WATCHDOG_STATUS_NOW",
+      "AXF_WATCHDOG_STATUS_CLI",
+      "AXF_WATCHDOG_STATUS_WATCH_S",
+      "AXF_WATCHDOG_STATUS_NO_WATCH"
+    ],
+    "mentions": []
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "id": "status",
+        "route": "GET /status",
+        "title": "Watchdog status",
+        "tool": "watchdog_status_status",
+        "readOnly": true,
+        "description": "Every pipeline watcher in one read: the layer 2 pipeline watchdog, the session watchdog, the audits, the recovery watchdog and the overnight check-in, each with when it last passed, whether that pass was ok, failed or never happened, its last log line, issues and actions, and whether it has gone quiet (stale). Also the standing sessions and whether each is running, and the builds that stand still with how long.",
+        "output": "watchdog-status@1: { at, watchers: [{ id, label, every, lastPassAt, lastResult: ok | failed | never, lastLine, issues, actions, stale, staleAfterMin, state, source }], standingSessions: [{ id, pattern, running }], stuck: [{ build, status, minutes, why }] }"
+      },
+      {
+        "id": "run",
+        "route": "POST /run/{watcher}",
+        "title": "Run a watcher now (confirm)",
+        "tool": "watchdog_status_run",
+        "description": "Start one pass of a watcher now on the VPS. Needs confirm: true (without it the answer is confirm_required); on the `axf` command line say --yes, because --confirm is the runner's own flag. From the console's container the pass is asked of the VPS, which starts it within seconds.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "watcher": {
+              "type": "string",
+              "enum": [
+                "pipeline-layer2",
+                "session-watchdog",
+                "audit",
+                "recovery",
+                "claude-loop"
+              ],
+              "description": "which watcher to run"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "true to start the pass"
+            },
+            "yes": {
+              "type": "boolean",
+              "description": "the same as confirm (the `axf` command line: --yes)"
+            },
+            "by": {
+              "type": "string",
+              "description": "who asks (recorded with the pass)"
+            }
+          },
+          "required": [
+            "watcher"
+          ]
+        },
+        "output": "{ ok, watcher, service, say, requested? }"
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [
+      "--fx-border",
+      "--fx-border-w",
+      "--fx-card-pad",
+      "--fx-danger",
+      "--fx-dens-gap-2xs",
+      "--fx-dens-gap-lg",
+      "--fx-dens-gap-md",
+      "--fx-dens-gap-sm",
+      "--fx-dens-gap-xl",
+      "--fx-dens-gap-xs",
+      "--fx-font-mono",
+      "--fx-font-size",
+      "--fx-muted",
+      "--fx-radius-md",
+      "--fx-radius-sm",
+      "--fx-space",
+      "--fx-success",
+      "--fx-surface2",
+      "--fx-text",
+      "--fx-type-mono-size",
+      "--fx-type-root-sm",
+      "--fx-warning"
+    ],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "fable",
+    "builtAt": "2026-12-06"
+  },
+  "opens": "main"
+}

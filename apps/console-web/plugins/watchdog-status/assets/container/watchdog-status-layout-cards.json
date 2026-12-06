@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "watchdog-status-layout-cards",
+ "name": "watchdog-status-layout: Cards: one card a watcher",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "One card a watcher with its last log line in full, so the reason a watcher failed reads without opening anything. Failed or stale cards first. Takes more height than the table. Phone: the cards stack, one per row.",
+ "tags": [
+  "ui-choice",
+  "choice-set:watchdog-status-layout",
+  "choice-option:cards"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "watchdogStatus": {
+   "layout": "cards"
+  }
+ }
+}
