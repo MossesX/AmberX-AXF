@@ -2,7 +2,7 @@
 
 Keys: Claude sign-in (Claude Code token), OpenAI and ElevenLabs keys when set, ntfy, the push path to the phone, git push
 credentials on the VPS checkout. System: CI on main, stuck builds, veto calls denied or expired, containers restarting,
-disk over 85%, axf-data backups (axf_data.py). The GitHub, Anthropic, Hostinger, Coolify and axHub keys stay built-in checks (checks.py) and are tested
+disk over 85%, axf-data backups (axf_data.py), axHub listing every console tool (tool_reach.py). The GitHub, Anthropic, Hostinger, Coolify and axHub keys stay built-in checks (checks.py) and are tested
 live on every banner load; the monitor gives them `since`, `breaks` and the push too.
 
 Auto-fixes (Oct 30 2026, "fix it yourself"): a dead console GitHub token → GitHub goes through axHub (github@1, the
@@ -295,6 +295,10 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
     # a build the lander is stuck on (a line repeated pass after pass, the watchdog's lander/stalls row); auto fix clears it
     from . import lander_stall
     lander_stall.register(reg, OWNER)
+
+    # the console serves more tools than axHub lists (Dec 5 2026: cut at 500); auto fix asks the hub to read the list again
+    from . import tool_reach
+    tool_reach.register(reg, OWNER)
 
     if github_svc is not None:
         register_github(reg, github_svc)

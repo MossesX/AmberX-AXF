@@ -1,0 +1,16 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "systems-check.tool-reach",
+      "label": "Console tools missing from axHub",
+      "group": "health",
+      "app": "console",
+      "source": "Systems check",
+      "description": "The console's MCP serves more tools than axHub lists for axf-console, or a sample tool (plan_studio_2_build, plan_studio_2_add, gate_auto_lander_settings_set) is not callable through the hub: how many tools are missing and since when. The missing tools only run through plugin_run, which can ask for approval on each call. The console first asks axHub to read the tool list again; one alert per episode if tools are still missing, closed when axHub lists them all. A tap opens the systems check.",
+      "match": { "source": "system", "keyPrefix": "system:tool-reach" },
+      "push": true,
+      "priority": "high"
+    }
+  ]
+}
