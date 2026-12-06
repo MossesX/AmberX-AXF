@@ -1,0 +1,19 @@
+# Build context for apps/text-threads/Dockerfile is the REPO ROOT, so these patterns are root-relative.
+# BuildKit reads a Dockerfile's own ignore file (Dockerfile.dockerignore, a symlink to this one) before the repo's
+# .dockerignore, so only what the image needs is sent: the web app, the server and the framework's Python helpers.
+# Nothing from the private data folder (~/hub/data/text-threads), env files or secrets can reach the image.
+*
+!apps/text-threads/web
+!apps/text-threads/server
+!framework/python/axf_server
+
+apps/text-threads/web/node_modules
+apps/text-threads/web/dist
+apps/text-threads/web/dist-single
+apps/text-threads/web/*.tsbuildinfo
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.env
+**/.env.*
+**/*.env
