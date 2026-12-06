@@ -669,6 +669,32 @@ jobs:
           name: console-web-dist
           path: apps/console-web/dist
 
+  # X Gallery (apps/xgallery, xgallery.amberxai.com): the web app on the framework as it is now, and its FastAPI server.
+  # Its folder is in no narrower ci-scope rule, so a change there turns every code part on and this job runs with them.
+  xgallery:
+    name: X Gallery (React/TS) + Python API
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.server == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Re-bake the framework into X Gallery, typecheck and build it
+        working-directory: apps/xgallery
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
+          npm ci --no-audit --no-fund --silent
+          npm run typecheck
+          npm run build
+      - name: X Gallery server tests (pytest)
+        working-directory: apps/xgallery/server
+        run: |
+          pip install --quiet -r requirements.txt
+          python -m pytest tests -q
+
   android:
     name: Gradle — framework modules, kernel tests, console APK
     runs-on: ubuntu-24.04
@@ -821,7 +847,7 @@ jobs:
   # was cancelled, comment the green commit on the open issue and close it; the next red main run opens a new one.
   close-ci-errors:
     name: Close the CI build errors issue (main is green)
-    needs: [ci-scope, cheap, engine, console, android]
+    needs: [ci-scope, cheap, engine, console, xgallery, android]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-scope.outputs.mode != 'main-skip' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     env: { GH_TOKEN: '${{ github.token }}' }

@@ -29,12 +29,16 @@ export interface AlbumMedia {
   kind: MediaKind;
   status?: 'processing' | 'ready' | 'failed';
   caption: string;
-  width?: number;
-  height?: number;
-  durationMs?: number | null;
-  takenAt?: string | null;
+  contentType?: string;
+  width?: number | null;
+  height?: number | null;
+  /** seconds, video only */
+  duration?: number | null;
   createdAt?: string;
-  urls: { thumb: string; display: string; poster?: string; original?: string };
+  /** the original file */
+  url: string;
+  /** JPEG thumbnail or video poster; null when the server could not make one */
+  thumbUrl: string | null;
   likes?: { count: number; mine: boolean };
   commentCount?: number;
   public?: boolean;
@@ -159,14 +163,17 @@ export async function listAllAlbumItems(id: string, q: { kind?: AlbumKind; share
   return out;
 }
 
+/** xg-album-items@1 answers with the media ids added and already there; a plain number counts as itself. */
+const count = (v: unknown): number => (Array.isArray(v) ? v.length : typeof v === 'number' ? v : 0);
+
 /** Add media to an album, in batches of the contract's limit. Adding what is already there is not an error. */
 export async function addAlbumItems(id: string, mediaIds: string[]): Promise<AddItemsResult> {
   const total: AddItemsResult = { added: 0, already: 0, hiddenPosts: 0 };
   for (let i = 0; i < mediaIds.length; i += ADD_BATCH_MAX) {
-    const r = await api.post<Partial<AddItemsResult> | undefined>(`${albumPath(id)}/items`, { mediaIds: mediaIds.slice(i, i + ADD_BATCH_MAX) });
-    total.added += r?.added ?? 0;
-    total.already += r?.already ?? 0;
-    total.hiddenPosts += r?.hiddenPosts ?? 0;
+    const r = await api.post<Record<string, unknown> | undefined>(`${albumPath(id)}/items`, { mediaIds: mediaIds.slice(i, i + ADD_BATCH_MAX) });
+    total.added += count(r?.added);
+    total.already += count(r?.already);
+    total.hiddenPosts += count(r?.hiddenPosts);
   }
   return total;
 }
@@ -209,15 +216,15 @@ export function countLine(photos: number, videos: number): string {
   return [photos ? part(photos, 'photo') : '', videos ? part(videos, 'video') : ''].filter(Boolean).join(' · ') || 'Empty';
 }
 
-/** The still to show for an item: a video's poster, else its thumb. */
+/** The still to show for an item: its thumbnail (a video's poster); a photo without one shows the original. */
 export function stillOf(m: AlbumMedia | null | undefined): string {
   if (!m) return '';
-  return m.kind === 'video' ? m.urls.poster || m.urls.thumb : m.urls.thumb || m.urls.display;
+  return m.thumbUrl || (m.kind === 'video' ? '' : m.url) || '';
 }
 
-/** 734000 → "12:14". */
-export function formatDuration(ms: number | null | undefined): string {
-  const s = Math.max(0, Math.round((ms ?? 0) / 1000));
+/** Seconds: 734 → "12:14". */
+export function formatDuration(seconds: number | null | undefined): string {
+  const s = Math.max(0, Math.round(seconds ?? 0));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const ss = String(s % 60).padStart(2, '0');
