@@ -260,7 +260,14 @@ if (hasTmux) {
   spawnSync('tmux', ['kill-server']);
 } else console.log('(tmux missing: skipped the claude-headless.sh end-to-end checks)');
 
-// a killed session's last write can still land in the slot store while we remove it (ENOTEMPTY): rmSync retries
-rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+// A killed session's last write can still land in the temp folder while we remove it (ENOTEMPTY). rmSync's own retries
+// only repeat the final rmdir, never the walk, so a file written after the walk fails every one of them: walk again here.
+// The folder is scratch under the OS temp dir; one that still cannot be removed is reported, and the checks' result stands.
+for (let i = 1; ; i++) {
+  try { rmSync(tmp, { recursive: true, force: true }); break; } catch (e) {
+    if (i >= 25) { console.log(`(temp folder ${tmp} left behind: ${e.code ?? e.message})`); break; }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
 console.log(`agent-slots: ${n - failed}/${n} checks passed`);
 if (failed) process.exit(1);
