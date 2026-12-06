@@ -38,6 +38,7 @@ import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as C from './expected-state-core.mjs';
+import * as SS from '../../framework/core/standing-sessions.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(process.env.AXF_ROOT || join(HERE, '..', '..'));
@@ -148,7 +149,11 @@ export async function run(op, input = {}, { dir = storeDir(), at = new Date().to
       const l = load({ dir });
       const W = await import('./watchdog-core.mjs');
       const name = String(input.name).trim();
-      if (W.isAutofixer(input.kind, name)) return { allowed: true, kind: input.kind, name, entry: null, build: '', reason: 'the Pipeline Autofixer is never touched', seeded: l.seeded, rev: l.state.rev };
+      // standing sessions (standing-sessions@1, the one true list the watchdog reads too): they belong to no build on
+      // purpose, so they are answered before the builds store is asked, and an unreadable store never refuses one
+      // (Dec 5 2026: the overnight check-in was refused here on every run, "no build has the ID claude-loop")
+      const standing = W.standingOf(input.kind, name);
+      if (standing) return { allowed: true, kind: input.kind, name, entry: null, build: '', standing: standing.id, reason: W.isAutofixer(input.kind, name) ? 'the Pipeline Autofixer is never touched' : `a standing session: ${standing.id} (${standing.pattern})`, seeded: l.seeded, rev: l.state.rev };
       let builds;
       try { const seen = await (await import('./watchdog.mjs')).observe(); if (seen.storeError) throw new Error(seen.storeError); builds = seen.builds; if (!Array.isArray(builds)) builds = []; } catch (e) { throw new C.ExpectedStateError('unavailable', `the builds store cannot be read: ${String(e?.message ?? e).slice(0, 200)}`); }
       if (input.kind === 'build') { const b = builds.find((x) => x.id === name || (x.alias && x.alias === name)); const ok = W.isOpen(b); return { allowed: ok, kind: 'build', name, entry: null, build: b?.id ?? '', reason: b ? (ok ? `an open build (${b.status})` : `it is ${b.deleted ? 'deleted' : b.status}`) : 'no build has this ID', seeded: l.seeded, rev: l.state.rev }; }
@@ -241,7 +246,7 @@ export async function main(argv) {
 function show(s) {
   return [`May run now (rev ${s.rev}${s.updatedAt ? `, ${s.updatedAt} by ${s.updatedBy}` : ''}):`,
     '  builds and sessions: read from the builds store. A build with an ID that is not complete may run, and so may its sessions; nothing is kept on a list.',
-    '  never touched: the Pipeline Autofixer and its own canary and fix runs',
+    `  standing sessions (belong to no build, never stopped; framework/schemas/standing-sessions.json): ${SS.list().map((e) => e.pattern).join(', ')}`,
     `  store:    ${s.store.where}:${s.store.key} (${s.store.mode}), ${s.store.expectedBuilds} builds ±${s.store.tolerance}`].join('\n');
 }
 

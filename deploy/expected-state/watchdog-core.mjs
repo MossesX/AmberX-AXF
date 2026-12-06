@@ -23,8 +23,12 @@
  *              target, why, build?, pid?, protected? }
  *
  * Rules:
+ *   - standing sessions (standing-sessions@1, framework/schemas/standing-sessions.json, the one true list, read through
+ *     framework/core/standing-sessions.mjs): the overnight check-in, the always-on tmux server's session and the
+ *     Pipeline Autofixer belong to no build on purpose. Never judged by build ID, never stopped. The launcher's gate
+ *     (expected-state.mjs check) reads the same list, so what may start is what is left alone. No list is kept here;
  *   - the Pipeline Autofixer is never touched: anything with "pipeline-autofixer" in its name or command line, and the
- *     sessions and builds of its own canary and fix runs (axf-autofix-*, autofix-*). A hard guard in the code;
+ *     sessions and builds of its own canary and fix runs (axf-autofix-*, autofix-*). Entries of that list;
  *   - an open build = it has an id, is not deleted, and is not complete (landed, complete, built), archived or rejected;
  *   - an axf-* session belongs to a build when its name is axf-<build id>--<agent> (or the build's alias, or a step
  *     session axf-<build id>-<step>--<agent>), when the build's record names the session, or when it is the lander's
@@ -40,12 +44,13 @@
  *   - the store: further than its tolerance from `expectedBuilds`, or from the previous pass's count, is a jump:
  *     flagged, never acted on;
  *   - expected infrastructure (EXPECTED_INFRA: the lander's keep-tmux drop-in, the always-on tmux server and its
- *     timer, the overnight check-in's timer and its session axf-claude-loop--<agent>): listed as expected, never
- *     judged by build ID, never stopped, and flagged `infra-missing` when a pass finds one gone.
+ *     timer, the overnight check-in's timer): listed as expected and flagged `infra-missing` when a pass finds one
+ *     gone. The sessions they keep are standing sessions (above).
  * Kinds of thing to judge are open: a new one is one more block in `decide()` and one more `kind` of action.
  */
 import * as C from './expected-state-core.mjs';
 import * as RC from './cause-core.mjs';
+import * as SS from '../../framework/core/standing-sessions.mjs';
 
 export const SCHEMA = 'expected-state-watchdog@1';
 export const RUN_FRAME = 'expected-state-watchdog-run@1';
@@ -59,12 +64,24 @@ export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, dryRun: true, int
 export const SETTING_KEYS = Object.freeze(Object.keys(DEFAULT_SETTINGS));
 /** Session names the watchdog judges. Every other tmux session (Brett's own shells) is not its business. */
 export const SESSION_PREFIX = 'axf-';
-/** The hard guard: the Pipeline Autofixer and its own canary and fix runs are never touched, whatever else is true. */
-export const NEVER_TOUCH = /pipeline-autofixer/i;
-const AUTOFIX_SESSION = /^axf-autofix-/i;
-const AUTOFIX_BUILD = /^autofix-/i;
-/** Is this session, build or command line the Pipeline Autofixer's? */
-export const isAutofixer = (kind, name) => { const n = String(name ?? ''); return NEVER_TOUCH.test(n) || (kind === 'session' && AUTOFIX_SESSION.test(n)) || (kind === 'build' && AUTOFIX_BUILD.test(n)); };
+/**
+ * Standing sessions (standing-sessions@1): what belongs to no build on purpose comes from the one true list
+ * (framework/schemas/standing-sessions.json), never from a list in this file. → the entry, or null.
+ *   kind 'session'  a tmux session name            kind 'build'  a build id (the builds a standing session's runs make)
+ *   kind 'command'  a claude command line (with its session name appended by the caller)
+ * A name that carries a `commands` entry's text (the Pipeline Autofixer) is that entry's, whatever its kind.
+ */
+export const standingOf = (kind, name) => {
+  const n = String(name ?? '');
+  if (!n) return null;
+  return (kind === 'session' ? SS.standingOf(n) : kind === 'build' ? SS.standingOfBuild(n) : null) ?? SS.standingOfCommand(n);
+};
+/** May this session run with no build behind it, and is it never stopped? (the gate and every pass ask this) */
+export const isStandingSession = (name) => standingOf('session', name) !== null;
+/** The hard guard: is this command line (or session name) one that is never touched, whatever else is true? */
+export const neverTouch = (text) => SS.standingOfCommand(String(text ?? '')) !== null;
+/** Is this session, build or command line the Pipeline Autofixer's (its entries of the list)? */
+export const isAutofixer = (kind, name) => /^pipeline-autofixer(-|$)/.test(standingOf(kind, name)?.id ?? '');
 
 /**
  * Expected infrastructure (Dec 1 2026): the things the pipeline needs on the host that are not builds. The watchdog
@@ -72,19 +89,18 @@ export const isAutofixer = (kind, name) => { const n = String(name ?? ''); retur
  * that puts it back). An open list: a new timer, drop-in or always-on session is one more entry.
  *   kind 'dropin'  a systemd drop-in file: <unit>.d/<file> containing `contains`
  *   kind 'unit'    a systemd unit that must be active (a scope, a service) or enabled (a timer: `enabled: true`)
- *   session        a tmux session the entry keeps alive: never judged, never stopped, whatever its name
- *   sessionPrefix  the name its headless sessions start with (the launcher adds --<agent>): never judged either
+ *   standing       the id of the standing session the entry keeps (standing-sessions@1): its name pattern lives there
  */
 export const EXPECTED_INFRA = Object.freeze([
   Object.freeze({ id: 'lander-keep-tmux', kind: 'dropin', unit: 'axf-lander.service', file: 'keep-tmux.conf', contains: 'KillMode=process',
     label: 'Lander drop-in keep-tmux.conf (KillMode=process)', why: 'without it the end of every lander tick kills the tmux sessions the tick started (fix sessions)', fix: 'bash deploy/install-console.sh (axf_lander_install)' }),
-  Object.freeze({ id: 'tmux-keepalive', kind: 'unit', unit: 'tmux-keepalive.scope', session: 'keepalive',
+  Object.freeze({ id: 'tmux-keepalive', kind: 'unit', unit: 'tmux-keepalive.scope', standing: 'tmux-keepalive',
     label: 'Always-on tmux server (tmux-keepalive.scope)', why: 'without it the first service to use tmux owns the server, and its cgroup kill takes every build session with it', fix: 'bash deploy/tmux-keepalive/keepalive.sh' }),
   Object.freeze({ id: 'tmux-keepalive-timer', kind: 'unit', unit: 'tmux-keepalive.timer', enabled: true,
     label: 'tmux keepalive timer (every 5 minutes)', why: 'it brings the always-on tmux server back after a reboot or a kill', fix: 'bash deploy/install-console.sh (axf_tmux_keepalive_install)' }),
-  // the overnight check-in (deploy/claude-loop): its timer is expected, and its headless session (axf-claude-loop--<agent>)
-  // belongs to no build on purpose: it is never judged by build ID and never stopped
-  Object.freeze({ id: 'claude-loop', kind: 'unit', unit: 'claude-loop.timer', enabled: true, sessionPrefix: 'axf-claude-loop',
+  // the overnight check-in (deploy/claude-loop): its timer is expected; its headless session is the standing session
+  // `claude-loop` (axf-claude-loop--<agent>)
+  Object.freeze({ id: 'claude-loop', kind: 'unit', unit: 'claude-loop.timer', enabled: true, standing: 'claude-loop',
     label: 'Overnight check-in timer (claude-loop.timer)', why: 'without it nothing checks the pipeline between Brett\'s visits', fix: 'bash deploy/claude-loop/install.sh' }),
   // the gate drill (deploy/gate-drill): every night it proves each gate still catches what it must, in a sandbox
   Object.freeze({ id: 'gate-drill', kind: 'unit', unit: 'axf-gate-drill.timer', enabled: true,
@@ -93,11 +109,8 @@ export const EXPECTED_INFRA = Object.freeze([
   Object.freeze({ id: 'pipeline-status', kind: 'unit', unit: 'axf-pipeline-status.timer', enabled: true,
     label: 'Pipeline status timer (axf-pipeline-status.timer, every minute)', why: 'without it the console shows a stale pipeline ("VPS not reachable")', fix: 'bash deploy/pipeline-status/install.sh' }),
 ]);
-/** tmux sessions that are expected infrastructure: never judged, never stopped. */
-export const EXPECTED_SESSIONS = Object.freeze(EXPECTED_INFRA.map((e) => e.session).filter(Boolean));
-/** Session name prefixes of expected infrastructure: the name itself, or the launcher's --<agent> / -HHMMSS suffix on it. */
-export const EXPECTED_SESSION_PREFIXES = Object.freeze(EXPECTED_INFRA.map((e) => e.sessionPrefix).filter(Boolean));
-export const isExpectedSession = (name) => { const n = String(name ?? ''); return !!n && (EXPECTED_SESSIONS.includes(n) || EXPECTED_SESSION_PREFIXES.some((p) => n === p || (n.startsWith(p) && /^(--[A-Za-z0-9._-]+|-[0-9]{6})+$/.test(n.slice(p.length))))); };
+/** A session that is never judged and never stopped: a standing session (the one true list). */
+export const isExpectedSession = isStandingSession;
 /**
  * Expected infrastructure against what a pass observed. `seen` = [{ id, present: true | false | null, detail }]
  * (null or no entry = could not be checked on this host: nothing is concluded). → infra-missing actions. Pure.
@@ -180,7 +193,7 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
   const o = obj(observed); const at = o.at || new Date().toISOString();
   const actions = [];
   const builds = Array.isArray(o.builds) ? o.builds : [];
-  const sessions = (Array.isArray(o.sessions) ? o.sessions : []).filter((x) => String(x?.name ?? '').startsWith(SESSION_PREFIX) && !isExpectedSession(x?.name));
+  const sessions = (Array.isArray(o.sessions) ? o.sessions : []).filter((x) => String(x?.name ?? '').startsWith(SESSION_PREFIX) && !isStandingSession(x?.name));
   // an unreadable store: nothing is judged (with no builds every session would look orphaned). Reported, never silent
   const blind = o.storeCount == null;
   const killed = new Set();
@@ -199,8 +212,8 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
     }
 
     for (const p of Array.isArray(o.processes) ? o.processes : []) {
-      if (!p?.pid || NEVER_TOUCH.test(`${p.args ?? ''} ${p.session ?? ''}`)) continue;
-      if (isExpectedSession(p.session)) continue; // expected infrastructure: never judged
+      if (!p?.pid || neverTouch(`${p.args ?? ''} ${p.session ?? ''}`)) continue;
+      if (isStandingSession(p.session)) continue; // a standing session's process: never judged
       if (p.session) {
         if (killed.has(p.session)) continue; // goes with its session
         if (!p.session.startsWith(SESSION_PREFIX) || isAutofixer('session', p.session)) continue;
@@ -248,7 +261,7 @@ export function seenOf(state, observed, actions = []) {
   const all = Array.isArray(o.builds) ? o.builds : [];
   const verdict = (target) => actions.find((a) => a.target === target);
   const session = (name) => {
-    if (isAutofixer('session', name)) return 'protected';
+    if (isStandingSession(name)) return 'protected'; // a standing session: never judged, never stopped
     const a = verdict(`session ${name}`);
     if (a) return a.kind;
     const own = ownerOf(name, all);
@@ -260,7 +273,7 @@ export function seenOf(state, observed, actions = []) {
   const builds = all.filter((b) => b?.id && isActive(b.status) && isOpen(b)).slice(0, SEEN_MAX)
     .map((b) => ({ id: b.id, status: b.status, verdict: isAutofixer('build', b.id) ? 'protected' : 'allowed' }));
   const processes = (Array.isArray(o.processes) ? o.processes : []).filter((p) => p?.pid).slice(0, SEEN_MAX)
-    .map((p) => ({ pid: p.pid, session: p.session || '', container: Boolean(p.container), verdict: NEVER_TOUCH.test(`${p.args ?? ''} ${p.session ?? ''}`) ? 'protected' : verdict(`claude -p ${p.pid}`)?.kind ?? 'allowed' }));
+    .map((p) => ({ pid: p.pid, session: p.session || '', container: Boolean(p.container), verdict: neverTouch(`${p.args ?? ''} ${p.session ?? ''}`) || isStandingSession(p.session) ? 'protected' : verdict(`claude -p ${p.pid}`)?.kind ?? 'allowed' }));
   // expected infrastructure, each with what this pass found (present: true | false | null = not checked)
   const got = new Map((Array.isArray(o.infra) ? o.infra : []).filter((x) => x?.id).map((x) => [x.id, x]));
   const infra = EXPECTED_INFRA.map((e) => ({ id: e.id, kind: e.kind, unit: e.unit, label: e.label, present: got.get(e.id)?.present ?? null, detail: String(got.get(e.id)?.detail ?? '').slice(0, 200), verdict: got.get(e.id)?.present === false ? 'missing' : 'expected' }));
