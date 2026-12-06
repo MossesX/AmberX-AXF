@@ -48,6 +48,10 @@ one side, never both.
 | `updatedBy` | string ≤ 80 | who last changed it (brett, migration, a session name) |
 | `note` | string ≤ 600 | optional: why it is set the way it is |
 
+Read-time fields, never stored: `group` (`store` \| `ci-conventions`), `readOnly` (true on every `ci-conventions` row),
+`native` (true on a built-in rule) and `generated` (`{ from, check, file, line, applies, rules: [{ text, pattern }],
+generates: [{ command, outputs }], heavy, inCi }`: where a `ci-conventions` row came from). See "Rules first" below.
+
 ### build-rules-store@1
 
 `{ $axf, rev, at, updatedBy, rules: build-rule@1[] (ids unique, ≤ 400, in tab order), seededFrom?: { file, at, pass, count } }`.
@@ -67,9 +71,14 @@ Pure. Picks every enabled rule with `doer: session` whose `applies` is `builds` 
 build (`{ id, title?, text?, ui?: boolean, words?: string }`), in store order, and renders:
 
 ```
-{ $axf: 'brief-blocks@1', build, blocks: { look: 'Look: …', api: 'API: …', checkpoints: 'Checkpoints: …', rules: '## Rules for this job\n- …\n- …' },
-  lines: { look: [ids], api: [ids], checkpoints: [ids], rules: [ids] }, text, chars, tokens, picked: [ids], skipped: [{ id, why }] }
+{ $axf: 'brief-blocks@1', build, step, blocks: { look: 'Look: …', api: 'API: …', checkpoints: 'Checkpoints: …', rules: '## Rules for this job\n- …\n- …' },
+  lines: { look: [ids], api: [ids], checkpoints: [ids], rules: [ids] }, first, last, text, chars, tokens, picked: [ids], skipped: [{ id, why }],
+  rulesList: { mode: full | short | pointer | none, files: [declared], checks: [check ids], chars } }
 ```
+
+The brief the store builds starts with the rules list for the step's declared files (`first`) and ends with the
+pre-flight line (`last`); both are inside `blocks.rules` too, in that order, so a dispatcher that sends only the rules
+block still sends them. `first` and `last` are `''` for a plain list or store with no read-time parts ("Rules first").
 
 `look`, `api` and `checkpoints` join their rules' texts with a space behind the block's label (one line each, as today's
 orchestrator brief has them); `rules` is one bullet per rule. An empty block is left out of `text`. `skipped` names
@@ -120,6 +129,29 @@ TSX only, `_claude` and docs only, a schema change), every mode, the switch read
 scratch repository, and the workflow's wiring (every heavy job waits on `ci-scope` and reads only its parts; no Gradle
 outside the `android` job).
 
+## Rules first: the `ci-conventions` group and the `preflight` rule
+
+Contract line: **the build rules store is the one rules list a build reads before any code is written; it carries the
+conventions CI enforces as a generated, read-only group made from the checks themselves, and every step's brief starts
+with the rules for its files and ends with the pre-flight it must pass before it finishes.** (Build
+`rules-first-every-build-step-knows-runs`, Brett, Dec 5 2026: *"It should go without saying that you want to know the
+rules before you do the build."* and *"that's gotta go first."*) There is no second store: both parts below are made
+when the store is read and are never written to `store.json`.
+
+| Part | What | Where |
+| --- | --- | --- |
+| group `ci-conventions` | one read-only build-rule@1 row per check the CI workflow runs, made at read time from the check's `axf-check@1` header (`collect()` in `framework/core/check-rules.mjs`, check-rules@1): id `ci-conv-<check id>`, `text` = the check's rules in plain words, each with the path or pattern it is about, `check` = the exact command CI runs, `doer: session`, `kind: mechanical`, `phase: gate`, `generated` = the script and line of the header, the paths the check applies to, its rules one by one and the generators whose output must be committed. To change a row, change the header of its check; no write names a `ci-conv-` id (`apply` refuses add, edit, toggle, remove and restore). The gate's runner never runs these rows: the pre-flight and CI do | `ciConventionRules(list)` (pure), `ciConventions({ root })`, `load().store.generated` |
+| rule `preflight` | a built-in session rule (`NATIVE_RULES`): *read the rules list first, before any code; before finishing run `node framework/cli/preflight.mjs run --build <id> --step <sN>`; a red pre-flight is fixed in the same session; never finish red.* It is part of every store without being stored; the first edit or switch-off writes it (History then has it), and it cannot be removed, only switched off. `check: dispatcher:preflight`: the dispatcher refuses to mark a step done without a recorded green pre-flight | `nativeMissing(store)`, `withNative(store)`, `load().store.native` |
+| the brief | `briefBlocks(load().store, { id, step?, files?, title?, text? })`: the rules block starts with the rules list for the step's declared files (`build.files`, else the brief's own `Files:` line; `selectFor` picks the checks, `renderRules` writes them) and ends with the pre-flight line with the build and the step filled in. Over `RULES_LIST_MAX` (8000 characters) the list goes out in the short form: the checks that are about those paths in particular with every rule, the repo-wide ones by name, then the generators. With no declared files it is one line that names `_claude/rules/CHECK-RULES.md` and `node framework/cli/check-rules.mjs for <path>…` | `filesOf`, `stepOf`, `rulesListFor`, `preflightLine`, `briefBlocks` |
+| every reader | `rows(store)`: the stored rules, the built-in ones not stored yet, then the group. `store.rules` stays exactly what `store.json` holds (`native` and `generated` are not enumerable, so a save, a spread and `normStore` leave them out) | `attachReadTime`, `rows` |
+
+Transports: the list (`GET build-rules`, `gate_build_rules_list`, `axf gate build-rules list`) answers every row with its
+`group`, a `groups` summary (`store`, `ci-conventions` with its count, source and anything that could not be read) and
+takes `group` as a filter; `get` answers a `ci-conventions` row in full with `readOnly: true`; every write to one answers
+`invalid` and names the check script whose header to change; `brief` takes `step` and `files`. A checkout without
+`framework/core/check-rules.mjs` still loads the store: the group is empty and says so in `problems`.
+Test: `node apps/console-web/plugins/gate/build-rules.test.mjs`. <!-- axf-plugin:gate -->
+
 ## Store, path and history
 
 The store lives in one folder behind one function, `storeDir()` in the engine: `AXF_BUILD_RULES_DIR` when set, else
@@ -127,7 +159,7 @@ The store lives in one folder behind one function, `storeDir()` in the engine: `
 When the console moves to axf-data the function changes, nothing else. Files: `store.json` (build-rules-store@1),
 `history.jsonl` (build-rule-history@1), `store.lock` (an exclusive create; stale after 30 s). `load()` returns the
 normalised store, or the seed `_claude/builds/build-rules/seed.json` when the store does not exist yet (and says so with
-`seeded: true`). `save(store, { by, reason, action, id, before })` validates, bumps `rev`, writes atomically under the
+`seeded: true`); the read-time parts ride on it ("Rules first"). `save(store, { by, reason, action, id, before })` validates, bumps `rev`, writes atomically under the
 lock and appends the history line; it refuses an invalid store with every error named.
 
 ## Migration (`framework/cli/build-rules-migrate.mjs`)
@@ -162,6 +194,7 @@ removal is Phase 2 of this build; this phase changes no rule file.
 
 ## Related contracts
 
+- `check-rules@1` (`framework/core/check-rules.mjs`): the axf-check@1 headers of the checks CI runs; the one source of the `ci-conventions` group and of the brief's rules list.
 - `gate-rules@1` (GATE.md): the gate side. A build rule with `phase: gate` names its gate rule; the gate plugin shows both tabs.
 - `rules-briefs@1` (`framework/core/rules-brief.mjs`): today's saved briefs. `briefBlocks` replaces the `core`, `ui` and `plugins` seed briefs' builder lines; what is left in them is Amber's voice and the non-builder lines.
 - `build-pipeline@1` (`framework/core/build-pipeline.mjs`): the dispatcher that calls `briefBlocks` at `launch` and runs the before / after phases.
