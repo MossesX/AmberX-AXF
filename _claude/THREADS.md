@@ -853,63 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-05 21:31 UTC · `x-gallery-photo-video-gallery-app-2` branch lander/x-gallery-photo-video-gallery-app-2, PR 1101, note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:32 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 21:32 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-05 21:32 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-05 21:32 UTC · `axhub-raise-per-project-memory-file-cap` note (fresh-dec-4) · watchdog
-- 2026-12-05 21:32 UTC · `fix-x-gallery-mockup-build-put-live-demo` note (fresh-dec-4) · watchdog
-- 2026-12-05 21:33 UTC · `x-gallery-photo-video-gallery-app-2` → assigning-models (fresh-dec-4) · orchestrator
-- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` → ready, note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` → sending (fresh-dec-4) · orchestrator
-- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` → building (fresh-dec-4) · orchestrator
-- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:36 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` s1 done (fresh-dec-4) · headless
-- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:39 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:39 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:39 UTC · `why-jam-went-unseen-watchdog-blind` added (0 steps) (all) · console-token
-- 2026-12-05 21:40 UTC · `why-jam-went-unseen-watchdog-blind` → splitting (all) · orchestrator
-- 2026-12-05 21:40 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:41 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:41 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:41 UTC · `why-jam-went-unseen-watchdog-blind` → split, note (all) · orchestrator
-- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` s2 done (fresh-dec-4) · headless
-- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:43 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 21:43 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:47 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` s9 done (fresh-dec-4) · headless
-- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` s10 done (fresh-dec-4) · headless
 - 2026-12-05 21:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
 - 2026-12-05 21:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
 - 2026-12-05 21:54 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
@@ -1253,6 +1196,63 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` PR 1115 (all) · lander
 - 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → pr-pulling-main (all) · lander
 - 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → running-ci (all) · lander
+- 2026-12-06 06:06 UTC · `rules-first-every-build-step-knows-runs` → assigning-models (all) · orchestrator
+- 2026-12-06 06:06 UTC · `rules-first-every-build-step-knows-runs` → ready, note (all) · orchestrator
+- 2026-12-06 06:06 UTC · `rules-first-every-build-step-knows-runs` → sending (all) · orchestrator
+- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` → building (all) · orchestrator
+- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:08 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:08 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:10 UTC · `rules-first-every-build-step-knows-runs` s3 done (all) · headless
+- 2026-12-06 06:11 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
+- 2026-12-06 06:12 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:13 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:13 UTC · `rules-first-every-build-step-knows-runs` s6 done (all) · headless
+- 2026-12-06 06:13 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` s4 done (all) · headless
+- 2026-12-06 06:16 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:16 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:16 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:17 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:17 UTC · `rules-first-every-build-step-knows-runs` s5 done (all) · headless
+- 2026-12-06 06:17 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:22 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:22 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:22 UTC · `rules-first-every-build-step-knows-runs` s9 done (all) · headless
+- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` s8 done (all) · headless
+- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:25 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
+- 2026-12-06 06:25 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:27 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:27 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` s11 done (all) · headless
+- 2026-12-06 06:29 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:30 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:30 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:30 UTC · `rules-first-every-build-step-knows-runs` s10 done (all) · headless
+- 2026-12-06 06:31 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:32 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:33 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:33 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:34 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:34 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
 
 ## Token passes (log)
 
