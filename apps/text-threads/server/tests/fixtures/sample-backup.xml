@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<!--File Created By SMS Backup & Restore v10.20.002 on 06/12/2026 10:00:00-->
+<?xml-stylesheet type="text/xsl" href="sms.xsl"?>
+<smses count="7" backup_set="5b1c0c1e-0000-4000-8000-000000000001" backup_date="1764999600000" type="full">
+  <sms protocol="0" address="+15551230001" date="1764590400000" type="1" subject="null" body="Hey, are we still on for tonight? &#128512;" toa="null" sc_toa="null" service_center="+15550000000" read="1" status="-1" locked="0" date_sent="1764590399000" sub_id="1" readable_date="Dec 1, 2025 7:00:00 AM" contact_name="Alice Example" />
+  <sms protocol="0" address="+15551230001" date="1764590460000" type="2" subject="null" body="Yes! See you at 7 &#55357;&#56832; &amp; bring snacks" toa="null" sc_toa="null" service_center="null" read="1" status="-1" locked="0" date_sent="0" sub_id="1" readable_date="Dec 1, 2025 7:01:00 AM" contact_name="Alice Example" />
+  <sms protocol="0" address="+15559990000" date="1764590520000" type="1" subject="null" body="Your code is 123456" toa="null" sc_toa="null" service_center="null" read="1" status="-1" locked="0" date_sent="0" sub_id="1" readable_date="Dec 1, 2025 7:02:00 AM" contact_name="(Unknown)" />
+  <mms date="1764594000000" rr="null" sub="null" ct_t="application/vnd.wap.multipart.related" read_status="null" seen="1" msg_box="1" address="+15551230001~+15551230002~+15551239999" sub_cs="null" resp_st="null" retr_st="null" d_tm="null" text_only="0" exp="604800" locked="0" m_id="mms-group-0001" st="null" retr_txt_cs="null" retr_txt="null" creator="com.google.android.apps.messaging" date_sent="1764593990" read="1" m_size="2048" rpt_a="null" ct_cls="null" pri="129" sub_id="1" tr_id="tr-0001" resp_txt="null" ct_l="null" m_cls="personal" d_rpt="129" v="18" _id="101" m_type="132" readable_date="Dec 1, 2025 8:00:00 AM" contact_name="Alice Example, Bob Example">
+    <parts>
+      <part seq="-1" ct="application/smil" name="null" chset="null" cd="null" fn="null" cid="&lt;smil&gt;" cl="smil.xml" ctt_s="null" ctt_t="null" text="&lt;smil&gt;&lt;head&gt;&lt;/head&gt;&lt;body&gt;&lt;par dur=&quot;5000ms&quot;&gt;&lt;img src=&quot;dot.png&quot;/&gt;&lt;/par&gt;&lt;/body&gt;&lt;/smil&gt;" />
+      <part seq="0" ct="image/png" name="dot.png" chset="null" cd="null" fn="null" cid="&lt;dot&gt;" cl="dot.png" ctt_s="null" ctt_t="null" text="null" data="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" />
+      <part seq="1" ct="text/plain" name="null" chset="106" cd="null" fn="null" cid="&lt;text_0&gt;" cl="text_0.txt" ctt_s="null" ctt_t="null" text="Group photo &#128247;" />
+    </parts>
+    <addrs>
+      <addr address="+15551230002" type="137" charset="106" />
+      <addr address="+15551239999" type="151" charset="106" />
+      <addr address="+15551230001" type="151" charset="106" />
+      <addr address="+15551230003" type="130" charset="106" />
+    </addrs>
+  </mms>
+  <mms date="1764597600000" rr="null" sub="null" ct_t="application/vnd.gsma.rcs-ft-http+xml" read_status="null" seen="1" msg_box="2" address="+15551230001" sub_cs="null" resp_st="null" retr_st="null" d_tm="null" text_only="1" exp="null" locked="0" m_id="rcs-0001" st="null" retr_txt_cs="null" retr_txt="null" creator="com.google.android.apps.messaging" date_sent="0" read="1" m_size="0" rpt_a="null" ct_cls="null" pri="null" sub_id="-1" tr_id="proto:rcs-0001" resp_txt="null" ct_l="null" m_cls="null" d_rpt="null" v="null" _id="102" m_type="128" readable_date="Dec 1, 2025 9:00:00 AM" contact_name="Alice Example">
+    <parts>
+      <part seq="0" ct="text/plain" name="null" chset="106" cd="null" fn="null" cid="null" cl="null" ctt_s="null" ctt_t="null" text="RCS hello &#55357;&#56832;&#55357;&#56832;" />
+      <part seq="1" ct="text/plain" name="null" chset="106" cd="null" fn="null" cid="null" cl="null" ctt_s="null" ctt_t="null" text="second line" />
+    </parts>
+    <addrs>
+      <addr address="insert-address-token" type="137" charset="106" />
+      <addr address="+15551230001" type="151" charset="106" />
+    </addrs>
+  </mms>
+  <sms protocol="0" address="null" date="1764601200000" type="1" subject="null" body="null" toa="null" sc_toa="null" service_center="null" read="1" status="-1" locked="0" date_sent="0" sub_id="1" readable_date="Dec 1, 2025 10:00:00 AM" contact_name="null" />
+  <sms protocol="0" address="+15551230001" date="1764604800000" type="5" subject="null" body="Bad ref &#1;here &#56832; done" toa="null" sc_toa="null" service_center="null" read="1" status="-1" locked="0" date_sent="0" sub_id="1" readable_date="Dec 1, 2025 11:00:00 AM" contact_name="Alice Example" />
+</smses>
