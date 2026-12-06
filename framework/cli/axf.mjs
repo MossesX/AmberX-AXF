@@ -45,6 +45,9 @@
  *   axf host <list|status|restart|start|stop|run|action|mode|rollback|logs|settings> …   the console's host services
  *   axf ci-scope parts <file>… | parts --range <a>..<b> | flag [get] | flag set <on|off> [--publish]   which CI parts a change touches, and the switch runOnMainAfterMerge (same as node framework/cli/ci-scope.mjs)
  *                               (framework/cli/host-services.mjs: the host API socket, else loopback, else the console REST)
+ *   axf command-policy list [--plugin P] [--policy allow|at-once|veto|confirm] | resolve <plugin> <command> | reach
+ *                               the policy every plugin command gets, one command's policy through the general door, and
+ *                               whether axHub lists every console tool (framework/cli/command-policy.mjs; exit 1 = tools missing)
  *   axf control <op> <target> …  control@1 (framework/spec/CONTROL.md): tokens, AmberX items/lists, plans, builds
  *   axf token <set> <op> …       axf token layout set navWidth 200 · axf token theme reset accent · axf token slots set color-theme <id>
  *   axf note|todo|task|list|plan|build <op|verb> …   axf todo add "Buy milk" · axf todo done <id> · axf build step <id> s3
@@ -284,6 +287,13 @@ try {
       // CI scope (ci-scope@1): delegates to framework/cli/ci-scope.mjs (parts of a change, the runOnMainAfterMerge switch).
       const { spawnSync } = await import('node:child_process');
       const r = spawnSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/ci-scope.mjs'), ...process.argv.slice(3)], { stdio: 'inherit' });
+      process.exitCode = r.status ?? 1;
+      break;
+    }
+    case 'command-policy': {
+      // Command policy (command-policy@1): delegates to framework/cli/command-policy.mjs (list, resolve, reach).
+      const { spawnSync } = await import('node:child_process');
+      const r = spawnSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/command-policy.mjs'), ...process.argv.slice(3)], { stdio: 'inherit' });
       process.exitCode = r.status ?? 1;
       break;
     }
