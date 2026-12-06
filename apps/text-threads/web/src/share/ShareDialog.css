@@ -1,0 +1,11 @@
+/* Share dialog layout only: the surface, controls and notes are the framework's (fx-dialog, fx-btn, fx-field, fx-note). */
+.tt-share__thread { margin: 0; overflow-wrap: anywhere; }
+.tt-share__text { margin: 0; }
+.tt-share__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-2xl);
+  margin: 0;
+}
+.tt-share__facts dt { color: var(--fx-muted); }
+.tt-share__facts dd { margin: 0; overflow-wrap: anywhere; }
