@@ -58,10 +58,20 @@ export const holdsActive = (b) => !!b && b.flow === FLOW && !b.deleted && (ACTIV
  */
 export const isHeld = (b) => !!b && !!b.pipeline && typeof b.pipeline === 'object' && !!str(b.pipeline.heldAt, 40);
 /**
- * Does the build take up the one active place right now? A held build that had it gives the place up while it is held
+ * Stepped aside (Brett, Dec 5 2026: a failed build held the active place for a day while every slot was free): a build
+ * that failed while it held the active place and stays failed carries `aside: { at, by, why }`. It keeps its failed
+ * status, the status it failed at and its fix flow, and gives the place up, so the next build in line starts. The mark
+ * counts only for the failure it was written on (status failed, written at or after that failure): once the build
+ * leaves `failed` it is inert, and a later failure holds the place again until that one is stepped aside. Its retry
+ * continues forward into the place like any other move into it: when no other build holds it.
+ */
+export const normAside = (a) => (a && typeof a === 'object' && !Array.isArray(a) && str(a.at) ? { at: str(a.at, 40), by: str(a.by, 80), why: str(a.why, 300) } : null);
+export const isAside = (b) => !!b && b.status === FAILED && !!normAside(b.aside) && str(b.aside.at, 40) >= str(b.statusAt, 40);
+/**
+ * Does the build take up the one active place right now? A failed build that stepped aside does not (isAside). A held build that had it gives the place up while it is held
  * (nothing of it runs, so the line moves on); it is released back only when the place is free (enforceStopped).
  */
-export const holdsPlace = (b) => holdsActive(b) && !isHeld(b);
+export const holdsPlace = (b) => holdsActive(b) && !isHeld(b) && !isAside(b);
 /**
  * Emergency builds (Brett, Nov 20 2026): a build Brett sent to emergency from his signed-in console carries
  * `emergency: { at, by }`. It skips the line: it never waits for the active place and never holds it (so it runs beside
