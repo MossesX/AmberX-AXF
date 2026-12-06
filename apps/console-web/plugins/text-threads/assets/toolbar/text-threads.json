@@ -1,0 +1,36 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "text-threads",
+  "name": "Text Threads",
+  "version": "1.0.0",
+  "description": "The Text Threads page toolbar: refresh the lists, switch between threads, share links and imports, open the site on johnny.amberxai.com.",
+  "author": "AmberX AXF",
+  "tags": ["page", "text-threads"],
+  "data": {
+    "scope": "view:text-threads",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": { "when": "auto", "keep": 2, "label": "More" },
+    "groups": [
+      {
+        "id": "lists",
+        "label": "Lists",
+        "items": [
+          { "id": "threads", "icon": "list", "label": "Threads", "action": "handler:text-threads.threads", "badge": "state:threads", "priority": 300 },
+          { "id": "shares", "icon": "external", "label": "Share links", "action": "handler:text-threads.shares", "badge": "state:liveShares", "priority": 280 },
+          { "id": "imports", "icon": "upload", "label": "Imports", "action": "handler:text-threads.imports", "badge": "state:imports", "priority": 260 },
+          { "id": "refresh", "icon": "refresh", "label": "Refresh", "action": "handler:text-threads.refresh", "priority": 240 }
+        ]
+      },
+      {
+        "id": "site",
+        "label": "Site",
+        "items": [
+          { "id": "open-site", "icon": "external", "label": "Open site", "action": "handler:text-threads.open-site", "priority": 200 }
+        ]
+      }
+    ]
+  }
+}
