@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "tool-reach-layout-by-policy",
+ "name": "tool-reach-layout: Grouped by policy, approval first",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The counts are one line. The policy filter is a switch with the count of each policy (All, approval, veto, at once, allow) and the list is grouped by policy with approval first, then veto: the commands that still ask you are the first thing on the screen. At once and allow start folded. Phone: the switch scrolls sideways, two columns.",
+ "tags": [
+  "ui-choice",
+  "choice-set:tool-reach-layout",
+  "choice-option:by-policy"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "toolReach": {
+   "layout": "by-policy"
+  }
+ }
+}

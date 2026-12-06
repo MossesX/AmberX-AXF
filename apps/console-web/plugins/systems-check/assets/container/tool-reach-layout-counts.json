@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "tool-reach-layout-counts",
+ "name": "tool-reach-layout: Counts on top, one flat list",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "As built (the default). Three count tiles on top (console serves, axHub lists, missing), the missing tool names under them, then Plugin and Policy pickers over one flat list of every command with its effect, tags and policy. The list draws its first 200 rows until Show all. Phone: the tiles keep one row, the pickers stack, the list keeps Command and Policy and a row opens to the rest.",
+ "tags": [
+  "ui-choice",
+  "choice-set:tool-reach-layout",
+  "choice-option:counts"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "toolReach": {
+   "layout": "counts"
+  }
+ }
+}
