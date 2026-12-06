@@ -1,0 +1,26 @@
+/* Upload page layout. Sizes, colours and spacing are asset tokens; controls keep the look their assets give them. */
+
+.tt-upload { max-width: calc(var(--fx-space) * 90); }
+
+.tt-upload__drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fx-dens-gap-xl);
+  min-height: calc(var(--fx-space) * 22); padding: var(--fx-dens-gap-3xl);
+  border: var(--fx-border-w) dashed var(--fx-border); border-radius: var(--fx-radius-md);
+  text-align: center; transition: border-color var(--fx-motion) var(--fx-ease), background var(--fx-motion) var(--fx-ease);
+}
+.tt-upload__drop.is-over { border-color: var(--fx-accent); background: var(--fx-accent-soft); }
+.tt-upload__drop p { margin: 0; }
+.tt-upload__icon { color: var(--fx-muted); }
+
+/* the native file field stays in the page for keyboards and screen readers, out of sight */
+.tt-upload__input { position: absolute; width: var(--fx-border-w); height: var(--fx-border-w); overflow: hidden; opacity: 0; pointer-events: none; }
+
+/* phone-sized tap targets: the same floor the framework gives its own phone buttons, whatever the density */
+.tt-upload .fx-btn { min-height: max(calc(var(--fx-space) * 5.5), 2.75rem); min-width: calc(var(--fx-space) * 14); }
+
+.tt-upload__file { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); }
+.tt-upload__name { min-width: 0; overflow-wrap: anywhere; font-weight: var(--fx-type-weights-strong); }
+.tt-upload__figures { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); font-variant-numeric: tabular-nums; }
+.tt-upload__figures p { margin: 0; }
+
+:where([data-fx-narrow]) .tt-upload__actions > .fx-btn { flex: 1 1 calc(var(--fx-space) * 16); }
