@@ -1,0 +1,6 @@
+/* The shared page: layout only, theme tokens only. Controls keep the look their assets give them. */
+.tt-shared { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; }
+.tt-shared__gate { width: 100%; max-width: calc(var(--fx-space) * 80); margin: auto; padding: var(--fx-dens-gap-2xl) 0; }
+.tt-shared__form { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); }
+.tt-shared__lead { margin: 0; color: var(--fx-muted); overflow-wrap: anywhere; }
+.tt-shared__thread { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
