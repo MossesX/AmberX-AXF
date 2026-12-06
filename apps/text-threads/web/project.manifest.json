@@ -1,0 +1,36 @@
+{
+  "$manifest": "project-manifest@1",
+  "name": "text-threads",
+  "displayName": "Text Threads",
+  "description": "Web app for the text thread viewer at johnny.amberxai.com: upload a text-message backup, browse each conversation as a chat page, share one by link.",
+  "kind": "app",
+  "status": "active",
+  "version": "0.1.0",
+  "platforms": [
+    "web"
+  ],
+  "framework": {
+    "relation": "built-on",
+    "version": "0.2.0",
+    "template": "react-ts",
+    "appManifest": "axf.manifest.json"
+  },
+  "repo": {
+    "host": "github",
+    "owner": "MossesX",
+    "name": "text-threads",
+    "exists": false,
+    "visibility": "private"
+  },
+  "location": {
+    "repo": "MossesX/AmberX-AXF",
+    "path": "apps/text-threads/web"
+  },
+  "data": {
+    "shared": []
+  },
+  "owners": [
+    "MossesX"
+  ],
+  "created": "2026-12-06"
+}
