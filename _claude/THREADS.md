@@ -853,97 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` s1 done (all) · headless
-- 2026-12-06 06:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · dispatcher
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` note (all) · orchestrator
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → build-complete, note (all) · headless
-- 2026-12-06 06:04 UTC · `rules-first-every-build-step-knows-runs` → pulling-main (all) · orchestrator
-- 2026-12-06 06:04 UTC · `rules-first-every-build-step-knows-runs` branch lander/rules-first-every-build-step-knows-runs, PR 1114, note (all) · orchestrator
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → merging-pr, note (all) · lander
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` PR 1115 (all) · lander
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → pr-pulling-main (all) · lander
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → running-ci (all) · lander
-- 2026-12-06 06:06 UTC · `rules-first-every-build-step-knows-runs` → assigning-models (all) · orchestrator
-- 2026-12-06 06:06 UTC · `rules-first-every-build-step-knows-runs` → ready, note (all) · orchestrator
-- 2026-12-06 06:06 UTC · `rules-first-every-build-step-knows-runs` → sending (all) · orchestrator
-- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` → building (all) · orchestrator
-- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:07 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:08 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:08 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:09 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:10 UTC · `rules-first-every-build-step-knows-runs` s3 done (all) · headless
-- 2026-12-06 06:11 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
-- 2026-12-06 06:12 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:13 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:13 UTC · `rules-first-every-build-step-knows-runs` s6 done (all) · headless
-- 2026-12-06 06:13 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:14 UTC · `rules-first-every-build-step-knows-runs` s4 done (all) · headless
-- 2026-12-06 06:16 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:16 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:16 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:17 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:17 UTC · `rules-first-every-build-step-knows-runs` s5 done (all) · headless
-- 2026-12-06 06:17 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:22 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:22 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:22 UTC · `rules-first-every-build-step-knows-runs` s9 done (all) · headless
-- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` s8 done (all) · headless
-- 2026-12-06 06:23 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:25 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
-- 2026-12-06 06:25 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:27 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:27 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:28 UTC · `rules-first-every-build-step-knows-runs` s11 done (all) · headless
-- 2026-12-06 06:29 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:30 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:30 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:30 UTC · `rules-first-every-build-step-knows-runs` s10 done (all) · headless
-- 2026-12-06 06:31 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:32 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:33 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:33 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:34 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:34 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` → build-complete (all) · headless
-- 2026-12-06 06:36 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → merging-main (all) · lander
-- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
-- 2026-12-06 06:36 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → landed, merged, note (all) · lander
-- 2026-12-06 06:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
-- 2026-12-06 06:37 UTC · `fix-watchdog-rule-nothing-dead-may-hold` note (all) · orchestrator
-- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` → merging-pr, note (all) · lander
-- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` → pr-pulling-main (all) · lander
-- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` → running-ci (all) · lander
-- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
-- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` → failed, note (all) · lander
-- 2026-12-06 07:41 UTC · `fix-rules-first-every-build-step-knows` added (1 steps) (all) · lander
-- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` note (all) · lander
-- 2026-12-06 07:41 UTC · `fix-rules-first-every-build-step-knows` note (all) · orchestrator
-- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` note (all) · lander
-- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
-- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` note (all) · orchestrator
-- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` note (all) · orchestrator
-- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` s1 done (all) · headless
-- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` → build-complete, note (all) · headless
-- 2026-12-06 07:43 UTC · `rules-first-every-build-step-knows-runs` note (all) · lander
-- 2026-12-06 07:46 UTC · `rules-first-every-build-step-knows-runs` note (all) · dispatcher
 - 2026-12-06 07:46 UTC · `why-jam-went-unseen-watchdog-blind` → pulling-main (all) · orchestrator
 - 2026-12-06 07:46 UTC · `why-jam-went-unseen-watchdog-blind` branch lander/why-jam-went-unseen-watchdog-blind, PR 1116, note (all) · orchestrator
 - 2026-12-06 07:47 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
@@ -1253,6 +1162,97 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 14:32 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
 - 2026-12-06 14:36 UTC · `x-gallery-bring-back-steps-21-22-server` → merging-main (all) · lander
 - 2026-12-06 14:36 UTC · `x-gallery-bring-back-steps-21-22-server` → landed, merged, note (all) · lander
+- 2026-12-06 14:36 UTC · `no-more-approval-taps-every-console-tool` → pulling-main (all) · orchestrator
+- 2026-12-06 14:37 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
+- 2026-12-06 14:37 UTC · `no-more-approval-taps-every-console-tool` branch lander/no-more-approval-taps-every-console-tool, PR 1124, note (all) · orchestrator
+- 2026-12-06 14:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
+- 2026-12-06 14:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → assigning-models (all) · orchestrator
+- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → ready, note (all) · orchestrator
+- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → sending (all) · orchestrator
+- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` → building (all) · orchestrator
+- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:40 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:40 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:41 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 14:41 UTC · `no-more-approval-taps-every-console-tool` note (all) · watchdog
+- 2026-12-06 14:41 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:42 UTC · `no-more-approval-taps-every-console-tool` note (all) · watchdog
+- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · orchestrator
+- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` s1 done (all) · headless
+- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · orchestrator
+- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` → build-complete, note (all) · headless
+- 2026-12-06 14:43 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
+- 2026-12-06 14:44 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:44 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:44 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:44 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` s4 done (all) · headless
+- 2026-12-06 14:46 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:47 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:47 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:47 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:48 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:48 UTC · `no-more-approval-taps-every-console-tool` s7 done (all) · headless
+- 2026-12-06 14:48 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:50 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:51 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:51 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:53 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 14:57 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 14:57 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:57 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:57 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:57 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 14:57 UTC · `no-more-approval-taps-every-console-tool` → build-complete (all) · headless
+- 2026-12-06 15:00 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 15:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:01 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:04 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 15:07 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 15:08 UTC · `no-more-approval-taps-every-console-tool` note (all) · watchdog
+- 2026-12-06 15:09 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:10 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 15:12 UTC · `no-more-approval-taps-every-console-tool` note (all) · watchdog
+- 2026-12-06 15:13 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 15:15 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:16 UTC · `no-more-approval-taps-every-console-tool` → merging-pr, note (all) · lander
+- 2026-12-06 15:16 UTC · `no-more-approval-taps-every-console-tool` PR 1124 (all) · lander
+- 2026-12-06 15:16 UTC · `no-more-approval-taps-every-console-tool` → pr-pulling-main (all) · lander
+- 2026-12-06 15:16 UTC · `no-more-approval-taps-every-console-tool` → running-ci (all) · lander
+- 2026-12-06 15:16 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
+- 2026-12-06 15:16 UTC · `no-more-approval-taps-every-console-tool` note (all) · watchdog
+- 2026-12-06 15:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:17 UTC · `fix-overlay-drop-down-mic-mute-call-2` → merging-pr, note (all) · lander
+- 2026-12-06 15:17 UTC · `fix-overlay-drop-down-mic-mute-call-2` PR 1125 (all) · lander
+- 2026-12-06 15:17 UTC · `fix-overlay-drop-down-mic-mute-call-2` → pr-pulling-main (all) · lander
+- 2026-12-06 15:17 UTC · `fix-overlay-drop-down-mic-mute-call-2` → running-ci (all) · lander
+- 2026-12-06 15:17 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 15:25 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:41 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:45 UTC · `text-thread-viewer-johnny-amberxai-com` added (0 steps) (all) · claude (voice, for Brett)
+- 2026-12-06 15:45 UTC · `text-thread-viewer-johnny-amberxai-com` → splitting (all) · orchestrator
+- 2026-12-06 15:48 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:48 UTC · `text-thread-viewer-johnny-amberxai-com` → split, note (all) · orchestrator
+- 2026-12-06 15:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 15:59 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:05 UTC · `no-more-approval-taps-every-console-tool` note (all) · console
+- 2026-12-06 16:06 UTC · `lander-build-s-second-pr-never-gets-ci` → pulling-main (all) · orchestrator
+- 2026-12-06 16:06 UTC · `lander-build-s-second-pr-never-gets-ci` branch lander/lander-build-s-second-pr-never-gets-ci, PR 1126, note (all) · orchestrator
+- 2026-12-06 16:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
+- 2026-12-06 16:07 UTC · `lander-build-s-second-pr-never-gets-ci` → assigning-models (all) · orchestrator
+- 2026-12-06 16:07 UTC · `lander-build-s-second-pr-never-gets-ci` → ready, note (all) · orchestrator
+- 2026-12-06 16:07 UTC · `lander-build-s-second-pr-never-gets-ci` → sending (all) · orchestrator
 
 ## Token passes (log)
 
