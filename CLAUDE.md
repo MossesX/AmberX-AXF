@@ -49,6 +49,7 @@ apps/
   console-web/  web Dev Console (React/TS) + server/ (FastAPI, mcp_server.py)
   console/      Android showcase of the console (ai.amberx.axf.console)
   expenses/     Expense Tracker (Next.js, imported from MossesX/Expense with history) -> expenses.amberxai.com
+  xgallery/     X Gallery: photo and video gallery (React/TS) + server/ (FastAPI) -> xgallery.amberxai.com
 services/
   axf-data/     the data container: holds all console data (data-store@1; FastAPI + SQLite + blobs, backups, MCP tools for axHub)
 deploy/         install.sh (demo), install-console.sh, install-data.sh (axf-data) (both source framework/deploy/axf-deploy.sh), dryrun/ (before/after harness, console-down drill), axhub/ (downstream docs), panel/ (/panel UI)

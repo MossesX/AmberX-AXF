@@ -9,12 +9,15 @@ import { currentLocation } from './lib/router';
 import { resolveView } from './lib/views';
 import './axf/ui/axf.css';
 
-// Every JSON file under src/assets is registered as a hot-swappable asset.
-const assetModules = import.meta.glob('./assets/**/*.json', { eager: true, import: 'default' });
+// Hot-swappable assets, in order (framework/cli/shared-assets.mjs): every shareable asset baked at src/axf/assets, then
+// X Gallery's own (src/assets), then the shared ids it tunes (src/assets-overrides).
+const sharedAssets = import.meta.glob('./axf/assets/**/*.json', { eager: true, import: 'default' });
+const ownAssets = import.meta.glob('./assets/**/*.json', { eager: true, import: 'default' });
+const overrideAssets = import.meta.glob('./assets-overrides/**/*.json', { eager: true, import: 'default' });
 
 const axf = createAxf({
   manifest: manifest as AxfManifest,
-  assets: Object.values(assetModules),
+  assets: Object.values({ ...sharedAssets, ...ownAssets, ...overrideAssets }),
 });
 registerActions(axf);
 
