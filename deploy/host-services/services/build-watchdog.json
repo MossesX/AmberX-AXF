@@ -2,7 +2,7 @@
   "$axf": "host-service@1",
   "id": "build-watchdog",
   "title": "Build watchdog",
-  "description": "One cron for every watch of the Build orchestrator's watchdog (build-watchdogs@1): build sessions that are stuck or were killed, builds standing in one status too long, rows left on a list after their PR merged or closed. Every minute; each watch runs when it is on and due. Cron, installed with the console.",
+  "description": "One cron for the Build orchestrator's watchdog (build-watchdogs@1). One watch is left in it: rows left on a list after their PR merged or closed (UI Review, the queue lists, the merge queue) are completed or removed. Build sessions are the layer-2 watchdog's. Every minute, with a pass line in the log each time; a watch that is skipped or fails alerts the phone once. Cron, installed with the console.",
   "kind": "tick",
   "cron": "axf-build-watchdog",
   "adopted": true,

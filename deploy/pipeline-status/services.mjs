@@ -43,7 +43,7 @@ export const KNOWN = Object.freeze([
     settings: { cli: 'node deploy/expected-state/guard.mjs status', address: 'view:expected-state', rest: 'GET /api/plugins/build-orchestrator/expected-state/guard' } }, // axf-plugin:build-orchestrator
   { id: 'watchdog-l2', label: 'Pipeline watchdog', cron: 'axf-watchdog-l2', log: 'axf-watchdog-l2.log', about: 'Stuck statuses, dead sessions and usage limits: failed and retried forward.', settings: null },
   { id: 'watchdog-l3', label: 'Pipeline watchdog (layer 3)', unit: 'axf-watchdog-l3', about: 'Watches the watchdog: a layer 2 that stopped running is restarted.', settings: null },
-  { id: 'build-watchdog', label: 'Recovery watchdog', cron: 'axf-build-watchdog', log: 'axf-build-watchdog.log', about: 'Builds marked running with no live session are recovered.',
+  { id: 'build-watchdog', label: 'Recovery watchdog', cron: 'axf-build-watchdog', log: 'axf-build-watchdog.log', about: 'Rows left on a list after their PR merged or closed are cleaned. Build sessions are the pipeline watchdog\'s.',
     settings: { cli: 'node apps/console-web/plugins/build-orchestrator/watchdog.mjs settings', address: 'view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=build-orchestrator', rest: 'GET /api/plugins/build-orchestrator/recovery-watchdog/settings' } }, // axf-plugin:build-orchestrator
   { id: 'watchdog-audits', label: 'Watchdog audits', cron: 'axf-watchdog-audits', log: 'axf-watchdog-audits.log', about: 'Twice an hour: the slower consistency checks.', settings: null },
   { id: 'check-in', label: 'Overnight check-in', unit: 'claude-loop', about: 'A headless Claude session that checks the pipeline and repairs what it can. It never queues a build.',

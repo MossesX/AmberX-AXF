@@ -17,6 +17,14 @@
 #      AXF_WALL=on  bash install-console.sh   always on (it also saves "on" by itself the first time the hub is ready)
 #      AXF_WALL=auto bash install-console.sh  back to waiting for the hub (the default before the first success)
 #      AXF_WALL_USERS=off|on bash install-console.sh   hub users (not admins) in the console: off = admins only (saved)
+#
+# Build watchdog (cron axf-build-watchdog), finding of Dec 6 2026. It logged no pass from Nov 30 to the hand run on
+# Dec 5 because every watch in it was off or gone (sessions switched off Nov 21, rows switched off through the console
+# API on Nov 29 9:48 PM ET, stale removed Nov 30) and its cron printed nothing when no watch ran. Kept: the rows watch
+# only (stale UI Review, queue and merge-queue rows after a PR merged or a build was dropped; layer 2 does not do that).
+# Removed from its pass: the sessions watch (builds@1 sessions; layer 2, deploy/watchdog, has every build session now).
+# This script switches the rows watch on; the cron writes a pass line every minute and the phone gets one alert the
+# first time a watch is skipped or fails.
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-console.amberxai.com}"
@@ -274,13 +282,24 @@ axf_cron_file axf-console "*/5 * * * * root flock -n /run/axf-console-update.loc
 # Builds reconciler (orch-live-sync, Nov 3 2026): links open PRs and claude/* branches to their builds, records merges,
 # lists orphans for the systems check; its store writes go live to main as status-only commits (builds-live.mjs).
 axf_cron_file axf-builds-reconcile "*/10 * * * * root cd $DIR && node framework/cli/builds-reconcile.mjs --apply --brief >> /var/log/axf-builds-reconcile.log 2>&1"
-# Build watchdog (build-watchdogs@1): ONE cron for every watch of the Build orchestrator's watchdog.mjs, every minute:
-# build sessions that are stuck or were killed (recovered or requeued), builds standing in landing / fixing / merging too
-# long (pushed to the next action on their ladder), rows left on a list after their PR merged or closed (completed or
-# removed). Each watch runs only when it is on and due. Template deploy/cron/axf-build-watchdog. The older
-# axf-stale-watchdog cron (the row cleaner on its own) is retired: its work is the `rows` watch.
+# Build watchdog (build-watchdogs@1): one cron, every minute, for the Build orchestrator's watchdog.mjs. One watch is
+# left in it, `rows`: rows left on a list after their PR merged or closed (UI Review items, the queue lists, the merge
+# queue) are completed or removed, every 5 minutes by its own interval. Build sessions are not watched here any more:
+# the layer-2 watchdog below has every one. The cron writes a pass line to its log every minute, and a watch that is
+# skipped or fails alerts the phone once. Template deploy/cron/axf-build-watchdog. The older axf-stale-watchdog cron
+# (the row cleaner on its own) is retired: its work is the `rows` watch.
 rm -f /etc/cron.d/axf-stale-watchdog
 axf_cron_file axf-build-watchdog "* * * * * root W=$DIR/apps/console-web/plugins/build-orchestrator/watchdog.mjs; [ -f \$W ] && cd $DIR && flock -n /run/axf-build-watchdog.lock timeout 600 node \$W cron >> /var/log/axf-build-watchdog.log 2>&1"  # axf-plugin:build-orchestrator
+# The rows watch on (it was off from Nov 29 2026 with nothing saying so). Only what is off is switched, so a deploy
+# with everything on writes nothing. If it cannot be switched the cron's own pass alerts the phone on its next minute.
+BW_JS="$DIR/apps/console-web/plugins/build-orchestrator/watchdog.mjs"  # axf-plugin:build-orchestrator
+if [ -f "${BW_JS:-}" ]; then
+  BW_OFF="$(cd "$DIR" && node "$BW_JS" settings --json 2>/dev/null | grep -oE '"(enabled|rows\.enabled)": false' | grep -oE '[a-z.]*enabled' | sed 's/$/=on/' | tr '\n' ' ' || true)"
+  if [ -n "${BW_OFF// /}" ]; then
+    # shellcheck disable=SC2086
+    (cd "$DIR" && node "$BW_JS" set $BW_OFF --by installer >/dev/null 2>&1) && say "build watchdog: switched on ($BW_OFF)" || say "build watchdog: could not switch on ($BW_OFF): node $BW_JS set $BW_OFF"
+  fi
+fi
 # VPS reaper (vps-reaper@1, Nov 18 2026: the VPS cleans up its own ghosts): every 2 minutes finished claude -p processes,
 # dead tmux axf-* sessions, ghost agent slots, ownerless heavy locks, leftover test servers and stale temp folders go.
 # One source for the line: the template deploy/cron/axf-reaper.
@@ -292,13 +311,11 @@ axf_cron_file axf-reaper "$(grep -v '^#' "$DIR/deploy/cron/axf-reaper" | sed "s#
 # keeps the tick and layer 2 alive, alerts only when it cannot heal). It also removes the retired crons on every deploy
 # so none comes back: axf-pipeline (old dispatcher), axf-auto-land (old push-banner lander) and axf-watchdog (old
 # recovery watchdog, whose slot filling ran the old pipeline tick).
-# The same install turns the recovery watchdog's pass back on (Dec 6 2026): its cron above fired every minute, but
-# every watch in it was off or removed from Nov 30 to Dec 5 2026, so no pass ran and nothing said so. The cron file is
-# written first (axf-build-watchdog above), so the next minute runs a pass; the watchdog records the pass time itself.
+# The same install also checks the build watchdog's master switch (axf-build-watchdog above) and turns it on when off.
 WD2_JS="$DIR/deploy/watchdog/cron.mjs"
 rm -f /etc/cron.d/axf-pipeline /etc/cron.d/axf-auto-land /etc/cron.d/axf-watchdog
 if [ -f "$WD2_JS" ]; then
-  (cd "$DIR" && node "$WD2_JS" install --dir "$DIR") | sed 's/^/[axf] /' || say "watchdog schedules or the recovery watchdog's pass not in place: node $WD2_JS install --dir $DIR"
+  (cd "$DIR" && node "$WD2_JS" install --dir "$DIR") | sed 's/^/[axf] /' || say "watchdog schedules not in place or the build watchdog is off: node $WD2_JS install --dir $DIR"
   # the store audits run in the watchdog, not before every dispatch: point their build rules there (idempotent)
   (cd "$DIR" && node deploy/watchdog/audits.mjs handoff) >/dev/null 2>&1 || say "build rules not handed to the watchdog yet: node $DIR/deploy/watchdog/audits.mjs handoff"
 fi
