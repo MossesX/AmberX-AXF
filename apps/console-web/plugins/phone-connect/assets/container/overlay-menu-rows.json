@@ -1,0 +1,28 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "overlay-menu-rows",
+ "name": "overlay-menu: Rows",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "One line per item in a single panel: icon, name and state chip, then since when, the last file and the reason in plain words, with the item's one button at the end of the line. The phone's name and online chip sit above with Open menu on phone and Refresh; the call-record note is its own panel below. Reads like the menu on the phone and keeps all four on one screen; the default. Phone: each line wraps, button under the text.",
+ "tags": [
+  "ui-choice",
+  "choice-set:overlay-menu",
+  "choice-option:rows"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "plain",
+  "padding": "sm",
+  "elevation": 0,
+  "collapsible": false,
+  "overlayMenu": {
+   "look": "rows",
+   "settingKey": "phone-connect.overlayMenu.look",
+   "view": "view:phone-connect-overlay-menu",
+   "shows": "list rows: item, state chip, since, file, reason, button"
+  },
+  "builtFor": "plugin:phone-connect"
+ }
+}
