@@ -1,0 +1,225 @@
+{
+  "schema": "builds@1",
+  "record": "build-record@1",
+  "step": "step-record@1",
+  "version": 1,
+  "note": "The one builds store (_claude/builds/store.json). Reference: framework/plan/builds-store-core.mjs (validateStore is the contract), framework/spec/BUILDS.md. Step dependencies and claims: framework/core/build-pipeline.mjs, framework/spec/BUILD-PARALLEL.md.",
+  "statuses": [
+    "pending",
+    "queued",
+    "running",
+    "waiting",
+    "blocked",
+    "failed",
+    "built",
+    "complete",
+    "fix-merge-failed",
+    "archived"
+  ],
+  "finished": [
+    "built",
+    "complete"
+  ],
+  "stepModels": [
+    "Fable",
+    "Opus"
+  ],
+  "buildFields": [
+    "id",
+    "title",
+    "category",
+    "detail",
+    "status",
+    "hidden",
+    "source",
+    "pendingId",
+    "branch",
+    "pr",
+    "mergedAt",
+    "priority",
+    "createdAt",
+    "updatedAt",
+    "builtAt",
+    "notes",
+    "approvals",
+    "upgradeRequests",
+    "origin",
+    "pipeline",
+    "shipped",
+    "fixFor",
+    "fixPrs",
+    "fixOnBranch",
+    "fixMergeFailure",
+    "steps",
+    "profiles",
+    "order",
+    "fromProfile",
+    "kind",
+    "planRef",
+    "rev",
+    "deleted",
+    "deletedAt",
+    "pending",
+    "queue",
+    "defaultSteps",
+    "defaultAt",
+    "rearranged",
+    "removedSteps",
+    "legacy",
+    "copies"
+  ],
+  "stepFields": [
+    "id",
+    "uid",
+    "title",
+    "text",
+    "model",
+    "why",
+    "phase",
+    "group",
+    "estimate",
+    "files",
+    "checks",
+    "session",
+    "agent",
+    "skip",
+    "done",
+    "doneAt",
+    "note",
+    "fm",
+    "rev",
+    "createdAt",
+    "updatedAt",
+    "origin",
+    "after",
+    "parallel",
+    "claim"
+  ],
+  "fixPrs": {
+    "since": "2026-11-30",
+    "note": "fix-pr@1 (framework/core/fix-pr.mjs, framework/spec/LANDING-LINE.md): a build's one CI run was red, so the fix goes out as its own PR off main and the original lands on top. Both fields are optional and absent on every other build: older records load unchanged, no migration.",
+    "fixFor": {
+      "on": "the fix build",
+      "type": "object | absent",
+      "fields": {
+        "build": "string (the original build's id, never its own)",
+        "attempt": "integer >= 1",
+        "failedHead": "sha | '' (the head whose CI run was red)",
+        "failedChecks": "string[] (the red checks, at most 20)"
+      }
+    },
+    "fixPrs": {
+      "on": "the original build",
+      "type": "object[] | absent (never empty)",
+      "order": "oldest attempt first, one link per attempt",
+      "maxItems": 200,
+      "fields": {
+        "build": "string (the fix build's id)",
+        "pr": "integer (0 until the fix PR is open)",
+        "branch": "string (fix/<build>-<n>)",
+        "attempt": "integer >= 1",
+        "state": "fix-pending | fix-open | ci-red | fix-landed",
+        "at": "ISO timestamp of the last state change"
+      }
+    },
+    "states": [
+      "fix-pending",
+      "fix-open",
+      "ci-red",
+      "fix-landed"
+    ]
+  },
+  "fixMergeFailed": {
+    "since": "2026-12-03",
+    "note": "fix-merge-failed (framework/core/build-pipeline.mjs: FIX_MERGE_FAILED, normFixMergeFailure, fixMergeMove, enforceFixMerge): the lander merged the build's PR right after its green fix PR, the smoke test on main failed and the merge was reverted. The build waits in this status for its Fable fix build. The field is optional and absent on every other build: older records load unchanged, no migration. It stays on the record after the build moved on.",
+    "status": "fix-merge-failed",
+    "from": [
+      "landing",
+      "merging-pr",
+      "pr-pulling-main",
+      "running-ci",
+      "merging-main",
+      "landed"
+    ],
+    "to": {
+      "builds@1": "queued",
+      "pipeline-2": "build-complete",
+      "always": "archived"
+    },
+    "rules": [
+      "entered only with fixMergeFailure naming the merge commit and its revert; the merge evidence (mergedAt, landed) is dropped on the way in",
+      "left for the Queue only once the build named in fixMergeFailure.fixBuild is landed, complete or built; queued asked of a Pipeline 2.0 build is stored as build-complete",
+      "never finished (not built, landing, landed or complete), never in the Pending / Queue / Building tables, never dispatched: Errors tab, row status failed, counted under attention",
+      "a refused move keeps the record as it was, with one note naming the writer"
+    ],
+    "fixMergeFailure": {
+      "on": "the build whose merge was reverted",
+      "type": "object | absent",
+      "fields": {
+        "at": "ISO timestamp of the failed smoke test",
+        "mergeSha": "sha (the merge commit on main that broke the smoke test)",
+        "revertSha": "sha (the revert of that merge on main)",
+        "failed": "string[] (the smoke checks that failed, at most 20)",
+        "fixBuild": "string (the Fable fix build's id, '' until it is filed; never its own)"
+      }
+    }
+  },
+  "fixOnBranch": {
+    "since": "2026-12-01",
+    "note": "The lander (deploy/lander/run.mjs): a red CI run that names only files which exist on the build's branch and not on main is fixed on the build's own branch, not in a fix PR off main. Optional and absent on every other build: older records load unchanged, no migration.",
+    "type": "object | absent",
+    "fields": {
+      "at": "ISO time",
+      "reason": "string (why the fix went on the branch)",
+      "files": "string[] (the failing files, at most 20)",
+      "head": "sha | '' (the head whose CI run was red)"
+    }
+  },
+  "stepDependencies": {
+    "since": "2026-11-13",
+    "dependsOn": {
+      "type": "string[] | absent (input only)",
+      "note": "the same list under the splitter's and the API's name; normalisation stores it as `after` (`after` wins when both are given). Never on disk: the store check refuses a stored `dependsOn`."
+    },
+    "parallel": {
+      "type": "'auto' | 'never' | absent",
+      "absent": "auto: the planner may run the step in a parallel session when it has an explicit `after` list and no file clash",
+      "never": "only the build's own session runs it, even when its dependencies are done (rebases, merges, releases, shared state)",
+      "stored": "only when 'never'"
+    },
+    "files": {
+      "note": "an existing step field; two steps that share a file never run at once. A step whose files overlap a step with a live claim is held back (readySteps / fileClashes), and auto-queue skips a Pending build while a running build is on one of its files."
+    },
+    "after": {
+      "type": "string[] | absent",
+      "items": "step ids of the same build",
+      "absent": "implicitly sequential: the step waits for the previous step in the list (every build from before this contract, and every step the splitter does not mark)",
+      "empty": "no dependency: the step may start as soon as the build runs",
+      "maxItems": 20,
+      "rules": [
+        "an id must name a step of the same build (a missing id is dropped on normalisation and reported by the store check)",
+        "a step never names itself",
+        "no cycles: a build whose `after` lists form a cycle is refused by the store check",
+        "a skipped step counts as done for the steps after it"
+      ]
+    },
+    "claim": {
+      "type": "object | null",
+      "fields": {
+        "runId": "the dispatch / run id of the session working the step (string, ≤ 80)",
+        "slot": "the agent-slots entry id of that session (string, ≤ 60)",
+        "account": "the Claude account it runs on (saved account name)",
+        "branch": "the branch the step is worked on: <build-branch>--s<n> for a parallel step, the build branch for a sequential one (string, ≤ 200)",
+        "at": "ISO: when the claim was taken",
+        "model": "the step's pinned model the session was launched on (Fable | Opus)",
+        "expiresAt": "ISO: at + the claim TTL; a claim past it is dead and the step is ready again"
+      },
+      "ttlMinutes": 45,
+      "rules": [
+        "a live claim (now < expiresAt) keeps the step out of readySteps",
+        "a done step never carries a claim: ticking a step releases it",
+        "a claim is never launched on a model higher than the step's pinned model (raise the step first)"
+      ]
+    }
+  }
+}
