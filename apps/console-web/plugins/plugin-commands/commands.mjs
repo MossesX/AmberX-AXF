@@ -11,7 +11,7 @@
  *
  *   node commands.mjs registry [--json]            the whole registry
  *   node commands.mjs plan                         one control@1 command as JSON on stdin ({command, grants?, by?, enabled?, registry?})
- *   node commands.mjs bundle                       {registry, tools} for {enabled} on stdin (the console server)
+ *   node commands.mjs bundle                       {registry, tools, aliases} for {enabled} on stdin (the console server)
  *   node commands.mjs serve                        plan / finish / bundle as JSON lines on stdin, for one long-lived runner (the console server)
  *   node commands.mjs finish                       the answer of a dispatched command ({command, outcome} on stdin)
  *   node commands.mjs check [folder…] [--json]     coverage (what the lifecycle check runs)
@@ -31,7 +31,7 @@ import {
   CONTROL_WIRE, controlConfirmToken, controlConfirmValid, controlFailure, controlGate, controlGranted, controlResult, normalizeControl, CONTROL_CONFIRM_TTL_MS,
 } from '../../../../framework/core/engines/control-rules.mjs';
 import {
-  pluginCommandCli, pluginCommandCoverage, pluginCommandRoutes, pluginCommandTools, pluginHelp, pluginInputErrors,
+  pluginCommandCli, pluginCommandCoverage, pluginCommandRoutes, pluginCommandTools, pluginHelp, pluginInputErrors, pluginToolAliases,
   pluginRouteRequest, resolvePluginCommand, commandToolName,
 } from '../../../../framework/core/engines/plugin-commands.mjs';
 import { registry } from '../../../../framework/cli/plugin-commands.mjs';
@@ -286,7 +286,7 @@ export function serveOne(req, state = {}) {
     return { id: req.id, ok: true, result: plan(body.command ?? {}, { grants: body.grants ?? ['*'], by: body.by ?? '', enabled: body.enabled ?? null, reg: reg ?? null }) };
   }
   if (req.op === 'finish') return { id: req.id, ok: true, result: finish(body.command ?? {}, body.outcome ?? {}) };
-  if (req.op === 'bundle') { const reg = registry({ enabled: body.enabled ?? null }); return { id: req.id, ok: true, result: { registry: reg, tools: pluginCommandTools(reg) } }; }
+  if (req.op === 'bundle') { const reg = registry({ enabled: body.enabled ?? null }); return { id: req.id, ok: true, result: { registry: reg, tools: pluginCommandTools(reg), aliases: pluginToolAliases(reg) } }; }
   return { id: req.id, ok: false, error: `unknown op ${req.op}` };
 }
 
@@ -320,7 +320,7 @@ export async function main(argv) {
     console.log(JSON.stringify(plan(body.command ?? {}, { grants: body.grants ?? ['*'], by: body.by ?? '', enabled: body.enabled ?? null, reg: body.registry ?? null })));
     return 0;
   }
-  if (cmd === 'bundle') { const body = JSON.parse(read('/dev/stdin') || '{}'); const reg = registry({ enabled: body.enabled ?? null }); console.log(JSON.stringify({ registry: reg, tools: pluginCommandTools(reg) })); return 0; }
+  if (cmd === 'bundle') { const body = JSON.parse(read('/dev/stdin') || '{}'); const reg = registry({ enabled: body.enabled ?? null }); console.log(JSON.stringify({ registry: reg, tools: pluginCommandTools(reg), aliases: pluginToolAliases(reg) })); return 0; }
   if (cmd === 'serve') { await serve(); return 0; }
   if (cmd === 'finish') { const body = JSON.parse(read('/dev/stdin') || '{}'); console.log(JSON.stringify(finish(body.command ?? {}, body.outcome ?? {}))); return 0; }
   if (cmd === 'check') {

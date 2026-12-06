@@ -69,6 +69,8 @@ export function pluginRouteRequest(folder: string, cmd: PluginCommand, input?: R
 export function commandToolName(folder: string, id: string, app?: string): string;
 export function pluginControlCommand(folder: string, cmd: PluginCommand, input?: Record<string, unknown>, extra?: Record<string, unknown>): Record<string, unknown>;
 export function pluginCommandTools(registry: { plugins: PluginCommandEntry[] }): PluginTool[];
+/** The unlisted tool names that still answer (`<plugin>_info`, `_data`, `_data_file`) → the plugin_read path each runs. */
+export function pluginToolAliases(registry: { plugins: PluginCommandEntry[] }): Record<string, string>;
 export function pluginCommandRoutes(registry: { plugins: PluginCommandEntry[] }): { plugin: string; command: string; method: string; path: string; query?: string; body?: string }[];
 export function pluginCommandCli(registry: { plugins: PluginCommandEntry[] }): { usage: string[]; commands: { plugin: string; command: string; usage: string; help: string }[] };
 export function pluginHelp(entry: PluginCommandEntry): string;
