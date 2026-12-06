@@ -24,6 +24,7 @@ import { DataGrid, type GridColumn, type GridGroup, type GridSort } from '@conso
 import type { pluginApi } from '@console/plugins';
 import * as T from './status-table-core.mjs';
 import { StepDeps } from './StepDeps';
+import { PreflightResult } from './PreflightResult';
 import type { FixLink, RowFix, RowFixMerge, StepRow, TableRow } from './status-table-core.mjs';
 import { buildRowSelector, focusBuild, settleFocus, useFocusedBuild } from './focus';
 import { liveOpen, onBuildsUpdated } from './live';
@@ -640,6 +641,7 @@ function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableR
     { id: 'pr', label: 'PR', width: 'calc(var(--fx-font-size) * 3.5)', align: 'end', render: (s) => <PrLink n={s.prNumber} href={s.prNumber === r.prNumber ? r.pr : undefined} /> },
   ];
   const rows = r.steps;
+  const [openSteps, setOpenSteps] = useState<string[]>([]);
   return (
     <div className="oc-detail" data-build-detail={r.id}>
       <div className="st-state" role="status" data-state={v.state}>
@@ -678,7 +680,8 @@ function BuildDetail({ r, phone, api, canSend, waiting, onChanged }: { r: TableR
           <DataGrid id={`orch-status-steps-${r.id.replace(/[^a-z0-9-]/gi, '-')}`} rowKind="step" label={`Steps of ${r.title}`} compact dataset={false}
             groups={[{ id: 'steps', title: `Steps ${r.done}/${r.total}`, icon: 'list', rows, groups: [], fixed: true }]} columns={cols}
             rowId={(s) => s.id} rowLabel={(s) => s.title} rowTone={(s) => tone(s.status === 'completed' || s.status === 'in-pr' ? 'landed' : s.status)}
-            hidden={phone ? PHONE_STEP_HIDDEN : []} />
+            hidden={phone ? PHONE_STEP_HIDDEN : []}
+            expanded={openSteps} onToggleExpand={(id) => setOpenSteps((o) => toggleIn(o, id))} renderDetail={(s) => <PreflightResult api={api} build={r.id} step={s.id} />} />
           {rows.length > 1 && <StepDeps api={api} build={r.id} />}
         </div>
       ) : <p className="fx-small fx-muted">No steps yet: the build is split into steps in its splitting status.</p>}
