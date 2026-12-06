@@ -581,6 +581,11 @@ router.include_router(_lander_settings.router_for(brett_click))  # the lander ca
 from . import pipeline_api as _pipeline_api  # noqa: E402
 
 router.include_router(_pipeline_api.router_for(brett_click))
+# The rules list and the step pre-flight (check-rules@1, preflight@1; rules-first): GET /check-rules, GET /preflight/…,
+# POST /preflight/{build}/{step}/run (server/preflight_api.py → framework/cli/check-rules.mjs and preflight.mjs).
+from . import preflight_api as _preflight_api  # noqa: E402
+
+router.include_router(_preflight_api.router_for(brett_click))
 
 # ---- the stale-row watchdog (stale-row@1): its routes under /watchdog and its systems check item (server/watchdog.py)
 from . import watchdog as _watchdog  # noqa: E402
