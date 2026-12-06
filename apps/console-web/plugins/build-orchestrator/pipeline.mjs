@@ -121,6 +121,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as P from './pipeline-core.mjs';
 import * as P2F from './pipeline2.mjs';
+import * as LINE from './pipeline-watchdog.mjs';
 import * as P2 from '../../../../framework/core/pipeline-status.mjs';
 import * as orch from './web/orchestrator-core.mjs';
 import * as BP from '../../../../framework/core/build-pipeline.mjs';
@@ -2283,23 +2284,19 @@ export function asideAfterMs(env = process.env) {
   return (raw && Number.isFinite(n) && n >= 0 ? n : ASIDE_AFTER_MIN) * 60e3;
 }
 /** The line the tick, the log and the build's note carry: "stepped aside: failed since <when> (at Running CI)". */
-export const asideLine = (b) => `stepped aside: failed since ${str(b?.statusAt, 40) || 'an unknown time'}${b?.failedFrom ? ` (at ${P2.labelOf(b.failedFrom)})` : ''}`;
+export const asideLine = LINE.asideLine;
 /** Does this build hold the active place while failed (the one case that steps aside)? */
-export const failedHolder = (b) => P2.holdsPlace(b) && !P2.besideLine(b) && b.status === P2.FAILED;
+export const failedHolder = LINE.failedHolder;
 /**
- * One failed holder gives the active place up, now (the tick's round below, and the watchdog's dead-holder rule).
+ * One failed holder gives the active place up, now (the tick's round below). The mark itself is written by one
+ * function, pipeline-watchdog.mjs markAside: the watchdog's line pass steps a failed holder aside with the same one.
  * → { ok, id, since, failedFrom, line } or { ok: false, id, why } when the build does not hold the place while failed.
  */
 export function stepAside(id, { by = 'dispatcher', why = '' } = {}) {
   let res = { ok: false, id, why: 'no such build' };
   updateBuild(id, (rec) => {
     if (!rec) return;
-    if (!failedHolder(rec)) { res = { ok: false, id: rec.id, why: `${rec.id} does not hold the active place while failed (${P2.labelOf(rec.status, rec.attempt)})` }; return; }
-    const line = asideLine(rec); const at = nowIso();
-    rec.aside = { at, by: str(by, 80), why: str(why, 300) || line };
-    rec.notes.push({ text: `Dispatcher: ${line}. It keeps its failed status and its fix flow and gives up the active place, so the next build in line starts. Its retry takes the place again when no other build holds it.${why ? ` (${str(why, 300)})` : ''}`, at, by: str(by, 80) });
-    rec.updatedAt = at;
-    res = { ok: true, id: rec.id, since: str(rec.statusAt, 40), failedFrom: str(rec.failedFrom, 40), line };
+    res = LINE.markAside(rec, { by, why, at: nowIso() });
   }, { by, action: 'pipeline:step-aside', note: id });
   if (res.ok) logLine({ event: 'stepped-aside', build: res.id, since: res.since, failedFrom: res.failedFrom, by, line: res.line });
   return res;

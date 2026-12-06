@@ -13,6 +13,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'axf-watchdogs-'));
 process.env.AXF_WATCHDOGS_DIR = tmp;
 process.env.AXF_WATCHDOG_NOTIFY_LOG = join(tmp, 'alerts.jsonl');
 process.env.AXF_WATCHDOG_CRON = 'off';
+process.env.AXF_WATCHDOG_DIR = join(tmp, 'rows'); // the rows watch's own folder: its settings never touch the real ones
 
 const H = await import('../watchdog.mjs');
 
@@ -34,7 +35,8 @@ runs.wa = 0; runs.wb = 0;
 H.register(wa); H.register(wb);
 const mine = (r) => r.ran.filter((x) => ['wa', 'wb'].includes(x.id));
 await t('the registry: built-in watches plus registered ones; a bad watch is refused', () => {
-  assert.deepEqual(H.watchIds(), ['sessions', 'rows', 'wa', 'wb']);
+  assert.deepEqual(H.watchIds(), ['rows', 'wa', 'wb'], 'sessions left the pass: layer 2 has every build session');
+  assert.ok(H.cliWords.includes('sessions') && H.RETIRED_WATCHES.sessions, 'its own commands still answer');
   assert.throws(() => H.register({ id: 'Bad Id', run() {} }), /needs an id/); assert.throws(() => H.register({ id: 'norun' }), /run\(\)/);
 });
 await t('one pass: each watch runs, a throwing watch never stops the next, catches reach the one log', async () => {
@@ -66,7 +68,7 @@ await t('alerts: one FYI per pass, one each, none; a give-up always alerts', () 
 });
 await t('settings: one flat map over every watch; each key checked; the master switch stops every watch', async () => {
   const all = await H.allSettings();
-  assert.equal(all.values.enabled, true); assert.equal(all.values['wa.intervalMin'], 1); assert.ok(!Object.keys(all.schema).some((k) => k.startsWith('stale.')), 'the stale watch is gone'); assert.ok('sessions.maxRetries' in all.values); assert.ok('rows.intervalMin' in all.values);
+  assert.equal(all.values.enabled, true); assert.equal(all.values['wa.intervalMin'], 1); assert.ok(!Object.keys(all.schema).some((k) => k.startsWith('stale.')), 'the stale watch is gone'); assert.ok('sessions.maxRetries' in all.values && all.schema['sessions.enabled'].pass === false && all.schema['rows.enabled'].pass === undefined, 'sessions keeps its settings, marked as not in the pass'); assert.ok('rows.intervalMin' in all.values);
   await assert.rejects(() => H.setSettings({ 'wa.nope': 1 }), /no watchdog setting/);
   await assert.rejects(() => H.setSettings({ 'wa.intervalMin': 999 }), /whole number from 1 to 60/);
   await assert.rejects(() => H.setSettings({ alerts: 'loud' }), /one of batch, each, off/);
@@ -110,6 +112,41 @@ await t('status: per watch on/off, last run, caught, last error; stale without a
   assert.equal(idle.ran.length, 0); const after = await H.status();
   assert.equal(after.lastPass, before, 'lastPass is the last time a watch ran'); assert.ok(after.lastTick >= before && after.stale === false);
   assert.ok(alerts().length >= 2, 'alerts were written');
+});
+await t('never silent: a skipped or failed watch alerts the phone once, and again only after it ran clean', async () => {
+  // pure: what counts, and when an alert goes out
+  const probs = H.passProblems({ ran: [{ id: 'a', errors: [] }, { id: 'b', errors: ['boom'] }], notRun: [{ id: 'c', why: 'this watch is off' }, { id: 'd', why: 'next run due 2026-12-06T00:00:00Z' }, { id: 'e', why: 'cannot load: x' }] });
+  assert.deepEqual(probs.map((p) => `${p.id}:${p.kind}`), ['c:skipped', 'e:skipped', 'b:failed'], 'not due yet is not a problem');
+  const first = H.passAlerts(probs, {});
+  assert.equal(first.alerts.length, 3); assert.equal(first.alerts[0].key, 'watchdog:pass:c:skipped'); assert.equal(first.alerts[0].severity, 'error'); assert.match(first.alerts[0].body, /set c\.enabled=on/);
+  const told = { c: { kind: 'skipped' }, e: { kind: 'skipped' }, b: { kind: 'failed' } };
+  assert.equal(H.passAlerts(probs, told).alerts.length, 0, 'the same problem is told once');
+  assert.deepEqual(H.passAlerts([{ id: 'b', kind: 'skipped', why: 'this watch is off' }], told).alerts.map((a) => a.key), ['watchdog:pass:b:skipped'], 'failed turning into skipped is news');
+  assert.deepEqual(H.passAlerts([], told).alerted, {}, 'a clean pass forgets, so the next problem alerts again');
+  // a scheduled pass: rows is off and wb throws
+  await H.setSettings({ enabled: 'on', 'rows.enabled': 'off' }, { by: 'test' });
+  const sent = () => alerts().filter((a) => String(a.key).startsWith('watchdog:pass:'));
+  const n0 = sent().length; let at = Date.now() + 3 * 3600000;
+  const p1 = await H.pass({ now: at });
+  assert.deepEqual(p1.problems.map((p) => `${p.id}:${p.kind}`).sort(), ['rows:skipped', 'wb:failed']); assert.equal(p1.healthAlerts, 2); assert.equal(sent().length, n0 + 2);
+  assert.ok(!sent().some((a) => 'catches' in a || 'watch' in a), 'the alert is a plain alerts-API record');
+  const p2 = await H.pass({ now: (at += 10 * 60000) });
+  assert.equal(p2.problems.length, 2); assert.equal(p2.healthAlerts, 0); assert.equal(sent().length, n0 + 2, 'still off: no second alert');
+  const st = await H.status({ now: at });
+  assert.equal(st.problems.length, 2); assert.ok(st.alerted.rows.at && st.alerted.wb.at, 'status shows what is wrong and that the phone was told');
+  // a pass asked for one watch, or forced, judges nothing
+  assert.equal((await H.pass({ only: 'wa', force: true })).problems.length, 0); assert.equal(sent().length, n0 + 2);
+  // wb runs clean, then fails again: one new alert
+  const boom = wb.run; wb.run = () => ({ watching: 0, catches: [], skipped: [], errors: [] });
+  const p3 = await H.pass({ now: (at += 10 * 60000) }); assert.deepEqual(p3.problems.map((p) => p.id), ['rows']); assert.equal(p3.healthAlerts, 0);
+  wb.run = boom;
+  const p4 = await H.pass({ now: (at += 10 * 60000) }); assert.equal(p4.healthAlerts, 1); assert.equal(sent().length, n0 + 3);
+  // an alert that could not be sent is not remembered: the next pass tries again
+  const log = process.env.AXF_WATCHDOG_NOTIFY_LOG; process.env.AXF_WATCHDOG_NOTIFY_LOG = join(tmp, 'no-such-folder', 'alerts.jsonl');
+  wb.run = () => ({ watching: 0, catches: [], skipped: [], errors: [] }); await H.pass({ now: (at += 10 * 60000) }); wb.run = boom;
+  const p5 = await H.pass({ now: (at += 10 * 60000) }); assert.equal(p5.healthAlerts, 0);
+  process.env.AXF_WATCHDOG_NOTIFY_LOG = log;
+  const p6 = await H.pass({ now: (at += 10 * 60000) }); assert.equal(p6.healthAlerts, 1, 'sent on the next pass');
 });
 await t('scan: every watch`s dry run in one answer; a watch without one says so', async () => {
   wa.scan = () => ({ watching: 2, items: [{ build: 'x', cause: 'stuck', action: 'retry' }] });

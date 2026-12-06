@@ -20,6 +20,16 @@
  *   node deploy/claude-loop/loop.mjs apply                       host only: the interval onto the timer, and a waiting
  *                                                                run request (run by claude-loop-apply.service)
  *
+ * A failed check-in is never silent (<shared>/claude-loop/last-run.json, claude-loop-last-run@1):
+ *   node deploy/claude-loop/loop.mjs last-run                    the last launch as JSON (read-only; run.sh status)
+ *   node deploy/claude-loop/loop.mjs record --exit N [--reason "…"] [--via run|unit]
+ *                                                                run.sh after every launch: a failure (launcher
+ *                                                                refusal, exit 3, or any non-zero) alerts Brett ONCE
+ *                                                                (key claude-loop-failed, the launcher's last line as
+ *                                                                the reason); a good run clears it
+ *   node deploy/claude-loop/loop.mjs unit-failed                 claude-loop-failed.service (OnFailure= of the check-in's
+ *                                                                unit): a failed unit state goes through the same record
+ *
  * Settings (each name is the check-in's alone: settings-sources@1 allows one store per key name):
  *   checkinOn (on/off, default on) · everyMin (5-720, default 30) · claudeModel (opus | fable, default opus; never
  *   Sonnet or Haiku) · claudeAccount ('' = the launcher's worker routing, else a saved Claude account's name) ·
@@ -95,6 +105,7 @@ export function paths(env = process.env) {
   const projects = env.AXHUB_PROJECTS_DIR || '/projects';
   const shared = resolve(env.AXF_LOOP_SHARED || (existsSync(join(projects, 'amberx-axf', '_data')) ? join(projects, 'amberx-axf', '_data', 'claude-loop') : data));
   return { data, shared, settings: join(shared, 'settings.json'), request: join(shared, 'run-request.json'), status: join(shared, 'status.json'), history: join(shared, 'settings.log.jsonl'),
+    lastRun: join(shared, 'last-run.json'),
     memory: join(data, 'memory.md'), log: join(data, 'loop.log'), run: join(HERE, 'run.sh'),
     dropin: join(env.AXF_SYSTEMD_DIR || '/etc/systemd/system', 'claude-loop.timer.d', 'interval.conf') };
 }
@@ -162,14 +173,14 @@ export function runNow({ by = 'cli', env = process.env, at = new Date().toISOStr
 export function status({ env = process.env, at = new Date().toISOString() } = {}) {
   const p = paths(env); const s = load(env);
   const base = { $axf: 'claude-loop-status@1', at, settings: s, labels: LABELS, limits: LIMITS, models: MODELS, owner: STORE, files: { settings: p.settings, memory: p.memory, log: p.log } };
-  if (!onHost(env)) { const seen = readJson(p.status, null); return { ...base, host: false, timer: seen?.timer ?? null, session: seen?.session ?? '', lastRuns: seen?.lastRuns ?? [], seenAt: seen?.at ?? '' }; }
+  if (!onHost(env)) { const seen = readJson(p.status, null); return { ...base, host: false, timer: seen?.timer ?? null, session: seen?.session ?? '', lastRuns: seen?.lastRuns ?? [], lastRun: lastRun(env), seenAt: seen?.at ?? '' }; }
   const sc = env.AXF_SYSTEMCTL || 'systemctl'; const tmux = env.AXF_TMUX || 'tmux';
   const show = sh(sc, ['show', 'claude-loop.timer', '-p', 'ActiveState,NextElapseUSecRealtime,LastTriggerUSec']);
   const prop = Object.fromEntries(String(show.stdout || '').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
   const ls = sh(tmux, ['ls', '-F', '#{session_name}']);
   const session = String(ls.stdout || '').split('\n').find((n) => SESSION_RE.test(n.trim())) || '';
   let lastRuns = []; try { lastRuns = readFileSync(p.log, 'utf8').split('\n').filter((l) => l.startsWith('=== ')).slice(-8).map((l) => l.slice(4)); } catch { lastRuns = []; }
-  const st = { ...base, host: true, timer: { state: prop.ActiveState || 'unknown', next: prop.NextElapseUSecRealtime || '', last: prop.LastTriggerUSec || '' }, session: session.trim(), lastRuns, seenAt: at };
+  const st = { ...base, host: true, timer: { state: prop.ActiveState || 'unknown', next: prop.NextElapseUSecRealtime || '', last: prop.LastTriggerUSec || '' }, session: session.trim(), lastRuns, lastRun: lastRun(env), seenAt: at };
   try { writeJson(p.status, { at, timer: st.timer, session: st.session, lastRuns }); } catch { /* a read-only shared folder: the answer still stands */ }
   return st;
 }
@@ -296,6 +307,71 @@ export function pushBrett(alert, env = process.env) {
   return !r.error && r.status === 0 && /^2\d\d$/.test(code) ? { sent: true } : { sent: false, why: code && code !== '000' ? `the console refused it (HTTP ${code})` : 'the console did not answer' };
 }
 
+// ------------------------------------------------------------------ a failed check-in is never silent
+/** The once-only alert's key: sent the first time a run fails, held while it keeps failing, cleared by a good run. */
+export const FAIL_KEY = 'claude-loop-failed';
+/** A unit failure (OnFailure=) this soon after a run's own failure record is the same failure, not a new one. */
+export const SAME_FAILURE_MS = 15 * 60e3;
+const EMPTY_RUN = Object.freeze({ $axf: 'claude-loop-last-run@1', at: null, exit: null, ok: null, reason: null, via: null, failures: 0, failingSince: null, alerted: null, alertError: null });
+
+/** The last check-in launch (read-only): when, its exit code, the last reason, whether the failure alert is out. */
+export function lastRun(env = process.env) {
+  const doc = readJson(paths(env).lastRun, null);
+  return doc && typeof doc === 'object' ? { ...EMPTY_RUN, ...doc } : { ...EMPTY_RUN };
+}
+
+/** The phone alert for a failed check-in (pure). Flat meta: the console refuses nested meta. */
+export function failAlert({ exit, reason, via = 'run', at }) {
+  const why = String(reason || '').trim() || `exit ${exit}`;
+  return {
+    source: 'pipeline', key: FAIL_KEY, severity: 'error', link: 'view:pipeline',
+    title: `Overnight check-in failed (${via === 'unit' ? 'claude-loop.service failed' : `launcher exit ${exit}`})`,
+    body: `${why.slice(0, 600)}\nThe repair session did not run. Sent once; the next good run clears it. Details: bash deploy/claude-loop/run.sh status`,
+    meta: { kind: 'claude-loop.failed', exit: Number(exit) || 0, via: String(via), at: String(at) },
+  };
+}
+
+/**
+ * Record one check-in outcome and alert Brett once per run of failures.
+ *   exit 0     a good run: the record is reset and the failure alert cleared (the next failure alerts again).
+ *   exit ≠ 0   a failed run: the first failure in a row sends ONE alert (key claude-loop-failed) with the reason;
+ *              later failures only count. An alert the console did not take is tried again on the next failure.
+ *   via        'run' (run.sh) or 'unit' (claude-loop-failed.service, OnFailure=): a unit failure right after a run's
+ *              own failure record keeps that record's reason and exit, and alerts only when nothing was sent yet.
+ * → { record, sent, cleared, why? } (never throws on the alert).
+ */
+export function recordRun({ exit, reason = '', via = 'run', env = process.env, push = pushBrett, at = new Date().toISOString() } = {}) {
+  const p = paths(env); const prev = lastRun(env);
+  const code = Number.isInteger(Number(exit)) ? Number(exit) : 1;
+  const why = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (code === 0) {
+    const record = { ...EMPTY_RUN, at, exit: 0, ok: true, reason: why, via };
+    writeJson(p.lastRun, record);
+    return { record, sent: false, cleared: prev.ok === false && !!prev.alerted };
+  }
+  const failingBefore = prev.ok === false;
+  const sameFailure = via === 'unit' && failingBefore && Date.parse(at) - Date.parse(prev.at) < SAME_FAILURE_MS;
+  const record = sameFailure
+    ? { ...prev, unitFailedAt: at }
+    : { ...EMPTY_RUN, at, exit: code, ok: false, reason: why || `exit ${code}`, via, failures: failingBefore ? (prev.failures || 0) + 1 : 1, failingSince: failingBefore ? (prev.failingSince || prev.at) : at, alerted: failingBefore ? prev.alerted : null };
+  let sent = false; let whyNot = '';
+  if (!record.alerted) {
+    let r; try { r = push(failAlert({ exit: record.exit, reason: record.reason, via: sameFailure ? record.via : via, at }), env); } catch (e) { r = { sent: false, why: e.message }; }
+    sent = r?.sent === true; whyNot = sent ? '' : String(r?.why || 'not sent');
+    record.alerted = sent ? at : null; record.alertError = sent ? null : whyNot;
+  }
+  writeJson(p.lastRun, record);
+  return { record, sent, cleared: false, ...(whyNot ? { why: whyNot } : {}) };
+}
+
+/** claude-loop.service's result as systemd keeps it (OnFailure= handler): the reason line for recordRun. */
+export function unitFailure(env = process.env) {
+  const r = sh(env.AXF_SYSTEMCTL || 'systemctl', ['show', 'claude-loop.service', '-p', 'Result,ExecMainStatus']);
+  const prop = Object.fromEntries(String(r.stdout || '').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
+  const exit = Number(prop.ExecMainStatus) || 1;
+  return { exit, reason: `claude-loop.service failed (result ${prop.Result || 'unknown'}, exit ${prop.ExecMainStatus || '?'})` };
+}
+
 /** One line into the memory file's "## Log" section (the end of the file when it has none). */
 function noteInMemory(file, line) {
   let text = ''; try { text = readFileSync(file, 'utf8'); } catch { text = ''; }
@@ -368,6 +444,16 @@ export function queueOnOrder({ build, conditionMet = false, how = '', env = proc
 }
 
 function main(argv) {
+  // the run record: these take values that may look like anything (a launcher's last line), so they parse their own
+  if (argv[0] === 'last-run') return console.log(JSON.stringify(lastRun()));
+  if (argv[0] === 'record' || argv[0] === 'unit-failed') {
+    const opt = (name) => { const i = argv.indexOf(name); return i >= 0 && i + 1 < argv.length ? String(argv[i + 1]) : ''; };
+    const u = argv[0] === 'unit-failed' ? unitFailure() : null;
+    const exit = u ? u.exit : opt('--exit');
+    if (!u && !/^\d+$/.test(exit)) { process.exitCode = 2; return console.log(JSON.stringify({ ok: false, error: 'record takes --exit <code> [--reason "…"] [--via run|unit]', code: 'usage' })); }
+    const r = recordRun({ exit: Number(exit), reason: u ? u.reason : opt('--reason'), via: u ? 'unit' : (opt('--via') || 'run') });
+    return console.log(JSON.stringify({ ok: true, ...r }));
+  }
   const json = argv.includes('--json'); const shOut = argv.includes('--sh');
   const bi = argv.indexOf('--by'); const by = (bi >= 0 && argv[bi + 1]) || process.env.AXF_ACTOR || 'cli';
   const mti = argv.indexOf('--met');
@@ -405,9 +491,9 @@ function main(argv) {
     }
     if (cmd === 'status') {
       const st = status();
-      return print({ ok: true, ...st }, [`check-in: ${st.settings.checkinOn ? 'on' : 'off'} · every ${st.settings.everyMin} min · ${st.settings.claudeModel}${st.settings.claudeAccount ? ` · ${st.settings.claudeAccount}` : ''}`, st.host ? `timer ${st.timer.state}${st.timer.next ? `, next ${st.timer.next}` : ''}` : `seen from the console (host status of ${st.seenAt || 'never'})`, st.session ? `running: ${st.session}` : 'not running now', ...st.lastRuns.slice(-3)].join('\n'));
+      return print({ ok: true, ...st }, [`check-in: ${st.settings.checkinOn ? 'on' : 'off'} · every ${st.settings.everyMin} min · ${st.settings.claudeModel}${st.settings.claudeAccount ? ` · ${st.settings.claudeAccount}` : ''}`, st.host ? `timer ${st.timer.state}${st.timer.next ? `, next ${st.timer.next}` : ''}` : `seen from the console (host status of ${st.seenAt || 'never'})`, st.session ? `running: ${st.session}` : 'not running now', st.lastRun.at ? `last launch ${st.lastRun.at}: ${st.lastRun.ok ? 'ok' : `FAILED (exit ${st.lastRun.exit}, ${st.lastRun.failures} in a row${st.lastRun.alerted ? ', Brett alerted' : ''}): ${st.lastRun.reason}`}` : 'no launch recorded yet', ...st.lastRuns.slice(-3)].join('\n'));
     }
-    process.exitCode = 2; return print({ ok: false, error: `unknown command "${cmd}"`, code: 'usage' }, 'usage: loop.mjs get [key] | set key=value… | on | off | run | status | apply | orders | follow-order <build> [--met how]   [--json] [--by who]');
+    process.exitCode = 2; return print({ ok: false, error: `unknown command "${cmd}"`, code: 'usage' }, 'usage: loop.mjs get [key] | set key=value… | on | off | run | status | apply | orders | follow-order <build> [--met how] | last-run | record --exit N [--reason …] | unit-failed   [--json] [--by who]');
   } catch (e) { return refuse(e); }
 }
 

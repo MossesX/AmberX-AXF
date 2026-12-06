@@ -98,6 +98,13 @@ test('the command: check answers from the builds store (an open build and its se
   assert.equal(yes('session', 'axf-lander-fix-pr77-1--lenny').build, 'open-build');
   assert.match(yes('session', 'axf-pipeline-autofixer-run--rhonda').reason, /never touched/);
   assert.match(yes('session', 'axf-autofix-canary-20261130-005503--earl').reason, /never touched/);
+  // standing sessions (the one true list): the overnight check-in belongs to no build and may run (Dec 5 2026: it was
+  // refused here on every run, "no build has the ID claude-loop"); a look-alike is still refused
+  const loop = yes('session', 'axf-claude-loop--joey');
+  assert.deepEqual([loop.standing, loop.build], ['claude-loop', '']); assert.match(loop.reason, /a standing session: claude-loop/);
+  assert.equal(yes('session', 'axf-claude-loop--joey-031500').standing, 'claude-loop');
+  assert.match(no('session', 'axf-claude-loop-fix--joey').reason, /no build has the ID "claude-loop-fix"/);
+  assert.match(no('build', 'claude-loop').reason, /no build has this ID/);
   assert.match(no('build', 'done-build').reason, /landed/); assert.match(no('build', 'refused-build').reason, /rejected/); assert.match(no('build', 'never-heard-of').reason, /no build has this ID/);
   assert.match(no('session', 'axf-done-build--amy').reason, /its build done-build is landed/);
   assert.match(no('session', 'axf-some-old-thing--x').reason, /no build has the ID "some-old-thing"/);
@@ -160,4 +167,14 @@ test('the console path: `api <op>` takes the request on stdin and always answers
   assert.deepEqual([retired.status, JSON.parse(retired.stdout).code], [3, 'retired']);
   const bad = spawnSync('node', [CLI, 'api', 'store'], { input: '{"expectedBuilds":5}', encoding: 'utf8', env });
   assert.deepEqual([bad.status, JSON.parse(bad.stdout).code], [2, 'invalid']);
+});
+
+test('the command: a standing session may run even when the builds store cannot be read', () => {
+  const dir = scratch(); const f = join(dir, 'observed.json');
+  writeFileSync(f, JSON.stringify({ sessions: [], processes: [], storeCount: null, storeError: 'the store is away', builds: [] }));
+  const env = { AXF_EXPECTED_STATE_OBSERVED: f };
+  const ok = cli(dir, ['check', 'session', 'axf-claude-loop--joey'], env);
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr); assert.match(ok.stdout, /may run \(a standing session: claude-loop/);
+  assert.equal(cli(dir, ['check', 'session', 'axf-some-build--joey'], env).status, 4, 'anything else waits for the store');
+  assert.match(cli(dir, ['get'], env).stdout, /standing sessions .*axf-claude-loop--<agent>/);
 });

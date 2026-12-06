@@ -3,14 +3,22 @@
  * watchdog.mjs — the Build orchestrator's one watchdog (build-watchdogs@1). It runs on the VPS host from one cron
  * (axf-build-watchdog, every minute) and hosts every watch in ./watchdog/:
  *
- *   sessions   the server watchdog: builds marked running whose session is stuck, was killed or failed are reset and
- *              requeued, retried, or moved to another account (watchdog/sessions.mjs, build-watchdog@1)
+ *   (sessions) out of the pass since Dec 6 2026: it watched builds@1 sessions only, and none can start any more
+ *              (Pipeline 2 only since Dec 2 2026), so it ran every minute over 0 builds. Dead, hung and limited build
+ *              sessions are layer 2's (deploy/watchdog/layer2.mjs), which scans every open build. Its own commands
+ *              (`watchdog.mjs sessions requeue …`) still answer.
  *   (stale)    removed Nov 30 2026: builds standing active too long are the expected-state watchdog's now
  *              (deploy/expected-state/watchdog.mjs): parked when not on the list, never pushed back to work
  *   rows       rows left on a list after their PR merged or closed are completed or removed (watchdog/rows.mjs,
  *              stale-row@1)
  *
- * Pipeline 2.0 builds are not watched here: deploy/watchdog (pipeline-watchdog@2) is their one watchdog.
+ * Pipeline 2.0 builds are not watched here: deploy/watchdog (pipeline-watchdog@2) is their one watchdog. What is left
+ * here is the one thing it does not do: cleaning rows (UI Review items above all) whose PR merged or whose build is gone.
+ *
+ * Never silent (Dec 6 2026): from Nov 30 to Dec 5 2026 every watch was off or removed, the cron fired every minute,
+ * ran nothing and printed nothing, and nobody knew. Now the cron prints one pass line every minute whatever happened,
+ * and the first time a watch is skipped (it is off, the watchdog is off, it cannot load) or fails, the phone gets ONE
+ * alert (passHealth below); the next one only after it has run clean again.
  *
  * A watch is a module that exports WATCH = { id, label, what, schema, settings(), set(patch), scan(), run() }; the list
  * is WATCH_FILES below (register() adds one at run time). One pass asks every watch that is on and due to run, writes
@@ -24,9 +32,10 @@
  *   … settings [--json]                        every setting: enabled, alerts, <watch>.<key>
  *   … set key=value… [--by who] | set --patch '{…}'                change settings (set sessions.maxRetries=5 rows.enabled=off)
  *   … request [--watch id] [--build id] [--by who]                  ask the host for a pass (the console container can't see tmux)
- *   … cron                                     what the cron runs: a requested pass, else every watch that is due
+ *   … cron                                     what the cron runs: a requested pass, else every watch that is due;
+ *                                              always prints the pass line (the log shows every minute it ran)
  *   … install-cron | remove-cron | cron-status the VPS schedule (/etc/cron.d/axf-build-watchdog, watchdog/cron.mjs)
- *   … sessions <args> | stale <args> | rows <args>                  a watch's own commands (sessions requeue, rows log, …)
+ *   … sessions <args> | rows <args>                                 a module's own commands (sessions requeue, rows log, …)
  *
  * Files (the pipeline folder, shared with the console container): watchdogs.json (watchdogs-state@1: last pass, each
  * watch's last run), watchdogs-caught.jsonl (the one caught log), watchdogs-settings.json (enabled, alerts),
@@ -42,13 +51,28 @@ export const SCHEMA = 'build-watchdogs@1';
 export const CATCH = 'watchdog-catch@1';
 export const STATE = 'watchdogs-state@1';
 export const HERE = dirname(fileURLToPath(import.meta.url));
-/** The watches, in the order a pass runs them: a dead session is recovered before its build is judged stale. */
+/** The watches, in the order a pass runs them. */
 // The `stale` watch (watchdog/stale.mjs, stale-status@1) was removed for good (Nov 30 2026): its fail and ladder
 // actions pushed old landing builds back to work. The expected-state watchdog (deploy/expected-state) took over: a
 // build standing active without being on the expected-state list is parked, never revived.
-export const WATCH_FILES = Object.freeze({ sessions: 'watchdog/sessions.mjs', rows: 'watchdog/rows.mjs' });
-/** Watches removed for good: their settings and memory files are deleted from the watchdog's folder on the next pass. */
-export const RETIRED_WATCHES = Object.freeze({ stale: ['watchdogs-stale-settings.json', 'watchdogs-stale.json'] });
+// The `sessions` watch left the pass on Dec 6 2026: layer 2 (deploy/watchdog) covers every build session there is, and
+// two watchdogs that each assume the other is looking is how five days went unwatched. Only `rows` is left.
+export const WATCH_FILES = Object.freeze({ rows: 'watchdog/rows.mjs' });
+/**
+ * Modules that still answer their own commands (`watchdog.mjs <word> …`) and keep their settings in the one settings
+ * map without being a watch of the pass. `sessions.*` stays readable and settable because the overrun check reads its
+ * grace time and the Pipeline 2.0 installer (deploy/watchdog/cron.mjs recoveryOn) reads and sets `sessions.enabled`;
+ * no pass, status or scan lists it, and its schema entries say `pass: false`.
+ */
+export const COMMAND_FILES = Object.freeze({ sessions: 'watchdog/sessions.mjs', ...WATCH_FILES });
+export const settingsOnlyIds = () => Object.keys(COMMAND_FILES).filter((id) => !WATCH_FILES[id]);
+/**
+ * Watches out of the pass for good: their state goes, and the files listed are deleted from the watchdog's folder on the
+ * next pass (none for `sessions`: its settings file still gives the overrun check its grace time).
+ */
+export const RETIRED_WATCHES = Object.freeze({ stale: ['watchdogs-stale-settings.json', 'watchdogs-stale.json'], sessions: [] });
+/** The key of the once-only alert for a watch that was skipped or failed (source `watchdog`). */
+export const PASS_ALERT_KEY = 'watchdog:pass';
 /** The alert link: the orchestrator's Watchdog tab (`?build=<id>` for one build). */
 export const ALERT_LINK = 'build-orchestrator.focus:watchdog';
 export const ALERT_SOURCE = 'watchdog';
@@ -97,6 +121,11 @@ export async function loadWatch(id) {
   } catch (e) { return { id, error: str(e?.message ?? e, 300) }; }
 }
 export const loadWatches = async (only = '') => Promise.all(watchIds().filter((id) => !only || id === only).map(loadWatch));
+/** A module that only keeps settings here (COMMAND_FILES, not a watch of the pass) → { id, watch } or { id, error }. */
+async function loadSettingsOnly(id) {
+  try { const m = await import(pathToFileURL(join(HERE, COMMAND_FILES[id])).href); return m.WATCH ? { id, watch: m.WATCH } : { id, error: `${COMMAND_FILES[id]} exports no WATCH` }; }
+  catch (e) { return { id, error: str(e?.message ?? e, 300) }; }
+}
 
 // ------------------------------------------------------------------ settings
 
@@ -143,11 +172,13 @@ export async function allSettings(env = process.env) {
   const values = { ...(await hostSettings(env)) };
   const schema = Object.fromEntries(Object.entries(HOST_SCHEMA).map(([k, v]) => [k, { ...v, watch: '' }]));
   const unavailable = {};
-  for (const w of await loadWatches()) {
-    if (!w.watch) { unavailable[w.id] = w.error; continue; }
+  const only = settingsOnlyIds();
+  for (const w of [...await Promise.all(only.map(loadSettingsOnly)), ...await loadWatches()]) {
+    const inPass = !only.includes(w.id);
+    if (!w.watch) { if (inPass) unavailable[w.id] = w.error; continue; }
     let cur = {};
-    try { cur = await w.watch.settings(env) ?? {}; } catch (e) { unavailable[w.id] = str(e.message, 200); continue; }
-    for (const [k, spec] of Object.entries(w.watch.schema ?? {})) { schema[`${w.id}.${k}`] = { ...spec, watch: w.id }; values[`${w.id}.${k}`] = cur[k] ?? spec.default; }
+    try { cur = await w.watch.settings(env) ?? {}; } catch (e) { if (inPass) unavailable[w.id] = str(e.message, 200); continue; }
+    for (const [k, spec] of Object.entries(w.watch.schema ?? {})) { schema[`${w.id}.${k}`] = { ...spec, watch: w.id, ...(inPass ? {} : { pass: false }) }; values[`${w.id}.${k}`] = cur[k] ?? spec.default; }
   }
   return { $axf: 'watchdogs-settings@1', values, schema, unavailable };
 }
@@ -166,14 +197,14 @@ export async function setSettings(patch = {}, { by = process.env.AXF_ACTOR || 'c
     const f = await fileOf('watchdogs-settings.json', env);
     await writeJson(f, { $axf: 'watchdogs-host-settings@1', ...(await hostSettings(env)), ...host, setBy: str(by, 80), setAt: nowIso() });
   }
-  for (const [id, p] of Object.entries(perWatch)) { const w = await loadWatch(id); await w.watch.set(p, { by, env }); }
+  for (const [id, p] of Object.entries(perWatch)) { const w = settingsOnlyIds().includes(id) ? await loadSettingsOnly(id) : await loadWatch(id); await w.watch.set(p, { by, env }); }
   return allSettings(env);
 }
 
 // ------------------------------------------------------------------ state and the caught log
 
 export async function loadState(env = process.env) {
-  return { $axf: STATE, lastPass: '', passes: 0, watches: {}, ...(await readJson(await fileOf('watchdogs.json', env), {}) ?? {}) };
+  return { $axf: STATE, lastPass: '', passes: 0, watches: {}, alerted: {}, problems: [], ...(await readJson(await fileOf('watchdogs.json', env), {}) ?? {}) };
 }
 const saveState = async (s, env) => writeJson(await fileOf('watchdogs.json', env), { ...s, $axf: STATE });
 
@@ -238,6 +269,38 @@ export async function sendAlert(a, env = process.env) {
   try { return (await import('./pipeline.mjs')).makeConsole(env)('POST', '/api/alerts', alert) != null; } catch { return false; }
 }
 
+// ------------------------------------------------------------------ pass health: never silently off
+
+const SKIP_WHY = /^(the watchdog is off|this watch is off|cannot load)/;
+/**
+ * What went wrong for each watch in one scheduled pass (pure): skipped (the watchdog or the watch is off, or it cannot
+ * load) or failed (it ran and reported an error). Not being due yet is neither. → [{ id, kind, why }]
+ */
+export function passProblems({ ran = [], notRun = [] } = {}) {
+  return [...notRun.filter((n) => SKIP_WHY.test(n.why)).map((n) => ({ id: n.id, kind: 'skipped', why: str(n.why, 300) })),
+    ...ran.filter((r) => r.errors?.length).map((r) => ({ id: r.id, kind: 'failed', why: str(r.errors[0], 300) }))];
+}
+
+/**
+ * The once-only alerts for a pass (pure): one per watch the first time it is skipped or fails (or when skipped turns
+ * into failed, or the reverse); nothing while the same problem lasts; forgotten once the watch runs clean, so the next
+ * time alerts again. `alerted` is what the state file remembers: { <watch>: { at, kind, why } }.
+ * → { alerts: [alert + { watch, kind, why }], alerted: what stays remembered before this pass's sends }
+ */
+export function passAlerts(problems, alerted = {}, { labels = {}, cli = 'node apps/console-web/plugins/build-orchestrator/watchdog.mjs' } = {}) {
+  const now = new Map(problems.map((p) => [p.id, p]));
+  const keep = Object.fromEntries(Object.entries(alerted ?? {}).filter(([id, a]) => now.get(id)?.kind === a?.kind));
+  const alerts = problems.filter((p) => !keep[p.id]).map((p) => {
+    const name = labels[p.id] || p.id;
+    const fix = p.why.startsWith('the watchdog is off') ? `${cli} set enabled=on` : p.why.startsWith('this watch is off') ? `${cli} set ${p.id}.enabled=on` : `${cli} run --watch ${p.id}`;
+    return { source: ALERT_SOURCE, key: `${PASS_ALERT_KEY}:${p.id}:${p.kind}`, severity: 'error', link: ALERT_LINK,
+      title: p.kind === 'skipped' ? `Build watchdog is not running: ${name}` : `Build watchdog failed: ${name}`,
+      body: str(`${p.kind === 'skipped' ? `The cron ran but the "${p.id}" watch was skipped: ${p.why}. Nothing does its work until it is back on.` : `The "${p.id}" watch ran and failed: ${p.why}.`}\nFix on the VPS: ${fix}\nThis is the only alert until it has run clean again.`, 1500),
+      meta: { kind: `pass-${p.kind}`, watch: p.id, why: p.why }, watch: p.id, problem: p.kind, why: p.why };
+  });
+  return { alerts, alerted: keep };
+}
+
 // ------------------------------------------------------------------ one pass
 
 const dueAt = (st, intervalMin) => (Date.parse(st?.lastRun || '') || 0) + Math.max(1, Number(intervalMin) || 1) * MIN - 5000;
@@ -245,7 +308,8 @@ const dueAt = (st, intervalMin) => (Date.parse(st?.lastRun || '') || 0) + Math.m
 /**
  * One pass: every watch that is on and due (or `only`, or all with force) runs; what each caught goes to the one log,
  * the state file and the alerts. A watch that throws is recorded and never stops the next one.
- * → { $axf, at, by, ran: [{ id, caught, gaveUp, watching, skipped, errors, durationMs }], notRun: [{ id, why }], catches, alerts }
+ * → { $axf, at, by, ran: [{ id, caught, gaveUp, watching, skipped, errors, durationMs }], notRun: [{ id, why }], catches, alerts,
+ *     problems: [{ id, kind, why }], healthAlerts } (problems and their once-only alerts: scheduled passes only)
  */
 /** A removed watch leaves nothing behind: its files, its state and its settings keys go. */
 async function retireWatches(state, env) {
@@ -294,9 +358,21 @@ export async function pass({ env = process.env, only = '', build = '', force = f
     }
     await appendCaught(catches, env);
   }
+  // a scheduled pass (not one asked for a single watch or forced) says so, once, when a watch was skipped or failed
+  let problems = []; let healthAlerts = 0;
+  if (!only && !force) {
+    problems = passProblems({ ran, notRun });
+    const h = passAlerts(problems, state.alerted, { labels });
+    state.alerted = h.alerted;
+    for (const { watch, problem, why, ...a } of h.alerts) {
+      if (!(await sendAlert({ ...a, catches: [] }, env))) continue; // not delivered: not remembered, the next pass tries again
+      healthAlerts += 1; state.alerted[watch] = { at, kind: problem, why };
+    }
+    state.problems = problems;
+  }
   // lastTick is the heartbeat (every cron minute, whether or not a watch was due); lastPass is the last time one ran
   await saveState({ ...state, lastTick: at, ...(ran.length ? { lastPass: at, lastBy: str(by, 80), passes: (state.passes ?? 0) + 1 } : {}), ...(catches.length ? { lastCatch: at } : {}) }, env);
-  return { $axf: 'watchdogs-pass@1', at, by, ran, notRun, catches, alerts: sent };
+  return { $axf: 'watchdogs-pass@1', at, by, ran, notRun, catches, alerts: sent, problems, healthAlerts };
 }
 
 /** Dry run: what every watch (or one) would catch now. Nothing changes. */
@@ -350,6 +426,8 @@ export async function status({ env = process.env, now = Date.now(), recent = 20 
   const recentCaught = await caught({ limit: recent, env });
   return { $axf: 'watchdogs-status@1', ok: true, at: new Date(now).toISOString(), enabled: host.enabled, alerts: host.alerts, cron, lastTick: state.lastTick || '', lastPass: state.lastPass || '', lastBy: state.lastBy || '', ageMin,
     stale: host.enabled && (ageMin == null || ageMin > STALE_PASS_MIN), passes: state.passes ?? 0, lastCatch: state.lastCatch || '', watches,
+    // what the last scheduled pass could not do (a watch skipped or failed) and which of those the phone was told about
+    problems: state.problems ?? [], alerted: state.alerted ?? {},
     caught: recentCaught, gaveUp: (await caught({ gaveUp: true, limit: 20, env })), request: await readJson(await fileOf('watchdogs-request.json', env)) };
 }
 
@@ -369,17 +447,18 @@ const ago = (iso) => { const t = Date.parse(iso || ''); if (!t) return 'never'; 
 const printCatch = (c) => console.log(`  ${c.ok === false ? '✗' : c.gaveUp ? '!' : '✓'} ${c.at ? `${c.at.slice(0, 16).replace('T', ' ')} ` : ''}[${c.watch}] ${catchLine(c)}${c.note ? `\n      ${c.note}` : ''}`);
 
 /** The words `axf watchdog <word>` runs (plugin.json "cli": { "watchdog": "watchdog.mjs" }). */
-export const cliWords = ['status', 'watches', 'scan', 'run', 'caught', 'settings', 'set', 'request', 'cron', 'install-cron', 'remove-cron', 'cron-status', ...Object.keys(WATCH_FILES)];
+export const cliWords = ['status', 'watches', 'scan', 'run', 'caught', 'settings', 'set', 'request', 'cron', 'install-cron', 'remove-cron', 'cron-status', ...Object.keys(COMMAND_FILES)];
 
 export async function main(argv = process.argv.slice(2)) {
   const [cmd = 'status', ...rest] = argv;
   // a watch's own commands: `watchdog.mjs sessions requeue <id>`, `watchdog.mjs rows log --limit 20`
-  if (WATCH_FILES[cmd]) { const m = await import(pathToFileURL(join(HERE, WATCH_FILES[cmd])).href); if (typeof m.main !== 'function') throw new Error(`the ${cmd} watch has no commands of its own`); return m.main(rest); }
+  if (COMMAND_FILES[cmd]) { const m = await import(pathToFileURL(join(HERE, COMMAND_FILES[cmd])).href); if (typeof m.main !== 'function') throw new Error(`${cmd} has no commands of its own`); return m.main(rest); }
   const { f, pos } = flags(rest);
   const out = (o, print) => (f.json ? console.log(JSON.stringify(o, null, 1)) : print(o));
   if (cmd === 'status') {
     return out(await status(), (s) => {
       console.log(`watchdog ${s.enabled ? 'on' : 'off'} · checked ${ago(s.lastTick || s.lastPass)}${s.stale ? ' (STALE: the cron is not running it)' : ''} · a watch last ran ${ago(s.lastPass)} · cron ${s.cron?.installed ? (s.cron.current ? 'installed' : 'installed, out of date') : 'not installed'} · alerts ${s.alerts}`);
+      for (const p of s.problems) console.log(`  ! ${p.id} ${p.kind}: ${p.why}${s.alerted[p.id] ? ` (phone told ${ago(s.alerted[p.id].at)})` : ' (phone NOT told yet)'}`);
       for (const w of s.watches) console.log(`  ${w.available ? (w.enabled ? '✓' : '–') : '!'} ${w.id.padEnd(9)} ${w.available ? `${w.enabled ? `every ${w.intervalMin} min` : 'off'} · last run ${ago(w.lastRun)} · caught ${w.caught}${w.lastError ? ` · last error: ${w.lastError}` : ''}` : `cannot load: ${w.error}`}`);
       if (s.caught.length) { console.log('caught lately:'); s.caught.slice(0, 10).forEach(printCatch); }
     });
@@ -396,7 +475,8 @@ export async function main(argv = process.argv.slice(2)) {
     if (r.ran.some((x) => x.errors.length)) process.exitCode = 1;
     return r;
   }
-  if (cmd === 'cron') { const r = await cronPass(); out(r, (p) => { if (p.ran.length) printPass(p); }); return r; }
+  // every minute leaves its line, whether or not a watch ran: an empty log means the cron is not running, nothing else
+  if (cmd === 'cron') { const r = await cronPass(); out(r, printPass); return r; }
   if (cmd === 'request') return out(await requestPass({ by: f.by || undefined, watch: f.watch || '', build: f.build || '' }), (r) => console.log(`asked the host for a pass${r.watch ? ` of ${r.watch}` : ''}${r.build ? ` for ${r.build}` : ''}: the next cron minute runs it`));
   if (cmd === 'caught') return out({ caught: await caught({ watch: f.watch || '', build: f.build || '', limit: Number(f.limit) || 50 }) }, (o) => { if (!o.caught.length) console.log('nothing caught yet'); o.caught.forEach(printCatch); });
   if (cmd === 'settings') return out(await allSettings(), (s) => { for (const [k, v] of Object.entries(s.values)) console.log(`${k.padEnd(28)} ${String(v).padEnd(8)} ${s.schema[k].title}`); for (const [id, why] of Object.entries(s.unavailable)) console.log(`${id}: unavailable (${why})`); });
@@ -417,7 +497,8 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 function printPass(p) {
-  console.log(`watchdog pass ${p.at} · ${p.ran.length} watch(es) ran · ${p.catches.length} caught${p.alerts ? ` · ${p.alerts} alert(s)` : ''}`);
+  const bad = p.problems ?? [];
+  console.log(`watchdog pass ${p.at} · ${p.ran.length} watch(es) ran · ${p.catches.length} caught${p.alerts ? ` · ${p.alerts} alert(s)` : ''}${bad.length ? ` · ${bad.map((b) => `${b.id} ${b.kind.toUpperCase()}`).join(', ')}${p.healthAlerts ? ' (phone told)' : ''}` : ''}`);
   for (const r of p.ran) console.log(`  ${r.errors.length ? '!' : '✓'} ${r.id}: ${r.caught} caught of ${r.watching} watched · ${r.durationMs} ms${r.errors.length ? ` · ${r.errors.join('; ')}` : ''}`);
   for (const n of p.notRun) console.log(`  – ${n.id}: ${n.why}`);
   p.catches.forEach(printCatch);

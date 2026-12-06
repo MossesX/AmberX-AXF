@@ -211,3 +211,30 @@ test('a held build that the order does not name is not queued; one the order nam
   assert.equal(p.pushes.length, 1);
   assert.deepEqual([p.store['held-build'].held, p.store['held-build'].status], [true, 'split']);
 });
+
+test('a failed check-in alerts once (key claude-loop-failed), the unit failure right after is the same one, a good run clears it', () => {
+  const x = scene(); const sent = []; const push = (a) => { sent.push(a); return { sent: true }; };
+  const t = (min) => new Date(Date.parse('2026-12-05T21:00:00Z') + min * 60e3).toISOString();
+  assert.equal(LOOP.lastRun(x.env).exit, null, 'nothing recorded yet');
+  const r1 = LOOP.recordRun({ exit: 3, reason: 'session axf-claude-loop--joey: may NOT run', env: x.env, push, at: t(0) });
+  assert.equal(r1.sent, true); assert.equal(sent.length, 1);
+  assert.equal(sent[0].key, LOOP.FAIL_KEY); assert.equal(sent[0].key, 'claude-loop-failed'); assert.match(sent[0].body, /may NOT run/);
+  assert.ok(Object.values(sent[0].meta).every((v) => typeof v !== 'object'), 'flat meta');
+  LOOP.recordRun({ exit: 3, reason: 'again', env: x.env, push, at: t(30) });
+  LOOP.recordRun({ exit: 1, reason: 'unit', via: 'unit', env: x.env, push, at: t(31) });
+  assert.equal(sent.length, 1, 'one alert for a run of failures');
+  const last = LOOP.lastRun(x.env);
+  assert.equal(last.exit, 3); assert.equal(last.reason, 'again'); assert.equal(last.failures, 2); assert.equal(last.failingSince, t(0));
+  const ok = LOOP.recordRun({ exit: 0, reason: 'started', env: x.env, push, at: t(60) });
+  assert.equal(ok.cleared, true); assert.equal(LOOP.lastRun(x.env).alerted, null);
+  LOOP.recordRun({ exit: 3, reason: 'refused', env: x.env, push, at: t(90) });
+  assert.equal(sent.length, 2, 'after a good run the next failure alerts again');
+});
+
+test('an alert the console did not take is tried again on the next failure', () => {
+  const x = scene(); let n = 0; const push = () => { n += 1; return n === 1 ? { sent: false, why: 'the console did not answer' } : { sent: true }; };
+  const r1 = LOOP.recordRun({ exit: 3, reason: 'x', env: x.env, push });
+  assert.equal(r1.sent, false); assert.equal(LOOP.lastRun(x.env).alertError, 'the console did not answer');
+  assert.equal(LOOP.recordRun({ exit: 3, reason: 'x', env: x.env, push }).sent, true);
+  assert.equal(LOOP.recordRun({ exit: 3, reason: 'x', env: x.env, push }).sent, false); assert.equal(n, 2);
+});

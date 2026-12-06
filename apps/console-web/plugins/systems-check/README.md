@@ -43,10 +43,19 @@ broken is a **red banner item** saying what broke, what it **breaks** and **sinc
 - **Push:** each item that turns red is raised once as a console alert (`system:<id>`), which Phone Connect shows as a
   phone notification; it resolves when green. One push per red episode (state in `health-state.json`).
 - **Registry:** any plugin adds a check through `plugin_services.get("axf.health@1").register({id, label, run, severity,
-  service, breaks, fix, links, instructions, interval}, owner=<folder>)`; `run()` returns `{status, summary, details?,
+  service, breaks, fix, links, instructions, interval, tick?}, owner=<folder>)`; `run()` returns `{status, summary, details?,
   unreachable?, expiresAt?, link?}`. `GET health` lists them; `POST health/run` = Check now. The push banner
   registers its own check there, `push-banner-github` ("Push banner reaches GitHub": red with no route, amber when it
   reads through axHub but has no local token for PRs and merges).
+- **Watchdogs** (Dec 5 2026, Brett: "I didn't know the watchdog wasn't running."; `server/watchdog_health.py`): a
+  watchdog that stops is a red item and one push (notify types in `notify.json`). `watchdog-l2-pass`: the pipeline
+  watchdog logged no pass in 5 minutes (Auto fix: run a pass). `session-watchdog`: the 20-minute session watchdog or the
+  audits (:17, :47) have not passed in 45 minutes, or the last audit failed (Auto fix: a pass and the audits).
+  `check-in-service`: `claude-loop.service` is failed or last ran over 45 minutes ago (Auto fix: `systemctl
+  reset-failed` + start). `recovery-watchdog`: the `axf-build-watchdog` cron is installed but logged no pass in its
+  period (no item when the cron is absent). Each reads the host file or unit itself, else the host's pipeline-status
+  snapshot in the shared data folder; a source it cannot read (or a stale snapshot) is red. Registered with `tick: true`:
+  they run every minute between the 15-minute passes.
 
 ## Fix it yourself: auto-fix + GitHub through axHub (Oct 30 2026)
 Brett: "Why do I have to tell you to fix something when you have the tools to do it?"

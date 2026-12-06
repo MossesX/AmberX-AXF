@@ -6,6 +6,7 @@
 #   2. run.sh: the prompt is the brief with the memory file appended, the memory lives outside the checkout, the
 #      session goes out through the launcher (never `claude -p`), one at a time (lock, live session, time limit).
 #   3. install.sh --dry-run: the service and the timer (every 30 minutes), no @DIR@ left, the old folder untouched.
+#   5. test-failure.sh: a refused launch (exit 3) twice in a row is exactly one alert; run.sh status; OnFailure=.
 # shellcheck disable=SC2015,SC2016  # test idioms: `cond && ok || fail`, literal $… in the fakes
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -62,7 +63,7 @@ case "\$1" in ls) cat "$T/tmux.sessions" 2>/dev/null;; kill-session) : > "$T/tmu
 EOF
 chmod +x "$T/bin/launcher" "$T/bin/tmux"
 : > "$T/tmux.sessions"; : > "$T/launch.args"
-run() { AXF_LOOP_REPO="$ROOT" AXF_LOOP_DATA="$DATA" AXF_LOOP_LAUNCHER="$T/bin/launcher" AXF_TMUX="$T/bin/tmux" AXF_LOOP_SHARED="$DATA" AXF_LOOP_HOST=0 bash "$HERE/run.sh" "$@"; }
+run() { AXF_LOOP_REPO="$ROOT" AXF_LOOP_DATA="$DATA" AXF_LOOP_LAUNCHER="$T/bin/launcher" AXF_TMUX="$T/bin/tmux" AXF_LOOP_SHARED="$DATA" AXF_LOOP_HOST=0 AXF_LOOP_NOTIFY_LOG="$T/alerts.jsonl" bash "$HERE/run.sh" "$@"; }
 
 # ---- 2. one run
 OUT="$(run)"
@@ -114,6 +115,8 @@ grep -q "^systemctl enable --now claude-loop.timer claude-loop-apply.path$" <<<"
 grep -q "^ExecStart=/usr/bin/env bash /opt/axf/deploy/claude-loop/run.sh$" "$SD/claude-loop.service" && ok || fail "the service runs run.sh from the checkout"
 grep -q "^KillMode=process$" "$SD/claude-loop.service" && ok || fail "the service leaves the tmux session alive"
 grep -q "^OnUnitActiveSec=30min$" "$SD/claude-loop.timer" && ok || fail "the timer runs every 30 minutes"
+grep -q "^OnFailure=claude-loop-failed.service$" "$SD/claude-loop.service" && ok || fail "a failed check-in unit is handed to claude-loop-failed.service"
+grep -q "^ExecStart=/usr/bin/env node /opt/axf/deploy/claude-loop/loop.mjs unit-failed$" "$SD/claude-loop-failed.service" && ok || fail "the OnFailure handler records the failure (one alert)"
 ! grep -q "@DIR@" "$SD/claude-loop.service" "$SD/claude-loop.timer" && ok || fail "no @DIR@ left in the units"
 [ -f "$T/old/memory.md" ] && [ ! -e "$T/data2" ] && ok || fail "a dry run moves nothing"
 grep -q "would move $T/old into $T/data2" <<<"$OUT" && ok || fail "a dry run says what it would move"
@@ -140,4 +143,8 @@ eq "$(wc -l < "$T/launch.args" | tr -d ' ')" 1 "run now (--force) starts one eve
 loop on --by test >/dev/null
 ! grep -nE "$QUEUE_RE" "$HERE/loop.mjs" && ok || fail "loop.mjs has a queue or launch command"
 
+[ ! -s "$T/alerts.jsonl" ] && ok || fail "good runs send no alert: $(cat "$T/alerts.jsonl")"
+
 echo "claude-loop self-test: $pass checks passed"
+# ---- 5. a failed check-in is never silent (its own test, beside the runner)
+bash "$HERE/test-failure.sh"

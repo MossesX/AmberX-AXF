@@ -7,6 +7,7 @@
 #   claude-loop.service   one check-in: deploy/claude-loop/run.sh (headless, through deploy/claude-headless.sh)
 #   claude-loop.timer     every 30 minutes (the interval setting is applied by loop.mjs apply: a drop-in)
 #   claude-loop-apply.{service,path}  settings and "run now" requests written from the console reach the host at once
+#   claude-loop-failed.service  OnFailure= of the check-in: a failed unit alerts Brett once (key claude-loop-failed)
 # The memory file and the log live outside the checkout, in ~/hub/data/amberx-axf/claude-loop/ ($AXF_LOOP_DATA).
 # A first install takes over the hand-made /root/claude-loop: its memory.md becomes this one's (never overwritten),
 # everything in it is copied to <data>/legacy, and the old folder is renamed /root/claude-loop.moved-<date> so its
@@ -37,7 +38,7 @@ sc() { if [[ -n "$dry" ]]; then echo "systemctl $*"; else systemctl "$@"; fi; }
 
 if [[ -n "$uninstall" ]]; then
   sc disable --now claude-loop.timer claude-loop-apply.path
-  for u in claude-loop.service claude-loop.timer claude-loop-apply.service claude-loop-apply.path; do
+  for u in claude-loop.service claude-loop.timer claude-loop-apply.service claude-loop-apply.path claude-loop-failed.service; do
     [[ -f "$SD/$u" ]] && unlink "$SD/$u"
   done
   sc daemon-reload
@@ -49,6 +50,7 @@ axf_systemd_unit "$HERE/systemd/claude-loop.service" "$DIR" >/dev/null
 axf_systemd_unit "$HERE/systemd/claude-loop.timer" "$DIR" >/dev/null
 axf_systemd_unit "$HERE/systemd/claude-loop-apply.service" "$DIR" >/dev/null
 axf_systemd_unit "$HERE/systemd/claude-loop-apply.path" "$DIR" >/dev/null
+axf_systemd_unit "$HERE/systemd/claude-loop-failed.service" "$DIR" >/dev/null
 
 # the hand-made folder moves out of the way: its memory becomes this one's, the rest is kept as legacy
 if [[ -d "$OLD" && "$OLD" != "$DATA" ]]; then
@@ -69,4 +71,4 @@ sc restart claude-loop.timer
 if [[ -n "$dry" ]]; then exit 0; fi
 # the settings (on/off, interval) are applied to the timer by loop.mjs, when this checkout has it
 [[ -f "$DIR/deploy/claude-loop/loop.mjs" ]] && { AXF_LOOP_DATA="$DATA" node "$DIR/deploy/claude-loop/loop.mjs" apply >/dev/null 2>&1 || true; }
-echo "overnight check-in: installed (claude-loop.service, claude-loop.timer, claude-loop-apply.path) from $DIR; memory in $DATA"
+echo "overnight check-in: installed (claude-loop.service, claude-loop.timer, claude-loop-apply.path, claude-loop-failed.service) from $DIR; memory in $DATA"

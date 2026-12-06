@@ -293,6 +293,20 @@
       "priority": "high"
     },
     {
+      "id": "watchdog.line",
+      "label": "A build is stuck in the line",
+      "group": "builds",
+      "app": "console",
+      "source": "Build watchdog (VPS)",
+      "description": "The every-minute watchdog pass reads every open build and the active place itself. One push the first time each of these is seen, per build: the build in the active place is failed, dead or has stopped moving; a build is stuck waiting behind it; a failed build has sat for an hour with nothing moving it. The alert says what the watchdog did about it. It clears by itself when the build moves, and pushes again only if the build gets stuck again.",
+      "match": {
+        "source": "watchdog",
+        "keyPrefix": "watchdog:line:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
       "id": "expected-state.watchdog",
       "label": "FYI: expected-state watchdog",
       "group": "builds",

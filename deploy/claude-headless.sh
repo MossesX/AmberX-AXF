@@ -811,7 +811,9 @@ if [[ "${AXF_EXPECTED_STATE_GATE:-on}" != off ]] && command -v node >/dev/null &
   (( g_st == 0 )) && launcher_key="$(printf '%s' "$gverdict" | tail -1)"
 fi
 # Open-build check (build-id@1): on the tmux server the expected-state watchdog watches, a session runs only for a build
-# with a build ID that is not complete. Asked here, before the session exists, so a launch for anything else is refused
+# with a build ID that is not complete, or as a standing session (standing-sessions@1: the one true list in
+# framework/schemas/standing-sessions.json, e.g. the overnight check-in axf-claude-loop--<agent>; the check and the
+# watchdog both read it, so nothing is listed here). Asked here, before the session exists, so a launch for anything else is refused
 # with exit 3 instead of started, stopped by the watchdog a pass later and its launcher blocked (Dec 4 2026: a launcher
 # test opened axf-switchtest-two-<pid> on the VPS's server). No environment switch turns it off on that server,
 # AXF_EXPECTED_STATE_GATE=off included: a run that must not be judged (a test) uses a tmux server of its own
@@ -825,7 +827,7 @@ on_watched_tmux() {
   mine="$(tmux_socket)"
   [[ "$(readlink -m -- "$mine" 2>/dev/null || printf '%s' "$mine")" == "$(readlink -m -- "$watched" 2>/dev/null || printf '%s' "$watched")" ]]
 }
-open_build_check() {   # $1 = session; 0 = may run (or no answer), 3 = belongs to no open build (the verdict is in $ob_verdict)
+open_build_check() {   # $1 = session; 0 = may run (or no answer), 3 = belongs to no open build and is no standing session (the verdict is in $ob_verdict)
   ob_verdict=""
   on_watched_tmux && command -v node >/dev/null && [[ -f "$ES_JS" ]] || return 0
   ob_verdict="$(timeout 30 node "$ES_JS" check session "$1" 2>/dev/null)"; local st=$?
@@ -833,7 +835,7 @@ open_build_check() {   # $1 = session; 0 = may run (or no answer), 3 = belongs t
   return 0
 }
 refuse_no_build() {   # $1 = session
-  local msg="refused: $ob_verdict. A session runs only for a build with a build ID that is not complete (node deploy/expected-state/expected-state.mjs check session $1)"
+  local msg="refused: $ob_verdict. A session runs only for a build with a build ID that is not complete, or as a standing session listed in framework/schemas/standing-sessions.json (node deploy/expected-state/expected-state.mjs check session $1)"
   echo "claude-headless: $msg" >&2; echo "$msg"
   [[ -n "$slot" ]] && slots_on && node "$SLOTS" release "$slot" --exit 3 >/dev/null 2>&1
   [[ -n "$limit_res" ]] && node "$LIMIT_JS" release "$limit_res" >/dev/null 2>&1

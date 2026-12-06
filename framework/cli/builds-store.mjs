@@ -19,6 +19,7 @@
  *   … migrate --dry [--report <file>]                      what the migration would do (report, nothing written)
  *   … migrate --apply                                       build the store from every older data set (once)
  *   … verify                                                every build, step, status and note of the old files is in the store
+ *                                                           (a store that carries the migration; one started empty is not compared)
  *                                                           (plus step dependencies: missing ids and cycles)
  *   … migrate-deps [--dry]                                  step-dependency migration (build-pipeline@1): older builds get
  *                                                           no dependsOn; stamps meta.versions.stepDeps in one journal line
@@ -1625,7 +1626,10 @@ async function main(argv) {
     return out({ ok: g.ok, id: b?.id ?? id, demo: !!b && core.isDemo(b), why: g.why }, g.ok ? `${b.id}: demo build (demo actions allowed)` : g.why);
   }
   if (cmd === 'verify') {
-    // 1. the store itself is a valid builds@1 (names what is wrong); 2. nothing from the old files is missing
+    // 1. the store itself is a valid builds@1 (names what is wrong); 2. nothing from the old files is missing. Rule 2 holds
+    // for a store that carries the migration (`migratedAt`); a store started empty never held the old Pending lists
+    // and queues, and the old files are not compared with it (Dec 5 2026: the watchdog's audit failed every 30 minutes
+    // on 332 old Pending items and 54 queue ids that the store started on Dec 4 was never meant to hold)
     const store = loadStore();
     const v = core.validateStore(store);
     const checks = core.verifyNothingLost(gatherSources({ history: false }), store);
@@ -1655,7 +1659,8 @@ async function main(argv) {
     const demo = { builds: store.builds.filter((b) => core.isDemo(b)).map((b) => b.id) };
     const ok = !bad.length && v.ok && jv.ok && !deps.missing.length && !deps.cycles.length && !numberErrors.length;
     const depsLine = `step deps v${store.meta?.versions?.stepDeps?.version ?? 0}: ${deps.withDeps} build(s) with a dependency list, no missing ids, no cycles`;
-    return out({ ok, store: v, total: checks.length, failed: bad, journal: jv, recoveries, demo, deps }, lines.length ? lines.join('\n') : `ok: the store is a valid builds@1 (${store.builds.length} records${demo.builds.length ? `, ${demo.builds.length} demo` : ''}); ${checks.length} checks, everything from the old files is in the store${jtext}; watchdog recoveries on ${recoveries.builds} build(s) (${recoveries.records} record(s)), ${recoveries.without} without\n${depsLine}`);
+    const migrated = core.isMigratedStore(store);
+    return out({ ok, store: v, migrated, total: checks.length, failed: bad, journal: jv, recoveries, demo, deps }, lines.length ? lines.join('\n') : `ok: the store is a valid builds@1 (${store.builds.length} records${demo.builds.length ? `, ${demo.builds.length} demo` : ''}); ${migrated ? `${checks.length} checks, everything from the old files is in the store` : 'started empty, never migrated: the old Pending lists and queues are not compared with it'}${jtext}; watchdog recoveries on ${recoveries.builds} build(s) (${recoveries.records} record(s)), ${recoveries.without} without\n${depsLine}`);
   }
   const s = loadStore();
   if (cmd === 'status') {
