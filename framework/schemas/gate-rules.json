@@ -123,6 +123,14 @@
   "outcomes": [
     "fix-merge-failed"
   ],
+  "sizeCap": {
+    "default": 0,
+    "min": 0,
+    "max": 10000000,
+    "oldDefaults": [
+      20000
+    ]
+  },
   "idPattern": "^[a-z0-9][a-z0-9-]{0,40}$",
   "rulesMax": 60,
   "runsMax": 200,
