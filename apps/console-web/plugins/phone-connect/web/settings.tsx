@@ -5,11 +5,13 @@
  * A phone whose key the console refused shows as "disconnected" with a Re-pair button (status.link, server/service.py).
  * Addresses (console-control@1): the tab row `tab-group:phone-connect.tabs`, rows `row:device/<id>` and `row:command/<id>`,
  * switches `setting:phone-connect.feature.<name>`; buttons register themselves through the framework Button.
+ * The section 'Overlay menu' (the phone overlay's drop-down, overlay-menu@1) is its own panel: OverlayMenuSettings.tsx.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Chip, Container, Note, Section, SelectField, Switch, TabGroup, TextField } from '@console/axf/react';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { FOLDER, phone, type Device, type Feature, type Status } from './client';
+import { OverlayMenuSettingsPanel } from './OverlayMenuSettings';
 import './phone-connect.css';
 
 const P = 'axp-phone';
@@ -245,5 +247,6 @@ export function PhoneConnectPanel() {
 
 export const panels = [
   { id: 'phone-connect.panel', tab: FOLDER, title: 'Phone Connect', icon: 'smartphone', order: 1, render: () => <Container title="Phone Connect" icon="smartphone"><PhoneConnectPanel /></Container> },
+  { id: 'phone-connect.overlay-menu', tab: FOLDER, title: 'Overlay menu', icon: 'list', order: 2, render: () => <Container title="Overlay menu" icon="list"><OverlayMenuSettingsPanel /></Container> },
   { id: 'phone-connect.lifecycle', tab: FOLDER, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> },
 ];
