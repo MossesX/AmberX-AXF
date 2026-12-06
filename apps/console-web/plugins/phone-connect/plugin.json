@@ -267,10 +267,12 @@
       "--fx-border-w",
       "--fx-dens-gap-md",
       "--fx-dens-gap-sm",
+      "--fx-dens-gap-xs",
       "--fx-font-mono",
       "--fx-muted",
       "--fx-radius-md",
       "--fx-surface2",
+      "--fx-text",
       "--fx-type-eyebrow-tracking",
       "--fx-type-scale-2xl",
       "--fx-type-scale-sm"

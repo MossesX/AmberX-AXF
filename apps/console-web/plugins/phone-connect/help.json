@@ -76,6 +76,30 @@
         "title": "Re-pair",
         "text": "Shown when the console refused the phone's key (revoked, forgotten or replaced), so the phone can't connect any more. Makes a new pairing code and opens the Pair tab; type the code in the Phone Connect app, which says \"Disconnected: tap to re-pair\" too.",
         "kind": "button"
+      },
+      {
+        "target": "open-phone-menu",
+        "title": "Open phone menu",
+        "text": "Drops the overlay menu down on the paired phone, showing mic mute, call record, background video and background audio. Greyed out while the phone is offline.",
+        "kind": "button"
+      },
+      {
+        "target": "how-the-record-call-button-records",
+        "title": "How the Record call button records",
+        "text": "How the overlay's Record call button records a call: speaker plus mic (the phone records its own mic while the call plays on the speaker) or opening Samsung's call recorder. The notes below say what each way records and what it cannot.",
+        "kind": "field"
+      },
+      {
+        "target": "camera",
+        "title": "Camera",
+        "text": "Which camera the background video recorder uses: back or front.",
+        "kind": "field"
+      },
+      {
+        "target": "quality",
+        "title": "Quality",
+        "text": "The resolution the background video recorder records at: 720p, 1080p or 4K. Higher quality makes larger files.",
+        "kind": "field"
       }
     ],
     "intros": []
