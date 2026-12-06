@@ -853,44 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → split (all) · orchestrator
-- 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` note (all) · dispatcher
-- 2026-12-04 10:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:59 UTC · `fix-forward-4ed51f192-1` PR 1094, note (all) · orchestrator
-- 2026-12-04 10:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:59 UTC · `watchdog-fix-unknown-started-fix-forward` added (1 steps) (all) · orchestrator
-- 2026-12-04 11:00 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · orchestrator
-- 2026-12-04 11:00 UTC · `watchdog-fix-unknown-started-fix-forward` → splitting (all) · orchestrator
-- 2026-12-04 11:00 UTC · `watchdog-fix-unknown-started-fix-forward` → split (all) · orchestrator
-- 2026-12-04 11:00 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · dispatcher
-- 2026-12-04 11:01 UTC · `fix-forward-4ed51f192-2` added (1 steps) (all) · Ping Paulie
-- 2026-12-04 11:02 UTC · `fix-forward-4ed51f192-2` PR 1095, note (all) · orchestrator
-- 2026-12-04 11:07 UTC · `fix-forward-4ed51f192-2` note (all) · orchestrator
-- 2026-12-04 11:07 UTC · `fix-forward-4ed51f192-2` s1 done (all) · headless
-- 2026-12-04 11:07 UTC · `fix-forward-4ed51f192-2` → build-complete, note (all) · headless
-- 2026-12-04 11:07 UTC · `fix-forward-4ed51f192-2` note (all) · orchestrator
-- 2026-12-04 11:07 UTC · `fix-forward-4ed51f192-2` note (all) · orchestrator
-- 2026-12-04 11:08 UTC · `fix-forward-4ed51f192-2` → merging-pr, note (all) · lander
-- 2026-12-04 11:08 UTC · `fix-forward-4ed51f192-2` → pr-pulling-main (all) · lander
-- 2026-12-04 11:08 UTC · `fix-forward-4ed51f192-2` → running-ci (all) · lander
-- 2026-12-04 11:11 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · watchdog
-- 2026-12-04 11:14 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · watchdog
-- 2026-12-04 11:15 UTC · `watchdog-fix-unknown-started-fix-forward` → failed, note (all) · watchdog
-- 2026-12-04 11:16 UTC · `watchdog-fix-unknown-started-fix-forward` → split, note (all) · watchdog
-- 2026-12-04 11:30 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · watchdog
-- 2026-12-04 11:31 UTC · `watchdog-fix-unknown-started-fix-forward` → failed, note (all) · watchdog
-- 2026-12-04 11:32 UTC · `watchdog-fix-unknown-started-fix-forward` → split, note (all) · watchdog
-- 2026-12-04 11:39 UTC · `fix-forward-4ed51f192-2` → merging-main (all) · lander
-- 2026-12-04 11:39 UTC · `fix-forward-4ed51f192-2` → landed, merged, note (all) · lander
-- 2026-12-04 11:40 UTC · `watchdog-fix-unknown-started-fix-forward` → pulling-main (all) · orchestrator
-- 2026-12-04 11:40 UTC · `watchdog-fix-unknown-started-fix-forward` branch lander/watchdog-fix-unknown-started-fix-forward, PR 1096, note (all) · orchestrator
-- 2026-12-04 11:40 UTC · `watchdog-fix-unknown-started-fix-forward` → assigning-models (all) · orchestrator
-- 2026-12-04 11:40 UTC · `watchdog-fix-unknown-started-fix-forward` → ready, note (all) · orchestrator
-- 2026-12-04 11:40 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · orchestrator
-- 2026-12-04 11:40 UTC · `watchdog-fix-unknown-started-fix-forward` → sending (all) · orchestrator
-- 2026-12-04 11:40 UTC · `watchdog-fix-unknown-started-fix-forward` → building (all) · orchestrator
-- 2026-12-04 11:41 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · orchestrator
-- 2026-12-04 11:41 UTC · `fix-forward-4ed51f192-2` note (all) · verify
 - 2026-12-04 11:41 UTC · `fix-forward-4ed51f192-2` note (all) · orchestrator
 - 2026-12-04 11:41 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · console
 - 2026-12-04 11:44 UTC · `watchdog-fix-unknown-started-fix-forward` note (all) · orchestrator
@@ -1253,6 +1215,44 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 00:11 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · lander
 - 2026-12-06 00:42 UTC · `fix-x-gallery-photo-video-gallery-app-2` → merging-main (all) · lander
 - 2026-12-06 00:42 UTC · `fix-x-gallery-photo-video-gallery-app-2` → landed, merged, note (all) · lander
+- 2026-12-06 00:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · lander
+- 2026-12-06 00:43 UTC · `x-gallery-photo-video-gallery-app-2` → pr-pulling-main, note (fresh-dec-4) · lander
+- 2026-12-06 00:43 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:43 UTC · `x-gallery-photo-video-gallery-app-2` → running-ci (fresh-dec-4) · lander
+- 2026-12-06 00:44 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 00:48 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 00:52 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 00:56 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 00:59 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 01:02 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 01:06 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 01:09 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 01:13 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-06 01:15 UTC · `x-gallery-photo-video-gallery-app-2` → merging-main (fresh-dec-4) · lander
+- 2026-12-06 01:15 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · lander
+- 2026-12-06 01:15 UTC · `x-gallery-photo-video-gallery-app-2` → merging-pr, note (fresh-dec-4) · lander
+- 2026-12-06 01:15 UTC · `x-gallery-photo-video-gallery-app-2` PR 1105 (fresh-dec-4) · lander
+- 2026-12-06 01:15 UTC · `x-gallery-photo-video-gallery-app-2` → pr-pulling-main (fresh-dec-4) · lander
+- 2026-12-06 01:16 UTC · `x-gallery-photo-video-gallery-app-2` → running-ci (fresh-dec-4) · lander
+- 2026-12-06 01:47 UTC · `lander-loops-main-not-merged-build-yet` added (0 steps) (all) · console-token
+- 2026-12-06 01:48 UTC · `orchestrator-table-leaves-out-builds-x` added (0 steps) (all) · console-token
+- 2026-12-06 01:48 UTC · `orchestrator-rows-one-short-line-each` added (0 steps) (all) · console-token
+- 2026-12-06 01:48 UTC · `plan-studio-rows-one-short-line-each` added (0 steps) (all) · console-token
+- 2026-12-06 01:48 UTC · `notes-field-word-wrap-when-plan-item` added (0 steps) (all) · console-token
+- 2026-12-06 01:48 UTC · `setting-open-plan-item-expanded-row` added (0 steps) (all) · console-token
+- 2026-12-06 01:48 UTC · `lander-loops-main-not-merged-build-yet` → splitting (all) · orchestrator
+- 2026-12-06 01:49 UTC · `lander-loops-main-not-merged-build-yet` → split, note (all) · orchestrator
+- 2026-12-06 01:49 UTC · `orchestrator-table-leaves-out-builds-x` → splitting (all) · orchestrator
+- 2026-12-06 01:49 UTC · `orchestrator-rows-one-short-line-each` → splitting (all) · orchestrator
+- 2026-12-06 01:49 UTC · `plan-studio-rows-one-short-line-each` → splitting (all) · orchestrator
+- 2026-12-06 01:49 UTC · `notes-field-word-wrap-when-plan-item` → splitting (all) · orchestrator
+- 2026-12-06 01:50 UTC · `setting-open-plan-item-expanded-row` → splitting (all) · orchestrator
+- 2026-12-06 01:50 UTC · `orchestrator-table-leaves-out-builds-x` → split, note (all) · orchestrator
+- 2026-12-06 01:50 UTC · `notes-field-word-wrap-when-plan-item` → split, note (all) · orchestrator
+- 2026-12-06 01:50 UTC · `setting-open-plan-item-expanded-row` → split, note (all) · orchestrator
+- 2026-12-06 01:50 UTC · `orchestrator-rows-one-short-line-each` → split, note (all) · orchestrator
+- 2026-12-06 01:50 UTC · `plan-studio-rows-one-short-line-each` → split, note (all) · orchestrator
+- 2026-12-06 02:02 UTC · `x-gallery-photo-video-gallery-app-2` → landed, merged, note (fresh-dec-4) · watchdog
 
 ## Token passes (log)
 
