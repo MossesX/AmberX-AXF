@@ -619,6 +619,80 @@ def test_account_switches_table():
         assert st.fetchone("SELECT table_name FROM keys WHERE ns='accounts' AND path='other.json'")['table_name'] == ''
 
 
+def test_xgallery_tables():
+    """X Gallery (namespace xgallery) is rows from its first write: media, albums, posts, comments, likes, share links."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        new = J(**{'if-none-match': '*'})
+
+        def put(path, doc):
+            return c.put('/v1/xgallery/' + path, content=json.dumps(doc), headers=new).status_code
+
+        docs = {
+            'media/m1.json': {'id': 'm1', 'kind': 'photo', 'blob': 'xgallery/files/m1/original.jpg', 'thumb': 'xgallery/files/m1/thumb.webp', 'width': 4032, 'height': 3024,
+                              'caption': 'Sunrise', 'createdAt': '2026-12-05T10:00:00.000Z', 'exif': {'iso': 100}},
+            'media/m2.json': {'id': 'm2', 'kind': 'video', 'blob': 'xgallery/files/m2/original.mp4', 'thumb': 'xgallery/files/m2/thumb.webp', 'width': 1920, 'height': 1080,
+                              'duration': 12.5, 'caption': '', 'createdAt': '2026-12-05T10:01:00.000Z'},
+            'albums/a1.json': {'id': 'a1', 'title': 'Trip', 'cover': 'm1', 'private': True, 'createdAt': '2026-12-05T10:02:00.000Z'},
+            'album-items/a1/m2.json': {'albumId': 'a1', 'mediaId': 'm2', 'position': 1},
+            'album-items/a1/m1.json': {'albumId': 'a1', 'mediaId': 'm1', 'position': 0},
+            'posts/p1.json': {'id': 'p1', 'text': 'Back from the trip', 'createdAt': '2026-12-05T10:03:00.000Z'},
+            'post-media/p1/m1.json': {'postId': 'p1', 'mediaId': 'm1', 'position': 0},
+            'comments/c1.json': {'id': 'c1', 'targetType': 'post', 'targetId': 'p1', 'name': 'Ann', 'text': 'Nice', 'visitorId': 'v1', 'hidden': False, 'createdAt': '2026-12-05T10:04:00.000Z'},
+            'comments/c2.json': {'id': 'c2', 'targetType': 'media', 'targetId': 'm1', 'name': 'Bo', 'text': 'spam', 'visitorId': 'v2', 'hidden': True, 'createdAt': '2026-12-05T10:05:00.000Z'},
+            'likes/media/m1/v1.json': {'targetType': 'media', 'targetId': 'm1', 'visitorId': 'v1'},
+            'likes/media/m1/v2.json': {'targetType': 'media', 'targetId': 'm1', 'visitorId': 'v2'},
+            'likes/post/p1/v1.json': {'targetType': 'post', 'targetId': 'p1', 'visitorId': 'v1'},
+            'shares/s1.json': {'id': 's1', 'albumId': 'a1', 'token': 'tok-1', 'revoked': False, 'createdAt': '2026-12-05T10:06:00.000Z'},
+            'shares/s2.json': {'id': 's2', 'albumId': 'a1', 'token': 'tok-2', 'passwordHash': 'scrypt$abc', 'revoked': True, 'createdAt': '2026-12-05T10:07:00.000Z'},
+        }
+        for path, doc in docs.items():
+            assert put(path, doc) == 200, path
+        for path, doc in docs.items():
+            assert c.get('/v1/xgallery/' + path, headers=H()).json() == json.loads(canonical(doc)), f'{path} reads back exactly as written'
+        assert st.fetchall('SELECT id, kind, blob, thumb, width, height, duration, caption, created_at, extra FROM xg_media ORDER BY id') == [
+            {'id': 'm1', 'kind': 'photo', 'blob': 'xgallery/files/m1/original.jpg', 'thumb': 'xgallery/files/m1/thumb.webp', 'width': 4032, 'height': 3024, 'duration': None,
+             'caption': 'Sunrise', 'created_at': '2026-12-05T10:00:00.000Z', 'extra': {'exif': {'iso': 100}}},
+            {'id': 'm2', 'kind': 'video', 'blob': 'xgallery/files/m2/original.mp4', 'thumb': 'xgallery/files/m2/thumb.webp', 'width': 1920, 'height': 1080, 'duration': 12.5,
+             'caption': '', 'created_at': '2026-12-05T10:01:00.000Z', 'extra': {}}]
+        assert st.fetchall("SELECT id FROM xg_media WHERE kind='video'") == [{'id': 'm2'}], 'videos only is a query'
+        assert st.fetchone('SELECT id, title, cover, private, created_at, extra FROM xg_albums') == {
+            'id': 'a1', 'title': 'Trip', 'cover': 'm1', 'private': True, 'created_at': '2026-12-05T10:02:00.000Z', 'extra': {}}
+        assert st.fetchall("SELECT media_id, position FROM xg_album_items WHERE album_id='a1' ORDER BY position") == [{'media_id': 'm1', 'position': 0}, {'media_id': 'm2', 'position': 1}]
+        assert st.fetchone('SELECT id, text, created_at FROM xg_posts') == {'id': 'p1', 'text': 'Back from the trip', 'created_at': '2026-12-05T10:03:00.000Z'}
+        assert st.fetchall('SELECT post_id, media_id, position FROM xg_post_media') == [{'post_id': 'p1', 'media_id': 'm1', 'position': 0}]
+        assert st.fetchall('SELECT id, target_type, target_id, name, text, visitor_id, hidden FROM xg_comments ORDER BY id') == [
+            {'id': 'c1', 'target_type': 'post', 'target_id': 'p1', 'name': 'Ann', 'text': 'Nice', 'visitor_id': 'v1', 'hidden': False},
+            {'id': 'c2', 'target_type': 'media', 'target_id': 'm1', 'name': 'Bo', 'text': 'spam', 'visitor_id': 'v2', 'hidden': True}]
+        assert st.fetchone("SELECT COUNT(*) AS n FROM xg_likes WHERE target_type='media' AND target_id='m1'")['n'] == 2
+        assert st.fetchall('SELECT id, album_id, token, password_hash, revoked FROM xg_shares ORDER BY id') == [
+            {'id': 's1', 'album_id': 'a1', 'token': 'tok-1', 'password_hash': None, 'revoked': False},
+            {'id': 's2', 'album_id': 'a1', 'token': 'tok-2', 'password_hash': 'scrypt$abc', 'revoked': True}]
+
+        def refused(path, doc):
+            try:
+                return put(path, doc) != 200
+            except Exception:
+                return True
+
+        # a visitor likes a target once; a share token opens one album: the same values under a second key are refused
+        assert refused('likes/media/m1/again.json', {'targetType': 'media', 'targetId': 'm1', 'visitorId': 'v1'}), 'one like per visitor and target'
+        assert refused('shares/s3.json', {'id': 's3', 'albumId': 'a1', 'token': 'tok-1', 'revoked': False, 'createdAt': 'x'}), 'one share per token'
+        assert st.fetchone('SELECT COUNT(*) AS n FROM xg_likes')['n'] == 3 and st.fetchone('SELECT COUNT(*) AS n FROM xg_shares')['n'] == 2
+        # an unlike deletes the row; the store still works after the refused writes
+        et = c.get('/v1/xgallery/likes/media/m1/v2.json', headers=H()).headers['etag']
+        assert c.delete('/v1/xgallery/likes/media/m1/v2.json', headers=H(**{'if-match': et})).status_code == 200
+        assert st.fetchone("SELECT COUNT(*) AS n FROM xg_likes WHERE target_id='m1'")['n'] == 1
+        # the bytes of a photo are a blob in the same namespace, never a row of a table or a JSON record
+        assert c.put('/v1/xgallery/files/m1/original.jpg', content=b'\xff\xd8\xff\xe0jpeg', headers=H(**{'content-type': 'image/jpeg', 'if-none-match': '*'})).status_code == 200
+        assert c.get('/v1/xgallery/files/m1/original.jpg', headers=H()).content == b'\xff\xd8\xff\xe0jpeg'
+        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='xgallery'")['n'] == 0, 'no gallery item is a JSON record'
+        tabs = {r['table_name'] for r in st.fetchall("SELECT table_name FROM keys WHERE ns='xgallery' AND kind='record' AND NOT deleted")}
+        assert tabs == {'xg_media', 'xg_albums', 'xg_album_items', 'xg_posts', 'xg_post_media', 'xg_comments', 'xg_likes', 'xg_shares'}, tabs
+        names = {t['name']: t for t in c.get('/v1/_meta/tables', headers=H()).json()['tables']}
+        assert all('X Gallery' in names[n]['holds'] for n in tabs)
+
+
 def test_autofix_tables():
     """The pipeline autofixer's data (plugins/pipeline-autofixer) is rows from its first write: runs, task memory, activities, terminal, missing."""
     with PgEnv() as c:

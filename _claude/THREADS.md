@@ -853,204 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-04 07:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:19 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:21 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:24 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:25 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:27 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:28 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:29 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:31 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:35 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:36 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:37 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:38 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:39 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:40 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:41 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:42 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:43 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:44 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:45 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:46 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:47 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:48 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:49 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:50 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:52 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:53 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:56 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 07:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:01 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:02 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:03 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:05 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:06 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:07 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:08 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:10 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:11 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:13 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:14 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:15 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:18 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:19 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:21 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:23 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:24 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:25 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:27 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:28 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:29 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:30 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:33 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:35 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:36 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:37 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:38 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:39 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:40 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:41 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:42 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:43 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:44 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:45 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:47 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:48 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:49 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:50 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:51 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:52 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:53 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 08:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:01 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:02 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:03 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:05 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:08 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:09 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:11 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:14 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:17 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:19 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:20 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:22 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:23 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:24 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:25 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:27 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:28 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:29 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:30 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:33 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:34 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:35 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:36 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:37 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:38 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:39 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:40 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:41 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:42 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:43 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:44 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:45 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:46 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:47 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:48 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:49 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:50 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:52 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:53 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:54 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:56 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:58 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 09:59 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:01 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:02 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:03 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:04 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:05 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:06 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:07 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:08 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:10 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:12 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:13 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:14 UTC · `x-gallery-mockup-at-demo-amberxai-com` → merging-pr, note (all) · lander
-- 2026-12-04 10:14 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:16 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:18 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:19 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:20 UTC · `x-gallery-mockup-at-demo-amberxai-com` merged, note (all) · reconciler
-- 2026-12-04 10:21 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:21 UTC · `x-gallery-mockup-at-demo-amberxai-com` note (all) · orchestrator
-- 2026-12-04 10:23 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:23 UTC · `fix-x-gallery-mockup-publish-workflow` added (0 steps) (all) · console
-- 2026-12-04 10:24 UTC · `fix-x-gallery-mockup-publish-workflow` → splitting (all) · orchestrator
-- 2026-12-04 10:25 UTC · `fix-x-gallery-mockup-publish-workflow` → split, note (all) · orchestrator
-- 2026-12-04 10:25 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:26 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:28 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:29 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:31 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:32 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:33 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:35 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:37 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:38 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:40 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:42 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:43 UTC · `autofixer-learn-x-gallery-mockup-2` added (0 steps) (all) · Brett (voice order relayed by Claude)
-- 2026-12-04 10:43 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:44 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · admin
-- 2026-12-04 10:45 UTC · `autofixer-learn-x-gallery-mockup-2` → splitting (all) · orchestrator
-- 2026-12-04 10:46 UTC · `autofixer-learn-x-gallery-mockup-2` → split, note (all) · orchestrator
-- 2026-12-04 10:46 UTC · `autofixer-learn-x-gallery-mockup-2` → pulling-main (all) · orchestrator
-- 2026-12-04 10:47 UTC · `autofixer-learn-x-gallery-mockup-2` branch lander/autofixer-learn-x-gallery-mockup-2, PR 1093, note (all) · orchestrator
-- 2026-12-04 10:49 UTC · `autofixer-learn-x-gallery-mockup-2` → assigning-models (all) · orchestrator
-- 2026-12-04 10:49 UTC · `autofixer-learn-x-gallery-mockup-2` → ready, note (all) · orchestrator
-- 2026-12-04 10:49 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:50 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:50 UTC · `autofixer-learn-x-gallery-mockup-2` → sending (all) · orchestrator
-- 2026-12-04 10:51 UTC · `autofixer-learn-x-gallery-mockup-2` → building (all) · orchestrator
-- 2026-12-04 10:52 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:52 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:52 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:53 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:53 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:54 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · watchdog
-- 2026-12-04 10:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:55 UTC · `fix-x-gallery-mockup-publish-workflow` note (all) · console
-- 2026-12-04 10:56 UTC · `autofixer-learn-x-gallery-mockup-2` → archived, note (all) · console
-- 2026-12-04 10:56 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` added (1 steps) (all) · orchestrator
-- 2026-12-04 10:56 UTC · `fix-forward-4ed51f192-1` added (1 steps) (all) · Janitor Joey
-- 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → splitting (all) · orchestrator
 - 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → split (all) · orchestrator
 - 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` note (all) · dispatcher
 - 2026-12-04 10:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
@@ -1253,6 +1055,204 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-04 22:17 UTC · `watchdog-fix-unknown-started-axf-12` → running-ci (all) · lander
 - 2026-12-04 22:48 UTC · `watchdog-fix-unknown-started-axf-12` → merging-main (all) · lander
 - 2026-12-04 22:48 UTC · `watchdog-fix-unknown-started-axf-12` → landed, merged, note (all) · lander
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` → pulling-main (all) · orchestrator
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` branch lander/watchdog-fix-unknown-started-axf-13, PR 1100, note (all) · orchestrator
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` → assigning-models (all) · orchestrator
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` → ready, note (all) · orchestrator
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · orchestrator
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` → sending (all) · orchestrator
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` → building (all) · orchestrator
+- 2026-12-04 22:49 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · orchestrator
+- 2026-12-04 22:50 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · orchestrator
+- 2026-12-04 22:50 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · watchdog
+- 2026-12-04 22:57 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · orchestrator
+- 2026-12-04 22:57 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · orchestrator
+- 2026-12-04 22:57 UTC · `watchdog-fix-unknown-started-axf-13` → build-complete (all) · headless
+- 2026-12-04 22:58 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · orchestrator
+- 2026-12-04 22:58 UTC · `watchdog-fix-unknown-started-axf-13` → merging-pr, note (all) · lander
+- 2026-12-04 22:58 UTC · `watchdog-fix-unknown-started-axf-13` → pr-pulling-main (all) · lander
+- 2026-12-04 22:58 UTC · `watchdog-fix-unknown-started-axf-13` → running-ci (all) · lander
+- 2026-12-04 22:59 UTC · `watchdog-fix-unknown-started-axf-13` → failed, note (all) · lander
+- 2026-12-05 10:44 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · console
+- 2026-12-05 10:44 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · console
+- 2026-12-05 10:44 UTC · `x-gallery-photo-video-gallery-app-2` → splitting (fresh-dec-4) · orchestrator
+- 2026-12-05 10:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · console
+- 2026-12-05 10:46 UTC · `x-gallery-photo-video-gallery-app-2` → split, note (fresh-dec-4) · orchestrator
+- 2026-12-05 20:33 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · console
+- 2026-12-05 21:28 UTC · `watchdog-fix-unknown-started-axf-13` → archived, note (all) · console
+- 2026-12-05 21:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` added (0 steps) (all) · console-token
+- 2026-12-05 21:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` → splitting (all) · orchestrator
+- 2026-12-05 21:30 UTC · `watchdog-rule-nothing-dead-may-hold-line` → split, note (all) · orchestrator
+- 2026-12-05 21:30 UTC · `x-gallery-photo-video-gallery-app-2` → pulling-main (fresh-dec-4) · orchestrator
+- 2026-12-05 21:31 UTC · `x-gallery-photo-video-gallery-app-2` branch lander/x-gallery-photo-video-gallery-app-2, PR 1101, note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:32 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 21:32 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-05 21:32 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
+- 2026-12-05 21:32 UTC · `axhub-raise-per-project-memory-file-cap` note (fresh-dec-4) · watchdog
+- 2026-12-05 21:32 UTC · `fix-x-gallery-mockup-build-put-live-demo` note (fresh-dec-4) · watchdog
+- 2026-12-05 21:33 UTC · `x-gallery-photo-video-gallery-app-2` → assigning-models (fresh-dec-4) · orchestrator
+- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` → ready, note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` → sending (fresh-dec-4) · orchestrator
+- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` → building (fresh-dec-4) · orchestrator
+- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:34 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:36 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` s1 done (fresh-dec-4) · headless
+- 2026-12-05 21:37 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:39 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:39 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:39 UTC · `why-jam-went-unseen-watchdog-blind` added (0 steps) (all) · console-token
+- 2026-12-05 21:40 UTC · `why-jam-went-unseen-watchdog-blind` → splitting (all) · orchestrator
+- 2026-12-05 21:40 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:41 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:41 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:41 UTC · `why-jam-went-unseen-watchdog-blind` → split, note (all) · orchestrator
+- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` s2 done (fresh-dec-4) · headless
+- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:43 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 21:43 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:46 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:47 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` s9 done (fresh-dec-4) · headless
+- 2026-12-05 21:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:51 UTC · `x-gallery-photo-video-gallery-app-2` s10 done (fresh-dec-4) · headless
+- 2026-12-05 21:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 21:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:54 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:56 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:56 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:56 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 21:58 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:01 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:01 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:01 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:04 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:04 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:05 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:05 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` s16 done (fresh-dec-4) · headless
+- 2026-12-05 22:10 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:10 UTC · `x-gallery-photo-video-gallery-app-2` s21 done (fresh-dec-4) · headless
+- 2026-12-05 22:10 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:12 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:12 UTC · `x-gallery-photo-video-gallery-app-2` s20 done (fresh-dec-4) · headless
+- 2026-12-05 22:12 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:31 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:31 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:38 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:38 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:38 UTC · `x-gallery-photo-video-gallery-app-2` → build-complete (fresh-dec-4) · headless
+- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` → merging-pr, note (fresh-dec-4) · lander
+- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` PR 1101 (fresh-dec-4) · lander
+- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` → pr-pulling-main (fresh-dec-4) · lander
+- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` → running-ci (fresh-dec-4) · lander
+- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
+- 2026-12-05 22:40 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:41 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:43 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:47 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:48 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:52 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:55 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 22:59 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:00 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:02 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:04 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:05 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:07 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:08 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:09 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:10 UTC · `x-gallery-photo-video-gallery-app-2` → merging-main (fresh-dec-4) · lander
+- 2026-12-05 23:10 UTC · `x-gallery-photo-video-gallery-app-2` → merging-pr, note (fresh-dec-4) · lander
+- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` PR 1102 (fresh-dec-4) · lander
+- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` → pr-pulling-main (fresh-dec-4) · lander
+- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` → running-ci (fresh-dec-4) · lander
+- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:12 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:13 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:14 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:16 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:17 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:19 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:20 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:23 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:24 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:26 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:27 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:30 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:31 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:33 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:37 UTC · `x-gallery-photo-video-gallery-app-2` → merging-main (fresh-dec-4) · lander
+- 2026-12-05 23:37 UTC · `x-gallery-photo-video-gallery-app-2` → merging-pr, note (fresh-dec-4) · lander
+- 2026-12-05 23:37 UTC · `x-gallery-photo-video-gallery-app-2` PR 1103 (fresh-dec-4) · lander
+- 2026-12-05 23:37 UTC · `x-gallery-photo-video-gallery-app-2` → pr-pulling-main (fresh-dec-4) · lander
+- 2026-12-05 23:37 UTC · `x-gallery-photo-video-gallery-app-2` → running-ci (fresh-dec-4) · lander
+- 2026-12-05 23:37 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:39 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:42 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:49 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
+- 2026-12-05 23:57 UTC · `x-gallery-photo-video-gallery-app-2` → failed, note (fresh-dec-4) · lander
+- 2026-12-05 23:57 UTC · `fix-x-gallery-photo-video-gallery-app-2` added (1 steps) (all) · lander
+- 2026-12-05 23:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · lander
+- 2026-12-05 23:57 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:07 UTC · `overlay-drop-down-mic-mute-call-record` added (0 steps) (all) · console-token
+- 2026-12-06 00:08 UTC · `overlay-drop-down-mic-mute-call-record` → splitting (all) · orchestrator
+- 2026-12-06 00:09 UTC · `overlay-drop-down-mic-mute-call-record` → split, note (all) · orchestrator
+- 2026-12-06 00:09 UTC · `fix-x-gallery-photo-video-gallery-app-2` PR 1104, note (all) · orchestrator
+- 2026-12-06 00:09 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:09 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` s1 done (all) · headless
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → build-complete, note (all) · headless
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → merging-pr, note (all) · lander
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → pr-pulling-main (all) · lander
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → running-ci (all) · lander
+- 2026-12-06 00:11 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · lander
+- 2026-12-06 00:42 UTC · `fix-x-gallery-photo-video-gallery-app-2` → merging-main (all) · lander
+- 2026-12-06 00:42 UTC · `fix-x-gallery-photo-video-gallery-app-2` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

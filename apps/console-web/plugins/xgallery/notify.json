@@ -1,0 +1,16 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "xgallery.down",
+      "label": "X Gallery is down",
+      "group": "health",
+      "app": "console",
+      "source": "X Gallery",
+      "description": "xgallery.amberxai.com stopped answering, or is running without its data store, signing secret or web app. Nobody can open the gallery until it is back. The console tries a restart through Coolify first and only alerts if that did not bring it back.",
+      "match": { "source": "system", "keyPrefix": "system:xgallery.up" },
+      "push": true,
+      "priority": "high"
+    }
+  ]
+}
