@@ -853,44 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` s5 done (all) · headless
-- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` → merging-pr, note (all) · lander
-- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` PR 1117 (all) · lander
-- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` → pr-pulling-main (all) · lander
-- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` → running-ci (all) · lander
-- 2026-12-06 08:02 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 08:02 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` note (all) · watchdog
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` s8 done (all) · headless
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` s6 done (all) · headless
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` → build-complete (all) · headless
-- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` → merging-pr, note (all) · lander
-- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` → pr-pulling-main (all) · lander
-- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` → running-ci (all) · lander
-- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
-- 2026-12-06 09:03 UTC · `fix-rules-first-every-build-step-knows` → merging-main (all) · lander
-- 2026-12-06 09:03 UTC · `fix-rules-first-every-build-step-knows` → landed, merged, note (all) · lander
-- 2026-12-06 09:03 UTC · `rules-first-every-build-step-knows-runs` note (all) · lander
-- 2026-12-06 09:04 UTC · `fix-rules-first-every-build-step-knows` note (all) · watchdog
-- 2026-12-06 09:04 UTC · `fix-rules-first-every-build-step-knows` note (all) · orchestrator
-- 2026-12-06 09:24 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
-- 2026-12-06 09:28 UTC · `why-jam-went-unseen-watchdog-blind` → failed, note (all) · lander
-- 2026-12-06 09:28 UTC · `fix-why-jam-went-unseen-watchdog-blind-1` added (1 steps) (all) · lander
-- 2026-12-06 09:28 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · lander
-- 2026-12-06 09:28 UTC · `fix-why-jam-went-unseen-watchdog-blind-1` note (all) · orchestrator
-- 2026-12-06 09:28 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · lander
-- 2026-12-06 09:28 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
-- 2026-12-06 09:33 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · dispatcher
-- 2026-12-06 09:33 UTC · `lander-loops-main-not-merged-build-yet` → pulling-main (all) · orchestrator
-- 2026-12-06 09:33 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
-- 2026-12-06 09:33 UTC · `lander-loops-main-not-merged-build-yet` branch lander/lander-loops-main-not-merged-build-yet, PR 1118, note (all) · orchestrator
 - 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` → assigning-models (all) · orchestrator
 - 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` → ready, note (all) · orchestrator
 - 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
@@ -1253,6 +1215,44 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 16:17 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
 - 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` → merging-main (all) · lander
 - 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` → landed, merged, note (all) · lander
+- 2026-12-06 16:18 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
+- 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
+- 2026-12-06 16:19 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · orchestrator
+- 2026-12-06 16:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:30 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:30 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:30 UTC · `lander-build-s-second-pr-never-gets-ci` → build-complete (all) · headless
+- 2026-12-06 16:31 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:35 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:41 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:41 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:42 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:43 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:44 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:45 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:46 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:48 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:50 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:50 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:51 UTC · `lander-build-s-second-pr-never-gets-ci` → merging-pr, note (all) · lander
+- 2026-12-06 16:51 UTC · `lander-build-s-second-pr-never-gets-ci` → pr-pulling-main (all) · lander
+- 2026-12-06 16:51 UTC · `lander-build-s-second-pr-never-gets-ci` → running-ci (all) · lander
+- 2026-12-06 16:51 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:57 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:58 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:13 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:23 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:30 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` → merging-main (all) · lander
+- 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
