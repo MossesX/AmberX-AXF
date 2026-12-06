@@ -9,8 +9,8 @@
  *   1. a sandbox build with one running step adds a minimal console plugin (the template) with the slip planted:
  *      the page in the plugin's top folder instead of web/, no generated settings default;
  *   2. `node framework/cli/preflight.mjs run` for that step exits non-zero, names the plugin page check (DESIGN-LANGUAGE
- *      §12) and the settings check with the files, the recorded preflight@1 is red, and the orchestrator refuses
- *      `act step … done`;
+ *      §12) with the plugin and the settings default with its generator, the recorded preflight@1 is red, and the
+ *      orchestrator refuses `act step … done`;
  *   3. the page moves under web/, the generator runs, both are committed: the pre-flight is green for that head and
  *      the step can be ticked;
  *   4. a later commit makes the record stale: the tick is refused until the pre-flight runs again.
@@ -156,10 +156,12 @@ console.log(JSON.stringify({ done: !!st.done, status: st.status, preflight: (awa
   let run = preflight();
   ok(run.code !== 0, 'the pre-flight exits non-zero on the slip', run.out);
   ok(/plugin-pages/.test(run.out) && run.out.includes(PLUGIN), `it names the plugin page check (the design-language check for plugin pages) with ${PLUGIN}`, run.out);
-  ok(/settings-iface/.test(run.out) && run.out.includes(DEFAULT), `it names the settings check with ${DEFAULT}`, run.out);
+  ok((/settings-iface/.test(run.out) || run.out.includes(gens[0].command)) && run.out.includes(DEFAULT), `it names the missing settings default with its generator (${DEFAULT})`, run.out);
   let st = state();
   ok(st.preflight?.state === 'red', 'the recorded preflight@1 is red', JSON.stringify(st.preflight));
-  ok(failedIds(st.preflight).includes('plugin-pages') && failedIds(st.preflight).includes('settings-iface'), `the record lists both failed checks (${failedIds(st.preflight).join(', ')})`);
+  ok(failedIds(st.preflight).includes('plugin-pages'), `the record lists the failed plugin page check (${failedIds(st.preflight).join(', ')})`);
+  // the runner runs generators first, so the missing default shows as the generator's uncommitted output (a runner that only checks shows it as the failed settings check)
+  ok(failedIds(st.preflight).includes('settings-iface') || (st.preflight?.generators ?? []).some((g) => g.ok === false && (g.dirty ?? []).includes(DEFAULT)), 'the record lists the settings default as generator output left uncommitted', JSON.stringify(st.preflight?.generators));
   ok(st.preflight?.head === git('rev-parse', 'HEAD'), "the record is for the step branch's head");
   t = tick();
   ok(t.code !== 0 && /pre-?flight/i.test(t.out), 'the orchestrator refuses `act step … done` on the red pre-flight', t.out);
