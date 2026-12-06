@@ -8,7 +8,9 @@ actions, its data folder, plugin.json `commands`), on every transport:
          DELETE /api/control/<plugin>/<command>   a command that deletes (first call → confirmation_required + token)
          and every control@1 form: POST /api/control {op: act, target: plugins.commands|plugins.reads, path: <plugin>/<id>, …}
   MCP    <plugin>_<command> on the console's /mcp (and through axHub), annotations from the effect, plus plugin_commands,
-         plugin_read and plugin_run; added and removed as plugins are installed, turned on or off, or removed
+         plugin_read and plugin_run; added and removed as plugins are installed, turned on or off, or removed. The
+         reads every plugin gets (info, data, data-file) are not tools of their own: plugin_read answers them, and
+         their old names (<plugin>_info, _data, _data_file) still answer, unlisted, through tool_alias()
   CLI    axf <plugin> <command> [--field value]…, axf plugins [plugin]
 
 The registry and the gate are the Node runner's (commands.mjs → framework/core/engines/plugin-commands.mjs); this
@@ -184,7 +186,7 @@ def _signature() -> str:
 
 
 def bundle(force: bool = False) -> dict[str, Any]:
-    """{registry, tools} for the plugins as they are now (rebuilt when a plugin file or an on/off switch changed)."""
+    """{registry, tools, aliases} for the plugins as they are now (rebuilt when a plugin file or an on/off switch changed)."""
     with _lock:
         now = time.time()
         if not force and _cache["bundle"] is not None and now - _cache["at"] < BUNDLE_CHECK_S:
@@ -200,6 +202,20 @@ def bundle(force: bool = False) -> dict[str, Any]:
 
 def registry() -> dict[str, Any]:
     return bundle()["registry"]
+
+
+def tool_alias(name: str) -> str | None:
+    """The plugin_read path an unlisted tool name runs (<plugin>_info, _data, _data_file), or None.
+
+    These reads were one tool each per plugin; plugin_read covers them, so they left the tool list. The console's MCP
+    server asks here for a name it does not have and runs plugin_read with the path, so old callers keep working."""
+    if not cx.plugin_enabled(FOLDER) or _settings().get("mcpTools", True) is False:
+        return None
+    try:
+        path = (bundle().get("aliases") or {}).get(str(name))
+    except Exception:  # noqa: BLE001 — no registry: no alias
+        return None
+    return str(path) if path else None
 
 
 def is_plugin(folder: str) -> bool:
@@ -398,11 +414,17 @@ def _generic(run_cmd: Callable[[dict[str, Any]], dict[str, Any]]) -> list[tuple[
 
     read = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
     return [
-        ("plugin_commands", plugin_commands, "Every plugin's commands and reads (or one plugin's: plugin=<folder>; q filters; kind read|command). Each has a path <plugin>/<id> for plugin_read / plugin_run and its own <plugin>_<id> tool.", {}, read),
-        ("plugin_read", plugin_read, "Read anything a plugin has: path <plugin>/<read> (plugin_commands lists them), input = its query.", {}, read),
+        ("plugin_commands", plugin_commands, "Every plugin's commands and reads (or one plugin's: plugin=<folder>; q filters; kind read|command). Each has a path <plugin>/<id> for plugin_read / plugin_run; a plugin's own commands also have a <plugin>_<id> tool.", {}, read),
+        ("plugin_read", plugin_read, "Read anything a plugin has: path <plugin>/<read> (plugin_commands lists them), input = its query. Every plugin has <plugin>/info (what it is, its commands and reads); one with a data folder also has <plugin>/data (its files; input.dir = a sub-folder) and <plugin>/data-file (one file; input.file = its path).", {}, read),
         ("plugin_run", plugin_run, "Run any plugin command: path <plugin>/<command>, input = what it takes. One that deletes answers confirmation_required with a token: call again with confirm set to it.", {},
          {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}),
     ]
+
+
+# What axHub reads beside a tool's annotations. plugin_run runs any command, so one policy for the tool is wrong
+# either way: "by-command" tells axHub to take the policy of the command in `path` (a write on the veto countdown,
+# only a delete asks), not the blanket confirm its destructive hint would give.
+GENERIC_META: dict[str, dict[str, Any]] = {"plugin_run": {"axhub.policy": "by-command"}}
 
 
 def sync_mcp(force: bool = False) -> dict[str, int]:
@@ -430,7 +452,7 @@ def sync_mcp(force: bool = False) -> dict[str, int]:
         if on and not all(g in _tools for g in GENERIC_TOOLS):
             for name, fn, desc, _schema, ann in _generic(run_cmd):
                 if name not in _tools:
-                    mcp.add_tool(fn, name=name, title=name.replace("_", " ").capitalize(), description=desc, annotations=ToolAnnotations(**ann))
+                    mcp.add_tool(fn, name=name, title=name.replace("_", " ").capitalize(), description=desc, annotations=ToolAnnotations(**ann), meta=GENERIC_META.get(name))
                     _tools[name] = "generic"
                     added += 1
         if not on:
@@ -500,7 +522,8 @@ def get_registry() -> dict[str, Any]:
 @router.get("/tools")
 def get_tools() -> dict[str, Any]:
     """The MCP tools the console publishes for plugins, and which are live right now."""
-    return {"tools": bundle()["tools"], "live": sorted(_tools)}
+    b = bundle()
+    return {"tools": b["tools"], "live": sorted(_tools), "aliases": b.get("aliases") or {}}
 
 
 @router.get("/audit")
@@ -582,6 +605,9 @@ class PluginCommands:
 
     def sync(self) -> dict[str, int]:
         return sync_mcp(force=True)
+
+    def tool_alias(self, name: str) -> str | None:
+        return tool_alias(name)
 
 
 plugin_services.provide("plugin-commands@1", PluginCommands(), folder=FOLDER)

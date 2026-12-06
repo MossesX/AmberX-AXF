@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import {
   actionEffect, commandSlug, commandToolName, derivePluginCommands, normalizeCommandsBlock, pluginCommandCli, pluginCommandCoverage, pluginCommandRegistry,
-  pluginCommandRoutes, pluginCommandTools, pluginInputErrors, pluginRouteRequest, resolvePluginCommand, routeEffect, scanPythonRoutes, scanWebActions, PLUGIN_TOOL_MAX,
+  pluginCommandRoutes, pluginCommandTools, pluginToolAliases, pluginInputErrors, pluginRouteRequest, resolvePluginCommand, routeEffect, scanPythonRoutes, scanWebActions, PLUGIN_TOOL_MAX,
 } from '../core/engines/plugin-commands.mjs';
 import { coverage, registry } from '../cli/plugin-commands.mjs';
 
@@ -158,6 +158,15 @@ ok(!tools.some((t) => t.plugin === 'notes'), 'only console plugins get console t
 const t = tools.find((x) => x.name === 'demo_plans_by_pid_delete');
 ok(t.annotations.destructiveHint && !t.annotations.readOnlyHint && 'confirm' in t.inputSchema.properties, 'a delete tool is destructive and takes confirm');
 ok(tools.find((x) => x.name === 'demo_state').annotations.readOnlyHint, 'a read tool is read-only');
+{ // the reads every plugin gets (info, data, data-file) are no tools: plugin_read answers them, the old names are aliases
+  const autos = reg.plugins.filter((p) => p.app === 'console-web' && p.enabled !== false).flatMap((p) => p.commands.filter((c) => c.source === 'auto').map((c) => `${p.folder}/${c.id}`));
+  ok(autos.length > 0 && !tools.some((x) => autos.includes(`${x.plugin}/${x.command}`)), 'info, data and data-file are not tools');
+  const aliases = pluginToolAliases(reg);
+  eq(Object.values(aliases).sort(), [...autos].sort(), 'every one of them keeps its old tool name as an alias');
+  eq(aliases.demo_info, 'demo/info', 'an alias names the plugin_read path');
+  ok(!Object.keys(aliases).some((n) => tools.some((x) => x.name === n) || n.startsWith('plugin_')), 'an alias never shadows a listed tool');
+  ok(Object.values(aliases).every((path) => { const r = resolvePluginCommand(reg, path); return r.command?.kind === 'read'; }), 'an alias is always a read');
+}
 eq(commandToolName('a'.repeat(40), 'b'.repeat(40)).length, PLUGIN_TOOL_MAX, 'long names are cut with a hash');
 ok(commandToolName('a'.repeat(40), 'b'.repeat(40)) !== commandToolName('a'.repeat(40), `${'b'.repeat(39)}c`), 'and stay distinct');
 eq(pluginCommandRoutes(reg).find((r) => r.command === 'state').path, '/api/control/demo/state', 'REST route');
