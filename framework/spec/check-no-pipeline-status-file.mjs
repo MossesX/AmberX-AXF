@@ -19,7 +19,8 @@
  * Scope of 2: code and config lines (a comment-only line is not counted) of tracked source and config (js, ts, py, sh,
  * yaml, json, toml, kt, .gitattributes). Not read: this guard and its baseline, history and notes (`changes/`,
  * `sessions/`, `_claude/`, `assets.log`), plan data (`framework/plan/*.json`: build briefs quote whatever Brett said),
- * baked framework copies (`apps/<app>/src/axf/`, regenerated from framework/core) and markdown.
+ * baked framework copies (`apps/<app>/src/axf/`, or `apps/<app>/web/src/axf/` for an app with a web folder; regenerated
+ * from framework/core) and markdown.
  *
  *   node framework/spec/check-no-pipeline-status-file.mjs             check (CI)
  *   node framework/spec/check-no-pipeline-status-file.mjs --list      every line that names the file
@@ -41,7 +42,7 @@ export const NAME = /(?<![\w-])orchestrator\\{0,2}\.json(?![\w-])/g;
 /** Tracked files that are source or config. */
 export const SOURCE = /\.(mjs|cjs|js|jsx|ts|tsx|mts|py|sh|ya?ml|json|toml|kt|kts)$|(^|\/)\.gitattributes$/;
 /** History, notes and baked copies: they may tell the story of the file, they can't bring it back. */
-export const SKIP = /^(changes|sessions|_claude)\/|(^|\/)(node_modules|dist|build|__pycache__)\/|^apps\/[^/]+\/src\/axf\/|^framework\/plan\/.*\.json$|^assets\.log$/;
+export const SKIP = /^(changes|sessions|_claude)\/|(^|\/)(node_modules|dist|build|__pycache__)\/|^apps\/[^/]+\/(web\/)?src\/axf\/|^framework\/plan\/.*\.json$|^assets\.log$/;
 /** The most a tracked runtime .json under _claude/builds may weigh. */
 export const SIZE_CAP = 2 * 1024 * 1024;
 /** Runtime documents: everything under _claude/builds but each build's report folder (evidence, not state). */

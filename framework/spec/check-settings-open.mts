@@ -67,7 +67,7 @@ const RETIRED: [RegExp, string][] = [
 const OK_FILES = new Set(['framework/spec/check-settings-open.mts', 'framework/core/engines/settingsopen.ts', 'apps/console-web/scripts/settings-open.e2e.mjs', 'apps/console-web/scripts/window-handles-check.mts']);
 const comeback: string[] = [];
 const scanRetired = (rel: string, src: string) => {
-  if (OK_FILES.has(rel) || /^apps\/[^/]+\/src\/axf\/core\/engines\/settingsopen\.ts$/.test(rel)) return;
+  if (OK_FILES.has(rel) || /^apps\/[^/]+\/(web\/)?src\/axf\/core\/engines\/settingsopen\.ts$/.test(rel)) return;
   src.split('\n').forEach((line, i) => { for (const [re, what] of RETIRED) if (re.test(line) && !/settings-open-ok/.test(line)) comeback.push(`${rel}:${i + 1} brings back ${what}; every settings interface always opens as a floating popup (Brett, Nov 16 2026)`); });
 };
 
@@ -83,7 +83,7 @@ const walk = (dir: string) => {
     if (SKIP.has(n)) continue;
     const p = join(dir, n);
     const rel = relative(ROOT, p);
-    if (/^apps\/[^/]+\/src\/axf(\/|$)/.test(rel) || SKIP_PATHS.test(rel)) continue; // baked copies of framework/, data snapshots
+    if (/^apps\/[^/]+\/(web\/)?src\/axf(\/|$)/.test(rel) || SKIP_PATHS.test(rel)) continue; // baked copies of framework/ (apps/<app>/src/axf, or apps/<app>/web/src/axf for an app with a web folder), data snapshots
     let st; try { st = statSync(p); } catch { continue; }
     if (st.isDirectory()) { walk(p); continue; }
     if (/\.(json|py|md|kt|java)$/.test(n) && !/^(apps\/[^/]+\/src\/control\/inventory\.json)$/.test(rel)) { scanRetired(rel, readFileSync(p, 'utf8')); continue; }
