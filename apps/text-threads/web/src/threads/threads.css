@@ -1,0 +1,6 @@
+/* Threads list: layout only. Every grid row is its own CSS grid, so a cell that sized its track by its text would
+ * push that row's columns out of line with the others. A clipped cell adds nothing to the track's width and then
+ * fills it, so long names and number lists cut off with an ellipsis and every row keeps the same columns. */
+.tt-clip { display: block; inline-size: 0; min-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Counts, dates, sizes and the share chip stay on one line. */
+.tt-value { white-space: nowrap; }
