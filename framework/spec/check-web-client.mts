@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"web-client","command":"npx -y tsx framework/spec/check-web-client.mts","applies":["framework/core/sse.ts","framework/core/catalog.ts","framework/core/assistant*","framework/libs/apiclient/**","framework/spec/check-web-client.mts"],"rules":[{"text":"The SSE reader, the API client library and the typed catalog models behave as their fixture and the real catalog files record.","pattern":"framework/libs/apiclient/**"}],"generates":[]} */
 /**
  * CI: the web client layer harvested Oct 2026 — SSE (core/sse.ts), the API client library (libs/apiclient) and the typed
  * catalog models (core/catalog.ts). Run: npx -y tsx framework/spec/check-web-client.mts

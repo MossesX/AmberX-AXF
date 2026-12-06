@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"main-hold","command":"node framework/spec/check-main-hold.mjs","applies":["framework/core/main-hold.mjs","framework/spec/fixtures/main-hold.json","framework/spec/MAIN-HOLD.md","framework/spec/check-main-hold.mjs"],"rules":[{"text":"After a CI skip nothing builds or lands until main is green; a red main gets one Fable fix-forward at a time up to the attempt cap (the fix-forward itself is exempt from the hold).","pattern":"framework/core/main-hold.mjs"},{"text":"Once main is patched every open build owes a re-pull before the hold clears.","pattern":"framework/core/main-hold.mjs"}],"generates":[{"command":"node framework/spec/check-main-hold.mjs --write","outputs":["framework/spec/fixtures/main-hold.json"]}]} */
 /**
  * main-hold@1 checks (framework/spec/MAIN-HOLD.md): the hold a CI skip starts, what CI on main does to it, the Fable
  * fix-forward (wanted, started, ended, the attempt cap), the two gates (building, landing; the fix-forward exempt) and

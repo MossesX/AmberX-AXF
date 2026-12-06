@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"project-fixtures","command":"node framework/spec/check-project-fixtures.mjs","applies":["framework/cli/project.mjs","framework/spec/fixtures/project-manifest.json","framework/spec/check-project-fixtures.mjs"],"rules":[{"text":"The build engine project validator (framework/cli/project.mjs) reports exactly what the reference recorded in framework/spec/fixtures/project-manifest.json.","pattern":"framework/cli/project.mjs"}],"generates":[]} */
 /** Conformance: the build engine's project validator (cli/project.mjs) must report what the reference did. */
 import { readFileSync } from 'node:fs';
 import { baseRules, validateProjectManifest } from '../cli/project.mjs';

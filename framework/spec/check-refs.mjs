@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"refs","command":"node framework/spec/check-refs.mjs","applies":["framework/core/engines/refs.mjs","framework/spec/fixtures/refs.json","framework/spec/check-refs.mjs"],"rules":[{"text":"ref@1 turns mentions in banner text into links exactly as framework/spec/fixtures/refs.json records (names, kind words, explicit touches, PRs, files, peek).","pattern":"framework/core/engines/refs.mjs"}],"generates":[]} */
 // ref@1 (framework/core/engines/refs.mjs): replays spec/fixtures/refs.json (targets from search entries and builds,
 // every findRefs case, resolveRef, refPeek) and checks the small helpers. Exit 1 on any difference.
 import { readFileSync } from 'node:fs';

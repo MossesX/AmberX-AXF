@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"listeners","command":"npx -y tsx framework/spec/check-listeners.mts","applies":["framework/libs/listeners/**","apps/\u002a/src/axf/libs/listeners/**","framework/spec/check-listeners.mts"],"rules":[{"text":"The listener rules replay framework/libs/listeners/cases.json (the Android ListenerRules reads the same file): policy keys and defaults, restarts back off and give up, restarts are silent, yielding follows the policy, one mic owner.","pattern":"framework/libs/listeners/**"},{"text":"Every app that bakes the listeners library carries the current copy: re-bake after changing framework/libs/listeners.","pattern":"apps/\u002a/src/axf/libs/listeners/**"}],"generates":[]} */
 /**
  * check-listeners — the shared listeners library (framework/libs/listeners, listener@1; build gizmo-rebuild-fable,
  * Nov 6 2026): the rules replay cases.json (the same file AmberX's Android ListenerRules reads), the policy keys and

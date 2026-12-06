@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"orchestrator-focus","command":"npx -y tsx framework/spec/check-orchestrator-focus.mts","applies":["apps/console-web/plugins/\u002a/web/focus.ts","framework/spec/check-orchestrator-focus.mts"],"rules":[{"text":"A build asked for by a console command is kept for the tab that mounts later and settled once shown; the row selector finds the build card or grid row.","pattern":"apps/console-web/plugins/\u002a/web/focus.ts"}],"generates":[]} */
 /**
  * Bringing a build forward on the orchestrator (focus.ts; console-commands-reliable, Nov 11 2026): the ask is kept for
  * a tab that mounts later, settled once shown, and the row selector finds a build's card or grid row.

@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"meters","command":"npx -y tsx framework/spec/check-meters.mts","applies":["framework/core/engines/components*","framework/assets/**","framework/schemas/asset-types.json","framework/spec/fixtures/meters.json","framework/spec/check-meters.mts"],"rules":[{"text":"The gauge and progress meter engines match framework/spec/fixtures/meters.json.","pattern":"framework/core/engines/components*"},{"text":"Every starter gauge and meter asset validates, and every gauge / meter enum in framework/schemas/asset-types.json is one the engine knows.","pattern":"framework/schemas/asset-types.json"}],"generates":[{"command":"npx -y tsx framework/spec/check-meters.mts --write","outputs":["framework/spec/fixtures/meters.json"]}]} */
 /**
  * Gauge + progress meter control assets (engines/components.ts): normalizeGauge / normalizeMeter / gaugeStyle /
  * meterStyle / meterCells / gaugeTicks against spec/fixtures/meters.json, plus every starter asset passes and every

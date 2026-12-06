@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"ui-predict","command":"node framework/spec/check-ui-predict.mjs","applies":["framework/core/ui-predict.mjs","framework/core/ui-review-schema.mjs","framework/cli/ui-predict.mjs","framework/schemas/ui-review.json","deploy/claude-headless.sh","framework/spec/check-ui-predict.mjs"],"rules":[{"text":"A UI build gets predicted looks (ui-prediction@1 / ui-mockup@1) before it runs, and the look gate holds a build whose prediction is not approved.","pattern":"framework/core/ui-predict.mjs"},{"text":"The ui-predict CLI works offline: no browser, no console.","pattern":"framework/cli/ui-predict.mjs"}],"generates":[]} */
 /**
  * Predicted looks (ui-prediction@1 / ui-mockup@1, framework/core/ui-predict.mjs) and their CLI
  * (framework/cli/ui-predict.mjs, offline: no browser, no console).

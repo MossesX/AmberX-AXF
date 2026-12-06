@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"plugin-settings-test","command":"node framework/spec/check-plugin-settings.test.mjs","applies":["framework/cli/check-plugin-settings.mjs","framework/spec/check-plugin-settings.test.mjs"],"rules":[{"text":"framework/cli/check-plugin-settings.mjs catches what it must on fixture plugin trees: a plugin screen without a Settings > Plugins sub-tab or without the host settings gear fails with file:line; the opt-out needs plugin.json settingsGear false plus settingsGearReason.","pattern":"framework/cli/check-plugin-settings.mjs"}],"generates":[]} */
 /**
  * Unit test for framework/cli/check-plugin-settings.mjs (build every-plugin-screen-gets-a-settings-gear): fixture plugin
  * trees in a temporary folder, the check run against them with --root.

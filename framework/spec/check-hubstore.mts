@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"hubstore","command":"npx -y tsx framework/spec/check-hubstore.mts","applies":["framework/libs/hubstore/**","framework/core/settings.ts","framework/cli/libraries.mjs","framework/spec/check-hubstore.mts"],"rules":[{"text":"lib-hubstore reads and writes settings and tables with ETag / If-Match (a stale write is a 409), keeps to the 64 KB cap and treats 401 as signed out.","pattern":"framework/libs/hubstore/**"},{"text":"The parts the library installer writes equal the runtime config the library reads.","pattern":"framework/cli/libraries.mjs"}],"generates":[]} */
 /**
  * lib-hubstore against a fake axHub data server (GET/PUT, ETag / If-Match → 409, 64 KB cap, 401 signed out).
  *   npx -y tsx framework/spec/check-hubstore.mts

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"skin-colour-rule","command":"node framework/spec/check-skin-colour-rule.mjs","applies":["framework/core/engines/skin-rules.mjs","framework/spec/check-skin-colour-rule.mjs"],"rules":[{"text":"A colour theme pick is a change inside the current skin: it never changes the skin id, its overrides, its use / inherit switches or a sub-scope, and never makes or forks a skin.","pattern":"framework/core/engines/skin-rules.mjs"},{"text":"An empty colour pick goes back to the skin own colours; a sub-scope colour pick never touches the app level.","pattern":"framework/core/engines/skin-rules.mjs"}],"generates":[]} */
 /**
  * Skin + colour theme rule (Brett, Nov 10 2026: "You can change the color theme without changing the skin. If you
  * change the color theme, it makes a new skin, don't like that."). A skin owns every section (look, layout,

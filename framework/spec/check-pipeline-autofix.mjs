@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"pipeline-autofix","command":"node framework/spec/check-pipeline-autofix.mjs","applies":["framework/core/pipeline-autofix.mjs","framework/spec/fixtures/pipeline-autofix.json","framework/spec/check-pipeline-autofix.mjs"],"rules":[{"text":"The Pipeline Autofixer records (autofix@1: runs, tasks, activities, missing, the 20-minute re-read rule, the runner clock, totals) match framework/spec/fixtures/pipeline-autofix.json.","pattern":"framework/core/pipeline-autofix.mjs"},{"text":"Every norm* is a fixed point in a fixed key order, a normalised record validates, and the reducer handles every event.","pattern":"framework/core/pipeline-autofix.mjs"}],"generates":[{"command":"node framework/spec/check-pipeline-autofix.mjs --write","outputs":["framework/spec/fixtures/pipeline-autofix.json"]}]} */
 /**
  * autofix@1 checks: the Pipeline Autofixer's records (framework/core/pipeline-autofix.mjs) against their golden cases in
  * fixtures/pipeline-autofix.json. `runs`, `tasks`, `activities` and `missing` replay norm* + validate*; `reread` replays
