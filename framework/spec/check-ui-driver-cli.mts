@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"ui-driver-cli","command":"npx -y tsx framework/spec/check-ui-driver-cli.mts","applies":["framework/cli/console-control.mjs","framework/spec/check-ui-driver-cli.mts"],"rules":[{"text":"axf console find / click / type / toggle / pick / menu / elements / scroll map to the REST /driver/{verb} bodies (the names MCP and voice use); --confirm on a destructive press resends the token the first answer asks for.","pattern":"framework/cli/console-control.mjs"}],"generates":[]} */
 /**
  * ui-driver@1 from the command line (framework/cli/console-control.mjs): `axf console find|click|type|toggle|pick|menu|
  * elements` and `scroll <dir> "<name>"` map to the REST /driver/{verb} bodies (the names MCP and voice use too), and

@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"library-params","command":"npx -y tsx framework/spec/check-library-params.mts","applies":["framework/core/library.ts","framework/cli/libraries.mjs","framework/spec/fixtures/library-params.json","framework/spec/check-library-params.mts"],"rules":[{"text":"library@1 parameter rules replay framework/spec/fixtures/library-params.json, and the CLI installer (coerceParam) agrees with the UI contract (paramToJson / paramError) on every case.","pattern":"framework/core/library.ts"}],"generates":[]} */
 /**
  * Self-test for the library@1 parameter rules on the web port (CI: npx -y tsx framework/spec/check-library-params.mts).
  * Replays spec/fixtures/library-params.json through core/library.ts (the Kotlin LibraryParamsTest replays the same file)

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"plugin-lifecycle-scan","command":"node framework/spec/check-plugin-lifecycle-scan.mjs","applies":["framework/cli/plugin-lifecycle.mjs","framework/spec/check-plugin-lifecycle-scan.mjs"],"rules":[{"text":"Naming a plugin from outside its folder is a stale reference: a path into the folder, the plugin id or the axf-plugin marker counts everywhere (tests included); a bare quoted folder name counts only in another plugin runtime code.","pattern":"apps/console-web/plugins/**"}],"generates":[]} */
 /**
  * plugin-lifecycle@1 stale-reference scan: what counts as naming a plugin from outside its folder.
  * Builds a small console tree in a temp folder and scans it: a bare quoted folder name is a reference only in another

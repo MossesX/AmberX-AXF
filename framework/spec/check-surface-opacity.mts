@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"surface-opacity","command":"npx -y tsx framework/spec/check-surface-opacity.mts","applies":["framework/core/engines/theme*","framework/core/engines/windows*","framework/cli/surface-rule.mjs","framework/assets/style-theme/**","framework/libs/settings/**","framework/schemas/control.json","framework/ui/axf.css","framework/spec/check-surface-opacity.mts"],"rules":[{"text":"Every dialog, settings window, panel, menu, toolbar and banner reads its own --fx-opacity-<kind> token; the default 1 is opaque, and below 1 the surface frosts its backdrop.","pattern":"framework/ui/axf.css"}],"generates":[]} */
 /**
  * Surface transparency tokens (build transparency-token-works-every-dialog, Nov 13 2026): every dialog, settings window,
  * panel, menu, toolbar and banner reads its own --fx-opacity-<kind>; default 1 = opaque; below 1 it frosts the backdrop.

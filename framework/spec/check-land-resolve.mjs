@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"land-resolve","command":"node framework/spec/check-land-resolve.mjs","applies":["framework/cli/land-resolve.py","deploy/axf-batch/resolve.py","framework/spec/generated-files.json","framework/spec/check-land-resolve.mjs"],"rules":[{"text":"When a merge of main clashes on a generated file (generated-files@1), the land resolver regenerates it from the merged sources and stages it; it never aborts on one.","pattern":"framework/spec/generated-files.json"},{"text":"When a source file clashes, the resolver stops with exit 1 and \"UNRESOLVED: <file>\" and runs no generator.","pattern":"framework/cli/land-resolve.py"}],"generates":[]} */
 // check-land-resolve.mjs: proves the land resolver regenerates generated files and stops on a real source clash.
 //
 //   node framework/spec/check-land-resolve.mjs [--keep]

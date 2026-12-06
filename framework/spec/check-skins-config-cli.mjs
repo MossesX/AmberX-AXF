@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"skins-config-cli","command":"node framework/spec/check-skins-config-cli.mjs","applies":["framework/cli/skins.mjs","framework/core/engines/skin-config-rules.mjs","framework/spec/check-skins-config-cli.mjs"],"rules":[{"text":"skins.mjs config works end to end (get, allow, lock, ask, inherit, depth, mode, reset, put, default, brief, hold, make, made): the brief for the AI skin maker carries no locked option, a made skin keeps every locked part as the Default skin has it, and every dropped change is listed back.","pattern":"framework/cli/skins.mjs"}],"generates":[]} */
 /**
  * `skins.mjs config` end to end on a scratch hub folder (skin-config@1 + the AI skin maker):
  *   node framework/spec/check-skins-config-cli.mjs

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"watchdog-keep-landed","command":"node framework/spec/check-watchdog-keep-landed.mjs","applies":["framework/cli/watchdog-keep-landed.mjs","framework/core/pipeline-status.mjs","framework/plan/builds-store-core.mjs","framework/spec/check-watchdog-keep-landed.mjs"],"rules":[{"text":"A build whose step branches are all in main is marked landed by the watchdog with the merging PR; the write goes through the store guards (done-means-merged@1, the Pipeline 2.0 status contract).","pattern":"framework/cli/watchdog-keep-landed.mjs"}],"generates":[]} */
 // watchdog-keep-landed@1: a build whose step branches are all in main is marked landed by the watchdog, with the
 // merging PR. The verdict is pure (no git, no store); the git side runs here on a throwaway repository, and the write
 // is put through the store's own guards (done-means-merged@1, the Pipeline 2.0 status contract).

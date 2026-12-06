@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"hubstatus","command":"npx -y tsx framework/spec/check-hubstatus.mts","applies":["framework/libs/hubstatus/**","framework/spec/check-hubstatus.mts"],"rules":[{"text":"The axHub status badge is red unless settings come live from axHub, and green only while they do.","pattern":"framework/libs/hubstatus/**"}],"generates":[]} */
 /**
  * axHub status badge, pure part: red unless settings come live from axHub, green only while they do.
  *

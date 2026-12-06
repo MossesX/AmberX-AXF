@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"main-repull","command":"node framework/spec/check-main-repull.mjs","applies":["framework/cli/main-repull.mjs","deploy/claude-headless.sh","framework/spec/check-main-repull.mjs"],"rules":[{"text":"A build merges the patched main before it continues: a clean merge is recorded; a conflict is left in progress for the session with a build note and exit 5.","pattern":"framework/cli/main-repull.mjs"},{"text":"The headless launcher runs the re-pull before it starts a session.","pattern":"deploy/claude-headless.sh"}],"generates":[]} */
 // main-repull (main-hold@1): a build merges the patched main before it continues. A temp git repo (a bare origin, a
 // build worktree) and a stand-in main-hold CLI cover: nothing owed, a clean merge that is recorded, a merge conflict
 // (left in progress, a build note, exit 5, the brief's opening), the resolved conflict, a step worktree behind a

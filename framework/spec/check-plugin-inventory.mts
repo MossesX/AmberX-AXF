@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"plugin-inventory","command":"npx -y tsx framework/spec/check-plugin-inventory.mts","applies":["framework/core/engines/plugins*","framework/core/runtime.ts","framework/react/library*","framework/react/pluginRecords*","framework/spec/fixtures/plugin-inventory.json","framework/spec/check-plugin-inventory.mts"],"rules":[{"text":"The plugin inventory engine replays framework/spec/fixtures/plugin-inventory.json (the Kotlin and Python ports replay the same file).","pattern":"framework/core/engines/plugins*"},{"text":"The web host adapter (pluginRecordsFromRuntime) builds the same records from a real runtime with libraries.","pattern":"framework/react/pluginRecords*"}],"generates":[]} */
 /**
  * Self-test for the plugin inventory engine on the web port (CI: npx -y tsx framework/spec/check-plugin-inventory.mts).
  * The engine is pinned by spec/fixtures/plugin-inventory.json (replayed here and by the Kotlin + Python ports); this

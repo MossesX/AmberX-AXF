@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"projects","command":"node framework/spec/check-projects.mjs","applies":["framework/plan/projects-core.mjs","framework/cli/projects.mjs","framework/spec/check-projects.mjs"],"rules":[{"text":"projects@1: a new project starts empty, the base project keeps everything, archive and delete need the project id typed, and the base project cannot be removed.","pattern":"framework/plan/projects-core.mjs"}],"generates":[]} */
 /**
  * projects@1: the rules (framework/plan/projects-core.mjs) and the CLI end to end (framework/cli/projects.mjs) on a
  * scratch copy of the data. The build's own test: create a project and it starts empty; switch back to AmberX AXF and

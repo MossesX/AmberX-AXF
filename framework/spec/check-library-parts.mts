@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"library-parts","command":"npx -y tsx framework/spec/check-library-parts.mts","applies":["framework/core/library.ts","framework/cli/libraries.mjs","framework/spec/fixtures/library-parts.json","framework/spec/check-library-parts.mts"],"rules":[{"text":"library@1 parts (features inside a library) replay framework/spec/fixtures/library-parts.json; core/library.ts and the CLI installer agree.","pattern":"framework/core/library.ts"}],"generates":[]} */
 /**
  * library@1 parts (features inside a library) on the web port + the CLI installer, against spec/fixtures/library-parts.json.
  * CI: npx -y tsx framework/spec/check-library-parts.mts. Kotlin twin deferred (PORTING.md).

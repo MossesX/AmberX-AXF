@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"theme-contrast","command":"node framework/spec/check-theme-contrast.mjs","applies":["framework/assets/color-theme/**","framework/spec/check-theme-contrast.mjs"],"rules":[{"text":"Every shipped colour theme, light and dark, keeps text, muted, accent, danger, success, warning and info at WCAG AA (4.5:1) on bg and on surface, and accentText on accent.","pattern":"framework/assets/color-theme/*.json"},{"text":"Every colour theme has the same token keys and a scheme; focus equals accent or reads at 3:1 on bg.","pattern":"framework/assets/color-theme/*.json"}],"generates":[]} */
 /**
  * Colour theme contrast (skin pass, build fable-full-audit-ui-overhaul-conso s12, Nov 2026, Brett: "go through the
  * skin and make it really good, light and dark, every token used consistently").

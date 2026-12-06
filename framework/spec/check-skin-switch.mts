@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"skin-switch","command":"npx -y tsx framework/spec/check-skin-switch.mts","applies":["framework/core/engines/skin*","framework/spec/fixtures/skin-switch.json","framework/spec/check-skin-switch.mts"],"rules":[{"text":"skin-switch@1 (use, back-to-skin, restore-default, undo per scope) replays framework/spec/fixtures/skin-switch.json: scope precedence is plugin, ui, app, global; undo works after restore at every scope; back-to-skin clears only the overridden part; one undo only; a refusal changes nothing.","pattern":"framework/core/engines/skin*"},{"text":"This check stays in the CI workflow.","pattern":".github/workflows/android.yml"}],"generates":[]} */
 /**
  * skin-switch@1 (build skins-plugin-its-own-removable-console-plugin-and-screen-for-changing-skins-ga): the action
  * contract of the Skins screen and every other entry point. Replays spec/fixtures/skin-switch.json through the engine

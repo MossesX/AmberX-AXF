@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"live-demo","command":"node framework/spec/check-live-demo.mjs","applies":["framework/core/live-demo.mjs","framework/schemas/live-demo.json","framework/spec/fixtures/live-demo.json","framework/spec/check-live-demo.mjs"],"rules":[{"text":"The guided live demo follows the demo-run@1 state machine (idle, overlay, focusing, captioned, running, waiting-next, cooldown, done / stopped); the gap between acts is never below 30 s; a refused transition returns its error code.","pattern":"framework/core/live-demo.mjs"},{"text":"Demo acts touch demo- builds only.","pattern":"framework/core/live-demo.mjs"},{"text":"framework/schemas/live-demo.json is current with the engine.","pattern":"framework/schemas/live-demo.json"}],"generates":[{"command":"node framework/spec/check-live-demo.mjs --write","outputs":["framework/spec/fixtures/live-demo.json"]}]} */
 /**
  * demo-run@1 checks: the guided live demo's state machine (framework/core/live-demo.mjs). Golden transitions live in
  * fixtures/live-demo.json: `runs` replays event lists on a seed run and records every state, cursor and nextAt;

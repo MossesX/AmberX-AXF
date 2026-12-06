@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"terminal-nav","command":"npx -y tsx framework/spec/check-terminal-nav.mts","applies":["apps/console-web/plugins/\u002a/web/nav-core.ts","framework/spec/check-terminal-nav.mts"],"rules":[{"text":"The terminal sessions nav helpers are pure: search, filter, sort, the running timer, what a tap opens (a read-only mirror, Jump in = writable, a chat = its feed) and the chat link guard.","pattern":"apps/console-web/plugins/\u002a/web/nav-core.ts"}],"generates":[]} */
 /**
  * check-terminal-nav — the Terminal's sessions nav (terminal-sessions-nav, Nov 3 2026): the rail's pure helpers
  * (apps/console-web/plugins/console-terminal/web/nav-core.ts): search, filter, sort, the running timer, what a tap

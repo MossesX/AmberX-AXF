@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"nightly-deploy","command":"node framework/spec/check-nightly-deploy.mjs","applies":["deploy/console-nightly.mjs","framework/spec/check-nightly-deploy.mjs"],"rules":[{"text":"The nightly console deploy runs once a night on New York time across daylight saving, honours its off switch, and deploys only when code changed (notes and the builds store are not code).","pattern":"deploy/console-nightly.mjs"}],"generates":[]} */
 /** The nightly console deploy's clock: New York time across daylight saving, once a night, off switch, what counts as code. */
 import assert from 'node:assert/strict';
 import { codeChanged, nightlyDue, timeMinutes, zoneClock } from '../../deploy/console-nightly.mjs';

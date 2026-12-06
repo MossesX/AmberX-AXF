@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"menu-fit","command":"npx -y tsx framework/spec/check-menu-fit.mts","applies":["framework/core/engines/menufit*","framework/spec/check-menu-fit.mts"],"rules":[{"text":"Menus stay on screen: they flip or shift first and scroll (a height cap) only when taller than the room.","pattern":"framework/core/engines/menufit*"}],"generates":[]} */
 /**
  * menu-fit@1 checks (core/engines/menufit.ts): menus stay on screen, flip or shift before they scroll, and scroll
  * (a height cap) only when they don't fit. Run: npx -y tsx framework/spec/check-menu-fit.mts

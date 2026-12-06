@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"skin-modes","command":"node framework/spec/check-skin-modes.mjs","applies":["framework/assets/skin/**","framework/assets/color-theme/**","framework/core/engines/skin-modes.mjs","framework/spec/check-skin-modes.mjs"],"rules":[{"text":"Every shipped skin has a light and a dark colour theme (data.colorThemes.light and .dark): each one ships, has the right scheme, and the skin own colorTheme is one of the two.","pattern":"framework/assets/skin/*.json"}],"generates":[]} */
 /**
  * skin-modes@1 (build every-skin-ships-a-light-and-a-dark-colour-theme, Brett: "Yo, every skin needs a light and dark.").
  * Fails if any shipped skin (framework/assets/skin, so every future skin too) lacks a light or a dark colour theme

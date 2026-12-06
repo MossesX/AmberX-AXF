@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"pipeline-cli","command":"node framework/spec/check-pipeline-cli.mjs","applies":["framework/cli/pipeline-cli.mjs","framework/cli/axf.mjs","deploy/pipeline-status/core.mjs","framework/spec/check-pipeline-cli.mjs"],"rules":[{"text":"axf pipeline status / events / service asks the console for exactly the routes REST serves (GET /api/pipeline/status, /events, /service[/<id>]) with the token; --local reads the same snapshot without a console.","pattern":"framework/cli/pipeline-cli.mjs"}],"generates":[]} */
 /**
  * `axf pipeline status|events|service` (framework/cli/pipeline-cli.mjs): the CLI asks the console for exactly the
  * routes REST serves (GET /api/pipeline/status, /events, /service[/<id>]), with the token, and prints the answer. A
