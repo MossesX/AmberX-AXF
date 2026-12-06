@@ -59,7 +59,7 @@ def main() -> None:
     run = asyncio.run
 
     st = route[("GET", "/watchdogs")]()
-    check([w["id"] for w in st["watches"]] == ["sessions", "rows"] and all(w["available"] for w in st["watches"]), "status lists the three watches, all loadable")
+    check([w["id"] for w in st["watches"]] == ["rows"] and all(w["available"] for w in st["watches"]), "status lists the one watch left in the pass (sessions is layer 2's), loadable")
     check(st["host"] is False and st["stale"] is True and st["lastPass"] == "", "no pass yet: stale, and the console knows it is not the host")
 
     s = route[("GET", "/watchdogs/settings")]()

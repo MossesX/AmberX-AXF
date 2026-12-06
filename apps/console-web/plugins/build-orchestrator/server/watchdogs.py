@@ -1,8 +1,8 @@
 """The build watchdog (build-watchdogs@1) on the console: its routes under /watchdogs and its systems check item.
 
-One watchdog (watchdog.mjs, cron axf-build-watchdog on the VPS host, every minute) hosts every watch: build sessions that
-are stuck or were killed, builds standing in one status too long, rows left on a list after their PR merged. This module
-is the console's side of all of them at once; every route runs the same CLI that MCP (the watchdogs-* plugin commands),
+One watchdog (watchdog.mjs, cron axf-build-watchdog on the VPS host, every minute) hosts every watch. One is left: rows
+still on a list after their PR merged or closed. Build sessions and stuck statuses are the Pipeline 2.0 watchdog's
+(deploy/watchdog), not this one's. This module is the console's side of it; every route runs the same CLI that MCP (the watchdogs-* plugin commands),
 `axf watchdog …` and the voice actions run.
 
   GET  /watchdogs                 watchdogs-status@1: on/off, the cron, the last pass, every watch, what was caught lately
@@ -71,14 +71,14 @@ def health_probe(status: dict[str, Any] | None = None) -> dict[str, Any]:
     except HTTPException as e:
         return {"status": "unknown", "summary": f"Couldn't read the build watchdog's status: {str(e.detail)[:200]}"}
     if not s.get("enabled", True):
-        return {"status": "warn", "summary": "The build watchdog is switched off: stuck sessions, stuck statuses and left-over rows stay until someone notices.",
+        return {"status": "warn", "summary": "The build watchdog is switched off: left-over rows (UI Review, the queue lists) stay until someone notices.",
                 "details": ["Settings → Plugins → Build orchestrator → Watchdog: switch it on."]}
     age = s.get("ageMin")
     watches = s.get("watches") or []
     details = [f"Last checked {s.get('lastTick') or s.get('lastPass') or 'never'}" + (f" ({age} min ago)" if age is not None else "") + f"; a watch last ran {s.get('lastPass') or 'never'}, {s.get('passes', 0)} passes."]
     details += [f"{w.get('label') or w.get('id')}: {'on' if w.get('enabled') else 'off'}, last run {w.get('lastRun') or 'never'}, caught {w.get('caught', 0)}" for w in watches]
     if s.get("stale"):
-        return {"status": "error", "summary": "The build watchdog hasn't run " + (f"for {age} min" if age is not None else "yet") + ": nothing recovers stuck sessions or pushes stuck builds.",
+        return {"status": "error", "summary": "The build watchdog hasn't run " + (f"for {age} min" if age is not None else "yet") + ": nothing cleans left-over rows (UI Review, the queue lists).",
                 "details": details + [f"On the VPS: {FIX_COMMAND}"]}
     broken = [w for w in watches if w.get("available") is False or (w.get("enabled") and w.get("lastError"))]
     if broken:
@@ -122,7 +122,7 @@ def ensure_health(owner: str) -> bool:
     try:
         reg.register({"id": HEALTH_ID, "label": "Build watchdog runs", "service": "vps", "order": 56, "severity": "error", "interval": 180,
                       "run": lambda: health_probe(),
-                      "breaks": "Stuck or killed build sessions are not recovered, builds standing in landing or fixing are not pushed on, and rows whose PR merged stay on their lists.",
+                      "breaks": "Rows whose PR merged or whose build was dropped stay on their lists (UI Review, the queue lists, the merge queue).",
                       "fix": {"type": "action", "label": "Reinstall the cron and run a pass"},
                       "autoFix": {"label": "Reinstall the build watchdog cron and run one pass", "run": lambda: autofix(vps)},
                       "links": [{"label": "Watchdog", "url": LINK}],
