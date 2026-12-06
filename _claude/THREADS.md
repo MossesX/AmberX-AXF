@@ -853,7 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 01:50 UTC · `orchestrator-rows-one-short-line-each` → split, note (all) · orchestrator
 - 2026-12-06 01:50 UTC · `plan-studio-rows-one-short-line-each` → split, note (all) · orchestrator
 - 2026-12-06 02:02 UTC · `x-gallery-photo-video-gallery-app-2` → landed, merged, note (fresh-dec-4) · watchdog
 - 2026-12-06 02:02 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pulling-main (all) · orchestrator
@@ -1253,6 +1252,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 11:01 UTC · `lander-loops-main-not-merged-build-yet` note (all) · watchdog
 - 2026-12-06 11:05 UTC · `lander-loops-main-not-merged-build-yet` → merging-main (all) · lander
 - 2026-12-06 11:05 UTC · `lander-loops-main-not-merged-build-yet` → landed, merged, note (all) · lander
+- 2026-12-06 11:05 UTC · `lander-loops-main-not-merged-build-yet` note (all) · watchdog
 
 ## Token passes (log)
 
