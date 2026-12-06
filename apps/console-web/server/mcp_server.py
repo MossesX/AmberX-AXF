@@ -17,6 +17,7 @@ start/stop, secrets. Every write goes through an engine op that validates its in
 from __future__ import annotations
 
 import json
+import base64
 import re
 import os
 import subprocess
@@ -29,7 +30,8 @@ import contextvars
 import time
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
+from mcp.shared.exceptions import MCPError
+from mcp.types import INVALID_PARAMS, CallToolResult, ImageContent, ListToolsResult, TextContent, ToolAnnotations
 
 Call = Callable[..., dict[str, Any]]
 
@@ -285,6 +287,72 @@ def pipeline_status_route(token: Callable[[], str] | None = None) -> Any:
 CALLER: contextvars.ContextVar[str] = contextvars.ContextVar("axf_mcp_caller", default="")
 
 
+# ---------------------------------------------------------------------- tools/list pages, old tool names
+
+TOOLS_PAGE = 500  # tools per tools/list page (AXF_MCP_TOOLS_PAGE); the rest follow under nextCursor
+
+
+def tools_page_size() -> int:
+    try:
+        return max(1, min(int(os.environ.get("AXF_MCP_TOOLS_PAGE") or TOOLS_PAGE), 5000))
+    except ValueError:
+        return TOOLS_PAGE
+
+
+def _cursor(offset: int, after: str) -> str:
+    return base64.urlsafe_b64encode(json.dumps({"o": offset, "n": after}, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def page_tools(tools: list[Any], cursor: str | None, size: int | None = None) -> tuple[list[Any], str | None]:
+    """One tools/list page: (the tools, the cursor of the next page or None on the last).
+
+    The cursor names the last tool the caller has and how many came before it. The next page starts after that tool
+    where it is now, so tools added or removed between two calls (plugins come and go) neither repeat nor skip the
+    ones that stayed; when that tool is gone the count is used. A cursor this server did not make is invalid params."""
+    size = size or tools_page_size()
+    start = 0
+    if cursor:
+        try:
+            c = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+            offset, after = int(c["o"]), str(c["n"])
+        except (ValueError, KeyError, TypeError):
+            raise MCPError(code=INVALID_PARAMS, message="tools/list: the cursor is not one this server gave") from None
+        at = next((i for i, t in enumerate(tools) if t.name == after), None)
+        start = at + 1 if at is not None else max(0, min(offset, len(tools)))
+    page = tools[start:start + size]
+    more = start + size < len(tools)
+    return page, (_cursor(start + len(page), page[-1].name) if more and page else None)
+
+
+def tool_alias(name: str) -> str | None:
+    """The plugin_read path of a tool name that is no longer listed (<plugin>_info, _data, _data_file), or None. The
+    names come from the plugin-commands@1 provider; with none (stdio against a clone, the plugin off) there are none."""
+    try:
+        import plugin_services  # the console's registry (absent in stdio mode)
+    except ImportError:
+        return None
+    lookup = getattr(plugin_services.get("plugin-commands@1"), "tool_alias", None)
+    try:
+        return (lookup(name) or None) if callable(lookup) else None
+    except Exception:  # noqa: BLE001 — a failing lookup is an unknown tool, never a crash
+        return None
+
+
+class ConsoleMCPServer(MCPServer):
+    """The console's MCP server: tools/list in cursor pages, and the plugin reads that left the list still callable."""
+
+    async def _handle_list_tools(self, ctx: Any, params: Any) -> ListToolsResult:
+        page, nxt = page_tools(await self.list_tools(), getattr(params, "cursor", None))
+        return ListToolsResult(tools=page, next_cursor=nxt)
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        if self._tool_manager.get_tool(name) is None:
+            path = tool_alias(name)
+            if path:  # one alias path: the old name runs plugin_read on what it always read
+                name, arguments = "plugin_read", {"path": path, "input": (arguments or {}).get("input") or {}}
+        return await super().call_tool(name, arguments, context)
+
+
 def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] | None = None, control: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
                  console: Callable[[dict[str, Any]], dict[str, Any]] | None = None, notes: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
                  on_call: Callable[[str, str, dict[str, Any], bool, str, int], None] | None = None,
@@ -294,7 +362,7 @@ def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] 
     runs one command of the console domain in the caller's open console (None = no console_* tools); `notes(line)` posts
     a line into a session's mirror feed (None = no console_session_note); `on_call(caller, tool, args, ok, error, ms)`
     is told about every tool call (the sessions nav's feed; never fails a call)."""
-    mcp = MCPServer(name="amberx-axf", title="GizmoX AI Studio", version="0.2.0", instructions=INSTRUCTIONS,
+    mcp = ConsoleMCPServer(name="amberx-axf", title="GizmoX AI Studio", version="0.2.0", instructions=INSTRUCTIONS,
                     website_url="https://console.amberxai.com")
     if on_call is not None:
         _watch_calls(mcp, on_call)

@@ -31,7 +31,7 @@ os.environ["AXF_CONSOLE_INTERNAL_URL"] = "http://127.0.0.1:9"  # nothing listens
 import anyio  # noqa: E402
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from mcp.server.mcpserver import MCPServer  # noqa: E402
+from mcp_server import ConsoleMCPServer as MCPServer  # noqa: E402 — the console's server: tools/list pages, old tool names
 
 import console_context as cx  # noqa: E402
 import plugin_services  # noqa: E402
@@ -199,6 +199,23 @@ out = anyio.run(lambda: mcp.call_tool("plugin_read", {"path": "fixture-plans/sta
 ok("p1" in json.dumps(out, default=str), "plugin_read")
 out = anyio.run(lambda: mcp.call_tool("plugin_commands", {"plugin": "fixture-todos"}))
 ok("fixture-todos/entries-run" in json.dumps(out, default=str), "plugin_commands lists them")
+# the reads every plugin gets are not tools of their own: plugin_read answers them, the old names through one alias
+ok(not any(n.endswith(("_info", "_data", "_data_file")) and n.startswith("fixture_") for n in names), "no info / data / data-file tools in the list")
+for kind, inp, want in (("info", {}, "fixture-plans"), ("data", {}, "plans/index.json"), ("data-file", {"file": "plans/index.json"}, "[redacted]")):
+    out = anyio.run(lambda: mcp.call_tool("plugin_read", {"path": f"fixture-plans/{kind}", "input": inp}))
+    ok(want in json.dumps(out, default=str), f"plugin_read answers {kind}")
+    old = anyio.run(lambda: mcp.call_tool(f"fixture_plans_{kind.replace('-', '_')}", {"input": inp}))
+    ok(want in json.dumps(old, default=str), f"the old fixture_plans_{kind.replace('-', '_')} tool still answers")
+eq(pc.tool_alias("fixture_plans_data_file"), "fixture-plans/data-file", "an old name → its plugin_read path")
+eq(pc.tool_alias("fixture_plans_state"), None, "a listed tool is no alias")
+eq(pc.tool_alias("fixture_todos_entries_by_eid_delete"), None, "a command is never reached through the read alias")
+try:
+    anyio.run(lambda: mcp.call_tool("fixture_nope_info", {}))
+    ok(False, "an unknown name is still unknown")
+except Exception:  # noqa: BLE001
+    ok(True, "an unknown name is still unknown")
+eq((tools["plugin_run"].meta or {}).get("axhub.policy"), "by-command", "plugin_run: its policy is the command's (_meta axhub.policy)")
+ok(tools["plugin_run"].annotations.destructive_hint, "plugin_run keeps its destructive hint for clients that read only that")
 ENABLED["fixture-plans"] = False
 pc.sync_mcp(force=True)
 names = {t.name for t in anyio.run(mcp.list_tools)}

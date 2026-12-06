@@ -18,6 +18,8 @@ every item `since` and `breaks`, and pushes each new red item once to AmberX thr
   POST secret/test                  test a key without saving it
   GET  health | POST health/run     health@1 (Oct 30 2026): every registered live check and its latest answer; run now
   POST health/autofix/{id}         run a check's auto-fix now (Auto fix button; "ask first" checks)
+  GET  tool-reach[?force=1]        tools the console's MCP serves against what axHub lists for axf-console (tool_reach.py):
+                                    {served, listed, missing: [...], checkedAt}; the `tool-reach` health check reads the same
   GET  github | PUT github         github@1: does GitHub through axHub work, and the route (hub | local | auto)
   POST fix/{id}                     run a check's automatic fix
   POST mosses/{id} | GET mosses     Auto fix for every other check: handed to Mosses as a task (he runs commands through
@@ -52,7 +54,7 @@ import plugin_services
 import readcache
 from credentials import CREDENTIALS
 
-from . import claudefix, derive, githubsvc, health, healthchecks, host_health, hostfix, mosses, probes, routine, store, whatsnew  # noqa: F401 — mosses: every Auto fix goes through him
+from . import claudefix, derive, githubsvc, health, healthchecks, host_health, hostfix, mosses, probes, routine, store, tool_reach, whatsnew  # noqa: F401 — mosses: every Auto fix goes through him
 from .checks import HOST_SCRIPT, SERVICES, SysCheck, _http, github_token_page
 
 router = APIRouter()
@@ -266,6 +268,13 @@ def health_list() -> dict[str, Any]:
     return {"version": health.VERSION, "checks": sorted(regs, key=lambda c: c["id"]), "items": MONITOR.annotate(MONITOR.items()),
             "lastRun": int(MONITOR.last_run * 1000), "intervalSeconds": health.INTERVAL_S,
             "autoFixes": sorted(fixes, key=lambda f: f["id"]), "history": MONITOR.history()[::-1]}
+
+
+@router.get("/tool-reach")
+def tool_reach_get(force: bool = False) -> dict[str, Any]:
+    """Tools the console's MCP serves against what axHub lists for it: {served, listed, missing: [...], checkedAt}
+    (plus reported, missingCount, samples, since, ok; `error` when a side can't be read). `force` measures now."""
+    return tool_reach.report(force)
 
 
 @router.post("/health/run")
