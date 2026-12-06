@@ -1,0 +1,905 @@
+{
+  "$axf": "command-policy@1",
+  "note": "Golden cases for apps/console-web/server/command_policy.py (classify_entry + policy_for). Each case is one command as the registry has it (entry), what its plugin.json item declares (declared) and its plugin; expect is {effect, tags, why} and the policy per hold setting (tagged = Brett's default: hold only VPS writes and account switches; all = every write on the veto countdown). Regenerate expect with: python3 apps/console-web/server/command_policy.py --write; check with no flag.",
+  "lists": {
+    "effects": [
+      "read",
+      "write",
+      "delete",
+      "irreversible",
+      "unknown"
+    ],
+    "tags": [
+      "vps",
+      "account-switch"
+    ],
+    "policies": [
+      "allow",
+      "at-once",
+      "veto",
+      "confirm"
+    ],
+    "holds": [
+      "tagged",
+      "all"
+    ]
+  },
+  "cases": [
+    {
+      "name": "read: a GET route",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "state",
+        "effect": "read",
+        "run": {
+          "route": {
+            "method": "GET",
+            "path": "/state",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "read",
+        "tags": [],
+        "why": "GET /state: GET is a read",
+        "policy": {
+          "tagged": "allow",
+          "all": "allow"
+        }
+      }
+    },
+    {
+      "name": "read: a command that only opens a screen (declared navigate)",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "action-open",
+        "effect": "navigate",
+        "run": {
+          "action": "plan-notes.open"
+        }
+      },
+      "declared": {
+        "action": "plan-notes.open",
+        "navigate": true
+      },
+      "args": {},
+      "expect": {
+        "effect": "read",
+        "tags": [],
+        "why": "declares navigate: it opens a screen and changes no data",
+        "policy": {
+          "tagged": "allow",
+          "all": "allow"
+        }
+      }
+    },
+    {
+      "name": "read: a POST the plugin declares readOnly",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "search",
+        "effect": "read",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/search",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "route": "POST /search",
+        "readOnly": true
+      },
+      "args": {},
+      "expect": {
+        "effect": "read",
+        "tags": [],
+        "why": "declares readOnly",
+        "policy": {
+          "tagged": "allow",
+          "all": "allow"
+        }
+      }
+    },
+    {
+      "name": "write: a POST route",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "add",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/add",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "route": "POST /add",
+        "id": "add"
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "POST /add: POST is a write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "write: a PUT route",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "settings-set",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "PUT",
+            "path": "/settings",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "PUT /settings: PUT is a write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "write: a PATCH route",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "item-update",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "PATCH",
+            "path": "/item/{id}",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "PATCH /item/{id}: PATCH is a write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "write: an action the registry marks write",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "action-sort",
+        "effect": "write",
+        "run": {
+          "action": "plan-notes.sort"
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "action plan-notes.sort: the registry marks it write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "write: an explicit effect beats the method",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "touch",
+        "effect": "read",
+        "run": {
+          "route": {
+            "method": "GET",
+            "path": "/touch",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "declared": {
+        "id": "touch",
+        "effect": "write"
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "declares effect write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "delete: a DELETE route",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "item-delete",
+        "effect": "destructive",
+        "run": {
+          "route": {
+            "method": "DELETE",
+            "path": "/item/{id}",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "delete",
+        "tags": [],
+        "why": "DELETE /item/{id}: DELETE is a delete",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "delete: a POST the plugin declares destructive",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "clear",
+        "effect": "destructive",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/clear",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "declared": {
+        "id": "clear",
+        "destructive": true
+      },
+      "args": {},
+      "expect": {
+        "effect": "delete",
+        "tags": [],
+        "why": "declares destructive",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "delete: a POST whose name says it deletes (the registry's call)",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "trash-empty",
+        "effect": "destructive",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/trash/empty",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "delete",
+        "tags": [],
+        "why": "POST /trash/empty: the registry marks it destructive",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "irreversible: declared irreversible",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "publish",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/publish",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "id": "publish",
+        "irreversible": true
+      },
+      "args": {},
+      "expect": {
+        "effect": "irreversible",
+        "tags": [],
+        "why": "declares irreversible",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "irreversible: a declared confirm flag",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "send",
+        "effect": "write",
+        "confirm": true,
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/send",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "id": "send",
+        "confirm": true
+      },
+      "args": {},
+      "expect": {
+        "effect": "irreversible",
+        "tags": [],
+        "why": "declares confirm: it asks before it runs",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "irreversible: an explicit effect",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "wipe",
+        "effect": "destructive",
+        "run": {
+          "route": {
+            "method": "DELETE",
+            "path": "/all",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "declared": {
+        "id": "wipe",
+        "effect": "irreversible"
+      },
+      "args": {},
+      "expect": {
+        "effect": "irreversible",
+        "tags": [],
+        "why": "declares effect irreversible",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "unknown: no such command",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": null,
+      "args": {},
+      "expect": {
+        "effect": "unknown",
+        "tags": [],
+        "why": "the command cannot be read",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "unknown: an entry with no effect, route or action",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "mystery"
+      },
+      "args": {},
+      "expect": {
+        "effect": "unknown",
+        "tags": [],
+        "why": "no declared effect and no HTTP method to read it from",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "unknown: a method nobody knows",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "odd",
+        "run": {
+          "route": {
+            "method": "TRACE",
+            "path": "/odd",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "unknown",
+        "tags": [],
+        "why": "no declared effect and no HTTP method to read it from",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "vps: a terminal session (words of the plugin)",
+      "plugin": {
+        "folder": "web-terminal"
+      },
+      "entry": {
+        "id": "sessions-run",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/sessions",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "vps"
+        ],
+        "why": "POST /sessions: POST is a write; vps (its name says terminal)",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "vps: a stored shell command being run",
+      "plugin": {
+        "folder": "crew"
+      },
+      "entry": {
+        "id": "commands-by-cid-run",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/commands/{cid}/run",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "vps"
+        ],
+        "why": "POST /commands/{cid}/run: POST is a write; vps (its name says commands + run)",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "vps: the word vps in a route",
+      "plugin": {
+        "folder": "keys"
+      },
+      "entry": {
+        "id": "vps-sync",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/vps/sync",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "vps"
+        ],
+        "why": "POST /vps/sync: POST is a write; vps (its name says vps)",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "no tag: a console action named vps.* opens a settings screen",
+      "plugin": {
+        "folder": "rules"
+      },
+      "entry": {
+        "id": "action-vps-cap-set",
+        "effect": "write",
+        "run": {
+          "action": "vps.cap.set"
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "action vps.cap.set: the registry marks it write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "vps: declared on the command",
+      "plugin": {
+        "folder": "plan-notes"
+      },
+      "entry": {
+        "id": "deploy",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/deploy",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "id": "deploy",
+        "tags": [
+          "vps"
+        ]
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "vps"
+        ],
+        "why": "POST /deploy: POST is a write; declares tags vps",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "vps: a read keeps the tag and still runs at once",
+      "plugin": {
+        "folder": "host-watch"
+      },
+      "entry": {
+        "id": "status",
+        "effect": "read",
+        "run": {
+          "route": {
+            "method": "GET",
+            "path": "/status",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "read",
+        "tags": [
+          "vps"
+        ],
+        "why": "GET /status: GET is a read; vps (its name says host)",
+        "policy": {
+          "tagged": "allow",
+          "all": "allow"
+        }
+      }
+    },
+    {
+      "name": "vps: a delete keeps the tag and still asks",
+      "plugin": {
+        "folder": "snapshot-keeper"
+      },
+      "entry": {
+        "id": "snapshots-by-sid-delete",
+        "effect": "destructive",
+        "run": {
+          "route": {
+            "method": "DELETE",
+            "path": "/snapshots/{sid}",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "delete",
+        "tags": [
+          "vps"
+        ],
+        "why": "DELETE /snapshots/{sid}: DELETE is a delete; vps (its name says snapshot)",
+        "policy": {
+          "tagged": "confirm",
+          "all": "confirm"
+        }
+      }
+    },
+    {
+      "name": "account-switch: use another Claude account",
+      "plugin": {
+        "folder": "claude-accounts"
+      },
+      "entry": {
+        "id": "use",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/use",
+            "params": [],
+            "body": false
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "account-switch"
+        ],
+        "why": "POST /use: POST is a write; account-switch (its name says accounts + use)",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "account-switch: the console action",
+      "plugin": {
+        "folder": "claude-accounts"
+      },
+      "entry": {
+        "id": "action-switch",
+        "effect": "write",
+        "run": {
+          "action": "claude-accounts.switch"
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "account-switch"
+        ],
+        "why": "action claude-accounts.switch: the registry marks it write; account-switch (its name says accounts + switch)",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "account-switch: declared on the command",
+      "plugin": {
+        "folder": "build-desk"
+      },
+      "entry": {
+        "id": "runner-set",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "PUT",
+            "path": "/runner",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "id": "runner-set",
+        "tags": [
+          "account-switch"
+        ]
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "account-switch"
+        ],
+        "why": "PUT /runner: PUT is a write; declares tags account-switch",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "no tag: an account command that switches nothing",
+      "plugin": {
+        "folder": "claude-accounts"
+      },
+      "entry": {
+        "id": "label",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/label",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "POST /label: POST is a write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "no tag: declared tags [] turn the word rules off",
+      "plugin": {
+        "folder": "web-terminal"
+      },
+      "entry": {
+        "id": "theme-set",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "PUT",
+            "path": "/theme",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "id": "theme-set",
+        "tags": []
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [],
+        "why": "PUT /theme: PUT is a write",
+        "policy": {
+          "tagged": "at-once",
+          "all": "veto"
+        }
+      }
+    },
+    {
+      "name": "both tags: declared together",
+      "plugin": {
+        "folder": "build-desk"
+      },
+      "entry": {
+        "id": "move-runner",
+        "effect": "write",
+        "run": {
+          "route": {
+            "method": "POST",
+            "path": "/move-runner",
+            "params": [],
+            "body": true
+          }
+        }
+      },
+      "declared": {
+        "id": "move-runner",
+        "tags": [
+          "account-switch",
+          "vps"
+        ]
+      },
+      "args": {},
+      "expect": {
+        "effect": "write",
+        "tags": [
+          "vps",
+          "account-switch"
+        ],
+        "why": "POST /move-runner: POST is a write; declares tags vps, account-switch",
+        "policy": {
+          "tagged": "veto",
+          "all": "veto"
+        }
+      }
+    }
+  ]
+}
