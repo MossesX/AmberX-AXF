@@ -1,0 +1,19 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "watchdog-status.stuck",
+      "label": "Build stuck and nothing moved it",
+      "group": "builds",
+      "app": "console",
+      "source": "Watchdog status",
+      "description": "A build is standing still: it failed and nothing retried it for 30 minutes, it is past its time in a status where something should be moving, or it has waited its turn for 30 minutes while no build that is moving holds the active place. Sent once, the first time the build is seen like that, from the console's own reading of the builds store, so it still arrives when a watchdog is blind. Open Builds → Watchdog status to see the build and when each watcher last passed.",
+      "match": {
+        "source": "watchdog-status",
+        "keyPrefix": "watchdog-status:stuck:"
+      },
+      "push": true,
+      "priority": "high"
+    }
+  ]
+}
