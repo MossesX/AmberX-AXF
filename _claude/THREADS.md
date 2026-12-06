@@ -853,79 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-05 21:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:58 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:01 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:01 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:01 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:04 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:04 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:05 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:05 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:06 UTC · `x-gallery-photo-video-gallery-app-2` s16 done (fresh-dec-4) · headless
-- 2026-12-05 22:10 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:10 UTC · `x-gallery-photo-video-gallery-app-2` s21 done (fresh-dec-4) · headless
-- 2026-12-05 22:10 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:12 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:12 UTC · `x-gallery-photo-video-gallery-app-2` s20 done (fresh-dec-4) · headless
-- 2026-12-05 22:12 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:31 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:31 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:38 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:38 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:38 UTC · `x-gallery-photo-video-gallery-app-2` → build-complete (fresh-dec-4) · headless
-- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` → merging-pr, note (fresh-dec-4) · lander
-- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` PR 1101 (fresh-dec-4) · lander
-- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` → pr-pulling-main (fresh-dec-4) · lander
-- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` → running-ci (fresh-dec-4) · lander
-- 2026-12-05 22:39 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 22:40 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:41 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:43 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:45 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:47 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:48 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:50 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:52 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:55 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 22:59 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:00 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:02 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:03 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:04 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:05 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:07 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:08 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:09 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:10 UTC · `x-gallery-photo-video-gallery-app-2` → merging-main (fresh-dec-4) · lander
-- 2026-12-05 23:10 UTC · `x-gallery-photo-video-gallery-app-2` → merging-pr, note (fresh-dec-4) · lander
-- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` PR 1102 (fresh-dec-4) · lander
-- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` → pr-pulling-main (fresh-dec-4) · lander
-- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` → running-ci (fresh-dec-4) · lander
-- 2026-12-05 23:11 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:12 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:13 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:14 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:16 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:17 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:19 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:20 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:23 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:24 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:26 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:27 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:30 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 23:31 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
 - 2026-12-05 23:33 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
 - 2026-12-05 23:35 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
 - 2026-12-05 23:37 UTC · `x-gallery-photo-video-gallery-app-2` → merging-main (fresh-dec-4) · lander
@@ -1253,6 +1180,79 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 06:36 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → merging-main (all) · lander
 - 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
 - 2026-12-06 06:36 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → landed, merged, note (all) · lander
+- 2026-12-06 06:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
+- 2026-12-06 06:37 UTC · `fix-watchdog-rule-nothing-dead-may-hold` note (all) · orchestrator
+- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` → merging-pr, note (all) · lander
+- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` → pr-pulling-main (all) · lander
+- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` → running-ci (all) · lander
+- 2026-12-06 06:40 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
+- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` → failed, note (all) · lander
+- 2026-12-06 07:41 UTC · `fix-rules-first-every-build-step-knows` added (1 steps) (all) · lander
+- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` note (all) · lander
+- 2026-12-06 07:41 UTC · `fix-rules-first-every-build-step-knows` note (all) · orchestrator
+- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` note (all) · lander
+- 2026-12-06 07:41 UTC · `rules-first-every-build-step-knows-runs` note (all) · watchdog
+- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` note (all) · orchestrator
+- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` note (all) · orchestrator
+- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` s1 done (all) · headless
+- 2026-12-06 07:43 UTC · `fix-rules-first-every-build-step-knows` → build-complete, note (all) · headless
+- 2026-12-06 07:43 UTC · `rules-first-every-build-step-knows-runs` note (all) · lander
+- 2026-12-06 07:46 UTC · `rules-first-every-build-step-knows-runs` note (all) · dispatcher
+- 2026-12-06 07:46 UTC · `why-jam-went-unseen-watchdog-blind` → pulling-main (all) · orchestrator
+- 2026-12-06 07:46 UTC · `why-jam-went-unseen-watchdog-blind` branch lander/why-jam-went-unseen-watchdog-blind, PR 1116, note (all) · orchestrator
+- 2026-12-06 07:47 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
+- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → assigning-models (all) · orchestrator
+- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → ready, note (all) · orchestrator
+- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → sending (all) · orchestrator
+- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → building (all) · orchestrator
+- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:49 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:49 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
+- 2026-12-06 07:50 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
+- 2026-12-06 07:52 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:52 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:54 UTC · `fix-rules-first-every-build-step-knows` note (all) · watchdog
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` s1 done (all) · headless
+- 2026-12-06 07:57 UTC · `why-jam-went-unseen-watchdog-blind` s7 done (all) · headless
+- 2026-12-06 07:57 UTC · `why-jam-went-unseen-watchdog-blind` s4 done (all) · headless
+- 2026-12-06 07:58 UTC · `fix-rules-first-every-build-step-knows` note (all) · watchdog
+- 2026-12-06 07:58 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` s5 done (all) · headless
+- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` → merging-pr, note (all) · lander
+- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` PR 1117 (all) · lander
+- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` → pr-pulling-main (all) · lander
+- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` → running-ci (all) · lander
+- 2026-12-06 08:02 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 08:02 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 08:02 UTC · `fix-rules-first-every-build-step-knows` note (all) · watchdog
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` s8 done (all) · headless
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` s6 done (all) · headless
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` → build-complete (all) · headless
+- 2026-12-06 08:13 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
+- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` → merging-pr, note (all) · lander
+- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` → pr-pulling-main (all) · lander
+- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` → running-ci (all) · lander
+- 2026-12-06 08:23 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
+- 2026-12-06 09:03 UTC · `fix-rules-first-every-build-step-knows` → merging-main (all) · lander
+- 2026-12-06 09:03 UTC · `fix-rules-first-every-build-step-knows` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
