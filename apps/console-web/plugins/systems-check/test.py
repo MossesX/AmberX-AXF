@@ -666,6 +666,36 @@ _freg = health.Registry()
 fm.register(_freg, "systems-check", read=lambda: [{"id": "z", "status": "fix-merge-failed"}])
 _fc = _freg.checks()[fm.CHECK_ID]
 check(_fc["run"]()["status"] == "error" and _fc["push"] is False and _fc["breaks"] == fm.BREAKS and _fc["owner"] == "systems-check", "fix-merge-failed: registered on health@1, no second push (the lander sends the alert)")
+
+# lander-stall: a row in lander/stalls with state stalled is red; the auto fix clears it
+ls = sys.modules["axf_console_plugins.systems_check_test.lander_stall"]
+check(ls.judge([])["status"] == "ok", "lander-stall: an empty namespace is green")
+check(ls.judge([{"build": "a", "state": "cleared"}])["status"] == "ok", "lander-stall: only cleared rows is green")
+check(ls.judge(None)["status"] == "unknown", "lander-stall: an unreadable namespace is unknown, not green")
+_lsrow = {"id": "x-gallery-2-20261206T011600", "build": "x-gallery-photo-video-gallery-app-2", "state": "stalled", "passes": 12,
+          "line": "fix attempt 1 is on main, and main is not merged into the build yet: CI runs on the merged head only",
+          "since": "2026-12-06T01:16:00Z"}
+lj = ls.judge([_lsrow, {"build": "other", "state": "cleared"}])
+check(lj["status"] == "error" and lj["count"] == 1 and lj["builds"] == ["x-gallery-photo-video-gallery-app-2"], "lander-stall: a stalled row is red and names the build")
+check("main is not merged into the build yet" in lj["summary"] and "2026-12-06 01:16 UTC" in lj["summary"] and "No other build can start" in lj["summary"],
+      "lander-stall: says the repeated line, since when and that no other build can start")
+check("12 passes" in lj["details"][0], "lander-stall: the detail says how many passes")
+_lsdir = Path(tempfile.mkdtemp()) / "stalls"
+check(ls.read_rows(_lsdir) == [], "lander-stall: a missing folder is an empty namespace")
+_lsdir.mkdir()
+(_lsdir / f"{_lsrow['id']}.json").write_text(json.dumps(_lsrow))
+(_lsdir / "old.json").write_text(json.dumps({"build": "old", "state": "cleared"}))
+check(ls.judge(ls.read_rows(_lsdir))["status"] == "error", "lander-stall: reads the rows from the namespace's folder")
+lf = ls.clear_stalled(_lsdir, now=lambda: "2026-12-06T01:30:00Z")
+_lsafter = json.loads((_lsdir / f"{_lsrow['id']}.json").read_text())
+check(lf["state"] == "done" and _lsafter["state"] == "cleared" and _lsafter["clearedBy"] == ls.BY and _lsafter["clearedAt"] == "2026-12-06T01:30:00Z"
+      and _lsafter["line"] == _lsrow["line"] and "_file" not in _lsafter, "lander-stall: auto fix marks the row cleared (who, when) and keeps it")
+check(ls.judge(ls.read_rows(_lsdir))["status"] == "ok" and ls.clear_stalled(_lsdir)["state"] == "done", "lander-stall: green after the fix; a second fix is a no-op")
+_lreg = health.Registry()
+ls.register(_lreg, "systems-check", read=lambda: [_lsrow], clear=lambda: {"state": "done", "message": "ok"})
+_lc = _lreg.checks()[ls.CHECK_ID]
+check(_lc["run"]()["status"] == "error" and _lc["push"] is False and _lc["owner"] == "systems-check" and _lreg.autofix(ls.CHECK_ID)["mode"] == "auto",
+      "lander-stall: registered on health@1 with an auto fix, no second push (the watchdog alerted the phone)")
 v = hc.veto_calls([{"id": "host-mosh", "state": "failed", "message": "Denied on the hub", "updatedAt": NOW - 60},
                    {"id": "x", "state": "failed", "message": "exit 1", "updatedAt": NOW - 60}], nm)
 check(v["status"] == "warn" and len(v["details"]) == 1, "veto calls denied or expired: amber, one line each")

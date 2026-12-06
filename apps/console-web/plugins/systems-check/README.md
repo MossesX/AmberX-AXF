@@ -36,7 +36,10 @@ broken is a **red banner item** saying what broke, what it **breaks** and **sinc
   within 2 min), hub calls denied or expired, containers in a restart loop, disk over 85%, builds in
   `fix-merge-failed` (`server/fix_merge.py`: the merge broke the smoke test on main and the lander reverted it; red
   with what broke, since when and the fix build, until the build leaves the status; no push of its own, the lander
-  sends the `lander.fix-merge-failed` alert).
+  sends the `lander.fix-merge-failed` alert), a build the lander is stuck on (`server/lander_stall.py`, `lander-stall`: a row in
+  data-store namespace `lander/stalls` with state `stalled`; red with the build, the repeated line, since when and that
+  no other build can start; Auto fix clears the row so the lander re-fetches and re-merges main on its next pass; no
+  push of its own, the watchdog alerted the phone when it recorded the stall).
 - **Schedule:** the monitor (`server/health.py`) runs every 15 minutes, once when the console starts, and on Check now;
   key checks also run live on each banner load. Answers are cached; "couldn't reach it" stays amber for 10 minutes
   before it turns red. Items go green by themselves.
