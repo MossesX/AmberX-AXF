@@ -1,0 +1,6 @@
+/* Lander stalls on the merge queue screen (LanderStallPanel.tsx): layout only, every value a theme token. */
+.axp-build-orchestrator__stalls { margin-block-end: var(--fx-dens-gap-md) }
+.axp-build-orchestrator__stalls-body { gap: var(--fx-dens-gap-sm) }
+.axp-build-orchestrator__stall-build,
+.axp-build-orchestrator__stall-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.axp-build-orchestrator__stalls-empty { padding-block: var(--fx-dens-gap-sm) }

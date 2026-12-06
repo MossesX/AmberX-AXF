@@ -23,6 +23,7 @@ import { STORE_PROFILES_ANCHOR, STORE_SWITCH_PHRASE, StoreProfilesPanel, StorePr
 import { BUILD_ACTIONS, type BuildAction } from '@console/axf/core/build-pipeline.mjs';
 import { registerWatchdogActions } from './watchdogActions';
 import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
+import { LanderStallPanel, registerLanderStallTargets } from './LanderStallPanel';
 import { LimitsPanel } from './limits';
 import { ES_VIEW, ExpectedStatePage, registerExpectedState } from './ExpectedState';
 import { WatchdogsPanel, loadWatchdogs, passLine, registerWatchdogs, runWatchdogs, statusLine } from './Watchdogs';
@@ -187,6 +188,7 @@ export const plugin: AxfWebLibrary = {
     rt.actions.register('build.fixPrs', ([arg]) => { const a = fixArg(arg ?? ''); return showFixPr(a.build, a.n); }, { label: "Fix PRs of a build: is its red CI being fixed, by which PR, which attempt (say 'fix PRs of <build>')", params: true, effect: 'navigate' });
     registerWatchdogActions(rt);
     registerWatchdogTargets(rt);
+    registerLanderStallTargets(rt);
     registerWatchdogs(rt);
     registerExpectedState(rt);
     registerPipeline(rt);
@@ -351,7 +353,8 @@ export const plugin: AxfWebLibrary = {
   nav: { label: 'Builds', items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', view: 'build-orchestrator' }, { id: PIPELINE_VIEW, label: 'Pipeline', icon: 'layout', view: PIPELINE_VIEW }, { id: ES_VIEW, label: 'VPS watchdog', icon: 'shield', view: ES_VIEW }] },
   // the read-only merge queue: the same table, filtered. The Merge queue view itself (view:merge-queue) belongs to the
   // merge-queue@2 plugin, which renders this slot when it is filled.
-  slots: { 'builds.merge-queue': [{ id: 'build-orchestrator.merge-queue', order: 10, render: () => <StatusTable api={pipeApi} mode="queue" /> }],
+  slots: { 'builds.merge-queue': [{ id: 'build-orchestrator.lander-stalls', order: 5, render: () => <LanderStallPanel /> },
+    { id: 'build-orchestrator.merge-queue', order: 10, render: () => <StatusTable api={pipeApi} mode="queue" /> }],
     // the Builds page (its own plugin) shows other plugins' panels in `builds.top`: the build store panel, closed until
     // its deep link view:builds/tab:store-profiles is opened
     'builds.top': [{ id: 'build-orchestrator.store-profiles', order: 5, render: () => <StoreProfilesSlot /> }] },

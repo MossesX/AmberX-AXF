@@ -293,6 +293,20 @@
       "priority": "high"
     },
     {
+      "id": "watchdog.lander-stall",
+      "label": "Lander stuck: the same line, pass after pass",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline watchdog (deploy/watchdog/lander-stall.mjs)",
+      "description": "lander-stall@1: the lander said the same thing 5 passes in a row for a build and nothing about it changed (same head, same PR, same status), so it is stuck and, while it holds the active place, no other build can start. Says which build, the repeated line, how many passes and since when, and what the watchdog did (one lander pass run for the build: main fetched again and merged when the build is behind). One push per stall; the Lander stall panel shows it with Clear, and clearing it re-arms the alert. A line that says work is under way (CI is running, a fix session works) only counts after 90 passes.",
+      "match": {
+        "source": "watchdog",
+        "keyPrefix": "watchdog:lander-stall:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
       "id": "expected-state.watchdog",
       "label": "FYI: expected-state watchdog",
       "group": "builds",

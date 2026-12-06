@@ -35,6 +35,7 @@ ran. `cron.mjs recovery` says whether the pass is on (exit 1 when it is off).
 | An Opus step that used up its attempts in its slot | Raised to Fable once, as a reset: a fresh attempt count, the reason in its log |
 | Attempts used up (the lander's builds too) | Stays `failed`, ONE alert to Brett. Only a reset moves it on: `orchestrator.mjs retry <build>` |
 | A build not marked landed whose every step branch is already in `origin/main` (the squash merge of its PR, a merge the lander resolved, a deleted branch by its noted commits) | `landed`, with the merging PR and the merge commit: the rule "keep landed", `framework/cli/watchdog-keep-landed.mjs` (`scan` shows its verdicts). The store's guards still judge the write; a refusal is logged, never forced |
+| The lander saying the same line for a build 5 passes in a row with no change of head, PR or status (90 passes for a line that says work is under way: CI is running, a fix session works) | A stall (lander-stall@1, `lander-stall.mjs`; its `scan` shows what it sees): the row `lander/stalls/<build>.json` is written through the data store, one lander pass is run for the build (`run.mjs tick --only`), ONE alert goes to the phone (`watchdog.lander-stall`) and a note onto the build. The row follows the stall and is cleared when the lander moves on; a row cleared by hand re-arms the rule |
 
 Waiting is not stuck: a `split` build has no time budget at all while any build holds the active place, and a build
 that failed while active still holds it (the contract's `holdsActive`; Nov 21 2026: four builds were failed and given up
@@ -66,5 +67,6 @@ node deploy/watchdog/layer2.mjs scan | run | status | settings | set key=valueâ€
 node deploy/watchdog/layer3.mjs check | run
 node deploy/watchdog/audits.mjs run [--force] | status | handoff
 node deploy/watchdog/cron.mjs install [--dir /opt/axf] | status | recovery | print | remove
+node deploy/watchdog/lander-stall.mjs scan [--json]
 node --test deploy/watchdog/*.test.mjs
 ```

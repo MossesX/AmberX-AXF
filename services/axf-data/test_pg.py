@@ -619,6 +619,41 @@ def test_account_switches_table():
         assert st.fetchone("SELECT table_name FROM keys WHERE ns='accounts' AND path='other.json'")['table_name'] == ''
 
 
+def test_lander_stalls_table():
+    """lander: a stall is a lander_stalls row keyed by its id; open stalls are a query on state, and a cleared stall stays as a row."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        new = J(**{'if-none-match': '*'})
+        stall = {'$axf': 'lander-stall@1', 'id': 'x-gallery-20261206T011600', 'build': 'x-gallery-photo-video-gallery-app-2',
+                 'line': 'fix attempt 1 is on main, and main is not merged into the build yet: CI runs on the merged head only', 'passes': 5,
+                 'since': '2026-12-06T01:16:00.000Z', 'lastSeenAt': '2026-12-06T01:20:00.000Z', 'state': 'stalled', 'action': 'merge-main', 'alertedAt': '2026-12-06T01:20:05.000Z',
+                 'clearedBy': '', 'clearedAt': '', 'head': '60d0a8f2b', 'pr': 1105}
+        other = {**stall, 'id': 'demo-20261206T020000', 'build': 'demo', 'line': 'waiting for CI', 'passes': 'many', 'action': '', 'alertedAt': ''}
+        url = f"/v1/lander/stalls/{stall['id']}.json"
+        r = c.put(url, content=json.dumps(stall), headers=new)
+        assert r.status_code == 200
+        assert c.put(f"/v1/lander/stalls/{other['id']}.json", content=json.dumps(other), headers=new).status_code == 200
+        assert c.get(url, headers=H()).json() == json.loads(canonical(stall))
+        assert st.fetchall('SELECT schema, id, build, line, passes, since, last_seen_at, state, action, alerted_at, cleared_by, cleared_at, extra FROM lander_stalls ORDER BY id') == [
+            {'schema': 'lander-stall@1', 'id': 'demo-20261206T020000', 'build': 'demo', 'line': 'waiting for CI', 'passes': None, 'since': '2026-12-06T01:16:00.000Z',
+             'last_seen_at': '2026-12-06T01:20:00.000Z', 'state': 'stalled', 'action': '', 'alerted_at': '', 'cleared_by': '', 'cleared_at': '',
+             'extra': {'head': '60d0a8f2b', 'pr': 1105, 'passes': 'many'}},
+            {'schema': 'lander-stall@1', 'id': 'x-gallery-20261206T011600', 'build': 'x-gallery-photo-video-gallery-app-2', 'line': stall['line'], 'passes': 5,
+             'since': '2026-12-06T01:16:00.000Z', 'last_seen_at': '2026-12-06T01:20:00.000Z', 'state': 'stalled', 'action': 'merge-main', 'alerted_at': '2026-12-06T01:20:05.000Z',
+             'cleared_by': '', 'cleared_at': '', 'extra': {'head': '60d0a8f2b', 'pr': 1105}}]
+        assert c.get(f"/v1/lander/stalls/{other['id']}.json", headers=H()).json()['passes'] == 'many'   # a value that does not fit its column stays in extra
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='lander' AND path=%s", (f"stalls/{stall['id']}.json",))['table_name'] == 'lander_stalls'
+        cleared = {**stall, 'passes': 7, 'lastSeenAt': '2026-12-06T01:22:00.000Z', 'state': 'cleared', 'clearedBy': 'watchdog', 'clearedAt': '2026-12-06T01:23:00.000Z'}
+        assert c.put(url, content=json.dumps(cleared), headers=J(**{'if-match': c.get(url, headers=H()).headers['etag']})).status_code == 200
+        assert st.fetchone('SELECT passes, state, cleared_by, cleared_at FROM lander_stalls WHERE id=%s', (stall['id'],)) == {
+            'passes': 7, 'state': 'cleared', 'cleared_by': 'watchdog', 'cleared_at': '2026-12-06T01:23:00.000Z'}, 'a cleared stall is the same row'
+        assert st.fetchall("SELECT build FROM lander_stalls WHERE state='stalled'") == [{'build': 'demo'}], 'open stalls are a query'
+        assert c.put('/v1/lander/other.json', content='{"a":1}', headers=new).status_code == 200   # the namespace is open to other records; only stalls/ are rows
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='lander' AND path='other.json'")['table_name'] == ''
+        names = {t['name']: t for t in c.get('/v1/_meta/tables', headers=H()).json()['tables']}
+        assert names['lander_stalls']['group'] == 'domain' and names['lander_stalls']['rows'] == 2 and 'lander-stall@1' in names['lander_stalls']['holds']
+
+
 def test_xgallery_tables():
     """X Gallery (namespace xgallery) is rows from its first write: media, albums, posts, comments, likes, share links."""
     with PgEnv() as c:

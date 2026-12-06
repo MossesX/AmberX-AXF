@@ -28,6 +28,11 @@
  *     the third attempt it is on the systems check). Never a CI skip, never a fix on the fix's branch.
  *     Fix on main → the original: main merged into its branch, only the checks that were red read on the merged head
  *     (verdict fixed-by-pr), merged. Red again there → the next fix attempt.
+ *     "Main is merged into the build" is read from git, never from the record: a head the record does not name as the
+ *     merged one (a later PR of the same build, a head someone pushed) gets main fetched and proven (fetch-main.mjs),
+ *     and when main is not an ancestor of it main is merged in and pushed on that pass; CI runs on the merged head.
+ *   A merge of main starts with a proven fetch (fetch-main.mjs: the local main is the commit the remote names). A fetch
+ *   that failed merges nothing and records nothing: "fetch failed, attempt N", and the next pass fetches again.
  *   CI is green only when every check run on the head (all pages) ended `success` and every required check reported.
  *   The gate's build rules run inside running-ci, once per green head, in a worktree of the PR branch; rules that
  *   could not run are a failure, never a pass.
@@ -120,6 +125,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from './lander-core.mjs';
 import * as G from './git.mjs';
+import { fetchMain as verifiedFetchMain } from './fetch-main.mjs';
 import { makeStore, memoryStore } from './store.mjs';
 import * as LS from './settings.mjs';
 import { trackingPath } from './land-rules.mjs';
@@ -477,7 +483,7 @@ export function defaultCodeRefresh(s) {
   };
 }
 
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixAlive = defaultFixAlive(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, afterFix, flow, expectLaunch = defaultExpectLaunch(s), dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixAlive = defaultFixAlive(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, afterFix, flow, expectLaunch = defaultExpectLaunch(s), fetchMain = verifiedFetchMain, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -868,6 +874,57 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const markRepulled = async () => {
       let r = { ok: true }; try { r = (await hold.repulled(b.id)) || r; } catch (e) { r = { ok: false, why: str(e.message, 200) }; }
       if (r.ok === false) log(L.say(b, `main hold: repulled was not recorded (${r.why || 'no answer'}): marked again on the next tick`));
+    };
+    /**
+     * Main, fetched and proven, before it is merged anywhere (fetch-main.mjs: the local main is the commit the remote
+     * names, or it is not fetched). A fetch that failed is never taken as done: nothing is merged or written, the pass
+     * stops and the next one fetches again. Failed passes in a row are counted per build in the lander's data folder
+     * (fetch-main.json), so the line says which attempt this is. → the verified sha, or '' (said, and `out.waiting` set).
+     */
+    const freshMain = async (what) => {
+      let r = null;
+      try { r = await fetchMain({ cwd: s.repo, remote: s.remote, base: s.base, git }); } catch (e) { r = { ok: false, sha: '', attempts: 0, error: str(e?.message || e, 200) }; }
+      const file = join(s.dataDir, 'fetch-main.json');
+      const fails = G.readJson(file, {}) || {};
+      if (r?.ok === true && str(r.sha, 64)) {
+        if (fails[b.id]) { delete fails[b.id]; try { G.writeJson(file, fails); } catch { /* the count is only for the log line */ } }
+        return str(r.sha, 64);
+      }
+      const n = (Number(fails[b.id]?.n) || 0) + 1;
+      const why = str(r?.error, 200) || 'no answer';
+      try { G.writeJson(file, { ...fails, [b.id]: { n, at, error: why } }); } catch { /* the count is only for the log line */ }
+      act(`fetch failed, attempt ${n}: main could not be fetched and verified before ${what} (${why}). Nothing is merged; tried again on the next pass`);
+      out.waiting = `fetch failed, attempt ${n} (${why}): main is merged on the next pass`;
+      return '';
+    };
+    /**
+     * A fix for this build is on main and no CI run is allowed on `head` (L.mayRunCi: the record does not name it as
+     * the head main was merged into). Whether main is in the head is read from git, never from the record: main is
+     * fetched and proven, and when it is not an ancestor of the head it is merged into the branch now, by the same merge
+     * every pull of main uses (G.pullMain), and pushed. The record then names the head that holds main, so CI runs on it.
+     * → '' (main is in `head`: carry on), 'running-ci' (merged: a new head), 'stop', or a failure.
+     */
+    const mainIntoBuild = async ({ branch, head, link, pr }) => {
+      const mainSha = await freshMain(`it is merged into PR #${pr}`);
+      if (!mainSha) return 'stop';
+      const was = Number(b.landing?.onFix?.attempt) === link.attempt ? b.landing.onFix : null;
+      const fixB = known.get(link.build) || null;
+      const fixSha = str(was?.sha || fixB?.landing?.lastMerge?.sha || fixB?.landed?.sha, 64);
+      // the fix build's own merge when the store still has it, else the proven main the fix is in
+      const on = { attempt: link.attempt, pr: Number(was?.pr) || link.pr, sha: fixSha || mainSha, checks: Array.isArray(was?.checks) ? was.checks : [], failedHead: str(was?.failedHead || b.failure?.head, 64) };
+      if (git(['merge-base', '--is-ancestor', mainSha, head]).code === 0) {
+        if (!write({ landing: { onFix: { ...on, head, at } }, note: `Lander: fix attempt ${link.attempt} is on main and main (${mainSha.slice(0, 9)}) is in PR #${pr} at ${head.slice(0, 9)} (read from git): CI runs on this head.` })) return 'stop';
+        act(`main (${mainSha.slice(0, 9)}) is in PR #${pr} at ${head.slice(0, 9)}: CI runs on it`);
+        return '';
+      }
+      const r = G.pullMain({ s, git, branch, force: true, log, theirsFor: fixSha ? G.filesOfCommit({ git, sha: fixSha }) : [] });
+      if (r.conflicts) return fail('clash-main', { why: `merging main into ${branch} conflicts in code (${r.conflicts.slice(0, 4).join(', ')})`, pr });
+      if (!r.ok) return fail('infra', { why: r.error, pr });
+      const merged = str(r.sha, 64);
+      if (!merged || merged === head || git(['merge-base', '--is-ancestor', mainSha, merged]).code !== 0) return fail('infra', { why: `main (${mainSha.slice(0, 9)}) was merged into ${branch} and is not in its head (${merged.slice(0, 9) || 'no head'})`, pr, head: merged || head });
+      if (!write({ landing: { ...NEW_HEAD, mainPull: { head: merged, at }, onFix: { ...on, head: merged, at } }, note: `Lander: fix attempt ${link.attempt} is on main and main (${mainSha.slice(0, 9)}) was not in PR #${pr} (${head.slice(0, 9)}): main merged into ${branch} (${merged.slice(0, 9)}); CI runs on the merged head.` })) return 'stop';
+      act(`main merged into PR #${pr} (${merged.slice(0, 9)}): main (${mainSha.slice(0, 9)}) was not in ${head.slice(0, 9)}`);
+      return 'running-ci';
     };
     const repullOwed = async () => {
       if (owed !== undefined) return owed;
@@ -1288,6 +1345,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         // (Nov 28 2026) "as it is" is for a head CI has already run on: its one run is spent. A PR whose head has no CI
         // gets main first, so the one run the lander starts is on the code that merges
         if (!L.isLanderBranch(branch) && !force && !onFix && await ciSeenOn(str(pr?.head?.sha, 64) || git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${branch}`]).out)) { act(`PR #${g.inFlight.pr} is tried as it is: main is pulled in only if the merge is refused`); return 'running-ci'; }
+        // never a merge of a main that was not fetched: main is fetched and proven first, or this pass merges nothing
+        if (!(await freshMain(`it is merged into PR #${g.inFlight.pr}`))) return 'stop';
         // a file the fix PR itself changed takes the fix's version when both sides touched it
         const r = G.pullMain({ s, git, branch, force, dry, log, theirsFor: onFix?.sha ? G.filesOfCommit({ git, sha: onFix.sha }) : [] });
         if (onFix && r.ok && !dry) {
@@ -1317,6 +1376,14 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         if (!head) return fail('infra', { why: `${branch} is not on GitHub` });
         // before CI is read or started: a head with no diff against main has nothing to test and nothing to merge
         { const r = await alreadyLanded('before CI runs'); if (r) return r; }
+        // a fix for this build is on main and the record does not name this head as the one main was merged into
+        // (L.mayRunCi would only say "main is not merged into the build yet", every pass): git decides. Main is fetched
+        // and proven; not an ancestor of the head → it is merged in and pushed now, and CI runs on the merged head
+        const link = F.lastFixPr(b);
+        if (!dry && link?.state === 'fix-landed' && (L.onFixAttempt(b) !== link.attempt || str(b.landing?.onFix?.head, 64) !== head)) {
+          const r = await mainIntoBuild({ branch, head, link, pr: g.inFlight.pr });
+          if (r) return r;
+        }
         let runs = [];
         try { runs = await checksOf(head); } catch (e) { out.waiting = `CI can't be read (${e.message})`; return 'stop'; }
         // the CI clocks start at the status change, or at the last pull of main into the PR (a new head: CI starts over)

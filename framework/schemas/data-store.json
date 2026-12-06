@@ -151,6 +151,13 @@
       ],
       "today": "/projects/amberx-axf/_data/accounts"
     },
+    "lander": {
+      "label": "Lander stalls",
+      "kinds": [
+        "record"
+      ],
+      "today": "/projects/amberx-axf/_data/lander"
+    },
     "xgallery": {
       "label": "X Gallery media, albums, posts, comments, likes and share links",
       "kinds": [

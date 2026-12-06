@@ -292,6 +292,10 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
     from . import fix_merge
     fix_merge.register(reg, OWNER)
 
+    # a build the lander is stuck on (a line repeated pass after pass, the watchdog's lander/stalls row); auto fix clears it
+    from . import lander_stall
+    lander_stall.register(reg, OWNER)
+
     if github_svc is not None:
         register_github(reg, github_svc)
 
