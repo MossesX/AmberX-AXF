@@ -1,0 +1,54 @@
+{
+ "$axf": "asset@1",
+ "type": "skin",
+ "id": "xgallery-look-ember",
+ "name": "xgallery-look: Ember",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Ember: the mockup as built: warm near-black with an ember-orange accent, cream paper by day, a labelled side nav, soft 12 px cards and a mosaic with a clear gutter. Shown in its dark theme first; it ships both.",
+ "tags": [
+  "ui-choice",
+  "choice-set:xgallery-look",
+  "choice-option:ember"
+ ],
+ "data": {
+  "layoutTheme": "xgallery",
+  "colorTheme": "xgallery-dark",
+  "colorThemes": {
+   "light": "xgallery-light",
+   "dark": "xgallery-dark"
+  },
+  "styleTheme": "xgallery",
+  "behaviorTheme": "standard",
+  "assets": {
+   "nav-menu": "xgallery",
+   "toolbar": "xgallery",
+   "banner": "xgallery",
+   "container": "xgallery-post-card",
+   "theme-switch": "xgallery-day-night",
+   "density": "xgallery",
+   "sizing": "xgallery",
+   "typography": "standard",
+   "button": "rounded-solid",
+   "tab-group": "pills",
+   "branding": "amberx",
+   "app-menu": "default-xgallery-appmenu",
+   "context-menu": "compact-classic",
+   "dialog": "centered-modal",
+   "popup": "corner-solid"
+  },
+  "preview": {
+   "caption": "Ember: the mockup as built: warm near-black with an ember-orange accent, cream paper by day, a labelled side nav, soft 12 px cards and a mosaic with a clear gutter."
+  },
+  "extras": {
+   "spacing": "regular",
+   "hidden": {
+    "banner": false,
+    "toolbar": false,
+    "nav-menu": false,
+    "app-menu": true
+   }
+  },
+  "iconPack": "amberx-outline"
+ }
+}

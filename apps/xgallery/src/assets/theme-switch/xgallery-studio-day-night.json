@@ -1,0 +1,22 @@
+{
+  "$axf": "asset@1",
+  "type": "theme-switch",
+  "id": "xgallery-studio-day-night",
+  "name": "X Gallery Studio day / night",
+  "version": "1.0.0",
+  "description": "Switches X Gallery Studio between its light and dark colour themes (xgallery-studio-light, xgallery-studio-dark).",
+  "author": "AmberX AXF",
+  "tags": [
+    "theme-switch",
+    "xgallery",
+    "clean"
+  ],
+  "data": {
+    "light": "xgallery-studio-light",
+    "dark": "xgallery-studio-dark",
+    "show": "icon",
+    "lightLabel": "Light",
+    "darkLabel": "Dark",
+    "tooltip": "Switch between the light and dark look"
+  }
+}

@@ -13,7 +13,7 @@
 #      (snapshots, engine state, a SQLite store that has not moved yet) and `axf-data-pg` (the Postgres data directory)
 #   3. writes service tokens once into $CONF (0600): conf/tokens.json holds only their SHA-256 (mounted read-only into
 #      the container), conf/env/<service>.env holds AXF_DATA_URL + AXF_DATA_TOKEN for the console, the orchestrator,
-#      axHub and the CLI; conf/env/postgres.env holds the database password, made once; nothing secret goes to the repo
+#      axHub, the CLI and X Gallery; conf/env/postgres.env holds the database password, made once; nothing secret goes to the repo
 #      or the log
 #   4. runs `axf-data-db` (postgres:16-alpine, Brett's Nov 6 choice) on that network only, no -p, waits for pg_isready
 #   5. if the volume holds a SQLite store that is not on Postgres yet: backup first, copy, counts + manifests checked
@@ -48,7 +48,8 @@ BACKUPS="${AXF_DATA_BACKUPS:-/root/hub/data/axf-data/backups}"
 PLUGINS_DIR="${AXF_DATA_PLUGINS_DIR:-/opt/axf/.axf-console/plugins}"
 # axHub's container joins too: it routes notes / builds / settings tools to axf-data (deploy/axhub/axf-data.downstream.json)
 CLIENTS="${AXF_DATA_CLIENTS:-axf-console ${AXHUB_CONTAINER:-axhub}}"
-SERVICES=(console orchestrator axhub cli)
+# xgallery: X Gallery's server (deploy/install-xgallery.sh reads conf/env/xgallery.env); its own namespace only
+SERVICES=(console orchestrator axhub cli xgallery)
 say() { printf '[axf-data] %s\n' "$*"; }
 
 context() {
@@ -89,6 +90,7 @@ grants_for() {
     orchestrator) printf '%s' '{"builds":["read","write","append"],"planner":["read","write","append"],"ui-review":["read","write"],"changes":["read","write"],"console/agent-slots":["read","write"],"console/framework":["read","write"],"console/projects":["read","write"],"console/project.manifest.json":["read","write"],"sessions":["append"]}' ;;
     axhub) printf '%s' '{"notes":["read","write","append"],"builds":["read","write","append"],"settings":["read","write"],"planner":["read","write","append"],"ui-review":["read"],"changes":["read"]}' ;;
     cli) printf '%s' '{"*":["admin"]}' ;;
+    xgallery) printf '%s' '{"xgallery":["read","write","append"]}' ;;
   esac
 }
 for svc in "${SERVICES[@]}"; do

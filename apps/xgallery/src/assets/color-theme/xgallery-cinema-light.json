@@ -1,0 +1,35 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "xgallery-cinema-light",
+  "name": "X Gallery Cinema Light",
+  "version": "1.0.0",
+  "description": "X Gallery Cinema by day: off-white gallery wall, white cards, ink text, antique gold accent.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "xgallery",
+    "dramatic"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#fafaf8",
+      "surface": "#ffffff",
+      "surface2": "#f0efeb",
+      "surface3": "#e4e3dd",
+      "text": "#111111",
+      "muted": "#66655f",
+      "border": "#dcdbd4",
+      "accent": "#8a6400",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(138,100,0,0.12)",
+      "danger": "#c4302f",
+      "success": "#1f7a50",
+      "warning": "#8a6400",
+      "info": "#2259b8",
+      "focus": "#8a6400",
+      "shadow": "rgba(17,17,17,0.16)"
+    }
+  }
+}

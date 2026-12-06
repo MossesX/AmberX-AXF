@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "nav-menu",
+  "id": "xgallery-studio",
+  "name": "X Gallery Studio",
+  "version": "1.0.0",
+  "description": "X Gallery Studio navigation: pills across the top on desktop, an icon strip along the bottom on a phone. Its entries are the screens the app finds (each view's nav export: label, icon, order), so the asset names none.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "clean"
+  ],
+  "data": {
+    "style": "pills",
+    "sections": [],
+    "density": "regular",
+    "indicator": "fill",
+    "showIcons": true,
+    "builtFor": "app:xgallery"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "container",
+  "id": "xgallery-studio-post-card",
+  "name": "X Gallery Studio post card",
+  "version": "1.0.0",
+  "description": "The feed's post card under X Gallery Studio: a roomy lifted post card with 24 px corners and a soft shadow.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "clean",
+    "post-card"
+  ],
+  "data": {
+    "variant": "card",
+    "header": "plain",
+    "padding": "lg",
+    "elevation": 1,
+    "collapsible": false
+  }
+}
