@@ -1,0 +1,134 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-x-gallery-bring-back-steps-21-22-server",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-06T14:41:10Z",
+ "build": {
+  "id": "x-gallery-bring-back-steps-21-22-server",
+  "title": "X Gallery: bring back steps 21 and 22 with the server tests passing",
+  "profile": "all",
+  "category": "",
+  "priority": "P2",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "X Gallery's last PR #1105 (steps s21 \"register the app with the framework and CI\" and s22 \"end-to-end API test, browser smoke and the build report\") was merged into main at 9:01 PM ET on Dec 5 2026 before its CI finished, on Brett's order (merge it, test it, undo it if it fails). CI run 47595236729 on the same code failed in the job \"X Gallery (React/TS) + Python API\", step \"X Gallery server tests (pytest)\"; the re-bake, typecheck and build step before it passed. The merge (commit 074542df) was reverted through a revert PR, so main carries X Gallery steps 1 to 20 and not 21 and 22.\n\nDo: read the failed pytest output of run 47595236729 (job 145910672118), fix the cause on the X Gallery server or its tests, bring back the two steps (the branch lander/x-gallery-photo-video-gallery-app-2-4 and the step branches claude/x-gallery-photo-video-gallery-app-2--s21 and --s22 still hold the work), and land them as one PR with CI green. Then X Gallery's go-live on xgallery.amberxai.com can follow.\n\nInclude the API and the console screen. No docs steps.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# X Gallery: bring back steps 21 and 22 with the server tests passing: step s5\n\nBuild x-gallery-bring-back-steps-21-22-server (Pipeline 2.0), step s5 of 5. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/x-gallery-bring-back-steps-21-22-server--s5 (already cut from main) · branch claude/x-gallery-bring-back-steps-21-22-server--s5.\n\n## Your step\nTests and the report. In a scratch merge of this build's step branches (not committed to this step's branch), run what the CI job \"X Gallery (React/TS) + Python API\" runs: re-bake, typecheck, build, the X Gallery server pytest suite and the browser smoke. Also run node framework/cli/axf.mjs validate apps/xgallery, project.mjs validate --all, tracker.mjs --check and check-json-data-writes.mjs. Write _claude/builds/reports/x-gallery-bring-back-steps-21-22-server.md with: why PR #1105 was reverted, the exact pytest failure from run 47595236729, the cause and the fix, what was brought back from s21 and s22 (API, console screen, CI job, smoke), test results before and after, and what is left for go-live on xgallery.amberxai.com. Commit only the report.\n\nFiles: _claude/builds/reports/x-gallery-bring-back-steps-21-22-server.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nX Gallery's last PR #1105 (steps s21 \"register the app with the framework and CI\" and s22 \"end-to-end API test, browser smoke and the build report\") was merged into main at 9:01 PM ET on Dec 5 2026 before its CI finished, on Brett's order (merge it, test it, undo it if it fails). CI run 47595236729 on the same code failed in the job \"X Gallery (React/TS) + Python API\", step \"X Gallery server tests (pytest)\"; the re-bake, typecheck and build step before it passed. The merge (commit 074542df) was reverted through a revert PR, so main carries X Gallery steps 1 to 20 and not 21 and 22.\n\nDo: read the failed pytest output of run 47595236729 (job 145910672118), fix the cause on the X Gallery server or its tests, bring back the two steps (the branch lander/x-gallery-photo-video-gallery-app-2-4 and the step branches claude/x-gallery-photo-video-gallery-app-2--s21 and --s22 still hold the work), and land them as one PR with CI green. Then X Gallery's go-live on xgallery.amberxai.com can follow.\n\nInclude the API and the console screen. No docs steps.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-x-gallery-bring-back-steps-21-22-server--s1--sully",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-06T12:52:53.405Z",
+   "endedAt": "2026-12-06T12:55:10.488Z",
+   "exit": 0,
+   "costUsd": 0.831
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Bring back the framework and CI half of step s21 (register X Gallery with the framework and CI). Diff claude/x-gallery-photo-video-gallery-app-2--s21 (and lander/x-gallery-photo-video-gallery-app-2-4) against main, and re-apply only its changes under .github/workflows/, framework/ (schemas, catalog, plan, spec baselines), the root project.manifest.json, tracker.json and deploy/. That includes the job \"X Gallery (React/TS) + Python API\" with its re-bake, typecheck, build and \"X Gallery server tests (pytest)\" steps. Do not touch apps/xgallery/ or apps/console-web/. Regenerate generated files (node framework/cli/tracker.mjs, axf.mjs schemas if needed) and run node framework/cli/project.mjs validate --all and tracker.mjs --check. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T12:52:53.405Z",
+   "doneAt": "2026-12-06T12:54:47.528Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Bring back the console half of step s21: the X Gallery console screen and its API. Diff the s21 branch against main and re-apply only its changes under apps/console-web/ (the X Gallery screen or card in the console, its plugin or server routes, console-control targets, help stub). Follow the asset-token and framework-controls rules and append any new control@1 targets last. Run the console typecheck and check-theme.mjs, check-controls.mjs and check-console-control.mjs on the touched files. Do not touch apps/xgallery/, framework/ or .github/. Commit.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T12:54:47.528Z",
+   "doneAt": "2026-12-06T12:54:54.699Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Fix the failing server tests and bring back the API half of step s22. Read the failed pytest output of CI run 47595236729, job 145910672118 (gh run view 47595236729 --job 145910672118 --log-failed, token from framework/cli/github-token.mjs). Re-apply the end-to-end API test and any other apps/xgallery/server/ changes from claude/x-gallery-photo-video-gallery-app-2--s22 (and server changes from s21, if any). Reproduce the failure locally (pip install -r requirements.txt, pytest in apps/xgallery/server) with a clean environment like CI (AXF_DATA_DIR=off, no hub mounts, no leftover local state). Fix the real cause in the server code or the tests: no skipped, xfail or deleted tests. Finish with the whole X Gallery server pytest suite passing twice in a row from a clean checkout. Touch only apps/xgallery/server/. Commit.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T12:54:54.699Z",
+   "doneAt": "2026-12-06T12:55:17.951Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Bring back the web half of step s22: the browser smoke and the rest of the app-side registration. Diff the s21 and s22 branches against main and re-apply only their changes under apps/xgallery/ outside server/ (browser smoke script under apps/xgallery/scripts/ or tests/, package.json scripts, apps/xgallery/project.manifest.json, axf.lock.json, src changes), plus the original build's report _claude/builds/reports/x-gallery-photo-video-gallery-app-2.md and its _claude/builds/shipped/ manifest if s22 carried them. Re-bake src/axf the way CI does, then run npm ci, typecheck and build in apps/xgallery, wrapped in node framework/cli/agent-slots.mjs heavy --. Run the browser smoke against the built app. Do not touch apps/xgallery/server/. Commit.",
+   "model": "Fable",
+   "estimate": "13 min",
+   "estimateMin": 13,
+   "startedAt": "2026-12-06T12:55:17.951Z",
+   "doneAt": "2026-12-06T13:01:25.891Z",
+   "actualMin": 6,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Tests and the report. In a scratch merge of this build's step branches (not committed to this step's branch), run what the CI job \"X Gallery (React/TS) + Python API\" runs: re-bake, typecheck, build, the X Gallery server pytest suite and the browser smoke. Also run node framework/cli/axf.mjs validate apps/xgallery, project.mjs validate --all, tracker.mjs --check and check-json-data-writes.mjs. Write _claude/builds/reports/x-gallery-bring-back-steps-21-22-server.md with: why PR #1105 was reverted, the exact pytest failure from run 47595236729, the cause and the fix, what was brought back from s21 and s22 (API, console screen, CI job, smoke), test results before and after, and what is left for go-live on xgallery.amberxai.com. Commit only the report.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T13:01:25.891Z",
+   "doneAt": "2026-12-06T13:04:49.906Z",
+   "actualMin": 3,
+   "done": true
+  }
+ ],
+ "branch": "claude/x-gallery-bring-back-steps-21-22-server--s1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1122,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1122"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-06T14:36:02.617Z",
+ "landedAt": "2026-12-06T14:36:02.617Z",
+ "files": [],
+ "areas": [],
+ "tests": [
+  {
+   "name": "Brett sets the owner password once: docker run --rm -it xgallery:latest python -m server.routes.auth, then XGALLERY_OWNER_PASSWORD_HASH='…' sudo bash deploy/install-xgallery.sh.",
+   "command": "docker run --rm -it xgallery:latest python -m server.routes.auth",
+   "result": "unknown",
+   "detail": ""
+  }
+ ],
+ "uiReview": [],
+ "cost": {
+  "usd": 0.831,
+  "estimated": false,
+  "tokens": {
+   "input": 32,
+   "output": 891,
+   "cacheRead": 361610,
+   "cacheWrite": 26394
+  }
+ },
+ "report": "_claude/builds/reports/x-gallery-bring-back-steps-21-22-server.md",
+ "open": []
+}
