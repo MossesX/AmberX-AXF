@@ -853,7 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 14:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → assigning-models (all) · orchestrator
 - 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → ready, note (all) · orchestrator
 - 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
@@ -1253,6 +1252,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 21:17 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
 - 2026-12-06 21:19 UTC · `tt-deploy-fix` → merging-main (all) · lander
 - 2026-12-06 21:19 UTC · `tt-deploy-fix` → landed, merged, note (all) · lander
+- 2026-12-06 21:19 UTC · `tt-deploy-fix` note (all) · watchdog
 
 ## Token passes (log)
 
