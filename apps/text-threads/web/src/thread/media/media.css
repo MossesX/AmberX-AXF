@@ -1,0 +1,131 @@
+/* Inline media and the photo lightbox: layout only. The surfaces and controls are the framework's (fx-dialog,
+   fx-backdrop, fx-iconbtn, fx-btn); every colour, size and spacing below is an --fx token. */
+
+.tt-media {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-sm);
+  width: min(100%, calc(var(--fx-space) * 40));
+  max-width: 100%;
+}
+
+/* Photos: a reserved box per photo (fixed aspect ratio), so lazy loading never moves the thread. */
+.tt-media__photos {
+  display: grid;
+  gap: var(--fx-dens-gap-2xs);
+  border-radius: var(--fx-radius-md);
+  overflow: hidden;
+}
+.tt-media__photos--c1 { grid-template-columns: 1fr; }
+.tt-media__photos--c2 { grid-template-columns: repeat(2, 1fr); }
+.tt-media__photos--c3 { grid-template-columns: repeat(3, 1fr); }
+
+.tt-media__photo {
+  all: unset;
+  display: block;
+  position: relative;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--fx-surface2);
+  cursor: zoom-in;
+}
+.tt-media__photos--c1 .tt-media__photo { aspect-ratio: 4 / 3; }
+.tt-media__photo:focus-visible { outline: var(--fx-border-w) solid var(--fx-accent); outline-offset: calc(var(--fx-border-w) * -2); }
+.tt-media__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tt-media__photos--c1 .tt-media__photo img { object-fit: contain; }
+
+/* Video: the browser's player in a reserved 16:9 box; nothing loads until play (preload=none). */
+.tt-media__video {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--fx-radius-md);
+  overflow: hidden;
+  background: var(--fx-surface2);
+}
+.tt-media__video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tt-media__audio {
+  display: block;
+  width: 100%;
+}
+
+/* Download chip: a framework button laid out as name + size. */
+.tt-media__file {
+  max-width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  text-decoration: none;
+}
+.tt-media__file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-media__file-size {
+  flex: none;
+  color: var(--fx-muted);
+}
+
+/* Lightbox: the framework dialog stretched to the viewport, the photo fitted inside its body. */
+.tt-lightbox-backdrop { padding: var(--fx-dens-gap-xl); }
+:where([data-fx-narrow]) .tt-lightbox-backdrop { padding: 0; }
+
+.tt-lightbox {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+:where([data-fx-narrow]) .tt-lightbox { border-radius: 0; }
+
+.tt-lightbox__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt-lightbox__count {
+  flex: none;
+  color: var(--fx-muted);
+  font-size: var(--fx-type-scale-sm);
+}
+
+.tt-lightbox__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--fx-dens-gap-md);
+}
+.tt-lightbox__img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tt-lightbox__prev,
+.tt-lightbox__next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+.tt-lightbox__prev { left: var(--fx-dens-gap-md); }
+.tt-lightbox__next { right: var(--fx-dens-gap-md); }
