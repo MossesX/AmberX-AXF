@@ -853,89 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-04 12:20 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:23 UTC · `watchdog-fix-unknown-started-axf-12` added (1 steps) (all) · orchestrator
-- 2026-12-04 12:23 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · orchestrator
-- 2026-12-04 12:23 UTC · `watchdog-fix-unknown-started-axf-12` → splitting (all) · orchestrator
-- 2026-12-04 12:23 UTC · `watchdog-fix-unknown-started-axf-12` → split (all) · orchestrator
-- 2026-12-04 12:23 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:23 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s1 done (all) · headless
-- 2026-12-04 12:23 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:24 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:25 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:25 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s10 done (all) · headless
-- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:26 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s12 undone (all) · headless
-- 2026-12-04 12:27 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:27 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:28 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:28 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s13 done (all) · headless
-- 2026-12-04 12:28 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 12:54 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · Brett (voice order relayed by Claude)
-- 2026-12-04 12:56 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
-- 2026-12-04 12:59 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
-- 2026-12-04 13:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
-- 2026-12-04 16:56 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
-- 2026-12-04 17:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
-- 2026-12-04 17:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` → failed, note (all) · watchdog
-- 2026-12-04 17:02 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` → building, note (all) · watchdog
-- 2026-12-04 20:58 UTC · `x-gallery-photo-video-gallery-app-2` added (0 steps) (fresh-dec-4) · Brett (voice)
-- 2026-12-04 20:58 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · console
-- 2026-12-04 20:59 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · watchdog
-- 2026-12-04 20:59 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · console
-- 2026-12-04 21:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:00 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:01 UTC · `watchdog-fix-unknown-started-axf-11` → pulling-main (all) · orchestrator
-- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` branch lander/watchdog-fix-unknown-started-axf-11, PR 1098, note (all) · orchestrator
-- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → assigning-models (all) · orchestrator
-- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → ready, note (all) · orchestrator
-- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
-- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → sending (all) · orchestrator
-- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` → building (all) · orchestrator
-- 2026-12-04 21:02 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
-- 2026-12-04 21:03 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · watchdog
-- 2026-12-04 21:03 UTC · `watchdog-fix-unknown-started-axf-12` note (all) · watchdog
-- 2026-12-04 21:03 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s12 done (all) · headless
-- 2026-12-04 21:06 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:06 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:07 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:07 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s14 done (all) · headless
-- 2026-12-04 21:07 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` added (1 steps) (all) · orchestrator
-- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` note (all) · orchestrator
-- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` → splitting (all) · orchestrator
-- 2026-12-04 21:08 UTC · `watchdog-fix-unknown-started-axf-13` → split (all) · orchestrator
-- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` added (1 steps) (all) · orchestrator
-- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
-- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` → splitting (all) · orchestrator
-- 2026-12-04 21:10 UTC · `watchdog-fix-unknown-started-axf-14` → split (all) · orchestrator
-- 2026-12-04 21:11 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:11 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` note (all) · orchestrator
-- 2026-12-04 21:11 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` s15 done (all) · headless
-- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` added (1 steps) (all) · orchestrator
-- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
-- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` → splitting (all) · orchestrator
-- 2026-12-04 21:12 UTC · `watchdog-fix-unknown-started-axf-15` → split (all) · orchestrator
-- 2026-12-04 21:20 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
-- 2026-12-04 21:28 UTC · `axhub-raise-per-project-memory-file-cap` added (0 steps) (fresh-dec-4) · Brett (voice)
-- 2026-12-04 21:29 UTC · `axhub-raise-per-project-memory-file-cap` → splitting (fresh-dec-4) · orchestrator
-- 2026-12-04 21:29 UTC · `axhub-raise-per-project-memory-file-cap` → split, note (fresh-dec-4) · orchestrator
-- 2026-12-04 21:32 UTC · `fix-x-gallery-mockup-build-put-live-demo` added (0 steps) (fresh-dec-4) · Brett (voice)
-- 2026-12-04 21:33 UTC · `fix-x-gallery-mockup-build-put-live-demo` → splitting (fresh-dec-4) · orchestrator
-- 2026-12-04 21:33 UTC · `fix-x-gallery-mockup-build-put-live-demo` → split, note (fresh-dec-4) · orchestrator
-- 2026-12-04 21:35 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
-- 2026-12-04 21:35 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
-- 2026-12-04 21:35 UTC · `watchdog-fix-unknown-started-axf-11` → build-complete (all) · headless
-- 2026-12-04 21:36 UTC · `watchdog-fix-unknown-started-axf-11` note (all) · orchestrator
-- 2026-12-04 21:36 UTC · `watchdog-fix-unknown-started-axf-11` → merging-pr, note (all) · lander
 - 2026-12-04 21:36 UTC · `watchdog-fix-unknown-started-axf-11` → pr-pulling-main (all) · lander
 - 2026-12-04 21:37 UTC · `watchdog-fix-unknown-started-axf-11` → running-ci (all) · lander
 - 2026-12-04 21:40 UTC · `axhub-raise-per-project-memory-file-cap` branch claude/axhub-raise-per-project-memory-file-cap-from-500-to-750, note (fresh-dec-4) · reconciler
@@ -1253,6 +1170,89 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 02:21 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
 - 2026-12-06 02:21 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
 - 2026-12-06 02:21 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:21 UTC · `watchdog-rule-nothing-dead-may-hold-line` s8 done (all) · headless
+- 2026-12-06 02:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` s10 done (all) · headless
+- 2026-12-06 02:28 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:28 UTC · `watchdog-rule-nothing-dead-may-hold-line` s14 done (all) · headless
+- 2026-12-06 02:28 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:36 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:36 UTC · `watchdog-rule-nothing-dead-may-hold-line` s13 done (all) · headless
+- 2026-12-06 02:36 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:36 UTC · `watchdog-rule-nothing-dead-may-hold-line` → build-complete (all) · headless
+- 2026-12-06 02:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · orchestrator
+- 2026-12-06 02:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
+- 2026-12-06 02:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` → failed, note (all) · lander
+- 2026-12-06 02:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
+- 2026-12-06 02:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
+- 2026-12-06 02:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
+- 2026-12-06 02:40 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:44 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:45 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:47 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:51 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:52 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:53 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:55 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:57 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:58 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 02:59 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:01 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:03 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
+- 2026-12-06 03:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
+- 2026-12-06 03:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1108 (all) · lander
+- 2026-12-06 03:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
+- 2026-12-06 03:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
+- 2026-12-06 03:07 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:09 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:11 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:12 UTC · `rules-first-every-build-step-knows-runs` added (0 steps) (all) · console-token
+- 2026-12-06 03:13 UTC · `rules-first-every-build-step-knows-runs` → splitting (all) · orchestrator
+- 2026-12-06 03:14 UTC · `rules-first-every-build-step-knows-runs` → split, note (all) · orchestrator
+- 2026-12-06 03:15 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:17 UTC · `no-more-approval-taps-every-console-tool` added (0 steps) (all) · console-token
+- 2026-12-06 03:17 UTC · `no-more-approval-taps-every-console-tool` → splitting (all) · orchestrator
+- 2026-12-06 03:18 UTC · `no-more-approval-taps-every-console-tool` → split, note (all) · orchestrator
+- 2026-12-06 03:19 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:25 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
+- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
+- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1109 (all) · lander
+- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
+- 2026-12-06 03:33 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
+- 2026-12-06 03:33 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:36 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:46 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:50 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:53 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 03:56 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
+- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
+- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1110 (all) · lander
+- 2026-12-06 04:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
+- 2026-12-06 04:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
+- 2026-12-06 04:08 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:19 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:23 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:27 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 04:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 
 ## Token passes (log)
 
