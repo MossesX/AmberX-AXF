@@ -58,6 +58,21 @@ export function busy(env = process.env) {
   return per > LOAD_PER_CORE ? { busy: true, why: `load ${loadavg()[0].toFixed(1)} on ${cpus().length} cores` } : { busy: false };
 }
 
+/**
+ * What a failed audit failed on, in one line for the log: its first failing line (`✗ …`, else its last line) and how
+ * many lines failed. Dec 5 2026: the log said only "verify:exit 1" for a day, and nobody could tell from it that the
+ * check was comparing 332 old Pending items with a store that never held them.
+ */
+export function reasonOf(output, max = 240) {
+  const lines = String(output ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return 'no output';
+  const failing = lines.filter((l) => l.startsWith('✗'));
+  const first = (failing[0] ?? lines[lines.length - 1]).slice(0, max);
+  return failing.length > 1 ? `${first} (+${failing.length - 1} more failing)` : first;
+}
+/** One audit's result as the log shows it: `verify:ok`, or `verify:exit 1 (✗ what failed (+n more failing))`. */
+export const resultLine = (r) => `${r.id}:${r.ok ? 'ok' : `exit ${r.code}${r.reason ? ` (${r.reason})` : ''}`}`;
+
 function runOne(a, env) {
   const started = Date.now();
   const has = (c) => spawnSync('sh', ['-c', `command -v ${c}`], { encoding: 'utf8' }).status === 0;
@@ -65,7 +80,9 @@ function runOne(a, env) {
   const argv = env.AXF_WATCHDOG2_AUDIT_CMD ? ['sh', '-c', env.AXF_WATCHDOG2_AUDIT_CMD.replaceAll('{id}', a.id)] : [...prefix, ...a.cmd];
   const r = spawnSync(argv[0], argv.slice(1), { cwd: REPO, env: { ...env, AXF_ACTOR: 'watchdog', AXF_BUILDS_LIVE: '0' }, encoding: 'utf8', timeout: TIMEOUT_MS });
   const out = `${r.stdout || ''}${r.stderr || ''}`.trim();
-  return { id: a.id, ok: r.status === 0, code: r.status ?? (r.error ? -1 : null), at: new Date().toISOString(), ms: Date.now() - started, tail: out.slice(-800) };
+  const ok = r.status === 0;
+  const reason = ok ? '' : r.error?.code === 'ETIMEDOUT' ? `timed out after ${Math.round(TIMEOUT_MS / 60_000)} min` : r.error ? String(r.error.message || r.error).slice(0, 240) : reasonOf(out);
+  return { id: a.id, ok, code: r.status ?? (r.error ? -1 : null), at: new Date().toISOString(), ms: Date.now() - started, reason, tail: out.slice(-800) };
 }
 
 /** One round: each audit in turn, the box checked before each one. */
@@ -81,9 +98,9 @@ export function runRound({ env = process.env, force = false } = {}) {
     const prev = state.audits[a.id];
     state.audits[a.id] = r;
     result.ran.push(r);
-    logAction(env, { action: 'audit', audit: a.id, ok: r.ok, note: `Watchdog: audit ${a.id} ${r.ok ? 'passed' : `failed (exit ${r.code})`} in ${Math.round(r.ms / 1000)} s.` });
-    // a new failure (or a different one) is one FYI; the same failure again is not
-    if (!r.ok && (!prev || prev.ok || prev.tail !== r.tail)) sendAlert({ source: 'watchdog', key: `watchdog:audit:${a.id}`, severity: 'warning', title: `Watchdog audit ${a.id} failed`, body: `${a.cmd.join(' ')} exited ${r.code}.\n${r.tail.slice(-600)}`, link: 'build-orchestrator.focus:watchdog', meta: { audit: a.id } }, env);
+    logAction(env, { action: 'audit', audit: a.id, ok: r.ok, reason: r.reason, note: `Watchdog: audit ${a.id} ${r.ok ? 'passed' : `failed (exit ${r.code}): ${r.reason}`} in ${Math.round(r.ms / 1000)} s.` });
+    // a new failure (or a different one) goes to the phone once, the first time it is seen; the same failure again does not
+    if (!r.ok && (!prev || prev.ok || prev.tail !== r.tail)) sendAlert({ source: 'watchdog', key: `watchdog:audit:${a.id}`, severity: 'error', title: `Watchdog audit ${a.id} failed`, body: `${a.cmd.join(' ')} exited ${r.code}: ${r.reason}\n${r.tail.slice(-600)}`, link: 'build-orchestrator.focus:watchdog', meta: { audit: a.id } }, env);
   }
   if (result.skipped.length) logAction(env, { action: 'audits-skip', note: `Watchdog: audit(s) ${result.skipped.map((s) => s.id).join(', ')} waited for the next round: ${result.skipped[0].why}.` });
   writeJson(stateFile(env), { ...state, last: result });
@@ -117,8 +134,8 @@ export async function handoff({ env = process.env } = {}) {
 async function main(argv = process.argv.slice(2)) {
   const cmd = argv[0] || 'status'; const json = argv.includes('--json');
   const out = (v, t) => console.log(json ? JSON.stringify(v, null, 1) : t);
-  if (cmd === 'run') { const r = runRound({ force: argv.includes('--force') }); return out(r, `${r.at} ran ${r.ran.map((x) => `${x.id}:${x.ok ? 'ok' : `exit ${x.code}`}`).join(' ') || 'none'}${r.skipped.length ? ` · skipped ${r.skipped.map((s) => s.id).join(',')} (${r.skipped[0].why})` : ''}`); }
-  if (cmd === 'status') { const s = status(); return out(s, AUDITS.map((a) => { const r = s.audits?.[a.id]; return `${a.id}: ${r ? `${r.ok ? 'ok' : `failed exit ${r.code}`} at ${r.at}` : 'never run'}`; }).join('\n')); }
+  if (cmd === 'run') { const r = runRound({ force: argv.includes('--force') }); return out(r, `${r.at} ran ${r.ran.map(resultLine).join(' ') || 'none'}${r.skipped.length ? ` · skipped ${r.skipped.map((s) => s.id).join(',')} (${r.skipped[0].why})` : ''}`); }
+  if (cmd === 'status') { const s = status(); return out(s, AUDITS.map((a) => { const r = s.audits?.[a.id]; return `${a.id}: ${r ? `${r.ok ? 'ok' : `failed exit ${r.code}${r.reason ? ` (${r.reason})` : ''}`} at ${r.at}` : 'never run'}`; }).join('\n')); }
   if (cmd === 'handoff') { const r = await handoff(); if (r.some((x) => !x.ok)) process.exitCode = 1; return out(r, r.map((x) => `${x.id}: ${x.ok ? (x.already ? 'already the watchdog' : 'moved to the watchdog') : `not moved: ${x.why}`}`).join('\n')); }
   console.error('usage: audits.mjs run [--force]|status|handoff [--json]'); process.exitCode = 2;
 }

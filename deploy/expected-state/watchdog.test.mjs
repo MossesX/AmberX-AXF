@@ -314,7 +314,7 @@ test('expected infrastructure: observeInfra reads the drop-in from the systemd f
 });
 
 test('the overnight check-in is expected: its session belongs to no build and is never stopped, and its timer is listed', () => {
-  assert.ok(W.EXPECTED_INFRA.some((e) => e.id === 'claude-loop' && e.unit === 'claude-loop.timer' && e.sessionPrefix === 'axf-claude-loop'));
+  assert.ok(W.EXPECTED_INFRA.some((e) => e.id === 'claude-loop' && e.unit === 'claude-loop.timer' && e.standing === 'claude-loop'));
   for (const n of ['axf-claude-loop', 'axf-claude-loop--joey', 'axf-claude-loop--joey-031500', 'axf-claude-loop-031500']) assert.ok(W.isExpectedSession(n), n);
   for (const n of ['axf-claude-loop-fix--joey', 'axf-claude-loopx--joey', 'axf-claude--joey', 'claude-loop']) assert.ok(!W.isExpectedSession(n), n);
   const old = '2026-11-30T09:00:00.000Z';
@@ -322,4 +322,24 @@ test('the overnight check-in is expected: its session belongs to no build and is
     sessions: [{ name: 'axf-claude-loop--joey', createdAt: old }, { name: 'axf-claude-loop-fix--joey', createdAt: old }],
     processes: [{ pid: 11, args: 'claude -p --model claude-opus-5-5', session: 'axf-claude-loop--joey', startedAt: old }, { pid: 12, args: 'claude -p x', session: 'axf-claude-loop-fix--joey', startedAt: old }] });
   assert.deepEqual(r.actions.map((a) => [a.kind, a.target]), [['kill-session', 'session axf-claude-loop-fix--joey']], 'only the look-alike is judged; the check-in and its claude process are left alone');
+});
+
+test('standing sessions come from the one true list: the gate and the pass give the same answer, and no list is kept in the watchdog', async () => {
+  const SS = await import('../../framework/core/standing-sessions.mjs');
+  // every infra entry that keeps a session names an entry of the list, never a name of its own
+  for (const e of W.EXPECTED_INFRA) { assert.ok(!('session' in e) && !('sessionPrefix' in e), `${e.id} keeps no session name of its own`); if (e.standing) assert.ok(SS.list().some((x) => x.id === e.standing), `${e.id} → ${e.standing}`); }
+  for (const src of ['watchdog-core.mjs', 'watchdog.mjs', 'expected-state.mjs']) {
+    const text = readFileSync(join(HERE, src), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+    assert.ok(!/axf-claude-loop|axf-autofix-|\/pipeline-autofixer\//.test(text), `${src} names no standing session in its code: the list does`);
+  }
+  // one sample name per entry: the gate says it may run, a pass leaves it and its claude process alone, and the page shows it protected
+  const sample = (e) => e.pattern.replace('--<agent>', '--joey').replace(/^\*/, 'axf-').replaceAll('*', 'x');
+  const names = SS.list().map(sample).filter((n) => n.startsWith(W.SESSION_PREFIX));
+  assert.ok(names.includes('axf-claude-loop--joey') && names.length >= 3);
+  const observed = { at: AT, storeCount: 5, builds: [], sessions: names.map((name) => ({ name, createdAt: OLD })), processes: names.map((session, i) => ({ pid: 100 + i, args: 'claude -p x', session, startedAt: OLD })) };
+  const d = W.decide(C.normState({}), observed);
+  assert.deepEqual(W.acting(d.actions), []);
+  assert.deepEqual(W.seenOf(C.normState({}), observed, d.actions).sessions.map((x) => x.verdict), names.map(() => 'protected'));
+  for (const n of names) assert.ok(W.isStandingSession(n) && W.standingOf('session', n), n);
+  assert.equal(W.isAutofixer('session', 'axf-claude-loop--joey'), false, 'the check-in is a standing session, not the Autofixer');
 });

@@ -283,12 +283,13 @@ export async function gate({ pid = process.ppid, session = '', build = '', env =
   const thing = RC.thingOf({ build, session });
   const { state } = S.load({ dir });
   const at = nowIso(env);
-  // build-id@1: no allowed list. A block lifts when the thing it stopped now belongs to an open build
+  // build-id@1: no allowed list. A block lifts when the thing it stopped now belongs to an open build, or is a standing
+  // session (standing-sessions@1: the one true list, framework/schemas/standing-sessions.json)
   let builds = [];
   try { builds = (await observe(env)).builds; if (!Array.isArray(builds)) builds = []; } catch { /* the store away: the block stands */ }
   const named = build ? builds.find((b) => b && (b.id === build || (b.alias && b.alias === build))) : null;
   const closed = named && !W.isOpen(named) && !W.isAutofixer('build', named.id) && !(session && W.isAutofixer('session', session)) ? { build: named.id, why: `its build ${named.id} is ${named.deleted ? 'deleted' : named.status}` } : null;
-  const allowedNow = Boolean((build && W.isOpen(builds.find((b) => b.id === build || b.alias === build))) || (session && W.ownerOf(session, builds).open));
+  const allowedNow = Boolean((build && W.isOpen(builds.find((b) => b.id === build || b.alias === build))) || (session && (W.isStandingSession(session) || W.ownerOf(session, builds).open)));
   const blocked = RC.blockOf(loadBlocks(dir), launcher.key, thing, { allowedNow });
   if (blocked) {
     writeJson(wfiles(dir).blocks, RC.refused(loadBlocks(dir), blocked.id, at));

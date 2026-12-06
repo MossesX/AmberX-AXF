@@ -113,6 +113,15 @@ t('verifyNothingLost catches a lost step', () => {
   const broken = JSON.parse(JSON.stringify(M)); const b = broken.builds.find((x) => x.id === 'p-only'); b.steps = b.steps.slice(1); b.copies = []; b.defaultSteps = [];
   assert.ok(c.verifyNothingLost(sources, c.normalizeStore(broken)).some((x) => !x.ok));
 });
+// Dec 5 2026: the live store was started empty on Dec 4 (build numbers from B-0001) and the watchdog's verify audit
+// failed every 30 minutes on 332 old Pending items and 54 queue ids. The old files are a rule for the migrated store only.
+t('verifyNothingLost: a store that was started empty (never migrated) is not compared with the old files', () => {
+  assert.equal(c.isMigratedStore(M), true); assert.equal(c.isMigratedStore(c.emptyStore()), false); assert.equal(c.isMigratedStore(null), false);
+  const fresh = c.normalizeStore({ ...c.emptyStore(), builds: [] });
+  assert.deepEqual(c.verifyNothingLost(sources, fresh), [], 'nothing from the old files is asked of it');
+  const emptied = c.normalizeStore({ ...JSON.parse(JSON.stringify(M)), builds: [] });
+  assert.ok(c.verifyNothingLost(sources, emptied).some((x) => !x.ok), 'a migrated store that lost its builds still fails');
+});
 t('steps get stable uids (same on a re-run)', () => { const again = c.migrate(sources, { now: at }).store; assert.deepEqual(again.builds.flatMap((b) => b.steps.map((s) => s.uid)), M.builds.flatMap((b) => b.steps.map((s) => s.uid))); });
 
 // ------------------------------------------------------------------ fix-pr@1: fixFor on a fix build, fixPrs[] on the original
@@ -578,7 +587,10 @@ t('demo: the IO guard refuses the write whole (nothing saved) and --demo on the 
   const d1 = JSON.parse(cli(['demo', 'demo-ok']).stdout); assert.equal(d1.ok, true); assert.equal(d1.demo, true);
   const d2 = cli(['demo', 'real']); assert.equal(d2.status, 1); assert.equal(JSON.parse(d2.stdout).ok, false);
   const s1 = cli(['set-status', 'real', 'queued', '--demo']); assert.notEqual(s1.status, 0, 'set-status --demo on a real build is refused');
-  assert.equal(JSON.parse(cli(['verify']).stdout).demo.builds.join(','), 'demo-ok');
+  const ver = cli(['verify']); const verOut = JSON.parse(ver.stdout);
+  assert.equal(verOut.demo.builds.join(','), 'demo-ok');
+  // this store was started empty: verify passes whatever the repo's old Pending lists and queues hold
+  assert.deepEqual([ver.status, verOut.ok, verOut.migrated, verOut.failed.length], [0, true, false, 0], ver.stdout.slice(0, 400));
 });
 
 // ------------------------------------------------------------------ build-id@1: one id for the plan and its build

@@ -8,6 +8,9 @@
 #  2. a session of an open build: started
 #  3. a session of a complete build: refused, no session
 #  4. the name of no build on a tmux server of the run's own (TMUX_TMPDIR): started, the watched server never sees it
+#  5. a standing session (standing-sessions@1, framework/schemas/standing-sessions.json: the overnight check-in
+#     axf-claude-loop--<agent>) on the watched server: started, with no build behind it. A look-alike name: refused
+#     (Dec 5 2026: the check-in was refused on every run, "no build has the ID claude-loop")
 # Real tmux on two stand-in servers under a temp folder (one named as the watched socket), a fake claude, a builds
 # store from a file. Nothing reaches the VPS's tmux server, builds store or watchdog. Skips without tmux or node.
 set -uo pipefail
@@ -74,6 +77,16 @@ launch four "$own_dir" "$none"
 ok '(( st == 0 ))' "the launch starts (exit $st): $(tail -3 "$tmp/four/launch.out")"
 ok 'ran four' "claude ran in it: $(tail -3 "$tmp/four/run/run.log" 2>/dev/null)"
 ok '! grep -q "^axf-$none" "$tmp/watched-seen.txt" 2>/dev/null' "the watched server never held it: $(seen)"
+
+echo "5. a standing session on the watched server: started; a look-alike: refused"
+launch five "$watched_dir" claude-loop
+ok '(( st == 0 ))' "the overnight check-in starts (exit $st): $(tail -3 "$tmp/five/launch.out")"
+ok 'grep -q "^started axf-claude-loop" "$tmp/five/launch.out"' "it reports the session: $(tail -1 "$tmp/five/launch.out")"
+ok 'ran five' "claude ran in it: $(tail -3 "$tmp/five/run/run.log" 2>/dev/null)"
+ok 'grep -q "^axf-claude-loop" "$tmp/watched-seen.txt" 2>/dev/null' "it ran on the watched server: $(seen)"
+launch six "$watched_dir" claude-loop-fix
+ok '(( st == 3 ))' "a look-alike of the check-in is refused with exit 3 (exit $st): $(tail -3 "$tmp/six/launch.out")"
+ok 'grep -q "standing-sessions.json" "$tmp/six/launch.out"' "the refusal names the list: $(tail -2 "$tmp/six/launch.out")"
 
 kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
 echo "claude-headless-open-build: $pass passed, $fail failed"
