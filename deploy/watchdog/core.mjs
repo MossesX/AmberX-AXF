@@ -31,6 +31,7 @@
  *                                                                        reset (Brett's retry: orchestrator.mjs retry)
  */
 import * as P2 from '../../framework/core/pipeline-status.mjs';
+import * as SS from '../../framework/core/standing-sessions.mjs';
 
 const { MAX_ATTEMPTS, FAILED, BUILD_FLOW, STEP_FLOW, BUILD_STATUSES, STEP_STATUSES } = P2;
 export { FAILED, BUILD_FLOW, STEP_FLOW, BUILD_STATUSES, STEP_STATUSES };
@@ -77,8 +78,13 @@ export const DEFAULTS = Object.freeze({
 });
 
 /** Same text the Claude worker router uses (deploy/claude-workers.mjs LIMIT_RE), plus "any usage limit". */
-/** Sessions the watchdog never touches: the Pipeline Autofixer's (expected-state's NEVER_TOUCH) and the overnight check-in's (axf-claude-loop--<agent>). */
-export const NEVER_TOUCH_SESSION = /pipeline-autofixer|^axf-claude-loop(--|-\d{6}|$)/i;
+/**
+ * Sessions the watchdog never touches: the standing sessions (standing-sessions@1, the one true list in
+ * framework/schemas/standing-sessions.json: the Pipeline Autofixer and its runs, the overnight check-in, the always-on
+ * tmux session). Asked of the list's reader, as the build ID gate and the session watchdog do; nothing is listed here.
+ * Kept as a `.test(name)` so its callers read as before.
+ */
+export const NEVER_TOUCH_SESSION = Object.freeze({ test: (name) => SS.isStandingSession(String(name ?? '')) });
 /** A failed step whose last failure was only an account limit (pipeline2.mjs limitOnly; claude-headless / this rule's words). */
 export const limitOnly = (s) => / hit its usage limit$/.test((Array.isArray(s?.statusLog) ? s.statusLog : []).filter((l) => l.status === FAILED).pop()?.why || '');
 /** The switch records (account-switch@1) of one step: by build + step, or by its session (the job id). */
