@@ -9,6 +9,11 @@
  *   node apps/console-web/plugins/gate/build-rules.mjs edit <id> <field> <value>
  *   node apps/console-web/plugins/gate/build-rules.mjs history [id] | runs [id] | run <build> --phase p [--dry-run] | brief <build>
  *   --json prints the record; --by and --reason say who and why. Exit 0 ok · 1 failed · 2 usage · 3 confirm first.
+ *
+ * The list also shows the built-in rule `preflight` and the read-only group `ci-conventions` (ids ci-conv-<check>): one
+ * row per check CI runs, made at read time from the checks' axf-check@1 headers. Those rows are read with list and get;
+ * to change one, change the header of its check script. `brief` answers what a session is sent: the rules list for the
+ * step's files first, the pre-flight line last.
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -832,6 +832,7 @@
     "$axf": "brief-blocks@1",
     "at": "2026-11-15T14:00:00Z",
     "build": "notes-settings-tab",
+    "step": "",
     "ui": true,
     "blocks": {
      "look": "Look: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.",
@@ -855,6 +856,8 @@
       "phone-readable"
      ]
     },
+    "first": "",
+    "last": "",
     "text": "Look: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): a deep link, readable state, every action callable through REST, MCP, the CLI and voice.\n## Rules for this job\n- Done means merged and working (done-means-merged@1, Nov 17 2026, Brett: \"We asked you to build it. You should do whatever you have to do to build it, period.\"): never stop on a failure. A crash, red CI, a clash, a failed push or a stalled step is something you fix and retry with a different approach, not a reason to end the session: merge main in, fix the failing check, regenerate fixtures, redo the step. Never mark a build built or complete yourself: every step ticked means landing; the server sets landed only once the PR is merged and CI is green on the merge commit, and complete only once the feature verify passed (the builds store refuses anything else). If you truly cannot go on, write a build note saying what broke and what you tried; the server retries on its ladder (retry, fix, fresh session, another model or account) and escalates to the systems check banner and one phone push only when it runs out. Spec: `framework/spec/DONE-MEANS-MERGED.md`; check `node framework/spec/check-done-means-merged.mjs`.\n- Expected state first (expected-state@1, Nov 29 2026, Brett: \"You're gonna constantly keep updating him all the time with every change.\"): one file on the VPS lists what may run right now (tmux sessions, active builds, the active builds store and its build count) and the watchdog stops whatever is not on it. Before you queue, launch, relaunch or stop anything that runs on the VPS (a build, a tmux or headless session, a cron or unit that starts them), or move, restore or re-import the builds store, update the file yourself, saying why: `node deploy/expected-state/expected-state.mjs launch <build> --why \"…\"` (the build and its sessions), `allow session|build <name> --why \"…\" [--until 2h]`, `finish <build> --why \"…\"` when it is done, `store --sync --why \"…\"` after builds were added or removed on purpose. Never start something that is not on it, never ask Brett to update it (he only reads it), and never take the Pipeline Autofixer's protected entries off. Read it with `get`, `check session|build <name>` and `history`. Spec: `framework/spec/EXPECTED-STATE.md`.\n- Every toolbar is a Toolbars plugin toolbar (Nov 3 2026, Brett): every toolbar carries `role=\"toolbar\"` and an `aria-label`.\n- A plugin is removable: code only in its folder, data only in its lifecycle.dataDir.\n- Where he works: mostly from his Android phone. Keep replies phone-readable: lead with the result, short paragraphs, no walls of text.",
     "chars": 3165,
     "tokens": 792,
@@ -896,12 +899,19 @@
       "id": "merge-queue-only",
       "why": "the VPS does it"
      }
-    ]
+    ],
+    "rulesList": {
+     "mode": "none",
+     "files": [],
+     "checks": [],
+     "chars": 0
+    }
    },
    "engineOnly": {
     "$axf": "brief-blocks@1",
     "at": "2026-11-15T14:00:00Z",
     "build": "builds-store-lock",
+    "step": "",
     "ui": false,
     "blocks": {
      "look": "Look: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.",
@@ -923,6 +933,8 @@
       "phone-readable"
      ]
     },
+    "first": "",
+    "last": "",
     "text": "Look: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): a deep link, readable state, every action callable through REST, MCP, the CLI and voice.\n## Rules for this job\n- Done means merged and working (done-means-merged@1, Nov 17 2026, Brett: \"We asked you to build it. You should do whatever you have to do to build it, period.\"): never stop on a failure. A crash, red CI, a clash, a failed push or a stalled step is something you fix and retry with a different approach, not a reason to end the session: merge main in, fix the failing check, regenerate fixtures, redo the step. Never mark a build built or complete yourself: every step ticked means landing; the server sets landed only once the PR is merged and CI is green on the merge commit, and complete only once the feature verify passed (the builds store refuses anything else). If you truly cannot go on, write a build note saying what broke and what you tried; the server retries on its ladder (retry, fix, fresh session, another model or account) and escalates to the systems check banner and one phone push only when it runs out. Spec: `framework/spec/DONE-MEANS-MERGED.md`; check `node framework/spec/check-done-means-merged.mjs`.\n- Expected state first (expected-state@1, Nov 29 2026, Brett: \"You're gonna constantly keep updating him all the time with every change.\"): one file on the VPS lists what may run right now (tmux sessions, active builds, the active builds store and its build count) and the watchdog stops whatever is not on it. Before you queue, launch, relaunch or stop anything that runs on the VPS (a build, a tmux or headless session, a cron or unit that starts them), or move, restore or re-import the builds store, update the file yourself, saying why: `node deploy/expected-state/expected-state.mjs launch <build> --why \"…\"` (the build and its sessions), `allow session|build <name> --why \"…\" [--until 2h]`, `finish <build> --why \"…\"` when it is done, `store --sync --why \"…\"` after builds were added or removed on purpose. Never start something that is not on it, never ask Brett to update it (he only reads it), and never take the Pipeline Autofixer's protected entries off. Read it with `get`, `check session|build <name>` and `history`. Spec: `framework/spec/EXPECTED-STATE.md`.\n- Where he works: mostly from his Android phone. Keep replies phone-readable: lead with the result, short paragraphs, no walls of text.",
     "chars": 2953,
     "tokens": 739,
@@ -970,12 +982,19 @@
       "id": "merge-queue-only",
       "why": "the VPS does it"
      }
-    ]
+    ],
+    "rulesList": {
+     "mode": "none",
+     "files": [],
+     "checks": [],
+     "chars": 0
+    }
    },
    "uiByWords": {
     "$axf": "brief-blocks@1",
     "at": "2026-11-15T14:00:00Z",
     "build": "home-cards-live",
+    "step": "",
     "ui": true,
     "blocks": {
      "look": "Look: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.",
@@ -998,6 +1017,8 @@
       "phone-readable"
      ]
     },
+    "first": "",
+    "last": "",
     "text": "Look: UI code (handwritten or generated) conforms to the hot-swappable asset system: every colour, size, spacing, font, radius and border comes from asset tokens (--fx-* colour/style, --fx-type-* / --fx-dens-* / --fx-size-* scale, --fx-radius-*, --fx-border-w; Kotlin: Axf.colors / Axf.type / Axf.space / Axf.shapes), framework controls instead of raw ones, no var() fallbacks. `node framework/cli/check-theme.mjs` and `check-controls.mjs` must pass (CI fails otherwise); `node framework/cli/scale-adopt.mjs <path>` moves most literals onto the tokens.\nAPI: Everything comes with an API (Brett, Nov 8 2026): a deep link, readable state, every action callable through REST, MCP, the CLI and voice.\n## Rules for this job\n- Done means merged and working (done-means-merged@1, Nov 17 2026, Brett: \"We asked you to build it. You should do whatever you have to do to build it, period.\"): never stop on a failure. A crash, red CI, a clash, a failed push or a stalled step is something you fix and retry with a different approach, not a reason to end the session: merge main in, fix the failing check, regenerate fixtures, redo the step. Never mark a build built or complete yourself: every step ticked means landing; the server sets landed only once the PR is merged and CI is green on the merge commit, and complete only once the feature verify passed (the builds store refuses anything else). If you truly cannot go on, write a build note saying what broke and what you tried; the server retries on its ladder (retry, fix, fresh session, another model or account) and escalates to the systems check banner and one phone push only when it runs out. Spec: `framework/spec/DONE-MEANS-MERGED.md`; check `node framework/spec/check-done-means-merged.mjs`.\n- Expected state first (expected-state@1, Nov 29 2026, Brett: \"You're gonna constantly keep updating him all the time with every change.\"): one file on the VPS lists what may run right now (tmux sessions, active builds, the active builds store and its build count) and the watchdog stops whatever is not on it. Before you queue, launch, relaunch or stop anything that runs on the VPS (a build, a tmux or headless session, a cron or unit that starts them), or move, restore or re-import the builds store, update the file yourself, saying why: `node deploy/expected-state/expected-state.mjs launch <build> --why \"…\"` (the build and its sessions), `allow session|build <name> --why \"…\" [--until 2h]`, `finish <build> --why \"…\"` when it is done, `store --sync --why \"…\"` after builds were added or removed on purpose. Never start something that is not on it, never ask Brett to update it (he only reads it), and never take the Pipeline Autofixer's protected entries off. Read it with `get`, `check session|build <name>` and `history`. Spec: `framework/spec/EXPECTED-STATE.md`.\n- Every toolbar is a Toolbars plugin toolbar (Nov 3 2026, Brett): every toolbar carries `role=\"toolbar\"` and an `aria-label`.\n- Where he works: mostly from his Android phone. Keep replies phone-readable: lead with the result, short paragraphs, no walls of text.",
     "chars": 3079,
     "tokens": 770,
@@ -1042,13 +1063,20 @@
       "id": "merge-queue-only",
       "why": "the VPS does it"
      }
-    ]
+    ],
+    "rulesList": {
+     "mode": "none",
+     "files": [],
+     "checks": [],
+     "chars": 0
+    }
    }
   },
   "briefBlocksAfter": {
    "$axf": "brief-blocks@1",
    "at": "2026-11-15T14:00:00Z",
    "build": "notes-settings-tab",
+   "step": "",
    "ui": true,
    "blocks": {
     "look": "Look: Every colour, size, spacing, font, radius and border comes from asset tokens; framework controls only.",
@@ -1071,6 +1099,8 @@
      "phone-readable"
     ]
    },
+   "first": "",
+   "last": "",
    "text": "Look: Every colour, size, spacing, font, radius and border comes from asset tokens; framework controls only.\nAPI: Everything comes with an API (Brett, Nov 8 2026): a deep link, readable state, every action callable through REST, MCP, the CLI and voice.\n## Rules for this job\n- Done means merged and working (done-means-merged@1, Nov 17 2026, Brett: \"We asked you to build it. You should do whatever you have to do to build it, period.\"): never stop on a failure. A crash, red CI, a clash, a failed push or a stalled step is something you fix and retry with a different approach, not a reason to end the session: merge main in, fix the failing check, regenerate fixtures, redo the step. Never mark a build built or complete yourself: every step ticked means landing; the server sets landed only once the PR is merged and CI is green on the merge commit, and complete only once the feature verify passed (the builds store refuses anything else). If you truly cannot go on, write a build note saying what broke and what you tried; the server retries on its ladder (retry, fix, fresh session, another model or account) and escalates to the systems check banner and one phone push only when it runs out. Spec: `framework/spec/DONE-MEANS-MERGED.md`; check `node framework/spec/check-done-means-merged.mjs`.\n- Expected state first (expected-state@1, Nov 29 2026, Brett: \"You're gonna constantly keep updating him all the time with every change.\"): one file on the VPS lists what may run right now (tmux sessions, active builds, the active builds store and its build count) and the watchdog stops whatever is not on it. Before you queue, launch, relaunch or stop anything that runs on the VPS (a build, a tmux or headless session, a cron or unit that starts them), or move, restore or re-import the builds store, update the file yourself, saying why: `node deploy/expected-state/expected-state.mjs launch <build> --why \"…\"` (the build and its sessions), `allow session|build <name> --why \"…\" [--until 2h]`, `finish <build> --why \"…\"` when it is done, `store --sync --why \"…\"` after builds were added or removed on purpose. Never start something that is not on it, never ask Brett to update it (he only reads it), and never take the Pipeline Autofixer's protected entries off. Read it with `get`, `check session|build <name>` and `history`. Spec: `framework/spec/EXPECTED-STATE.md`.\n- A plugin is removable: code only in its folder, data only in its lifecycle.dataDir.\n- Where he works: mostly from his Android phone. Keep replies phone-readable: lead with the result, short paragraphs, no walls of text.",
    "chars": 2595,
    "tokens": 649,
@@ -1119,7 +1149,13 @@
      "id": "ask-with-cards",
      "why": "interactive only"
     }
-   ]
+   ],
+   "rulesList": {
+    "mode": "none",
+    "files": [],
+    "checks": [],
+    "chars": 0
+   }
   },
   "changes": {
    "applied": [
