@@ -1,0 +1,13 @@
+# claude-loop-failed.service — OnFailure= handler of claude-loop.service: a failed check-in unit is never silent.
+# Records the unit's result (deploy/claude-loop/loop.mjs unit-failed) through the check-in's once-only alert (key
+# claude-loop-failed): one phone alert the first time, nothing more while it keeps failing, cleared by the next good
+# run. A failure run.sh already recorded and alerted is not alerted again. Installed by deploy/claude-loop/install.sh.
+[Unit]
+Description=AXF overnight check-in: alert a failed check-in
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=AXF_LOOP_REPO=@DIR@
+ExecStart=/usr/bin/env node @DIR@/deploy/claude-loop/loop.mjs unit-failed
+TimeoutStartSec=2min

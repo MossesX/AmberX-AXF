@@ -1,9 +1,12 @@
 # claude-loop.service — one overnight check-in (deploy/claude-loop/run.sh): a headless Claude session, started through
 # deploy/claude-headless.sh, that checks the pipeline and repairs what it can. It never queues or starts a build.
 # Installed by deploy/claude-loop/install.sh; @DIR@ is the checkout (/opt/axf). KillMode=process: the tmux session the
-# launcher starts must outlive this oneshot.
+# launcher starts must outlive this oneshot. run.sh exits 1 on a failed launch (it has already logged it and alerted
+# Brett once); OnFailure= also hands any failed state of this unit (a crash, a timeout, a kill) to
+# claude-loop-failed.service, which goes through the same once-only alert.
 [Unit]
 Description=AXF overnight check-in (Claude, headless)
+OnFailure=claude-loop-failed.service
 After=network-online.target
 Wants=network-online.target
 
