@@ -3259,14 +3259,6 @@
               "tag": "ph",
               "recommended": true,
               "suggests": []
-            },
-            {
-              "id": "m.app.xgallery",
-              "title": "X Gallery \u2014 photo and video gallery: the owner posts, albums (public or private with a link and password), a feed, visitors like and comment",
-              "note": "apps/xgallery (React/TS + FastAPI server), console plugin xgallery; xgallery.amberxai.com",
-              "tag": "",
-              "recommended": true,
-              "suggests": []
             }
           ]
         }

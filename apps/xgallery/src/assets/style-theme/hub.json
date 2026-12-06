@@ -38,6 +38,6 @@
     "opacityTint": 0.1,
     "opacityScrim": 0.45,
     "opacityGlass": 0.88,
-    "wrapGroups": true
+    "wrapGroups": false
   }
 }

@@ -310,6 +310,7 @@ export function normBuild(b, ctx = {}) {
     ...(P2.isP2(o) && str(o.landedAt) ? { landedAt: str(o.landedAt, 40) } : {}),
     ...(P2.isP2(o) && P2.normEmergency(o.emergency) ? { emergency: P2.normEmergency(o.emergency) } : {}), // pipeline-2@1: sent to emergency by Brett (skips the line, emergency slot pool, front of the merge line)
     ...(P2.isP2(o) && P2.normHand(o.hand) ? { hand: P2.normHand(o.hand) } : {}), // pipeline-2@1: started by hand (beside the line, landed by the lander)
+    ...(P2.isP2(o) && P2.normAside(o.aside) ? { aside: P2.normAside(o.aside) } : {}), // pipeline-2@1: failed while active and stepped aside (keeps failed, gives the active place up)
     ...(P2.normBudgetStop(o.budgetStop) ? { budgetStop: P2.normBudgetStop(o.budgetStop) } : {}), // build-budget@1: stopped at its cap, or at the day's
     ...(P2.isP2(o) && P2.normPlanning(o.planning).length ? { planning: P2.normPlanning(o.planning) } : {}), // pipeline-2@1: Plan Studio's steps, planning context for the split (never build steps)
     ...(normLanded(o.landed) ? { landed: normLanded(o.landed) } : {}),
