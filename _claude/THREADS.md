@@ -853,33 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → assigning-models (all) · orchestrator
-- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → ready, note (all) · orchestrator
-- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:38 UTC · `no-more-approval-taps-every-console-tool` → sending (all) · orchestrator
-- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` → building (all) · orchestrator
-- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:39 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:40 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:40 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:41 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
-- 2026-12-06 14:41 UTC · `no-more-approval-taps-every-console-tool` note (all) · watchdog
-- 2026-12-06 14:41 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 14:42 UTC · `no-more-approval-taps-every-console-tool` note (all) · watchdog
-- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · orchestrator
-- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` s1 done (all) · headless
-- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · orchestrator
-- 2026-12-06 14:42 UTC · `fix-overlay-drop-down-mic-mute-call-2` → build-complete, note (all) · headless
-- 2026-12-06 14:43 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
-- 2026-12-06 14:44 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 14:44 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:44 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:44 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
-- 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
 - 2026-12-06 14:45 UTC · `no-more-approval-taps-every-console-tool` s4 done (all) · headless
 - 2026-12-06 14:46 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
 - 2026-12-06 14:47 UTC · `no-more-approval-taps-every-console-tool` note (all) · orchestrator
@@ -1253,6 +1226,33 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 21:19 UTC · `tt-deploy-fix` → merging-main (all) · lander
 - 2026-12-06 21:19 UTC · `tt-deploy-fix` → landed, merged, note (all) · lander
 - 2026-12-06 21:19 UTC · `tt-deploy-fix` note (all) · watchdog
+- 2026-12-06 21:20 UTC · `tt-deploy-fix` note (all) · orchestrator
+- 2026-12-06 21:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 21:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 21:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 21:44 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 21:52 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 21:53 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 21:53 UTC · `lander-fix-pr1129-1--amber` added (1 steps) (all) · Greenlight Gina
+- 2026-12-06 21:54 UTC · `lander-fix-pr1129-1--amber` PR 1133, note (all) · orchestrator
+- 2026-12-06 22:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:01 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:07 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:08 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:15 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:18 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-06 22:22 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-06 22:24 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:26 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-06 22:30 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-06 22:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:34 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-06 22:38 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-06 22:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 22:41 UTC · `watchdog-fix-unknown-started-axf-14` → merging-main (all) · lander
+- 2026-12-06 22:41 UTC · `watchdog-fix-unknown-started-axf-14` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
