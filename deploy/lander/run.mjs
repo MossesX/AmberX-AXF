@@ -78,6 +78,16 @@
  *     Every stage is on the record (`landing.afterFix`) before the next starts, so no head is merged, smoke tested or
  *     reverted twice, whatever tick dies in between. AXF_LANDER_MERGE_AFTER_FIX=off: the path above, as before.
  *
+ *   Already landed (already-landed@1; Brett, Dec 5 2026: "nothing dead may hold the line"): a build whose branches have no
+ *     diff against main has nothing to merge and can never go green (B-0007, Dec 4 2026: its fix had landed in PR 1099;
+ *     the lander pushed a landing branch equal to main, GitHub closed PR 1100 at 0 commits, and the lander read that as
+ *     "closed without merging: needs Brett" and held the build, failed at running-ci, for a day). The branches are
+ *     compared with main before a PR is put together, before CI is read, again when CI is red, when the PR is found
+ *     closed, and on every failed or stopped build in the line. No diff: the build is closed with the note
+ *     'already landed: no diff against main', linked to the PR that carried it when it can be found (`landed` with that
+ *     merge as the evidence; archived with the same note when the store's done guard has no green merge to accept),
+ *     its open PR is closed, no fix PR is opened, and the line moves on.
+ *
  *   node deploy/lander/run.mjs tick [--dry-run] [--only <build>] [--json]   one tick
  *   … status [--json]                                       service, the build landing, the queue (merge-queue view rows)
  *   … queue [--json]                                        the merge queue: every build waiting to land (read-only)
@@ -112,6 +122,7 @@ import * as L from './lander-core.mjs';
 import * as G from './git.mjs';
 import { makeStore, memoryStore } from './store.mjs';
 import * as LS from './settings.mjs';
+import { trackingPath } from './land-rules.mjs';
 import { FIX_ALIVE_GRACE_MS, FIX_MODEL, defaultFixAlive, defaultFixEnd, defaultFixId, defaultFixPrSession, defaultFixSession, fixPrWorktree, fixWorktree } from './fix-session.mjs';
 // account-switch@1: read through the module namespace so the lander still loads where fix-session.mjs has no fixLimitState yet
 import * as FS from './fix-session.mjs';
@@ -381,6 +392,60 @@ export function defaultExpectLaunch(s, { env: e = process.env } = {}) {
 const branchFor = (b, opened) => L.groupBranch(b.id, opened);
 const openedCount = (b) => { const l = L.landingOf(b); return l.merged.length + l.closed.length; };
 /** What a new head starts without: the CI and rules records of the old one. */
+
+// ------------------------------------------------------------------ already-landed@1: nothing to merge
+/** The note on a build closed because its branches hold nothing main lacks (the watchdog and the console read it). */
+export const ALREADY_LANDED = 'already landed: no diff against main';
+
+/**
+ * Would merging these branches change main? Each branch that is on the remote is read: one that is in main's history
+ * changes nothing; any other is merged into main in memory (git merge-tree) and the result compared with main's tree,
+ * tracking files left out (main's side wins those in every landing merge). A branch that can't be read or merged is
+ * never called empty. → { empty, refs: [the refs read] }
+ */
+export function noDiffAgainstMain({ s, git, branches = [] }) {
+  const main = `refs/remotes/${s.remote}/${s.base}`;
+  const tree = git(['rev-parse', '-q', '--verify', `${main}^{tree}`]);
+  const refs = [...new Set(branches.filter((x) => x && x !== s.base))].map((br) => `refs/remotes/${s.remote}/${br}`).filter((ref) => git(['rev-parse', '-q', '--verify', ref]).code === 0);
+  if (tree.code || !tree.out || !refs.length) return { empty: false, refs: [] };
+  for (const ref of refs) {
+    if (git(['merge-base', '--is-ancestor', ref, main]).code === 0) continue;
+    const merged = git(['merge-tree', '--write-tree', main, ref]).out.split('\n')[0];
+    if (!/^[0-9a-f]{40,64}$/.test(merged)) return { empty: false, refs };
+    if (merged === tree.out) continue;
+    const d = git(['diff', '--name-only', tree.out, merged]);
+    if (d.code || d.out.split('\n').some((f) => f && !trackingPath(f))) return { empty: false, refs };
+  }
+  return { empty: true, refs };
+}
+
+/**
+ * The merge on main that carried a branch's work: the oldest commit on main (first parent, since the branch was cut)
+ * that touched the files the branch changed and holds them exactly as the branch has them. Only a branch with commits
+ * of its own can be traced; one cut from main with nothing on it names no files. `pr` is read from the commit subject
+ * ("Merge pull request #N", "(#N)"); 0 when it names none. → { sha, at, pr } | null
+ */
+export function carrierOnMain({ s, git, refs = [] }) {
+  const main = `refs/remotes/${s.remote}/${s.base}`;
+  let found = null;
+  for (const ref of refs) {
+    if (git(['merge-base', '--is-ancestor', ref, main]).code === 0) continue;
+    const cut = git(['merge-base', main, ref]).out;
+    if (!cut) continue;
+    const files = git(['diff', '--name-only', cut, ref]).out.split('\n').filter((f) => f && !trackingPath(f)).slice(0, 200);
+    if (!files.length) continue;
+    const log = git(['log', '--first-parent', '--reverse', '--max-count=200', '--format=%H%x09%cI%x09%s', `${cut}..${main}`, '--', ...files]);
+    for (const line of log.code ? [] : log.out.split('\n').filter(Boolean)) {
+      const [sha, when, ...subject] = line.split('\t');
+      if (git(['diff', '--quiet', sha, ref, '--', ...files]).code !== 0) continue;
+      const c = { sha, at: new Date(when).toISOString(), pr: Number(subject.join('\t').match(/#(\d+)/)?.[1]) || 0 };
+      if (!found || c.at > found.at) found = c;
+      break;
+    }
+  }
+  return found;
+}
+
 const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKick: null, green: null });
 
 /**
@@ -913,6 +978,86 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       return 'stop';
     };
 
+    /**
+     * already-landed@1: do the build's branches hold anything main lacks? No: there is nothing to merge and no CI run
+     * that could ever go green on it, so the build is closed here: `landed`, with the note and the PR that carried its
+     * work as the evidence (found on main's history, else the build's landed fix PR, else its own last merge); when no
+     * green merge can be named the store's done guard has nothing to accept and the build is archived with the same
+     * note. Its open PR is closed, no fix PR is opened. Never for a fix build (one that ended with nothing is closed
+     * by fix-pr@1), a build back from a reverted merge (its commits are in main's history, reverted) or a shared PR.
+     * → 'stop' (closed: the line is free), or '' (it has a diff, or it can't be told: the usual path).
+     */
+    const alreadyLanded = async (when) => {
+      if (dry || L.isFixBuild(b) || b.landing?.afterFix || b.status === 'landed' || mates().length) return '';
+      const g = L.groupState(b);
+      const steps = [...(g.inFlight?.steps || []), ...g.waiting];
+      if (!steps.length) return '';
+      const has = (br) => !!br && br !== s.base && git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${br}`]).code === 0;
+      const prBr = g.inFlight ? await prBranch() : '';
+      const stepBrs = [...new Set(steps.map((st) => L.stepBranch(b, st)).filter(Boolean))];
+      // every step's work must be in what is read: the PR's branch (it holds them all), or each step's own branch
+      if (!has(prBr) && !(stepBrs.length && stepBrs.every(has))) return '';
+      const nd = noDiffAgainstMain({ s, git, branches: [...stepBrs, prBr] });
+      if (!nd.empty) return '';
+      const main = `refs/remotes/${s.remote}/${s.base}`;
+      const mainHead = git(['rev-parse', '-q', '--verify', main]).out;
+      const dateOf = (sha) => { const d = git(['log', '-1', '--format=%cI', sha]).out; return d ? new Date(d).toISOString() : at; };
+      // the PR that carried it: the merge on main with the branch's files as the branch has them, else its landed fix PR
+      let carrier = null;
+      try { carrier = carrierOnMain({ s, git, refs: nd.refs }); } catch (e) { log(L.say(b, `already landed: main's history could not be read (${str(e.message, 200)})`)); }
+      if (carrier && !carrier.pr) { try { const list = await gh('GET', `/repos/${s.slug}/commits/${carrier.sha}/pulls`); carrier.pr = Number((Array.isArray(list) ? list : []).find((p) => p?.merged_at)?.number) || 0; } catch { /* the commit names no PR */ } }
+      if (!carrier?.pr) {
+        const link = F.lastFixPr(b); const fixB = link ? known.get(link.build) || null : null;
+        const sha = str(fixB?.landing?.lastMerge?.sha || fixB?.landed?.sha, 64);
+        if (link?.state === 'fix-landed' && link.pr && sha) carrier = { sha, at: str(fixB?.landing?.lastMerge?.at || fixB?.landed?.mergedAt, 40) || dateOf(sha), pr: Number(link.pr), fix: link.build };
+      }
+      const last = L.landingOf(b).merged.length ? b.landing?.lastMerge || null : null;
+      const ownPr = g.inFlight?.pr || Number(String(b.pr || '').replace(/^#/, '')) || 0;
+      // the build's own PR never merged (no commits against main): it is no evidence of a merge, and is not offered as one
+      const pr = carrier?.pr || Number(last?.pr) || 0;
+      const sha = str(carrier?.pr ? carrier.sha : last?.sha || carrier?.sha || mainHead, 64);
+      const mergedAt = (carrier?.pr ? carrier.at : str(last?.at, 40) || carrier?.at) || dateOf(sha);
+      // CI on that merge, as GitHub has it (the carrying PR's head, the merge commit, or main with it in): never assumed
+      let ci = 'unknown';
+      if (!carrier?.pr && last?.sha) ci = last.byHand ? str(last.ci, 20) || 'unknown' : 'success';
+      else if (sha) { const p = carrier?.pr ? await prOf(carrier.pr) : null; ci = await handCi(str(p?.head?.sha, 64), sha); }
+      const where = carrier?.pr ? `PR #${carrier.pr} carried it (${sha.slice(0, 9)}${carrier.fix ? `, fix build ${carrier.fix}` : ''})` : last?.pr ? `PR #${last.pr} merged its work (${sha.slice(0, 9)})` : `the PR that carried it was not found; ${s.base} at ${sha.slice(0, 9)} holds all of it`;
+      const note = `Lander: ${ALREADY_LANDED} (${when}): ${where}. Nothing is left to merge and no CI run on it could go green: the build is closed, no fix PR is opened, the line moves on.`;
+      const rec = { at, pr, sha, ci, when: str(when, 120), ...(ownPr ? { ownPr } : {}) };
+      // the build's own PR has no commits against main: closed (GitHub closes it itself once the branch equals main)
+      if (g.inFlight) {
+        const p = await prOf(g.inFlight.pr);
+        if (p && p.state === 'open' && !p.merged) { try { await gh('PATCH', `/repos/${s.slug}/pulls/${g.inFlight.pr}`, { state: 'closed' }); } catch (e) { log(`close #${g.inFlight.pr}: ${e.message}`); } }
+      }
+      let how = '';
+      if (pr && sha && ci === 'success') {
+        // a failed build leaves `failed` through a landing phase, the way a hand merge is recorded; then the evidence
+        const from = b.status === 'failed' ? put(b.id, { ...(L.isHeld(b) ? L.RESET : {}), status: 'merging-pr', group: true, failure: null, note: `Lander: ${ALREADY_LANDED}: no longer failed, there is nothing to fix.` }) : { ok: true };
+        if (from.build) b = from.build;
+        const r = from.ok ? put(b.id, { status: 'landed', failure: null, mergeLine: null, pr: String(pr), mergedAt, landed: { pr, sha, mergedAt, ci: 'success', ciAt: mergedAt }, landing: { alreadyLanded: rec }, steps: steps.map((st) => ({ id: st.id, status: 'in-pr', prNumber: pr })), note }) : from;
+        if (r.build) b = r.build;
+        if (r.ok) how = 'landed'; else log(L.say(b, `already landed: the store did not take landed (${r.why || 'write refused'}): archived with the note instead`));
+      }
+      if (!how) {
+        // no green merge to name: the store's done guard has nothing to accept. The build leaves the line all the same
+        put(b.id, { mergeLine: null, landing: { alreadyLanded: rec }, note });
+        let c = null; try { c = store.close?.(b.id, note) || null; } catch (e) { c = { ok: false, why: str(e.message, 200) }; }
+        if (c?.build) { known.set(b.id, c.build); b = c.build; }
+        if (!c || c.ok === false) { log(L.say(b, `already landed: not closed (${c?.why || 'the store has no close'}): the usual path goes on`)); return ''; }
+        how = 'archived';
+      }
+      out.alreadyLanded = { build: b.id, as: how, pr: rec.pr, sha };
+      act(`${ALREADY_LANDED} (${when}): ${where}. Closed as ${how}: no fix PR, the line moves on`);
+      if (cfg.cleanup) {
+        try {
+          const c = G.cleanupLanded({ s, git, branches: [...stepBrs, ...(L.isLanderBranch(prBr) ? [prBr] : [])], extra: [fixWorktree(b.id)], log });
+          if (c.branches.length || c.worktrees.length) act(`cleaned up: ${c.branches.length} branch(es), ${c.worktrees.length} worktree(s)`);
+        } catch (e) { log(L.say(b, `clean-up: ${str(e.message, 200)}`)); }
+      }
+      say('done', `${b.id}: ${ALREADY_LANDED}. ${where[0].toUpperCase()}${where.slice(1)}. Closed (${how}); the line moves on.`, b.id);
+      return 'stop';
+    };
+
     /** landed: the evidence, then the clean-up (step branches and worktrees that are on main, the fix worktree). */
     const land = async () => {
       // merged right after its fix: the smoke test on main has the word before anything is called landed
@@ -971,6 +1116,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       if (pr.state === 'closed') {
         // the lander closes a PR itself when it splits: that retry records it
         if (closedHold || b.failure?.retry === 'split') return '';
+        // a PR with no commits against main is closed by GitHub itself: nothing to reopen, the work is on main (B-0007)
+        { const r = await alreadyLanded(`PR #${n} is closed`); if (r) return r; }
         return fail('pr-closed', { pr: n, why: `PR #${n} was closed without merging. Reopen it and the lander goes on; or re-send the build (lander retry ${b.id}) and a new PR is opened.` });
       }
       if (closedHold) {
@@ -984,6 +1131,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     /** A stopped build: nothing is retried. A hand merge that waits for green CI is read again (CI may have been re-run). */
     const held = async () => {
       const fr = b.failure || {}; const m = b.landing?.lastMerge;
+      // stopped for Brett with nothing left to merge: nobody needs to look, it is closed
+      { const r = await alreadyLanded(`stopped at ${L.failedIn(b)}`); if (r) return r; }
       if (fr.kind === 'hand-merge' && m?.byHand && !dry) {
         const ci = await handCi(m.head, m.sha);
         if (ci === 'success') {
@@ -1061,6 +1210,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const g = L.groupState(b);
         if (g.inFlight) return 'pr-pulling-main';
         if (!g.waiting.length) return land();
+        // before a PR is put together: branches with nothing main lacks make a PR GitHub closes at 0 commits
+        { const r = await alreadyLanded('before its PR is put together'); if (r) return r; }
         const branchOf = (st) => L.stepBranch(b, st);
         const sizes = {};
         for (const st of g.waiting) sizes[st.id] = Math.max(0, G.diffLines({ s, git, br: branchOf(st) }));
@@ -1164,6 +1315,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const branch = await prBranch();
         const head = git(['rev-parse', `${s.remote}/${branch}`]).out;
         if (!head) return fail('infra', { why: `${branch} is not on GitHub` });
+        // before CI is read or started: a head with no diff against main has nothing to test and nothing to merge
+        { const r = await alreadyLanded('before CI runs'); if (r) return r; }
         let runs = [];
         try { runs = await checksOf(head); } catch (e) { out.waiting = `CI can't be read (${e.message})`; return 'stop'; }
         // the CI clocks start at the status change, or at the last pull of main into the PR (a new head: CI starts over)
@@ -1234,6 +1387,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           // no CI rerun on a real failure (Brett, Nov 30 2026), and no fix on this branch: red goes out as a fix build
           // on its own branch off main, with the failing log (fail → openFix). Only an infra error with no test output
           // (L.ciInfra) is re-dispatched, once per head
+          // red, and main may have moved since the tick's fetch: with no diff against main now, no fix PR could help
+          if (!dry) { const e = G.fetchFresh({ s, git, branch }); if (e) log(L.say(b, `fetch before the red CI is read: ${str(e, 200)}`)); const r = await alreadyLanded('CI is red'); if (r) return r; }
           const text = dry ? '' : await logOf(ci.jobIds);
           const infra = L.ciInfra(ci, text);
           const ctx = { why: `CI is red on ${head.slice(0, 9)} (${ci.failing.slice(0, 3).join(', ') || 'checks failed'})${infra ? ': an infra error with no test output' : onFix ? ` on top of fix PR #${onFix.pr}` : ''}`, head, pr: g.inFlight.pr, failing: ci.failing, runIds: ci.runIds, jobIds: ci.jobIds, infra, ...(text ? { log: text } : {}) };
@@ -1518,6 +1673,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const retry = async () => {
       const fr = b.failure || {};
       const n = fr.attempt || L.landingAttempt(b) || 1;
+      // failed with nothing left to merge (its work reached main another way): no retry, no fix PR; it is closed
+      { const r = await alreadyLanded(`failed in ${L.failedIn(b)}`); if (r) return r; }
       // red CI: the fix is its own PR. On main → this build lands on top of it; else it waits (openFix keeps the fix
       // on its way, with its own backoff). Nothing here pushes to this branch or starts CI on it
       if (fr.retry === 'fix-pr') {
@@ -1591,7 +1748,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
 
     try {
       let next = await syncPr();
-      if (syncOnly) { if (!next && L.isHeld(b) && b.failure?.kind === 'hand-merge') await held(); return b; }
+      // a failed build that is not the one picked (stopped ones sit at the back of the line) is still read: no diff, closed
+      if (syncOnly) { if (!next && b.status === 'failed' && await alreadyLanded(`failed in ${L.failedIn(b)}`)) return b; if (!next && L.isHeld(b) && b.failure?.kind === 'hand-merge') await held(); return b; }
       // a re-pull is owed (main was patched after a CI skip) and the build has its landing branch: main goes into it
       // before anything else. A new head: CI runs on it, whatever the build was in the middle of
       if (!next && !dry && !L.isHeld(b) && L.groupState(b).inFlight && await repullOwed()) {
