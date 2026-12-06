@@ -159,6 +159,11 @@ if [[ -n "${AXF_FIX_BUILD:-}" && -z "$inner" ]]; then
 fi
 # the build lock asks about this step only (AXF_BUILD_STEP): sibling step sessions of the build run beside it on purpose
 [[ -n "$step" ]] && export AXF_BUILD_STEP="${AXF_BUILD_STEP:-$step}"
+# Pre-flight (framework/cli/preflight.mjs run) defaults its build and step to AXF_BUILD and AXF_STEP, so a step session
+# runs it with no arguments. Set here unless the caller already did: --step names the step, AXF_BUILD_ID the build (the
+# inner run falls back to the build the name or brief resolves to).
+[[ -n "$step" ]] && export AXF_STEP="${AXF_STEP:-$step}"
+[[ -z "${AXF_BUILD:-}" && -n "${AXF_BUILD_ID:-}" ]] && export AXF_BUILD="$AXF_BUILD_ID"
 raw="${log%.log}.jsonl"
 HDIR="${AXF_HEADLESS_DIR:-/var/tmp/axf-headless}"
 model="${AXF_MODEL:-}"
@@ -532,6 +537,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   switches=0 max_switches="${AXF_ACCOUNT_SWITCHES:-3}" sw_cap="" waiting_for_account=""
   run_build=""   # the orchestrator build of this run: its meter (start tokens, cost) is grouped under it
   read -r _ run_build < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true
+  [[ -z "${AXF_BUILD:-}" && -n "$run_build" ]] && export AXF_BUILD="$run_build"   # pre-flight's default build when no AXF_BUILD_ID came in
   # killed from outside (tmux kill-session = HUP, kill = TERM): end the run's pipeline, leave the evidence, then go.
   # The pipeline runs in the background and is waited for: bash runs a trap only after a foreground command returns, and
   # nothing in the pipeline gets the pane's HUP, so a quiet claude kept running after its session was killed, held a
@@ -849,6 +855,8 @@ envs+=(-e "AXF_BUILD_ID=${AXF_BUILD_ID:-}")   # always set: never the tmux serve
 # the Pipeline 2.0 step: the exit call (pipeline.mjs exit --step) needs it, or the step's clean end is never recorded and
 # the watchdog fails a finished step as "session gone" (Nov 20 2026: s1 relaunched 18 times). Always set, like the id.
 envs+=(-e "AXF_BUILD_STEP=${AXF_BUILD_STEP:-}")
+# pre-flight's defaults (preflight.mjs run): always set, like the two above, so the session never reads another launch's
+envs+=(-e "AXF_BUILD=${AXF_BUILD:-}" -e "AXF_STEP=${AXF_STEP:-}")
 # Secrets go through a private file, not tmux's command line: git auth (GIT_CONFIG_COUNT/KEY_n/VALUE_n, which tmux
 # never passed before, so pushes from a headless build failed) and the axHub token (env, else the console's env file).
 secret="$(umask 077; mktemp "${TMPDIR:-/tmp}/axf-headless-env-XXXXXX")"
