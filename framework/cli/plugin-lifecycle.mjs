@@ -166,8 +166,9 @@ export function scanReferences(p) {
     // The framework's golden fixtures (framework/spec/fixtures) are generated test data: a plugin named there is a
     // value the generator recorded, and the next regeneration drops a removed plugin.
     if (file.startsWith(join(ROOT, 'framework/spec/fixtures') + '/')) continue;
-    // An app's baked framework (apps/<app>/src/axf) is a copy: `framework/` is the file checked, and a re-bake refreshes the copy.
-    if (file.startsWith(APPS_DIR + '/') && file.slice(APPS_DIR.length).split('/').slice(2, 4).join('/') === 'src/axf') continue;
+    // An app's baked framework (apps/<app>/src/axf, or apps/<app>/web/src/axf for an app with a web folder) is a copy:
+    // `framework/` is the file checked, and a re-bake refreshes the copy.
+    if (file.startsWith(APPS_DIR + '/') && /^\/[^/]+\/(web\/)?src\/axf\//.test(file.slice(APPS_DIR.length))) continue;
     // Another plugin's own tests (test.mjs, test_x.py, <name>.test.mjs) may name plugins as data (e.g. the rebuild
     // tracker's fixtures, a temp path a test builds); only its runtime code is held to "never by folder name".
     // Generated bundles (*.gen.mjs) copy an app's own code, so its folder names there are data, not plugin references.

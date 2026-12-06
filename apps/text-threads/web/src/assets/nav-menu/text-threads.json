@@ -1,0 +1,19 @@
+{
+  "$axf": "asset@1",
+  "type": "nav-menu",
+  "id": "text-threads",
+  "name": "Text Threads",
+  "version": "1.0.0",
+  "description": "Text Threads navigation: a labelled list. Its entries are the screens the app finds (each view's route with nav: true), then Settings, so the asset names none.",
+  "author": "AmberX AXF",
+  "tags": [
+    "text-threads"
+  ],
+  "data": {
+    "style": "list",
+    "sections": [],
+    "indicator": "fill",
+    "showIcons": true,
+    "builtFor": "app:text-threads"
+  }
+}

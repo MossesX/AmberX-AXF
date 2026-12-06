@@ -1,0 +1,5 @@
+{
+  "$axf": "ci-scope@1",
+  "description": "CI scope switches the workflow reads (framework/cli/ci-scope.mjs). runOnMainAfterMerge: run CI again on main after a merge. Off (the default): a build's branch is tested once with the latest main pulled in and lands one at a time, so main is not tested a second time. Changed from the console setting \"Run CI on main after a merge\" (the same over REST, MCP, the CLI and voice) or with `node framework/cli/ci-scope.mjs flag set on|off --publish`.",
+  "runOnMainAfterMerge": false
+}
