@@ -2262,6 +2262,60 @@ export function selfCheck({ reason = 'on demand', by = 'pipeline', env = process
 
 // ------------------------------------------------------------------ the tick
 
+// ------------------------------------------------------------------ a failed build steps aside
+
+/**
+ * Nothing dead may hold the line (Brett, Dec 5 2026: a build that failed at Running CI held the active place for a day;
+ * every tick answered "active <it>, launched 0" with every slot free). The contract counted a build that failed while
+ * active as still holding the one active place, for as long as it stayed failed, so the next Queue build never started.
+ * Now a failed holder steps aside: it keeps its failed status, the status it failed at and its fix flow (the lander's
+ * retries, its fix build, Brett's Retry), and carries `aside: { at, by, why }` (pipeline-status.mjs isAside), which
+ * gives the place up. Its retry forward takes the place again when no other build holds it.
+ *
+ * When: once it has been failed for ASIDE_AFTER_MIN minutes (AXF_PIPELINE_ASIDE_AFTER_MIN; a failure the next pass
+ * retries is over well before that and never loses its place), or at once when its attempts are used up (nothing but
+ * a reset moves it). A build on hold, an emergency build and a hand build hold no place and are left alone. Statuses
+ * outside the active run (landed, archived, rejected, complete) never held it.
+ */
+export const ASIDE_AFTER_MIN = 5;
+export function asideAfterMs(env = process.env) {
+  const raw = str(env.AXF_PIPELINE_ASIDE_AFTER_MIN, 20).trim(); const n = Number(raw);
+  return (raw && Number.isFinite(n) && n >= 0 ? n : ASIDE_AFTER_MIN) * 60e3;
+}
+/** The line the tick, the log and the build's note carry: "stepped aside: failed since <when> (at Running CI)". */
+export const asideLine = (b) => `stepped aside: failed since ${str(b?.statusAt, 40) || 'an unknown time'}${b?.failedFrom ? ` (at ${P2.labelOf(b.failedFrom)})` : ''}`;
+/** Does this build hold the active place while failed (the one case that steps aside)? */
+export const failedHolder = (b) => P2.holdsPlace(b) && !P2.besideLine(b) && b.status === P2.FAILED;
+/**
+ * One failed holder gives the active place up, now (the tick's round below, and the watchdog's dead-holder rule).
+ * → { ok, id, since, failedFrom, line } or { ok: false, id, why } when the build does not hold the place while failed.
+ */
+export function stepAside(id, { by = 'dispatcher', why = '' } = {}) {
+  let res = { ok: false, id, why: 'no such build' };
+  updateBuild(id, (rec) => {
+    if (!rec) return;
+    if (!failedHolder(rec)) { res = { ok: false, id: rec.id, why: `${rec.id} does not hold the active place while failed (${P2.labelOf(rec.status, rec.attempt)})` }; return; }
+    const line = asideLine(rec); const at = nowIso();
+    rec.aside = { at, by: str(by, 80), why: str(why, 300) || line };
+    rec.notes.push({ text: `Dispatcher: ${line}. It keeps its failed status and its fix flow and gives up the active place, so the next build in line starts. Its retry takes the place again when no other build holds it.${why ? ` (${str(why, 300)})` : ''}`, at, by: str(by, 80) });
+    rec.updatedAt = at;
+    res = { ok: true, id: rec.id, since: str(rec.statusAt, 40), failedFrom: str(rec.failedFrom, 40), line };
+  }, { by, action: 'pipeline:step-aside', note: id });
+  if (res.ok) logLine({ event: 'stepped-aside', build: res.id, since: res.since, failedFrom: res.failedFrom, by, line: res.line });
+  return res;
+}
+/** The tick's round: every failed holder that is due (see above) steps aside. → [{ id, since, failedFrom, line }] */
+export function stepAsideRound({ env = process.env, now = Date.now(), by = 'dispatcher' } = {}) {
+  const after = asideAfterMs(env); const out = [];
+  for (const b of loadStore().builds.filter(failedHolder)) {
+    const since = Date.parse(b.statusAt || 0);
+    if (!P2.gaveUp(b) && !(Number.isFinite(since) && now - since >= after)) continue;
+    try { const r = stepAside(b.id, { by }); if (r.ok) out.push({ id: r.id, since: r.since, failedFrom: r.failedFrom, line: r.line }); }
+    catch (e) { logLine({ event: 'step-aside-failed', build: b.id, error: str(e.message, 300) }); }
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ the hold on main (main-hold@1)
 
 /** The line a held start carries: its wait, its build note and the tick's output (Brett, Nov 28 2026: "After a CI skip, nothing new builds or lands until main is green again."). */
@@ -2349,6 +2403,11 @@ export function tick({ env = process.env } = {}) {
   try { if (landFinishedQueued().length) store = rowsByStatus(OPEN_STATUSES); } catch (e) { logLine({ event: 'land-finished-failed', error: str(e.message, 300) }); }
   // a builds@1 build at landing has no auto-lander any more: the lander takes it from build-complete
   try { if (handLandingToLander().length) store = rowsByStatus(OPEN_STATUSES); } catch (e) { logLine({ event: 'hand-to-lander-failed', error: str(e.message, 300) }); }
+  // a failed build never holds the active place: it steps aside here, before the pass below looks for the active
+  // build, so the next Queue build starts on this same tick
+  let aside = [];
+  try { aside = stepAsideRound({ env }); } catch (e) { logLine({ event: 'step-aside-round-failed', error: str(e.message, 300) }); }
+  for (const a of aside) crewSay('dispatcher', 'blocked', `${a.id} ${a.line}: the next build in line starts while it is fixed.`, { dedupeMin: 360 });
   // pipeline-2@1: the Pipeline 2.0 flow (split, one active build, main into each step, models, steps to free slots)
   let p2 = null;
   try { p2 = P2F.advance({ env }); } catch (e) { logLine({ event: 'p2-advance-failed', error: str(e.message, 300) }); p2 = { error: str(e.message, 300) }; }
@@ -2423,7 +2482,7 @@ export function tick({ env = process.env } = {}) {
   }
   const alerts = [...state.alerts.filter((a) => a.key !== 'pipeline:idle' || idle), ...sent.filter((a) => a.kind === 'idle')].filter((a, i, arr) => arr.findIndex((x) => x.key === a.key) === i);
   const next = { ...state, at: nowIso(), plan: { launches: plan.launches, waits: plan.waits, queue: plan.queue, running: plan.running, pending: plan.pending }, fill: fill.plan ? { at: nowIso(), launches: fill.plan.launches, waits: fill.plan.waits, free: fill.plan.free, blocked: fill.plan.blocked, launched: fill.launched.map((l) => ({ id: l.id, step: l.step, account: l.account, session: l.session })), ended: fill.ended } : { at: nowIso(), off: !fill.settings?.fillSlots, ended: fill.ended }, slots: { used: sl.used, cap: sl.cap, free: sl.free, ...(sl.hard?.max ? { hard: { max: sl.hard.max, live: sl.hard.live, free: sl.hard.free } } : {}) }, accounts: accounts.map((a) => ({ name: a.name, fable: a.fable, parallel: a.parallel, running: a.running, usable: a.usable, why: a.why })), idle, alerts, mainHold: hold ? { since: hold.since, reason: hold.reason, builds: hold.builds, noted: hold.noted } : null,
-    recent: [...state.recent, ...launched.map((l) => ({ at: nowIso(), event: 'launched', id: l.id, account: l.account, model: l.model })), ...ended.map((e) => ({ at: nowIso(), event: e.outcome, id: e.id })), ...failed.map((f) => ({ at: nowIso(), event: 'launch-failed', id: f.id, error: f.error }))].slice(-50) };
+    recent: [...state.recent, ...launched.map((l) => ({ at: nowIso(), event: 'launched', id: l.id, account: l.account, model: l.model })), ...ended.map((e) => ({ at: nowIso(), event: e.outcome, id: e.id })), ...failed.map((f) => ({ at: nowIso(), event: 'launch-failed', id: f.id, error: f.error })), ...aside.map((a) => ({ at: nowIso(), event: 'stepped-aside', id: a.id, why: a.line }))].slice(-50) };
   saveState(next);
   // self-check: asked for (console load, voice, API), or queued work waits and this tick started nothing
   try { if (existsSync(files().fillRequest)) { logLine({ event: 'fill-run', request: readJson(files().fillRequest) }); rmSync(files().fillRequest, { force: true }); } } catch { /* a courtesy */ }
@@ -2442,7 +2501,7 @@ export function tick({ env = process.env } = {}) {
   for (const fn of TICK_HOOKS) {
     try { fn({ state: next, plan, launched, ended, failed, env }); } catch (e) { logLine({ event: 'hook-failed', error: str(e.message, 300) }); }
   }
-  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, restamped, fixMerge, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2, exits };
+  return { ok: true, at: next.at, intake: inta, ended, failures, retries, authRequeued, launched, failed, restamped, fixMerge, aside, plan, fill, idle, mainHold: hold, alertsSent: sent, selfCheck: check, health, verify, p2, exits };
 }
 
 const MAX_PICK_TRIES = 4;
@@ -2842,6 +2901,7 @@ async function main(argv) {
     const r = tick(); const exits = r.exits ?? [];
     return out(r, [`tick ${r.at}`, exits.length ? `spooled exits: ${exits.map((x) => `${x.id ?? x.file}${x.step ? `/${x.step}` : ''} ${x.rejected ? 'rejected' : x.deferred ? 'deferred' : x.recorded ? x.status : 'already recorded'}`).join(', ')}` : '', `split ${r.intake.split.length} · ended ${r.ended.map((e) => `${e.id} ${e.outcome}`).join(', ') || 'none'} · launched ${r.launched.map((l) => `${l.id} on ${l.account} (${l.model})`).join(', ') || 'none'}${r.failed.length ? ` · launch failed ${r.failed.map((f) => `${f.id}: ${f.error}`).join('; ')}` : ''}`,
       r.mainHold ? `${r.mainHold.line}${r.mainHold.builds.length ? ` · not started: ${r.mainHold.builds.join(', ')}` : ''}${r.mainHold.reason ? ` · ${r.mainHold.reason}` : ''}` : '',
+      ...r.aside.map((a) => `  ${a.id} ${a.line}`),
       ...r.plan.waits.filter((w) => !w.mainHold).map((w) => `  waits: ${w.id}: ${w.why}`), r.idle ? `IDLE since ${r.idle.since}: ${r.idle.reason}` : '', r.selfCheck ? `self-check: ${r.selfCheck.line}` : ''].filter(Boolean).join('\n'));
   }
   if (cmd === 'selfcheck') {
