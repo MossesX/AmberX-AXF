@@ -1,0 +1,35 @@
+{
+  "$axf": "standing-sessions@1",
+  "description": "The one true list of standing sessions: tmux sessions the pipeline keeps on the VPS that belong to no build on purpose. The build ID session gate (deploy/expected-state/expected-state.mjs check, asked by deploy/claude-headless.sh before a session starts) lets them run, and the 20-minute session watchdog (deploy/expected-state/watchdog-core.mjs) never judges or stops them. Both read this file through framework/core/standing-sessions.mjs; no other file keeps a list of its own (Dec 5 2026: the watchdog knew the overnight check-in and the gate did not, so the launcher refused every check-in with \"no build has the ID claude-loop\" and the session that repairs the pipeline could not run). A new standing session is one more entry here, nothing else.",
+  "patternHelp": "A pattern is a session name. `*` stands for any text. A trailing `--<agent>` stands for what the launcher adds to a name: nothing, `--<agent>`, and `-HHMMSS` when the name was taken (so axf-claude-loop--<agent> matches axf-claude-loop, axf-claude-loop--joey and axf-claude-loop--joey-031500, never axf-claude-loop-fix--joey). `ignoreCase` matches letters in any case. `commands: true` also covers a claude process whose command line matches, in or out of tmux. `buildPattern` names the builds the entry's own runs make: they are never judged either.",
+  "sessions": [
+    {
+      "id": "claude-loop",
+      "pattern": "axf-claude-loop--<agent>",
+      "for": "The overnight check-in: every 30 minutes it checks the pipeline and repairs what it finds (claude-loop.timer, deploy/claude-loop/run.sh).",
+      "owner": "deploy/claude-loop"
+    },
+    {
+      "id": "pipeline-autofixer",
+      "pattern": "*pipeline-autofixer*",
+      "ignoreCase": true,
+      "commands": true,
+      "for": "The Pipeline Autofixer: it probes the pipeline and fixes what breaks. Never touched, whatever else is true.",
+      "owner": "apps/console-web/plugins/pipeline-autofixer"
+    },
+    {
+      "id": "pipeline-autofixer-runs",
+      "pattern": "axf-autofix-*",
+      "ignoreCase": true,
+      "buildPattern": "autofix-*",
+      "for": "The Pipeline Autofixer's own canary and fix runs, and the builds they make.",
+      "owner": "apps/console-web/plugins/pipeline-autofixer"
+    },
+    {
+      "id": "tmux-keepalive",
+      "pattern": "keepalive",
+      "for": "The always-on tmux server's session: it keeps the server in a scope of its own, so no service's stop takes the build sessions with it.",
+      "owner": "deploy/tmux-keepalive"
+    }
+  ]
+}
