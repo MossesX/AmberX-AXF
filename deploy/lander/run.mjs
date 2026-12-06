@@ -455,6 +455,40 @@ export function carrierOnMain({ s, git, refs = [] }) {
 const NEW_HEAD = Object.freeze({ reruns: null, rules: null, ciKick: null, fullKick: null, green: null });
 
 /**
+ * The per-PR on-fix record: every PR of a build carries its own `onFix: { attempt, head, at }` on its entry of the
+ * landing record (the build-level `landing.onFix` stays as the fallback, and keeps what the fixed-by-pr verdict reads:
+ * the fix PR, its sha, the red checks). The lander core owns the shape (`recordOnFix`, and `mayRunCi(build, pr, facts)`);
+ * a core that does not have them yet gets the same shape written here: `landing.prs: [{ pr, onFix }]`.
+ */
+const PR_ON_FIX = typeof L.recordOnFix === 'function';
+const recordOnFix = PR_ON_FIX ? L.recordOnFix : (landing, prNumber, { attempt, head, at }) => {
+  const l = landing && typeof landing === 'object' ? landing : {};
+  const n = Number(prNumber);
+  const prs = Array.isArray(l.prs) ? l.prs : [];
+  const old = prs.find((x) => Number(x?.pr) === n) || {};
+  return { ...l, prs: [...prs.filter((x) => Number(x?.pr) !== n), { ...old, pr: n, onFix: { attempt, head, at } }] };
+};
+/** The on-fix record of PR `pr` in a landing record, or null (the entries as a list, or keyed by PR number). */
+const prOnFixOf = (landing, pr) => {
+  const prs = landing?.prs; const n = Number(pr);
+  const e = Array.isArray(prs) ? prs.find((x) => Number(x?.pr ?? x?.number ?? x?.prNumber) === n) : prs && typeof prs === 'object' ? prs[n] : null;
+  return e?.onFix && typeof e.onFix === 'object' ? e.onFix : null;
+};
+/** Can this file read back what `recordOnFix` writes? (Asked once: a record it cannot read is never backfilled twice.) */
+const PR_ON_FIX_READS = (() => { try { return prOnFixOf(recordOnFix({ merged: [1] }, 2, { attempt: 1, head: 'h', at: '' }), 2)?.head === 'h'; } catch { return false; } })();
+/**
+ * The landing change that records `onFix` for PR `pr`: `changes` (what the caller writes anyway) plus every key of the
+ * landing record `recordOnFix` set. A build-level `onFix` the caller writes keeps its own fields.
+ */
+function withPrOnFix(landing, changes, pr, { attempt, head, at }) {
+  const want = { ...(landing && typeof landing === 'object' ? landing : {}), ...changes };
+  const next = recordOnFix(want, Number(pr), { attempt, head, at }) || want;
+  const out = { ...changes };
+  for (const [k, v] of Object.entries(next)) if (v !== want[k]) out[k] = k === 'onFix' && v && typeof v === 'object' && changes.onFix ? { ...changes.onFix, ...v } : v;
+  return out;
+}
+
+/**
  * One tick. Everything injectable for tests: s (settings), git, gh, store ({ read, write, create }), cfg, now, fixSession
  * (a fix session on a PR branch: conflicts, rules), fixPr (the session of a fix build, on its own branch off main: red CI),
  * fixEnd (a fix build is over: its worktree goes), fixId (asks the one maker on the VPS for a fix build's ID: build-id@1),
@@ -904,16 +938,28 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
      * every pull of main uses (G.pullMain), and pushed. The record then names the head that holds main, so CI runs on it.
      * → '' (main is in `head`: carry on), 'running-ci' (merged: a new head), 'stop', or a failure.
      */
-    const mainIntoBuild = async ({ branch, head, link, pr }) => {
-      const mainSha = await freshMain(`it is merged into PR #${pr}`);
-      if (!mainSha) return 'stop';
+    /** The landing change that names `head` as the head of PR `pr` main was merged into after fix attempt `attempt`. */
+    const prFix = (changes, pr, attempt, head) => withPrOnFix(b.landing, changes, pr, { attempt, head, at });
+    const saidPrFix = (pr, attempt, head) => log(L.say(b, `onFix recorded for PR #${pr}, attempt ${attempt}, head ${str(head, 9)}`));
+    /** Does an on-fix record name this fix attempt and this head? */
+    const namesHead = (on, attempt, head) => Number(on?.attempt) === attempt && !!head && str(on?.head, 64) === head;
+    /** Is main, as last fetched, in `head`? Read from git, never from the record. */
+    const containsMain = (head) => !!head && git(['merge-base', '--is-ancestor', `${s.remote}/${s.base}`, head]).code === 0;
+    /** The build-level record of landing on fix attempt `link.attempt` (what is known of the fix is kept; `sha` when the record has none). */
+    const onFixOf = (link, sha = '') => {
       const was = Number(b.landing?.onFix?.attempt) === link.attempt ? b.landing.onFix : null;
       const fixB = known.get(link.build) || null;
       const fixSha = str(was?.sha || fixB?.landing?.lastMerge?.sha || fixB?.landed?.sha, 64);
       // the fix build's own merge when the store still has it, else the proven main the fix is in
-      const on = { attempt: link.attempt, pr: Number(was?.pr) || link.pr, sha: fixSha || mainSha, checks: Array.isArray(was?.checks) ? was.checks : [], failedHead: str(was?.failedHead || b.failure?.head, 64) };
+      return { fixSha, on: { attempt: link.attempt, pr: Number(was?.pr) || link.pr, sha: fixSha || sha, checks: Array.isArray(was?.checks) ? was.checks : [], failedHead: str(was?.failedHead || b.failure?.head, 64) } };
+    };
+    const mainIntoBuild = async ({ branch, head, link, pr }) => {
+      const mainSha = await freshMain(`it is merged into PR #${pr}`);
+      if (!mainSha) return 'stop';
+      const { fixSha, on } = onFixOf(link, mainSha);
       if (git(['merge-base', '--is-ancestor', mainSha, head]).code === 0) {
-        if (!write({ landing: { onFix: { ...on, head, at } }, note: `Lander: fix attempt ${link.attempt} is on main and main (${mainSha.slice(0, 9)}) is in PR #${pr} at ${head.slice(0, 9)} (read from git): CI runs on this head.` })) return 'stop';
+        if (!write({ landing: prFix({ onFix: { ...on, head, at } }, pr, link.attempt, head), note: `Lander: fix attempt ${link.attempt} is on main and main (${mainSha.slice(0, 9)}) is in PR #${pr} at ${head.slice(0, 9)} (read from git): CI runs on this head.` })) return 'stop';
+        saidPrFix(pr, link.attempt, head);
         act(`main (${mainSha.slice(0, 9)}) is in PR #${pr} at ${head.slice(0, 9)}: CI runs on it`);
         return '';
       }
@@ -922,7 +968,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
       if (!r.ok) return fail('infra', { why: r.error, pr });
       const merged = str(r.sha, 64);
       if (!merged || merged === head || git(['merge-base', '--is-ancestor', mainSha, merged]).code !== 0) return fail('infra', { why: `main (${mainSha.slice(0, 9)}) was merged into ${branch} and is not in its head (${merged.slice(0, 9) || 'no head'})`, pr, head: merged || head });
-      if (!write({ landing: { ...NEW_HEAD, mainPull: { head: merged, at }, onFix: { ...on, head: merged, at } }, note: `Lander: fix attempt ${link.attempt} is on main and main (${mainSha.slice(0, 9)}) was not in PR #${pr} (${head.slice(0, 9)}): main merged into ${branch} (${merged.slice(0, 9)}); CI runs on the merged head.` })) return 'stop';
+      if (!write({ landing: prFix({ ...NEW_HEAD, mainPull: { head: merged, at }, onFix: { ...on, head: merged, at } }, pr, link.attempt, merged), note: `Lander: fix attempt ${link.attempt} is on main and main (${mainSha.slice(0, 9)}) was not in PR #${pr} (${head.slice(0, 9)}): main merged into ${branch} (${merged.slice(0, 9)}); CI runs on the merged head.` })) return 'stop';
+      saidPrFix(pr, link.attempt, merged);
       act(`main merged into PR #${pr} (${merged.slice(0, 9)}): main (${mainSha.slice(0, 9)}) was not in ${head.slice(0, 9)}`);
       return 'running-ci';
     };
@@ -1352,11 +1399,26 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         if (onFix && r.ok && !dry) {
           const merged = str(r.sha, 64);
           if (fixPull && merged && merged === onFix.failedHead) return fail('infra', { why: `main with fix PR #${onFix.pr} merged into ${branch} gave no new head (${merged.slice(0, 9)}): CI is not run again on the head that was red`, pr: g.inFlight.pr, head: merged });
-          if (merged && merged !== onFix.head && !write({ landing: { onFix: { ...onFix, head: merged, at } } })) return 'stop';
+          // the head main (with the fix) was merged into goes on the record for this PR, whichever PR of the build it is
+          const attempt = Number(onFix.attempt) || 0;
+          if (merged && (merged !== onFix.head || (PR_ON_FIX_READS && !namesHead(prOnFixOf(b.landing, g.inFlight.pr), attempt, merged)))) {
+            if (!write({ landing: prFix({ onFix: { ...onFix, head: merged, at } }, g.inFlight.pr, attempt, merged) })) return 'stop';
+            saidPrFix(g.inFlight.pr, attempt, merged);
+          }
           if (fixPull) { await markRepulled(); if (r.fixWon?.length) act(`the fix's version wins in ${r.fixWon.slice(0, 4).join(', ')}`); }
         }
         if (r.conflicts) return fail('clash-main', { why: `merging main into ${branch} conflicts in code (${r.conflicts.slice(0, 4).join(', ')})`, pr: g.inFlight.pr });
         if (!r.ok) return fail('infra', { why: r.error, pr: g.inFlight.pr });
+        // a later PR of a build whose fix is already on main (the leftover PRs of a build that lands as several: the
+        // record of the first was cleared with its merge): main is in this PR's head now, and the record says so, so
+        // its one CI run may start
+        const link = F.lastFixPr(b);
+        const pulled = str(r.sha, 64);
+        if (!onFix && !dry && link?.state === 'fix-landed' && pulled && containsMain(pulled)) {
+          const { on } = onFixOf(link, git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${s.base}`]).out);
+          if (!write({ landing: prFix({ onFix: { ...on, head: pulled, at } }, g.inFlight.pr, link.attempt, pulled), note: `Lander: fix attempt ${link.attempt} is on main and main is in PR #${g.inFlight.pr} at ${pulled.slice(0, 9)}: CI runs on this head.` })) return 'stop';
+          saidPrFix(g.inFlight.pr, link.attempt, pulled);
+        }
         act(r.merged ? `main merged into PR #${g.inFlight.pr} (${str(r.sha, 9)})` : `PR #${g.inFlight.pr} already has main's code`);
         if (repull) {
           owed = false;
@@ -1384,6 +1446,13 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
           const r = await mainIntoBuild({ branch, head, link, pr: g.inFlight.pr });
           if (r) return r;
         }
+        // the build's record names this head and this PR's own entry does not (a record written before PRs carried
+        // their own, a branch brought up to date with main by hand): backfilled from git, with no human
+        const branchContainsMain = containsMain(head);
+        if (!dry && PR_ON_FIX_READS && link?.state === 'fix-landed' && branchContainsMain && namesHead(b.landing?.onFix, link.attempt, head) && !namesHead(prOnFixOf(b.landing, g.inFlight.pr), link.attempt, head)) {
+          if (!write({ landing: prFix({}, g.inFlight.pr, link.attempt, head) })) return 'stop';
+          saidPrFix(g.inFlight.pr, link.attempt, head);
+        }
         let runs = [];
         try { runs = await checksOf(head); } catch (e) { out.waiting = `CI can't be read (${e.message})`; return 'stop'; }
         // the CI clocks start at the status change, or at the last pull of main into the PR (a new head: CI starts over)
@@ -1393,7 +1462,9 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const scoped = onFix && onFix.checks?.length ? L.scopedRuns(runs, onFix.checks) : null;
         // the rule of PR 1042, kept: CI is never started again on a red build's branch without a landed fix, and then
         // only on the head main was merged into
-        const may = L.mayRunCi(b, head);
+        // asked per PR: a later PR of the build whose fix is on main and whose branch holds main may run (the fact is
+        // read from git just above, never from the record)
+        const may = PR_ON_FIX ? L.mayRunCi(b, g.inFlight.pr, { head, branchContainsMain }) : L.mayRunCi(b, head);
         const startFull = async (why) => {
           if (b.landing?.fullKick?.head === head || dry) return;
           if (!may.ok) { log(L.say(b, `no CI run started: ${may.why}`)); return; }
@@ -1491,7 +1562,7 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
             : r.error ? { head, ok: false, failing: [], error: str(r.error, 300), tail: str(r.tail, 600), tries: tried + 1, at }
               : { head, ok: r.ok === true, failing: r.failing || [], fixed: r.fixed || [], ...(r.detail ? { detail: str(r.detail, L.LOG_TAIL) } : {}), at };
           if (!write({ landing: { rules } })) return 'stop';
-          if (r.pushed && onFix) write({ landing: { onFix: { ...onFix, head: r.pushed, at } } });
+          if (r.pushed && onFix) { write({ landing: prFix({ onFix: { ...onFix, head: r.pushed, at } }, g.inFlight.pr, Number(onFix.attempt) || 0, r.pushed) }); saidPrFix(g.inFlight.pr, Number(onFix.attempt) || 0, r.pushed); }
           if (r.pushed) { act(`build rules fixed ${(r.fixed || []).join(', ') || 'files'} and pushed ${r.pushed.slice(0, 9)}: CI runs again`); out.waiting = 'CI is running on the rules fix'; return 'stop'; }
           if (rules.error && rules.tries < RULES_TRIES) { act(`the build rules could not run (${rules.error}): one more try on the next tick`); out.waiting = 'the build rules run again'; return 'stop'; }
         }
