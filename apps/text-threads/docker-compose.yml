@@ -1,0 +1,76 @@
+# Text Threads at https://johnny.amberxai.com: the app (uvicorn :7095) and its own Postgres.
+#
+# Run by deploy/install-text-threads.sh, never by hand on the VPS:
+#   docker compose -f apps/text-threads/docker-compose.yml -f <conf>/traefik.yml --env-file <conf>/compose.env up -d --build
+#
+# The installer writes, outside the repo (default /etc/axf/text-threads, all 0600 in a 0700 folder):
+#   compose.env   the paths and names below (no secrets)
+#   app.env       TT_DATABASE_URL, TT_SHARE_SECRET, TT_WALL_SECRET, TT_TRUST_WALL (secrets: never committed)
+#   db.env        POSTGRES_USER, POSTGRES_DB, POSTGRES_PASSWORD
+#   traefik.yml   the app's Traefik labels (walled router + public share router), regenerated on every run
+#
+# Data stays private: uploads and media in TT_HOST_DATA_DIR (~/hub/data/text-threads) mounted at /data, the database
+# in TT_HOST_DB_DIR (~/hub/data/text-threads-db). Neither is a web folder; files are only ever served by the API after
+# the admin or share-token check. Nothing publishes a host port: Traefik reaches the app on the proxy network, and the
+# database is on an internal network only the app shares.
+name: text-threads
+
+services:
+  app:
+    image: ${TT_IMAGE:?set by deploy/install-text-threads.sh}
+    build:
+      context: ../..
+      dockerfile: apps/text-threads/Dockerfile
+    container_name: text-threads
+    restart: unless-stopped
+    env_file:
+      - ${TT_APP_ENV_FILE:?set by deploy/install-text-threads.sh}
+    environment:
+      TT_DATA_DIR: /data
+      TT_PUBLIC_URL: ${TT_PUBLIC_URL:?set by deploy/install-text-threads.sh}
+      TT_CHUNK_BYTES: "5242880"
+    volumes:
+      - ${TT_HOST_DATA_DIR:?set by deploy/install-text-threads.sh}:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - proxy
+      - internal
+    stop_grace_period: 25s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  db:
+    image: postgres:16-alpine
+    container_name: text-threads-db
+    restart: unless-stopped
+    env_file:
+      - ${TT_DB_ENV_FILE:?set by deploy/install-text-threads.sh}
+    volumes:
+      - ${TT_HOST_DB_DIR:?set by deploy/install-text-threads.sh}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -q"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - internal
+    labels:
+      traefik.enable: "false"
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # Coolify's Traefik network (the installer finds its name; usually "coolify").
+  proxy:
+    name: ${TT_PROXY_NETWORK:?set by deploy/install-text-threads.sh}
+    external: true
+  # App ↔ database only; no way out, nothing else on it.
+  internal:
+    name: text-threads-internal
+    internal: true
