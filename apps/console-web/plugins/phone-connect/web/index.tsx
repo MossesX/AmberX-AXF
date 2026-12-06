@@ -8,6 +8,7 @@ import { registerActions } from './actions';
 import { appMenu } from './menu';
 import { phone, type Device } from './client';
 import { panels, showInPanel } from './settings';
+import { LOOK_KEY, OVERLAY_VIEW, OverlayMenuView } from './OverlayMenuView';
 
 export const TAB = 'phone-connect';
 
@@ -31,4 +32,12 @@ export const plugin: AxfWebLibrary = {
   },
   settingsTabs: [{ id: TAB, label: 'Phone Connect', icon: 'smartphone', order: 30, parent: 'plugins', description: 'Pair the Phone Connect app, see and revoke phones, switch phone features on or off, recent commands.' }],
   settingsPanels: panels,
+  // Overlay menu (overlay-menu@1): the phone overlay's drop-down, driven from the console
+  views: { [OVERLAY_VIEW]: { title: 'Overlay menu', icon: 'smartphone', keywords: ['phone', 'overlay', 'mic', 'mute', 'call record', 'background video', 'background audio', 'recorder'], render: () => <OverlayMenuView /> } },
+  nav: { label: 'Docs & media', items: [{ id: OVERLAY_VIEW, label: 'Overlay menu', icon: 'smartphone', view: OVERLAY_VIEW }] },
+  settings: [{
+    id: 'phone-connect.overlay-menu', label: 'Overlay menu', icon: 'smartphone', tab: TAB, settings: [
+      { key: LOOK_KEY, label: 'Look of the Overlay menu screen', kind: 'choice', default: 'rows', options: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }, { value: 'remote', label: 'Remote pad' }], description: 'How the console draws the phone overlay\'s menu items.' },
+    ],
+  }],
 };
