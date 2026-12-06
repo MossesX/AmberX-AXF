@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"ui-driver-dom","command":"npx -y tsx framework/spec/check-ui-driver-dom.mts","applies":["framework/react/uiDriver.ts","framework/react/tapConfirm.ts","framework/spec/check-ui-driver-dom.mts"],"rules":[{"text":"The UI driver collects the elements of a page (page, banner, toolbar, nav, dialog, menu, portal) and carries plans out in the DOM: click, type by label, switch, select / tab / dropdown pick, popup and context menus; guards hold and nothing behind a modal dialog is reached.","pattern":"framework/react/uiDriver.ts"}],"generates":[]} */
 /**
  * ui-driver@1, DOM half (framework/react/uiDriver.ts): collect the elements of a page in jsdom (page, banner, toolbar,
  * dialog, menu, portal) and carry plans out: click, type into a field by its label (React controlled input included),

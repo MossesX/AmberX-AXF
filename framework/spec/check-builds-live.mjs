@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"builds-live","command":"node framework/spec/check-builds-live.mjs","applies":["framework/cli/builds-live.mjs","framework/cli/builds-store.mjs","framework/plan/builds-merge-core.mjs","framework/plan/builds-reconcile-core.mjs","framework/plan/builds-store-core.mjs","apps/console-web/plugins/build-orchestrator/orchestrator.mjs",".gitattributes","framework/spec/check-builds-live.mjs"],"rules":[{"text":"Store writes reach main as status-only commits: rebase and retry, never a forced push; parallel writers all land.","pattern":"framework/cli/builds-live.mjs"},{"text":"The builds merge driver is newer-wins per build and never loses a build, a step tick or a journal entry.","pattern":"framework/plan/builds-merge-core.mjs"},{"text":"The reconciler matches a build to its branch and PR and heals a store that fell behind.","pattern":"framework/plan/builds-reconcile-core.mjs"}],"generates":[]} */
 /**
  * Checks for builds-live (store writes go live to main), the newer-wins merge and the reconciler (orch-live-sync).
  * Runs against throwaway git repos in a temp folder (a bare "origin" and clones), never the real remote.

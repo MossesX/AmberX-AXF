@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"theme-swap","command":"(cd apps/console-web && node scripts/theme-swap.mjs)","applies":["apps/console-web/src/*\u002a/*.css","apps/console-web/src/*\u002a/*.tsx","apps/console-web/plugins/*\u002a/*.css","apps/console-web/plugins/*\u002a/*.tsx","framework/react/**","framework/ui/**","framework/assets/color-theme/**","framework/assets/style-theme/**"],"rules":[{"text":"Every colour on screen follows the active colour theme: a text, background or border colour that stays the same in every theme is hard-coded and fails. Use the asset tokens (--fx-*), never literals.","pattern":"apps/console-web/*\u002a/*.css"},{"text":"Transparency follows the style theme (--fx-opacity-*), and sizes follow the typography, density and sizing assets.","pattern":"apps/console-web/*\u002a/*.css"},{"text":"Runs against the built console (apps/console-web/dist: npm run build first, as a heavy step) and needs the playwright package with Chromium.","pattern":"apps/console-web/dist/**"}],"generates":[]} */
 /**
  * Live theme-swap check for the built console (`npm run build` first).
  *

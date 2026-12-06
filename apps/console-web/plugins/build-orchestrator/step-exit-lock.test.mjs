@@ -100,7 +100,7 @@ function seed(r, id, steps) {
 const walk = (rec, path, kind) => { for (const to of path) { const t = P2.transition(rec, to, { kind, by: 'test', why: 'seed' }); if (!t.ok) throw new Error(kind + ' → ' + to + ': ' + t.why); rec = t.rec; } return rec; };
 const steps = arg.steps.map((x) => {
   let s = walk({ id: x.id, text: 'Step ' + x.id, model: 'Opus', estimate: '5 min', files: ['x/' + x.id] }, ['pending', 'pulling-main', 'ready', 'sending', 'building'], 'step');
-  s = { ...s, tmux: 'axf-' + arg.id + '--' + x.id, account: 'a', ...(x.worktree ? { worktree: x.worktree } : {}), ...(x.branch ? { branch: x.branch } : {}) };
+  s = { ...s, tmux: 'axf-' + arg.id + '--' + x.id, account: 'a', ...(x.worktree ? { worktree: x.worktree } : {}), ...(x.branch ? { branch: x.branch } : {}), ...(x.preflight ? { preflight: x.preflight } : {}) };
   if (x.failed) s = { ...walk(s, ['failed'], 'step') };
   return s;
 });
@@ -254,12 +254,19 @@ test('(3c) the done rule: a step failed in its slot is completed by its late cle
     if (pushed) git(dir, 'update-ref', `refs/remotes/origin/claude/${id}--${name}`, 'HEAD');
     return dir;
   };
+  // preflight@1: a step is completed only on a green pre-flight of its branch's head; s1 ran its pre-flight, s4 pushed without one
+  const green = (dir) => ({ state: 'green', at: new Date().toISOString(), head: git(dir, 'rev-parse', 'HEAD'), changed: 1, checks: [], generators: [] });
+  const t1 = tree('s1', true); const t4 = tree('s4', true);
   const seeded = seed(r, id, [
-    { id: 's1', failed: true, worktree: tree('s1', true), branch: `claude/${id}--s1` },
+    { id: 's1', failed: true, worktree: t1, branch: `claude/${id}--s1`, preflight: green(t1) },
     { id: 's2', failed: true, worktree: tree('s2', false), branch: `claude/${id}--s2` },
     { id: 's3' },
+    { id: 's4', failed: true, worktree: t4, branch: `claude/${id}--s4` },
   ]);
-  assert.deepEqual(seeded, [['s1', 'failed', 'building'], ['s2', 'failed', 'building'], ['s3', 'building', '']]);
+  assert.deepEqual(seeded, [['s1', 'failed', 'building'], ['s2', 'failed', 'building'], ['s3', 'building', ''], ['s4', 'failed', 'building']]);
+  const d = await record(r, id, 's4');
+  assert.equal(d.code, 0, d.out.slice(-400));
+  assert.deepEqual([d.json?.recorded, d.json?.status, d.json?.preflight], [false, 'failed', 'no green pre-flight'], 'pushed, but no green pre-flight: the failure stands');
   const a = await record(r, id, 's1');
   assert.equal(a.code, 0, a.out.slice(-400));
   assert.deepEqual([a.json?.recorded, a.json?.status, !!a.json?.corrected], [true, 'completed', true], 'pushed commit + clean exit = done, though it was recorded failed');
@@ -269,7 +276,7 @@ test('(3c) the done rule: a step failed in its slot is completed by its late cle
   const c = await record(r, id, 's3', { exit: 1 });
   assert.equal(c.code, 0, c.out.slice(-400));
   assert.deepEqual([c.json?.recorded, c.json?.status], [true, 'failed'], 'a session that exits 1 is still a failed step');
-  assert.deepEqual(stepsOf(r, id).steps.map((s) => s.status), ['completed', 'failed', 'failed']);
+  assert.deepEqual(stepsOf(r, id).steps.map((s) => s.status), ['completed', 'failed', 'failed', 'failed']);
 });
 
 test('(4) with the tick-waiting flag present, the tick gets the lock before the queued exits', { skip: missing('flock', 'exit-record', 'launcher'), timeout: 120e3 }, async () => {

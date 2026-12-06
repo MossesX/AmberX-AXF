@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"model-triage","command":"node framework/spec/check-model-triage.mjs","applies":["framework/core/model-triage.mjs","framework/core/model-policy.mjs","framework/spec/fixtures/model-triage.json","framework/spec/MODEL-TRIAGE.md","framework/spec/check-model-triage.mjs"],"rules":[{"text":"The model gate assigns each step its model by the model-triage@1 rules (every rule, lane, override and the approval hold) and accepts or refuses edits as framework/spec/fixtures/model-triage.json records.","pattern":"framework/core/model-triage.mjs"}],"generates":[{"command":"node framework/spec/check-model-triage.mjs --write","outputs":["framework/spec/fixtures/model-triage.json"]}]} */
 /**
  * model-triage@1 conformance (framework/core/model-triage.mjs, framework/spec/MODEL-TRIAGE.md): the gate's decision
  * for a table of work (every rule, every lane, the overrides, the approval hold), the edits it accepts and refuses,

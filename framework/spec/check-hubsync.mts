@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"hubsync","command":"npx -y tsx framework/spec/check-hubsync.mts","applies":["framework/libs/hubsync/**","framework/core/settings.ts","framework/spec/check-hubsync.mts"],"rules":[{"text":"lib-hubsync resolves its look / settings / data config in layers and names config errors and paths; the follow source never blocks.","pattern":"framework/libs/hubsync/**"}],"generates":[]} */
 /**
  * lib-hubsync: config layers, errors, paths, the follow source (never blocks), HubSync settings + data on a fake hub.
  *   npx -y tsx framework/spec/check-hubsync.mts

@@ -636,3 +636,13 @@ statuses (the builds store, Builds live, the reconciler); Android reads them. A 
 port `landedMove` and `landedWins` first and replay the cases of that check.
 | build-id@1 (one build ID made on the VPS: the one maker `makeBuildId`, provenance `build-id-record@1`, the intake gate `gateBuildId`, `build-rejection@1`; Nov 30 2026, build `one-build-id-made-on-the-vps`) | `framework/core/build-id.mjs`; schema `framework/schemas/build-id.json`; spec `framework/spec/BUILD-ID.md` (checkers `spec/check-build-id.mjs`, `spec/check-build-id-makers.mjs`). **Kotlin twin deferred** (no Android surface makes or gates builds): Android port on hold, Brett Oct 21 2026. |
 | account-switch@1 (a job whose Claude account ran out of credit or hit a usage limit moves to another account on the same model, or waits: the picker `pickNextAccount`, the record `normSwitchRecord`, the limit detector `classify`; Nov 30 2026, build `watchdog-switches-accounts-when-credits`) | `framework/core/account-switch.mjs`, `framework/core/claude-limit-detect.mjs`; schema `framework/schemas/account-switch.json`; spec `framework/spec/ACCOUNT-SWITCH.md` (checker `spec/check-account-switch.mjs`, fixture `spec/fixtures/account-switch.json`). **Kotlin twin deferred** (host only: no Android surface launches Claude jobs): Android port on hold, Brett Oct 21 2026. |
+
+## Deferred: preflight@1, a step's pre-flight record (Dec 5 2026)
+
+Build rules-first-every-build-step-knows-runs adds the optional `preflight` to a builds@1 step
+(`{ state, at, head, changed, checks, generators }`): `normPreflight`, `preflightClean` and the store check in
+`framework/plan/builds-store-core.mjs`, the per-step newer-wins rule in `framework/plan/builds-merge-core.mjs`, the
+writer and reader `framework/core/preflight-record.mjs` (`recordPreflight`, `readPreflight`), schema
+`framework/schemas/builds.json` → `preflight`. Cases: `framework/spec/check-builds-store.mjs`. **Kotlin twin deferred**:
+pre-flights run and are recorded on the VPS only, and nothing on Android writes build steps. A twin would be a pure
+`Preflight.kt` with the same normalisation (green never over a failure, output kept from its end) and merge rule.

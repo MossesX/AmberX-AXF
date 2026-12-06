@@ -9,13 +9,27 @@
  * which brief block carries it when the session is the doer. `briefBlocks` renders the session's share for dispatch; a
  * vps rule never reaches a brief, so nothing is done twice. Contract: framework/spec/BUILD-RULES.md.
  *
+ * Rules first (build rules-first-every-build-step-knows-runs, Brett Dec 5 2026: "It should go without saying that you want
+ * to know the rules before you do the build."): the same store carries two things that are never written to store.json.
+ * The read-only group `ci-conventions` is made at read time from the axf-check@1 headers of the checks CI runs
+ * (framework/core/check-rules.mjs collect()), one row per check, so it cannot drift from them. The built-in session rule
+ * `preflight` tells every step to read the rules list first and to run the pre-flight before it finishes. `load()` hands
+ * both out beside the stored rules, and `briefBlocks` starts the session's brief with the rules list for the step's
+ * declared files and ends it with the pre-flight line.
+ *
  * Records: build-rule@1, build-rules-store@1, build-rule-history@1 (append-only JSONL), brief-blocks@1.
- * Pure parts take their clock as an argument; the store functions (storeDir, load, save, commit) are the only IO.
+ * Pure parts take their clock as an argument; the store functions (storeDir, load, save, commit) and ciConventions()
+ * (which only reads the check scripts) are the only IO.
  */
 import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// check-rules@1: the one source of the conventions CI enforces. A checkout that does not carry it yet still loads the
+// store; the ci-conventions group then says why it is empty.
+let CR = null; let CR_ERROR = '';
+try { CR = await import('./check-rules.mjs'); } catch (e) { CR_ERROR = e?.code === 'ERR_MODULE_NOT_FOUND' ? 'framework/core/check-rules.mjs is not in this checkout' : `framework/core/check-rules.mjs did not load: ${String(e?.message ?? e).slice(0, 200)}`; }
 
 export const SCHEMA = 'build-rules@1';
 export const RULE_FRAME = 'build-rule@1';
@@ -41,6 +55,31 @@ export const FIXERS = Object.freeze(['home-card', 'scale-adopt', 'ui-review-subm
   'help-stub', 'shipped-features', 'api-parity', 'tracker-threads', 'run-ci-checks', 'pr-open-link']);
 /** What a history line records. */
 export const HISTORY_ACTIONS = Object.freeze(['seed', 'migrate', 'add', 'edit', 'toggle', 'remove', 'restore']);
+
+/** Rule groups: `store` = the rows of store.json (editable); `ci-conventions` = made at read time from the checks, read-only. */
+export const STORE_GROUP = 'store';
+export const CI_GROUP = 'ci-conventions';
+export const GROUPS = Object.freeze([STORE_GROUP, CI_GROUP]);
+/** Every ci-conventions row id starts with this, so a generated row is told from a stored one by its id alone. */
+export const CI_ID_PREFIX = 'ci-conv-';
+export const CI_SOURCE = 'framework/core/check-rules.mjs';
+/** The generated rules list every build reads first (written by `node framework/cli/check-rules.mjs render`). */
+export const RULES_LIST_FILE = '_claude/rules/CHECK-RULES.md';
+/** The brief's rules list is the full text for the step's files up to this many characters, then the short form. */
+export const RULES_LIST_MAX = 8000;
+/** The pre-flight a step runs before it may finish; `<id>` and `<sN>` become the build and the step in a brief. */
+export const PREFLIGHT_ID = 'preflight';
+export const PREFLIGHT_COMMAND = 'node framework/cli/preflight.mjs run --build <id> --step <sN>';
+/**
+ * Rules that are part of every store without being written to it: a stored row with the same id wins (an edit or a
+ * switch-off writes it), and a built-in rule cannot be removed, only switched off.
+ */
+export const NATIVE_RULES = Object.freeze([Object.freeze({
+  id: PREFLIGHT_ID, title: 'Rules first, and a green pre-flight before the step finishes',
+  text: `Read the rules list first, before any code is written. Before you finish, run \`${PREFLIGHT_COMMAND}\`: it runs the checks CI runs for the files you touched and the generators whose output you must commit. A red pre-flight is fixed in this same session; never finish red.`,
+  doer: 'session', kind: 'mechanical', phase: 'after', enabled: true, check: 'dispatcher:preflight', autofix: '', briefBlock: 'rules', applies: 'builds', when: Object.freeze({}),
+  note: 'Built in (Brett, Dec 5 2026: "that\'s gotta go first"). The dispatcher refuses to mark a step done without a recorded green pre-flight.',
+})]);
 
 export const ID_PATTERN = '^[a-z0-9][a-z0-9-]{0,47}$';
 export const RULES_MAX = 400;
@@ -216,6 +255,9 @@ export function apply(store, change, { at = new Date().toISOString(), by = 'sess
   const fail = (...errors) => ({ store: s, entry: null, errors });
   if (!action || action === 'seed' || action === 'migrate') return fail(`action is one of add, edit, toggle, remove, restore`);
   if (!reason.title) return fail('reason.title says what is about to happen');
+  const target = action === 'add' ? str(obj(c.rule).id, 48) : str(c.id, 48);
+  if (isGeneratedId(target)) return fail(`rules.${target} is in the read-only group ${CI_GROUP}: it is made from the axf-check@1 header of its check, change the header`);
+  if (action === 'remove' && isNativeId(target)) return fail(`rules.${target} is built in: switch it off instead`);
   const rev = s.rev + 1;
   const base = { $axf: HISTORY_FRAME, at, by, action, rev, reason };
   const idx = s.rules.findIndex((r) => r.id === str(c.id, 48));
@@ -287,30 +329,235 @@ export function whyNot(rule, build) {
 }
 
 const LABELS = Object.freeze({ look: 'Look', api: 'API', checkpoints: 'Checkpoints' });
+export const RULES_HEADING = '## Rules for this job';
 export const tokensOf = (text) => Math.ceil(String(text ?? '').length / 4);
+const tick = (v) => `\`${String(v).replace(/`/g, "'")}\``;
 
 /**
- * The session's share of the rules, rendered for one build's brief (brief-blocks@1). Pure. `rules` is a store or a list.
+ * The files a step declared: `build.files` (a list or a comma list), else the brief's own "Files: a, b, c." line.
+ * Globs and folders stay as written; a folder (`dir/`, `dir/**`) also stands in as one file inside it, so the checks
+ * that apply to anything under it are picked.
+ */
+export function filesOf(build) {
+  const b = obj(build);
+  let raw = Array.isArray(b.files) ? b.files : typeof b.files === 'string' ? b.files.split(',') : null;
+  if (!raw) {
+    raw = [];
+    const m = /^[ \t>*-]*Files:[ \t]*(.+)$/m.exec([b.text, b.words].filter((v) => typeof v === 'string').join('\n'));
+    for (const part of m ? m[1].split(',') : []) {
+      const words = part.trim().split(/\s+/);
+      const w = (words[0] || '').replace(/^`|`$/g, '').replace(/[.;:]+$/, '');
+      if (!/[/.*]/.test(w)) break;
+      raw.push(w);
+      if (words.length > 1) break; // the sentence went on: the list ended here
+    }
+  }
+  const out = [];
+  for (const f of raw) {
+    const p = String(f ?? '').trim().replace(/^`|`$/g, '').replace(/\\/g, '/').replace(/^\.\//, '').slice(0, 300);
+    if (!p) continue;
+    out.push(p);
+    const dir = /^(.*?)\/(?:\*\*?)?$/.exec(p);
+    if (dir && dir[1] && !/[*?{]/.test(dir[1])) out.push(`${dir[1]}/_`);
+  }
+  return [...new Set(out)].slice(0, 200);
+}
+
+/** The step a brief is for (`s10`): `build.step`, else the first "step sN" in the brief's words. '' when it does not say. */
+export function stepOf(build) {
+  const b = obj(build);
+  const own = str(typeof b.step === 'object' ? obj(b.step).id : b.step, 60);
+  if (/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(own)) return own;
+  const m = /\bstep (s\d{1,4})\b/i.exec([b.title, b.text].filter((v) => typeof v === 'string').join('\n'));
+  return m ? m[1].toLowerCase() : '';
+}
+
+/** The pre-flight line of one brief: the rule's text with the build and the step filled in. */
+export function preflightLine(text, build) {
+  const b = obj(build);
+  return String(text ?? '').replaceAll('<id>', str(b.id, 120) || '<id>').replaceAll('<sN>', stepOf(b) || '<sN>');
+}
+
+const POINTER = `Read ${tick(RULES_LIST_FILE)} first: every rule CI checks, with the paths it applies to. \`node framework/cli/check-rules.mjs for <path>…\` prints the ones for the files you will touch.`;
+
+/**
+ * The rules list of one brief (the block the brief starts with) → { text, mode, files, checks: [check id], chars }.
+ *   full     renderRules(list, { paths: files }): every rule of every check that applies to the declared files
+ *   short    the same checks when the full text is over `max`: the checks that are about the declared paths in
+ *            particular first and with every rule, the repo-wide ones by name once the room is used, then the
+ *            generators whose output must be committed
+ *   pointer  no declared files, or the checks cannot be read here: one line that names the list and how to print it
+ *   none     no ci-conventions group was handed in ('' text)
+ * Headings are one level down so the list sits inside the brief's rules block.
+ */
+export function rulesListFor(generated, files = [], { max = RULES_LIST_MAX } = {}) {
+  const paths = Array.isArray(files) ? files : [];
+  const none = { text: '', mode: 'none', files: paths, checks: [], chars: 0 };
+  if (!generated || typeof generated !== 'object') return none;
+  const done = (text, mode, checks = []) => ({ text, mode, files: paths, checks, chars: text.length });
+  const pointer = () => done(`### Rules list\n\n${POINTER}`, 'pointer');
+  const list = generated.list;
+  if (!CR || !generated.available || !list || !paths.length) return pointer();
+  let sel; let full;
+  try { sel = CR.selectFor(paths, list); full = CR.renderRules(list, { paths }); } catch { return pointer(); }
+  const ids = sel.checks.map((c) => c.id);
+  const demoted = full.replace(/^(#{2,5}) /gm, '#$1 ').replace(/\n+$/, '');
+  if (demoted.length <= max) return done(demoted, 'full', ids);
+  const L = ['### Rules for the files this step touches', '',
+    `From ${tick(RULES_LIST_FILE)}, picked by path; the short form, the full text is \`node framework/cli/check-rules.mjs for <path>…\`. Each is checked by the pre-flight before the step may finish.`, ''];
+  // the checks that are about these paths in particular go first and in full; the repo-wide ones are named when room runs out
+  const narrow = (c) => Math.max(0, ...c.applies.filter((g) => !g.startsWith('!') && c.paths.some((p) => CR.matches(g, p))).map((g) => g.split(/[*?{]/)[0].length));
+  const order = sel.checks.map((c, n) => ({ c, n, w: narrow(c) })).sort((x, y) => y.w - x.w || x.n - y.n).map((x) => x.c);
+  const gens = sel.generators.length ? ['', 'Generated files (run the generator, commit what it writes):', ...sel.generators.map((g) => `- ${tick(g.command)} → ${g.outputs.map(tick).join(', ')}`)] : [];
+  const named = (list) => (list.length ? ['', `Also checked for these paths: ${list.map((c) => tick(c.id)).join(', ')}.`] : []);
+  const size = (lines) => lines.join('\n').length;
+  let cut = order.length;
+  const body = [];
+  for (const [n, c] of order.entries()) {
+    const part = [`- ${tick(c.id)} (${tick(c.command)}): ${(c.rules ?? []).map((r) => `${r.text}${r.pattern ? ` (${tick(r.pattern)})` : ''}`).join(' ')}`];
+    if (size([...L, ...body, ...part, ...named(order.slice(n + 1)), ...gens]) > max) { cut = n; break; }
+    body.push(...part);
+  }
+  let out = [...L, ...body, ...named(order.slice(cut)), ...gens];
+  if (size(out) > max) out = [...L, ...body, ...named(order.slice(cut))]; // the generators are in the full text
+  return done(out.join('\n').slice(0, Math.max(max, 400)), 'short', ids);
+}
+
+/**
+ * The session's share of the rules, rendered for one build's brief (brief-blocks@1). `rules` is a store or a list.
  * look / api / checkpoints are one line each behind their label (as the orchestrator brief has them today); rules is the
  * "## Rules for this job" block, one bullet per rule. A vps rule is never in it: that is the "not twice" guarantee.
+ *
+ * Rules first: with the read-time parts of a loaded store (`load().store` carries them; `native` and `generated` hand
+ * them in by name) the rules block starts with the rules list for the step's declared files (`build.files`, or the
+ * brief's "Files:" line; `rulesListFor`) and ends with the pre-flight line (rule `preflight`, with `build.id` and
+ * `build.step` filled in). `first` and `last` are those two parts on their own, and `text` (the whole of what the store
+ * sends) starts with one and ends with the other. Pure for a plain list or store: nothing is read then.
  */
-export function briefBlocks(rules, build = {}, { at = new Date().toISOString() } = {}) {
-  const list = Array.isArray(rules) ? rules : Array.isArray(rules?.rules) ? rules.rules : [];
+export function briefBlocks(rules, build = {}, { at = new Date().toISOString(), native, generated, max = RULES_LIST_MAX } = {}) {
+  const stored = Array.isArray(rules) ? rules : Array.isArray(rules?.rules) ? rules.rules : [];
+  const extra = native !== undefined ? native : !Array.isArray(rules) && Array.isArray(rules?.native) ? rules.native : [];
+  const gen = generated !== undefined ? generated : !Array.isArray(rules) && rules ? rules.generated : null;
+  const have = new Set(stored.map((r) => obj(r).id));
+  const list = [...stored, ...(Array.isArray(extra) ? extra : []).filter((r) => !have.has(obj(r).id))];
   const b = obj(build);
   const lines = { look: [], api: [], checkpoints: [], rules: [] }; const texts = { look: [], api: [], checkpoints: [], rules: [] };
   const picked = []; const skipped = [];
+  let last = '';
   for (const raw of list) {
     const r = normRule(raw, at);
     if (!r.id) continue;
     const why = whyNot(r, b);
     if (why) { skipped.push({ id: r.id, why }); continue; }
-    picked.push(r.id); lines[r.briefBlock].push(r.id); texts[r.briefBlock].push(r.text);
+    picked.push(r.id); lines[r.briefBlock].push(r.id);
+    if (r.id === PREFLIGHT_ID) last = `- ${preflightLine(r.text, b)}`; // the brief ends with it, wherever the row sits
+    else texts[r.briefBlock].push(r.text);
   }
+  const rl = rulesListFor(gen, filesOf(b), { max });
+  const first = rl.text ? `Rules first: read the rules list below before any code is written.\n\n${rl.text}` : '';
   const blocks = {};
   for (const k of ['look', 'api', 'checkpoints']) blocks[k] = texts[k].length ? `${LABELS[k]}: ${texts[k].join(' ')}` : '';
-  blocks.rules = texts.rules.length ? ['## Rules for this job', ...texts.rules.map((t) => `- ${t}`)].join('\n') : '';
-  const text = BRIEF_BLOCKS.map((k) => blocks[k]).filter(Boolean).join('\n');
-  return { $axf: BLOCKS_FRAME, at, build: str(b.id, 120), ui: touchesUi(b), blocks, lines, text, chars: text.length, tokens: tokensOf(text), picked, skipped };
+  const bullets = texts.rules.map((t) => `- ${t}`);
+  const standing = bullets.length || last ? [...(first ? ['', '### Standing rules', ''] : []), ...bullets, ...(last ? [last] : [])] : [];
+  blocks.rules = first || standing.length ? [RULES_HEADING, ...(first ? [first] : []), ...standing].join('\n') : '';
+  const body = bullets.length ? [RULES_HEADING, ...bullets].join('\n') : '';
+  const text = [first, blocks.look, blocks.api, blocks.checkpoints, body, last && !body ? `${RULES_HEADING}\n${last}` : last].filter(Boolean).join('\n');
+  return {
+    $axf: BLOCKS_FRAME, at, build: str(b.id, 120), step: stepOf(b), ui: touchesUi(b), blocks, lines, first, last, text, chars: text.length, tokens: tokensOf(text), picked, skipped,
+    rulesList: { mode: rl.mode, files: rl.files, checks: rl.checks, chars: rl.chars },
+  };
+}
+
+// ------------------------------------------------------------------ read-time rules: built in + ci-conventions
+
+export const isGeneratedId = (id) => typeof id === 'string' && id.startsWith(CI_ID_PREFIX);
+export const isNativeId = (id) => NATIVE_RULES.some((r) => r.id === id);
+/** The group a row is in. */
+export const groupOf = (rule) => (obj(rule).group === CI_GROUP || isGeneratedId(obj(rule).id) ? CI_GROUP : STORE_GROUP);
+
+/** The built-in rules a store does not hold yet, as build-rule@1 rows (`native: true`). */
+export function nativeMissing(store, at = new Date().toISOString()) {
+  const list = Array.isArray(store) ? store : Array.isArray(store?.rules) ? store.rules : [];
+  const have = new Set(list.map((r) => obj(r).id));
+  return NATIVE_RULES.filter((r) => !have.has(r.id)).map((r) => ({ ...normRule({ ...r, when: {}, updatedBy: 'built-in' }, iso(obj(store).at) || at), native: true }));
+}
+
+/** A store with its missing built-in rules written in (at the end): what a write starts from, so an edit or a switch-off of one is kept. */
+export function withNative(store, at = new Date().toISOString()) {
+  const s = normStore(store, at);
+  return { ...s, rules: [...s.rules, ...nativeMissing(s, at).map(({ native: _n, ...r }) => r)] };
+}
+
+/**
+ * The ci-conventions rows of a check-rules@1 list (collect()'s answer): one build-rule@1 row per check, read-only. Pure.
+ * The row's text is the check's rules in plain words, each with the path or pattern it is about; `check` is the exact
+ * command CI runs; `generated` keeps where it came from (the script and line of the header, the paths the check applies
+ * to, the rules one by one, the generators whose output must be committed).
+ */
+export function ciConventionRules(list, at = new Date().toISOString()) {
+  const checks = Array.isArray(list) ? list : Array.isArray(list?.checks) ? list.checks : [];
+  const seen = new Set(); const out = [];
+  for (const c of checks) {
+    const x = obj(c);
+    const cid = str(x.id, 80);
+    if (!cid || !str(x.command, REASON_MAX)) continue;
+    const base = `${CI_ID_PREFIX}${cid.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`.slice(0, 48).replace(/-+$/, '');
+    let id = base; let n = 2;
+    while (seen.has(id)) { const tail = `-${n++}`; id = `${base.slice(0, 48 - tail.length)}${tail}`; }
+    seen.add(id);
+    const rules = (Array.isArray(x.rules) ? x.rules : []).map((r) => ({ text: str(obj(r).text, TEXT_MAX), pattern: str(obj(r).pattern, 300) })).filter((r) => r.text);
+    const applies = strs(x.applies, 200).length ? (Array.isArray(x.applies) ? x.applies : [x.applies]).map((g) => str(g, 300)).filter(Boolean) : [];
+    const generates = (Array.isArray(x.generates) ? x.generates : []).map((g) => ({ command: str(obj(g).command, REASON_MAX), outputs: (Array.isArray(obj(g).outputs) ? obj(g).outputs : []).map((o) => str(o, 300)).filter(Boolean) })).filter((g) => g.command);
+    const file = str(x.file, 200); const line = int(x.line);
+    const text = [...rules.map((r) => `${r.text}${r.pattern ? ` (${tick(r.pattern)})` : ''}`), ...generates.map((g) => `Generated, commit the output: ${tick(g.command)} → ${g.outputs.map(tick).join(', ')}`)].join('\n') || `Passes ${tick(str(x.command, REASON_MAX))}.`;
+    const row = normRule({
+      id, title: `${cid}: ${rules[0]?.text || str(x.command, REASON_MAX)}`.slice(0, TITLE_MAX), text,
+      doer: 'session', kind: 'mechanical', phase: 'gate', enabled: true, check: str(x.command, REASON_MAX), autofix: '', briefBlock: 'rules', applies: 'builds', when: {},
+      sources: file ? [{ source: `${file}:${line || 1}`, file, line: line || 1, text: `axf-check@1 ${cid}` }] : [], rev: 1, createdAt: at, updatedAt: at, updatedBy: 'check-rules',
+    }, at);
+    out.push({ ...row, group: CI_GROUP, readOnly: true, generated: { from: CI_SOURCE, check: cid, file, line, applies, rules, generates, heavy: x.heavy === true, inCi: x.inCi !== false } });
+  }
+  return out;
+}
+
+/**
+ * The ci-conventions group of a checkout, made now from the checks themselves (collect() reads every axf-check@1 header;
+ * nothing is written or run) → { group, readOnly, source, available, rules, list, problems }. `problems` says what
+ * could not be read: a header that breaks the contract, a CI check with no header yet, or no check-rules engine here.
+ * `list` is the check-rules@1 list itself, for selectFor / renderRules.
+ */
+export function ciConventions({ root = REPO_ROOT, at = new Date().toISOString(), list = null } = {}) {
+  const out = { group: CI_GROUP, readOnly: true, source: CI_SOURCE, available: false, rules: [], list: null, problems: [] };
+  if (!CR && !list) { out.problems.push(CR_ERROR || `${CI_SOURCE} is not available`); return out; }
+  let l = list;
+  if (!l) { try { l = CR.collect(root); } catch (e) { out.problems.push(`the checks could not be read: ${String(e?.message ?? e).slice(0, 300)}`); return out; } }
+  out.list = l; out.available = true; out.rules = ciConventionRules(l, at);
+  for (const p of Array.isArray(l.problems) ? l.problems : []) out.problems.push(`${p.file}:${p.line}: ${p.error}`);
+  for (const f of Array.isArray(l.missing) ? l.missing : []) out.problems.push(`${f}: CI runs it and it has no axf-check@1 header yet`);
+  for (const n of Array.isArray(l.notes) ? l.notes : []) out.problems.push(String(n));
+  return out;
+}
+
+/**
+ * Hang the read-time parts on a store without making them part of what is saved: `store.native` (the built-in rules it
+ * does not hold) and `store.generated` (the ci-conventions group, read on first use). Neither is enumerable, so
+ * JSON.stringify, a spread and normStore all leave them out, and store.rules stays exactly what store.json holds.
+ */
+export function attachReadTime(store, { root = REPO_ROOT, at = new Date().toISOString() } = {}) {
+  let gen;
+  Object.defineProperty(store, 'native', { value: nativeMissing(store, at), enumerable: false, configurable: true });
+  Object.defineProperty(store, 'generated', { get() { if (gen === undefined) gen = ciConventions({ root, at }); return gen; }, enumerable: false, configurable: true });
+  return store;
+}
+
+/** Every row a reader sees, in tab order: the stored rules, the built-in ones not stored yet, then (unless `generated: false`) the ci-conventions group. */
+export function rows(store, { generated = true } = {}) {
+  const s = obj(store);
+  const own = (Array.isArray(s.rules) ? s.rules : []).map((r) => ({ ...r, group: STORE_GROUP, ...(isNativeId(r.id) ? { native: true } : {}) }));
+  const nat = (Array.isArray(s.native) ? s.native : nativeMissing(s)).map((r) => ({ ...r, group: STORE_GROUP }));
+  const have = new Set([...own, ...nat].map((r) => r.id));
+  const gen = generated ? (obj(s.generated).rules ?? []).filter((r) => !have.has(r.id)) : [];
+  return [...own, ...nat, ...gen];
 }
 
 // ------------------------------------------------------------------ registry + JSON Schemas
@@ -321,6 +568,8 @@ export const REGISTRY = Object.freeze({
   doers: DOERS, kinds: KINDS, phases: PHASES, briefBlockNames: BRIEF_BLOCKS, applies: APPLIES, checkKinds: CHECK_KINDS, fixers: FIXERS, historyActions: HISTORY_ACTIONS,
   idPattern: ID_PATTERN, rulesMax: RULES_MAX, titleMax: TITLE_MAX, textMax: TEXT_MAX, sourcesMax: SOURCES_MAX, keywordsMax: KEYWORDS_MAX, reasonMax: REASON_MAX,
   storeDir: STORE_DIR, files: FILES, seed: SEED_REL,
+  groups: GROUPS, generated: { group: CI_GROUP, idPrefix: CI_ID_PREFIX, source: CI_SOURCE, rulesList: RULES_LIST_FILE, rulesListMax: RULES_LIST_MAX },
+  preflight: { rule: PREFLIGHT_ID, command: PREFLIGHT_COMMAND }, nativeRules: NATIVE_RULES.map((r) => r.id),
 });
 
 const $schema = 'https://json-schema.org/draft/2020-12/schema';
@@ -340,6 +589,9 @@ function ruleSchema(withMeta = true) {
       when: { type: 'object', additionalProperties: false, properties: { ui: { type: 'boolean' }, keywords: { type: 'array', maxItems: KEYWORDS_MAX, items: { type: 'string' } } } },
       sources: { type: 'array', maxItems: SOURCES_MAX, items: { type: 'object', required: ['source', 'text'], properties: { source: { type: 'string' }, file: { type: 'string' }, line: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 1 }, part: { type: 'integer', minimum: 0 }, text: { type: 'string', maxLength: TEXT_MAX }, pass: { type: 'integer', minimum: 1 } } }, description: 'every place the rule was written before this store, verbatim' },
       rev: { type: 'integer', minimum: 1 }, createdAt: dateTime, updatedAt: dateTime, updatedBy: { type: 'string', maxLength: 80 }, note: { type: 'string', maxLength: REASON_MAX },
+      group: { enum: GROUPS, description: 'read-time only, never stored: store = a row of store.json; ci-conventions = made from the checks CI runs' },
+      readOnly: { type: 'boolean', description: 'read-time only: true on every ci-conventions row' }, native: { type: 'boolean', description: 'read-time only: a built-in rule (preflight)' },
+      generated: { type: 'object', description: 'read-time only, ci-conventions rows: where the row came from', properties: { from: { type: 'string' }, check: { type: 'string' }, file: { type: 'string' }, line: { type: 'integer', minimum: 0 }, applies: { type: 'array', items: { type: 'string' } }, rules: { type: 'array', items: { type: 'object', required: ['text'], properties: { text: { type: 'string' }, pattern: { type: 'string' } } } }, generates: { type: 'array', items: { type: 'object', required: ['command'], properties: { command: { type: 'string' }, outputs: { type: 'array', items: { type: 'string' } } } } }, heavy: { type: 'boolean' }, inCi: { type: 'boolean' } } },
     },
   };
 }
@@ -409,15 +661,17 @@ function writeJson(f, v) {
 
 /**
  * The store: store.json when it exists, else the seed (`seeded: true`), else empty (`empty: true`).
- * → { store, path, seeded, empty }
+ * → { store, path, seeded, empty }. `store.rules` is what is stored and nothing else; the read-time parts ride on the
+ * store without being part of it (attachReadTime): `store.native` and `store.generated` (the ci-conventions group of
+ * the checkout at `root`, read from the checks on first use). `rows(store)` is the one list of all of them.
  */
-export function load({ dir = storeDir(), seed = seedPath(), at = new Date().toISOString() } = {}) {
+export function load({ dir = storeDir(), seed = seedPath(), at = new Date().toISOString(), root = REPO_ROOT } = {}) {
   const f = storeFiles(dir);
   const live = readJson(f.store);
-  if (live) return { store: normStore(live, at), path: f.store, seeded: false, empty: false };
+  if (live) return { store: attachReadTime(normStore(live, at), { root, at }), path: f.store, seeded: false, empty: false };
   const s = readJson(seed);
-  if (s) return { store: normStore(s, at), path: f.store, seeded: true, empty: false, seed };
-  return { store: emptyStore(at), path: f.store, seeded: false, empty: true };
+  if (s) return { store: attachReadTime(normStore(s, at), { root, at }), path: f.store, seeded: true, empty: false, seed };
+  return { store: attachReadTime(emptyStore(at), { root, at }), path: f.store, seeded: false, empty: true };
 }
 
 /** Write a store and its history lines under the lock. Refuses an invalid store with every error named. */
@@ -442,7 +696,10 @@ export function commit(change, { dir = storeDir(), seed = seedPath(), at = new D
   const unlock = lock(f.lock);
   try {
     const cur = load({ dir, seed, at });
-    const r = apply(cur.store, change, { at, by });
+    // a change to a built-in rule the store does not hold yet writes that rule in first, so the edit or switch-off is kept
+    const target = str(obj(change).id, 48);
+    const base = isNativeId(target) && !cur.store.rules.some((x) => x.id === target) ? withNative(cur.store, at) : cur.store;
+    const r = apply(base, change, { at, by });
     if (r.errors.length) throw new Error(r.errors.join('; '));
     const errs = storeErrors(r.store);
     if (errs.length) throw new Error(`build rules store is invalid: ${errs.join('; ')}`);

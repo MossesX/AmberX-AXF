@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"headless-context","command":"node framework/spec/check-headless-context.mjs","applies":["framework/core/headless-context.mjs","framework/cli/headless-context.mjs","deploy/claude-headless.sh","framework/spec/check-headless-context.mjs"],"rules":[{"text":"A headless build session starts from its brief only: the launch plan loads no CLAUDE.md or rules files, hooks stay lean, and rule snippets reach the brief by tag.","pattern":"framework/core/headless-context.mjs"},{"text":"A brief stays inside the brief budget and the start-token count; the run notes the console reads and the launcher line protocol keep their shape.","pattern":"framework/cli/headless-context.mjs"}],"generates":[]} */
 /**
  * check-headless-context — headless-context@1 (framework/core/headless-context.mjs, framework/cli/headless-context.mjs;
  * build brief-only-headless): the brief-only launch plan, lean hooks, brief needs, rule snippets by tag, the brief budget,

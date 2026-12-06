@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"ashes","command":"npx -y tsx framework/spec/check-ashes.mts","applies":["framework/libs/ashes/**","framework/spec/check-ashes.mts"],"rules":[{"text":"AshesUI names the component under the pointer and its owner: which plugin drew it and which model built that plugin.","pattern":"framework/libs/ashes/core.ts"},{"text":"Contrast, tooltip and parameter rows, the parameter tree and the element tree (path, filter, stats) are computed as specified; tooltip placement and double tap behave as specified.","pattern":"framework/libs/ashes/core.ts"}],"generates":[]} */
 /**
  * AshesUI pure part: components, owners (which plugin drew it, and which model built that plugin), contrast,
  * tooltip + parameter rows, the parameter tree, the element tree (path, filter, stats), tooltip placement, double tap.

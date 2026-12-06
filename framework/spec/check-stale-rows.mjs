@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"stale-rows","command":"node framework/spec/check-stale-rows.mjs","applies":["framework/core/stale-rows.mjs","framework/schemas/stale-row.json","framework/spec/fixtures/stale-rows.json","framework/spec/PORTING.md",".github/workflows/android.yml","framework/spec/check-stale-rows.mjs"],"rules":[{"text":"The stale-row classifier gives the verdicts in framework/spec/fixtures/stale-rows.json: landed (merge queue, direct merge commit, build complete) is complete; a closed PR or dead build is removed; a live session or missing facts is kept.","pattern":"framework/core/stale-rows.mjs"},{"text":"The cleanup log record matches framework/schemas/stale-row.json.","pattern":"framework/schemas/stale-row.json"}],"generates":[{"command":"node framework/spec/check-stale-rows.mjs --write","outputs":["framework/spec/fixtures/stale-rows.json"]}]} */
 /**
  * stale-row@1 conformance: one row + its facts → the verdict every port must give, and the cleanup log record.
  *   node framework/spec/check-stale-rows.mjs           check

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"build-lock","command":"node framework/spec/check-build-lock.mjs","applies":["framework/cli/build-lock.mjs","framework/spec/check-build-lock.mjs"],"rules":[{"text":"One live session per build: tmux sessions named axf-<id>, axf-<id>--agent (and the -HHMMSS duplicate) count for that build and never for another.","pattern":"framework/cli/build-lock.mjs"},{"text":"A Pipeline 2.0 step launch sees only its own step's sessions, never its sibling steps.","pattern":"framework/cli/build-lock.mjs"},{"text":"A second acquire is refused while the first lock's heartbeat is fresh; a stale lock is replaced; a live tmux session refuses even with no lock.","pattern":"framework/cli/build-lock.mjs"},{"text":"`build-lock.mjs check` exits 3 while a session is live and 0 when the build is free.","pattern":"framework/cli/build-lock.mjs"}],"generates":[]} */
 // build-lock@1: one live session per build. Session-name matching, lock freshness and expiry, acquire refusing a double
 // dispatch, the launcher's tmux/pid check, and a real claude-like process in a worktree counting as live.
 // node framework/spec/check-build-lock.mjs

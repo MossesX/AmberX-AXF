@@ -7,7 +7,8 @@
  * (open = the History panel, state = the rule and its last run), `setting:build-rules.doer | phase | q` (the filters),
  * `grid:gate.build-rules/row:<rule>` (the DataGrid's rows). Deep links: console_show view:gate/tab:gate.tabs=build-rules,
  * …/setting:home-card.enabled, …/panel:home-card.history; console_open gate; action gate.build-rules.open:<rule>.
- * Every change goes through the REST routes the CLI, MCP and voice use.
+ * Every change goes through the REST routes the CLI, MCP and voice use. Under the list, the read-only CI conventions
+ * (CheckRulesSection.tsx: what each CI check enforces, by path, `panel:gate.check-rules`).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Chip, ControlScope, IconButton, Switch, useControlTargets, useRuntime, type ControlTargetDef } from '@console/axf/react';
@@ -16,6 +17,7 @@ import { gateCall, type BuildRule, type BuildRuleList } from './api';
 import { BUILD_RULE_DIALOG } from './BuildRuleDialog';
 import { BuildRuleHistory } from './BuildRuleHistory';
 import { BuildRulesToolbar, type BuildRuleFilter } from './BuildRulesToolbar';
+import { CheckRulesSection } from './CheckRulesSection';
 import { onShowBuildRule, takeWantedRule } from './buildRulesState';
 import { GateList } from './GateList';
 import { useGridRows } from './rows';
@@ -99,6 +101,7 @@ export function BuildRulesTab({ refreshSec }: { refreshSec: number }) {
         renderDetail={(r) => <ControlScope address={`panel:${r.id}`}><BuildRuleHistory rule={r} onEdit={() => edit(r.id)} /></ControlScope>}
         empty={<p className="axp-gate__sub">{data ? 'No build rules match.' : 'Loading the build rules…'}</p>}
       />
+      <CheckRulesSection />
     </ControlScope>
   );
 }

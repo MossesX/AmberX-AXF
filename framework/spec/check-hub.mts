@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"hub","command":"npx -y tsx framework/spec/check-hub.mts","applies":["framework/libs/hub/**","framework/spec/fixtures/hub-approvals.json","framework/spec/check-hub.mts"],"rules":[{"text":"lib-hub replays framework/spec/fixtures/hub-approvals.json (the Kotlin port replays the same file).","pattern":"framework/spec/fixtures/hub-approvals.json"},{"text":"The hub feed client sends credentials, refuses redirects, caps the response size, reports network errors and a bad hub address, and runs one check at a time.","pattern":"framework/libs/hub/**"}],"generates":[]} */
 /**
  * Self-test for lib-hub on the web port (CI: npx -y tsx framework/spec/check-hub.mts).
  *  1. replays spec/fixtures/hub-approvals.json against libs/hub/hub.ts (the Kotlin lib-hub replays the same file)

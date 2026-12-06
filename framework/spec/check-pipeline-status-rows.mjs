@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"pipeline-status-rows","command":"node framework/spec/check-pipeline-status-rows.mjs","applies":["framework/cli/builds-store.mjs","framework/plan/builds-store-core.mjs","framework/spec/check-pipeline-status-rows.mjs"],"rules":[{"text":"Pipeline status is rows of the builds store: a status write changes one build row (one journalled change) and writes no status file.","pattern":"framework/cli/builds-store.mjs"},{"text":"A paged read by status or project returns the right page, totals and counts, and never steps or notes.","pattern":"framework/cli/builds-store.mjs"}],"generates":[]} */
 // Pipeline status is rows of the builds store, never a status file (Nov 25 2026).
 //   a status write changes one build row (one journalled change) and writes no status file
 //   a paged read by status / project returns the right page, totals and counts, and never steps or notes

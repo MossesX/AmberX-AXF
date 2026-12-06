@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"banner-hide","command":"npx -y tsx framework/spec/check-banner-hide.mts","applies":["framework/core/engines/bannerhide.ts","framework/cli/plugins.mjs","framework/core/engines/embed.ts","framework/spec/check-banner-hide.mts"],"rules":[{"text":"Hide, Hide all banners and the hide timer are one state shared by every interface; the last change wins.","pattern":"framework/core/engines/bannerhide.ts"},{"text":"The plugin@1 `banner` check accepts and refuses what the contract says.","pattern":"framework/cli/plugins.mjs"},{"text":"An embed@1 plugin tab carries its settings tab.","pattern":"framework/core/engines/embed.ts"}],"generates":[]} */
 /*
  * Banner hide state (core/engines/bannerhide.ts, Oct 23 2026): Hide, Hide all banners and the hide timer, one state for
  * every interface, last change wins. Also the plugin@1 `banner` check and embed@1 plugin tabs carrying their settings tab.

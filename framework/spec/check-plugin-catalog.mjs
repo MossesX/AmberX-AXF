@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"plugin-catalog","command":"node framework/spec/check-plugin-catalog.mjs","applies":["framework/cli/plugin-catalog.mjs","framework/cli/plugin-instances.mjs","framework/spec/check-plugin-catalog.mjs"],"rules":[{"text":"plugin-catalog@1: a plugin packs, publishes, verifies and installs from a catalog; the install guards refuse a package that fails verification or would overwrite another plugin.","pattern":"framework/cli/plugin-catalog.mjs"}],"generates":[]} */
 /** CI: plugin-catalog@1 engine (framework/cli/plugin-catalog.mjs) on a scratch catalog and a scratch console clone. */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

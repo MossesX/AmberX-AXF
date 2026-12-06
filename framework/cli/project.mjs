@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"project-manifests","command":"node framework/cli/project.mjs validate --all","applies":["project.manifest.json","*\u002a/project.manifest.json","framework/schemas/project-rules.json","framework/core/project-check.mjs"],"rules":[{"text":"Every project in the repo has a project.manifest.json that passes the project rules in force (framework/schemas/project-rules.json); nothing is loaded or compiled without one.","pattern":"*\u002a/project.manifest.json"},{"text":"A locked project rule is never removed or loosened.","pattern":"framework/schemas/project-rules.json"}],"generates":[]} */
 /**
  * project — project manifests (project.manifest.json, project-manifest@1) for the build engine, CLI and console.
  *
@@ -170,7 +171,7 @@ function cli() {
     writeFileSync(out, JSON.stringify(jsonSchema(), null, 2) + '\n');
     return console.log(`Wrote ${out}`);
   }
-  process.stdout.write(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*\n/, '').replace(/^ \* ?/gm, '') + '\n');
+  process.stdout.write(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('/**\n')[1].split('*/')[0].replace(/^ \* ?/gm, '') + '\n');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) cli();

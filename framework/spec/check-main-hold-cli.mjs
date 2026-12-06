@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"main-hold-cli","command":"node framework/spec/check-main-hold-cli.mjs","applies":["framework/cli/main-hold.mjs","framework/core/main-hold.mjs","framework/spec/check-main-hold-cli.mjs"],"rules":[{"text":"The main-hold driver answers status / skip / tick / blocks / repull-needed / repulled with exit 0 = free and 4 = held; it needs no network, model or git under fakes.","pattern":"framework/cli/main-hold.mjs"}],"generates":[]} */
 /**
  * The main-hold driver (framework/cli/main-hold.mjs) end to end on a scratch data folder:
  *   node framework/spec/check-main-hold-cli.mjs

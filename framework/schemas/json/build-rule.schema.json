@@ -159,6 +159,89 @@
     "note": {
       "type": "string",
       "maxLength": 600
+    },
+    "group": {
+      "enum": [
+        "store",
+        "ci-conventions"
+      ],
+      "description": "read-time only, never stored: store = a row of store.json; ci-conventions = made from the checks CI runs"
+    },
+    "readOnly": {
+      "type": "boolean",
+      "description": "read-time only: true on every ci-conventions row"
+    },
+    "native": {
+      "type": "boolean",
+      "description": "read-time only: a built-in rule (preflight)"
+    },
+    "generated": {
+      "type": "object",
+      "description": "read-time only, ci-conventions rows: where the row came from",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "applies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "pattern": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "generates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "command"
+            ],
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "outputs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "heavy": {
+          "type": "boolean"
+        },
+        "inCi": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }

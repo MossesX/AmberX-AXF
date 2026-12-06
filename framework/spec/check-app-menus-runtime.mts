@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"app-menus-runtime","command":"npx -y tsx framework/spec/check-app-menus-runtime.mts","applies":["framework/core/runtime.ts","framework/core/engines/app-menus-rules.mjs","framework/spec/check-app-menus-runtime.mts"],"rules":[{"text":"An app whose manifest names default-<app>-nav / default-<app>-appmenu starts on them.","pattern":"framework/core/runtime.ts"},{"text":"An app on app-menus@1 never takes a shared menu or another app's menu (saved pick, swap, next); it swaps freely between menus built for it.","pattern":"framework/core/runtime.ts"},{"text":"An app that is not on app-menus@1 behaves as before.","pattern":"framework/core/runtime.ts"}],"generates":[]} */
 /**
  * app-menus@1 in the runtime (core/runtime.ts slotAllowed / slotOk; build every-app-gets-own-locked-default): an app
  * whose manifest names default-<app>-nav / default-<app>-appmenu starts on them, never takes a shared or another app's

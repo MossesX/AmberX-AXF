@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"builds-store-lock","command":"node framework/spec/check-builds-store-lock.mjs","applies":["framework/cli/builds-store.mjs","framework/cli/build-queue.mjs","framework/cli/persist.mjs","framework/spec/check-builds-store-lock.mjs"],"rules":[{"text":"A builds store read never fails on the store lock: with a foreign write to absorb and the lock held by another process, loadStore answers within seconds from the store as it is.","pattern":"framework/cli/builds-store.mjs"},{"text":"The build-queue read (GET /api/build-queue) answers too while the lock is held.","pattern":"framework/cli/build-queue.mjs"}],"generates":[]} */
 // builds@1 — a read never fails on the store lock (urgent-console-perf, Nov 4 2026).
 // GET /api/build-queue returned 500 "builds store is locked" whenever a read found a foreign write to absorb while
 // another process held the lock for more than 20 s. Reads now fall back to the store as it is.

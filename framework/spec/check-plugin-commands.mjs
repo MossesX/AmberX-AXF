@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"plugin-commands","command":"node framework/spec/check-plugin-commands.mjs","applies":["framework/core/engines/plugin-commands.mjs","framework/cli/plugin-commands.mjs","apps/console-web/plugins/**","framework/spec/check-plugin-commands.mjs"],"rules":[{"text":"Every plugin in the repo exposes every command and read it has: commands are derived from its routes, actions, data folder and the plugin.json commands block.","pattern":"apps/console-web/plugins/\u002a/plugin.json"},{"text":"Each command has a stable id, effect and inputs, and the same command projects to an MCP tool, a REST route and a CLI call.","pattern":"framework/core/engines/plugin-commands.mjs"}],"generates":[]} */
 /**
  * plugin-commands@1 (core/engines/plugin-commands.mjs + cli/plugin-commands.mjs): route and action scanning, the
  * commands block, derivation (ids, effects, inputs, skips, declared overrides), the registry, the projections (MCP tool

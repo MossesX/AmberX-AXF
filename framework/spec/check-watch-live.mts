@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"watch-live","command":"npx -y tsx framework/spec/check-watch-live.mts","applies":["framework/core/watch-live.ts","framework/core/runtime.ts","framework/cli/watch-live.mjs","framework/cli/watch-live-vite.mjs","framework/cli/dev-server.mjs","framework/spec/check-watch-live.mts"],"rules":[{"text":"Watch live (watch-live@1): an asset change hot swaps with no reload; the focus params, registry, targets and focus file keep their shape; the Vite plugin maps a changed file to its target.","pattern":"framework/core/watch-live.ts"}],"generates":[]} */
 /*
  * Watch live (watch-live@1): the page-side helper (framework/core/watch-live.ts), the runtime's asset hot swap, the
  * CLI's registry / targets / focus (framework/cli/watch-live.mjs) and the Vite plugin's pure parts.

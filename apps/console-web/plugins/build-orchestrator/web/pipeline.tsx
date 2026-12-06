@@ -10,6 +10,7 @@ import { DataGrid, type GridColumn, type GridGroup } from '@console/axf/libs/dat
 import { TAB_LABEL, type BuildAction, type PipelineTab as BuildTab } from '@console/axf/core/build-pipeline.mjs';
 import { ParallelBadge, SlotsStrip, type SlotsLayout } from './SlotsStrip';
 import { StepDeps } from './StepDeps';
+import { PreflightResult } from './PreflightResult';
 import type { FillStatus } from './fill';
 import { LoadMore, PAGE_SIZE, addPage, pageOf, pageQuery, readWindow, type Paged } from './paging';
 
@@ -390,7 +391,8 @@ function PipelineTable({ view, rows, sel, toggle, focusId, detail }: { view: Bui
 }
 
 /** The steps of one build as a sub-grid inside its expanded row. */
-function StepsGrid({ r }: { r: Row }) {
+function StepsGrid({ r, api }: { r: Row; api?: Api }) {
+  const [open, setOpen] = useState<string[]>([]);
   const cols: GridColumn<StepRow>[] = [
     { id: 'id', label: 'Step', width: 'calc(var(--fx-font-size) * 4)', render: (x) => <span className="fx-mono fx-small">{x.id}</span> },
     { id: 'state', label: 'State', width: 'calc(var(--fx-font-size) * 5)', render: (x) => <Chip tone={x.done ? 'success' : x.skip ? undefined : x.id === r.nextStep.split(' ')[0] ? 'accent' : undefined}>{x.done ? 'done' : x.skip ? 'skipped' : 'to do'}</Chip> },
@@ -398,7 +400,8 @@ function StepsGrid({ r }: { r: Row }) {
     { id: 'text', label: 'What', width: 'minmax(calc(var(--fx-font-size) * 14), 1fr)', render: (x) => <span className="fx-small">{x.text}</span> },
     { id: 'estimate', label: 'Time', width: 'calc(var(--fx-font-size) * 5)', align: 'end', render: (x) => <span className="fx-small fx-muted">{x.estimate}</span> },
   ];
-  return <DataGrid<StepRow> id="build-orchestrator.steps" rowKind="step" label={`${r.id} steps`} groups={[{ id: r.id, title: `${r.steps.done}/${r.steps.total} steps`, rows: r.stepList, groups: [], fixed: true }]} columns={cols} rowId={(x) => x.id} rowLabel={(x) => x.id} hidden={[]} />;
+  return <DataGrid<StepRow> id="build-orchestrator.steps" rowKind="step" label={`${r.id} steps`} groups={[{ id: r.id, title: `${r.steps.done}/${r.steps.total} steps`, rows: r.stepList, groups: [], fixed: true }]} columns={cols} rowId={(x) => x.id} rowLabel={(x) => x.id} hidden={[]}
+    {...(api ? { expanded: open, onToggleExpand: (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])), renderDetail: (x: StepRow) => <PreflightResult api={api} build={r.id} step={x.id} /> } : {})} />;
 }
 
 function PipelineCard({ r, busy, wait, launch, act, run, selected, onSelect, showSteps, embedded, focused = false, parallel = 0, api }: { api?: Api; parallel?: number; embedded?: boolean; focused?: boolean; r: Row; busy: boolean; wait: string; launch?: { account: string; model: string; phase: string; kind?: string; rule?: string }; act: (path: string, body: Record<string, unknown>, what: string) => Promise<void>; run: (action: BuildAction, ids: string[]) => Promise<void>; selected: boolean; onSelect: (on: boolean) => void; showSteps: boolean }) {
@@ -429,7 +432,7 @@ function PipelineCard({ r, busy, wait, launch, act, run, selected, onSelect, sho
       {pl && table !== 'building' && table !== 'done' && <p className="fx-small" title={pl.why}><Icon name="layers" size={13} /> Planned: <b>{pl.model}</b> on <b>{pl.account || 'no account yet'}</b>{pl.kind === 'api' ? ' (API key)' : ''}</p>}
       {p?.account && p.pickedAt && (table === 'building' || table === 'done') && <p className="fx-small" title={`Picked ${fmtTime(p.pickedAt)}`}><Icon name="user" size={13} /> Taken by <b>{p.account}</b>{pl && pl.account && pl.account !== p.account ? ` (planned ${pl.account})` : ''}{p.tried?.length ? ` · refused: ${p.tried.join(', ')}` : ''}</p>}
       {table === 'done' && p?.tried?.length ? <p className="fx-small oc-flag"><Icon name="alert" size={13} /> Refused by {p.tried.join(', ')}</p> : null}
-      {embedded && <BuildDetail id={r.id} data={r} busy={busy} steps={r.stepList.length > 0 ? <><StepsGrid r={r} />{api && r.stepList.length > 1 && !r.deleted && <StepDeps api={api} build={r.id} />}</> : <p className="fx-muted fx-small">No steps yet.</p>}
+      {embedded && <BuildDetail id={r.id} data={r} busy={busy} steps={r.stepList.length > 0 ? <><StepsGrid r={r} api={api} />{api && r.stepList.length > 1 && !r.deleted && <StepDeps api={api} build={r.id} />}</> : <p className="fx-muted fx-small">No steps yet.</p>}
         onRetry={(strategy) => void act(`retry/${encodeURIComponent(r.id)}`, { id: r.id, ...(strategy ? { strategy } : {}) }, `${r.id}: retry${strategy ? ` (${strategy})` : ''}`)} />}
       {!embedded && showSteps && r.stepList.length > 0 && (
         <ol className="pl-steps" aria-label={`${r.id} steps`}>

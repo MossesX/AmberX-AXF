@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"ci-shallow-clone","command":"node framework/spec/check-ci-shallow-clone.mjs","applies":[".github/workflows/android.yml","framework/spec/check-ci-shallow-clone.mjs"],"rules":[{"text":"The CI scope job never checks out with fetch-depth: 0.","pattern":".github/workflows/android.yml"},{"text":"No workflow step runs git fetch or git pull with --unshallow.","pattern":".github/workflows/android.yml"},{"text":"The bounded fetch plus capped deepen gives the same changed-file list as a full clone; at the cap the two-dot fallback names every file the full clone names.","pattern":".github/workflows/android.yml"}],"generates":[]} */
 /**
  * CI shallow-clone guard: the workflow never goes back to a full-history checkout for the changed-file list.
  *

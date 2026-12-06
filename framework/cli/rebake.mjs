@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"rebake","command":"node framework/cli/rebake.mjs status","applies":["apps/\u002a/src/axf/core/**","apps/\u002a/src/axf/react/**","apps/\u002a/src/axf/ui/**","apps/\u002a/src/axf/schemas/**","apps/\u002a/src/axf/libs/**"],"rules":[{"text":"An app's baked framework copy (src/axf/core, react, ui, schemas, libs) is never edited in the app: change the framework, then re-bake with `node framework/cli/rebake.mjs apply <app dir>`. CI re-bakes before it builds, so a step does not have to commit a re-bake.","pattern":"apps/\u002a/src/axf/**"}],"generates":[]} */
 /**
  * rebake — find apps whose baked framework copy (src/axf/{core,react,ui,schemas}, written by `axf init`) is behind
  * the framework, and re-bake them.

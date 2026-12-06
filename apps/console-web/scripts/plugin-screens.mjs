@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"plugin-screens","command":"node apps/console-web/scripts/plugin-screens.mjs --check","applies":["apps/console-web/plugins/**","apps/console-web/src/menu.ts","apps/console-web/src/control/**","apps/console-web/scripts/control-inventory.mjs"],"rules":[{"text":"Every plugin screen and settings sub-tab has a console_show / console-control address.","pattern":"apps/console-web/plugins/\u002a/plugin.json"},{"text":"Every view a plugin's web code registers is declared in its plugin.json (view:<id>).","pattern":"apps/console-web/plugins/\u002a/web/**"}],"generates":[]} */
 /**
  * Plugin screen registry sweep (build whole-console-drivable-by-voice, s12): every installed plugin with a UI, checked
  * against the application menu and the console_show / console-control addresses.

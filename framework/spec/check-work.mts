@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"work","command":"npx -y tsx framework/spec/check-work.mts","applies":["framework/core/engines/work*","framework/spec/fixtures/work.json","framework/spec/check-work.mts"],"rules":[{"text":"The work engine (work@1) replays framework/spec/fixtures/work.json (the Kotlin kernel WorkConformanceTest replays the same file); a host over the reducer decides nothing itself.","pattern":"framework/core/engines/work*"}],"generates":[]} */
 /**
  * Self-test for the work engine (work@1) on the web port (CI: npx -y tsx framework/spec/check-work.mts).
  *  1. replays spec/fixtures/work.json against core/engines/work.ts (the Kotlin kernel's WorkConformanceTest replays the same file)

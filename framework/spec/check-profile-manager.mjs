@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"profile-manager","command":"node framework/spec/check-profile-manager.mjs","applies":["framework/cli/profiles.mjs","framework/cli/builds-store.mjs","framework/cli/persist.mjs","framework/plan/builds-store-core.mjs","framework/plan/profiles.json","framework/spec/check-profile-manager.mjs"],"rules":[{"text":"Build profiles (build-profiles@1) can be duplicated, merged, archived, removed and restored and builds moved between them without losing a build; purge is owner-only; the cleanup scan finds and fixes what it reports.","pattern":"framework/cli/profiles.mjs"}],"generates":[]} */
 // Build profiles manager (build-profiles@1): the registry and store changes behind the manager page.
 // Numbers per profile, look (colour / icon), duplicate, merge, move builds, archive, remove → restore, the owner-only
 // purge, and the cleanup scan + fix. Runs on a scratch data folder and a scratch store, never the real ones.

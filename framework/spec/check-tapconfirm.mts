@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"tapconfirm","command":"npx -y tsx framework/spec/check-tapconfirm.mts","applies":["framework/core/engines/tapconfirm*","framework/core/engines/chrome-settings-rules.mjs","framework/react/tapConfirm.ts","framework/spec/check-tapconfirm.mts"],"rules":[{"text":"Tap-to-confirm on toolbars, tab groups, navigation menus, application menus, context menus and banners: a touch arms the button and a second tap inside the window runs it; mouse, pen and keyboard click once.","pattern":"framework/core/engines/tapconfirm*"},{"text":"Tap-to-confirm follows each toolbar own settings (chrome-settings@1).","pattern":"framework/react/tapConfirm.ts"}],"generates":[]} */
 /**
  * Tap-to-confirm on toolbars, tab groups, navigation menus, application menus, context menus and banners: the pure state machine (core/engines/tapconfirm.ts) and the web host
  * (react/tapConfirm.ts) on a small fake DOM. Run: npx -y tsx framework/spec/check-tapconfirm.mts
