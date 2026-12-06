@@ -153,6 +153,38 @@ export function newUid(seed) {
   uidSeq += 1;
   return `st-${Date.now().toString(36)}${(uidSeq % 1296).toString(36).padStart(2, '0')}${Math.random().toString(36).slice(2, 6)}`;
 }
+/*
+ * preflight@1 (rules-first, Dec 5 2026): what a step's pre-flight found before the step may finish: the CI checks
+ * picked by the files it touched and the generators whose output it must commit. Optional on a step, absent until its
+ * first pre-flight; a later run replaces it whole. Written through framework/core/preflight-record.mjs.
+ */
+export const PREFLIGHT = 'preflight@1';
+export const PREFLIGHT_STATES = ['green', 'red'];
+export const PREFLIGHT_MAX = Object.freeze({ checks: 200, generators: 50, dirty: 200, output: 4000 });
+const tail = (v, max) => { const t = typeof v === 'string' ? v : v == null ? '' : String(v); return t.length > max ? t.slice(-max) : t; };
+const count = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+/** Did every check pass and every generator run clean (nothing left to commit)? */
+export const preflightClean = (p) => (p?.checks ?? []).every((x) => x?.ok === true) && (p?.generators ?? []).every((g) => g?.ok === true && !(g?.dirty ?? []).length);
+/**
+ * A step's pre-flight record in its stored shape, or null when it is not one (no state). A record never says green
+ * over a failed check, a failed generator or generator output left uncommitted: that is stored red. A check's output
+ * is kept from its end (where a failing check names what broke).
+ */
+export function normPreflight(p) {
+  const o = p && typeof p === 'object' && !Array.isArray(p) ? p : null;
+  if (!o || !PREFLIGHT_STATES.includes(o.state)) return null;
+  const checks = (Array.isArray(o.checks) ? o.checks : []).filter((x) => x && typeof x === 'object' && (str(x.id).trim() || str(x.command).trim())).slice(0, PREFLIGHT_MAX.checks).map((x) => {
+    const output = tail(x.output, PREFLIGHT_MAX.output);
+    return { id: str(x.id, 120).trim() || str(x.command, 120).trim(), command: str(x.command, 500).trim(), ok: x.ok === true, ms: count(x.ms), ...(output ? { output } : {}) };
+  });
+  const generators = (Array.isArray(o.generators) ? o.generators : []).filter((g) => g && typeof g === 'object' && str(g.command).trim()).slice(0, PREFLIGHT_MAX.generators).map((g) => ({
+    command: str(g.command, 500).trim(), ok: g.ok === true, dirty: (Array.isArray(g.dirty) ? g.dirty : []).map((f) => str(f, 300).trim()).filter(Boolean).slice(0, PREFLIGHT_MAX.dirty),
+  }));
+  const out = { state: o.state, at: str(o.at, 40), head: str(o.head, 64).trim(), changed: count(o.changed), checks, generators };
+  if (!preflightClean(out)) out.state = 'red';
+  return out;
+}
+
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 
 export function normStep(s, i = 0, ctx = {}) {
@@ -191,6 +223,8 @@ export function normStep(s, i = 0, ctx = {}) {
     // model-triage@1: an explicit model override on the step, and the gate's last decision for it (model, rule, why)
     ...(MODELS.includes(o.pin) ? { pin: o.pin, ...(str(o.pinBy).trim() ? { pinBy: str(o.pinBy, 80).trim() } : {}) } : {}),
     ...(normDecision(o.triage) ? { triage: normDecision(o.triage) } : {}),
+    // preflight@1: the step's last pre-flight (checks for the files it touched, generators), absent until one has run
+    ...(normPreflight(o.preflight) ? { preflight: normPreflight(o.preflight) } : {}),
     rev: Number.isInteger(o.rev) && o.rev > 0 ? o.rev : 1,
     createdAt: str(o.createdAt, 40) || at,
     updatedAt: str(o.updatedAt, 40) || at,
@@ -717,6 +751,17 @@ export function validateStore(store) {
       }
       if (s.dependsOn !== undefined) err(`${sa}.dependsOn`, 'is an input alias: the store keeps the list as `after`');
       if (s.parallel !== undefined && !PARALLEL_MODES.includes(s.parallel)) err(`${sa}.parallel`, `"${s.parallel}" is not one of ${PARALLEL_MODES.join(', ')}`);
+      if (s.preflight !== undefined) {
+        const pf = s.preflight;
+        if (!pf || typeof pf !== 'object' || Array.isArray(pf) || !PREFLIGHT_STATES.includes(pf.state)) err(`${sa}.preflight`, `must be { state: ${PREFLIGHT_STATES.join(' | ')}, at, head, changed, checks, generators } or absent`);
+        else {
+          if (!ISO.test(str(pf.at))) err(`${sa}.preflight.at`, 'is not an ISO timestamp');
+          if (!Number.isInteger(pf.changed) || pf.changed < 0) err(`${sa}.preflight.changed`, 'must be a whole number (the files the step touched)');
+          if (!Array.isArray(pf.checks) || pf.checks.some((x) => !x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id || typeof x.command !== 'string' || typeof x.ok !== 'boolean')) err(`${sa}.preflight.checks`, 'must be a list of { id, command, ok, ms, output? }');
+          if (!Array.isArray(pf.generators) || pf.generators.some((g) => !g || typeof g !== 'object' || typeof g.command !== 'string' || !g.command || typeof g.ok !== 'boolean' || !Array.isArray(g.dirty))) err(`${sa}.preflight.generators`, 'must be a list of { command, ok, dirty }');
+          if (pf.state === 'green' && Array.isArray(pf.checks) && Array.isArray(pf.generators) && !preflightClean(pf)) err(`${sa}.preflight.state`, 'is green over a failed check, a failed generator or uncommitted generator output');
+        }
+      }
       if (s.claim !== undefined && s.claim !== null) {
         if (typeof s.claim !== 'object' || typeof s.claim.runId !== 'string' || !s.claim.runId) err(`${sa}.claim`, 'must be { runId, slot, account, branch, at, model, expiresAt } or absent');
         else if (s.done === true || s.skip === true) err(`${sa}.claim`, 'a done or skipped step carries no claim');
