@@ -351,6 +351,8 @@ jobs:
         run: AXF_LANDER_NOTIFY=off AXF_PIPELINE_CONSOLE=off node --test deploy/lander/merge-after-fix.test.mjs deploy/lander/post-merge-smoke.test.mjs deploy/lander/revert-merge.test.mjs deploy/lander/fix-merge-alert.test.mjs  # axf-plugin:gate
       - name: Lander merge-after-fix flow (fix PR green → the original merges with no second CI run; clash check only when main moved; smoke fail → reverted on main, fix-merge-failed, one Fable fix build, one alert; a second tick repeats nothing)  # axf-plugin:gate
         run: AXF_LANDER_NOTIFY=off AXF_PIPELINE_CONSOLE=off node deploy/lander/test-merge-after-fix-flow.mjs  # axf-plugin:gate
+      - name: Lander second PR after a fix (a build split into two PRs; red CI on the first, the fix lands, the first merges on top, the second PR's onFix is recorded, its CI runs and it lands with no human; sizeCapLines 0 is one PR)  # axf-plugin:gate
+        run: AXF_LANDER_NOTIFY=off AXF_PIPELINE_CONSOLE=off node deploy/lander/test-second-pr-onfix.mjs  # axf-plugin:gate
       - name: Token control plugin (control@1 runner — tokens in the look, AmberX, planner, gate, confirm, CLI, client forms)  # axf-plugin:token-control
         run: node apps/console-web/plugins/token-control/test.mjs  # axf-plugin:token-control
       - name: Console commands plugin (control@1 console domain — CLI words, runner gate + resolve + deliver, confirm, send to a console)  # axf-plugin:console-commands
