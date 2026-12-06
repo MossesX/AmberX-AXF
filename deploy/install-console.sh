@@ -292,10 +292,13 @@ axf_cron_file axf-reaper "$(grep -v '^#' "$DIR/deploy/cron/axf-reaper" | sed "s#
 # keeps the tick and layer 2 alive, alerts only when it cannot heal). It also removes the retired crons on every deploy
 # so none comes back: axf-pipeline (old dispatcher), axf-auto-land (old push-banner lander) and axf-watchdog (old
 # recovery watchdog, whose slot filling ran the old pipeline tick).
+# The same install turns the recovery watchdog's pass back on (Dec 6 2026): its cron above fired every minute, but
+# every watch in it was off or removed from Nov 30 to Dec 5 2026, so no pass ran and nothing said so. The cron file is
+# written first (axf-build-watchdog above), so the next minute runs a pass; the watchdog records the pass time itself.
 WD2_JS="$DIR/deploy/watchdog/cron.mjs"
 rm -f /etc/cron.d/axf-pipeline /etc/cron.d/axf-auto-land /etc/cron.d/axf-watchdog
 if [ -f "$WD2_JS" ]; then
-  (cd "$DIR" && node "$WD2_JS" install --dir "$DIR") | sed 's/^/[axf] /' || say "watchdog schedules not installed: node $WD2_JS install --dir $DIR"
+  (cd "$DIR" && node "$WD2_JS" install --dir "$DIR") | sed 's/^/[axf] /' || say "watchdog schedules or the recovery watchdog's pass not in place: node $WD2_JS install --dir $DIR"
   # the store audits run in the watchdog, not before every dispatch: point their build rules there (idempotent)
   (cd "$DIR" && node deploy/watchdog/audits.mjs handoff) >/dev/null 2>&1 || say "build rules not handed to the watchdog yet: node $DIR/deploy/watchdog/audits.mjs handoff"
 fi
