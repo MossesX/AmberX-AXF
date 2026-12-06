@@ -140,7 +140,7 @@ function DurationChip({ m }: { m: AlbumMedia }) {
   return (
     <span className="xg-album__chip xg-album__chip--dur">
       <Icon name="play" size={10} />
-      {formatDuration(m.durationMs)}
+      {m.duration ? formatDuration(m.duration) : 'Video'}
     </span>
   );
 }
