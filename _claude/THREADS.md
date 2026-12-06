@@ -853,7 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 07:46 UTC · `why-jam-went-unseen-watchdog-blind` → pulling-main (all) · orchestrator
 - 2026-12-06 07:46 UTC · `why-jam-went-unseen-watchdog-blind` branch lander/why-jam-went-unseen-watchdog-blind, PR 1116, note (all) · orchestrator
 - 2026-12-06 07:47 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
 - 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → assigning-models (all) · orchestrator
@@ -1253,6 +1252,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 16:07 UTC · `lander-build-s-second-pr-never-gets-ci` → assigning-models (all) · orchestrator
 - 2026-12-06 16:07 UTC · `lander-build-s-second-pr-never-gets-ci` → ready, note (all) · orchestrator
 - 2026-12-06 16:07 UTC · `lander-build-s-second-pr-never-gets-ci` → sending (all) · orchestrator
+- 2026-12-06 16:08 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
 
 ## Token passes (log)
 
