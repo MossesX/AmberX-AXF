@@ -292,6 +292,7 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
     actions.push({ action: 'l3-restart', ok: r.status === 0, note: `Watchdog: layer 3 last ran ${Math.round(l3Age)} min ago: restarted its timer${r.status === 0 ? '' : ' (failed)'}.` });
   }
   try { actions.push(...await (await import('../../framework/cli/watchdog-keep-landed.mjs')).pass({ env, api, now, dir: f.dir })); } catch (e) { actions.push({ action: 'keep-landed-failed', note: String(e?.message || e).slice(0, 300) }); } // rule: a build whose step branches are all in main is landed
+  try { actions.push(...await (await import('./lander-stall.mjs')).pass({ env, api, now, dir: f.dir, nudge, sendAlert })); } catch (e) { actions.push({ action: 'lander-stall-failed', note: String(e?.message || e).slice(0, 300) }); } // rule: the lander repeating one line with nothing changed is a stall (lander-stall@1)
   for (const a of actions) logAction(env, a);
   writeJson(f.memory, C.nextMemory(memory, issues, decisions.map((x) => x.d), now));
   writeJson(f.heartbeat, { $axf: C.SCHEMA, at: new Date().toISOString(), started, ok: true, pid: process.pid, issues: issues.length, actions: actions.length });
