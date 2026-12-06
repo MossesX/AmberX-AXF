@@ -1,0 +1,31 @@
+/* Tool reach (ToolReach.tsx, Settings → Plugins → Systems check): layout only, every value a theme token. */
+.axp-systems-check-reach { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0 }
+.axp-systems-check-reach__tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--fx-dens-gap-xl) }
+.axp-systems-check-reach__tile { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; padding: var(--fx-dens-gap-xl); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-sm); background: var(--fx-surface2) }
+.axp-systems-check-reach__tile.is-danger { border-color: var(--fx-danger) }
+.axp-systems-check-reach__tile.is-warning { border-color: var(--fx-warning) }
+.axp-systems-check-reach__tile.is-success { border-color: var(--fx-success) }
+.axp-systems-check-reach__num { font-size: var(--fx-type-root-2xl); line-height: 1.1; font-variant-numeric: tabular-nums }
+.axp-systems-check-reach__tile.is-danger .axp-systems-check-reach__num { color: var(--fx-danger) }
+.axp-systems-check-reach__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); min-width: 0 }
+.axp-systems-check-reach__line { min-width: 0 }
+.axp-systems-check-reach__missing { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0 }
+.axp-systems-check-reach__names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); max-height: calc(var(--fx-row-h) * 4); overflow: auto }
+.axp-systems-check-reach__names > li { padding: var(--fx-dens-gap-2xs) var(--fx-dens-gap-md); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-sm); background: var(--fx-surface2); overflow-wrap: anywhere }
+.axp-systems-check-reach__say { margin: 0 }
+.axp-systems-check-reach__empty { margin: 0; padding-block: var(--fx-dens-gap-sm) }
+.axp-systems-check-reach__filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--fx-dens-gap-xl); min-width: 0 }
+.axp-systems-check-reach__pick { flex: 0 1 calc(var(--fx-font-size) * 18); min-width: calc(var(--fx-font-size) * 10) }
+.axp-systems-check-reach__seg { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-x: auto }
+.axp-systems-check-reach__grid { min-width: 0; max-height: calc(var(--fx-row-h) * 16); overflow: auto }
+.axp-systems-check-reach__cmd { display: flex; flex-direction: column; min-width: 0 }
+.axp-systems-check-reach__clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.axp-systems-check-reach__tags { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) }
+.axp-systems-check-reach__detail { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-xl); margin: 0; padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); overflow-wrap: anywhere }
+.axp-systems-check-reach__detail > dt { color: var(--fx-muted); font-size: var(--fx-type-root-sm) }
+.axp-systems-check-reach__detail > dd { margin: 0; min-width: 0 }
+
+/* Phone: the filters fill the width, one under the other; the tiles keep one row. */
+:where([data-fx-small]) .axp-systems-check-reach__tiles { gap: var(--fx-dens-gap-md) }
+:where([data-fx-small]) .axp-systems-check-reach__tile { padding: var(--fx-dens-gap-md) }
+:where([data-fx-small]) .axp-systems-check-reach__pick { flex: 1 1 100% }

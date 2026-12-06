@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "tool-reach-layout-by-plugin",
+ "name": "tool-reach-layout: Grouped by plugin",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The counts are one line (console serves N tools, axHub lists N, a missing chip). The list is grouped by plugin, folded, and each plugin's row says how many of its commands ask for approval or wait on the veto countdown, so the plugins that can still stop you stand out without opening anything. Phone: the same, two columns.",
+ "tags": [
+  "ui-choice",
+  "choice-set:tool-reach-layout",
+  "choice-option:by-plugin"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "toolReach": {
+   "layout": "by-plugin"
+  }
+ }
+}
