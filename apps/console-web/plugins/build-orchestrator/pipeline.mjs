@@ -43,7 +43,11 @@
  *                                  pass, no alert, no console call. Idempotent and safe to retry (exit 0 when the result is
  *                                  already recorded); it takes no lock itself (the store checks the row's rev), so it is safe
  *                                  with or without the caller holding the dispatcher's lock. Exit 1 = not recorded: retry it,
- *                                  or spool the args (below) for the next tick.
+ *                                  or spool the args (below) for the next tick. preflight@1: a clean exit records
+ *                                  `completed` only on a green pre-flight of the step branch's current head
+ *                                  (framework/core/preflight-record.mjs readPreflight); without one the run is recorded
+ *                                  `failed` with the plain reason (`no green pre-flight`, `pre-flight is stale`,
+ *                                  `pre-flight red: <check ids>`) and the step goes out again under the attempt cap.
  *   … exit-post <id> <same args>   the slow half, after the record and outside every lock: the step's build lock, the log
  *                                  line, build-complete when every step is completed, the crew message, the console's update
  *                                  command. Idempotent; its failures are logged and never change the recorded result (exit 0).
@@ -147,7 +151,7 @@ import { shipLanded } from '../../../../framework/cli/shipped.mjs';
 import { crewSay } from '../../../../framework/cli/crew-say.mjs';
 import { reapFirstSync } from '../../../../framework/cli/reaper.mjs';
 import { normPriority } from '../../../../framework/core/build-priority.mjs';
-import { act as orchAct, fixMergeList } from './orchestrator.mjs';
+import { act as orchAct, fixMergeList, preflightGate } from './orchestrator.mjs';
 import { editConfig as editWorkersConfig, paths as workerPaths, reap as workersReap, status as workersStatus, route as workerRoute } from '../../../../deploy/claude-workers.mjs';
 import { childEnv, paths as loginPaths, release as releaseLogin, snapshot as snapshotLogin } from '../../../../deploy/claude-login.mjs';
 import * as SW from '../../../../deploy/account-switch.mjs';
@@ -1979,21 +1983,40 @@ export function stepPushed(b, s) {
 }
 
 /**
+ * preflight@1: may this step be completed? The dispatcher's question before any clean exit marks a step done:
+ * readPreflight(build, step) must be green and for the commit the step's branch is on now. → { ok, why, head, … }
+ * (orchestrator.mjs preflightGate). A record that can't be read counts against the step.
+ */
+export function stepPreflight(b, s, env = process.env) {
+  try { return preflightGate(b, s, { env }); }
+  catch (e) { logLine({ event: 'preflight-unreadable', build: b?.id, step: s?.id, error: str(e?.message, 300) }); return { ok: false, why: 'no green pre-flight', build: b?.id, step: s?.id, head: '', preflight: null }; }
+}
+
+/**
  * What an exit does to a step as the store holds it now (pure): { to, why } to write, or { to: '', why } when there is
  * nothing to write. The done rule: a session that ended cleanly (exit 0, no limit hit) is `completed`; anything else is
  * `failed`. A result is written once: a step no longer in its slot (sending / building) keeps what it has, with one
  * exception: a step failed in its slot for this same session (the pass found the session gone before the exit arrived,
  * or the exit was spooled behind a lock wait) whose branch has a pushed commit is completed by its late clean exit, as
  * long as it has not been sent out again.
+ * preflight@1: a clean exit completes the step only on a green pre-flight of its branch's head. `preflight()` answers
+ * { ok, why } (preflightGate); when it refuses, the session that ended is a failed run with that plain reason (`no green
+ * pre-flight`, `pre-flight is stale`, `pre-flight red: <check ids>`): the step goes out again under the attempt cap,
+ * and a late clean exit never turns a failed step into a completed one.
  */
-export function exitDecision(s, { exit = 0, hit = '', account = '', session = '' } = {}, { pushed = () => null } = {}) {
+export function exitDecision(s, { exit = 0, hit = '', account = '', session = '' } = {}, { pushed = () => null, preflight = () => null } = {}) {
   const clean = Number(exit) === 0 && !hit;
   const other = !!(session && s.tmux && s.tmux !== session);
+  const held = () => { const g = preflight(); return g && g.ok === false ? str(g.why, 300) || 'no green pre-flight' : ''; };
   if (['sending', 'building'].includes(s.status)) {
     if (other) return { to: '', why: `${s.status} on another session (${s.tmux}): nothing to end` };
+    const no = clean ? held() : '';
+    if (no) return { to: P2.FAILED, why: no, preflight: no };
     return { to: clean ? 'completed' : P2.FAILED, why: clean ? 'session ended cleanly' : hit ? `${account || s.account} hit its ${hit === 'auth' ? 'login' : 'usage'} limit` : `session exit ${exit}` };
   }
   if (s.status === P2.FAILED && clean && session && s.tmux === session && ['sending', 'building'].includes(s.failedFrom) && pushed() === true) {
+    const no = held();
+    if (no) return { to: '', why: `already ${s.status}: ${no}`, preflight: no };
     return { to: 'completed', why: 'session ended cleanly with its commit pushed (the exit arrived after the step was failed)', corrected: true };
   }
   return { to: '', why: `already ${s.status || 'not started'}` };
@@ -2006,7 +2029,7 @@ export function exitDecision(s, { exit = 0, hit = '', account = '', session = ''
  * step is never failed for it). A move the flow contract refuses is final: logged, answered `refused`, not thrown. builds@1 builds have no step record to write here: their session-end event is the
  * record and the tick ends the run. → { ok, id, step, recorded, already, status, why, rev? }
  */
-export function recordExit(id, { step = '', exit = 0, hit = '', account = '', session = '', by = 'headless', env = process.env, pushed = stepPushed, waitMs = Number(env.AXF_EXIT_RECORD_WAIT_MS) || EXIT_RECORD_WAIT_MS } = {}) {
+export function recordExit(id, { step = '', exit = 0, hit = '', account = '', session = '', by = 'headless', env = process.env, pushed = stepPushed, preflight = stepPreflight, waitMs = Number(env.AXF_EXIT_RECORD_WAIT_MS) || EXIT_RECORD_WAIT_MS } = {}) {
   const t0 = Date.now();
   const again = (e) => (e instanceof StoreConflict || e instanceof StoreLocked) && Date.now() - t0 < waitMs;
   const retrying = (fn) => { for (let i = 0; ; i += 1) { try { return fn(); } catch (e) { if (!again(e)) throw e; sleepMs(Math.min(2000, 100 * (i + 1)) + Math.floor(Math.random() * 200)); } } };
@@ -2017,22 +2040,24 @@ export function recordExit(id, { step = '', exit = 0, hit = '', account = '', se
   const find = (rec) => rec.steps.findIndex((x) => x.id === step || x.uid === step);
   if (find(b) < 0) throw Object.assign(new Error(`no step "${step}" in ${b.id}`), { code: 2 });
   let seen; const pushedOnce = (s) => () => (seen === undefined ? (seen = pushed(b, s)) : seen);
+  // preflight@1: asked once, before the write (the record and the branch head are read outside the store's lock)
+  let gate; const gateOnce = (s) => () => (gate === undefined ? (gate = preflight(b, s, env)) : gate);
   const res = { exit, hit, account, session };
   // nothing to write (already recorded, or another session holds the step): answered from the read, no write at all
-  { const s = b.steps[find(b)]; const d = exitDecision(s, res, { pushed: pushedOnce(s) }); if (!d.to) return { ok: true, id: b.id, step: s.id, recorded: false, already: true, status: s.status, why: d.why }; }
+  { const s = b.steps[find(b)]; const d = exitDecision(s, res, { pushed: pushedOnce(s), preflight: gateOnce(s) }); if (!d.to) return { ok: true, id: b.id, step: s.id, recorded: false, already: true, status: s.status, why: d.why, ...(d.preflight ? { preflight: d.preflight } : {}) }; }
   let did = null; let refused = '';
   const r = retrying(() => {
     did = null; refused = '';
     return updateBuild(b.id, (rec) => {
       const i = rec ? find(rec) : -1; if (i < 0) return;
-      const cur = rec.steps[i]; const d = exitDecision(cur, res, { pushed: pushedOnce(cur) });
+      const cur = rec.steps[i]; const d = exitDecision(cur, res, { pushed: pushedOnce(cur), preflight: gateOnce(cur) });
       if (!d.to) { did = { to: '', status: cur.status, why: d.why }; return; }
       const at = nowIso();
       const t = P2.transition(cur, d.to, { at, by, why: d.why, kind: 'step', reset: !!d.corrected && P2.gaveUp(cur, P2F.attemptCap(env)) });
       if (!t.ok) { refused = t.why; return; }
       rec.steps[i] = { ...t.rec, ...(t.rec.done && !cur.doneAt ? { doneAt: at } : {}), updatedAt: at, rev: (cur.rev ?? 1) + 1 };
       rec.updatedAt = at;
-      did = { to: d.to, status: d.to, why: d.why, corrected: !!d.corrected };
+      did = { to: d.to, status: d.to, why: d.why, corrected: !!d.corrected, preflight: d.preflight || '' };
     }, { by, action: 'flow-status', note: `${b.id}/${step} exit ${exit}${hit ? ` (${hit})` : ''}` });
   });
   const no = (r?.flowRefused ?? []).filter((x) => x.id === b.id);
@@ -2040,7 +2065,8 @@ export function recordExit(id, { step = '', exit = 0, hit = '', account = '', se
   // the contract refused the move (an archived build, a step past its slot): final, a retry would hear the same
   if (refused || no.length) { const why = `the contract refused it: ${refused || no.map((x) => x.why).join('; ')}`; logLine({ event: 'exit-record-refused', build: b.id, step: sid, exit, hit, why }); return { ok: true, id: b.id, step: sid, recorded: false, already: false, refused: true, status: b.steps[find(b)].status, why }; }
   if (!did?.to) return { ok: true, id: b.id, step: sid, recorded: false, already: true, status: did?.status ?? '', why: did?.why ?? 'already recorded' };
-  return { ok: true, id: b.id, step: sid, recorded: true, already: false, status: did.status, why: did.why, rev: r.rev, ...(did.corrected ? { corrected: true } : {}) };
+  if (did.preflight) logLine({ flow: P2.FLOW, event: 'preflight-refused', build: b.id, step: sid, why: did.preflight, head: gate?.head ?? '' });
+  return { ok: true, id: b.id, step: sid, recorded: true, already: false, status: did.status, why: did.why, rev: r.rev, ...(did.corrected ? { corrected: true } : {}), ...(did.preflight ? { preflight: did.preflight } : {}) };
 }
 
 /**
