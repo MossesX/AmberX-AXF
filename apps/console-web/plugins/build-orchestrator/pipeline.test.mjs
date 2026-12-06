@@ -609,6 +609,10 @@ echo 'Sure: {"steps":[{"text":"Design the contract","model":"Fable","estimate":"
     // (every other tick here runs with the file missing = not held)
     AXF_PIPELINE_MAIN_HOLD: join(tmp, 'main-hold.mjs') };
   mkdirSync(join(tmp, 'claude-home'), { recursive: true }); writeFileSync(join(tmp, 'claude.json'), '{}');
+  // a tmux server of the test's own (TMUX_TMPDIR; TMUX dropped so a run from inside a session cannot reach that session's
+  // server): the real launcher is run below and must be refused before it opens a session. If one ever opened, it
+  // belongs to no open build and must not land on the VPS's shared server, where the expected-state watchdog stops it.
+  env.TMUX_TMPDIR = join(tmp, 'tmux'); mkdirSync(env.TMUX_TMPDIR, { recursive: true, mode: 0o700 }); delete env.TMUX; delete env.TMUX_PANE;
   const run = (file, ...args) => { const r = spawnSync(process.execPath, [join(HERE, file), ...args], { cwd: ROOT, env, encoding: 'utf8', timeout: 120000 }); if (r.status !== 0 && !args.includes('--expect-fail')) throw new Error(`${file} ${args.join(' ')} failed (${r.status}):\n${r.stdout}\n${r.stderr}`); return r; };
   const pipe = (...a) => run('pipeline.mjs', ...a);
   const orch = (...a) => run('orchestrator.mjs', ...a);

@@ -43,5 +43,31 @@ for t in claude-headless-brief claude-headless-switch; do
 done
 ok '[[ "$("$real" ls -F "#S" | tr "\n" " ")" == "shared-keep " ]]' "the shared server holds only its own session at the end: $("$real" ls -F '#S' | tr '\n' ' ')"
 
+# Every test that runs the real launcher is on a tmux server of its own. A new launcher test that forgets it would open
+# its sessions on the server it is run from (the VPS's shared one for a build step). Read from the files: a test that
+# runs deploy/claude-headless.sh must call private_tmux, or set TMUX_TMPDIR and drop TMUX itself.
+ROOT="$(cd "$HERE/../.." && pwd)"
+# prints 0 when the file ($1) keeps tmux on a server of its own
+isolated() {
+  grep -qE '(^|[;&[:space:]])private_tmux "' "$1" && return 0
+  grep -q 'TMUX_TMPDIR' "$1" && grep -qE "unset TMUX|delete (process\.env|[A-Za-z]*[Ee]nv)\.TMUX\b|\['TMUX'" "$1"
+}
+# a run of the launcher: `bash "$ROOT/deploy/claude-headless.sh" ...` or spawnSync('bash', [join(ROOT, '...claude-headless.sh'), ...])
+# (not a `bash -n` syntax check, a read of its text or a command line quoted as data)
+runs_launcher='bash "?\$[A-Za-z_{}]+/[^ ]*claude-headless\.sh|spawn(Sync)?\(.bash., \[join\([^)]*claude-headless\.sh'
+mapfile -t launcher_tests < <(cd "$ROOT" && grep -rlE --include='*.test.sh' --include='*.test.mjs' --include='test.sh' --include='test.mjs' --include='test-*.sh' --include='check-*.mjs' \
+  --exclude-dir=node_modules --exclude-dir=.git "$runs_launcher" deploy framework apps 2>/dev/null | sort)
+ok '(( ${#launcher_tests[@]} >= 6 ))' "the tests that run the launcher are found (${#launcher_tests[@]}): ${launcher_tests[*]}"
+for f in "${launcher_tests[@]}"; do
+  ok 'isolated "$ROOT/$f"' "$f runs deploy/claude-headless.sh without a tmux server of its own (private_tmux, or TMUX_TMPDIR with TMUX dropped)"
+done
+# the check itself tells the two apart: the launcher test as it was before it had its own server, and as it is now
+printf '%s\n' 'bash "$ROOT/deploy/claude-headless.sh" --name "$tag" --brief brief.md --log run.log -- --model opus' > "$T/old.test.sh"
+{ printf '%s\n' '. "$HERE/private-tmux.sh"; private_tmux "$tmp"'; cat "$T/old.test.sh"; } > "$T/new.test.sh"
+printf '%s\n' 'export TMUX_TMPDIR="$T/tmux"' >> "$T/half.test.sh"; cat "$T/old.test.sh" >> "$T/half.test.sh"
+ok 'grep -qE "$runs_launcher" "$T/old.test.sh" && ! isolated "$T/old.test.sh"' "a launcher test on the shared server is caught"
+ok '! isolated "$T/half.test.sh"' "TMUX_TMPDIR alone is not enough: a run from inside a session still reaches that session's server"
+ok 'isolated "$T/new.test.sh"' "a launcher test that calls private_tmux passes"
+
 echo "private-tmux: $pass passed, $fail failed"
 (( fail == 0 ))
