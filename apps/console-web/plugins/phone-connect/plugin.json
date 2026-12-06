@@ -257,6 +257,448 @@
       {
         "route": "POST /voice-in",
         "skip": "the phone's own link (device_router, /device/…): it carries the device token, never the console token"
+      },
+      {
+        "route": "GET /overlay-menu",
+        "id": "overlay-status",
+        "command": "overlay.menu.status",
+        "readOnly": true,
+        "title": "Overlay menu status: mic mute, call record, background video and background audio with their live state",
+        "description": "Reads the phone overlay's drop-down menu (overlay-menu@1): every item (mic-mute, call-record, bg-video, bg-audio) with its state (off, starting, on, error, unavailable), since when, the recording's file and the reason word, plus whether the phone is online. Say: \"overlay menu status\", \"is my mic muted\", \"what is recording\".",
+        "voice": [
+          "overlay menu status",
+          "is my mic muted",
+          "what is recording"
+        ],
+        "output": "{$axf: overlay-menu@1, at, open, items: [{id, label, kind, state, since, file, reason}], phone: {online, presence}}"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-command",
+        "title": "Overlay menu command: open the menu, mute or unmute my mic, record this call, start or stop the background video or audio recorder",
+        "description": "Sends one overlay-menu@1 command to the paired phone: overlay.menu.open, overlay.mic.mute, overlay.mic.unmute, overlay.mic.toggle, overlay.call-record.start, overlay.call-record.stop, overlay.bg-video.start, overlay.bg-video.stop, overlay.bg-audio.start, overlay.bg-audio.stop. A recorder start (call-record, bg-video, bg-audio) is asked on the phone first; a stop, the mic switch and the menu are not. Call record takes Brett's voice and the other person only on speakerphone. No command carries a mic switch. Voice: \"mute my mic\", \"record this call\", \"start the background video recorder\", \"record audio in the background\".",
+        "input": {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "enum": [
+                "overlay.menu.open",
+                "overlay.mic.mute",
+                "overlay.mic.unmute",
+                "overlay.mic.toggle",
+                "overlay.call-record.start",
+                "overlay.call-record.stop",
+                "overlay.bg-video.start",
+                "overlay.bg-video.stop",
+                "overlay.bg-audio.start",
+                "overlay.bg-audio.stop"
+              ],
+              "description": "the overlay-menu@1 command"
+            },
+            "arguments": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "only for a start: call-record takes mode, bg-video takes camera and quality",
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "speaker-mic",
+                    "open-samsung-recorder"
+                  ],
+                  "description": "overrides the call-record mode setting for this recording"
+                },
+                "camera": {
+                  "enum": [
+                    "back",
+                    "front"
+                  ],
+                  "description": "overrides the camera setting for this recording"
+                },
+                "quality": {
+                  "enum": [
+                    "720p",
+                    "1080p",
+                    "4k"
+                  ],
+                  "description": "overrides the quality setting for this recording"
+                }
+              }
+            },
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)",
+        "voice": [
+          "open the overlay menu",
+          "open overlay menu",
+          "overlay menu",
+          "drop down the overlay",
+          "mute my mic",
+          "mute the mic",
+          "mute my microphone",
+          "mute the microphone",
+          "mic off",
+          "unmute my mic",
+          "unmute the mic",
+          "unmute my microphone",
+          "unmute the microphone",
+          "mic on",
+          "toggle my mic",
+          "toggle the mic",
+          "toggle mute",
+          "record this call",
+          "record the call",
+          "start call recording",
+          "start recording the call",
+          "stop recording the call",
+          "stop call recording",
+          "stop the call recording",
+          "start background video",
+          "start the background video recorder",
+          "record video in the background",
+          "start recording video",
+          "stop background video",
+          "stop the background video recorder",
+          "stop recording video",
+          "start background audio",
+          "start the background audio recorder",
+          "record audio in the background",
+          "start recording audio",
+          "stop background audio",
+          "stop the background audio recorder",
+          "stop recording audio"
+        ]
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-menu-open",
+        "command": "overlay.menu.open",
+        "body": {
+          "command": "overlay.menu.open"
+        },
+        "title": "Open the overlay menu on the phone",
+        "description": "Drops the overlay menu down on the paired phone, showing mic mute, call record, background video and background audio. Say: \"open the overlay menu\", \"open overlay menu\", \"overlay menu\", \"drop down the overlay\".",
+        "voice": [
+          "open the overlay menu",
+          "open overlay menu",
+          "overlay menu",
+          "drop down the overlay"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-mic-mute",
+        "command": "overlay.mic.mute",
+        "body": {
+          "command": "overlay.mic.mute"
+        },
+        "title": "Mute my mic",
+        "description": "Mutes Brett's microphone only; what the phone plays is untouched. The same switch as the mute button on the console overlay. A running recorder keeps going with a silent mic track. Say: \"mute my mic\", \"mute the mic\", \"mute my microphone\", \"mute the microphone\", \"mic off\".",
+        "voice": [
+          "mute my mic",
+          "mute the mic",
+          "mute my microphone",
+          "mute the microphone",
+          "mic off"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-mic-unmute",
+        "command": "overlay.mic.unmute",
+        "body": {
+          "command": "overlay.mic.unmute"
+        },
+        "title": "Unmute my mic",
+        "description": "Unmutes Brett's microphone. Say: \"unmute my mic\", \"unmute the mic\", \"unmute my microphone\", \"unmute the microphone\", \"mic on\".",
+        "voice": [
+          "unmute my mic",
+          "unmute the mic",
+          "unmute my microphone",
+          "unmute the microphone",
+          "mic on"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-mic-toggle",
+        "command": "overlay.mic.toggle",
+        "body": {
+          "command": "overlay.mic.toggle"
+        },
+        "title": "Toggle my mic mute",
+        "description": "Mutes the microphone when it is live and unmutes it when it is muted. Say: \"toggle my mic\", \"toggle the mic\", \"toggle mute\".",
+        "voice": [
+          "toggle my mic",
+          "toggle the mic",
+          "toggle mute"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-call-record-start",
+        "command": "overlay.call-record.start",
+        "body": {
+          "command": "overlay.call-record.start"
+        },
+        "title": "Record this call",
+        "description": "Starts the call recorder. It records Brett's voice, and the other person only while the call is on speakerphone (the microphone hears the speaker); Android never gives an app the call stream. Mode open-samsung-recorder only brings Samsung's own in-call recorder forward. With no call in progress it answers unavailable (no-call). Sent from the console, the API, MCP, the CLI or voice, the phone asks Brett first; a tap on the phone's own menu is never asked again. Say: \"record this call\", \"record the call\", \"start call recording\", \"start recording the call\".",
+        "voice": [
+          "record this call",
+          "record the call",
+          "start call recording",
+          "start recording the call"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "arguments": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "speaker-mic",
+                    "open-samsung-recorder"
+                  ],
+                  "description": "overrides the call-record mode setting for this recording"
+                }
+              }
+            },
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-call-record-stop",
+        "command": "overlay.call-record.stop",
+        "body": {
+          "command": "overlay.call-record.stop"
+        },
+        "title": "Stop recording the call",
+        "description": "Stops the call recorder and keeps the file. Say: \"stop recording the call\", \"stop call recording\", \"stop the call recording\".",
+        "voice": [
+          "stop recording the call",
+          "stop call recording",
+          "stop the call recording"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-bg-video-start",
+        "command": "overlay.bg-video.start",
+        "body": {
+          "command": "overlay.bg-video.start"
+        },
+        "title": "Start the background video recorder",
+        "description": "Starts recording video with sound on the phone; it keeps going with the screen off, behind a visible notification with a Stop action. camera and quality override the settings for this one recording. A start with the phone in a pocket may come back needs-phone-tap: the phone then posts a notification whose tap starts it. Sent from the console, the API, MCP, the CLI or voice, the phone asks Brett first; a tap on the phone's own menu is never asked again. Say: \"start background video\", \"start the background video recorder\", \"record video in the background\", \"start recording video\".",
+        "voice": [
+          "start background video",
+          "start the background video recorder",
+          "record video in the background",
+          "start recording video"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "arguments": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "camera": {
+                  "enum": [
+                    "back",
+                    "front"
+                  ],
+                  "description": "overrides the camera setting for this recording"
+                },
+                "quality": {
+                  "enum": [
+                    "720p",
+                    "1080p",
+                    "4k"
+                  ],
+                  "description": "overrides the quality setting for this recording"
+                }
+              }
+            },
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-bg-video-stop",
+        "command": "overlay.bg-video.stop",
+        "body": {
+          "command": "overlay.bg-video.stop"
+        },
+        "title": "Stop the background video recorder",
+        "description": "Stops the background video recorder and keeps the file. Say: \"stop background video\", \"stop the background video recorder\", \"stop recording video\".",
+        "voice": [
+          "stop background video",
+          "stop the background video recorder",
+          "stop recording video"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-bg-audio-start",
+        "command": "overlay.bg-audio.start",
+        "body": {
+          "command": "overlay.bg-audio.start"
+        },
+        "title": "Record audio in the background",
+        "description": "Starts the background audio recorder (the Audio Output Recorder): what the phone plays, with the microphone on a second track when \"Record my mic too\" is on in Phone Connect, and it keeps going with the screen off. Android's capture prompt needs a yes on the phone for each recording. No argument can switch the mic track. Sent from the console, the API, MCP, the CLI or voice, the phone asks Brett first; a tap on the phone's own menu is never asked again. Say: \"start background audio\", \"start the background audio recorder\", \"record audio in the background\", \"start recording audio\".",
+        "voice": [
+          "start background audio",
+          "start the background audio recorder",
+          "record audio in the background",
+          "start recording audio"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "POST /overlay-menu/command",
+        "id": "overlay-bg-audio-stop",
+        "command": "overlay.bg-audio.stop",
+        "body": {
+          "command": "overlay.bg-audio.stop"
+        },
+        "title": "Stop the background audio recorder",
+        "description": "Stops the background audio recorder and keeps the file. Say: \"stop background audio\", \"stop the background audio recorder\", \"stop recording audio\".",
+        "voice": [
+          "stop background audio",
+          "stop the background audio recorder",
+          "stop recording audio"
+        ],
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": "string",
+              "description": "one phone by its device id (default: the paired phone)"
+            }
+          }
+        },
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+      },
+      {
+        "route": "GET /overlay-menu/settings",
+        "id": "overlay-settings",
+        "readOnly": true,
+        "title": "Overlay menu settings: which items show and their order, call-record mode, video camera and quality, \"Record my mic too\"",
+        "description": "Reads the overlay menu settings (phoneConnect.overlayMenu.*): the item list with its order and which rows show, callRecord.mode (speaker-mic or open-samsung-recorder), bgVideo.camera, bgVideo.quality and bgAudio.micToo."
+      },
+      {
+        "route": "PUT /overlay-menu/settings",
+        "skip": "the overlay menu settings turn the camera and the mic track on: Brett's own switches in Settings → Plugins → Phone Connect, never a session's"
+      },
+      {
+        "route": "GET /overlay-menu/capabilities",
+        "id": "overlay-capabilities",
+        "readOnly": true,
+        "title": "What the call record button can and cannot record",
+        "description": "Reads the plain statement on call recording: Android gives an app neither side of the call stream, so the button records Brett's voice and the other person only on speakerphone, or opens Samsung's own in-call recorder where the firmware has it. Also what each recorder needs to run with the screen off."
+      },
+      {
+        "route": "POST /overlay-menu/state",
+        "skip": "the phone's own report of the menu state (paired-phone auth, never the console token)"
       }
     ]
   },
@@ -285,6 +727,7 @@
   "opens": false,
   "cli": {
     "phone-connect": "phone-connect.mjs",
-    "phone": "phone-connect.mjs"
+    "phone": "phone-connect.mjs",
+    "overlay-menu": "overlay-menu.mjs"
   }
 }
