@@ -8,6 +8,10 @@
 #  2. a session of an open build: started
 #  3. a session of a complete build: refused, no session
 #  4. the name of no build on a tmux server of the run's own (TMUX_TMPDIR): started, the watched server never sees it
+#  5. a name of no build, launched from inside a session of the watched server (TMUX names it) while TMUX_TMPDIR names
+#     another folder: refused. tmux follows TMUX, so the session would open on the watched server. This is the launch
+#     that was stopped on Dec 4 2026: a launcher test run by a build step, inside that step's session.
+#  6. a name of no build, with the watched server's socket folder reached through a symlink: refused
 # Real tmux on two stand-in servers under a temp folder (one named as the watched socket), a fake claude, a builds
 # store from a file. Nothing reaches the VPS's tmux server, builds store or watchdog. Skips without tmux or node.
 set -uo pipefail
@@ -30,10 +34,10 @@ chmod +x "$home/.local/bin/claude"
 open="openbuild-$$" done_="donebuild-$$" none="nobuild-$$"
 printf '{"builds":[{"id":"%s","status":"building"},{"id":"%s","status":"complete"}]}\n' "$open" "$done_" > "$tmp/builds.json"
 
-launch() {   # $1 = case folder, $2 = TMUX_TMPDIR of the server the launch talks to, $3 = --name; → exit code in $st
+launch() {   # $1 = case folder, $2 = TMUX_TMPDIR, $3 = --name, $4 = TMUX (a launch from inside a session; optional); → exit code in $st
   local d="$tmp/$1"; mkdir -p "$d/run" "$d/headless"
   printf '# Open build test\n\n## Brett said (verbatim)\n> run it\n' > "$d/run/brief.md"
-  (cd "$d/run" && env HOME="$home" TMUX_TMPDIR="$2" AXF_EXPECTED_STATE_SHARED_SOCKET="$watched_sock" AXF_EXPECTED_STATE_BUILDS="$tmp/builds.json" \
+  (cd "$d/run" && env HOME="$home" TMUX_TMPDIR="$2" ${4:+TMUX="$4"} AXF_EXPECTED_STATE_SHARED_SOCKET="$watched_sock" AXF_EXPECTED_STATE_BUILDS="$tmp/builds.json" \
       AXF_EXPECTED_STATE_DIR="$tmp/es" AXF_EXPECTED_STATE_GATE=off AXF_EXPECTED_STATE_LAUNCH_PASS=off AXF_HAND_BUILDS=off AXF_HEADLESS_DIR="$d/headless" \
       AXF_SLOTS=off AXF_WATCH_LIVE=off AXF_AGENT_BOOK=off AXF_OWN_LOGIN=off AXF_WORKERS=off AXF_LOOK_GATE=off AXF_ORIGIN=off AXF_BUILD_SLICE=off \
       AXF_LOGIN_NOTE=off AXF_LOGIN_NOTIFY=off AXF_LOGIN_VERIFY=off AXF_BUILD_LIMIT=off AXF_BRIEF_ONLY=off AXF_CREW_SAY=off AXF_ACCOUNT_SWITCH=off AXF_DATA_DIR=off \
@@ -74,6 +78,25 @@ launch four "$own_dir" "$none"
 ok '(( st == 0 ))' "the launch starts (exit $st): $(tail -3 "$tmp/four/launch.out")"
 ok 'ran four' "claude ran in it: $(tail -3 "$tmp/four/run/run.log" 2>/dev/null)"
 ok '! grep -q "^axf-$none" "$tmp/watched-seen.txt" 2>/dev/null' "the watched server never held it: $(seen)"
+
+echo "5. a name of no build from inside a session of the watched server, TMUX_TMPDIR elsewhere: refused"
+inside="inside-$$"; mkdir -p "$tmp/elsewhere"; chmod 700 "$tmp/elsewhere"
+launch five "$tmp/elsewhere" "$inside" "$watched_sock,$$,0"
+ok '(( st == 3 ))' "the launch is refused with exit 3 (exit $st): $(tail -3 "$tmp/five/launch.out")"
+ok 'grep -q "may NOT run" "$tmp/five/launch.out"' "it says why: $(tail -2 "$tmp/five/launch.out")"
+sleep 1
+ok '! grep -q "^axf-$inside" "$tmp/watched-seen.txt" 2>/dev/null' "no session was ever opened on the watched server: $(seen)"
+ok '[[ ! -e "$tmp/five/run/claude-ran.txt" ]]' 'claude never ran'
+ok '! TMUX_TMPDIR="$tmp/elsewhere" tmux has-session -t "=axf-$inside" 2>/dev/null' 'no session was opened on any other server either'
+TMUX_TMPDIR="$tmp/elsewhere" tmux kill-server >/dev/null 2>&1
+
+echo "6. a name of no build, the watched socket folder reached through a symlink: refused"
+linked="linked-$$"; ln -s "$watched_dir" "$tmp/watched-link"
+launch six "$tmp/watched-link" "$linked"
+ok '(( st == 3 ))' "the launch is refused with exit 3 (exit $st): $(tail -3 "$tmp/six/launch.out")"
+sleep 1
+ok '! grep -q "^axf-$linked" "$tmp/watched-seen.txt" 2>/dev/null' "no session was ever opened on the watched server: $(seen)"
+ok '[[ ! -e "$tmp/six/run/claude-ran.txt" ]]' 'claude never ran'
 
 kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
 echo "claude-headless-open-build: $pass passed, $fail failed"
