@@ -853,12 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-05 21:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · watchdog
-- 2026-12-05 21:53 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:54 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:56 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:56 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
-- 2026-12-05 21:56 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
 - 2026-12-05 21:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
 - 2026-12-05 21:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
 - 2026-12-05 21:58 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · orchestrator
@@ -1253,6 +1247,12 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 06:33 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
 - 2026-12-06 06:34 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
 - 2026-12-06 06:34 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` → build-complete (all) · headless
+- 2026-12-06 06:36 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → merging-main (all) · lander
+- 2026-12-06 06:36 UTC · `rules-first-every-build-step-knows-runs` note (all) · orchestrator
+- 2026-12-06 06:36 UTC · `fix-watchdog-rule-nothing-dead-may-hold` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
