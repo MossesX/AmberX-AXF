@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 150,
+  "count": 155,
   "phrases": [
     {
       "phrase": "press hire on the breakroom toolbar",
@@ -849,6 +849,41 @@
       "button": "source",
       "address": "toolbar:systems-check/button:source",
       "asset": "systems-check"
+    },
+    {
+      "phrase": "press threads on the text threads toolbar",
+      "toolbar": "text-threads",
+      "button": "threads",
+      "address": "toolbar:text-threads/button:threads",
+      "asset": "text-threads"
+    },
+    {
+      "phrase": "press share links on the text threads toolbar",
+      "toolbar": "text-threads",
+      "button": "shares",
+      "address": "toolbar:text-threads/button:shares",
+      "asset": "text-threads"
+    },
+    {
+      "phrase": "press imports on the text threads toolbar",
+      "toolbar": "text-threads",
+      "button": "imports",
+      "address": "toolbar:text-threads/button:imports",
+      "asset": "text-threads"
+    },
+    {
+      "phrase": "press refresh on the text threads toolbar",
+      "toolbar": "text-threads",
+      "button": "refresh",
+      "address": "toolbar:text-threads/button:refresh",
+      "asset": "text-threads"
+    },
+    {
+      "phrase": "press open site on the text threads toolbar",
+      "toolbar": "text-threads",
+      "button": "open-site",
+      "address": "toolbar:text-threads/button:open-site",
+      "asset": "text-threads"
     },
     {
       "phrase": "press use skin on the theme manager toolbar",

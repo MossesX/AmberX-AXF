@@ -1,0 +1,179 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "text-threads-help",
+  "name": "text-threads help",
+  "version": "0.1.0",
+  "description": "Help mode entries for plugin:text-threads. Drafts (draft: true) were written from the code by framework/cli/help-coverage.mjs --draft; edit them into plain English and drop the draft flag.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:text-threads",
+    "entries": [
+      {
+        "target": "service-address",
+        "title": "Service address",
+        "text": "Where you set “Service address”. Change it and the app uses the new value. Part of Text Threads.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "token-variable",
+        "title": "Token variable",
+        "text": "Where you set “Token variable”. Change it and the app uses the new value. Part of Text Threads.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "save-text-threads-settings",
+        "title": "Save Text Threads settings",
+        "text": "Saves text Threads settings. Nothing is kept until you tap it. Part of Text Threads.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "create-share-link",
+        "title": "Create share link",
+        "text": "Creates share link. Part of Text Threads.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "filter-threads",
+        "title": "Filter threads",
+        "text": "Where you set “Filter threads”. Change it and the app uses the new value. Part of Text Threads.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "refresh-threads",
+        "title": "Refresh threads",
+        "text": "Refreshes threads. Part of Text Threads.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "thread-name",
+        "title": "Thread name",
+        "text": "Where you set “Thread name”. Change it and the app uses the new value. Part of Text Threads.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "cancel-rename",
+        "title": "Cancel rename",
+        "text": "Cancels rename. Part of Text Threads.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "expires-optional",
+        "title": "Expires (optional)",
+        "text": "Where you set “Expires (optional)”. Change it and the app uses the new value. Part of Text Threads.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "passcode-optional",
+        "title": "Passcode (optional)",
+        "text": "Where you set “Passcode (optional)”. Change it and the app uses the new value. Part of Text Threads.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "cancel-share",
+        "title": "Cancel share",
+        "text": "Cancels share. Part of Text Threads.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "refresh-share-links",
+        "title": "Refresh share links",
+        "text": "Refreshes share links. Part of Text Threads.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "refresh-imports",
+        "title": "Refresh imports",
+        "text": "Refreshes imports. Part of Text Threads.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "column:messages",
+        "title": "Messages",
+        "text": "The “Messages” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "column:size",
+        "title": "Size",
+        "text": "The “Size” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "column:passcode",
+        "title": "Passcode",
+        "text": "The “Passcode” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "column:counted",
+        "title": "Counted",
+        "text": "The “Counted” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "column:file-claims",
+        "title": "File claims",
+        "text": "The “File claims” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "column:mms-rcs",
+        "title": "MMS/RCS",
+        "text": "The “MMS/RCS” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "column:attachments",
+        "title": "Attachments",
+        "text": "The “Attachments” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "column:new",
+        "title": "New",
+        "text": "The “New” column. Tap its header to sort the list by it.",
+        "kind": "column",
+        "draft": true
+      },
+      {
+        "target": "view:text-threads",
+        "title": "Text Threads",
+        "text": "Opens the Text Threads screen. Text Threads: the console screen for the text-message thread viewer at https://johnny.amberxai.com.",
+        "kind": "nav",
+        "draft": true
+      },
+      {
+        "target": "text-threads",
+        "title": "Text Threads",
+        "text": "Shows the “Text Threads” part of this screen. Part of Text Threads.",
+        "kind": "tab",
+        "draft": true
+      }
+    ],
+    "intros": []
+  }
+}
