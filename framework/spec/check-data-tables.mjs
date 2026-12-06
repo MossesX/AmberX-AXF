@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"data-tables","command":"node framework/spec/check-data-tables.mjs","applies":["framework/cli/data-tables.mjs","framework/core/data-store.mjs","services/axf-data/tables.py","framework/spec/check-data-tables.mjs"],"rules":[{"text":"Each data set maps its files to keys, and each table holds one row per document as services/axf-data/tables.py defines.","pattern":"framework/cli/data-tables.mjs"},{"text":"Backfill writes only what differs; a second pass writes nothing.","pattern":"framework/cli/data-tables.mjs"},{"text":"Cutover refuses a set whose writers still write files (flipBlocked); the plan set keeps Plan Studio 2's tree on the files (pinLocal).","pattern":"framework/cli/data-tables.mjs"}],"generates":[]} */
 /**
  * check-data-tables — framework/cli/data-tables.mjs (DATA-INVENTORY s4.2 / s4.3 / s4.6) on an in-memory axf-data and a
  * temporary hub tree: per-set file → key mapping, the row each table should hold per document (the rules of

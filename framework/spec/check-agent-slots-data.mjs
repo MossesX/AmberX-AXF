@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"agent-slots-data","command":"node framework/spec/check-agent-slots-data.mjs","applies":["framework/cli/agent-slots.mjs","framework/core/data-files.mjs","services/axf-data/**","framework/spec/check-agent-slots-data.mjs"],"rules":[{"text":"The agent-slots state reads and writes the same in local mode and after the cut to axf-data (copy, verify, flip the key).","pattern":"framework/cli/agent-slots.mjs"},{"text":"On axf-data a write is guarded by a rev check instead of the mkdir lock: a racing writer re-reads and both changes are kept.","pattern":"framework/cli/agent-slots.mjs"},{"text":"`agent-slots.mjs data local --apply` brings the state back to local files with nothing lost.","pattern":"framework/cli/agent-slots.mjs"}],"generates":[]} */
 /**
  * agent-slots on data-store@1 (s4.1 of urgent-all-data-to-postgres-builds-store): the slots state in local mode, the cut
  * (`agent-slots.mjs data cutover --apply`: copy, verify, flip the key), cutover writes (rev check instead of the mkdir lock,

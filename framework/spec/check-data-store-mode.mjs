@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"data-store-mode","command":"node framework/spec/check-data-store.mjs","applies":["framework/core/data-store-mode.mjs","framework/core/data-store.mjs","framework/spec/fixtures/data-store-mode.json","framework/spec/check-data-store-mode.mjs"],"rules":[{"text":"A namespace moves local, shadow, cutover, rollback in order; a shortcut past a guard is refused.","pattern":"framework/core/data-store-mode.mjs"},{"text":"Routes and the drift log per mode answer exactly what fixtures/data-store-mode.json records.","pattern":"framework/spec/fixtures/data-store-mode.json"}],"generates":[{"command":"node framework/spec/check-data-store.mjs --write","outputs":["framework/spec/fixtures/data-store-mode.json"]}]} */
 /**
  * data-store-mode@1: local → shadow → cutover → rollback, per namespace, with guards, routes and the drift log. Run
  * through check-data-store.mjs (`--write` regenerates fixtures/data-store-mode.json).

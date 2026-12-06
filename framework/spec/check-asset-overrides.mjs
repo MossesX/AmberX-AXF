@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"asset-overrides","command":"node framework/spec/check-asset-overrides.mjs","applies":["framework/core/engines/chrome-settings-rules.mjs","framework/spec/check-asset-overrides.mjs"],"rules":[{"text":"An asset inherits the app's chrome settings until one of its own fields is set.","pattern":"framework/core/engines/chrome-settings-rules.mjs"},{"text":"chromeOverrideList() lists every asset with an edit, never one with no valid field, drops invalid values, and never reads an `.asset` pick as an edit.","pattern":"framework/core/engines/chrome-settings-rules.mjs"},{"text":"The controlled-item colour accepts only a status token name.","pattern":"framework/core/engines/chrome-settings-rules.mjs"}],"generates":[]} */
 /**
  * Asset overrides (chrome-settings@1 instance overrides): an asset inherits the app's settings until one of its own
  * fields is set; chromeOverrideList() is the "Assets with edits" list Settings → Appearance shows. Fails if the list

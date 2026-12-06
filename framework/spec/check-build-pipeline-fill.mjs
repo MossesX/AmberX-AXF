@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"build-pipeline-fill","command":"node framework/spec/check-build-pipeline-fill.mjs","applies":["framework/core/build-pipeline.mjs","framework/spec/fixtures/build-pipeline-fill.json","framework/spec/BUILD-PARALLEL.md","framework/spec/check-build-pipeline-fill.mjs"],"rules":[{"text":"Step dependencies (after), claims with a TTL, readySteps and planFill answer exactly what the fixture records for every input.","pattern":"framework/core/build-pipeline.mjs"},{"text":"After changing the pipeline engine on purpose, regenerate the fixture's expected outputs and commit them.","pattern":"framework/spec/fixtures/build-pipeline-fill.json"}],"generates":[{"command":"node framework/spec/check-build-pipeline-fill.mjs --write","outputs":["framework/spec/fixtures/build-pipeline-fill.json"]}]} */
 /**
  * check-build-pipeline-fill — build-pipeline@1 step dependencies, claims and the fill planner (spec/BUILD-PARALLEL.md).
  * Replays fixtures/build-pipeline-fill.json: every `in` must answer its `out`. Pure (nothing written without --write).

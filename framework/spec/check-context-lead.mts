@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"context-lead","command":"npx -y tsx framework/spec/check-context-lead.mts","applies":["framework/core/engines/windows.ts","framework/react/components/Overlays.tsx","framework/react/**","framework/spec/check-context-lead.mts"],"rules":[{"text":"Lead entries start every context menu (right-click on the page, a toolbar, an asset that shows only its own items, a touch long-press), above one separator.","pattern":"framework/core/engines/windows.ts"},{"text":"An item the lead stands in for is not repeated; picking the lead runs its action.","pattern":"framework/react/components/Overlays.tsx"},{"text":"With no lead entries every menu is unchanged.","pattern":"framework/core/engines/windows.ts"}],"generates":[]} */
 /**
  * context-lead@1: entries that lead every context menu (core/engines/windows.ts withContextLead, react/components/
  * Overlays.tsx). Unit cases for the merge, then the real AppShell in jsdom: a right-click on the page, a toolbar and a

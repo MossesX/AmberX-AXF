@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"banner-strip","command":"npx -y tsx framework/spec/check-banner-strip.mts","applies":["framework/react/bannerStrip.ts","framework/core/engines/embed.ts","framework/spec/check-banner-strip.mts"],"rules":[{"text":"The strip-to-host messages and the strip-to-app channel parse what they should and drop everything else.","pattern":"framework/react/bannerStrip.ts"},{"text":"The strip's address is an embed@1 view page that every app reads back the same way.","pattern":"framework/react/bannerStrip.ts"},{"text":"A page mode never skips a banner plugin: the strip holds every banner the app has.","pattern":"framework/react/bannerStrip.ts"}],"generates":[]} */
 /**
  * Banner strip (react/bannerStrip.ts, web only): the strip ⇄ host messages and the strip → app channel parse what they
  * should and drop the rest, the strip's address is an embed@1 view page every app reads back the same way, and a page
