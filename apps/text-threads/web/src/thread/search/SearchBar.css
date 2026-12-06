@@ -1,0 +1,43 @@
+/* Thread search bar layout only: fields, buttons, popover, sheet and menu rows are the framework's
+   (fx-field, fx-btn, fx-iconbtn, fx-popover, fx-dialog, fx-menu__item). */
+.tt-search { position: relative; }
+.tt-search__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl);
+}
+.tt-search__query { flex: 1 1 calc(var(--fx-row-h) * 6); min-width: 0; }
+.tt-search__date { flex: 0 1 auto; }
+
+.tt-search__panel {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  margin-top: var(--fx-dens-gap-md);
+  padding: var(--fx-dens-gap-md);
+  max-height: calc(var(--fx-row-h) * 12);
+  overflow: auto;
+}
+
+.tt-search__status { margin: 0; padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-xl); color: var(--fx-muted); font-size: var(--fx-type-scale-sm); }
+.tt-search__list { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
+
+.tt-search__hit { align-items: flex-start; }
+.tt-search__hit-body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; flex: 1; }
+.tt-search__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--fx-dens-gap-md); }
+.tt-search__who { font-weight: var(--fx-type-weights-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-search__when { color: var(--fx-muted); font-size: var(--fx-type-scale-sm); white-space: nowrap; }
+.tt-search__text {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.tt-search__mark { background: var(--fx-accent-soft); color: var(--fx-text); border-radius: var(--fx-radius-sm); }
+
+/* Phone: the sheet takes most of the screen height so the list scrolls inside it above the keyboard. */
+.tt-search__sheet-host .tt-search__sheet { height: calc(100dvh - var(--fx-banner-h)); max-height: none; }
+.tt-search__sheet-host .fx-dialog__body { flex: 1; min-height: 0; }
