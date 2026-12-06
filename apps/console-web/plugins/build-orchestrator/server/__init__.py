@@ -576,6 +576,11 @@ from . import lander_settings as _lander_settings  # noqa: E402
 
 _lander_settings.provide(FOLDER)
 router.include_router(_lander_settings.router_for(brett_click))  # the lander card's form (Pipeline → Services)
+# Lander stalls (lander-stalls@1): a lander line repeated pass after pass with no change, read from the data-store
+# namespace lander/stalls, and the clear that re-arms the watchdog (server/lander_stalls.py; MCP through plugin commands).
+from . import lander_stalls as _lander_stalls  # noqa: E402
+
+router.include_router(_lander_stalls.router_for(brett_click))
 # The pipeline status as plugin commands (MCP tools pipeline_status / pipeline_events / pipeline_service, voice): the same
 # reader as GET /api/pipeline/* (server/pipeline_api.py → the console's pipeline_status.py).
 from . import pipeline_api as _pipeline_api  # noqa: E402
