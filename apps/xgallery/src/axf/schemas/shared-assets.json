@@ -3,8 +3,7 @@
   "apps": [
     "apps/console-web",
     "apps/axhub-web",
-    "apps/molly",
-    "apps/xgallery"
+    "apps/molly"
   ],
   "roots": []
 }

@@ -38,6 +38,7 @@
     "opacityTint": 0.1,
     "opacityScrim": 0.4,
     "opacityGlass": 0.8,
-    "scrollbar": "thin"
+    "scrollbar": "thin",
+    "wrapGroups": false
   }
 }
