@@ -855,4 +855,108 @@ t('fix-merge-failed on a Pipeline 2.0 build: beside the flow, entered from the l
   assert.deepEqual(r.refused, []); assert.equal(get('fm-p2').status, 'build-complete');
 });
 
+// ------------------------------------------------------------------ preflight@1: a step's pre-flight record
+const pfGreen = { state: 'green', at: '2026-12-05T22:00:00.000Z', head: 'abc1234', changed: 3, checks: [{ id: 'plugin-pages', command: 'node framework/cli/check-plugin-pages.mjs', ok: true, ms: 412 }], generators: [{ command: 'node framework/cli/tracker.mjs', ok: true, dirty: [] }] };
+const pfRed = { ...pfGreen, state: 'red', at: '2026-12-05T21:00:00.000Z', checks: [{ id: 'plugin-pages', command: 'node framework/cli/check-plugin-pages.mjs', ok: false, ms: 300, output: 'x-gallery: page.tsx is not under web/' }], generators: [{ command: 'node framework/cli/settings-defaults.mjs', ok: true, dirty: ['framework/catalog/settings-defaults.json'] }] };
+const pfBuild = (extra = {}) => c.normBuild({ id: 'pf', title: 'Pre-flight', status: 'running', profiles: ['all'], order: { all: 0 }, createdAt: at, updatedAt: at, steps: [step('s1', 'one', { updatedAt: at, preflight: pfGreen }), step('s2', 'two', { updatedAt: at })], ...extra }, { now: at });
+t('preflight@1: normalise keeps the record in its shape, drops one without a state, never stores green over a failure', () => {
+  const b = pfBuild();
+  assert.deepEqual(b.steps[0].preflight, pfGreen); assert.equal('preflight' in b.steps[1], false, 'absent until a pre-flight has run');
+  assert.deepEqual(c.normBuild(JSON.parse(JSON.stringify(b))).steps[0].preflight, pfGreen, 'a second normalise changes nothing');
+  assert.deepEqual(c.normalizeStore({ ...c.emptyStore(at), builds: [b] }).builds[0].steps[0].preflight, pfGreen);
+  assert.deepEqual(c.compactBuild(b).steps[0].preflight, pfGreen, 'the stored form carries it');
+  assert.deepEqual(c.normPreflight(pfRed), pfRed); assert.equal(c.normPreflight(pfRed).checks[0].output, 'x-gallery: page.tsx is not under web/');
+  for (const bad of [null, 'green', [], {}, { state: 'amber' }, { checks: [] }]) assert.equal(c.normPreflight(bad), null);
+  assert.equal('preflight' in c.normStep(step('s1', 'one', { preflight: { state: 'amber' } })), false);
+  assert.equal(c.normPreflight({ ...pfGreen, checks: [{ id: 'theme', command: 'node framework/cli/check-theme.mjs', ok: false, ms: 1 }] }).state, 'red', 'a failed check');
+  assert.equal(c.normPreflight({ ...pfGreen, generators: [{ command: 'gen', ok: false, dirty: [] }] }).state, 'red', 'a failed generator');
+  assert.equal(c.normPreflight({ ...pfGreen, generators: [{ command: 'gen', ok: true, dirty: ['a.json'] }] }).state, 'red', 'generator output left uncommitted');
+  const loose = c.normPreflight({ state: 'green', at: pfGreen.at, changed: -2, checks: [{ command: 'node x.mjs', ok: 'yes', ms: 12.7, output: 'y'.repeat(9000) + 'END', extra: 1 }, null, {}], generators: [{ ok: true }, { command: 'gen', ok: true, dirty: 'a' }], junk: true });
+  assert.deepEqual(Object.keys(loose), ['state', 'at', 'head', 'changed', 'checks', 'generators']);
+  assert.equal(loose.changed, 0); assert.equal(loose.head, ''); assert.equal(loose.checks.length, 1); assert.equal(loose.generators.length, 1); assert.deepEqual(loose.generators[0].dirty, []);
+  assert.deepEqual(Object.keys(loose.checks[0]), ['id', 'command', 'ok', 'ms', 'output']); assert.equal(loose.checks[0].id, 'node x.mjs'); assert.equal(loose.checks[0].ok, false); assert.equal(loose.checks[0].ms, 12);
+  assert.equal(loose.checks[0].output.length, c.PREFLIGHT_MAX.output); assert.ok(loose.checks[0].output.endsWith('END'), 'output is kept from its end'); assert.equal(loose.state, 'red');
+  assert.equal(c.preflightClean(pfGreen), true); assert.equal(c.preflightClean(pfRed), false);
+});
+t('preflight@1: the store check takes a good record and names a bad one by path', () => {
+  const s = { ...c.emptyStore(at), builds: [pfBuild()] };
+  assert.deepEqual(c.validateStore(s).errors, []);
+  const bad = JSON.parse(JSON.stringify(s));
+  bad.builds[0].steps[0].preflight = { ...pfGreen, at: 'yesterday', changed: -1, checks: [{ id: 'theme', command: 'c', ok: false, ms: 1 }] };
+  bad.builds[0].steps[1].preflight = { state: 'amber' };
+  const msgs = c.validateStore(bad).errors.map((e) => `${e.path} ${e.message}`).join('\n');
+  assert.match(msgs, /steps\[0\]\.preflight\.at is not an ISO timestamp/); assert.match(msgs, /steps\[0\]\.preflight\.changed must be a whole number/);
+  assert.match(msgs, /steps\[0\]\.preflight\.state is green over a failed check/); assert.match(msgs, /steps\[1\]\.preflight must be \{ state: green \| red/);
+});
+t('preflight@1: newer-wins merge per step, and a copy without one never blanks it', () => {
+  const a = pfBuild(); const copy = () => JSON.parse(JSON.stringify(a));
+  // a stale session ticks the step in a copy cut before the pre-flight ran: the tick wins, the pre-flight stays
+  const ticked = copy(); delete ticked.steps[0].preflight; Object.assign(ticked.steps[0], { done: true, doneAt: '2026-12-05T23:00:00.000Z', updatedAt: '2026-12-05T23:00:00.000Z', rev: 2 }); ticked.updatedAt = '2026-12-05T23:00:00.000Z';
+  for (const mg of [m.mergeBuild(a, ticked), m.mergeBuild(ticked, a)]) { assert.equal(mg.steps[0].done, true); assert.deepEqual(mg.steps[0].preflight, pfGreen); }
+  // the newer step copy carries the newer pre-flight: it replaces the old one whole
+  const rerun = copy(); rerun.steps[0].preflight = { ...pfRed, at: '2026-12-05T22:30:00.000Z' }; rerun.steps[0].updatedAt = '2026-12-05T22:30:00.000Z'; rerun.steps[0].rev = 2;
+  for (const mg of [m.mergeBuild(a, rerun), m.mergeBuild(rerun, a)]) { assert.equal(mg.steps[0].preflight.state, 'red'); assert.equal(mg.steps[0].preflight.at, '2026-12-05T22:30:00.000Z'); assert.equal(mg.steps[0].preflight.checks[0].ok, false); }
+  // the older pre-flight on the newer step copy loses to the one that ran last
+  const old = copy(); old.steps[0].preflight = pfRed; old.steps[0].updatedAt = '2026-12-05T23:30:00.000Z'; old.steps[0].rev = 3; old.steps[0].note = 'edited later';
+  for (const mg of [m.mergeBuild(a, old), m.mergeBuild(old, a)]) { assert.equal(mg.steps[0].note, 'edited later'); assert.deepEqual(mg.steps[0].preflight, pfGreen); }
+  // each step on its own: s1's from one copy, s2's from the other
+  const two = copy(); delete two.steps[0].preflight; two.steps[1].preflight = pfRed; two.steps[1].updatedAt = '2026-12-05T21:00:00.000Z'; two.steps[1].rev = 2;
+  const mg = m.mergeBuild(a, two); assert.deepEqual(mg.steps[0].preflight, pfGreen); assert.deepEqual(mg.steps[1].preflight, pfRed);
+  assert.equal(mg.status, a.status, 'a pre-flight never moves the build status');
+  // through the store merge (what the live publish and a pull from main run)
+  const base = { ...c.emptyStore(at), builds: [ticked] }; const ours = { ...c.emptyStore(at), builds: [a] };
+  assert.deepEqual(m.mergeStores(base, ours).store.builds[0].steps[0].preflight, pfGreen);
+  assert.deepEqual(m.mergeStoreFiles(JSON.stringify(base), JSON.stringify(ours)).builds[0].steps[0].preflight, pfGreen);
+  // a uid split (the same step re-split under another uid) still carries it
+  const split = copy(); split.steps[0].uid = 'other-uid'; delete split.steps[0].preflight; split.updatedAt = '2026-12-05T23:00:00.000Z';
+  assert.deepEqual(m.mergeBuild(a, split).steps[0].preflight, pfGreen);
+});
+const PF = await import('../core/preflight-record.mjs');
+t('preflight@1: recordPreflight writes through the store (versioned, journalled), readPreflight reads it back', () => {
+  io.withStore((s) => { s.builds.push(c.normBuild({ id: 'pf-live', title: 'Pre-flight live', status: 'running', profiles: ['all'], steps: [step('s1', 'page under web'), step('s2', 'settings default')] })); return s; }, { by: 'test', action: 'test:preflight' });
+  assert.equal(PF.readPreflight('pf-live', 's1'), null); assert.equal(PF.preflightGreen('pf-live', 's1'), false);
+  const rev0 = io.loadStore().rev; const step0 = io.readBuild('pf-live').steps[0];
+  const r = PF.recordPreflight('pf-live', 's1', pfRed, { by: 'test-session' });
+  assert.equal(r.build, 'pf-live'); assert.equal(r.step, 's1'); assert.deepEqual(r.preflight, pfRed); assert.equal(r.rev, rev0 + 1, 'one store revision');
+  assert.deepEqual(PF.readPreflight('pf-live', 's1'), pfRed); assert.equal(PF.readPreflight('pf-live', 's2'), null);
+  const step1 = io.readBuild('pf-live').steps[0]; assert.equal(step1.rev, step0.rev + 1, 'the step rev moves like any step write'); assert.equal(io.readBuild('pf-live').steps[1].rev, 1);
+  const h = io.journalOf('pf-live'); const line = h.at(-1);
+  assert.equal(line.action, 'preflight'); assert.equal(line.by, 'test-session'); assert.equal(line.rev, r.rev);
+  const prev = h.at(-2); assert.deepEqual(line.after.steps[0].preflight, pfRed); assert.equal('preflight' in prev.after.steps[0], false);
+  assert.match(m.changeLines({ at, by: 'test-session', builds: [{ id: 'pf-live', before: prev.after, after: line.after }] }).join('\n'), /s1 pre-flight red/);
+  // the fix in the same session: the next run replaces the record whole; `at` defaults to now; by uid works too
+  const g = PF.recordPreflight('pf-live', step1.uid, { ...pfGreen, at: undefined });
+  assert.equal(g.step, 's1'); assert.equal(g.preflight.state, 'green'); assert.ok(g.preflight.at > pfRed.at); assert.equal('output' in g.preflight.checks[0], false);
+  assert.equal(PF.preflightGreen('pf-live', 's1'), true); assert.equal(io.readBuild('pf-live').status, 'running', 'the build status is untouched');
+  assert.deepEqual(c.validateStore(io.readStoreNow()).errors.filter((e) => /pf-live|preflight/.test(`${e.path} ${e.message}`)), []);
+  // a green claim over a failed check is stored red
+  assert.equal(PF.recordPreflight('pf-live', 's2', { ...pfRed, state: 'green', at: '2026-12-05T22:10:00.000Z' }).preflight.state, 'red');
+  // refusals: nothing is written
+  const rev1 = io.loadStore().rev;
+  assert.throws(() => PF.recordPreflight('pf-live', 's1', { state: 'amber' }), (e) => e.code === 'invalid');
+  assert.throws(() => PF.recordPreflight('pf-live', 's9', pfGreen), (e) => e.code === 'not_found');
+  assert.throws(() => PF.recordPreflight('no-such-build', 's1', pfGreen), (e) => e.code === 'not_found');
+  assert.equal(io.loadStore().rev, rev1); assert.equal(PF.readPreflight('no-such-build', 's1'), null); assert.equal(PF.readPreflight('pf-live', ''), null);
+});
+t('preflight@1: survives the writes around it (a tick, a note, an orchestrator absorb) and a restore from the journal', () => {
+  const green = PF.readPreflight('pf-live', 's1'); const uid = io.readBuild('pf-live').steps[0].uid;
+  io.withStore((s) => c.applyNow(s, 'all', [{ op: 'step-done', build: 'pf-live', uid, done: true }]).store, { by: 'test', action: 'tick' });
+  assert.equal(io.readBuild('pf-live').steps[0].done, true); assert.deepEqual(PF.readPreflight('pf-live', 's1'), green);
+  io.withStore((s) => c.absorbOrchestrator(s, 'all', c.projectOrchestrator(s, 'all')), { by: 'test', action: 'orchestrator:absorb' });
+  io.withStore((s) => { const o = c.projectOrchestrator(s, 'all'); o.builds.find((x) => x.id === 'pf-live').steps[0].note = 'noted'; return c.absorbOrchestrator(s, 'all', o); }, { by: 'test', action: 'orchestrator:note' });
+  assert.equal(io.readBuild('pf-live').steps[0].note, 'noted'); assert.deepEqual(PF.readPreflight('pf-live', 's1'), green);
+  // restore: back to the revision where s1 was red, then forward to the green one
+  const h = io.journalOf('pf-live'); const redRev = h.find((x) => x.action === 'preflight').rev; const greenRev = h.filter((x) => x.action === 'preflight')[1].rev;
+  io.restoreBuild('pf-live', redRev, 'test'); assert.deepEqual(PF.readPreflight('pf-live', 's1'), pfRed); assert.equal(PF.readPreflight('pf-live', 's2'), null);
+  io.restoreBuild('pf-live', greenRev, 'test'); assert.deepEqual(PF.readPreflight('pf-live', 's1'), green);
+  assert.equal(io.journalOf('pf-live').at(-1).action, 'restore');
+});
+t('preflight@1: recorded on a Pipeline 2.0 step without touching its flow status', () => {
+  io.withStore((s) => { s.builds.push(c.normBuild({ id: 'pf-p2', title: 'Pre-flight P2', flow: PS.FLOW, status: 'building', statusAt: at, profiles: ['all'], steps: [{ id: 's1', text: 'one', model: 'Opus', estimate: '5 min', status: 'building', statusAt: at, attempt: 1 }] })); return s; }, { by: 'test', action: 'test:preflight' });
+  const before = io.readBuild('pf-p2');
+  const r = PF.recordPreflight('pf-p2', 's1', pfGreen);
+  assert.deepEqual(r.preflight, pfGreen); assert.deepEqual(PF.readPreflight('pf-p2', 's1'), pfGreen);
+  const after = io.readBuild('pf-p2'); assert.equal(after.status, before.status); assert.equal(after.steps[0].status, before.steps[0].status); assert.equal(after.steps[0].attempt, before.steps[0].attempt);
+});
+
 console.log(`builds-store: ${n} checks passed`);

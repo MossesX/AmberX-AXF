@@ -84,6 +84,13 @@ function keepFlowFields(out, a, b, fields) {
   return out;
 }
 const isFlow = (x) => x?.flow === P2_FLOW;
+/** The step with the newer of the pre-flight records its copies carry (preflight@1: newer `at` wins; a tie keeps the step's own). */
+function keepPreflight(out, ...copies) {
+  let best = out.preflight ?? null;
+  for (const x of copies) if (x?.preflight && (!best || str(x.preflight.at) > str(best.at))) best = x.preflight;
+  if (best) out.preflight = clone(best);
+  return out;
+}
 
 /**
  * Merge two copies of one build record. Build-level fields come from the newer copy; steps are merged by uid, each
@@ -103,15 +110,19 @@ export function mergeBuild(a, b) {
   const byText = new Map(); for (const s of lose.steps) { const k = stepKey(s.text); if (k && !byText.has(k)) byText.set(k, s); }
   const matched = new Set();
   let combined = false;
-  out.steps = win.steps.map((s) => {
-    const o = other.get(s.uid) ?? (() => { const t = byText.get(stepKey(s.text)); return t && !matched.has(t.uid) && !win.steps.some((w) => w.uid === t.uid) ? t : null; })();
+  let pair = null; // the other copy's record of the step stepOf() last answered for
+  const stepOf = (s) => {
+    const o = pair = other.get(s.uid) ?? (() => { const t = byText.get(stepKey(s.text)); return t && !matched.has(t.uid) && !win.steps.some((w) => w.uid === t.uid) ? t : null; })();
     if (!o) return clone(s);
     matched.add(o.uid);
     const flow = isFlow(a) || isFlow(b);
     if (o.uid !== s.uid && o.done && !s.done) { combined = true; const t = { ...clone(o), id: s.id }; return flow ? keepFlowFields(t, s, o, P2_STEP_FIELDS) : t; } // the tick survives the uid split
     if (o.uid === s.uid && newer(o, s) > 0) { combined = true; const t = clone(o); return flow ? keepFlowFields(t, s, o, P2_STEP_FIELDS) : t; }
     return flow ? keepFlowFields(clone(s), s, o, P2_STEP_FIELDS) : clone(s);
-  });
+  };
+  // preflight@1: the pre-flight that ran last (its `at`) stays on the step whichever copy the step came from, so a
+  // stale copy ticking the step never blanks the result the dispatcher asks for
+  out.steps = win.steps.map((s) => keepPreflight(stepOf(s), s, pair));
   const have = new Set(out.steps.map((s) => s.uid));
   lose.steps.forEach((s, i) => { if (!have.has(s.uid) && !matched.has(s.uid) && str(s.createdAt) > str(win.updatedAt)) { combined = true; out.steps.splice(Math.min(i, out.steps.length), 0, clone(s)); } });
   { const d = dedupeSteps(out.steps); if (d.dropped) { out.steps = d.steps; combined = true; } }
@@ -206,6 +217,7 @@ export function changeLines(entry) {
     else {
       const old = new Map((b.steps ?? []).map((s) => [s.uid, s]));
       for (const s of a.steps ?? []) { const o = old.get(s.uid); if (o && o.done !== s.done) what.push(`${s.id} ${s.done ? 'done' : 'undone'}`); }
+      for (const s of a.steps ?? []) { const o = old.get(s.uid); if (o && s.preflight && (o.preflight?.at !== s.preflight.at || o.preflight?.state !== s.preflight.state)) what.push(`${s.id} pre-flight ${s.preflight.state}`); }
       if (a.status !== b.status) what.push(`→ ${a.status}`);
       if (str(a.branch) !== str(b.branch) && a.branch) what.push(`branch ${a.branch}`);
       if (str(a.pr) !== str(b.pr) && a.pr) what.push(`PR ${a.pr}`);
