@@ -1,0 +1,69 @@
+/* The chat page: layout only, theme tokens only. Bubble colours are the theme's accent (sent) and third surface
+   (received). Controls keep the look their assets give them. */
+.tt-thread { display: flex; flex-direction: column; width: 100%; min-width: 0; max-width: calc(var(--fx-space) * 100); margin: 0 auto; color: var(--fx-text); }
+
+.tt-thread__head {
+  position: sticky; top: 0; z-index: 3;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl);
+  padding: var(--fx-dens-gap-xl) 0;
+  background: var(--fx-bg); border-bottom: var(--fx-border-w) solid var(--fx-border);
+}
+.tt-thread__title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fx-type-root-lg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-thread__search { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+
+.tt-thread__note { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-xl) 0; }
+
+/* The sentinels. Their height never changes, so the list does not move when the loading line comes and goes. */
+.tt-thread__edge { display: flex; align-items: center; justify-content: center; min-height: calc(var(--fx-space) * 5); color: var(--fx-muted); font-size: var(--fx-type-root-sm); text-align: center; }
+.tt-thread__edge > span { visibility: hidden; }
+.tt-thread__edge > span[data-on] { visibility: visible; }
+.tt-thread__edge[data-edge='bottom'] { min-height: calc(var(--fx-space) * 3); }
+
+.tt-thread__list { display: flex; flex-direction: column; min-width: 0; }
+
+.tt-thread__day { display: flex; align-items: center; justify-content: center; gap: var(--fx-dens-gap-xl); margin: var(--fx-dens-gap-4xl) 0 var(--fx-dens-gap-2xl); color: var(--fx-muted); font-size: var(--fx-type-root-xs); }
+.tt-thread__day::before, .tt-thread__day::after { content: ''; flex: 1 1 0; border-top: var(--fx-border-w) solid var(--fx-border); }
+.tt-thread__day-label { flex: none; font-weight: 600; white-space: nowrap; }
+
+/* One message: received on the left, sent on the right. */
+.tt-thread__msg { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; margin-top: var(--fx-dens-gap-sm); }
+.tt-thread__msg[data-first] { margin-top: var(--fx-dens-gap-2xl); }
+.tt-thread__msg[data-dir='out'] { align-items: flex-end; }
+
+.tt-thread__sender { margin: 0 var(--fx-dens-gap-3xl) var(--fx-dens-gap-xs); color: var(--fx-muted); font-size: var(--fx-type-root-xs); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-thread__sr { position: absolute; width: var(--fx-border-w); height: var(--fx-border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.tt-thread__bubble {
+  display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm);
+  min-width: 0; max-width: min(calc(100% - var(--fx-space) * 6), calc(var(--fx-space) * 68));
+  padding: var(--fx-dens-gap-2xl) var(--fx-dens-gap-3xl);
+  border-radius: var(--fx-radius-lg);
+  background: var(--fx-surface3); color: var(--fx-text);
+  outline: calc(var(--fx-border-w) * 2) solid transparent; outline-offset: var(--fx-border-w);
+  transition: outline-color var(--fx-motion) var(--fx-ease);
+}
+.tt-thread__msg[data-dir='out'] .tt-thread__bubble { background: var(--fx-accent); color: var(--fx-accent-text); }
+/* the tail corner sits on the last bubble of a run */
+.tt-thread__msg[data-dir='in'][data-last] .tt-thread__bubble { border-bottom-left-radius: var(--fx-radius-sm); }
+.tt-thread__msg[data-dir='out'][data-last] .tt-thread__bubble { border-bottom-right-radius: var(--fx-radius-sm); }
+.tt-thread__msg[data-highlight] .tt-thread__bubble { outline-color: var(--fx-focus); }
+
+.tt-thread__body { font-size: var(--fx-type-root-md); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tt-thread__body--empty { font-style: italic; opacity: var(--fx-opacity-muted); }
+.tt-thread__media { min-width: 0; max-width: 100%; }
+
+/* the time closes a run; inside a run it shows as the bubble's tooltip only */
+.tt-thread__time { display: none; margin: var(--fx-dens-gap-xs) var(--fx-dens-gap-3xl) 0; color: var(--fx-muted); font-size: var(--fx-type-root-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tt-thread__msg[data-last] .tt-thread__time, .tt-thread__msg[data-highlight] .tt-thread__time { display: block; }
+
+/* attachments without the media slot: download links */
+.tt-thread__files { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.tt-thread__file { display: flex; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0; color: inherit; text-decoration: underline; }
+.tt-thread__file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-thread__file-size { flex: none; font-size: var(--fx-type-root-xs); opacity: var(--fx-opacity-muted); white-space: nowrap; }
+
+/* back to the newest message: floats over the foot of the page while the reader is away from it */
+.tt-thread__latest { position: sticky; bottom: var(--fx-dens-gap-4xl); z-index: 2; display: flex; justify-content: center; align-items: flex-end; height: 0; overflow: visible; pointer-events: none; visibility: hidden; }
+.tt-thread__latest[data-on] { visibility: visible; }
+/* the wrapper has no height and its button hangs upward from it: the control itself is left untouched */
+.tt-thread__latest > * { pointer-events: auto; flex: none; }
