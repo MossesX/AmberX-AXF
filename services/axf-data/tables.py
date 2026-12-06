@@ -863,6 +863,24 @@ FIXER_RUN_EVENTS = RecordTable('fixer_run_events', 'plugins', FIXER_RUN_EVENT_CO
                                'keyed by run id + seq; the fields of each kind that are not columns in extra',
                                r'^fixer-watch/events/[^/]+/[^/]+\.json$')
 
+# The overlay menu (overlay-menu@1, framework/spec/OVERLAY-MENU.md; namespace `phone`, the Phone Connect plugin's data,  # axf-plugin:phone-connect
+# no-json-data@1): the drop-down menu of the phone overlay keeps its settings and the state each phone reports as rows.
+#   overlay-menu/settings.json           phone_overlay_settings   one row: when it was last changed and by whom; the item order +
+#                                                                 shown list, callRecord, bgVideo and bgAudio in extra
+#   overlay-menu/state/<deviceId>.json   phone_overlay_state      one row per phone: the last overlay-menu@1 state it reported (when,
+#                                                                 menu open, when the console took it); the items in extra
+PHONE_OVERLAY_SETTINGS_COLS = [Col('schema', '$axf'), Col('updated_at', 'updatedAt'), Col('updated_by', 'updatedBy')]
+PHONE_OVERLAY_STATE_COLS = [Col('schema', '$axf'), Col('device_id', 'deviceId'), Col('at'), Col('open', type='bool'), Col('received_at', 'receivedAt')]
+PHONE_OVERLAY_SETTINGS = RecordTable('phone_overlay_settings', 'phone', PHONE_OVERLAY_SETTINGS_COLS,
+                                     'overlay menu settings (overlay-menu@1, phone/overlay-menu/settings.json): one row, the item order and shown flags, '
+                                     'call record mode, background video camera and quality, record my mic too (in extra)',
+                                     r'^overlay-menu/settings\.json$')
+PHONE_OVERLAY_STATE = RecordTable('phone_overlay_state', 'phone', PHONE_OVERLAY_STATE_COLS,
+                                  'overlay menu state (overlay-menu@1, phone/overlay-menu/state/<deviceId>.json): one row per phone, the last state it '
+                                  'reported (mic mute, call record, background video, background audio; the items in extra)',
+                                  r'^overlay-menu/state/[^/]+\.json$')
+PHONE_OVERLAY_TABLES = [PHONE_OVERLAY_SETTINGS, PHONE_OVERLAY_STATE]
+
 # ci-skip@1 / main-hold@1 (namespace `ci-skip`): every decision to land a build without CI, and the hold on main that
 # follows a skip (nothing new builds or lands until main is green again)
 CI_SKIP_COLS = [Col('schema', '$axf'), Col('id'), Col('build'), Col('pr', type='int'), Col('rule'), Col('verdict'), Col('decided_by', 'decidedBy'),
@@ -947,12 +965,12 @@ XG_TABLES = [XG_MEDIA, XG_ALBUMS, XG_ALBUM_ITEMS, XG_POSTS, XG_POST_MEDIA, XG_CO
 TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES, LANDER_STALLS,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
-                 *AUTOFIX_TABLES, FIXER_RUN_EVENTS, *XG_TABLES]
+                 *AUTOFIX_TABLES, FIXER_RUN_EVENTS, *PHONE_OVERLAY_TABLES, *XG_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
 BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'lander_stalls', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
-            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in XG_TABLES)}
+            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES)}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',

@@ -24,6 +24,10 @@
         "to": "phone/log"
       },
       {
+        "re": "^phone-connect/overlay-menu/(settings\\.json|state/[^/]+\\.json)$",
+        "to": "phone/overlay-menu/{1}"
+      },
+      {
         "re": "^phone-connect/(.+)$",
         "to": "phone/{1}"
       },
@@ -192,6 +196,8 @@
     "plugins:phone-connect/devices/phone-0123456789abcdef.json": "phone/devices/phone-0123456789abcdef.json",
     "plugins:phone-connect/pairings/K7M3R9XP.json": "phone/pairings/K7M3R9XP.json",
     "plugins:phone-connect/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json": "phone/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json",
+    "plugins:phone-connect/overlay-menu/settings.json": "phone/overlay-menu/settings.json",
+    "plugins:phone-connect/overlay-menu/state/phone-0123456789abcdef.json": "phone/overlay-menu/state/phone-0123456789abcdef.json",
     "plugins:phone-connect/log.jsonl": "phone/log",
     "data:state.json": "console/state.json",
     "data:deploys/log.jsonl": "console/deploys/log",
