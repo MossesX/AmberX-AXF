@@ -56,6 +56,7 @@ const cfg = () => JSON.parse(readFileSync(join(LAND, 'config.json'), 'utf8'));
 try {
   // ---------------------------------------------------------------- core
   t('gate-rules core passes its fixtures', () => { const r = spawnSync(process.execPath, [join(ROOT, 'framework/spec/check-gate-rules.mjs')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr || r.stdout); });
+  t('CI conventions section (Build rules tab) passes its test', () => { const r = spawnSync(process.execPath, [join(HERE, 'test/test.check-rules-section.mjs')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr || r.stdout); });
 
   // ---------------------------------------------------------------- store
   seed();
