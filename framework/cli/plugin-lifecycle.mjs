@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"plugin-lifecycle","command":"for f in $(node -e \"for (const p of JSON.parse(require('child_process').execSync('node framework/cli/plugin-lifecycle.mjs list --json')).items) if (p.lifecycle) console.log(p.folder)\"); do node framework/cli/plugin-lifecycle.mjs check $f; done","applies":["apps/console-web/plugins/**"],"rules":[{"text":"A plugin is removable: all of its code lives in its own folder and nothing outside it names the folder.","pattern":"apps/console-web/plugins/\u002a/**"},{"text":"A plugin with a lifecycle ships install.mjs and uninstall.mjs and keeps its runtime data in its one lifecycle.dataDir.","pattern":"apps/console-web/plugins/\u002a/plugin.json"},{"text":"A doc line outside the plugin folder that mentions it ends with the marker axf-plugin:<folder>, and its file is listed in lifecycle.mentions.","pattern":"*\u002a/*.md"}],"generates":[]} */
 /**
  * Plugin lifecycle (plugin-lifecycle@1): install, uninstall and stale-code checks for console plugins.
  *

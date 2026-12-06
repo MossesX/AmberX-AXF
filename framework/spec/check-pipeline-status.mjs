@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"pipeline-status","command":"node framework/spec/check-pipeline-status.mjs","applies":["framework/core/pipeline-status.mjs","framework/core/build-clash.mjs","framework/schemas/pipeline-status.json","framework/spec/fixtures/pipeline-status.json","framework/spec/check-pipeline-status.mjs"],"rules":[{"text":"Every pipeline state has a label, a tone, an icon and a line; the view engine matches framework/spec/fixtures/pipeline-status.json and framework/schemas/pipeline-status.json.","pattern":"framework/core/pipeline-status.mjs"},{"text":"Steps of one build never share files, and a build that clashes with one not on main yet is rejected (build-clash@1).","pattern":"framework/core/build-clash.mjs"}],"generates":[{"command":"node framework/spec/check-pipeline-status.mjs --write","outputs":["framework/spec/fixtures/pipeline-status.json"]}]} */
 /**
  * pipeline-status@1 checks: the view engine (framework/core/pipeline-status.mjs pipelineView) against its golden
  * fixture and its schema (framework/schemas/pipeline-status.json); every state has a label, a tone, an icon and a

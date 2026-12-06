@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"looktokens","command":"npx -y tsx framework/spec/check-looktokens.mts","applies":["framework/core/engines/looktokens*","framework/spec/check-looktokens.mts"],"rules":[{"text":"look@1 tokens store only what changed, compact down to no space, and compile to theme-token-only CSS.","pattern":"framework/core/engines/looktokens*"}],"generates":[]} */
 /**
  * Look tokens (engines/looktokens.ts, look@1): registry shape, only-changed storage, compact down to no space, behaviour
  * fallbacks, theme-token-only CSS. `npx -y tsx framework/spec/check-looktokens.mts`. Kotlin twin deferred (PORTING.md).

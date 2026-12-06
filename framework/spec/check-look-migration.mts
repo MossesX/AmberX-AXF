@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"look-migration","command":"npx -y tsx framework/spec/check-look-migration.mts","applies":["framework/core/engines/skin*","framework/spec/fixtures/look-migration.json","framework/spec/check-look-migration.mts"],"rules":[{"text":"look-migration@1 folds the retired theme / style / layout picks and settings into the active skin once: a second run changes nothing, the look before and after draws the same slots, spacing and chrome, and every moved pick and retired setting is kept in the backup.","pattern":"framework/core/engines/skin*"}],"generates":[]} */
 /**
  * look-migration@1 (skins only, build remove-the-old-theme-manager-style-and-layout-se): the one-run fold of the retired
  * theme / style / layout picks and settings into the active skin. Replays spec/fixtures/look-migration.json through the

@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"navstyle","command":"npx -y tsx framework/spec/check-navstyle.mts","applies":["framework/core/engines/navstyle*","framework/core/engines/control-rules.mjs","framework/core/engines/control-tokens.mjs","framework/core/types.ts","framework/core/validate.ts","framework/cli/build-engine.mjs","framework/spec/fixtures/nav-style.json","framework/spec/check-navstyle.mts"],"rules":[{"text":"nav-style@1 replays framework/spec/fixtures/nav-style.json; every preset validates and the TS and build-engine validators agree.","pattern":"framework/core/engines/navstyle*"},{"text":"control@1 tokens.nav lists every nav-style field.","pattern":"framework/core/engines/control-tokens.mjs"}],"generates":[]} */
 /**
  * nav-style@1 (core/engines/navstyle.ts, navstyle-rules.mjs): replays spec/fixtures/nav-style.json through the reference
  * engine (the Kotlin twin is deferred, spec/PORTING.md), checks every preset validates with no engine errors, the TS and

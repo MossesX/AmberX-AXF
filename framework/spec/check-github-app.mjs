@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"github-app","command":"node framework/spec/check-github-app.mjs","applies":["framework/cli/github-app.mjs","framework/cli/github-token.mjs","framework/spec/check-github-app.mjs"],"rules":[{"text":"The github-app@1 broker generates the manifest, exchanges the manifest callback, and writes its files with private permissions.","pattern":"framework/cli/github-app.mjs"},{"text":"App JWT, installation tokens (cached), the git credential helper order and fallback, and user token refresh (rolled, locked, failure recorded) behave as specified.","pattern":"framework/cli/github-token.mjs"},{"text":"No secret reaches an error message, the output of `status` or app.json.","pattern":"framework/cli/github-app.mjs"}],"generates":[]} */
 /**
  * github-app@1 broker checks (framework/cli/github-app.mjs + github-token.mjs) against a fake GitHub on loopback:
  * manifest generation, the manifest callback exchange, file permissions, app JWT, installation token + cache,

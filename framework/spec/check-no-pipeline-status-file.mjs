@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"no-pipeline-status-file","command":"node framework/spec/check-no-pipeline-status-file.mjs","applies":["**","framework/spec/pipeline-status-file.baseline.json","framework/spec/check-no-pipeline-status-file.mjs"],"rules":[{"text":"The retired builds status export never comes back: no file named orchestrator.json under _claude/builds (or any profile copy) anywhere in the checkout. A build status is its row in the builds store.","pattern":"_claude/builds/orchestrator.json"},{"text":"No source or config file names the retired status file beyond framework/spec/pipeline-status-file.baseline.json; counts only go down (--update lowers them).","pattern":"framework/spec/pipeline-status-file.baseline.json"},{"text":"No tracked runtime .json under _claude/builds grows past 2 MB (the two documents builds-live still carries are exempt).","pattern":"_claude/builds/*\u002a/*.json"}],"generates":[]} */
 /**
  * No pipeline status file (Brett, Nov 25 2026: "We don't need that file. All the status states exist in the
  * database."). The old whole-document export of every build, `_claude/builds/orchestrator.json` (and each profile's

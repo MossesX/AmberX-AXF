@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"gen-fixtures","command":"npx -y tsx framework/spec/gen-fixtures.mts","applies":["framework/core/**","framework/assets/**","framework/spec/fixtures/**","framework/spec/gen-fixtures.mts"],"rules":[{"text":"The port-conformance fixtures are generated from the reference engines: change an engine in framework/core, then regenerate and commit the fixtures; never edit them by hand.","pattern":"framework/spec/fixtures/**"},{"text":"No new Android or Kotlin work for an engine change: record the twin as a deferred gap in framework/spec/PORTING.md.","pattern":"framework/spec/PORTING.md"}],"generates":[{"command":"npx -y tsx framework/spec/gen-fixtures.mts","outputs":["framework/spec/fixtures/**","framework/schemas/control.json"]}]} */
 /**
  * Generates port-conformance fixtures from the reference (TypeScript) engines.
  * Every port's test suite loads the same framework/assets and must reproduce these outputs exactly.

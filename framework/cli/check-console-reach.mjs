@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"console-reach","command":"(cd apps/console-web && node ../../framework/cli/check-console-reach.mjs --require)","applies":["apps/console-web/src/**","apps/console-web/plugins/**","apps/console-web/scripts/reach-walk.mjs","framework/react/**","framework/libs/**","framework/spec/console-reach-baseline.json"],"rules":[{"text":"The reach walker (apps/console-web/scripts/reach-walk.mjs on the built console, with Playwright) finds no more unreachable, unlabeled, outranked or ambiguous names, or screens that fail to open, than framework/spec/console-reach-baseline.json allows (plus its tolerance). Counts only go down: lower them with --write-baseline after a real fix. CI runs it in the Theme swap step when ci-scope marks web or framework changed; without --require it skips when no built console or Playwright is there. Heavy: run it through agent-slots.","pattern":"framework/spec/console-reach-baseline.json"},{"text":"Every control on a console screen has an accessible name that is unique on its screen, so voice, MCP, REST and the CLI can reach it by name.","pattern":"aria-label"}],"generates":[]} */
 /**
  * Console reach check (build whole-console-drivable-by-voice, s17): the reach walker as a CI ratchet.
  *
@@ -128,7 +129,7 @@ const line = (r) => {
 
 export async function main(argv = process.argv.slice(2)) {
   const flag = (k) => { const i = argv.indexOf(`--${k}`); return i < 0 ? undefined : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
-  if (flag('help') || argv[0] === 'help') { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]); return 0; }
+  if (flag('help') || argv[0] === 'help') { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').replace(/^\/\* axf-check@1 .*\*\/\n/m, '').split('*/')[0]); return 0; }
   const r = reach({
     report: typeof flag('report') === 'string' ? resolve(flag('report')) : undefined,
     dist: typeof flag('dist') === 'string' ? resolve(flag('dist')) : undefined,

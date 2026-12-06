@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"profiles","command":"node framework/spec/check-profiles.mjs","applies":["_claude/builds/profiles/**","framework/plan/profiles.json","framework/spec/check-profiles.mjs"],"rules":[{"text":"Every build profile folder is registered in framework/plan/profiles.json.","pattern":"_claude/builds/profiles/**"},{"text":"A profile folder under framework/plan/profiles/ is registered in framework/plan/profiles.json too.","pattern":"framework/plan/profiles.json"},{"text":"The profile registry has no duplicate ids.","pattern":"framework/plan/profiles.json"}],"generates":[]} */
 // Build profiles registry guard (Brett, Oct 31 2026): every build profile folder must be registered in
 // framework/plan/profiles.json, or the Console never sees it (Angel and Breakroom sat unregistered).
 // Fails when a folder under _claude/builds/profiles/ or framework/plan/profiles/ has no registry entry,

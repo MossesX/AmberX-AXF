@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"skin-sections","command":"node framework/spec/check-skin-sections.mjs","applies":["framework/assets/skin/**","framework/assets/**","framework/spec/check-skin-sections.mjs"],"rules":[{"text":"Every section of a shipped skin (colorTheme, styleTheme, layoutTheme, behaviorTheme) and every assets slot names an asset that ships.","pattern":"framework/assets/skin/*.json"},{"text":"A skin tagged professional sets all four sections.","pattern":"framework/assets/skin/*.json"}],"generates":[]} */
 /**
  * Skins carry look, layout and behaviour (build skins-are-a-complete-rework-look-layout-behavior). For every shipped
  * skin (framework/assets/skin) this check fails if

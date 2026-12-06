@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"hub-look","command":"npx -y tsx framework/spec/check-hub-look.mts","applies":["framework/core/engines/appearance*","framework/core/engines/designpackage*","framework/core/runtime.ts","framework/core/types.ts","framework/spec/check-hub-look.mts"],"rules":[{"text":"Apps take their look from axHub only: a design package, slot, spacing, hidden chrome, plugin look setting or design override changed in one app is exact in every other app on the same hub document.","pattern":"framework/core/runtime.ts"},{"text":"The retired app-wide tweaks (Sliders, per-asset tokens, rolls) never travel through the hub.","pattern":"framework/core/engines/appearance*"}],"generates":[]} */
 /**
  * One look, from axHub, for every app (Nov 1 2026, Brett: "The apps should only get appearance from axhub period" and
  * "if you select design package in one app it changes it for all! Any theme change applies to all").

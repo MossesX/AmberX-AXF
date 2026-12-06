@@ -93,7 +93,8 @@
     "origin",
     "after",
     "parallel",
-    "claim"
+    "claim",
+    "preflight"
   ],
   "fixPrs": {
     "since": "2026-11-30",
@@ -221,5 +222,26 @@
         "a claim is never launched on a model higher than the step's pinned model (raise the step first)"
       ]
     }
+  },
+  "preflight": {
+    "$axf": "preflight@1",
+    "since": "2026-12-05",
+    "on": "a step (`steps[].preflight`)",
+    "type": "object | absent",
+    "note": "The record of a step's pre-flight: the CI checks picked by the files the step touched and the generators whose output it must commit, run before the step may finish. Optional and absent until a step's first pre-flight: older records load unchanged, no migration. A later run replaces the record whole. Written and read through framework/core/preflight-record.mjs (recordPreflight, readPreflight), which goes through the store's own writer: the store lock, data-store@1, one journal line. Shape and rules: normPreflight and validateStore in framework/plan/builds-store-core.mjs.",
+    "fields": {
+      "state": "'green' | 'red'",
+      "at": "ISO time the pre-flight finished",
+      "head": "sha | '' (the commit the checks ran on)",
+      "changed": "integer >= 0 (the files the step touched)",
+      "checks": "[{ id, command, ok, ms, output? }], at most 200; `output` only when the check printed something, kept from its end, at most 4000 characters",
+      "generators": "[{ command, ok, dirty: [paths] }], at most 50; `dirty` = generated files the run left changed and uncommitted, at most 200"
+    },
+    "rules": [
+      "green only when every check passed and every generator ran clean with nothing dirty: a record that says green over a failure is stored red, and the store check refuses one on disk",
+      "normalisation keeps it (normStep); a record without a valid state is dropped",
+      "merge: per step, the record that ran last (newer `at`) wins, whichever copy the rest of the step comes from; a copy without one never blanks it",
+      "journalled like any step write: the step's rev and updatedAt move, `history` shows it, `restore` puts it back"
+    ]
   }
 }

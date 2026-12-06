@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"windows","command":"npx -y tsx framework/spec/check-windows.mts","applies":["framework/core/engines/windows*","framework/libs/workspace/**","framework/spec/fixtures/windows.json","framework/spec/check-windows.mts"],"rules":[{"text":"The window engine replays framework/spec/fixtures/windows.json: 8 resize handles, maximize / restore / drag-restore, frames, snapping and per-window size floors.","pattern":"framework/core/engines/windows*"},{"text":"The older window API (openFloating, move, resize, minimize, undock) still behaves the same.","pattern":"framework/libs/workspace/**"}],"generates":[]} */
 /**
  * Self-test for the window engine's geometry (CI: npx -y tsx framework/spec/check-windows.mts). Replays
  * spec/fixtures/windows.json through the reference engine (the Kotlin ConformanceTest replays the same file once the

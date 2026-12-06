@@ -176,3 +176,10 @@ try {
   rmSync(TMP, { recursive: true, force: true });
 }
 console.log(`✓ gate build rules — ${n} checks`);
+
+// rules first (the ci-conventions group, the preflight rule, the brief's first and last lines): its own file, run here so CI runs it
+{
+  const r = spawnSync(process.execPath, [join(PLUGIN, 'build-rules.test.mjs')], { encoding: 'utf8', env: { ...process.env, AXF_BUILD_RULES_DIR: '', AXF_GATE_DIR: '' } });
+  process.stdout.write(r.stdout.split('\n').filter((l) => !l.startsWith('  ✓')).join('\n'));
+  if (r.status !== 0) { process.stderr.write(r.stderr); process.exitCode = 1; }
+}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"one-store","command":"node framework/spec/check-one-store.mjs","applies":["framework/cli/build-items.mjs","framework/cli/store-profile-reset.mjs","framework/cli/profiles.mjs","framework/core/build-pipeline.mjs","apps/console-web/plugins/\u002a/pipeline*.mjs","framework/spec/check-one-store.mjs"],"rules":[{"text":"Plans and builds are rows of one table; moving them there loses nothing (counts, ids, records).","pattern":"framework/cli/build-items.mjs"},{"text":"Everything that exists goes to profile old; the fresh store holds only landed builds and the four plans; the profile reset is a dry run first and idempotent.","pattern":"framework/cli/store-profile-reset.mjs"}],"generates":[]} */
 // one-store@1 — plans and builds in one table, build store profiles, the fresh store (Brett, Nov 28 2026).
 //   node framework/spec/check-one-store.mjs            the contract on test stores (CI)
 //   node framework/spec/check-one-store.mjs --live     also the live table against the pre-migration export

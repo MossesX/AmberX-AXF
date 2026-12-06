@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"headless-tabs","command":"npx -y tsx framework/spec/check-headless-tabs.mts","applies":["deploy/claude-meter.mjs","deploy/claude-stream.mjs","apps/console-web/plugins/\u002a/web/headless-core.ts","apps/console-web/plugins/\u002a/web/textsize.ts","framework/core/engines/windows.ts","framework/spec/check-headless-tabs.mts"],"rules":[{"text":"The launcher keeps a live cost meter and the context chain for every headless session; the meter totals match the stream it read.","pattern":"deploy/claude-meter.mjs"},{"text":"The terminal headless tab helpers are pure (no DOM, no I/O) and give the same answer for the same input.","pattern":"apps/console-web/plugins/\u002a/web/headless-core.ts"}],"generates":[]} */
 /**
  * check-headless-tabs — the headless tabs build (Nov 3 2026): the live cost meter and context chain the launcher keeps
  * (deploy/claude-meter.mjs, deploy/claude-stream.mjs) and the terminal's pure web helpers

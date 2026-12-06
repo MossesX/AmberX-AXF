@@ -14,6 +14,9 @@
  *                                     rule snippets by tag), and a brief over Claude settings headless.briefBudgetChars
  *                                     says so on stderr (`budget` in --json). --no-rules = the bare phase brief.
  *   … act <action> <id> [args…]       step <id> <stepId> [done|undo] · approve <id> <phase> · status <id> <status>
+ *                                     (a step is marked done only on a recorded green pre-flight of its branch's head,
+ *                                     preflight@1: refused with `no green pre-flight`, `pre-flight is stale` or
+ *                                     `pre-flight red: <check ids>`; the step stays open)
  *                                     note <id> <text> · rename <id> <title> · rename-step <id> <stepId> <title>
  *                                     archive|hide|unhide|remove <id>
  *   … act --json '{"action":…}'       any change from orchestrator-core.mjs apply()
@@ -69,7 +72,9 @@ loadUpgradePolicy(); // Fable upgrades need my approval (owner-only Claude setti
 import { activeProfile } from '../../../../framework/cli/persist.mjs';
 import { storeFile, withStore, loadStore } from '../../../../framework/cli/builds-store.mjs';
 import { requestBuildIdSync } from '../../../../framework/cli/build-id.mjs';
-import { absorbOrchestrator, projectOrchestrator } from '../../../../framework/plan/builds-store-core.mjs';
+import { absorbOrchestrator, findBuild, projectOrchestrator } from '../../../../framework/plan/builds-store-core.mjs';
+import { readPreflight } from '../../../../framework/core/preflight-record.mjs';
+import { spawnSync as gitSync } from 'node:child_process';
 
 /** This plugin's folder (pipeline.mjs and overrun-check.mjs live here). */
 const HERE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -180,6 +185,73 @@ function withFixMerge(state, store) {
   return { ...state, builds: state.builds.map((x) => { const b = recs.get(x.id); const rec = b && normFixMergeFailure(b.fixMergeFailure); return !b ? x : { ...x, ...(b.status === FIX_MERGE_FAILED ? { status: FIX_MERGE_FAILED } : {}), ...(rec ? { fixMergeFailure: rec } : {}) }; }) };
 }
 
+/* ------------------------------------------------------------------ pre-flight gate (preflight@1, rules-first)
+ * A step is marked done only on a recorded green pre-flight of the commit its branch is on now (Brett, Dec 5 2026:
+ * "you want to know the rules before you do the build"). The runner (framework/cli/preflight.mjs run) writes the record;
+ * every path that ticks a step asks here first: `act` below, and the dispatcher's step exits (pipeline.mjs).
+ */
+export const PREFLIGHT_NONE = 'no green pre-flight';
+export const PREFLIGHT_STALE = 'pre-flight is stale';
+/** A build whose code is already merged or put away: its steps are never judged again. */
+const PREFLIGHT_SETTLED = ['built', 'complete', 'landed', 'archived'];
+const sameSha = (a, b) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 7 && (a.startsWith(b) || b.startsWith(a))));
+/** What failed in a red record: the check ids, then each generator that failed or left output uncommitted. */
+export const preflightRed = (rec) => [...(rec?.checks ?? []).filter((x) => x?.ok !== true).map((x) => x.id || x.command), ...(rec?.generators ?? []).filter((g) => g?.ok !== true || (g?.dirty ?? []).length).map((g) => `generator ${g.command}`)].filter(Boolean);
+/**
+ * May a step with this pre-flight record be marked done, its branch being at `head`? Pure. → { ok, why }
+ *   no record                      `no green pre-flight`
+ *   a red record                   `pre-flight red: <check ids>`
+ *   green, for another commit      `pre-flight is stale`
+ * `head` is the step branch's current commit, or '' when the step has no checkout to read: a step with no checkout has
+ * no changed files to judge, so only a red record holds it. A green record with no checks (a step that changed no
+ * files; the runner writes it) passes like any other.
+ */
+export function preflightVerdict(rec, head = '') {
+  if (!rec) return head ? { ok: false, why: PREFLIGHT_NONE } : { ok: true, why: '' };
+  if (rec.state !== 'green') { const red = preflightRed(rec); return { ok: false, why: red.length ? `pre-flight red: ${red.join(', ')}` : 'pre-flight red' }; }
+  if (head && !sameSha(rec.head, head)) return { ok: false, why: PREFLIGHT_STALE };
+  return { ok: true, why: '' };
+}
+/**
+ * The commit a step's branch is on now: HEAD of the step's worktree (a build worked by hand: the build's worktree),
+ * else the branch's ref in the repo; '' when there is neither (no checkout to read).
+ */
+export function stepHead(b, s, env = process.env) {
+  const git = (cwd, ...a) => { try { const r = gitSync('git', a, { cwd, encoding: 'utf8', timeout: 20e3 }); return r.status === 0 ? r.stdout.trim() : ''; } catch { return ''; } };
+  const own = typeof s?.worktree === 'string' ? s.worktree : '';
+  const dirs = own ? [own] : [typeof b?.worktree === 'string' ? b.worktree : '', b?.id ? join(env.AXF_PIPELINE_WORKTREES || '/root/axf-builds', b.id) : ''];
+  for (const dir of dirs) if (dir && existsSync(join(dir, '.git'))) { const h = git(dir, 'rev-parse', 'HEAD'); if (h) return h; }
+  const branch = [s?.branch, s?.claim?.branch, b?.branch].find((x) => typeof x === 'string' && x.trim() && !/\s/.test(x.trim()) && !['main', 'master'].includes(x.trim()))?.trim();
+  const repo = env.AXF_PIPELINE_REPO || resolve(HERE_DIR, '../../../..');
+  if (branch && existsSync(join(repo, '.git'))) for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) { const h = git(repo, 'rev-parse', '--verify', '-q', `${ref}^{commit}`); if (h) return h; }
+  return '';
+}
+/**
+ * The gate for one step of a builds@1 record: readPreflight(build, step) against the step branch's current head.
+ * → { ok, why, build, step, head, preflight }. `read` and `head` are injectable (tests).
+ */
+export function preflightGate(b, s, { env = process.env, read = readPreflight, head = stepHead } = {}) {
+  const at = typeof head === 'function' ? head(b, s, env) : String(head ?? '');
+  const rec = read(b.id, s.id) ?? null;
+  return { ...preflightVerdict(rec, at), build: b.id, step: s.id, head: at, preflight: rec };
+}
+/** The steps a change would newly mark done, as the store holds the build now (a tick, or an update that carries done steps). */
+export function ticksOf(change, b) {
+  if (!b || b.deleted || PREFLIGHT_SETTLED.includes(b.status)) return [];
+  const open = (id) => (b.steps ?? []).find((x) => (x.id === id || x.uid === id) && !x.done && !x.skip) ?? null;
+  if (change?.action === 'step') return change.done !== false && open(change.step) ? [open(change.step)] : [];
+  if (change?.action === 'update' && Array.isArray(change.steps)) return change.steps.filter((x) => x?.done === true).map((x) => open(x.id)).filter(Boolean);
+  return [];
+}
+/** Refuse a change that would mark a step done without its green pre-flight; nothing is written. */
+function holdTicks(change, store) {
+  for (const s of ticksOf(change, findBuild(store, change?.id))) {
+    const b = findBuild(store, change.id);
+    const g = preflightGate(b, s);
+    if (!g.ok) throw Object.assign(new Error(`refused, nothing was changed: ${g.why} (${b.id} ${s.id} stays open: run \`node framework/cli/preflight.mjs run --build ${b.id} --step ${s.id}\`, fix what it finds, then finish)`), { code: 'refused', reason: g.why, preflight: g, refused: [{ id: b.id, step: s.id, why: g.why }] });
+  }
+}
+
 /** The orchestrator changes that ask for a status themselves (the store judges those on a fix-merge-failed build). */
 const FIX_MERGE_MOVES = ['status', 'archive', 'remove'];
 const BUILD_ID_VIAS = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
@@ -191,7 +263,11 @@ export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
     const made = requestBuildIdSync({ title: String(change.title), body: String(change.detail ?? '').slice(0, 20000), via: BUILD_ID_VIAS.includes(change.via) ? change.via : 'cli', by });
     change = { ...change, id: made.id };
   }
-  if (!legacy() && change?.id && change.action !== 'add') change = { ...change, id: resolveId(loadStore(), change.id) };
+  if (!legacy() && change?.id && change.action !== 'add') {
+    const store = loadStore();
+    change = { ...change, id: resolveId(store, change.id) };
+    holdTicks(change, store); // preflight@1: no tick without a green pre-flight of the step branch's head
+  }
   if (change.approver) by = `${change.approver.by} (${change.approver.via})`;
   if (legacy()) { const r = core.apply(load(), change); save(r.state); return r; }
   let r;

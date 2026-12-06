@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"session","command":"node framework/spec/check-session.mjs","applies":["framework/core/session-schema.mjs","framework/schemas/session.json","framework/schemas/json/session.schema.json","framework/spec/fixtures/session.json","framework/spec/check-session.mjs"],"rules":[{"text":"session@1 validation, redaction (idempotent) and the chain hash give exactly what framework/spec/fixtures/session.json records.","pattern":"framework/core/session-schema.mjs"},{"text":"The registry snapshot and JSON Schema of session@1 match the engine: run node framework/cli/axf.mjs schemas after changing framework/core/session-schema.mjs and commit the result.","pattern":"framework/schemas/session.json"}],"generates":[{"command":"node framework/cli/axf.mjs schemas","outputs":["framework/schemas/session.json","framework/schemas/json/session.schema.json"]}]} */
 /**
  * session@1 conformance (Chat viewer, Brett Nov 1 2026: every session stored, synced, searchable).
  *   1. the validator reports exactly the fixture fields (fixtures/session.json → sessions)

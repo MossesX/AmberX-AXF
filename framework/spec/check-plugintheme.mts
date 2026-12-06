@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"plugintheme","command":"npx -y tsx framework/spec/check-plugintheme.mts","applies":["framework/libs/plugintheme/**","framework/spec/check-plugintheme.mts"],"rules":[{"text":"A plugin theme override keeps its storage shape, accepts only checked values, and compiles to CSS.","pattern":"framework/libs/plugintheme/**"}],"generates":[]} */
 /**
  * Plugin theme override, pure part (framework/libs/plugintheme/core.ts): storage shape, value checks, editing helpers, CSS.
  *

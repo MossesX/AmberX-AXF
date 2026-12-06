@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"alerts","command":"npx -y tsx framework/spec/check-alerts.mts","applies":["framework/core/engines/alerts.ts","framework/core/registry.ts","framework/core/runtime.ts","framework/core/settings.ts","framework/spec/fixtures/alerts.json","framework/spec/check-alerts.mts"],"rules":[{"text":"The runtime reports conflicts between modules: the same asset id, setting key or settings tab registered twice.","pattern":"framework/core/runtime.ts"},{"text":"The AlertCenter wrapper raises, updates and clears alerts as the alerts engine says.","pattern":"framework/core/engines/alerts.ts"}],"generates":[]} */
 /**
  * Self-test for the alerts core on the web port (CI: npx -y tsx framework/spec/check-alerts.mts).
  * The engine itself is pinned by spec/fixtures/alerts.json; this checks what the fixtures can't: the runtime's

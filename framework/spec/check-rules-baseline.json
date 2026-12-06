@@ -1,0 +1,8 @@
+{
+ "$axf": "check-rules-baseline@1",
+ "note": "Check scripts CI runs that carry no axf-check@1 header yet. This list only shrinks: `node framework/spec/check-check-rules.mjs --write` drops the entries that gained a header. A check script added to CI ships with its header and is never added here.",
+ "missing": [
+  "framework/cli/check-rules.mjs",
+  "framework/spec/check-builds-store.mjs"
+ ]
+}

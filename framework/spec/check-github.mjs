@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"github","command":"node framework/spec/check-github.mjs","applies":["framework/cli/github.mjs","framework/python/axf_server/github.py","framework/spec/fixtures/github.json","framework/spec/check-github.mjs"],"rules":[{"text":"The lib-github client answers exactly what fixtures/github.json records (the Python twin replays the same file).","pattern":"framework/spec/fixtures/github.json"},{"text":"The token is sent only to the API origin; redirects are not followed; responses are size-capped; errors are scrubbed of secrets.","pattern":"framework/cli/github.mjs"}],"generates":[]} */
 /**
  * CI: lib-github (x.lib.github) — replays fixtures/github.json against framework/cli/github.mjs (the Python twin,
  * framework/python/axf_server/github.py, replays the same file in framework/python/axf_server/test.py), then checks the

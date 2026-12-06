@@ -81,6 +81,7 @@ import { fileURLToPath } from 'node:url';
 import * as P2 from '../../../../framework/core/pipeline-status.mjs';
 import * as BC from '../../../../framework/core/build-clash.mjs';
 import * as PC from './pipeline-core.mjs';
+import { preflightGate } from './orchestrator.mjs';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
 import { FlowRefused, findBuildRow, loadStore, readBuild, setFlowStatus } from '../../../../framework/cli/builds-store.mjs';
 import { issue as issueDispatch } from '../../../../framework/cli/dispatch-gate.mjs';
@@ -723,6 +724,8 @@ const aliveSet = (env) => (env.AXF_P2_ALIVE !== undefined ? new Set(env.AXF_P2_A
  * A step's session ended (claude-headless.sh → pipeline.mjs exit → here, or the pass finding its session gone): exit 0
  * without a limit = completed; anything else = failed (attempt N), retried forward by the next dispatch on another
  * account. When every step is completed the build is build-complete (the lander takes it).
+ * preflight@1: a clean end completes the step only on a green pre-flight of its branch's current head (orchestrator.mjs
+ * preflightGate); without one the run is failed with the plain reason and the step goes out again under the attempt cap.
  */
 export function stepExit(id, sid, { exit = 0, hit = '', account = '', session = '', by = 'headless', env = process.env } = {}) {
   const b = readBuild(id);
@@ -731,13 +734,16 @@ export function stepExit(id, sid, { exit = 0, hit = '', account = '', session = 
   if (!s) return { ok: false, why: `no step ${sid} in ${id}` };
   if (!['sending', 'building'].includes(s.status) || (session && s.tmux && s.tmux !== session)) return { ok: true, why: `${id}/${sid} is ${s.status}: nothing to end` };
   try { lock.release(stepName(b, s), { dir: s.worktree }); } catch { /* gone with the worktree */ }
-  const clean = Number(exit) === 0 && !hit;
-  const why = clean ? 'session ended cleanly' : hit ? `${account || s.account} hit its ${hit === 'auth' ? 'login' : 'usage'} limit` : `session exit ${exit}`;
+  const ended = Number(exit) === 0 && !hit;
+  let held = '';
+  if (ended) { try { const g = preflightGate(b, s, { env }); if (!g.ok) held = g.why; } catch (e) { held = 'no green pre-flight'; logLine({ event: 'preflight-unreadable', build: id, step: sid, error: str(e.message) }); } }
+  const clean = ended && !held;
+  const why = clean ? 'session ended cleanly' : held || (hit ? `${account || s.account} hit its ${hit === 'auth' ? 'login' : 'usage'} limit` : `session exit ${exit}`);
   move(id, clean ? 'completed' : P2.FAILED, { step: sid, by, why });
-  logLine({ event: clean ? 'step-completed' : 'step-failed', build: id, step: sid, exit, hit, account: account || s.account });
+  logLine({ event: clean ? 'step-completed' : 'step-failed', build: id, step: sid, exit, hit, account: account || s.account, ...(held ? { preflight: held } : {}) });
   const after = readBuild(id);
   if (P2.everyStep(after, 'completed')) { move(id, 'build-complete', { by, why: 'every step completed' }); say('dispatcher', 'done', `${id}: every step completed. Over to the lander.`, id); }
-  return { ok: true, status: clean ? 'completed' : P2.FAILED };
+  return { ok: true, status: clean ? 'completed' : P2.FAILED, ...(held ? { why: held, preflight: held } : {}) };
 }
 
 function sweepEnded(b, env, out) {

@@ -78,5 +78,23 @@
     "history": "history.jsonl",
     "lock": "store.lock"
   },
-  "seed": "_claude/builds/build-rules/seed.json"
+  "seed": "_claude/builds/build-rules/seed.json",
+  "groups": [
+    "store",
+    "ci-conventions"
+  ],
+  "generated": {
+    "group": "ci-conventions",
+    "idPrefix": "ci-conv-",
+    "source": "framework/core/check-rules.mjs",
+    "rulesList": "_claude/rules/CHECK-RULES.md",
+    "rulesListMax": 8000
+  },
+  "preflight": {
+    "rule": "preflight",
+    "command": "node framework/cli/preflight.mjs run --build <id> --step <sN>"
+  },
+  "nativeRules": [
+    "preflight"
+  ]
 }

@@ -134,6 +134,8 @@ export const PART_RULES = Object.freeze([
   { re: /^apps\/xgallery-mockup\//, parts: ['framework'] }, // static mockup: xgallery-mockup.yml builds and publishes it
   { re: /^(deploy|services)\//, parts: ['framework', 'console'] },
   { re: /^(tracker\.json|project\.manifest\.json|\.mcp\.json)$/, parts: ['framework'] },
+  // the generated rules list every build reads: the sweep proves it still matches the checks (check-rules.mjs --check)
+  { re: /^_claude\/rules\/CHECK-RULES\.md$/, parts: ['framework'] },
   // docs and status data: nothing heavy (the always-on cheap checks still read the tracker and the framework data)
   { re: /^_claude\//, parts: [] },
   { re: /^docs\//, parts: [] },
@@ -272,6 +274,26 @@ export async function publishFlag(value, { root = ROOT, remote = 'origin', by = 
 }
 
 /**
+ * The check rules and the pre-flight (rules first: every build step knows and runs the repo's checks before it
+ * finishes). The rules list (_claude/rules/CHECK-RULES.md) is generated from the check scripts in framework/cli and
+ * framework/spec, so a change to any of them, to the two engines or to the list itself runs these three commands: in
+ * the sweep (the `framework` part, or everything for framework/core) and in the light checks.
+ */
+export const CHECK_RULES_PATHS = Object.freeze([
+  /^framework\/cli\//,
+  /^framework\/spec\//,
+  /^framework\/core\/(check-rules|preflight)\.mjs$/,
+  /^_claude\/rules\/CHECK-RULES\.md$/,
+]);
+export const CHECK_RULES_COMMANDS = Object.freeze([
+  'node framework/spec/check-check-rules.mjs',
+  'node framework/spec/check-preflight.mjs',
+  'node framework/cli/check-rules.mjs --check',
+]);
+/** Does a change touch what the check rules and the pre-flight are made from? */
+export const touchesCheckRules = (files) => (files || []).map(clean).some((f) => CHECK_RULES_PATHS.some((re) => re.test(f)));
+
+/**
  * The light PR checks, as shell commands. Always the cheap framework validators; the console type-check when the
  * console or the framework it bakes changed; each touched plugin's own tests (test.py, test.mjs, test.mts,
  * land/*.test.mjs …) found on disk (`exists`).
@@ -298,6 +320,7 @@ export function lightCommands(files, { exists = () => false, list = () => [] } =
     if (exists(`${dir}/test.mts`)) cmds.push(`node --experimental-strip-types ${dir}/test.mts`);
     for (const t of list(dir).filter((x) => /\.test\.mjs$/.test(x))) cmds.push(`node ${dir}/${t}`);
   }
+  if (touchesCheckRules(files)) cmds.push(...CHECK_RULES_COMMANDS);
   if (files.map(clean).includes('framework/cli/ci-scope.mjs') || files.map(clean).some((f) => f.startsWith('.github/'))) cmds.push('node framework/spec/check-ci-scope.mjs');
   return cmds;
 }

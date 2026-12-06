@@ -1,0 +1,7 @@
+/* A step's pre-flight on its expanded row (PreflightResult.tsx): layout only, every value a theme token. */
+.bo-preflight { min-width: 0 }
+.bo-preflight__head, .bo-preflight__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0 }
+.bo-preflight__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm) }
+.bo-preflight__check { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0 }
+.bo-preflight__cmd { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bo-preflight__out { min-width: 0 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"reaper","command":"node framework/spec/check-reaper.mjs","applies":["framework/cli/reaper.mjs","framework/spec/check-reaper.mjs"],"rules":[{"text":"The VPS reaper kills a finished claude -p and hands its run to the lander, never touches a working build, and clears dead tmux sessions, ghost slots, ownerless heavy locks, leftover test servers and stale temp folders.","pattern":"framework/cli/reaper.mjs"},{"text":"Every kill is logged, noted on the build and reported in one FYI.","pattern":"framework/cli/reaper.mjs"}],"generates":[]} */
 // vps-reaper@1: the VPS cleans up its own ghosts. The plan (pure): a finished `claude -p` is killed and its run handed
 // on, a working build is never touched, dead tmux sessions close, ghost slots / heavy locks are freed, leftover test
 // servers and stale temp folders go. End to end on real processes: a pass kills a finished fake claude and a leftover
