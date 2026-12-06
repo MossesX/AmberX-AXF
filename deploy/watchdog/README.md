@@ -17,6 +17,10 @@ watchdog and the stale-row cleaner) skip Pipeline 2.0 builds.
 `cron.mjs install` writes every schedule (called by `deploy/install-console.sh` and the orchestrator plugin's installer)
 and removes the retired `axf-pipeline`, `axf-auto-land` and `axf-watchdog` crons, so a deploy never brings them back.
 
+`cron.mjs install` also turns the recovery watchdog's pass back on when its switches are off (the watchdog itself and
+its session watch): its cron fired every minute from Nov 30 to Dec 5 2026 with every watch off or removed, so no pass
+ran. `cron.mjs recovery` says whether the pass is on (exit 1 when it is off).
+
 ## Layer 2: what it fixes
 
 | Found | Fix |
@@ -61,6 +65,6 @@ dispatch (`one-builds-store`, `model-upgrade-approval`, `fable-auto-upgrade`, `b
 node deploy/watchdog/layer2.mjs scan | run | status | settings | set key=value…
 node deploy/watchdog/layer3.mjs check | run
 node deploy/watchdog/audits.mjs run [--force] | status | handoff
-node deploy/watchdog/cron.mjs install [--dir /opt/axf] | status | print | remove
+node deploy/watchdog/cron.mjs install [--dir /opt/axf] | status | recovery | print | remove
 node --test deploy/watchdog/*.test.mjs
 ```
