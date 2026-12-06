@@ -1,0 +1,58 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "xgallery",
+  "name": "X Gallery",
+  "version": "1.0.0",
+  "description": "The X Gallery page toolbar: read the gallery again, open the app, and restart it through Coolify.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "xgallery",
+    "apps"
+  ],
+  "data": {
+    "scope": "view:xgallery",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 2,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "app",
+        "label": "X Gallery",
+        "items": [
+          {
+            "id": "refresh",
+            "icon": "refresh",
+            "label": "Refresh",
+            "action": "handler:xgallery.refresh",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "open-app",
+            "icon": "external",
+            "label": "Open X Gallery",
+            "action": "handler:xgallery.open-app",
+            "priority": 280,
+            "overflow": "never"
+          },
+          {
+            "id": "restart",
+            "icon": "zap",
+            "label": "Restart app",
+            "action": "handler:xgallery.restart",
+            "enabledWhen": "restartReady",
+            "confirm": "Restart X Gallery? The gallery is offline for a few seconds.",
+            "priority": 200
+          }
+        ]
+      }
+    ]
+  }
+}
