@@ -71,6 +71,9 @@ def script(route: str, body: object, status: int = 200, **headers: str) -> None:
     SCRIPT[route] = (status, body, headers)
 
 
+# the console's data layer (server/data_store.py), on the path as it is inside the console server
+sys.path.insert(0, str(SERVER.parents[2] / "server"))
+
 # ── the plugin, loaded like the console loads it ──────────────────────────────────────────────────────────────────────
 sys.modules.setdefault("axf_console_plugins", types.ModuleType("axf_console_plugins")).__path__ = []
 

@@ -37,6 +37,8 @@ from typing import Any, Optional
 from fastapi import APIRouter, Body, HTTPException
 from fastapi.responses import JSONResponse
 
+import data_store
+
 router = APIRouter()
 FOLDER = Path(__file__).resolve().parents[1].name
 
@@ -93,13 +95,8 @@ def clean_token_env(value: Any) -> str:
 
 def read_settings() -> dict[str, str]:
     """{serviceUrl, tokenEnv}: the saved file, else AXF_TEXT_THREADS_URL, else the defaults. Bad saved values are ignored."""
-    saved: dict[str, Any] = {}
-    try:
-        j = json.loads(settings_file().read_text("utf-8"))
-        if isinstance(j, dict):
-            saved = j
-    except (OSError, ValueError):
-        pass
+    j = data_store.read_json(settings_file(), {})
+    saved: dict[str, Any] = j if isinstance(j, dict) else {}
     out = {"serviceUrl": DEFAULT_URL, "tokenEnv": DEFAULT_TOKEN_ENV}
     for candidate in (os.environ.get(URL_ENV), saved.get("serviceUrl")):
         if candidate:
@@ -116,12 +113,8 @@ def read_settings() -> dict[str, str]:
 
 
 def write_settings(values: dict[str, str]) -> None:
-    d = data_dir()
-    d.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = d / "settings.json.tmp"
-    tmp.write_text(json.dumps(values, indent=2) + "\n", "utf-8")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, settings_file())
+    """Saved through the console's data layer (data-store@1): atomic, 0600, folder 0700."""
+    data_store.write_json(settings_file(), values)
 
 
 def service_token(settings: Optional[dict[str, str]] = None) -> str:
