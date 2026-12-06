@@ -1,0 +1,54 @@
+{
+  "$axf": "watchdog-settings-schema@1",
+  "description": "The Watchdog plugin's settings (Settings → Plugins → Watchdog, under the level toolbar). Values are stored in the plugin data folder (settings.json there) under these same keys; a key that is missing or unreadable reads as its default. Each entry is a framework setting spec (key, label, kind, default, min, max, description) plus `level`: the lowest settings level that shows it.",
+  "tab": "watchdog",
+  "levels": true,
+  "groups": [
+    {
+      "id": "watchdog.deadLine",
+      "label": "Nothing dead may hold the line",
+      "icon": "shield",
+      "rule": "nothing-dead-may-hold-the-line",
+      "settings": [
+        {
+          "key": "watchdog.deadLine.enabled",
+          "label": "Rule on",
+          "kind": "toggle",
+          "default": true,
+          "level": "simple",
+          "description": "Every watchdog pass checks the active build and every building step. Off: the pass skips this rule, clears nothing and sends nothing."
+        },
+        {
+          "key": "watchdog.deadLine.deadHolderMinutes",
+          "label": "Dead holder gives up the place after (minutes)",
+          "kind": "number",
+          "default": 5,
+          "min": 1,
+          "max": 120,
+          "step": 1,
+          "level": "basic",
+          "description": "How long a build may hold the active place while it is failed or its branch has no diff against main. Past this an empty one is closed as already landed and a failed one steps aside so the next build runs."
+        },
+        {
+          "key": "watchdog.deadLine.ghostStepMinutes",
+          "label": "Ghost step is reset after (minutes)",
+          "kind": "number",
+          "default": 5,
+          "min": 1,
+          "max": 120,
+          "step": 1,
+          "level": "basic",
+          "description": "How long a step may say building with no live session (no tmux session, no claude process). Past this it is reset and relaunched, whatever its time estimate says."
+        },
+        {
+          "key": "watchdog.deadLine.alert",
+          "label": "Phone alert for each clear",
+          "kind": "toggle",
+          "default": true,
+          "level": "simple",
+          "description": "One phone alert each time the rule clears a dead holder or resets a ghost step. Off: it still clears and logs, without the alert."
+        }
+      ]
+    }
+  ]
+}

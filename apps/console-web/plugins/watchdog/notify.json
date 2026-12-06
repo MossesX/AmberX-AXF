@@ -1,0 +1,33 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "watchdog.dead-holder-cleared",
+      "label": "Watchdog cleared a dead build from the active place",
+      "group": "builds",
+      "app": "console",
+      "source": "Watchdog: nothing dead may hold the line",
+      "description": "A build held the active place while it was failed or its branch had no diff against main, so nothing else could run. The watchdog cleared it: an empty one was closed as already landed, a failed one stepped aside so the next build runs while it is fixed. One alert per clear, with the build, how long it held the place and what was done. Nothing to do. Switch: Settings → Plugins → Watchdog → Phone alert for each clear.",
+      "match": {
+        "source": "watchdog",
+        "keyPrefix": "watchdog:dead-holder-cleared"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
+      "id": "watchdog.ghost-step-reset",
+      "label": "Watchdog reset a step that said building with no session",
+      "group": "builds",
+      "app": "console",
+      "source": "Watchdog: nothing dead may hold the line",
+      "description": "A step was marked building with no live session (no tmux session, no claude process) for longer than the limit. The watchdog reset it and put its build back on the Queue so it is relaunched. One alert per reset, with the build, the step and how long it had been dead. Nothing to do. Switch: Settings → Plugins → Watchdog → Phone alert for each clear.",
+      "match": {
+        "source": "watchdog",
+        "keyPrefix": "watchdog:ghost-step-reset"
+      },
+      "push": true,
+      "priority": "high"
+    }
+  ]
+}

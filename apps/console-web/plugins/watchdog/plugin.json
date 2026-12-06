@@ -1,0 +1,67 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.watchdog",
+  "name": "Watchdog",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "Watchdog (Settings → Plugins → Watchdog): the rules the VPS build watchdog holds the pipeline to, with their settings. First rule, Dec 5 2026: nothing dead may hold the line. A build that holds the active place and is failed, or whose branch has no diff against main, gives the place up within a few minutes (an empty one is closed as already landed, a failed one steps aside so the next build runs while it is fixed); a step marked building with no live session (no tmux session, no claude process) is reset and relaunched whatever its time estimate says. Each clear is logged and sent to the phone. The rules run as a stage of the existing build watchdog pass, never as a second watchdog; the rule list is rules.json, the settings are settings.json, the alert types are notify.json.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "view:watchdog",
+    "settings-tab:watchdog"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [
+    "service:axf.notify@1",
+    "service:axf.health@1"
+  ],
+  "banner": false,
+  "tabable": false,
+  "settingsTab": {
+    "default": true,
+    "label": "Watchdog",
+    "icon": "shield"
+  },
+  "settings": {
+    "$axf": "watchdog-settings-schema@1",
+    "file": "settings.json",
+    "tab": "watchdog",
+    "levels": true,
+    "store": "<dataDir>/settings.json",
+    "defaults": {
+      "watchdog.deadLine.enabled": true,
+      "watchdog.deadLine.deadHolderMinutes": 5,
+      "watchdog.deadLine.ghostStepMinutes": 5,
+      "watchdog.deadLine.alert": true
+    }
+  },
+  "rules": "rules.json",
+  "notify": "notify.json",
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/watchdog",
+    "env": [],
+    "mentions": []
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "fable",
+    "builtAt": "2026-12-06"
+  },
+  "opens": "main"
+}

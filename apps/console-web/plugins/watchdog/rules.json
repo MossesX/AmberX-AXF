@@ -1,0 +1,71 @@
+{
+  "$axf": "watchdog-rules@1",
+  "description": "The rules the Watchdog plugin holds the build pipeline to. Each rule names its parts, the code that decides each part (pure, in rules/), what the watchdog pass does about it, the settings that tune it and the alert it sends.",
+  "rules": [
+    {
+      "id": "nothing-dead-may-hold-the-line",
+      "title": "Nothing dead may hold the line",
+      "summary": "A build or a step that can no longer make progress never keeps the pipeline waiting: the watchdog clears it by itself within a few minutes and tells the phone.",
+      "since": "2026-12-05",
+      "origin": {
+        "by": "Brett",
+        "how": "voice",
+        "at": "Dec 5 2026 4:28 PM ET",
+        "words": "you need to fix it. Put a rule in the VPS in the watchdog so it doesn't happen again.",
+        "seen": "Dec 4-5 2026: for about 24 hours all 6 slots were free and the dispatcher launched 0 every minute. B-0007 (watchdog-fix-unknown-started-axf-13) had failed at Running CI on a branch with no diff against main (its fix had already landed in PR 1099) and held the active place; B-0003 step s8 stayed building after its session ended Dec 4 4:20 PM ET (exit 129, hangup)."
+      },
+      "enabledBy": "watchdog.deadLine.enabled",
+      "alertBy": "watchdog.deadLine.alert",
+      "runs": "a stage of the build watchdog pass, every pass",
+      "parts": [
+        {
+          "id": "dead-holder",
+          "title": "Dead holder",
+          "rule": "A build that holds the active place and is failed, or whose branch has no diff against main, gives the place up within a few minutes.",
+          "when": "The active build is failed or its branch has no diff against main, for longer than the threshold.",
+          "threshold": {
+            "setting": "watchdog.deadLine.deadHolderMinutes",
+            "default": 5,
+            "unit": "minutes"
+          },
+          "actions": [
+            {
+              "id": "close-landed",
+              "when": "the branch has no diff against main (checked first: an empty failed build is landed, not broken)",
+              "does": "The build is closed as already landed and the active place is free."
+            },
+            {
+              "id": "step-aside",
+              "when": "the build is failed",
+              "does": "The build steps aside so the next build runs while it is fixed."
+            }
+          ],
+          "never": "A status, a start time or a diff that cannot be read clears nothing.",
+          "module": "rules/dead-holder.mjs",
+          "notify": "watchdog.dead-holder-cleared"
+        },
+        {
+          "id": "ghost-step",
+          "title": "Ghost building step",
+          "rule": "A step marked building with no live session (no tmux session, no claude process) for more than a few minutes is reset and relaunched, and counts as stale no matter what its time estimate says.",
+          "when": "A step says building and neither a tmux session nor a claude process runs it, for longer than the threshold.",
+          "threshold": {
+            "setting": "watchdog.deadLine.ghostStepMinutes",
+            "default": 5,
+            "unit": "minutes"
+          },
+          "actions": [
+            {
+              "id": "reset-relaunch",
+              "when": "always",
+              "does": "The step is reset to not started and its build goes back to the Queue, so the dispatcher relaunches it."
+            }
+          ],
+          "never": "When the builds, the tmux sessions or the claude processes cannot be read nothing is judged that pass. The Pipeline Autofixer is never touched.",
+          "module": "rules/ghost-step.mjs",
+          "notify": "watchdog.ghost-step-reset"
+        }
+      ]
+    }
+  ]
+}
