@@ -76,6 +76,36 @@
         "title": "Re-pair",
         "text": "Shown when the console refused the phone's key (revoked, forgotten or replaced), so the phone can't connect any more. Makes a new pairing code and opens the Pair tab; type the code in the Phone Connect app, which says \"Disconnected: tap to re-pair\" too.",
         "kind": "button"
+      },
+      {
+        "target": "open-menu-on-phone",
+        "title": "Open menu on phone",
+        "text": "Opens the overlay's drop-down menu on the paired phone, so you can see and press its items there. Needs the phone online; it stays off while the phone is offline.",
+        "kind": "button"
+      },
+      {
+        "target": "open-phone-menu",
+        "title": "Open phone menu",
+        "text": "Opens the overlay's drop-down menu on the paired phone, so you can see and press its items there. Needs the phone online; it stays off while the phone is offline.",
+        "kind": "button"
+      },
+      {
+        "target": "how-the-record-call-button-records",
+        "title": "How the Record call button records",
+        "text": "Picks what the overlay's Record call button does: open Samsung's own call recorder, or record the speaker plus the mic. The notes under it say what each way records and what it cannot.",
+        "kind": "field"
+      },
+      {
+        "target": "camera",
+        "title": "Camera",
+        "text": "Which phone camera the background video recorder uses.",
+        "kind": "field"
+      },
+      {
+        "target": "quality",
+        "title": "Quality",
+        "text": "The video quality the background video recorder records at. Higher quality makes bigger files.",
+        "kind": "field"
       }
     ],
     "intros": []
