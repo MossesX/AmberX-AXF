@@ -104,7 +104,7 @@ test('layer 2 probe names: a step without a recorded tmux is looked up as axf-<b
   assert.equal(L.placeOf({ id: 'b' }, { id: 's6', tmux: 'axf-b--s6--earl' }).session, 'axf-b--s6--earl');
 });
 
-test('layer 2 run, the dead builds of Nov 21: waiting builds behind a failed active build are left alone; a given-up one is ONE alert with the retry command', () => {
+test('layer 2 run, the dead builds of Nov 21 and the jam of Dec 5: a failed active build steps aside and the builds behind it move, never failed for waiting; a given-up one is ONE alert with the retry command', () => {
   const d = tmp(); const store = join(d, 'store.json');
   const old = new Date(Date.now() - 180 * 60_000).toISOString();
   const waiting = ['w1', 'w2'].map((id) => ({ id, flow: 'pipeline-2', status: 'split', statusAt: old, attempt: 1, notes: [], steps: [{ id: 's1', status: 'pending', statusAt: old }] }));
@@ -117,9 +117,16 @@ test('layer 2 run, the dead builds of Nov 21: waiting builds behind a failed act
   const env = { ...process.env, AXF_WATCHDOG2_STORE: store, AXF_WATCHDOG2_DIR: join(d, 'wd'), AXF_WATCHDOG2_DRY_EXEC: '1', AXF_WATCHDOG_NOTIFY_LOG: join(d, 'al'), AXF_WATCHDOG2_PROBES: '{}', AXF_WATCHDOG2_ACCOUNTS: '[]' };
   for (let i = 0; i < 3; i += 1) assert.equal(spawnSync('node', [join(HERE, 'layer2.mjs'), 'run'], { env, encoding: 'utf8' }).status, 0);
   const after = JSON.parse(readFileSync(store, 'utf8')).builds;
-  assert.deepEqual(after.filter((b) => b.id.startsWith('w')).map((b) => [b.status, b.attempt, b.notes.length]), [['split', 1, 0], ['split', 1, 0]], 'three hours at split behind a failed build: not failed, not nudged, not noted');
+  // Dec 5 2026: the failed build held the place for a day and the pass said "0 issue(s)". Now it steps aside on the
+  // first pass (it keeps its failed status), each stuck build alerts once, and the waiting builds are re-run, not failed
+  assert.ok(after[0].status === 'failed' && after[0].failedFrom === 'running-ci' && after[0].aside?.by === 'watchdog', 'the failed holder stepped aside and stays failed');
+  assert.deepEqual(after.filter((b) => b.id.startsWith('w')).map((b) => [b.status, b.attempt]), [['split', 1], ['split', 1]], 'three hours at split behind a failed build: never failed for it');
+  assert.ok(after.filter((b) => b.id.startsWith('w')).every((b) => b.notes.some((n) => /re-ran the transition/.test(n.text))), 'once the place is free the waiting builds are moved');
   assert.deepEqual([after[3].status, after[3].attempt], ['failed', 5], 'the given-up build is not retried past the ceiling');
-  const alerts = readFileSync(join(d, 'al'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const sent = readFileSync(join(d, 'al'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((a) => a.key);
+  assert.deepEqual(sent.filter((a) => a.key.startsWith('watchdog:line:')).map((a) => a.key).sort(), ['watchdog:line:holder-failed:act', 'watchdog:line:waiting-blocked:w1', 'watchdog:line:waiting-blocked:w2'], 'each stuck build alerts once, however many passes');
+  assert.ok(sent.every((a) => /^(https?:\/\/|view:|settings:)/.test(a.link)), 'links the alerts API accepts');
+  const alerts = sent.filter((a) => a.key.startsWith('watchdog:gave-up:'));
   assert.equal(alerts.length, 1, 'one alert, however many passes');
   assert.match(alerts[0].title, /could not heal dead/);
   assert.ok(alerts[0].body.includes(L2.retryCommand('dead')) && / retry dead$/.test(L2.retryCommand('dead')), 'the alert carries the exact retry command');

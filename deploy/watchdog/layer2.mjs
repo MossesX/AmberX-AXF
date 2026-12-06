@@ -14,6 +14,10 @@
  *   attempts used up                       → stays failed, ONE alert to Brett (the only page from this layer)
  *   build whose step branches are all in origin/main → landed, with the merging PR (the rule "keep landed":
  *                                            framework/cli/watchdog-keep-landed.mjs)
+ *   the line (LINE_PASS, every pass)       → every open build is read and the active place itself is checked: a
+ *                                            failed, dead or stale build in it is an issue (a failed one steps aside),
+ *                                            and so is every build stuck waiting behind it; each one alerts Brett
+ *                                            once, the first time it is seen (the alert hub keeps the key)
  *
  * The decisions are deploy/watchdog/core.mjs (pure). Every action is a note on the build in the builds store
  * (`by: watchdog`) and a line in <dir>/actions.jsonl. The pass writes <dir>/heartbeat.json for layer 3.
@@ -54,6 +58,20 @@ orchTickCmd = 'node apps/console-web/plugins/build-orchestrator/orchestrator.mjs
 export const DEFAULT_TICK = orchTickCmd;
 /** The hand retry of a given-up build (the orchestrator's CLI, next to its tick): the one way on once the attempts are used up. */
 export const retryCommand = (build) => (DEFAULT_TICK ? `${DEFAULT_TICK.replace(/ tick$/, '')} retry ${build}` : '');
+/**
+ * The line pass (every open build and the active place itself; a failed holder steps aside, each issue alerts once).
+ * The marked line goes with the build-orchestrator plugin: then there is no line to watch.
+ */
+let linePass = '';
+linePass = '../../apps/console-web/plugins/build-orchestrator/pipeline-watchdog.mjs'; // axf-plugin:build-orchestrator
+export const LINE_PASS = linePass;
+const NO_LINE = Object.freeze({ scanned: 0, byStatus: {}, holder: null, issues: [], actions: [] });
+/** Run it: `dry` = the scan only (nothing written, nothing sent). A pass that throws is an action line, never a stopped watchdog. */
+export async function linePassRun({ env = process.env, api, now = Date.now(), settings, probes, prevOpen = null, dry: scanOnly = false } = {}) {
+  if (!LINE_PASS) return NO_LINE;
+  try { return await (await import(LINE_PASS)).pass({ env, api, now, settings, probes, prevOpen, dry: scanOnly }); }
+  catch (e) { return { ...NO_LINE, actions: [{ action: 'line-pass-failed', note: `Watchdog: the line pass failed: ${String(e?.message || e).slice(0, 300)}` }] }; }
+}
 /** The lander's statuses are nudged with one lander tick for that build (deploy/lander/run.mjs, under its own lock). */
 export const DEFAULT_LANDER_TICK = 'node deploy/lander/run.mjs tick';
 
@@ -212,7 +230,7 @@ async function storeApi(env = process.env) {
 }
 
 /** Issues + decisions, nothing changed. */
-export async function scan({ env = process.env, store = null, now = Date.now() } = {}) {
+export async function scan({ env = process.env, store = null, now = Date.now(), withLine = false } = {}) {
   const S = loadSettings(env);
   const st = store ?? (await storeApi(env)).loadStore();
   const probes = probe(st, env);
@@ -221,7 +239,8 @@ export async function scan({ env = process.env, store = null, now = Date.now() }
   const switches = await switchRecords(env);
   const issues = C.findIssues(st, { probes, now, settings: S, switches });
   const decisions = issues.map((i) => ({ issue: i, d: C.plan(i, { memory, settings: S, now, accounts: accts, store: st }) }));
-  return { settings: S, issues, decisions, probes, memory };
+  const line = withLine ? await linePassRun({ env, api: { loadStore: () => st }, now, settings: S, probes, dry: true }) : null;
+  return { settings: S, issues, decisions, probes, memory, ...(line ? { line } : {}) };
 }
 
 /** One pass: apply every decision (one store write for all of them), run the side effects, beat the heartbeat. */
@@ -282,7 +301,7 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
   }
   // the one page: attempts used up
   for (const a of actions.filter((x) => x.action === 'give-up')) {
-    sendAlert({ source: C.BY, key: `watchdog:gave-up:${a.build}:${a.step}`, severity: 'error', title: `Watchdog could not heal ${a.build}${a.step ? ` / ${a.step}` : ''}`, body: `${a.note}\nIt stays failed until you retry it: the attempts are used up and the status contract refuses every other move.\nFix: read the build's notes for why it failed, then ${retryCommand(a.build) ? `\`${retryCommand(a.build)}\` (or Retry in the console)` : 'retry it'}: the build and its failed steps start again with fresh attempt counts. \`node deploy/watchdog/layer2.mjs scan\` shows what the watchdog sees.`, link: 'build-orchestrator.focus:watchdog', meta: { build: a.build, step: a.step } }, env);
+    sendAlert({ source: C.BY, key: `watchdog:gave-up:${a.build}:${a.step}`, severity: 'error', title: `Watchdog could not heal ${a.build}${a.step ? ` / ${a.step}` : ''}`, body: `${a.note}\nIt stays failed until you retry it: the attempts are used up and the status contract refuses every other move.\nFix: read the build's notes for why it failed, then ${retryCommand(a.build) ? `\`${retryCommand(a.build)}\` (or Retry in the console)` : 'retry it'}: the build and its failed steps start again with fresh attempt counts. \`node deploy/watchdog/layer2.mjs scan\` shows what the watchdog sees.`, link: 'view:build-orchestrator', meta: { build: a.build, step: a.step || '' } }, env); // the alerts API takes http(s)://, view: and settings: links only and refuses the alert otherwise
   }
   // the watchers watch each other: a layer-3 heartbeat older than 10 min restarts its timer
   const l3 = readJson(join(f.dir, 'l3-heartbeat.json'), null);
@@ -292,10 +311,14 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
     actions.push({ action: 'l3-restart', ok: r.status === 0, note: `Watchdog: layer 3 last ran ${Math.round(l3Age)} min ago: restarted its timer${r.status === 0 ? '' : ' (failed)'}.` });
   }
   try { actions.push(...await (await import('../../framework/cli/watchdog-keep-landed.mjs')).pass({ env, api, now, dir: f.dir })); } catch (e) { actions.push({ action: 'keep-landed-failed', note: String(e?.message || e).slice(0, 300) }); } // rule: a build whose step branches are all in main is landed
+  // the line: every open build and the active place itself, whatever holds it (the last pass's count tells it whether the hub has anything of its to resolve)
+  const prevLine = readJson(f.heartbeat, null)?.line;
+  const line = await linePassRun({ env, api, now, settings: S, probes, prevOpen: Number.isInteger(prevLine) ? prevLine : null });
+  actions.push(...line.actions);
   for (const a of actions) logAction(env, a);
   writeJson(f.memory, C.nextMemory(memory, issues, decisions.map((x) => x.d), now));
-  writeJson(f.heartbeat, { $axf: C.SCHEMA, at: new Date().toISOString(), started, ok: true, pid: process.pid, issues: issues.length, actions: actions.length });
-  return { issues, actions };
+  writeJson(f.heartbeat, { $axf: C.SCHEMA, at: new Date().toISOString(), started, ok: true, pid: process.pid, issues: issues.length + line.issues.length, actions: actions.length, scanned: line.scanned, line: line.issues.length });
+  return { issues: [...issues, ...line.issues], actions, scanned: line.scanned, byStatus: line.byStatus, holder: line.holder };
 }
 
 export function status(env = process.env, now = Date.now()) {
@@ -311,10 +334,11 @@ async function main(argv = process.argv.slice(2)) {
   const cmd = argv[0] || 'status'; const json = argv.includes('--json');
   const out = (v, text) => console.log(json ? JSON.stringify(v, null, 1) : text);
   if (cmd === 'scan') {
-    const r = await scan();
-    return out({ issues: r.issues, decisions: r.decisions.map((x) => ({ ...x.issue, ...x.d })) }, r.decisions.length ? r.decisions.map(({ issue: i, d }) => `${i.build}${i.step ? `/${i.step}` : ''} ${i.status} ${i.kind} → ${d.action}: ${d.why}`).join('\n') : 'nothing stuck');
+    const r = await scan({ withLine: true });
+    const lines = [...r.decisions.map(({ issue: i, d }) => `${i.build}${i.step ? `/${i.step}` : ''} ${i.status} ${i.kind} → ${d.action}: ${d.why}`), ...(r.line?.issues ?? []).map((i) => `${i.build} ${i.status} ${i.kind}: ${i.why}`)];
+    return out({ scanned: r.line?.scanned ?? 0, holder: r.line?.holder ?? null, issues: [...r.issues, ...(r.line?.issues ?? [])], decisions: r.decisions.map((x) => ({ ...x.issue, ...x.d })) }, `${r.line?.scanned ?? 0} build(s) scanned\n${lines.length ? lines.join('\n') : 'nothing stuck'}`);
   }
-  if (cmd === 'run') { const r = await run(); return out(r, r.off ? 'watchdog off' : `${new Date().toISOString()} ${r.issues.length} issue(s), ${r.actions.length} action(s)${r.actions.map((a) => `\n  ${a.note}`).join('')}`); }
+  if (cmd === 'run') { const r = await run(); return out(r, r.off ? 'watchdog off' : `${new Date().toISOString()} ${r.scanned} build(s) scanned, ${r.issues.length} issue(s), ${r.actions.length} action(s)${r.actions.map((a) => `\n  ${a.note}`).join('')}`); }
   if (cmd === 'status') { const s = status(); return out(s, `layer 2: last pass ${s.lastPass || 'never'}${s.ageMin != null ? ` (${s.ageMin} min ago)` : ''}${s.stale ? ' STALE' : ''}\n${s.recent.map((a) => `  ${a.at} ${a.note}`).join('\n')}`); }
   if (cmd === 'settings') return out(loadSettings(), JSON.stringify(loadSettings(), null, 1));
   if (cmd === 'set') {
