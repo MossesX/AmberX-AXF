@@ -1,0 +1,41 @@
+{
+  "$manifest": "project-manifest@1",
+  "name": "text-threads",
+  "displayName": "Text Threads",
+  "description": "Text Threads: upload an SMS Backup & Restore file, read each conversation as a chat page and share one thread by link",
+  "kind": "app",
+  "status": "active",
+  "version": "0.1.0",
+  "platforms": [
+    "web",
+    "server"
+  ],
+  "framework": {
+    "relation": "built-on",
+    "version": "0.2.0",
+    "template": "react-ts",
+    "appManifest": "web/axf.manifest.json"
+  },
+  "repo": {
+    "host": "github",
+    "owner": "MossesX",
+    "name": "text-threads",
+    "exists": false,
+    "visibility": "private"
+  },
+  "location": {
+    "repo": "MossesX/AmberX-AXF",
+    "path": "apps/text-threads"
+  },
+  "data": {
+    "shared": []
+  },
+  "owners": [
+    "MossesX"
+  ],
+  "created": "2026-12-06",
+  "links": {
+    "live": "https://johnny.amberxai.com"
+  },
+  "notes": "Messages and threads live in Postgres (TT_DATABASE_URL); uploaded backups and extracted media live in a private data folder (TT_DATA_DIR, default ~/hub/data/text-threads), never in the repo and never in a web folder."
+}
