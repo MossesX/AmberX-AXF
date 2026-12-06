@@ -1,0 +1,54 @@
+{
+ "$axf": "asset@1",
+ "type": "skin",
+ "id": "xgallery-look-studio",
+ "name": "xgallery-look: Studio",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Studio: light first, in the Google Photos manner: white paper, neutral greys, AmberX gold kept for the things you press, pill navigation across the top, roomy lifted post cards and a tight mosaic. Shown in its light theme first; it ships both.",
+ "tags": [
+  "ui-choice",
+  "choice-set:xgallery-look",
+  "choice-option:studio"
+ ],
+ "data": {
+  "layoutTheme": "xgallery-studio",
+  "colorTheme": "xgallery-studio-light",
+  "colorThemes": {
+   "light": "xgallery-studio-light",
+   "dark": "xgallery-studio-dark"
+  },
+  "styleTheme": "xgallery-studio",
+  "behaviorTheme": "calm",
+  "assets": {
+   "nav-menu": "xgallery-studio",
+   "toolbar": "xgallery-studio",
+   "banner": "xgallery-studio",
+   "container": "xgallery-studio-post-card",
+   "theme-switch": "xgallery-studio-day-night",
+   "density": "xgallery-studio",
+   "sizing": "xgallery-studio",
+   "typography": "standard",
+   "button": "rounded-solid",
+   "tab-group": "pills",
+   "branding": "amberx",
+   "app-menu": "default-xgallery-appmenu",
+   "context-menu": "compact-classic",
+   "dialog": "centered-modal",
+   "popup": "corner-solid"
+  },
+  "preview": {
+   "caption": "Studio: light first, in the Google Photos manner: white paper, neutral greys, AmberX gold kept for the things you press, pill navigation across the top, roomy lifted post cards and a tight mosaic."
+  },
+  "extras": {
+   "spacing": "regular",
+   "hidden": {
+    "banner": false,
+    "toolbar": false,
+    "nav-menu": false,
+    "app-menu": true
+   }
+  },
+  "iconPack": "amberx-outline"
+ }
+}

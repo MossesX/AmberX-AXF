@@ -1,0 +1,60 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "xgallery-cinema",
+  "name": "X Gallery Cinema",
+  "version": "1.0.0",
+  "description": "X Gallery Cinema toolbar (role toolbar, settings id \"xgallery-cinema\"): the gallery's screens on the left (a live list of the app's views), the owner's posting actions next, settings last; the search finds photos, videos and albums. Owner-only buttons ask for the owner session.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "dramatic"
+  ],
+  "data": {
+    "variant": "icons",
+    "align": "start",
+    "density": "compact",
+    "surface": "glass",
+    "divider": true,
+    "showSearch": true,
+    "search": {
+      "live": true,
+      "placeholder": "Search photos, videos and albums…",
+      "maxResults": 12
+    },
+    "overflow": "auto",
+    "groups": [
+      {
+        "id": "browse",
+        "label": "Browse",
+        "items": [],
+        "provider": "views",
+        "max": 5
+      },
+      {
+        "id": "post",
+        "label": "Post",
+        "items": [
+          {
+            "id": "upload",
+            "icon": "upload",
+            "label": "Upload",
+            "action": "nav:upload"
+          }
+        ]
+      },
+      {
+        "id": "app",
+        "label": "App",
+        "items": [
+          {
+            "id": "settings",
+            "icon": "settings",
+            "label": "Settings",
+            "action": "app.settings"
+          }
+        ]
+      }
+    ]
+  }
+}

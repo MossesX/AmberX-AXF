@@ -1,0 +1,33 @@
+{
+  "$axf": "asset@1",
+  "type": "layout",
+  "id": "xgallery",
+  "name": "X Gallery",
+  "version": "1.0.0",
+  "description": "X Gallery frame: the banner with the AmberX logo on top, a labelled side nav beside the content, capped at 1280 px, the toolbar above the content and, on a phone, the nav as a strip along the bottom (items at least 56 px wide, sized for a Galaxy S26 Ultra). No menu bar, status bar or inspector.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "warm",
+    "phone",
+    "desktop"
+  ],
+  "data": {
+    "nav": "left",
+    "navWidth": 232,
+    "showMenubar": false,
+    "showToolbar": true,
+    "toolbarPosition": "top",
+    "showStatusbar": false,
+    "inspector": "none",
+    "inspectorWidth": 0,
+    "contentMaxWidth": 1280,
+    "mainPadTop": 2,
+    "mainPadX": 3,
+    "mainPadBottom": 6,
+    "phoneMainPadTop": 0,
+    "phoneMainPadX": 0,
+    "phoneMainPadBottom": 0,
+    "phoneNavItemMin": 56
+  }
+}

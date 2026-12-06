@@ -1,0 +1,33 @@
+{
+  "$axf": "asset@1",
+  "type": "layout",
+  "id": "xgallery-cinema",
+  "name": "X Gallery Cinema",
+  "version": "1.0.0",
+  "description": "X Gallery Cinema frame: the banner with the AmberX logo on top, a 72 px icon rail and content that runs edge to edge with no width cap, the toolbar above the content and, on a phone, the nav as a strip along the bottom (items at least 56 px wide, sized for a Galaxy S26 Ultra). No menu bar, status bar or inspector.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "dramatic",
+    "phone",
+    "desktop"
+  ],
+  "data": {
+    "nav": "left",
+    "navWidth": 72,
+    "showMenubar": false,
+    "showToolbar": true,
+    "toolbarPosition": "top",
+    "showStatusbar": false,
+    "inspector": "none",
+    "inspectorWidth": 0,
+    "contentMaxWidth": 0,
+    "mainPadTop": 0,
+    "mainPadX": 0,
+    "mainPadBottom": 4,
+    "phoneMainPadTop": 0,
+    "phoneMainPadX": 0,
+    "phoneMainPadBottom": 0,
+    "phoneNavItemMin": 56
+  }
+}

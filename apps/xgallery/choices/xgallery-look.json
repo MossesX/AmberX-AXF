@@ -1,0 +1,169 @@
+{
+  "set": "xgallery-look",
+  "assetType": "skin",
+  "owner": "xgallery",
+  "options": [
+    {
+      "id": "ember",
+      "label": "Ember",
+      "notes": "Ember: the mockup as built: warm near-black with an ember-orange accent, cream paper by day, a labelled side nav, soft 12 px cards and a mosaic with a clear gutter. Shown in its dark theme first; it ships both.",
+      "asset": "skin/xgallery-look-ember",
+      "shots": [
+        "shots/ember-feed-dark-desktop.jpg",
+        "shots/ember-feed-dark-phone.jpg",
+        "shots/ember-library-dark-desktop.jpg",
+        "shots/ember-library-dark-phone.jpg",
+        "shots/ember-feed-light-desktop.jpg",
+        "shots/ember-feed-light-phone.jpg"
+      ],
+      "data": {
+        "layoutTheme": "xgallery",
+        "colorTheme": "xgallery-dark",
+        "colorThemes": {
+          "light": "xgallery-light",
+          "dark": "xgallery-dark"
+        },
+        "styleTheme": "xgallery",
+        "behaviorTheme": "standard",
+        "assets": {
+          "nav-menu": "xgallery",
+          "toolbar": "xgallery",
+          "banner": "xgallery",
+          "container": "xgallery-post-card",
+          "theme-switch": "xgallery-day-night",
+          "density": "xgallery",
+          "sizing": "xgallery",
+          "typography": "standard",
+          "button": "rounded-solid",
+          "tab-group": "pills",
+          "branding": "amberx",
+          "app-menu": "default-xgallery-appmenu",
+          "context-menu": "compact-classic",
+          "dialog": "centered-modal",
+          "popup": "corner-solid"
+        },
+        "preview": {
+          "caption": "Ember: the mockup as built: warm near-black with an ember-orange accent, cream paper by day, a labelled side nav, soft 12 px cards and a mosaic with a clear gutter."
+        },
+        "extras": {
+          "spacing": "regular",
+          "hidden": {
+            "banner": false,
+            "toolbar": false,
+            "nav-menu": false,
+            "app-menu": true
+          }
+        },
+        "iconPack": "amberx-outline"
+      }
+    },
+    {
+      "id": "studio",
+      "label": "Studio",
+      "notes": "Studio: light first, in the Google Photos manner: white paper, neutral greys, AmberX gold kept for the things you press, pill navigation across the top, roomy lifted post cards and a tight mosaic. Shown in its light theme first; it ships both.",
+      "asset": "skin/xgallery-look-studio",
+      "shots": [
+        "shots/studio-feed-light-desktop.jpg",
+        "shots/studio-feed-light-phone.jpg",
+        "shots/studio-library-light-desktop.jpg",
+        "shots/studio-library-light-phone.jpg",
+        "shots/studio-feed-dark-desktop.jpg",
+        "shots/studio-feed-dark-phone.jpg"
+      ],
+      "data": {
+        "layoutTheme": "xgallery-studio",
+        "colorTheme": "xgallery-studio-light",
+        "colorThemes": {
+          "light": "xgallery-studio-light",
+          "dark": "xgallery-studio-dark"
+        },
+        "styleTheme": "xgallery-studio",
+        "behaviorTheme": "calm",
+        "assets": {
+          "nav-menu": "xgallery-studio",
+          "toolbar": "xgallery-studio",
+          "banner": "xgallery-studio",
+          "container": "xgallery-studio-post-card",
+          "theme-switch": "xgallery-studio-day-night",
+          "density": "xgallery-studio",
+          "sizing": "xgallery-studio",
+          "typography": "standard",
+          "button": "rounded-solid",
+          "tab-group": "pills",
+          "branding": "amberx",
+          "app-menu": "default-xgallery-appmenu",
+          "context-menu": "compact-classic",
+          "dialog": "centered-modal",
+          "popup": "corner-solid"
+        },
+        "preview": {
+          "caption": "Studio: light first, in the Google Photos manner: white paper, neutral greys, AmberX gold kept for the things you press, pill navigation across the top, roomy lifted post cards and a tight mosaic."
+        },
+        "extras": {
+          "spacing": "regular",
+          "hidden": {
+            "banner": false,
+            "toolbar": false,
+            "nav-menu": false,
+            "app-menu": true
+          }
+        },
+        "iconPack": "amberx-outline"
+      }
+    },
+    {
+      "id": "cinema",
+      "label": "Cinema",
+      "notes": "Cinema: the pictures carry it: true black, gold accent, a slim icon rail, an edge-to-edge mosaic with hairline gaps and square corners, post cards drawn as outlined panels. Shown in its dark theme first; it ships both.",
+      "asset": "skin/xgallery-look-cinema",
+      "shots": [
+        "shots/cinema-feed-dark-desktop.jpg",
+        "shots/cinema-feed-dark-phone.jpg",
+        "shots/cinema-library-dark-desktop.jpg",
+        "shots/cinema-library-dark-phone.jpg",
+        "shots/cinema-feed-light-desktop.jpg",
+        "shots/cinema-feed-light-phone.jpg"
+      ],
+      "data": {
+        "layoutTheme": "xgallery-cinema",
+        "colorTheme": "xgallery-cinema-dark",
+        "colorThemes": {
+          "light": "xgallery-cinema-light",
+          "dark": "xgallery-cinema-dark"
+        },
+        "styleTheme": "xgallery-cinema",
+        "behaviorTheme": "cinematic",
+        "assets": {
+          "nav-menu": "xgallery-cinema",
+          "toolbar": "xgallery-cinema",
+          "banner": "xgallery-cinema",
+          "container": "xgallery-cinema-post-card",
+          "theme-switch": "xgallery-cinema-day-night",
+          "density": "xgallery-cinema",
+          "sizing": "xgallery-cinema",
+          "typography": "standard",
+          "button": "square-outline",
+          "tab-group": "underline",
+          "branding": "amberx",
+          "app-menu": "default-xgallery-appmenu",
+          "context-menu": "compact-classic",
+          "dialog": "centered-modal",
+          "popup": "corner-solid"
+        },
+        "preview": {
+          "caption": "Cinema: the pictures carry it: true black, gold accent, a slim icon rail, an edge-to-edge mosaic with hairline gaps and square corners, post cards drawn as outlined panels."
+        },
+        "extras": {
+          "spacing": "regular",
+          "hidden": {
+            "banner": false,
+            "toolbar": false,
+            "nav-menu": false,
+            "app-menu": true
+          }
+        },
+        "iconPack": "amberx-outline"
+      }
+    }
+  ]
+}

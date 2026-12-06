@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "banner",
+  "id": "xgallery-studio",
+  "name": "X Gallery Studio",
+  "version": "1.0.0",
+  "description": "X Gallery Studio banner: one 48 px line with the AmberX logo from the logo pack and the gallery's name on the left and the light / dark switch on the right. Plugins attach their badges to it.",
+  "author": "AmberX AXF",
+  "tags": [
+    "banner",
+    "xgallery",
+    "clean"
+  ],
+  "data": {
+    "height": 48,
+    "surface": "flat",
+    "logo": {
+      "show": true,
+      "text": "{app}"
+    },
+    "attach": [
+      {
+        "type": "theme-switch",
+        "id": "xgallery-studio-day-night",
+        "at": "right",
+        "order": 40
+      },
+      {
+        "type": "avatar",
+        "id": "account",
+        "at": "right",
+        "order": 50
+      }
+    ],
+    "divider": true
+  }
+}

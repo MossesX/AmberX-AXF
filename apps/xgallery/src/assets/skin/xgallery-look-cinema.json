@@ -1,0 +1,54 @@
+{
+ "$axf": "asset@1",
+ "type": "skin",
+ "id": "xgallery-look-cinema",
+ "name": "xgallery-look: Cinema",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Cinema: the pictures carry it: true black, gold accent, a slim icon rail, an edge-to-edge mosaic with hairline gaps and square corners, post cards drawn as outlined panels. Shown in its dark theme first; it ships both.",
+ "tags": [
+  "ui-choice",
+  "choice-set:xgallery-look",
+  "choice-option:cinema"
+ ],
+ "data": {
+  "layoutTheme": "xgallery-cinema",
+  "colorTheme": "xgallery-cinema-dark",
+  "colorThemes": {
+   "light": "xgallery-cinema-light",
+   "dark": "xgallery-cinema-dark"
+  },
+  "styleTheme": "xgallery-cinema",
+  "behaviorTheme": "cinematic",
+  "assets": {
+   "nav-menu": "xgallery-cinema",
+   "toolbar": "xgallery-cinema",
+   "banner": "xgallery-cinema",
+   "container": "xgallery-cinema-post-card",
+   "theme-switch": "xgallery-cinema-day-night",
+   "density": "xgallery-cinema",
+   "sizing": "xgallery-cinema",
+   "typography": "standard",
+   "button": "square-outline",
+   "tab-group": "underline",
+   "branding": "amberx",
+   "app-menu": "default-xgallery-appmenu",
+   "context-menu": "compact-classic",
+   "dialog": "centered-modal",
+   "popup": "corner-solid"
+  },
+  "preview": {
+   "caption": "Cinema: the pictures carry it: true black, gold accent, a slim icon rail, an edge-to-edge mosaic with hairline gaps and square corners, post cards drawn as outlined panels."
+  },
+  "extras": {
+   "spacing": "regular",
+   "hidden": {
+    "banner": false,
+    "toolbar": false,
+    "nav-menu": false,
+    "app-menu": true
+   }
+  },
+  "iconPack": "amberx-outline"
+ }
+}

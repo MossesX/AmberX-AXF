@@ -1,0 +1,40 @@
+{
+  "$axf": "asset@1",
+  "type": "density",
+  "id": "xgallery",
+  "name": "X Gallery",
+  "version": "1.0.0",
+  "description": "X Gallery spacing, and the media mosaic's gutter: a 4 px gutter between 8 px rounded tiles (the mosaic's gap is the xs gap, its badges sit on the 2xs gap). Everything else follows the standard scale.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "warm",
+    "mosaic"
+  ],
+  "data": {
+    "gap": {
+      "2xs": 0.125,
+      "xs": 0.5,
+      "sm": 0.4,
+      "md": 0.5,
+      "lg": 0.75,
+      "xl": 1,
+      "2xl": 1.5,
+      "3xl": 2,
+      "4xl": 3
+    },
+    "pad": {
+      "control": 0.55,
+      "card": 1.6,
+      "page": 2,
+      "row": 0.8,
+      "cell": 0.75
+    },
+    "row": {
+      "list": 2.75,
+      "table": 2.4,
+      "menu": 2.2,
+      "control": 2.2
+    }
+  }
+}

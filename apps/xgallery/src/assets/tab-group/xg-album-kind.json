@@ -1,0 +1,23 @@
+{
+  "$axf": "asset@1",
+  "type": "tab-group",
+  "id": "xg-album-kind",
+  "name": "X Gallery Album Kind",
+  "version": "1.0.0",
+  "description": "X Gallery All / Photos / Videos rows: a pill track with the active tab filled in the accent, tabs stretched across, count badges, reopens on the last kind picked.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery"
+  ],
+  "data": {
+    "style": "segmented",
+    "align": "stretch",
+    "position": "top",
+    "density": "regular",
+    "overflow": "scroll",
+    "display": "both",
+    "divider": false,
+    "badges": true,
+    "rememberLast": true
+  }
+}
