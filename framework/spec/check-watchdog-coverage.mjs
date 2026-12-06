@@ -85,13 +85,11 @@ export const COVERAGE = Object.freeze({
 });
 
 /**
- * Second lists that are still in the tree, each with why it is known. Part 4 fails on any other, and on a row here
- * that no longer matches (the list was moved to the one true list: delete the row).
+ * Second lists that are still in the tree, each { file, name, why }. Part 4 fails on any other, and on a row here that
+ * no longer matches (the list was moved to the one true list: delete the row). Empty since Dec 6 2026: the last one,
+ * layer 2's own pattern of sessions it never touches (deploy/watchdog/core.mjs), now asks the reader.
  */
-export const SECOND_LISTS = Object.freeze([
-  { file: 'deploy/watchdog/core.mjs', name: 'NEVER_TOUCH_SESSION',
-    why: 'layer 2 keeps its own pattern of the sessions it never switches accounts on (the Pipeline Autofixer and the overnight check-in). It must ask framework/core/standing-sessions.mjs instead; until then a new standing session is not known to layer 2.' },
-]);
+export const SECOND_LISTS = Object.freeze([]);
 
 // ------------------------------------------------------------------ the second-list detector (pure, self-tested below)
 
@@ -112,8 +110,8 @@ export const literalsOf = (entries) => entries.map((e) => ({ id: e.id, owner: St
  */
 export function secondLists(text, entries, { window = 6 } = {}) {
   const lines = codeLines(text); const out = []; const lits = literalsOf(entries);
-  // a function that asks the one list (`isStandingSession = (name) => …`) holds nothing
-  const isFunction = (l) => /=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>|=\s*(?:async\s+)?function\b/.test(l);
+  // a function (`isStandingSession = (name) => …`) or a value that asks the one list's reader holds nothing
+  const isFunction = (l) => /=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>|=\s*(?:async\s+)?function\b/.test(l) || /\b(?:isStandingSession|standingOf\w*)\(/.test(l);
   lines.forEach((l, i) => { const m = LIST_NAME.exec(l); if (m && !isFunction(l)) out.push({ line: i + 1, name: m[1], why: 'a constant that holds session names' }); });
   const hits = [];
   lines.forEach((l, i) => { const low = l.toLowerCase(); for (const x of lits) if (low.includes(x.lit.toLowerCase())) hits.push({ i, ...x }); });
@@ -326,6 +324,7 @@ function selfTest() {
   assert.deepEqual(names('// const ALLOWED_SESSIONS = ["axf-claude-loop", "keepalive"];\n * axf-claude-loop, keepalive\n# keepalive axf-claude-loop'), [], 'comments are not code');
   assert.deepEqual(names('standingSessions: standingRows(standing, sessions),\nconst sessions = await list();'), [], 'a field that carries the one list is not a second one');
   assert.deepEqual(names('if (isStandingSession(name)) return "protected";'), []);
+  assert.deepEqual(names('export const NEVER_TOUCH_SESSION = Object.freeze({ test: (name) => SS.isStandingSession(String(name)) });'), [], 'a value that asks the reader holds nothing');
   assert.deepEqual(names('export const isStandingSession = (name) => standingOf("session", name) !== null;'), [], 'a function that asks the list holds nothing');
 }
 

@@ -15,7 +15,7 @@
       "ignoreCase": true,
       "commands": true,
       "for": "The Pipeline Autofixer: it probes the pipeline and fixes what breaks. Never touched, whatever else is true.",
-      "owner": "apps/console-web/plugins/pipeline-autofixer"
+      "owner": "deploy/pipeline-autofixer"
     },
     {
       "id": "pipeline-autofixer-runs",
@@ -23,7 +23,7 @@
       "ignoreCase": true,
       "buildPattern": "autofix-*",
       "for": "The Pipeline Autofixer's own canary and fix runs, and the builds they make.",
-      "owner": "apps/console-web/plugins/pipeline-autofixer"
+      "owner": "deploy/pipeline-autofixer"
     },
     {
       "id": "tmux-keepalive",
