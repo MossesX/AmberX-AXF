@@ -1,0 +1,64 @@
+{
+  "set": "watchdog-dead-line-layout",
+  "assetType": "container",
+  "owner": "watchdog",
+  "options": [
+    {
+      "id": "card-first",
+      "label": "Status card first",
+      "notes": "As built. The status card (rule on or off, last host pass, the active build, ghost steps now) sits beside the three settings; the cleared log runs the full width under them. What is wrong right now is the first thing read. Phone: status, settings, then the log, one column.",
+      "shots": [
+        "dead-line-card-first-desktop.png",
+        "dead-line-card-first-phone.png"
+      ],
+      "data": {
+        "variant": "panel",
+        "header": "none",
+        "padding": "none",
+        "elevation": 0,
+        "collapsible": false,
+        "watchdog": {
+          "deadLineLayout": "card-first"
+        }
+      }
+    },
+    {
+      "id": "log-first",
+      "label": "Cleared log first",
+      "notes": "The cleared log on top at full width, so what the watchdog did overnight is the first thing read; the status card and the settings sit side by side under it. Phone: the log, status, then settings, one column.",
+      "shots": [
+        "dead-line-log-first-desktop.png",
+        "dead-line-log-first-phone.png"
+      ],
+      "data": {
+        "variant": "panel",
+        "header": "none",
+        "padding": "none",
+        "elevation": 0,
+        "collapsible": false,
+        "watchdog": {
+          "deadLineLayout": "log-first"
+        }
+      }
+    },
+    {
+      "id": "compact",
+      "label": "Compact",
+      "notes": "One status line (rule, last host pass, active build, ghost steps), a dense log right under it and the settings folded away until opened. The most log rows on one screen. Phone: the status line wraps, then the log; settings stay folded.",
+      "shots": [
+        "dead-line-compact-desktop.png",
+        "dead-line-compact-phone.png"
+      ],
+      "data": {
+        "variant": "panel",
+        "header": "none",
+        "padding": "none",
+        "elevation": 0,
+        "collapsible": false,
+        "watchdog": {
+          "deadLineLayout": "compact"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "watchdog",
+  "name": "Watchdog dead line",
+  "version": "1.0.0",
+  "description": "The Watchdog page toolbar: run the dead-line stage now (only what the timer does).",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "watchdog",
+    "builds"
+  ],
+  "data": {
+    "scope": "view:watchdog",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "dead-line",
+        "label": "Dead line",
+        "items": [
+          {
+            "id": "run",
+            "icon": "play",
+            "label": "Run now",
+            "action": "handler:watchdog.dead-line.run",
+            "enabledWhen": "ready",
+            "priority": 300,
+            "overflow": "never"
+          }
+        ]
+      }
+    ]
+  }
+}

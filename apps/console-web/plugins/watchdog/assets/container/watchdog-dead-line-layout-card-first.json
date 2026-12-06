@@ -1,0 +1,24 @@
+{
+  "$axf": "asset@1",
+  "type": "container",
+  "id": "watchdog-dead-line-layout-card-first",
+  "name": "watchdog-dead-line-layout: Status card first",
+  "version": "0.1.0",
+  "author": "UI Review choices",
+  "description": "As built. The status card (rule on or off, last host pass, the active build, ghost steps now) sits beside the three settings; the cleared log runs the full width under them. What is wrong right now is the first thing read. Phone: status, settings, then the log, one column.",
+  "tags": [
+    "ui-choice",
+    "choice-set:watchdog-dead-line-layout",
+    "choice-option:card-first"
+  ],
+  "data": {
+    "variant": "panel",
+    "header": "none",
+    "padding": "none",
+    "elevation": 0,
+    "collapsible": false,
+    "watchdog": {
+      "deadLineLayout": "card-first"
+    }
+  }
+}
