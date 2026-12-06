@@ -357,6 +357,14 @@ async def device_ws(ws: WebSocket) -> None:
         task.cancel()
 
 
+# ---- the overlay menu (overlay-menu@1): its routes and its commands on this link
+
+from . import overlay_menu  # noqa: E402
+
+router.include_router(overlay_menu.router)
+device_router.include_router(overlay_menu.device_router)
+
+
 # ---- capability
 
 plugin_services.provide("axf.phone@1", svc.PhoneCapability(), folder="phone-connect")

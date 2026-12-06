@@ -1,0 +1,28 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "overlay-menu-remote",
+ "name": "overlay-menu: Remote pad",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The four buttons side by side in one pad at the top of the panel, like a remote for the phone's menu, with the read-only state list (chip, since, file, reason) under it. Fastest to hit: every button is in the same place whatever the state. Phone: the pad wraps to two rows, the list stacks under it.",
+ "tags": [
+  "ui-choice",
+  "choice-set:overlay-menu",
+  "choice-option:remote"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "plain",
+  "padding": "sm",
+  "elevation": 0,
+  "collapsible": false,
+  "overlayMenu": {
+   "look": "remote",
+   "settingKey": "phone-connect.overlayMenu.look",
+   "view": "view:phone-connect-overlay-menu",
+   "shows": "button pad (toolbar) over a state list"
+  },
+  "builtFor": "plugin:phone-connect"
+ }
+}

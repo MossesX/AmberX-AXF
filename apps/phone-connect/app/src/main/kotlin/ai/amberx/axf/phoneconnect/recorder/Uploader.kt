@@ -29,9 +29,10 @@ object Uploader {
     private val worker = Executors.newSingleThreadExecutor()
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).readTimeout(30, TimeUnit.SECONDS).build()
 
-    fun queue(ctx: Context, file: File, part: Int, startedAt: Long, endedAt: Long) {
+    fun queue(ctx: Context, file: File, part: Int, startedAt: Long, endedAt: Long, mic: Boolean = false) {
         val meta = JSONObject().put("file", file.name).put("part", part).put("startedAt", RecordService.iso(startedAt)).put("endedAt", RecordService.iso(endedAt))
             .put("durationMs", endedAt - startedAt).put("session", RecordSession.session).put("group", RecordSession.group).put("note", RecordSession.note)
+            .put("mic", mic).apply { if (mic) put("tracks", JSONObject().put("left", TwoTrack.LEFT).put("right", TwoTrack.RIGHT)) }
         File(file.parentFile, "${file.name}.json").writeText(meta.toString())
         kick(ctx)
     }

@@ -1,0 +1,28 @@
+/* Phone Connect → Overlay menu: layout only; every control comes from the framework, every value from a token. */
+.axp-phone-connect-overlay__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); }
+.axp-phone-connect-overlay__phone { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: var(--fx-dens-gap-sm); }
+.axp-phone-connect-overlay__name { min-width: 0; overflow-wrap: anywhere; }
+.axp-phone-connect-overlay__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-phone-connect-overlay__meta { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-xs) var(--fx-dens-gap-md); min-width: 0; color: var(--fx-muted); font-size: var(--fx-type-scale-sm); overflow-wrap: anywhere; }
+.axp-phone-connect-overlay__reason { color: var(--fx-text); }
+.axp-phone-connect-overlay__act { display: flex; align-items: center; }
+.axp-phone-connect-overlay__row.is-unavailable .axp-phone-connect-overlay__name { color: var(--fx-muted); }
+.axp-phone-connect-overlay__note { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
+.axp-phone-connect-overlay__note p,
+.axp-phone-connect-overlay__note ul { margin: 0; }
+
+/* rows (default): one line per item, the button at the end */
+.axp-phone-connect-overlay__list { display: flex; flex-direction: column; }
+.axp-phone-connect-overlay__list .axp-phone-connect-overlay__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); padding: var(--fx-dens-gap-sm) 0; border-bottom: var(--fx-border-w) solid var(--fx-border); }
+.axp-phone-connect-overlay__list .axp-phone-connect-overlay__row:last-child { border-bottom: 0; }
+.axp-phone-connect-overlay__list .axp-phone-connect-overlay__head { flex: 1 1 12em; }
+.axp-phone-connect-overlay__list .axp-phone-connect-overlay__meta { flex: 2 1 16em; }
+.axp-phone-connect-overlay__list .axp-phone-connect-overlay__act { flex: 0 0 auto; }
+
+/* cards: one card per item */
+.axp-phone-connect-overlay__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: var(--fx-dens-gap-md); }
+.axp-phone-connect-overlay__grid .axp-phone-connect-overlay__row { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); height: 100%; }
+.axp-phone-connect-overlay__grid .axp-phone-connect-overlay__meta { flex: 1 1 auto; flex-direction: column; }
+
+/* remote: the four buttons in one pad, like the menu on the phone, the state list under it */
+.axp-phone-connect-overlay__pad { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); padding-bottom: var(--fx-dens-gap-md); border-bottom: var(--fx-border-w) solid var(--fx-border); }
