@@ -1,24 +1,24 @@
 {
-  "$axf": "asset@1",
-  "type": "container",
-  "id": "watchdog-dead-line-layout-compact",
-  "name": "watchdog-dead-line-layout: Compact",
-  "version": "0.1.0",
-  "author": "UI Review choices",
-  "description": "One status line (rule, last host pass, active build, ghost steps), a dense log right under it and the settings folded away until opened. The most log rows on one screen. Phone: the status line wraps, then the log; settings stay folded.",
-  "tags": [
-    "ui-choice",
-    "choice-set:watchdog-dead-line-layout",
-    "choice-option:compact"
-  ],
-  "data": {
-    "variant": "panel",
-    "header": "none",
-    "padding": "none",
-    "elevation": 0,
-    "collapsible": false,
-    "watchdog": {
-      "deadLineLayout": "compact"
-    }
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "watchdog-dead-line-layout-compact",
+ "name": "watchdog-dead-line-layout: Compact",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "One status line (rule, last host pass, active build, ghost steps), a dense log right under it and the settings folded away until opened. The most log rows on one screen. Phone: the status line wraps, then the log; settings stay folded.",
+ "tags": [
+  "ui-choice",
+  "choice-set:watchdog-dead-line-layout",
+  "choice-option:compact"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "watchdog": {
+   "deadLineLayout": "compact"
   }
+ }
 }
