@@ -26,6 +26,33 @@ test('install writes the 2.0 schedules, removes the retired ones, and is idempot
   assert.equal(cron.status({ dir: '/opt/axf', env }).ok, false);
 });
 
+test('install turns the recovery watchdog pass back on when its switches are off, and only reads when they are on', { skip: !cron.RECOVERY_CLI || !existsSync(join(cron.REPO_DIR, cron.RECOVERY_CLI)) }, () => {
+  // the case of Nov 30 – Dec 5 2026: the cron fires, every watch is off, no pass runs
+  const d = tmp();
+  const env = { AXF_PIPELINE_DIR: join(d, 'p'), AXF_WATCHDOGS_DIR: join(d, 'p'), AXF_WATCHDOG_DIR: join(d, 'r'), AXF_WATCHDOG_NOTIFY_LOG: join(d, 'alerts.jsonl') };
+  const cli = (...a) => spawnSync(process.execPath, [join(cron.REPO_DIR, cron.RECOVERY_CLI), ...a], { env: { ...process.env, ...env }, encoding: 'utf8' });
+  assert.equal(cli('set', 'enabled=off', 'sessions.enabled=off', '--by', 'test').status, 0);
+  const seen = cron.recoveryOn({ dir: cron.REPO_DIR, env, fix: false });
+  assert.deepEqual([seen.present, seen.on, seen.off], [true, false, ['enabled', 'sessions.enabled']]);
+  const fixed = cron.recoveryOn({ dir: cron.REPO_DIR, env });
+  assert.deepEqual([fixed.on, fixed.turned], [true, ['enabled', 'sessions.enabled']]);
+  const values = JSON.parse(cli('settings', '--json').stdout).values;
+  assert.equal(values.enabled, true); assert.equal(values['sessions.enabled'], true);
+  assert.equal(JSON.parse(readFileSync(join(d, 'p', 'build-watchdog-settings.json'), 'utf8')).setBy, 'installer');
+  // again: nothing to turn on, nothing written
+  const before = readFileSync(join(d, 'p', 'build-watchdog-settings.json'), 'utf8');
+  assert.deepEqual(cron.recoveryOn({ dir: cron.REPO_DIR, env }), { present: true, on: true, turned: [] });
+  assert.equal(readFileSync(join(d, 'p', 'build-watchdog-settings.json'), 'utf8'), before);
+  // no recovery watchdog in the checkout: nothing to do, not an error
+  assert.deepEqual(cron.recoveryOn({ dir: join(d, 'nowhere'), env }), { present: false, on: false, turned: [] });
+});
+
+test('layer 3 unit: systemd gives it longer than the heals it waits for', () => {
+  const unit = cron.systemdTexts('/opt/axf')['axf-watchdog-l3.service'];
+  const min = Number(/^TimeoutStartSec=(\d+)min$/m.exec(unit)?.[1]);
+  assert.ok(min * 60 > 320 + 620, `TimeoutStartSec=${min}min`);
+});
+
 test('layer 3: all alive is quiet; a stale layer 2 is healed; alert only after it failed 3 runs in a row', () => {
   const d = tmp();
   const alive = { cronUp: true, schedules: { ok: true }, layer2AgeMin: 1, tickAgeMin: 1, tickScript: true, layer2Procs: [], tickProcs: [] };
