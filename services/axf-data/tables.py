@@ -884,6 +884,17 @@ ACCOUNT_SWITCHES = RecordTable('account_switches', 'accounts', ACCOUNT_SWITCH_CO
                                'limit, or that waits for one; the matched message and the overflow flag in extra',
                                r'^switches/[^/]+\.json$')
 
+# lander-stall@1 (namespace `lander`): a lander line repeated N passes in a row with no change of head, PR or status
+# is a stall. The watchdog writes one row per stall (deploy/watchdog), acts on it and alerts the phone; the row stays
+# when the stall clears (state `cleared`, who cleared it and when). Rows only: no JSON data file is the source.
+LANDER_STALL_STATES = ('stalled', 'cleared')
+LANDER_STALL_COLS = [Col('schema', '$axf'), Col('id'), Col('build'), Col('line'), Col('passes', type='int'), Col('since'), Col('last_seen_at', 'lastSeenAt'),
+                     Col('state'), Col('action'), Col('alerted_at', 'alertedAt'), Col('cleared_by', 'clearedBy'), Col('cleared_at', 'clearedAt')]
+LANDER_STALLS = RecordTable('lander_stalls', 'lander', LANDER_STALL_COLS,
+                            'lander stalls (lander-stall@1, lander/stalls/<id>.json): one row per stall, a lander line repeated pass after pass with no change '
+                            '(build, line, passes, since, last seen, state stalled or cleared, the action taken, when the phone was alerted, who cleared it and when)',
+                            r'^stalls/[^/]+\.json$')
+
 # X Gallery (xgallery.amberxai.com; namespace `xgallery`, no-json-data@1): the photo and video gallery keeps everything
 # it shows as rows from its first write. One key is one row; keys under xgallery/:
 #   media/<id>.json                             xg_media        one photo or video; `blob` and `thumb` are the data-store
@@ -934,13 +945,13 @@ XG_SHARES = RecordTable('xg_shares', _XG, XG_SHARE_COLS,
 XG_TABLES = [XG_MEDIA, XG_ALBUMS, XG_ALBUM_ITEMS, XG_POSTS, XG_POST_MEDIA, XG_COMMENTS, XG_LIKES, XG_SHARES]
 
 TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
-                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES,
+                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES, LANDER_STALLS,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
                  *AUTOFIX_TABLES, FIXER_RUN_EVENTS, *XG_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
+BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'lander_stalls', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
             *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in XG_TABLES)}
 
 HOLDS = {
