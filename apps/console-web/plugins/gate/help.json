@@ -597,6 +597,18 @@
         "title": "What for",
         "text": "A short note on why this pass exists. It shows next to the pass in the list and in the history.",
         "kind": "field"
+      },
+      {
+        "target": "path",
+        "title": "Path",
+        "text": "Type a repo path to see what a build step touching it must pass before it finishes: every CI check that applies to that path, and what each generator must leave committed. Leave it empty to list every CI convention.",
+        "kind": "field"
+      },
+      {
+        "target": "clear-path",
+        "title": "Clear path",
+        "text": "Empties the Path box, so the list shows every CI convention again instead of only the checks for one path.",
+        "kind": "button"
       }
     ],
     "intros": [

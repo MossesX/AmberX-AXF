@@ -566,6 +566,12 @@
         "title": "Open Claude accounts",
         "text": "Opens Claude accounts, the one place an account is switched on or off. The pipeline only shows what it makes of each account.",
         "kind": "button"
+      },
+      {
+        "target": "re-read",
+        "title": "Re-read",
+        "text": "Reads the step’s last pre-flight result again: which checks ran, which passed or failed, and which generated files were left uncommitted. It only reads; no check is run again.",
+        "kind": "button"
       }
     ],
     "intros": []
