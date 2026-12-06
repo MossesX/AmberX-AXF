@@ -1,0 +1,12 @@
+/* Imports pages: layout only, theme tokens only. Controls keep the look their assets give them. */
+.tt-imports { min-width: 0; }
+.tt-imports__scroll { overflow-x: auto; min-width: 0; -webkit-overflow-scrolling: touch; }
+.tt-imports__name { display: flex; flex-direction: column; min-width: 0; }
+.tt-imports__name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-imports__num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tt-imports__when { white-space: nowrap; }
+.tt-imports__totals { display: grid; gap: var(--fx-dens-gap-2xl); grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fx-space) * 18)), 1fr)); margin: 0; }
+.tt-imports__total { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.tt-imports__total dt { color: var(--fx-muted); font-size: var(--fx-type-root-sm); }
+.tt-imports__total dd { margin: 0; font-size: var(--fx-type-root-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tt-imports__facts { margin: 0; overflow-wrap: anywhere; }
