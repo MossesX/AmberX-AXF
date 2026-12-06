@@ -154,6 +154,10 @@
         "to": "accounts/switches/{1}"
       },
       {
+        "re": "^amberx-axf/_data/lander/stalls/([^/]+\\.json)$",
+        "to": "lander/stalls/{1}"
+      },
+      {
         "re": "^amberx-axf/_data/(home-cards|agents|agent-slots|agent-swarm|listeners|amberx-notes|token-log|companion|walkthrough|framework|chat-viewer|control)/(.+)$",
         "to": "console/{1}/{2}"
       },
@@ -217,6 +221,8 @@
     "projects:amberx-axf/_data/ci-skip/other.json": null,
     "projects:amberx-axf/_data/accounts/switches/sw-20261130T101500-axf-demo-1a2b.json": "accounts/switches/sw-20261130T101500-axf-demo-1a2b.json",
     "projects:amberx-axf/_data/accounts/other.json": null,
+    "projects:amberx-axf/_data/lander/stalls/x-gallery-photo-video-gallery-app-2-20261206T011600.json": "lander/stalls/x-gallery-photo-video-gallery-app-2-20261206T011600.json",
+    "projects:amberx-axf/_data/lander/other.json": null,
     "projects:amberx-axf/_data/tracker.json": null,
     "projects:amberx-axf/_data/control/inventory.json": "console/control/inventory.json",
     "projects:amberx-axf/_data/unknown/x.json": null,

@@ -44,6 +44,7 @@ export const NAMESPACES = Object.freeze({
   phone: { label: 'Phone Connect devices, pairings, commands', kinds: ['record', 'journal'], pluginFolder: 'phone-connect', today: '.axf-console/plugins/phone-connect' }, // phone-connect@1: a core namespace kept in the plugin's folder: axf-not-plugin:phone-connect
   'ci-skip': { label: 'CI skip decisions and the hold on main', kinds: ['record'], today: '/projects/amberx-axf/_data/ci-skip' }, // ci-skip@1 skips/<id>.json, main-hold@1 main-hold.json
   accounts: { label: 'Claude account switch log', kinds: ['record'], today: '/projects/amberx-axf/_data/accounts' }, // account-switch@1 switches/<id>.json
+  lander: { label: 'Lander stalls', kinds: ['record'], today: '/projects/amberx-axf/_data/lander' }, // lander-stall@1 stalls/<id>.json: rows only (lander_stalls), no file is the source
   xgallery: { label: 'X Gallery media, albums, posts, comments, likes and share links', kinds: ['record', 'blob'], today: '' }, // no file anywhere: rows from the first write (xg_* tables), media bytes as blobs
   _meta: { label: 'Store state', kinds: ['record', 'journal'], internal: true, today: '' },
 });
