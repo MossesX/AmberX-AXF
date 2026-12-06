@@ -1,0 +1,33 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "watchdog-status-help",
+  "name": "Watchdog status help",
+  "version": "0.1.0",
+  "description": "Help mode entries of the Watchdog status console plugin (help@1).",
+  "author": "Brett",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:watchdog-status",
+    "entries": [
+      {
+        "target": "view:watchdog-status",
+        "title": "Watchdog status",
+        "text": "Every watcher of the pipeline in one place: when each last passed, whether that pass was ok or failed, and whether it has gone quiet. Below are the standing sessions and the builds that stand still.",
+        "kind": "screen"
+      },
+      {
+        "target": "watchdog-status",
+        "title": "Watchdog status settings",
+        "text": "How the Watchdog status page lays out the watchers (table, cards, or what needs a look first), and install and uninstall."
+      },
+      {
+        "target": "open-build",
+        "title": "Open build",
+        "text": "Opens the row of this stuck build, so you can see where it stands and act on it."
+      }
+    ]
+  }
+}
