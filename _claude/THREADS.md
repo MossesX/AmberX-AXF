@@ -853,40 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 11:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
-- 2026-12-06 11:07 UTC · `overlay-drop-down-mic-mute-call-record` → assigning-models (all) · orchestrator
-- 2026-12-06 11:07 UTC · `overlay-drop-down-mic-mute-call-record` → ready, note (all) · orchestrator
-- 2026-12-06 11:08 UTC · `overlay-drop-down-mic-mute-call-record` → sending (all) · orchestrator
-- 2026-12-06 11:08 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:08 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:08 UTC · `overlay-drop-down-mic-mute-call-record` → building (all) · orchestrator
-- 2026-12-06 11:09 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:09 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:09 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:10 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:10 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 11:11 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · watchdog
-- 2026-12-06 11:11 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 11:11 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:11 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:11 UTC · `overlay-drop-down-mic-mute-call-record` s3 done (all) · headless
-- 2026-12-06 11:12 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · watchdog
-- 2026-12-06 11:13 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:13 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:14 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:14 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:14 UTC · `overlay-drop-down-mic-mute-call-record` s4 undone (all) · orchestrator
-- 2026-12-06 11:14 UTC · `overlay-drop-down-mic-mute-call-record` s5 done (all) · headless
-- 2026-12-06 11:15 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:15 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:15 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:15 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:15 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:16 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:16 UTC · `overlay-drop-down-mic-mute-call-record` s6 done (all) · headless
-- 2026-12-06 11:16 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-06 11:17 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 11:17 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
 - 2026-12-06 11:17 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
 - 2026-12-06 11:17 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
 - 2026-12-06 11:17 UTC · `overlay-drop-down-mic-mute-call-record` s2 done (all) · headless
@@ -1253,6 +1219,40 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 18:09 UTC · `text-thread-viewer-johnny-amberxai-com` s6 done (all) · headless
 - 2026-12-06 18:09 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
 - 2026-12-06 18:09 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:10 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
+- 2026-12-06 18:10 UTC · `text-thread-viewer-johnny-amberxai-com` s8 done (all) · headless
+- 2026-12-06 18:10 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:10 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:10 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:10 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:11 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:12 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:13 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:13 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:13 UTC · `text-thread-viewer-johnny-amberxai-com` s12 done (all) · headless
+- 2026-12-06 18:13 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:14 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:15 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:15 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:16 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
+- 2026-12-06 18:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 18:16 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:18 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:18 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:19 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` s17 done (all) · headless
+- 2026-12-06 18:22 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:23 UTC · `lander-deadlock-fix` added (1 steps) (all) · Reel Rhonda
+- 2026-12-06 18:24 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
+- 2026-12-06 18:24 UTC · `lander-deadlock-fix` PR 1128, note (all) · orchestrator
+- 2026-12-06 18:24 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 18:25 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 
 ## Token passes (log)
 
