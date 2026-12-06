@@ -124,3 +124,27 @@ test('layer 2 run, the dead builds of Nov 21: waiting builds behind a failed act
   assert.match(alerts[0].title, /could not heal dead/);
   assert.ok(alerts[0].body.includes(L2.retryCommand('dead')) && / retry dead$/.test(L2.retryCommand('dead')), 'the alert carries the exact retry command');
 });
+
+test('audits: a failed audit says what failed in the log line, the action note and its one alert; the same failure again is not re-sent', async () => {
+  const A = await import('./audits.mjs');
+  assert.equal(A.reasonOf('✗ all pending a (repo:framework/plan/pending.json)\n✗ all queue x.work\n✗ all queue x.web'), '✗ all pending a (repo:framework/plan/pending.json) (+2 more failing)');
+  assert.equal(A.reasonOf('reading the store\nError: the builds store cannot be read'), 'Error: the builds store cannot be read');
+  assert.equal(A.reasonOf(''), 'no output');
+  assert.equal(A.resultLine({ id: 'verify', ok: false, code: 1, reason: '✗ numbers B-7 is held by a and b' }), 'verify:exit 1 (✗ numbers B-7 is held by a and b)');
+  assert.equal(A.resultLine({ id: 'verify', ok: true, code: 0, reason: '' }), 'verify:ok');
+  const d = tmp();
+  const env = { ...process.env, AXF_WATCHDOG2_DIR: join(d, 'wd'), AXF_WATCHDOG_NOTIFY_LOG: join(d, 'al'), AXF_WATCHDOG2_ANY_CHECKOUT: '1', AXF_WATCHDOG2_BUSY: '',
+    AXF_WATCHDOG2_AUDIT_CMD: 'if [ {id} = verify ]; then echo "✗ all pending old-item (repo:framework/plan/pending.json)"; echo "✗ all queue x.work"; exit 1; fi; echo fine' };
+  const run = () => spawnSync('node', [join(HERE, 'audits.mjs'), 'run', '--force'], { env, encoding: 'utf8' });
+  const first = run();
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /verify:exit 1 \(✗ all pending old-item \(repo:framework\/plan\/pending\.json\) \(\+1 more failing\)\) model-gate:ok build-origin:ok/);
+  run();
+  const alerts = readFileSync(join(d, 'al'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(alerts.length, 1, 'one alert for two failed rounds in a row');
+  assert.deepEqual([alerts[0].key, alerts[0].severity], ['watchdog:audit:verify', 'error']);
+  assert.match(alerts[0].body, /exited 1: ✗ all pending old-item/);
+  const notes = readFileSync(join(d, 'wd', 'actions.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => x.audit === 'verify');
+  assert.match(notes[0].note, /audit verify failed \(exit 1\): ✗ all pending old-item/);
+  assert.equal(JSON.parse(spawnSync('node', [join(HERE, 'audits.mjs'), 'status', '--json'], { env, encoding: 'utf8' }).stdout).audits.verify.reason.startsWith('✗ all pending old-item'), true);
+});

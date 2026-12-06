@@ -1377,8 +1377,17 @@ export function migrate(sources, { now = nowIso() } = {}) {
  * Everything in the sources that must be in the store, as checkable facts: [{ what, ok }]. Used by the dry-run report,
  * the real migration and the tests (no data lost).
  */
+/**
+ * Does this store carry the migration of the old files? Only a store `migrate` wrote has `migratedAt`. A store that was
+ * started empty (Dec 4 2026: the live store was started again, build numbers from B-0001) never held the old Pending
+ * lists and queues, so "everything from the old files is in the store" is not a rule for it.
+ */
+export const isMigratedStore = (store) => !!str(store?.migratedAt);
+
 export function verifyNothingLost(sources, store) {
   const out = [];
+  // a store that was never migrated holds nothing from the old files on purpose: nothing to compare (isMigratedStore)
+  if (!isMigratedStore(store)) return out;
   const has = (id, profile) => store.builds.some((b) => (b.id === id || b.pendingId === id || b.planRef === id) && b.profiles.includes(profile));
   const recOf = (id) => store.builds.find((b) => b.id === id || b.pendingId === id) ?? store.builds.find((b) => b.planRef === id);
   const allText = (b) => [b, ...b.copies.map((c) => c.data)].map((x) => JSON.stringify(x)).join('\n');
