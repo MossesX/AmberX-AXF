@@ -264,6 +264,22 @@ t('self-check: each account gets a state; blocked ones are the alert; a new prob
   const a = P.alertFor('selfcheck', { fixes: ['released x'], problems: sum.problems, line: sum.line });
   assert.equal(a.key, 'pipeline:selfcheck'); assert.equal(a.severity, 'warning'); assert.match(a.title, /fixed 1, 2 accounts can't work/); assert.match(a.body, /Can't use lim/);
 });
+t('checkDue: asked, back after downtime, stuck, routine sweep, in that order', () => {
+  const now = Date.parse('2026-11-30T12:00:00Z'); const ago = (m) => new Date(now - m * 60e3).toISOString();
+  const s = P.normSettings({});
+  assert.equal(s.selfCheckEveryMin, 30); assert.equal(s.selfCheckWakeMin, 5);
+  const fresh = { prevTickAt: ago(1), lastCheckAt: ago(2), now, settings: s };
+  assert.equal(P.checkDue(fresh), null, 'ticking, checked lately, not stuck: nothing');
+  assert.deepEqual(P.checkDue({ ...fresh, asked: { reason: 'console-load', by: 'console' } }), { reason: 'console-load', by: 'console' });
+  assert.match(P.checkDue({ ...fresh, prevTickAt: ago(12) }).reason, /back after 12 min down/);
+  assert.equal(P.checkDue({ ...fresh, stuck: true }).reason, 'queued builds wait, nothing launched');
+  assert.equal(P.checkDue({ ...fresh, lastCheckAt: ago(31) }).reason, 'routine sweep');
+  assert.equal(P.checkDue({ ...fresh, lastCheckAt: '' }).reason, 'routine sweep', 'never checked: check');
+  assert.equal(P.checkDue({ ...fresh, prevTickAt: '' }), null, 'the very first tick is not a wake-up');
+  const off = P.normSettings({ selfCheckEveryMin: 0, selfCheckWakeMin: 0 });
+  assert.equal(P.checkDue({ ...fresh, prevTickAt: ago(60), lastCheckAt: ago(600), settings: off }), null, 'both off');
+  assert.equal(P.normSettings({ selfCheckEveryMin: 99999 }).selfCheckEveryMin, 1440);
+});
 t('alertFor: idle keyed once, per-build run keys, every kind has a title', () => {
   const idle = P.alertFor('idle', { kind: 'stuck', reason: 'why' }); assert.equal(idle.key, 'pipeline:idle'); assert.equal(idle.severity, 'warning'); assert.equal(idle.source, 'pipeline');
   assert.equal(P.alertFor('idle', { kind: 'empty', reason: 'why' }).severity, 'info');
