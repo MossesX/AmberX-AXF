@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"build-priority","command":"node framework/spec/check-build-priority.mjs","applies":["framework/core/build-priority.mjs","framework/cli/agent-slots.mjs","framework/plan/builds-merge-core.mjs","framework/plan/builds-store-core.mjs","framework/spec/check-build-priority.mjs"],"rules":[{"text":"Priority has fixed levels; a build with none is backfilled Normal (Urgent when marked) and a stored value wins.","pattern":"framework/core/build-priority.mjs"},{"text":"Priority is an optional store field: dropped when bad, kept through a merge.","pattern":"framework/plan/builds-store-core.mjs"},{"text":"waitingOn lists what a build waits on from every source and leaves finished builds out.","pattern":"framework/core/build-priority.mjs"},{"text":"The agent queue starts the higher priority first, first in first out within a level; Move up wins.","pattern":"framework/cli/agent-slots.mjs"}],"generates":[]} */
 /* Priority tags: levels, backfill, what waits on a build, and the agent queue following priority. */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

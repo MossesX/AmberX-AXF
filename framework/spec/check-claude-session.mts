@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"claude-session","command":"npx -y tsx framework/spec/check-claude-session.mts","applies":["framework/libs/claude-session/**","apps/console-web/plugins/console-terminal/web/headless-core.ts","apps/console-web/src/axf/libs/claude-session/**","framework/spec/check-claude-session.mts"],"rules":[{"text":"The parts harvested from the console Terminal into framework/libs/claude-session are the same objects the Terminal exports, and the console's baked copy matches.","pattern":"framework/libs/claude-session/**"},{"text":"The companion helpers hold: conversations, models, budget, speech, interrupts, tool cards and the Molly to Gizmo rename.","pattern":"framework/libs/claude-session/core.ts"}],"generates":[]} */
 /**
  * check-claude-session — the shared Claude session library (framework/libs/claude-session, build gizmo-companion,
  * Nov 3 2026): the parts harvested from the console Terminal stay the same objects the Terminal exports, and the

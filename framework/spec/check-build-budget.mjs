@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"build-budget","command":"node framework/spec/check-build-budget.mjs","applies":["framework/core/build-budget.mjs","framework/spec/fixtures/build-budget.json","framework/spec/check-build-budget.mjs"],"rules":[{"text":"There is no spending cap until one is saved.","pattern":"framework/core/build-budget.mjs"},{"text":"A build's spend is every session of it; the day's spend is today's sessions.","pattern":"framework/core/build-budget.mjs"},{"text":"A stop is released when the cap allows the build again.","pattern":"framework/core/build-budget.mjs"},{"text":"The budget engine answers exactly what the fixture records; after changing it on purpose, regenerate the fixture and commit it.","pattern":"framework/spec/fixtures/build-budget.json"}],"generates":[{"command":"node framework/spec/check-build-budget.mjs --write","outputs":["framework/spec/fixtures/build-budget.json"]}]} */
 /**
  * build-budget@1 checks: the budget engine (framework/core/build-budget.mjs) against its fixture, so a port answers the
  * same, and the rules themselves (no cap until one is saved, a build's spend is every session of it, the day's spend

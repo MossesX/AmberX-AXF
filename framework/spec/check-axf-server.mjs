@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"axf-server","command":"node framework/spec/check-axf-server.mjs","applies":["framework/python/axf_server/**","framework/cli/plugin-catalog.mjs","framework/spec/fixtures/wall-signature.json","framework/spec/fixtures/plugin-package.json","framework/spec/check-axf-server.mjs"],"rules":[{"text":"The sign-in wall signature is X-Auth-Sig = v1.<ts>.<hex HMAC-SHA256>, within 120 s, with a secret of at least 32 characters; Node and Python answer what fixtures/wall-signature.json records.","pattern":"framework/spec/fixtures/wall-signature.json"},{"text":"plugin-package@1 checks answer what fixtures/plugin-package.json records, replayed against framework/cli/plugin-catalog.mjs verifyPackage so Node and Python cannot drift.","pattern":"framework/cli/plugin-catalog.mjs"}],"generates":[{"command":"node framework/spec/check-axf-server.mjs --write","outputs":["framework/spec/fixtures/wall-signature.json","framework/spec/fixtures/plugin-package.json"]}]} */
 /**
  * CI: the cross-language contracts of framework/python/axf_server, replayed in Node.
  *

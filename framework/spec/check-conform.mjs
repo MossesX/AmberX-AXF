@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"conform","command":"node framework/spec/check-conform.mjs","applies":["framework/cli/check-theme.mjs","framework/cli/scale-adopt.mjs","framework/spec/conform-baseline.json","framework/spec/check-conform.mjs"],"rules":[{"text":"check-theme.mjs fails on web CSS / TSX and Kotlin UI that uses literals instead of asset tokens, and names the token to use.","pattern":"framework/cli/check-theme.mjs"},{"text":"scale-adopt moves those literals onto tokens and the adopted code passes check-theme.","pattern":"framework/cli/scale-adopt.mjs"},{"text":"The frozen-code baseline lists only frozen code (Android Kotlin), never anything else.","pattern":"framework/spec/conform-baseline.json"}],"generates":[]} */
 /**
  * check-conform — self-test for the asset-conformance checks (shared rule "Handwritten code conforms to the asset
  * system", Brett, Oct 31 2026; build asset-conform):

@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"addons","command":"npx -y tsx framework/spec/check-addons.mts","applies":["**\/*.addon.json","**\/addons/*\/addon.json","framework/core/agents.ts","framework/spec/check-addons.mts"],"rules":[{"text":"Every bundled agent add-on (*.addon.json or addons/<id>/addon.json) passes validateAddon: agent-addon@1 tag, an id, only known sections, item ids.","pattern":"**\/*.addon.json"},{"text":"Every item inside an add-on passes validateAgentItem.","pattern":"**\/addons/*\/addon.json"},{"text":"No two add-ons in the repo share an id.","pattern":"**\/*.addon.json"}],"generates":[]} */
 /**
  * Every agent add-on bundled in this repo passes the framework's add-on contract (CI: npx -y tsx framework/spec/check-addons.mts).
  *

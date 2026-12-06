@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"builds-store-data","command":"node framework/spec/check-builds-store-data.mjs","applies":["framework/cli/builds-store.mjs","framework/cli/data-call.mjs","framework/core/data-store.mjs","framework/core/data-store-mode.mjs","services/axf-data/**","framework/spec/check-builds-store-data.mjs"],"rules":[{"text":"The builds store and its journal answer the same in local, shadow (mirrored store and journal), cutover and rollback mode.","pattern":"framework/cli/builds-store.mjs"},{"text":"In cutover the lock is a rev check on axf-data and history comes from the remote journal.","pattern":"framework/cli/builds-store.mjs"}],"generates":[]} */
 /**
  * builds-store on data-store@1: the builds store and journal in local, shadow, cutover (lock = rev check) and rollback
  * mode, against a real axf-data (services/axf-data started on a free port). Skipped with a note when Python or FastAPI

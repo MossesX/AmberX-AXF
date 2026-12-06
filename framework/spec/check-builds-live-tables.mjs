@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"builds-live-tables","command":"node framework/spec/check-builds-live-tables.mjs","applies":["framework/cli/builds-live.mjs","framework/cli/builds-store.mjs","framework/plan/builds-store-core.mjs","framework/spec/check-builds-live-tables.mjs"],"rules":[{"text":"Once the store is on axf-data's tables, the publish to main carries the live log, shipped manifests and new origins, never _claude/builds/store.json.","pattern":"framework/cli/builds-live.mjs"},{"text":"Pull and sync take nothing back from main's copy of store.json.","pattern":"framework/cli/builds-live.mjs"}],"generates":[]} */
 /**
  * builds-live once the store is on axf-data's tables (Nov 29 2026): the publish to main carries the live log, shipped
  * manifests and new origins, never store.json (18.9 MB, rewritten whole for every landing), and nothing is taken back

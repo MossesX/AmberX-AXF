@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"approvals","command":"npx -y tsx framework/spec/check-approvals.mts","applies":["framework/libs/approvals/**","framework/libs/hub/hub.ts","framework/libs/hub/source.ts","framework/spec/check-approvals.mts"],"rules":[{"text":"Approvals and held calls from the approvals feed come out as one list, with the specified badge words and times.","pattern":"framework/libs/approvals/core.ts"},{"text":"The deciding rules say who may approve or deny what, and the watcher reports changes in the feed.","pattern":"framework/libs/approvals/core.ts"}],"generates":[]} */
 /**
  * lib-approvals self-test: one list from the approvals feed (approvals + held calls), words and times, deciding rules,
  * the watcher. No network: every reply is hand-written.

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"builds-rows","command":"node framework/spec/check-builds-rows.mjs","applies":["framework/cli/builds-store.mjs","framework/cli/data-call.mjs","apps/console-web/plugins/build-orchestrator/build-rows.mjs","services/axf-data/**","framework/spec/check-builds-rows.mjs"],"rules":[{"text":"On axf-data, readBuild, queryBuilds and pipelineSummary ask GET /v1/rows/builds for the rows they need and never read the whole store.","pattern":"framework/cli/builds-store.mjs"},{"text":"An axf-data from before the rows route falls back to the store's key, found out once and not asked again.","pattern":"framework/cli/builds-store.mjs"}],"generates":[]} */
 /**
  * builds-store status reads are row queries (Nov 29 2026): on axf-data (cutover) readBuild, queryBuilds and
  * pipelineSummary ask GET /v1/rows/builds for the rows they need and never read the whole store; an axf-data from

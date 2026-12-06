@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"data-migrate","command":"node framework/spec/check-data-migrate.mjs","applies":["framework/cli/data-migrate.mjs","framework/cli/builds-store.mjs","framework/core/data-store.mjs","services/axf-data/**","framework/spec/check-data-migrate.mjs"],"rules":[{"text":"data-migrate is a dry run by default and takes a backup before it copies anything.","pattern":"framework/cli/data-migrate.mjs"},{"text":"After a migrate, verify shows the target equal to the source; a roll back from the backup restores it.","pattern":"framework/cli/data-migrate.mjs"},{"text":"A re-run is idempotent and follows later source writes.","pattern":"framework/cli/data-migrate.mjs"},{"text":"A forced mismatch (target edited, journal diverged) fails verify.","pattern":"framework/cli/data-migrate.mjs"}],"generates":[]} */
 /**
  * data-migrate on a seeded copy of real data, against a real axf-data (services/axf-data on a free port):
  * plan, migrate, verify, roll back from the backup, re-run idempotently, follow later source writes, and a forced

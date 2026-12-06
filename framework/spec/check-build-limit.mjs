@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"build-limit","command":"node framework/spec/check-build-limit.mjs","applies":["framework/cli/build-limit.mjs","framework/cli/agent-slots.mjs","apps/console-web/plugins/build-orchestrator/pipeline-core.mjs","deploy/claude-headless.sh","framework/spec/check-build-limit.mjs"],"rules":[{"text":"The hard build limit counts what really runs (claude -p trees, setups, reservations) and refuses the N+1st launch.","pattern":"framework/cli/build-limit.mjs"},{"text":"Only Brett sets the limit.","pattern":"framework/cli/build-limit.mjs"},{"text":"Only Queued builds take slots: the dispatch gate, agent-slots and the dispatcher's plan agree.","pattern":"apps/console-web/plugins/build-orchestrator/pipeline-core.mjs"},{"text":"deploy/claude-headless.sh refuses the N+1st launch even with the soft cap switched off.","pattern":"deploy/claude-headless.sh"}],"generates":[]} */
 /**
  * build-limit@1 checks: the hard build limit counts what really runs (claude -p trees, setups, reservations), refuses
  * the N+1st launch, is set by Brett only, the docker args, the slice unit, only Queued builds take slots (dispatch gate,

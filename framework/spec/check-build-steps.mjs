@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"build-steps","command":"node framework/spec/check-build-steps.mjs","applies":["framework/plan/pending-core.mjs","framework/plan/build-queue-core.mjs","framework/spec/check-build-steps.mjs"],"rules":[{"text":"Small-steps rule: a build is a list of step entries with done / doneAt; the `step` action ticks one and subPrompts replaces the list.","pattern":"framework/plan/pending-core.mjs"},{"text":"splitCheck / needsSplit flag a build whose steps are too big; stepsProgress and unsplitSteps count them.","pattern":"framework/plan/pending-core.mjs"},{"text":"The build queue's stepsAction and its view (steps, estimate, minutesLeft) agree with the pending list; steps survive the artifact round trip.","pattern":"framework/plan/build-queue-core.mjs"}],"generates":[]} */
 /**
  * check-build-steps — the small-steps rule (Oct 21 2026) in pending-core and build-queue-core:
  * step entries (done/doneAt), the `step` action, `subPrompts` replace, splitCheck / needsSplit / stepsProgress,

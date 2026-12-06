@@ -1,3 +1,4 @@
+/* axf-check@1 {"id":"data-store-migration","command":"node framework/spec/check-data-store.mjs","applies":["framework/core/data-store.mjs","framework/spec/fixtures/data-store-migration.json","framework/spec/check-data-store-migration.mjs"],"rules":[{"text":"Every console data source maps to a data-store@1 key as fixtures/data-store-migration.json records.","pattern":"framework/spec/fixtures/data-store-migration.json"},{"text":"The count and hash manifest check gates every namespace: a mismatch refuses the migration.","pattern":"framework/core/data-store.mjs"}],"generates":[{"command":"node framework/spec/check-data-store.mjs --write","outputs":["framework/spec/fixtures/data-store-migration.json"]}]} */
 /**
  * data-store-migration@1: the console's data sources → data-store@1 keys, and the count + hash manifest check that
  * gates every namespace. Run through check-data-store.mjs (`--write` regenerates the `example` block).
