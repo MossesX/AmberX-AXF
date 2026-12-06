@@ -1069,4 +1069,99 @@ t('alertFor attempt: an FYI per attempt, one key per attempt, a registered notif
   assert.ok(types.some((x) => x.id === 'pipeline.attempt' && a.key.startsWith(x.match.keyPrefix) && x.push === true));
 });
 
+// ---------------- nothing dead may hold the line: a failed active build steps aside, the queued build behind it launches
+{
+  const tmp = mkdtempSync(join(tmpdir(), 'axf-pipe-aside-'));
+  const launcher = join(tmp, 'launcher.sh');
+  writeFileSync(launcher, '#!/bin/sh\nname=""\nwhile [ $# -gt 0 ]; do case "$1" in --name) name="$2"; shift 2;; --) break;; *) shift;; esac; done\necho "started axf-$name in $PWD"\n');
+  chmodSync(launcher, 0o755);
+  const keep = { ...process.env };
+  for (const k of ['AXF_DISPATCH_TOKEN', 'AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_SESSION', 'AXF_PIPELINE_LOCKED']) delete process.env[k]; // a build session's own marks stay out
+  Object.assign(process.env, {
+    AXF_BUILDS_STORE: join(tmp, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off', AXF_BUILDS_EXPORT: '0', AXF_DATA_DIR: 'off', AXF_SHIPPED: 'off',
+    AXF_PIPELINE_DIR: join(tmp, 'pipe'), AXF_DISPATCH_DIR: join(tmp, 'pipe'), AXF_SLOTS_DIR: join(tmp, 'slots'), AXF_SLOTS_TMUX: 'off', AXF_BUILD_LOCK_TMUX: 'off',
+    AXF_PIPELINE_LAUNCHER: launcher, AXF_PIPELINE_WORKTREES: join(tmp, 'wt'), AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_CONSOLE: 'off', AXF_CREW_SAY: 'off', AXF_BUILD_LIMIT: 'off',
+    AXF_P2_SLOTS: '6', AXF_P2_ALIVE: '', AXF_P2_ACCOUNTS: JSON.stringify([{ name: 'a', usable: true, free: 6, running: 0, usageLeft: 0.9 }]),
+    AXF_PIPELINE_MAIN_HOLD: 'off', AXF_REAPER: 'off', AXF_WATCHDOG_TICK: 'off',
+  });
+  delete process.env.AXF_PIPELINE_ASIDE_AFTER_MIN;
+  const BS = await import('../../../../framework/cli/builds-store.mjs');
+  const P2 = await import('../../../../framework/core/pipeline-status.mjs');
+  const PL = await import('./pipeline.mjs'); // binds pipeline2.mjs
+  const F = await import('./pipeline2.mjs');
+  const get = (id) => BS.loadStore().builds.find((b) => b.id === id);
+  const send = (id) => BS.withStore((s) => { s.builds.push(SC.normBuild(P2.transition({ id, title: id, flow: P2.FLOW, steps: [P2.transition({ id: 's1', model: 'Opus', estimate: '5 min', text: `${id} work`, files: [id] }, 'pending', { kind: 'step', by: 'test' }).rec] }, 'pending', { by: 'test' }).rec)); return s; }, { by: 'test', action: 'test:add', note: id });
+  /** Put a build at `to` as the store's gate lets a writer do it, stamped `minAgo` minutes back. */
+  const put = (id, to, minAgo = 0) => BS.withStore((s) => { const b = s.builds.find((x) => x.id === id); Object.assign(b, P2.transition(b, to, { by: 'test', at: new Date(Date.now() - minAgo * 60e3).toISOString() }).rec); return s; }, { by: 'test', action: 'test:put', note: id });
+  const activeOf = () => P2.activeBuild(BS.loadStore().builds.filter((b) => b.flow === P2.FLOW && !b.deleted)).active?.id ?? '';
+
+  // the day of Dec 4 2026: one build takes the active place and fails at Running CI; another waits behind it
+  send('dead-holder'); F.advance();
+  send('queued-behind'); F.advance();
+  assert.equal(activeOf(), 'dead-holder'); assert.equal(get('queued-behind').status, 'split');
+  put('dead-holder', 'running-ci', 21); put('dead-holder', 'failed', 20);
+  assert.equal(get('dead-holder').failedFrom, 'running-ci');
+
+  await (async () => {
+    t('a failed build held the place: the pass alone starts nothing behind it (what every tick logged)', () => {
+      const r = F.advance();
+      assert.equal(r.active, 'dead-holder'); assert.equal(r.launched.length, 0); assert.equal(get('queued-behind').status, 'split');
+      assert.ok(r.waits.some((w) => w.id === 'queued-behind' && /waiting for dead-holder to land/.test(w.why)));
+    });
+    t('a failure younger than the wait keeps the place (the next pass retries it); attempts used up step aside at once', () => {
+      const fresh = { ...get('dead-holder'), statusAt: new Date().toISOString() };
+      assert.equal(PL.failedHolder(fresh), true);
+      assert.equal(PL.asideAfterMs({}), PL.ASIDE_AFTER_MIN * 60e3); assert.equal(PL.asideAfterMs({ AXF_PIPELINE_ASIDE_AFTER_MIN: '0' }), 0); assert.equal(PL.asideAfterMs({ AXF_PIPELINE_ASIDE_AFTER_MIN: 'x' }), PL.ASIDE_AFTER_MIN * 60e3);
+      assert.deepEqual(PL.stepAsideRound({ now: Date.parse(get('dead-holder').statusAt) + 60e3 }), []); // one minute after it failed: not yet
+      assert.equal(activeOf(), 'dead-holder');
+    });
+    t('tick: the failed active build steps aside and the queued build behind it launches on the same tick', () => {
+      const failedAt = get('dead-holder').statusAt;
+      const r = PL.tick();
+      assert.deepEqual(r.aside.map((a) => a.id), ['dead-holder']);
+      assert.equal(r.aside[0].line, `stepped aside: failed since ${failedAt} (at Running CI)`);
+      assert.equal(r.p2.active, 'queued-behind');
+      assert.ok(r.p2.launched.some((l) => l.id === 'queued-behind'), 'the queued build got a step session on this tick');
+      const dead = get('dead-holder');
+      assert.equal(dead.status, 'failed'); assert.equal(dead.failedFrom, 'running-ci'); assert.equal(dead.statusAt, failedAt); // failed as it was: its fix flow reads the same record
+      assert.equal(dead.aside.by, 'dispatcher'); assert.match(dead.aside.why, /^stepped aside: failed since /);
+      assert.ok(dead.notes.some((x) => /stepped aside: failed since .*gives up the active place/.test(x.text)));
+      assert.equal(P2.holdsActive(dead), true); assert.equal(P2.holdsPlace(dead), false); assert.equal(P2.isAside(dead), true);
+      assert.ok(['sending', 'building'].includes(get('queued-behind').status));
+      const log = readFileSync(join(process.env.AXF_PIPELINE_DIR, 'log.jsonl'), 'utf8');
+      assert.match(log, /"event":"stepped-aside","build":"dead-holder".*"line":"stepped aside: failed since /);
+    });
+    t('stepped aside is said once: the next tick has one active build, no breach, nothing more to step aside', () => {
+      const r = PL.tick();
+      assert.deepEqual(r.aside, []); assert.equal(r.p2.active, 'queued-behind');
+      assert.ok(!r.p2.waits.some((w) => /breach/.test(w.why)));
+      assert.equal(PL.stepAside('dead-holder').ok, false); assert.equal(PL.stepAside('queued-behind').ok, false); assert.equal(PL.stepAside('nope').ok, false);
+    });
+    t('its retry goes forward into the place only when the place is free; the mark counts for that one failure only', () => {
+      assert.throws(() => F.retryBuild('dead-holder', { by: 'test', why: 'CI again' }), /queued-behind holds the active place/);
+      assert.equal(get('dead-holder').status, 'failed');
+      put('queued-behind', 'archived'); // the place is free again
+      const r = F.retryBuild('dead-holder', { by: 'test', why: 'CI again' });
+      assert.equal(r.status, 'running-ci'); assert.equal(activeOf(), 'dead-holder'); assert.equal(P2.isAside(get('dead-holder')), false);
+      put('dead-holder', 'failed'); // it fails again, now: the old mark does not carry over, it holds the place until this failure is due
+      assert.equal(P2.isAside(get('dead-holder')), false); assert.equal(PL.failedHolder(get('dead-holder')), true);
+      assert.deepEqual(PL.stepAsideRound(), []);
+      assert.deepEqual(PL.stepAsideRound({ env: { AXF_PIPELINE_ASIDE_AFTER_MIN: '0' } }).map((a) => a.id), ['dead-holder']);
+      assert.equal(activeOf(), '');
+    });
+    t('a build on hold, an emergency build and a landed one are not failed holders', () => {
+      const b = { id: 'x', flow: P2.FLOW, status: 'failed', failedFrom: 'building', statusAt: now };
+      assert.equal(PL.failedHolder(b), true);
+      assert.equal(PL.failedHolder({ ...b, pipeline: { heldAt: now } }), false);
+      assert.equal(PL.failedHolder({ ...b, emergency: { at: now, by: 'brett' } }), false);
+      assert.equal(PL.failedHolder({ ...b, failedFrom: 'split' }), false);
+      for (const status of ['landed', 'archived', 'building', 'complete', 'rejected']) assert.equal(PL.failedHolder({ ...b, status }), false, status);
+      assert.equal(P2.isAside({ ...b, aside: { at: '2026-11-07T00:00:00.000Z', by: 'dispatcher', why: 'old' } }), false); // written before this failure
+    });
+  })();
+  for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];
+  Object.assign(process.env, keep);
+  rmSync(tmp, { recursive: true, force: true });
+}
+
 console.log(`pipeline: ${n} checks passed${e2e ? '' : dispatcherRetired ? ' (builds@1 dispatcher retired: its CLI end-to-end not run)' : ' (CLI end-to-end skipped)'}`);
