@@ -1,0 +1,33 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "lander-stall-panel-banner",
+ "name": "lander-stall-panel: Banner strip",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Each build as a full-width strip with a tone edge (danger stalled, warning watching): pass count, 'stalled since', the line, ahead/behind and the fetch failure on one more line, actions on the right. Reads as an alert at the top of Builds; the lightest look. Phone: the actions wrap under the text.",
+ "tags": [
+  "ui-choice",
+  "choice-set:lander-stall-panel",
+  "choice-option:banner"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "plain",
+  "padding": "sm",
+  "elevation": 0,
+  "collapsible": false,
+  "landerStall": {
+   "layout": "banner",
+   "action": "build-orchestrator.lander-stall-layout:banner",
+   "stallPasses": 5,
+   "record": "landerStall {build, pr, branch, line, passes, since, ahead, behind, fetch, watchdog}",
+   "actions": [
+    "merge-main",
+    "retry-fetch",
+    "release-place"
+   ],
+   "shows": "strip per build: pass chip, title, line, ahead/behind + fetch, actions"
+  }
+ }
+}
