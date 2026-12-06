@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"build-rules-seed","command":"node framework/cli/build-rules-migrate.mjs --check","applies":["_claude/builds/build-rules/**","framework/core/build-rules.mjs","framework/cli/build-rules-migrate.mjs"],"rules":[{"text":"Every inventoried builder rule is in the build rules seed store (build-rules@1): none is dropped. Rewriting the seed restamps every rule, so add a rule through the inventory and commit the seed only when --check asks for it.","pattern":"_claude/builds/build-rules/seed.json"}],"generates":[]} */
 /**
  * Build rules migration: the builder-rule inventory → the seed store (build-rules@1, framework/spec/BUILD-RULES.md).
  * Build build-rules-tab-gate-rules-vps-owns (Brett, Nov 15 2026: "put them all in that plugin").

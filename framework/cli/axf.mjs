@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"axf-validate","command":"node framework/cli/axf.mjs validate --framework","applies":["framework/assets/**","framework/schemas/**","framework/cli/build-engine.mjs"],"rules":[{"text":"Every framework asset is valid for its asset type's schema, and every asset id it refers to exists.","pattern":"framework/assets/\u002a/*.json"},{"text":"The JSON Schemas in framework/schemas/json are generated from the asset type schemas: regenerate them after a schema change, never edit them by hand.","pattern":"framework/schemas/json/**"}],"generates":[{"command":"node framework/cli/axf.mjs schemas","outputs":["framework/schemas/json/**"]}]} */
 /**
  * axf — command-line driver for the AmberX AXF build engine.
  *

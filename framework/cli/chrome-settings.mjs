@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"chrome-settings","command":"node framework/cli/chrome-settings.mjs check","applies":["framework/assets/settings/**","framework/core/engines/chrome-settings-rules.mjs","framework/schemas/shared-assets.json","apps/\u002a/src/assets/settings/**","apps/\u002a/axf.manifest.json"],"rules":[{"text":"Every app (the shared-assets apps and Expenses) carries a valid custom settings interface for every chrome type, extending the shared default.","pattern":"apps/\u002a/src/assets/settings/*.json"}],"generates":[{"command":"node framework/cli/chrome-settings.mjs backfill","outputs":["apps/\u002a/src/assets/settings/*.json"]}]} */
 /**
  * chrome-settings — every app has a custom settings interface for every chrome type (chrome-settings@1; Brett, Nov 4
  * 2026, build tab-group-assets, addendum 2: "there will be another one that will make a customized one for every app").

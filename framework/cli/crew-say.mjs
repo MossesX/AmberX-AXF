@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"crew-say","command":"node framework/cli/crew-say.mjs check","applies":["*\u002a/*.mjs","*\u002a/*.py","*\u002a/*.sh"],"rules":[{"text":"Every crewSay / crew_say / crew-say.mjs call names, as a literal, a section in the crew-sections registry that has an owner on the crew, and an event that section declares.","pattern":"*\u002a/*.{mjs,py,sh}"}],"generates":[]} */
 /**
  * crew-say: a section that acts on its own (the dispatcher, landing, the merge queue, deploys, backups…) posts its key
  * events in the crew's group chat as the employee who owns it (Brett, Nov 11 2026: "Every everything has to have an
