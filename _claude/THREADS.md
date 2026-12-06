@@ -853,35 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 07:47 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
-- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → assigning-models (all) · orchestrator
-- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → ready, note (all) · orchestrator
-- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → sending (all) · orchestrator
-- 2026-12-06 07:47 UTC · `why-jam-went-unseen-watchdog-blind` → building (all) · orchestrator
-- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:48 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:49 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:49 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
-- 2026-12-06 07:50 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · watchdog
-- 2026-12-06 07:52 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:52 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:54 UTC · `fix-rules-first-every-build-step-knows` note (all) · watchdog
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
-- 2026-12-06 07:56 UTC · `why-jam-went-unseen-watchdog-blind` s1 done (all) · headless
-- 2026-12-06 07:57 UTC · `why-jam-went-unseen-watchdog-blind` s7 done (all) · headless
-- 2026-12-06 07:57 UTC · `why-jam-went-unseen-watchdog-blind` s4 done (all) · headless
-- 2026-12-06 07:58 UTC · `fix-rules-first-every-build-step-knows` note (all) · watchdog
-- 2026-12-06 07:58 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
 - 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
 - 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · orchestrator
 - 2026-12-06 07:59 UTC · `why-jam-went-unseen-watchdog-blind` s5 done (all) · headless
@@ -1253,6 +1224,35 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 16:07 UTC · `lander-build-s-second-pr-never-gets-ci` → sending (all) · orchestrator
 - 2026-12-06 16:08 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
 - 2026-12-06 16:08 UTC · `lander-build-s-second-pr-never-gets-ci` → building (all) · orchestrator
+- 2026-12-06 16:09 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:09 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:09 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `axhub-raise-per-project-memory-file-cap` note (fresh-dec-4) · watchdog
+- 2026-12-06 16:09 UTC · `fix-x-gallery-mockup-build-put-live-demo` note (fresh-dec-4) · watchdog
+- 2026-12-06 16:09 UTC · `orchestrator-table-leaves-out-builds-x` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `orchestrator-rows-one-short-line-each` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `plan-studio-rows-one-short-line-each` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `notes-field-word-wrap-when-plan-item` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `setting-open-plan-item-expanded-row` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 16:09 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
+- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` s1 done (all) · headless
+- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` s4 done (all) · headless
+- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` s2 done (all) · headless
+- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:14 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 16:17 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:17 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
+- 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` → merging-main (all) · lander
+- 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
