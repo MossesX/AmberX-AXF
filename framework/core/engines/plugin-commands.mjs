@@ -409,12 +409,18 @@ export function pluginControlCommand(folder, cmd, input = {}, extra = {}) {
   return { $axf: 'control@1', op: 'act', target: cmd.kind === 'read' ? 'plugins.reads' : 'plugins.commands', path: `${folder}/${cmd.id}`, action: cmd.kind === 'read' ? 'read' : 'run', input, ...extra };
 }
 
-/** MCP tools: one per command of every enabled console plugin (`<plugin>_<command>`), annotations from its effect. */
+/**
+ * MCP tools: one per command of every enabled console plugin (`<plugin>_<command>`), annotations from its effect.
+ * The reads every plugin gets by itself (info, data, data-file) are not tools: plugin_read answers them
+ * (`<plugin>/info`, `<plugin>/data`, `<plugin>/data-file`), and their old tool names still answer through
+ * `pluginToolAliases()`, so the list is the plugins' real commands.
+ */
 export function pluginCommandTools(registry) {
   const tools = []; const taken = new Set(PLUGIN_GENERIC_TOOLS);
   for (const p of registry?.plugins ?? []) {
     if (p.app !== 'console-web' || p.enabled === false) continue;
     for (const c of p.commands) {
+      if (c.source === 'auto') continue;
       tools.push({
         name: c.tool && !taken.has(c.tool) ? c.tool : commandToolName(p.folder, c.id), title: `${p.name}: ${c.title}`.slice(0, 120),
         description: `${c.description || c.title}${c.confirm ? ' Needs a confirm token: the first call answers confirmation_required with one; call again with confirm set to it.' : ''}${c.context ? ' Acts on a row or selection: pass it in input.args.' : ''} (control@1 ${c.kind === 'read' ? 'plugins.reads read' : 'plugins.commands run'} ${p.folder}/${c.id})`.slice(0, 1000),
@@ -426,6 +432,24 @@ export function pluginCommandTools(registry) {
     }
   }
   return tools;
+}
+
+/**
+ * The tool names that are no longer listed but still answer: `{ <plugin>_info | _data | _data_file: '<plugin>/<read>' }`,
+ * the plugin_read path each one runs. A name a listed tool has is never an alias.
+ */
+export function pluginToolAliases(registry) {
+  const listed = new Set([...PLUGIN_GENERIC_TOOLS, ...pluginCommandTools(registry).map((t) => t.name)]);
+  const aliases = {};
+  for (const p of registry?.plugins ?? []) {
+    if (p.app !== 'console-web' || p.enabled === false) continue;
+    for (const c of p.commands) {
+      if (c.source !== 'auto') continue;
+      const name = commandToolName(p.folder, c.id);
+      if (!listed.has(name) && !(name in aliases)) aliases[name] = `${p.folder}/${c.id}`;
+    }
+  }
+  return aliases;
 }
 
 /** REST: GET /api/control/<plugin>/<read> (input as query parameters), POST /api/control/<plugin>/<command> (input as the body). */
