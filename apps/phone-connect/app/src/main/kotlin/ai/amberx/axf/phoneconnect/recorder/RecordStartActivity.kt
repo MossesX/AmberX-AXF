@@ -26,7 +26,7 @@ class RecordStartActivity : Activity() {
             startForegroundService(Intent(this, RecordService::class.java).setAction(RecordService.ACTION_START)
                 .putExtra(RecordService.EXTRA_CODE, resultCode).putExtra(RecordService.EXTRA_DATA, data))
         } else {
-            RecordSession.refused("You said no to recording the phone's sound.")
+            RecordSession.refused("No MediaProjection consent: the phone's \"record or cast\" prompt was declined or closed.")
         }
         finish()
     }
