@@ -1,11 +1,11 @@
 /**
  * X Gallery console plugin (web part): the page Apps → X Gallery (`view:xgallery`), its settings tab under
- * Settings → Plugins, its menu entries and its actions. The page itself, and the panel loader, is ../index.tsx.
+ * Settings → Plugins, its menu entries and its actions. The page itself, and the panel loader, is ./page.tsx.
  */
 import type { AxfRuntime, SettingsGroup } from '@console/axf/core';
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
-import { panelIds, XGalleryConsole } from '../index';
+import { panelIds, XGalleryConsole } from './page';
 import { APP_URL_DEFAULT, FOLDER, KEYS, page, PLUGIN_ID, readSettings, restartApp, TITLE, UPLOAD_CAP_DEFAULT, UPLOAD_CAP_MAX, UPLOAD_CAP_MIN, VIEW_ID } from './api';
 import { appMenu } from './menu';
 

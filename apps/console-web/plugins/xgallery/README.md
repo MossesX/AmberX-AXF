@@ -13,7 +13,7 @@ panel file that another step adds.
 
 ```
 plugin.json  help.json  notify.json  install.mjs  uninstall.mjs  test.py
-index.tsx                  the page: finds panels/*.panel.tsx (import.meta.glob) and shows them in one TabGroup
+web/page.tsx               the page: finds panels/*.panel.tsx (import.meta.glob) and shows them in one TabGroup
 panels/overview.panel.tsx  status, owner or visitor, the link into the app, counts
 web/index.tsx              the plugin library the console loads: view, nav, settings, menu, actions
 web/api.ts                 what panels share: the API client, settings, the panel contract, the tab store

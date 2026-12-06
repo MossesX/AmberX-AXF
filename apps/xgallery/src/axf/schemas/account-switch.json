@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amberx.ai/axf/schemas/account-switch.json",
+  "title": "account-switch@1: one job that moved to another Claude account on a credit or usage limit, or that waits for one",
+  "description": "Written by `deploy/claude-workers.mjs switch` through framework/core/data-files.mjs into the data-store namespace `accounts` (key accounts/switches/<id>.json, table account_switches; one row per switch, no-json-data@1). The model is the job's assigned model and never changes across a switch. Spec framework/spec/ACCOUNT-SWITCH.md; engine framework/core/account-switch.mjs (normSwitchRecord).",
+  "type": "object",
+  "required": ["$axf", "id", "jobKind", "job", "build", "from", "to", "model", "why", "at", "outcome"],
+  "additionalProperties": true,
+  "properties": {
+    "$axf": { "const": "account-switch@1" },
+    "id": { "type": "string", "pattern": "^sw-[A-Za-z0-9][A-Za-z0-9._-]{0,115}$", "description": "The row key: sw-<yyyymmddThhmmss>-<job slug>-<4 hex>" },
+    "jobKind": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$", "examples": ["build-step", "lander-fix", "autofixer", "split"], "description": "What was running. An open word list: build-step | lander-fix | autofixer | split today." },
+    "job": { "type": "string", "minLength": 1, "maxLength": 160, "description": "The job's own id: the tmux session, the fix session, the Autofixer run, the split call" },
+    "build": { "type": "string", "maxLength": 120, "description": "Build id, \"\" when the job has none" },
+    "step": { "type": "string", "maxLength": 80, "description": "Step id when known, else \"\"" },
+    "from": { "$ref": "#/$defs/account", "description": "The account that hit its limit" },
+    "to": { "$ref": "#/$defs/accountOrEmpty", "description": "The account that took over; \"\" while the job waits" },
+    "toKind": { "enum": ["subscription", "api", ""] },
+    "model": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{0,39}$", "description": "The job's assigned model (model-policy names, lower case). Never changed by a switch." },
+    "why": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$", "examples": ["credits", "usage-limit"], "description": "The limit detector's kind. An open word list: credits | usage-limit today." },
+    "detail": { "type": "string", "maxLength": 300, "description": "The message line that matched" },
+    "at": { "$ref": "#/$defs/iso", "description": "When the switch was decided" },
+    "resetAt": { "$ref": "#/$defs/isoOrEmpty", "description": "When the from-account works again" },
+    "outcome": { "enum": ["switched", "waiting", "resumed", "dropped"], "description": "switched = went on at once on `to`; waiting = parked, no account has the model; resumed = a waiting job the retry pass started again; dropped = a waiting job that no longer exists" },
+    "waitReason": { "type": "string", "pattern": "^$|^[a-z][a-z0-9-]{0,39}$", "examples": ["no-accounts", "all-tried", "model-unavailable", "api-only", "all-limited"], "description": "Why the job waits; \"\" unless it waited" },
+    "retryAt": { "$ref": "#/$defs/isoOrEmpty", "description": "Waiting: the first time an account with the model frees up" },
+    "resumedAt": { "$ref": "#/$defs/isoOrEmpty" },
+    "resumedOn": { "$ref": "#/$defs/accountOrEmpty", "description": "The account a waiting job resumed on" },
+    "overflow": { "type": "boolean", "description": "The API overflow setting (claudeAccounts.apiOverflow) when the decision was made" },
+    "by": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$", "examples": ["launcher", "watchdog", "lander", "autofixer", "pipeline", "retry", "cli"], "description": "Who decided. An open word list." }
+  },
+  "allOf": [
+    { "if": { "properties": { "outcome": { "const": "switched" } } }, "then": { "properties": { "to": { "$ref": "#/$defs/account" } } } },
+    { "if": { "properties": { "outcome": { "const": "waiting" } } }, "then": { "properties": { "to": { "const": "" }, "waitReason": { "minLength": 1 } }, "required": ["waitReason"] } },
+    { "if": { "properties": { "outcome": { "const": "resumed" } } }, "then": { "properties": { "resumedOn": { "$ref": "#/$defs/account" } }, "required": ["resumedOn", "resumedAt"] } }
+  ],
+  "$defs": {
+    "account": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+    "accountOrEmpty": { "type": "string", "pattern": "^$|^[a-z0-9][a-z0-9-]{0,31}$" },
+    "iso": { "type": "string", "format": "date-time" },
+    "isoOrEmpty": { "type": "string", "description": "ISO date-time, or \"\" for none" }
+  }
+}

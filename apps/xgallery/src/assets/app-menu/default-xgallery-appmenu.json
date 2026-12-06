@@ -1,0 +1,51 @@
+{
+  "$axf": "asset@1",
+  "type": "app-menu",
+  "id": "default-xgallery-appmenu",
+  "name": "X Gallery application menu (default)",
+  "version": "1.0.0",
+  "description": "X Gallery's own default application menu, locked until another one built for xgallery is picked (app-menus@1). Started from \"standard-desktop\".",
+  "author": "AmberX AXF",
+  "tags": [
+    "default",
+    "app-menus@1",
+    "app:xgallery",
+    "desktop"
+  ],
+  "data": {
+    "menus": [
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "next-color",
+            "label": "Next color theme",
+            "icon": "palette",
+            "action": "swap:color-theme:next",
+            "shortcut": "Alt+C"
+          },
+          {
+            "id": "settings",
+            "label": "Settings",
+            "icon": "settings",
+            "action": "app.settings"
+          }
+        ]
+      },
+      {
+        "id": "help",
+        "label": "Help",
+        "items": [
+          {
+            "id": "about",
+            "label": "About",
+            "icon": "info",
+            "action": "help.about"
+          }
+        ]
+      }
+    ],
+    "builtFor": "app:xgallery"
+  }
+}
