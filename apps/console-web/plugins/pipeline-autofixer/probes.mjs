@@ -22,13 +22,21 @@
  * AXF_PROBE_DATA the hub data folder (/projects/amberx-axf/_data); AXF_PROBE_TICK_STALE_MIN (5), AXF_PROBE_LOCK_WAIT_SEC
  * (180), AXF_PROBE_QUEUED_MIN (15), AXF_PROBE_BUILDING_MIN (20), AXF_PROBE_BUILT_MIN (30), AXF_PROBE_FAILED_MIN (30),
  * AXF_PROBE_LANDING_MIN (180), AXF_PROBE_SESSION_MIN (10), AXF_PROBE_RECENT_DAYS (3), AXF_PROBE_DISK_GB (10),
- * AXF_PROBE_DISK_PCT (92), AXF_PROBE_MEM_GB (the agent-slots floor, else 2), AXF_PROBE_TIMEOUT_SEC (120).
+ * AXF_PROBE_DISK_PCT (92), AXF_PROBE_MEM_GB (the agent-slots floor, else 2), AXF_PROBE_TIMEOUT_SEC (120);
+ * AXF_PROBE_IDLE_TICKS (10: ticks in a row that launched nothing before dispatcher-idle looks for a dead holder),
+ * AXF_PROBE_GHOST_MIN (5: how long a building step may have no session), AXF_PROBE_RECOVERY_PERIODS (2: the recovery
+ * watchdog's host pass may be this many of its periods old), AXF_PROBE_TICK_LOG (/var/log/axf-orchestrator-tick.log).
+ *
+ * Nothing dead may hold the line (Dec 4-5 2026: a failed build held the active place and a step said building with no
+ * session for a day, 6 slots free, "launched 0" every minute). Three checks see that and none of them fixes it here:
+ * dispatcher-idle, stuck-building and recovery-watchdog each name the Watchdog's dead-line stage as the fixer
+ * (`data.fixer`), so there is one place that clears a dead holder or a ghost step, with its alert.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statfsSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, statSync, statfsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = resolve(process.env.AXF_PROBE_ROOT || join(dirname(SELF), '..', '..', '..', '..'));
@@ -47,6 +55,9 @@ const T = {
   diskGb: num('AXF_PROBE_DISK_GB', 10),
   diskPct: num('AXF_PROBE_DISK_PCT', 92),
   timeoutSec: num('AXF_PROBE_TIMEOUT_SEC', 120),
+  idleTicks: num('AXF_PROBE_IDLE_TICKS', 10),
+  ghostMin: num('AXF_PROBE_GHOST_MIN', 5),
+  recoveryPeriods: num('AXF_PROBE_RECOVERY_PERIODS', 2),
 };
 export const SEVERITIES = ['critical', 'high', 'medium', 'low'];
 const CLI = {
@@ -58,8 +69,22 @@ const CLI = {
   orchestrator: 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs', // axf-plugin:build-orchestrator
   landingLine: 'framework/spec/check-landing-line.mjs',
   gateRules: 'framework/spec/check-gate-rules.mjs',
+  recovery: 'apps/console-web/plugins/build-orchestrator/watchdog.mjs', // axf-plugin:build-orchestrator
 };
 const PIPELINE_LOCK = process.env.AXF_PIPELINE_LOCK || '/run/axf-pipeline.lock';
+const TICK_LOG = process.env.AXF_PROBE_TICK_LOG || '/var/log/axf-orchestrator-tick.log';
+
+/**
+ * The one fixer of a dead holder, a ghost step and a recovery watchdog that stopped passing: the Watchdog's dead-line
+ * stage. A failing check names it (suggestedFix and data.fixer) and changes nothing itself.
+ */
+export const DEAD_LINE_FIXER = Object.freeze({
+  stage: 'dead-line', capability: 'watchdog.dead-line',
+  cli: 'apps/console-web/plugins/watchdog/watchdog.mjs', // axf-plugin:watchdog
+  api: 'POST /api/plugins/watchdog/dead-line/run', // axf-plugin:watchdog
+});
+const deadLineFix = (rule, what) => `Fixer: the Watchdog's dead-line stage (rule ${rule}): ${what} Do not clear it by hand and do not write a second fix here: run a watchdog pass (\`node ${DEAD_LINE_FIXER.cli} run\`, or ${DEAD_LINE_FIXER.api}) and re-run this probe. Still failing after a pass means the stage itself is broken or switched off (Settings → Plugins → Watchdog, watchdog.deadLine.enabled): fix the stage through the fix cycle, not the symptom.`;
+const fixer = (rule) => ({ ...DEAD_LINE_FIXER, rule });
 
 // ---------------------------------------------------------------------------------------------------------- helpers
 
@@ -94,6 +119,51 @@ async function cli(rel, args = [], opts = {}) {
 const cliWhy = (r, what) => (r.missing ? `${what}: ${clip(r.err, 200)}` : r.timedOut ? `${what} did not answer in ${Math.round(r.ms / 1000)} s` : `${what} exited ${r.code}: ${clip(r.err || r.out, 300)}`);
 const memo = (fn) => { let p; return () => (p ??= fn()); };
 
+/**
+ * The dispatcher's tick lines, oldest first: "tick <iso> · launched N[ · launch failed K] · pipeline 2.0: active <id>,
+ * launched M" (or "pipeline 2.0 failed: …"). → [{ at, launched (both counts), active, error }]
+ */
+export function parseTicks(text) {
+  const out = [];
+  for (const line of String(text ?? '').split('\n')) {
+    const m = /^tick (\S+) · launched (\d+)/.exec(line); if (!m) continue;
+    const p2 = /pipeline 2\.0: active (\S+?), launched (\d+)/.exec(line); const bad = /pipeline 2\.0 failed: (.*)$/.exec(line);
+    out.push({ at: m[1], launched: Number(m[2]) + (p2 ? Number(p2[2]) : 0), active: p2 && p2[1] !== 'none' ? p2[1] : '', error: bad ? clip(bad[1], 200) : '' });
+  }
+  return out;
+}
+/** The ticks at the end of the list that launched nothing: { count, since, active (the build the last tick named) }. */
+export function idleRun(ticks) {
+  let count = 0;
+  for (let i = ticks.length - 1; i >= 0 && ticks[i].launched === 0; i -= 1) count += 1;
+  const last = ticks[ticks.length - 1];
+  return { count, since: count ? ticks[ticks.length - count].at : '', active: last?.active || '', lastAt: last?.at || '', error: last?.error || '' };
+}
+/** The end of a file as text (the tick log grows for ever; a probe only needs its last ticks). */
+function tailText(file, bytes = 262144) {
+  let fd;
+  try {
+    const size = statSync(file).size; const len = Math.min(size, bytes); const buf = Buffer.alloc(len);
+    fd = openSync(file, 'r'); readSync(fd, buf, 0, len, size - len);
+    return buf.toString('utf8');
+  } catch { return null; } finally { if (fd !== undefined) { try { closeSync(fd); } catch { /* closed */ } } }
+}
+const isClaude = (p) => p.comm === 'claude' || /(^|\/)claude(\s|$)/.test(p.args || '');
+const cwdOf = (p) => { if (p.cwd !== undefined) return p.cwd || ''; try { return readlinkSync(`/proc/${p.pid}/cwd`); } catch { return ''; } };
+/**
+ * What runs one step: its tmux session (the one the step recorded, or the dispatcher's axf-<build>--<step>[--<agent>])
+ * and its claude processes (named for the step, or working in its worktree). `tm` and `procs` as ctx.tmux / ctx.procs.
+ */
+export function stepLiveness(build, step, tm, procs) {
+  const key = `${build}--${step.id}`; const name = `axf-${key}`;
+  const sessions = (tm || []).filter((t) => !t.dead && (t.name === step.tmux || t.name === name || t.name.startsWith(`${name}--`))).map((t) => t.name);
+  const named = new RegExp(`(^|[^A-Za-z0-9-])(axf-)?${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`);
+  const pids = (procs || []).filter((p) => isClaude(p) && (named.test(p.args || '') || (step.worktree && cwdOf(p) === step.worktree))).map((p) => p.pid);
+  return { sessions, pids, live: sessions.length > 0 || pids.length > 0 };
+}
+/** When the step's current run started building: its last `building` line in the status log, else statusAt. */
+const stepStarted = (s) => { const log = (Array.isArray(s.statusLog) ? s.statusLog : []).filter((l) => l?.status === 'building'); return log.length ? log[log.length - 1].at : s.statusAt || ''; };
+
 /** The readers probes share; each runs at most once per context. */
 export function makeContext() {
   const ctx = { root: ROOT, data: DATA, now: Date.now(), host: hostname(), thresholds: T };
@@ -115,6 +185,34 @@ export function makeContext() {
     if (r.code !== 0) return [];
     return r.out.split('\n').filter(Boolean).map((l) => { const [name, created, dead, panePid, cmd] = l.split('\t'); return { name, created: +created * 1000, dead: dead === '1', panePid: +panePid, cmd }; });
   });
+  /** The dispatcher's last ticks from its log (parseTicks), or null when the log is not here. */
+  ctx.ticks = memo(async () => { const text = tailText(TICK_LOG); return text == null ? null : parseTicks(text); });
+  /**
+   * Build records with their steps, read from the builds store in a child process (read-only): { ok, why, builds:
+   * [{ id, number, status, statusAt, heldAt, aside, steps: [{ id, status, tmux, worktree, statusAt, statusLog }] }] }.
+   * A build the store does not have is left out.
+   */
+  const records = new Map();
+  ctx.records = (ids) => {
+    const k = [...new Set(ids)].sort().join(',');
+    if (!records.has(k)) {
+      records.set(k, (async () => {
+        const store = join(ROOT, CLI.store);
+        if (!existsSync(store)) return { ok: false, why: `${CLI.store} is not in ${ROOT}`, builds: [] };
+        const code = `const { readBuild } = await import(${JSON.stringify(pathToFileURL(store).href)}); const out = [];
+for (const id of ${JSON.stringify(k ? k.split(',') : [])}) { let b = null; try { b = await readBuild(id); } catch { b = null; } if (!b) continue;
+  out.push({ id: b.id, number: b.number || '', status: b.status || '', statusAt: b.statusAt || '', heldAt: b.heldAt || '', aside: b.aside || null,
+    steps: (b.steps || []).map((s) => ({ id: s.id, status: s.status || '', tmux: s.tmux || '', worktree: s.worktree || '', statusAt: s.statusAt || '', statusLog: (s.statusLog || []).slice(-6) })) }); }
+process.stdout.write(JSON.stringify(out));`;
+        const r = await sh(process.execPath, ['--input-type=module', '-e', code], { timeoutSec: 90 });
+        let builds = null; try { builds = JSON.parse(r.out); } catch { /* not JSON */ }
+        return Array.isArray(builds) ? { ok: true, why: '', builds } : { ok: false, why: cliWhy(r, 'reading the builds store'), builds: [] };
+      })());
+    }
+    return records.get(k);
+  };
+  /** The build recovery watchdog's own status (watchdogs-status@1): on / off, last pass, each watch's last run. */
+  ctx.recovery = memo(() => cli(CLI.recovery, ['status', '--json'], { timeoutSec: 60 }));
   /** GitHub: { token, repo: 'owner/name', why }. The token never leaves this process except to api.github.com. */
   ctx.github = memo(async () => {
     const [tok, remote] = await Promise.all([cli(CLI.token, ['token'], { timeoutSec: 30 }), sh('git', ['-C', ROOT, 'remote', 'get-url', 'origin'], { timeoutSec: 10 })]);
@@ -239,6 +337,63 @@ register({
         `Find what the holder is doing (\`ps -o pid,etimes,args -p <pid>\`, \`tail /var/log/axf-pipeline.log\`). A holder that is hung (no output, minutes old) may be killed: the waiters then drain one at a time. Session ends queued behind it (\`pipeline.mjs exit\`) are safe to let finish; if they pile up every minute the exit path is too slow and that is the bug to fix.`, { data });
     }
     return pass(pending.length ? `${pending.length} waiting, oldest ${oldest} s` : 'nobody waiting', data);
+  },
+});
+
+// The statuses a build waits in for its turn (the Queue): `queued`, and `split` for a Pipeline 2.0 build. The older
+// stuck-queued probe only asks for `queued`, so on Dec 4-5 2026 it answered "0 queued" with a full Pipeline 2.0 Queue.
+const QUEUE_STATUSES = ['queued', 'split'];
+// a holder in one of these is with the lander (CI, the merge): no session is expected, and lander-stuck judges it
+const LANDING_STATUSES = ['build-complete', 'built', 'landing', 'merging-pr', 'pr-pulling-main', 'running-ci', 'merging-main'];
+const DEAD_STATUSES = ['failed', 'escalated', 'blocked'];
+
+/**
+ * Is the build that holds the active place dead? → { dead, why }. Failed (and not stepped aside) is dead; a build with
+ * the lander is not; anything else must have something running for it (a tmux session or a claude process naming it).
+ */
+function holderState(b, tm, procs, now) {
+  if (!b) return { dead: true, why: 'it is not in the builds store' };
+  const since = mins(ageMin(b.statusAt, now));
+  if (DEAD_STATUSES.includes(b.status)) return b.aside ? { dead: false, why: `${b.status}, stepped aside` } : { dead: true, why: `it has been ${b.status} for ${since}` };
+  if (LANDING_STATUSES.includes(b.status)) return { dead: false, why: `it is with the lander (${b.status}, ${since})` };
+  const sessions = (tm || []).filter((t) => !t.dead && t.name.includes(b.id));
+  const claude = (procs || []).filter((p) => isClaude(p) && (p.args || '').includes(b.id));
+  if (sessions.length || claude.length) return { dead: false, why: `it is working (${b.status}, ${sessions.length} session(s), ${claude.length} claude process(es))` };
+  if ((ageMin(b.statusAt, now) ?? 1e9) <= T.ghostMin) return { dead: false, why: `it turned ${b.status} ${since} ago` };
+  return { dead: true, why: `it is ${b.status}${b.heldAt ? ' and on hold' : ''} with no tmux session and no claude process (${b.status} for ${since})` };
+}
+
+register({
+  id: 'dispatcher-idle', title: 'Dispatcher launches when slots are free and the Queue has work', severity: 'critical',
+  async run(ctx) {
+    const [ticks, sl, q] = await Promise.all([ctx.ticks(), ctx.slots(), ctx.builds(QUEUE_STATUSES)]);
+    if (ticks == null) return fail(`the dispatcher's tick log (${TICK_LOG}) is not here: launches cannot be judged`, 'Run the probes on the VPS host (AXF_PROBE_TICK_LOG names another log).', { severity: 'low' });
+    if (!sl.json) return fail(cliWhy(sl, 'agent-slots.mjs status'), `Run \`node ${CLI.slots} status\` on the host.`);
+    if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
+    const run = idleRun(ticks);
+    const free = Math.min(sl.json.free ?? 0, sl.json.hard?.free ?? Infinity);
+    const queue = (q.json.items || []).filter((b) => !b.heldAt);
+    const data = { ticks: ticks.length, idleTicks: run.count, idleSince: run.since, lastTick: run.lastAt, active: run.active, free, queue: queue.slice(0, 50).map((b) => b.id), limit: T.idleTicks };
+    if (!ticks.length) return pass(`no tick line in ${TICK_LOG} yet`, data);
+    const line = `launched 0 for ${run.count} tick(s) in a row${run.since ? ` (since ${run.since})` : ''}, ${free} slot(s) free, ${queue.length} build(s) in the Queue`;
+    if (run.count <= T.idleTicks) return pass(`${line}: under the ${T.idleTicks}-tick limit`, data);
+    if (free <= 0) return pass(`${line}: every slot is taken`, data);
+    if (!queue.length) return pass(`${line}: nothing waits`, data);
+    const waiting = list(queue.map((b) => `${b.id}${b.number ? ` (${b.number})` : ''}`), 4);
+    if (!run.active) {
+      return fail(`${line}, and no build holds the active place: ${waiting} wait(s) for nothing${run.error ? `; the Pipeline 2.0 pass fails: ${run.error}` : ''}`,
+        deadLineFix('dead-holder', 'nothing holds the active place, yet the Queue does not move.'), { data: { ...data, fixer: fixer('dead-holder') } });
+    }
+    const rec = await ctx.records([run.active]);
+    if (!rec.ok) return fail(`${line}; the active build ${run.active} could not be read: ${rec.why}`, `Run \`node ${CLI.store} view ${run.active}\`; the store down explains it (probe container-axf-data).`, { data });
+    const b = rec.builds.find((x) => x.id === run.active);
+    const st = holderState(b, await ctx.tmux(), await ctx.procs(), ctx.now);
+    const name = `${run.active}${b?.number ? ` (${b.number})` : ''}`;
+    const holder = { id: run.active, number: b?.number || '', status: b?.status || '', statusAt: b?.statusAt || '', held: !!b?.heldAt, dead: st.dead, why: st.why };
+    if (!st.dead) return pass(`${line}: they wait their turn behind the active build ${name}: ${st.why}`, { ...data, holder });
+    return fail(`${line}: blocked by the active build ${name}: ${st.why}. Waiting behind it: ${waiting}`,
+      deadLineFix('dead-holder', `${run.active} must give the active place up (no diff against main: closed as already landed; failed: it steps aside while it is fixed; no session: its step is reset and relaunched).`),
+      { data: { ...data, holder, blockedBy: run.active, fixer: fixer('dead-holder') } });
   },
 });
 
@@ -385,23 +540,80 @@ register({
 });
 
 register({
-  id: 'stuck-building', title: 'Every building build has a live session', severity: 'high',
+  id: 'stuck-building', title: 'Every building step has a live session', severity: 'high',
   async run(ctx) {
     const q = await ctx.builds(['building', 'running']);
     if (!q.json) return fail(cliWhy(q, 'builds-store.mjs query'), `Run \`node ${CLI.store} summary\`.`);
     const rows = (q.json.items || []).slice(0, 30);
-    const lives = await Promise.all(rows.map((b) => cli(CLI.slots, ['alive', b.id, '--json'], { timeoutSec: 30 })));
+    // This check used to ask about the build as a whole (agent-slots alive <build>): any session of the build, or a
+    // dispatcher lock beat, made the build "alive", so a step whose session had ended stayed unseen as long as another
+    // step ran, and when it was seen the advice was to wait for the dispatcher, which believes the step is building.
+    // Now every step marked building is judged by itself: its tmux session and its claude process, nothing else.
+    const [rec, tm, procs, sl] = await Promise.all([ctx.records(rows.map((b) => b.id)), ctx.tmux(), ctx.procs(), ctx.slots()]);
+    if (rows.length && !rec.ok) return fail(`the steps of ${rows.length} building build(s) could not be read: ${rec.why}`, `Run \`node ${CLI.store} view <build>\`; the store down explains it (probe container-axf-data).`);
+    const byId = new Map(rec.builds.map((b) => [b.id, b]));
+    const stepsOf = (b) => (byId.get(b.id)?.steps || []).filter((s) => s.status === 'building');
+    const stepped = rows.filter((b) => stepsOf(b).length);
+    if (stepped.length && tm === null) return fail('tmux is not here: this is not the VPS host, building steps cannot be judged', 'Run the probes on the VPS host.', { severity: 'low' });
+    // a launch still waiting for its slot has no session yet: its place in the agent-slots line is its sign of life
+    const queued = (sl.json?.queue || []).filter((e) => !e.state || e.state === 'waiting');
+    const waitsForSlot = (b, s) => queued.some((e) => (e.build === b.id && e.step === s.id) || [e.name, e.session, e.id].some((n) => n && (n === s.tmux || n === `${b.id}--${s.id}` || String(n).startsWith(`axf-${b.id}--${s.id}`))));
+    const ghosts = []; const steps = [];
+    for (const b of stepped) {
+      for (const s of stepsOf(b)) {
+        const lv = stepLiveness(b.id, s, tm, procs); const age = ageMin(stepStarted(s), ctx.now);
+        const fact = { build: b.id, number: b.number || '', step: s.id, session: s.tmux || '', tmux: lv.sessions.length > 0, claude: lv.pids.length > 0, buildingSince: stepStarted(s), held: !!b.heldAt };
+        steps.push(fact);
+        if (!lv.live && !waitsForSlot(b, s) && (age == null || age > T.ghostMin)) ghosts.push({ ...fact, age });
+      }
+    }
+    // a build marked building / running with no step marked building (an older build, or one between steps) is still
+    // judged as a whole, as before
+    const whole = rows.filter((b) => !stepsOf(b).length);
+    const lives = await Promise.all(whole.map((b) => cli(CLI.slots, ['alive', b.id, '--json'], { timeoutSec: 30 })));
     const dead = []; const facts = [];
-    rows.forEach((b, i) => {
+    whole.forEach((b, i) => {
       const a = lives[i].json; if (!a) return;
       const seen = ageMin(a.lastSeenAt, ctx.now); const live = a.pid || a.tmux;
       facts.push({ id: b.id, pid: !!a.pid, tmux: !!a.tmux, lastSeenAt: a.lastSeenAt || '', exit: a.exit ?? null, exitKind: a.exitKind || '' });
       if (!live && (seen == null || seen > T.buildingMin) && (rowAge(b, ctx.now) ?? 0) > T.buildingMin) dead.push({ ...b, seen });
     });
-    if (!dead.length) return pass(`${rows.length} building, each with a live session or seen in the last ${T.buildingMin} min`, { builds: facts });
+    const data = { steps, builds: facts, ghosts: ghosts.map(({ age, ...g }) => ({ ...g, minutes: age == null ? null : Math.round(age) })), dead: dead.map((b) => b.id), graceMin: T.ghostMin };
+    if (ghosts.length) {
+      return fail(`${ghosts.length} of ${steps.length} building step(s) have no tmux session and no claude process past the ${T.ghostMin} min grace: ${list(ghosts.map((g) => `${g.build}${g.number ? ` (${g.number})` : ''} ${g.step}${g.session ? ` [${g.session}]` : ''} building for ${mins(g.age)}${g.held ? ', build on hold' : ''}`))}${dead.length ? `; and ${dead.length} building build(s) with no session at all: ${list(dead.map((b) => b.id))}` : ''}`,
+        deadLineFix('ghost-step', 'each of these steps is reset and its build goes back to the Queue so the dispatcher relaunches it, whatever its time estimate says.'),
+        { data: { ...data, fixer: fixer('ghost-step') } });
+    }
+    if (!dead.length) return pass(`${steps.length} building step(s), each with a tmux session or a claude process (or under ${T.ghostMin} min old)${whole.length ? `; ${whole.length} build(s) without a building step, each live or seen in the last ${T.buildingMin} min` : ''}`, data);
     return fail(`${dead.length} of ${rows.length} building build(s) have no session (no claude process, no tmux) and wrote nothing for over ${T.buildingMin} min: ${list(dead.map((b) => `${b.id} last seen ${b.seen == null ? 'never' : `${mins(b.seen)} ago`}`))}`,
       'The dispatcher should start the next ready step by itself: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs fill status <build>` shows why it does not (failed step blocking the rest, launch crashes: `… launch-state <build>`, then `… requeue-launch <build>`). Not ticking at all: probe dispatcher-tick.', // axf-plugin:build-orchestrator
-      { data: { builds: facts, dead: dead.map((b) => b.id) } });
+      { data });
+  },
+});
+
+register({
+  id: 'recovery-watchdog', title: 'Build recovery watchdog passes on the host', severity: 'high',
+  async run(ctx) {
+    const r = await ctx.recovery(); const s = r.json;
+    if (!s || !Array.isArray(s.watches)) return fail(cliWhy(r, 'the recovery watchdog status'), `Run \`node ${CLI.recovery} status\` on the host and read /var/log/axf-build-watchdog.log.`);
+    // its cron fires every minute, but a pass only happens when a watch is on: Nov 30 - Dec 5 2026 none was, the
+    // heartbeat (lastTick) stayed fresh and nothing looked at the builds. So the pass is judged, never the heartbeat:
+    // the newest run of a watch that only the host can do (it needs tmux), against that watch's own period.
+    const host = s.watches.filter((w) => w.hostOnly);
+    const newest = host.map((w) => w.lastRun).filter(Boolean).sort().pop() || '';
+    const periods = (on) => host.filter((w) => !on || w.enabled !== false).map((w) => Number(w.intervalMin)).filter((n) => n > 0);
+    const period = Math.min(...(periods(true).length ? periods(true) : periods(false).length ? periods(false) : [1]));
+    const limit = T.recoveryPeriods * period; const age = ageMin(newest, ctx.now);
+    const off = [...(s.enabled === false ? ['the watchdog'] : []), ...host.filter((w) => w.enabled === false).map((w) => `its ${w.id} watch`)];
+    const data = { enabled: s.enabled !== false, lastHostPass: newest, ageMin: age == null ? null : Math.round(age), periodMin: period, limitMin: limit, lastTick: s.lastTick || '', cron: s.cron?.installed ?? null, off, watches: s.watches.map((w) => ({ id: w.id, hostOnly: !!w.hostOnly, enabled: w.enabled !== false, intervalMin: w.intervalMin, lastRun: w.lastRun || '', lastError: w.lastError || '' })) };
+    if (!host.length) return fail('the recovery watchdog has no host watch (the one that looks for builds with no live session)', deadLineFix('recovery-pass', 'the pass that resets dead sessions is missing.'), { data: { ...data, fixer: fixer('recovery-pass') } });
+    if (age != null && age <= limit && !off.length) return pass(`last host pass ${mins(age)} ago (period ${period} min, limit ${limit} min)`, data);
+    const why = [age == null ? 'it has never made a host pass' : age > limit ? `its last host pass was ${mins(age)} ago (${newest}), over ${T.recoveryPeriods} periods of ${period} min` : '',
+      off.length ? `switched off: ${off.join(' and ')}` : '', s.cron && s.cron.installed === false ? 'its cron (axf-build-watchdog) is not installed' : '',
+      (ageMin(s.lastTick, ctx.now) ?? 1e9) <= 5 && (age == null || age > limit) ? 'its cron still beats, so it runs and does nothing' : ''].filter(Boolean).join('; ');
+    return fail(`the build recovery watchdog is not passing: ${why}`,
+      deadLineFix('recovery-pass', `the recovery watchdog's pass is turned back on by its installer (\`node deploy/watchdog/cron.mjs install\`; \`node deploy/watchdog/cron.mjs recovery\` says whether it is on).`),
+      { data: { ...data, fixer: fixer('recovery-pass') } });
   },
 });
 

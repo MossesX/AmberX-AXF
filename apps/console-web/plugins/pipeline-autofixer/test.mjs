@@ -7,6 +7,8 @@
 //   3. a dry run of the watchdog decisions: the engine's own clock (`tick`) and, when the launcher is in the tree,
 //      deploy/pipeline-autofixer/watchdog.mjs `decide` (pure) and `tick --dry-run` (writes nothing).
 //   4. the fix cycle's land path (fix-cycle.test.mjs): the autofixer merges its own fixes, retries a failed merge, undoes.
+//   5. the standing checks behind "nothing dead may hold the line" (probes.test.mjs): an idle dispatcher behind a dead
+//      holder, a building step with no session, a recovery watchdog that stopped passing.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -463,6 +465,12 @@ await t('fix cycle: the land path self-test (self-merge on green, failed merge, 
   const r = spawnSync(process.execPath, [join(here, 'fix-cycle.test.mjs')], { encoding: 'utf8', timeout: 600000 });
   assert.equal(r.status, 0, `fix-cycle.test.mjs exit ${r.status}:\n${String(r.stdout).slice(-1500)}\n${String(r.stderr).slice(-3000)}`);
   console.log(String(r.stdout).trim());
+});
+
+await t('probes: the dead-line checks self-test (idle dispatcher, ghost step, recovery watchdog not passing) passes', () => {
+  const r = spawnSync(process.execPath, [join(here, 'probes.test.mjs')], { encoding: 'utf8', timeout: 120000 });
+  assert.equal(r.status, 0, `probes.test.mjs exit ${r.status}:\n${String(r.stdout).slice(-1500)}\n${String(r.stderr).slice(-3000)}`);
+  console.log(String(r.stdout).trim().split('\n').pop());
 });
 
 for (const s of skipped) console.log(`skipped: ${s}`);
