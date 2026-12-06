@@ -246,7 +246,12 @@
   },
   "tokens": {
     "$axf": "token-registry@1",
-    "uses": [],
+    "uses": [
+      "--fx-dens-gap-md",
+      "--fx-dens-gap-sm",
+      "--fx-font-size",
+      "--fx-space"
+    ],
     "defines": []
   },
   "builtWith": {
