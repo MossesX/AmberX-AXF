@@ -853,82 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 03:17 UTC · `no-more-approval-taps-every-console-tool` → splitting (all) · orchestrator
-- 2026-12-06 03:18 UTC · `no-more-approval-taps-every-console-tool` → split, note (all) · orchestrator
-- 2026-12-06 03:19 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:25 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
-- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
-- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1109 (all) · lander
-- 2026-12-06 03:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
-- 2026-12-06 03:33 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
-- 2026-12-06 03:33 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:36 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:46 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:50 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:53 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 03:56 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
-- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
-- 2026-12-06 04:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1110 (all) · lander
-- 2026-12-06 04:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
-- 2026-12-06 04:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
-- 2026-12-06 04:08 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:19 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:23 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:27 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
-- 2026-12-06 04:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
-- 2026-12-06 04:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1111 (all) · lander
-- 2026-12-06 04:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
-- 2026-12-06 04:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
-- 2026-12-06 04:34 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:38 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:42 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:45 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:53 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 04:57 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:03 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
-- 2026-12-06 05:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr, note (all) · lander
-- 2026-12-06 05:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1112 (all) · lander
-- 2026-12-06 05:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
-- 2026-12-06 05:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
-- 2026-12-06 05:08 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:15 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:19 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:23 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:30 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-main (all) · lander
-- 2026-12-06 05:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` → merging-pr (all) · lander
-- 2026-12-06 05:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` PR 1113 (all) · lander
-- 2026-12-06 05:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` → pr-pulling-main (all) · lander
-- 2026-12-06 05:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` → running-ci (all) · lander
-- 2026-12-06 05:33 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:36 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:40 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:46 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:50 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:53 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:56 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 05:58 UTC · `watchdog-rule-nothing-dead-may-hold-line` → failed (all) · lander
-- 2026-12-06 05:58 UTC · `fix-watchdog-rule-nothing-dead-may-hold` added (1 steps) (all) · lander
-- 2026-12-06 05:58 UTC · `fix-watchdog-rule-nothing-dead-may-hold` note (all) · orchestrator
-- 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` note (all) · orchestrator
 - 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` s1 done (all) · headless
 - 2026-12-06 06:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · dispatcher
 - 2026-12-06 06:04 UTC · `fix-watchdog-rule-nothing-dead-may-hold` note (all) · orchestrator
@@ -1253,6 +1177,82 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 12:46 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
 - 2026-12-06 12:47 UTC · `fix-why-jam-went-unseen-watchdog-blind-2` → merging-main (all) · lander
 - 2026-12-06 12:47 UTC · `fix-why-jam-went-unseen-watchdog-blind-2` → landed, merged, note (all) · lander
+- 2026-12-06 12:47 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · lander
+- 2026-12-06 12:47 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · watchdog
+- 2026-12-06 12:47 UTC · `fix-why-jam-went-unseen-watchdog-blind-2` note (all) · watchdog
+- 2026-12-06 12:48 UTC · `fix-why-jam-went-unseen-watchdog-blind-2` note (all) · orchestrator
+- 2026-12-06 12:51 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · dispatcher
+- 2026-12-06 12:51 UTC · `x-gallery-bring-back-steps-21-22-server` → pulling-main (all) · orchestrator
+- 2026-12-06 12:51 UTC · `x-gallery-bring-back-steps-21-22-server` branch lander/x-gallery-bring-back-steps-21-22-server, PR 1122, note (all) · orchestrator
+- 2026-12-06 12:51 UTC · `fix-overlay-drop-down-mic-mute-call` PR 1123, note (all) · orchestrator
+- 2026-12-06 12:52 UTC · `x-gallery-bring-back-steps-21-22-server` → assigning-models (all) · orchestrator
+- 2026-12-06 12:52 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
+- 2026-12-06 12:52 UTC · `x-gallery-bring-back-steps-21-22-server` → ready, note (all) · orchestrator
+- 2026-12-06 12:52 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:52 UTC · `fix-overlay-drop-down-mic-mute-call` s1 done (all) · headless
+- 2026-12-06 12:52 UTC · `fix-overlay-drop-down-mic-mute-call` note (all) · orchestrator
+- 2026-12-06 12:52 UTC · `fix-overlay-drop-down-mic-mute-call` → build-complete, note (all) · headless
+- 2026-12-06 12:52 UTC · `fix-overlay-drop-down-mic-mute-call` note (all) · orchestrator
+- 2026-12-06 12:52 UTC · `x-gallery-bring-back-steps-21-22-server` → sending (all) · orchestrator
+- 2026-12-06 12:52 UTC · `fix-overlay-drop-down-mic-mute-call` note (all) · orchestrator
+- 2026-12-06 12:52 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
+- 2026-12-06 12:52 UTC · `x-gallery-bring-back-steps-21-22-server` → building (all) · orchestrator
+- 2026-12-06 12:52 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:53 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:53 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:53 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:53 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:55 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:55 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:55 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:55 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:55 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:55 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 12:59 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:01 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 13:01 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 13:03 UTC · `fix-overlay-drop-down-mic-mute-call` note (all) · watchdog
+- 2026-12-06 13:05 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 13:05 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 13:05 UTC · `x-gallery-bring-back-steps-21-22-server` → build-complete (all) · headless
+- 2026-12-06 13:05 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · orchestrator
+- 2026-12-06 13:07 UTC · `fix-overlay-drop-down-mic-mute-call` → merging-pr, note (all) · lander
+- 2026-12-06 13:07 UTC · `fix-overlay-drop-down-mic-mute-call` → pr-pulling-main (all) · lander
+- 2026-12-06 13:07 UTC · `fix-overlay-drop-down-mic-mute-call` → running-ci (all) · lander
+- 2026-12-06 13:07 UTC · `fix-overlay-drop-down-mic-mute-call` note (all) · watchdog
+- 2026-12-06 13:10 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:11 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:16 UTC · `x-gallery-bring-back-steps-21-22-server` → merging-pr, note (all) · lander
+- 2026-12-06 13:16 UTC · `x-gallery-bring-back-steps-21-22-server` → pr-pulling-main (all) · lander
+- 2026-12-06 13:16 UTC · `x-gallery-bring-back-steps-21-22-server` → running-ci (all) · lander
+- 2026-12-06 13:16 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
+- 2026-12-06 13:19 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:20 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:27 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:34 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:40 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:41 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:55 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 13:56 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:08 UTC · `fix-overlay-drop-down-mic-mute-call` → failed, note (all) · lander
+- 2026-12-06 14:08 UTC · `fix-overlay-drop-down-mic-mute-call` → archived (all) · lander
+- 2026-12-06 14:08 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
+- 2026-12-06 14:11 UTC · `fix-overlay-drop-down-mic-mute-call-2` added (1 steps) (all) · lander
+- 2026-12-06 14:11 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
+- 2026-12-06 14:12 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · orchestrator
+- 2026-12-06 14:12 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
+- 2026-12-06 14:17 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
+- 2026-12-06 14:18 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:20 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
+- 2026-12-06 14:24 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
+- 2026-12-06 14:28 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
+- 2026-12-06 14:30 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 14:32 UTC · `x-gallery-bring-back-steps-21-22-server` note (all) · watchdog
+- 2026-12-06 14:36 UTC · `x-gallery-bring-back-steps-21-22-server` → merging-main (all) · lander
+- 2026-12-06 14:36 UTC · `x-gallery-bring-back-steps-21-22-server` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
