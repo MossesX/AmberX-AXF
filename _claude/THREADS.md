@@ -853,23 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` → assigning-models (all) · orchestrator
-- 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` → ready, note (all) · orchestrator
-- 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` → sending (all) · orchestrator
-- 2026-12-06 09:34 UTC · `lander-loops-main-not-merged-build-yet` → building (all) · orchestrator
-- 2026-12-06 09:35 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:35 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:35 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:35 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:36 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:37 UTC · `lander-loops-main-not-merged-build-yet` note (all) · watchdog
-- 2026-12-06 09:37 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:37 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:38 UTC · `lander-loops-main-not-merged-build-yet` note (all) · watchdog
-- 2026-12-06 09:38 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:38 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
-- 2026-12-06 09:40 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
 - 2026-12-06 09:40 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
 - 2026-12-06 09:40 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
 - 2026-12-06 09:40 UTC · `lander-loops-main-not-merged-build-yet` note (all) · orchestrator
@@ -1253,6 +1236,23 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-06 17:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` → merging-main (all) · lander
 - 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` → landed, merged, note (all) · lander
+- 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
+- 2026-12-06 17:52 UTC · `text-thread-viewer-johnny-amberxai-com` → pulling-main (all) · orchestrator
+- 2026-12-06 17:53 UTC · `text-thread-viewer-johnny-amberxai-com` branch lander/text-thread-viewer-johnny-amberxai-com, PR 1127, note (all) · orchestrator
+- 2026-12-06 17:54 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
+- 2026-12-06 17:56 UTC · `text-thread-viewer-johnny-amberxai-com` → assigning-models (all) · orchestrator
+- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` → ready, note (all) · orchestrator
+- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` → sending (all) · orchestrator
+- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` → building (all) · orchestrator
+- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 17:58 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 17:58 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 17:58 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 17:59 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
+- 2026-12-06 17:59 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
+- 2026-12-06 17:59 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
 
 ## Token passes (log)
 
