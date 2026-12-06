@@ -144,23 +144,55 @@ def test_store_closed_on_shutdown(client, store):
 
 
 def test_config_and_store_come_from_siblings_when_not_given(env, tmp_path, dist):
-    made = {}
+    """The uvicorn path: no parts handed in, so the real server.config reads the environment (only the store is faked)."""
+    from server import config as config_module
 
-    class Config:
-        pass
+    made = {}
 
     def open_store(config):
         made["config"] = config
         return FakeStore()
 
-    for name, attrs in (("server.config", {"Config": Config}), ("server.store", {"open_store": open_store})):
-        mod = type(sys)(name)
-        mod.__dict__.update(attrs)
-        env.setitem(sys.modules, name, mod)
+    store_module = type(sys)("server.store")
+    store_module.open_store = open_store
+    env.setitem(sys.modules, "server.store", store_module)
+    env.setenv("TT_DATA_DIR", str(tmp_path / "data"))
+    env.setenv("TT_DATABASE_URL", "postgresql://tt:pw@db:5432/tt")
+    env.setenv("TT_PUBLIC_URL", "https://threads.example.com/")
+    config_module.get_config.cache_clear()
     pkg = make_package(tmp_path, "tt_routers_empty", {"__init__.py": ""})
-    app = main.create_app(routers_package=pkg, dist=dist)
-    assert isinstance(app.state.ctx.config, Config) and made["config"] is app.state.ctx.config
+    try:
+        app = main.create_app(routers_package=pkg, dist=dist)
+    finally:
+        config_module.get_config.cache_clear()
+    config = app.state.ctx.config
+    assert isinstance(config, config_module.Config) and made["config"] is config
+    assert config.data_dir == (tmp_path / "data").resolve() and config.database_url == "postgresql://tt:pw@db:5432/tt"
+    assert config.public_url == "https://threads.example.com"
     assert isinstance(app.state.ctx.store, FakeStore) and app.state.routers == []
+
+
+def test_uvicorn_app_attribute_builds_the_real_app(env, tmp_path, dist):
+    """`uvicorn server.main:app`: the module attribute builds the app from the environment, with the real routers."""
+    from server import config as config_module
+
+    store_module = type(sys)("server.store")
+    store_module.open_store = lambda config: FakeStore()
+    env.setitem(sys.modules, "server.store", store_module)
+    env.setenv("TT_DATA_DIR", str(tmp_path / "data"))
+    env.setenv("TT_WEB_DIST", str(dist))
+    env.setattr(main, "_app", None)
+    config_module.get_config.cache_clear()
+    try:
+        app = main.app
+        assert main.app is app  # built once
+    finally:
+        config_module.get_config.cache_clear()
+    assert isinstance(app.state.ctx.config, config_module.Config)
+    with TestClient(app) as c:
+        r = c.get("/api/health")
+        assert r.status_code == 200 and r.json()["ok"] is True and r.json()["routers"]
+        assert "Text Threads" in c.get("/").text
 
 
 def test_real_routers_package_is_importable():

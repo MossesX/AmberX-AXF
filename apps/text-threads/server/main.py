@@ -4,7 +4,7 @@
     TT_DEV_ADMIN=1 uvicorn server.main:app --reload          # local run, no sign-in wall
 
 Startup (`create_app`):
-  1. config = server.config.Config(), store = server.store.open_store(config)
+  1. config = server.config.get_config() (read from the environment), store = server.store.open_store(config)
   2. ctx = Ctx(store, config, require_admin)
   3. every module in server/routers/ with `build_router(ctx) -> APIRouter` is imported and included (name order)
   4. GET /api/health, then the web app from ../web/dist (TT_WEB_DIST overrides) with SPA fallback: a real file is
@@ -68,8 +68,8 @@ def create_app(config: Any = None, store: Any = None, routers_package: str | Non
     from .context import Ctx
 
     if config is None:
-        from .config import Config
-        config = Config()
+        from .config import get_config
+        config = get_config()
     if store is None:
         from .store import open_store
         store = open_store(config)
