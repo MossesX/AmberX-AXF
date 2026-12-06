@@ -2201,6 +2201,93 @@
         "output": "{ ran, requested?, say?, total?, caught?, missed?, gates? }"
       },
       {
+        "id": "check-rules",
+        "route": "GET /check-rules",
+        "title": "Rules list CI enforces",
+        "readOnly": true,
+        "description": "The one rules list every build reads before any code is written, generated from the CI checks themselves (check-rules@1): each check's id, the exact command CI runs, the paths it applies to, its rules in plain words and the generators whose output a change must commit. Give paths (comma list) to get only what a change to those paths must pass. The same answer as `node framework/cli/check-rules.mjs list --json` (or `for <paths> --json`). Say 'what rules apply to plugins/foo/web'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "paths": {
+              "type": "string",
+              "description": "Comma list of repo paths; only the checks, generators and rules that apply to them"
+            }
+          }
+        },
+        "output": "check-rules@1 { checks: [{ id, command, heavy, applies, rules, generates }], generators, problems } or, with paths, { paths, checks, generators, rules }"
+      },
+      {
+        "id": "preflight-step",
+        "route": "GET /preflight/{build}/{step}",
+        "title": "A step's pre-flight",
+        "readOnly": true,
+        "description": "A step's recorded pre-flight (preflight@1): the CI checks and generators it ran over the files the step touched, what failed with file:line, and its status for the step's current commit: green, red, stale (green for an older commit) or none. A step may not finish without a green one. The same answer as `node framework/cli/preflight.mjs status --build <id> --step <sN> --json`. Say 'did s3 of skins pass pre-flight'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "Build id"
+            },
+            "step": {
+              "type": "string",
+              "description": "Step id, e.g. s3"
+            }
+          },
+          "required": [
+            "build",
+            "step"
+          ]
+        },
+        "output": "preflight@1 { build, step, stepStatus, worktree, head, status, preflight: { state, at, head, changed, checks, generators } }"
+      },
+      {
+        "id": "preflight-build",
+        "route": "GET /preflight/{build}",
+        "title": "Pre-flight of every step",
+        "readOnly": true,
+        "description": "Every step of a build with its pre-flight status (green, red, stale or none) and record, in step order, with counts by status. Say 'which steps of skins are red on pre-flight'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "Build id"
+            }
+          },
+          "required": [
+            "build"
+          ]
+        },
+        "output": "{ build, steps: [preflight@1 per step], counts: { green, red, stale, none } }"
+      },
+      {
+        "id": "preflight-run",
+        "route": "POST /preflight/{build}/{step}/run",
+        "title": "Run a step's pre-flight",
+        "readOnly": false,
+        "description": "Start a step's pre-flight now in its worktree (`node framework/cli/preflight.mjs run`): the checks CI would run over the files it touched and the generators whose output it must commit; the result is recorded on the step when it ends. Only for a step that is running (building) with its worktree on the host; refused while one already runs for it. Say 'run pre-flight on s3 of skins'.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "Build id"
+            },
+            "step": {
+              "type": "string",
+              "description": "Step id, e.g. s3"
+            }
+          },
+          "required": [
+            "build",
+            "step"
+          ]
+        },
+        "output": "{ started: true, pid, worktree, log, command } (202)"
+      },
+      {
         "id": "pipeline-snapshot",
         "route": "GET /pipeline-status",
         "title": "Pipeline snapshot",
