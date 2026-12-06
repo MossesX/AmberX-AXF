@@ -32,6 +32,8 @@ store = importlib.import_module(f"{PACKAGE}.store")
 log = logging.getLogger("xgallery")
 NO_CACHE = "no-cache"
 IMMUTABLE = "public, max-age=31536000, immutable"
+# Web app routes whose last segment is a token with a dot in it (served the app shell, never treated as a file).
+CLIENT_TOKEN_ROUTES = ("s/",)
 
 
 def dist_dir() -> Path:
@@ -86,7 +88,9 @@ def create_app() -> FastAPI:
             if f.is_relative_to(dist) and f.is_file():
                 hashed = "assets" in f.relative_to(dist).parts[:1]
                 return FileResponse(f, headers={"Cache-Control": IMMUTABLE if hashed else NO_CACHE})
-            if Path(path).suffix:  # a missing file is a 404, never the app shell
+            # A missing file is a 404, never the app shell. Client routes whose last segment carries a dot are not files:
+            # a private link is `/s/<shareId>.<mac>` and must open the app when someone follows it cold.
+            if Path(path).suffix and not path.startswith(CLIENT_TOKEN_ROUTES):
                 raise HTTPException(404, "Not found")
         if not index.is_file():
             raise HTTPException(503, "The web app is not built")
