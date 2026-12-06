@@ -853,21 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-04 10:50 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:50 UTC · `autofixer-learn-x-gallery-mockup-2` → sending (all) · orchestrator
-- 2026-12-04 10:51 UTC · `autofixer-learn-x-gallery-mockup-2` → building (all) · orchestrator
-- 2026-12-04 10:52 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:52 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:52 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:53 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:53 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · orchestrator
-- 2026-12-04 10:54 UTC · `autofixer-learn-x-gallery-mockup-2` note (all) · watchdog
-- 2026-12-04 10:55 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
-- 2026-12-04 10:55 UTC · `fix-x-gallery-mockup-publish-workflow` note (all) · console
-- 2026-12-04 10:56 UTC · `autofixer-learn-x-gallery-mockup-2` → archived, note (all) · console
-- 2026-12-04 10:56 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` added (1 steps) (all) · orchestrator
-- 2026-12-04 10:56 UTC · `fix-forward-4ed51f192-1` added (1 steps) (all) · Janitor Joey
-- 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → splitting (all) · orchestrator
 - 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → split (all) · orchestrator
 - 2026-12-04 10:57 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` note (all) · dispatcher
 - 2026-12-04 10:57 UTC · `lander-merge-the-original-right-6tgq` note (all) · orchestrator
@@ -1253,6 +1238,21 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-05 23:57 UTC · `fix-x-gallery-photo-video-gallery-app-2` added (1 steps) (all) · lander
 - 2026-12-05 23:57 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · lander
 - 2026-12-05 23:57 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:07 UTC · `overlay-drop-down-mic-mute-call-record` added (0 steps) (all) · console-token
+- 2026-12-06 00:08 UTC · `overlay-drop-down-mic-mute-call-record` → splitting (all) · orchestrator
+- 2026-12-06 00:09 UTC · `overlay-drop-down-mic-mute-call-record` → split, note (all) · orchestrator
+- 2026-12-06 00:09 UTC · `fix-x-gallery-photo-video-gallery-app-2` PR 1104, note (all) · orchestrator
+- 2026-12-06 00:09 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:09 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` s1 done (all) · headless
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → build-complete, note (all) · headless
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` note (all) · orchestrator
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → merging-pr, note (all) · lander
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → pr-pulling-main (all) · lander
+- 2026-12-06 00:10 UTC · `fix-x-gallery-photo-video-gallery-app-2` → running-ci (all) · lander
+- 2026-12-06 00:11 UTC · `x-gallery-photo-video-gallery-app-2` note (fresh-dec-4) · lander
+- 2026-12-06 00:42 UTC · `fix-x-gallery-photo-video-gallery-app-2` → merging-main (all) · lander
+- 2026-12-06 00:42 UTC · `fix-x-gallery-photo-video-gallery-app-2` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
