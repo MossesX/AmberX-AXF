@@ -13,7 +13,8 @@
  * Pipeline 2.0 builds are not watched here: deploy/watchdog (pipeline-watchdog@2) is their one watchdog.
  *
  * A watch is a module that exports WATCH = { id, label, what, schema, settings(), set(patch), scan(), run() }; the list
- * is WATCH_FILES below (register() adds one at run time). One pass asks every watch that is on and due to run, writes
+ * is WATCH_FILES below, plus the WATCH of every other plugin's watchdog.mjs (discoverWatches; register() adds one at run
+ * time). One pass asks every watch that is on and due to run, writes
  * what each caught to ONE log (watchdog-catch@1 records), keeps one state file and sends one alert per pass.
  *
  *   node apps/console-web/plugins/build-orchestrator/watchdog.mjs status [--json]      every watch: on/off, last run, caught
@@ -33,7 +34,7 @@
  * watchdogs-request.json (a pass the console asked for). Each watch keeps its own settings where it always did.
  * AXF_WATCHDOGS_DIR overrides the folder (tests); AXF_WATCHDOG_NOTIFY_LOG takes the alerts instead of the console.
  */
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as DF from '../../../../framework/core/data-files.mjs';
@@ -85,6 +86,38 @@ export function register(watch) {
 }
 export const watchIds = () => [...new Set([...Object.keys(WATCH_FILES), ...extra.keys()])];
 
+/**
+ * Watches other plugins ship (Dec 5 2026, "nothing dead may hold the line": a rule belongs in the pass that already
+ * runs, never in a second watchdog). Any plugin folder beside this one with a watchdog.mjs that exports a WATCH is a
+ * watch of this host: found by what the file exports, never by the plugin's name, and gone with the plugin. Looked up
+ * once per process, on the first pass / scan / status; a file that cannot load is listed as a watch that cannot run.
+ * AXF_WATCHDOG_PLUGINS_DIR points at another plugins folder (tests); AXF_WATCHDOG_PLUGIN_WATCHES=off skips the lookup.
+ */
+export const PLUGIN_WATCH_FILE = 'watchdog.mjs';
+const broken = new Map();
+let discovered = null;
+export async function discoverWatches({ env = process.env, again = false } = {}) {
+  if (discovered && !again) return discovered;
+  const found = [];
+  if (env.AXF_WATCHDOG_PLUGIN_WATCHES !== 'off') {
+    const root = env.AXF_WATCHDOG_PLUGINS_DIR || resolve(HERE, '..');
+    let dirs = []; try { dirs = readdirSync(root).sort(); } catch { /* no plugins folder here */ }
+    for (const d of dirs) {
+      const f = join(root, d, PLUGIN_WATCH_FILE);
+      if (d.startsWith('_') || d.startsWith('.') || resolve(root, d) === HERE || !existsSync(f)) continue;
+      try {
+        const m = await import(pathToFileURL(f).href);
+        if (!m.WATCH) continue; // a watchdog.mjs that is no watch of this host
+        if (WATCH_FILES[m.WATCH.id]) throw new Error(`its watch id "${m.WATCH.id}" is a built-in watch`);
+        if (!extra.has(m.WATCH.id)) register(m.WATCH);
+        broken.delete(d); found.push(m.WATCH.id);
+      } catch (e) { broken.set(d, str(e?.message ?? e, 300)); }
+    }
+  }
+  discovered = found;
+  return found;
+}
+
 /** Load one watch → { id, watch } or { id, error } (a watch that cannot load never stops the others). */
 export async function loadWatch(id) {
   if (extra.has(id)) return { id, watch: extra.get(id) };
@@ -96,7 +129,11 @@ export async function loadWatch(id) {
     return { id, watch: m.WATCH };
   } catch (e) { return { id, error: str(e?.message ?? e, 300) }; }
 }
-export const loadWatches = async (only = '') => Promise.all(watchIds().filter((id) => !only || id === only).map(loadWatch));
+export const loadWatches = async (only = '') => {
+  await discoverWatches();
+  const cannot = [...broken].filter(([id]) => !only || id === only).map(([id, error]) => ({ id, error }));
+  return [...(await Promise.all(watchIds().filter((id) => !only || id === only).map(loadWatch))), ...cannot];
+};
 
 // ------------------------------------------------------------------ settings
 
