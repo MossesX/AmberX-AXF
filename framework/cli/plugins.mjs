@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"plugins-index","command":"node framework/cli/plugins.mjs --check","applies":["framework/catalog/plugins.json","apps/\u002a/plugins/\u002a/plugin.json"],"rules":[{"text":"framework/catalog/plugins.json is a valid plugin-index@1, and every built plugin manifest declares a valid tabable with no instance clashes.","pattern":"apps/\u002a/plugins/\u002a/plugin.json"}],"generates":[]} */
 // Every framework plugin and whether it is built or planned (plugin-index@1).
 //   node framework/cli/plugins.mjs            list
 //   node framework/cli/plugins.mjs --json     the same as JSON

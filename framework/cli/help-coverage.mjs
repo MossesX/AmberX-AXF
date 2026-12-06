@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"help-coverage","command":"node framework/cli/help-coverage.mjs --check","applies":["framework/assets/help/**","framework/react/**","apps/console-web/src/**","apps/console-web/plugins/**","apps/axhub-web/src/**","framework/spec/help-coverage.json"],"rules":[{"text":"Every new control (button, switch, field, tab, menu item, column, settings row) ships a help@1 entry: help coverage of the framework chrome, the console and its plugins, and axHub web never falls below framework/spec/help-coverage.json.","pattern":"apps/console-web/plugins/\u002a/help.json"}],"generates":[]} */
 /**
  * Help coverage (Help mode, Brett Nov 1 2026): lists every control in the framework chrome, the Dev Console (its own
  * screens + every plugin) and axHub web, finds the help@1 entry each one would show, and keeps the number from falling.

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"brand-library","command":"node framework/cli/brand-gen.mjs library --check","applies":["framework/brand-library/**","framework/core/engines/brandgen.mjs","framework/core/engines/brand-rules.mjs","framework/cli/brand-gen.mjs"],"rules":[{"text":"The brand library is generated, never hand-edited: every asset is valid, matches a fresh generation and stays within the size budget.","pattern":"framework/brand-library/**"}],"generates":[{"command":"node framework/cli/brand-gen.mjs library","outputs":["framework/brand-library/**"]}]} */
 /**
  * Brand generator CLI over core/engines/brandgen.mjs (enterprise-branding s12):
  *   node framework/cli/brand-gen.mjs marks     --count 250 --brand AmberX --out <dir> [--seed 1] [--prefix gen]

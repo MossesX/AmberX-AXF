@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* axf-check@1 {"id":"tracker","command":"node framework/cli/tracker.mjs --check","applies":["framework/catalog/catalog.json","framework/catalog/status.json","tracker.json"],"rules":[{"text":"Every feature in the catalog has a status entry (built, partial, placeholder or planned).","pattern":"framework/catalog/status.json"},{"text":"The tracker, the libraries index and the plan are generated from the catalog and the status map: change status.json, then run the tracker; never edit them by hand.","pattern":"tracker.json"}],"generates":[{"command":"node framework/cli/tracker.mjs","outputs":["tracker.json","framework/catalog/libraries.json","framework/plan/plan.json"]}]} */
 /**
  * tracker — builds tracker.json (what's built, what's not) from the feature catalog and the status map.
  *
