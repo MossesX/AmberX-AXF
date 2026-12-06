@@ -78,6 +78,17 @@ one build never releases another; the check-in notes the stopped build in the me
 | MCP (plugin commands) | `check-in-status` | `check-in-settings` | `check-in-on`, `check-in-off` | `check-in-run` |
 | Voice (AmberX) | "is the overnight check-in on" | "run the check-in every hour" | "turn the overnight check-in off" | "run the check-in now" |
 
+## A failed check-in is never silent
+
+A launch that fails (the launcher's refusal, exit 3, or any other non-zero exit, or a run that cannot launch at all)
+is a `FAILED: exit N: <reason>` line in `loop.log`, a record in `<shared>/claude-loop/last-run.json` and ONE phone
+alert the first time (key `claude-loop-failed`, the launcher's last line as the reason). Further failures in a row
+only count; the next good launch clears it, so the next failure alerts again. run.sh then exits 1, the unit shows
+failed, and its `OnFailure=claude-loop-failed.service` runs `loop.mjs unit-failed`: the same record, still one alert
+(and the one alert when the unit failed without run.sh recording it: a crash, a timeout, a kill).
+`bash deploy/claude-loop/run.sh status` prints the last launch as JSON (time, exit code, last reason, failures in a
+row, when Brett was alerted), read-only; `loop.mjs status` carries it as `lastRun` for the console and its API.
+
 ## Watchdogs
 
 The expected-state watchdog (which judges sessions by build ID) lists `claude-loop.timer` and the session prefix
@@ -86,5 +97,5 @@ timer is flagged when missing. The build watchdog (`deploy/watchdog`) never touc
 
 ## Tests
 
-`bash deploy/claude-loop/test.sh` · `node --test deploy/claude-loop/loop.test.mjs` ·
+`bash deploy/claude-loop/test.sh` (runs `test-failure.sh`: a fake launcher that exits 3, one alert for two failures) · `node --test deploy/claude-loop/loop.test.mjs` ·
 the orchestrator plugin's `server/test_checkin.py` (the routes)
