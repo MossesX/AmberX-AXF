@@ -43,6 +43,13 @@ const SMOKE_BAD_SET = (() => { const s = G.defaultRuleSet({ at: AT }); for (cons
 const SAVED_NO_SKIP = (() => { const { ciSkip, ...s } = G.migrate(CONFIG_HAND, { at: '2026-11-20T09:00:00Z' }); return { ...s, rev: 7, updatedBy: 'brett', rules: s.rules.map((r) => (r.id === 'ci-green' ? { ...r, settings: { ...r.settings, noRunMin: 25 }, updatedBy: 'brett' } : r)) }; })();
 /** A ciSkip section saved with only some of its keys: docs-only decided by the gate, a rule and a key added later, Opus for the fix; the rest is missing. */
 const SAVED_PART_SKIP = { ...G.defaultRuleSet({ at: AT }), rev: 9, ciSkip: { enabled: false, rules: { 'docs-only': { decide: 'auto', paths: ['**/*.md'] }, 'generated-only': { decide: 'auto' } }, fixForwardModel: 'Opus', note: 'tuned Nov 28' } };
+/** The size cap (Dec 5 2026: the default is 0 = no cap, one PR per build). A set with the auto-lander rule's settings changed. */
+const capSet = (over, extra = {}) => { const s = G.defaultRuleSet({ at: AT }); return { ...s, rev: 14, ...extra, rules: s.rules.map((r) => (r.id === 'auto-lander' ? { ...r, settings: { ...r.settings, ...over } } : r)) }; };
+/** Saved while 20,000 was the default; 20,000 Brett set by hand; another number set by hand with no name on it; a cap nobody should trust. */
+const SAVED_CAP_OLD = capSet({ sizeCapLines: 20000 });
+const SAVED_CAP_HAND_20K = capSet({ sizeCapLines: 20000, sizeCapSetBy: 'brett' }, { updatedBy: 'brett' });
+const SAVED_CAP_HAND = capSet({ sizeCapLines: 6000 }, { updatedBy: 'brett' });
+const SAVED_CAP_BAD = capSet({ sizeCapLines: -5 });
 /** ciSkip sections that must not pass validation or must fall back to the safe side. */
 const CI_SKIP_BAD = { enabled: 'yes', rules: { 'docs-only': { decide: 'always' }, 'Bad Id': { decide: 'auto' } }, holdMainUntilGreen: 0, fixForwardModel: 'Sonnet', repullAfterPatch: null };
 
@@ -103,7 +110,7 @@ const RUNS = [
   { $axf: 'auto-lander-run@1', startedAt: '2026-11-15T11:54:00Z', finishedAt: '2026-11-15T11:54:30Z', result: 'landing', mode: 'batch', reason: 'ci-waiting', reasonText: 'Waiting for CI on the PR being landed.', landing: { pr: 540, title: 'Skins: hot-swap tokens', build: 'skins-hot-swap', ci: 'running' }, merged: [], waiting: 2 },
 ];
 
-const IN = { CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SAVED_NINE, SMOKE_OFF_SET, SMOKE_BAD_SET, SAVED_NO_SKIP, SAVED_PART_SKIP, CI_SKIP_BAD, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
+const IN = { CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SAVED_NINE, SMOKE_OFF_SET, SMOKE_BAD_SET, SAVED_NO_SKIP, SAVED_PART_SKIP, SAVED_CAP_OLD, SAVED_CAP_HAND_20K, SAVED_CAP_HAND, SAVED_CAP_BAD, CI_SKIP_BAD, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
 
 // ------------------------------------------------------------------ outputs
 
@@ -112,7 +119,8 @@ function run() {
   return {
     defaultRuleSet: set,
     migrate: { today: G.migrate(CONFIG_TODAY, { at: AT }), after705: G.migrate(CONFIG_705, { at: AT }), byHand: G.migrate(CONFIG_HAND, { at: AT }), auto: G.migrate(CONFIG_AUTO, { at: AT }), empty: G.migrate({}, { at: AT }) },
-    joinDefaults: { savedEight: G.joinDefaults(SAVED_EIGHT, { at: AT }), complete: G.joinDefaults(set, { at: AT }), noSkip: G.joinDefaults(SAVED_NO_SKIP, { at: AT }), partSkip: G.joinDefaults(SAVED_PART_SKIP, { at: AT }), savedNine: G.joinDefaults(SAVED_NINE, { at: AT }) },
+    joinDefaults: { savedEight: G.joinDefaults(SAVED_EIGHT, { at: AT }), complete: G.joinDefaults(set, { at: AT }), noSkip: G.joinDefaults(SAVED_NO_SKIP, { at: AT }), partSkip: G.joinDefaults(SAVED_PART_SKIP, { at: AT }), savedNine: G.joinDefaults(SAVED_NINE, { at: AT }), capOld: G.joinDefaults(SAVED_CAP_OLD, { at: AT }), capHand20k: G.joinDefaults(SAVED_CAP_HAND_20K, { at: AT }), capHand: G.joinDefaults(SAVED_CAP_HAND, { at: AT }) },
+    sizeCap: { defaults: G.sizeCapFrom(set), old: G.sizeCapFrom(SAVED_CAP_OLD), oldJoined: G.sizeCapFrom(G.joinDefaults(SAVED_CAP_OLD, { at: AT })), hand: G.sizeCapFrom(SAVED_CAP_HAND), bad: G.sizeCapFrom(SAVED_CAP_BAD), noRule: G.sizeCapFrom(SAVED_EIGHT), nothing: G.sizeCapFrom(null), setTo: G.setSizeCap(set, 20000, { at: AT, by: 'brett' }), setBad: G.setSizeCap(set, 12.5, { at: AT, by: 'brett' }), badErrors: G.ruleSetErrors(SAVED_CAP_BAD) },
     postMergeSmoke: { defaults: G.postMergeSmokeFrom(set), off: G.postMergeSmokeFrom(SMOKE_OFF_SET), bad: G.postMergeSmokeFrom(SMOKE_BAD_SET), noRule: G.postMergeSmokeFrom(SAVED_NINE), nothing: G.postMergeSmokeFrom(null) },
     evaluateSmokeOff: { smokeFailed: G.evaluate(SMOKE_OFF_SET, SNAPSHOTS.smokeFailed, { at: AT }), afterFix: G.evaluate(SMOKE_OFF_SET, SNAPSHOTS.afterFix, { at: AT }) },
     waitingFixMergeFailed: G.normWaiting({ pr: 1064, build: 'ci-scope-shallow-clone', state: 'fix-merge-failed', rule: 'post-merge-smoke', reason: 'the smoke test on main failed right after its merge (lander, console-health): the merge is reverted and fix-ci-scope-shallow-clone-2 has it.', fixMergeFailure: { at: AT, mergeSha: 'e1064e1064e1064e1064e1064e1064e1064e1064e', revertSha: 'd1064d1064d1064d1064d1064d1064d1064d1064d', failed: ['lander', 'console-health', 'lander'], fixBuild: 'fix-ci-scope-shallow-clone-2' } }),
@@ -152,7 +160,7 @@ t('the default set: ten rules in gate order, every one on and console; every gat
   assert.deepEqual(ids(actual.defaultRuleSet), ['merge-queue-only', 'ci-green', 'tests', 'theme', 'controls', 'toolbars', 'ui-review', 'clash', 'auto-lander', 'post-merge-smoke']);
   assert.ok(actual.defaultRuleSet.rules.every((r) => r.enabled && r.owner === 'console' && r.source));
   assert.ok(actual.defaultRuleSet.rules.every((r) => r.severity === (r.id === 'auto-lander' ? 'info' : 'block')));
-  assert.deepEqual(actual.defaultRuleSet.rules.find((r) => r.id === 'auto-lander').settings, { maxAttempts: 3, backoff: { baseMin: 5, factor: 3, maxMin: 60 }, attemptTimeoutMin: 45, mergeMain: true, fixSessions: true, land: true, escalateTo: 'banner' });
+  assert.deepEqual(actual.defaultRuleSet.rules.find((r) => r.id === 'auto-lander').settings, { maxAttempts: 3, backoff: { baseMin: 5, factor: 3, maxMin: 60 }, attemptTimeoutMin: 45, mergeMain: true, fixSessions: true, land: true, escalateTo: 'banner', sizeCapLines: 0 });
   assert.deepEqual(G.ruleSetErrors(actual.defaultRuleSet), []);
   assert.deepEqual(new Set(actual.defaultRuleSet.rules.map((r) => r.kind)), new Set(G.KINDS));
 });
@@ -378,6 +386,42 @@ t('validation names every bad field', () => {
 t('schemas/gate-rules.json + schemas/json/gate-rule*.schema.json + lander-state.schema.json are current (run axf schemas)', () => {
   assert.ok(same(JSON.parse(rd('framework/schemas/gate-rules.json')), G.REGISTRY));
   for (const [name, s] of Object.entries(G.jsonSchemas())) assert.ok(same(JSON.parse(rd(`framework/schemas/json/${name}`)), s), name);
+});
+t('size cap: no cap by default (one PR per build); the setting stays so a cap can be turned back on', () => {
+  assert.deepEqual(G.SIZE_CAP, { default: 0, min: 0, max: 10000000, oldDefaults: [20000] }); assert.deepEqual(G.REGISTRY.sizeCap, G.SIZE_CAP);
+  assert.deepEqual(actual.sizeCap.defaults, { lines: 0, capped: false, setBy: '' });
+  assert.deepEqual(G.AUTO_LANDER_RULE_SETTINGS, { ...G.AUTO_LANDER_SETTINGS, sizeCapLines: 0 });
+  for (const m of Object.values(actual.migrate)) assert.equal(G.sizeCapFrom(m).lines, 0); // config.json never carried it
+  assert.deepEqual(actual.sizeCap.hand, { lines: 6000, capped: true, setBy: '' });
+  // a cap that cannot be read is no cap, and the set says so; a set with no auto-lander rule, or no set at all, is no cap
+  assert.deepEqual(actual.sizeCap.bad, actual.sizeCap.defaults); assert.equal(actual.sizeCap.badErrors.length, 1); assert.match(actual.sizeCap.badErrors[0], /sizeCapLines is a whole number from 0 \(no cap\)/);
+  assert.deepEqual(actual.sizeCap.noRule, actual.sizeCap.defaults); assert.deepEqual(actual.sizeCap.nothing, actual.sizeCap.defaults);
+  // turning a cap back on names who did it
+  const al = actual.sizeCap.setTo.rules.find((r) => r.id === 'auto-lander');
+  assert.equal(al.settings.sizeCapLines, 20000); assert.equal(al.settings.sizeCapSetBy, 'brett'); assert.equal(al.updatedBy, 'brett'); assert.deepEqual(G.ruleSetErrors(actual.sizeCap.setTo), []);
+  assert.deepEqual(G.sizeCapFrom(actual.sizeCap.setTo), { lines: 20000, capped: true, setBy: 'brett' });
+  assert.deepEqual(actual.sizeCap.setBad, actual.defaultRuleSet); // not a whole number: nothing changes
+  const props = G.jsonSchemas()['gate-rule.schema.json'].properties.settings.properties;
+  assert.deepEqual([props.sizeCapLines.minimum, props.sizeCapLines.maximum, props.sizeCapLines.default], [0, 10000000, 0]);
+});
+t('size cap migration: a saved set still on the old 20,000 default moves to 0; a cap set by hand stays', () => {
+  const al = (s) => s.rules.find((r) => r.id === 'auto-lander');
+  const o = actual.joinDefaults.capOld;
+  assert.deepEqual(actual.sizeCap.old, { lines: 20000, capped: true, setBy: '' }); assert.deepEqual(actual.sizeCap.oldJoined, { lines: 0, capped: false, setBy: '' });
+  assert.deepEqual(o.sizeCapMigrated, { from: 20000, to: 0 }); assert.equal(al(o).updatedBy, 'defaults'); assert.equal(al(o).updatedAt, AT); assert.equal(o.rev, 14);
+  // nothing else moved: every other rule and every other auto-lander setting is the saved one
+  assert.deepEqual(o.rules.filter((r) => r.id !== 'auto-lander'), G.normRuleSet(SAVED_CAP_OLD, AT).rules.filter((r) => r.id !== 'auto-lander'));
+  assert.deepEqual({ ...al(o).settings, sizeCapLines: 20000 }, al(SAVED_CAP_OLD).settings);
+  const again = G.joinDefaults(o, { at: AT }); assert.equal(again.sizeCapMigrated, undefined); assert.equal(G.sizeCapFrom(again).lines, 0); // migrating twice changes nothing
+  // 20,000 with Brett's name on it is his, not the old default
+  const h = actual.joinDefaults.capHand20k; assert.equal(h.sizeCapMigrated, undefined); assert.deepEqual(G.sizeCapFrom(h), { lines: 20000, capped: true, setBy: 'brett' }); assert.deepEqual(h, G.normRuleSet(SAVED_CAP_HAND_20K, AT));
+  // any other number was set by hand, named or not
+  const k = actual.joinDefaults.capHand; assert.equal(k.sizeCapMigrated, undefined); assert.equal(G.sizeCapFrom(k).lines, 6000); assert.deepEqual(k, G.normRuleSet(SAVED_CAP_HAND, AT));
+  // 20,000 set through setSizeCap survives the migration
+  assert.equal(G.sizeCapFrom(G.joinDefaults(actual.sizeCap.setTo, { at: AT })).lines, 20000);
+  // a rule saved before the setting existed gains the default, with every tuned setting kept and no migration reported
+  const before = { ...actual.defaultRuleSet, rules: actual.defaultRuleSet.rules.map((r) => { if (r.id !== 'auto-lander') return r; const { sizeCapLines, ...st } = r.settings; return { ...r, settings: { ...st, maxAttempts: 5 } }; }) };
+  const j = G.joinDefaults(before, { at: AT }); assert.equal(j.sizeCapMigrated, undefined); assert.deepEqual(al(j).settings, { ...al(actual.defaultRuleSet).settings, maxAttempts: 5 }); assert.equal(al(j).updatedBy, undefined);
 });
 t('PORTING.md lists the contract', () => assert.match(rd('framework/spec/PORTING.md'), /gate-rules@1/));
 console.log(`check-gate-rules: ${n} checks passed`);

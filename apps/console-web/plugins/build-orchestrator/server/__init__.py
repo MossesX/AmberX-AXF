@@ -581,6 +581,11 @@ router.include_router(_lander_settings.router_for(brett_click))  # the lander ca
 from . import lander_stalls as _lander_stalls  # noqa: E402
 
 router.include_router(_lander_stalls.router_for(brett_click))
+# A build's PRs as the lander sees them (landing-prs@1): per PR its onFix and whether CI is held on it, read-only
+# (server/landing_prs.py → framework/cli/landing-line.mjs status <build> --prs; MCP through plugin commands).
+from . import landing_prs as _landing_prs  # noqa: E402
+
+router.include_router(_landing_prs.router_for())
 # The pipeline status as plugin commands (MCP tools pipeline_status / pipeline_events / pipeline_service, voice): the same
 # reader as GET /api/pipeline/* (server/pipeline_api.py → the console's pipeline_status.py).
 from . import pipeline_api as _pipeline_api  # noqa: E402

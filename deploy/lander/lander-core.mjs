@@ -9,8 +9,9 @@
  *   merging-main     merges the PR into main (sha pinned)
  *   landed           every step's PR is merged
  *
- * Size cap: when the combined diff is over `sizeCapLines`, the steps are grouped in order into as few PRs as the cap
- * allows (never one PR per step unless the steps are that big). The PRs land one at a time, in order: each group runs
+ * One PR for the build (Brett, Dec 5 2026): `sizeCapLines` 0 or absent is no cap, and every step lands in the one PR.
+ * Size cap (only when one is set): when the combined diff is over `sizeCapLines`, the steps are grouped in order into
+ * as few PRs as the cap allows (never one PR per step unless the steps are that big). The PRs land one at a time, in order: each group runs
  * merging-pr → … → merging-main before the next group starts. The build status always shows the phase of the group in
  * flight; per group it only moves forward.
  *
@@ -73,8 +74,11 @@ export const FAILURE_KINDS = Object.freeze(['clash-steps', 'clash-main', 'ci-red
 
 export const DEFAULTS = Object.freeze({
   enabled: true,
-  /** Lines changed (insertions + deletions, tracking files left out) one PR may carry before the steps are grouped. */
-  sizeCapLines: 4000,
+  /**
+   * Lines changed (insertions + deletions, tracking files left out) one PR may carry before the steps are grouped.
+   * 0 (the default) or absent: no cap, the build lands as one PR (Brett, Dec 5 2026).
+   */
+  sizeCapLines: 0,
   /**
    * Re-dispatches per head of a red CI that is an infra error with no test output (ciInfra). 0 or 1 (Brett, Nov 30
    * 2026: no CI rerun on real failures). A red CI with test output is never re-run: it goes straight to a fix session.
@@ -115,7 +119,10 @@ export const DEFAULTS = Object.freeze({
   workflow: 'android.yml',
   mergeMethod: 'merge',
 });
-/** The range of every numeric setting (deploy/lander/settings.mjs refuses a value outside it; normConfig clamps what a file holds). */
+/**
+ * The range of every numeric setting (deploy/lander/settings.mjs refuses a value outside it; normConfig clamps what a
+ * file holds). `sizeCapLines` 0 stands outside its range on purpose: it is "no cap", not a small cap (sizeCap()).
+ */
 export const RANGES = Object.freeze({ sizeCapLines: [50, 1e7], flakyReruns: [0, 1], backoffBaseMin: [0, 600], backoffFactor: [1, 10], backoffMaxMin: [0, 1440], ciNoneKickMin: [0, 600], ciTimeoutMin: [5, 1440], fixTimeoutMin: [5, 1440], notifyAfterAttempts: [1, 100], maxAttempts: [1, 5], maxFixes: [0, 10], fixStartTries: [1, 100] });
 
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n));
@@ -131,13 +138,20 @@ function names(v) {
   return (Array.isArray(list) ? list : []).map((x) => str(x, 200).trim()).filter(Boolean).slice(0, 50);
 }
 
-/** The lander's settings: DEFAULTS with a config file / env on top, numbers clamped. */
+/**
+ * The size cap as the split reads it: a whole number of lines above 0, or 0 for "no cap: one PR for the build" (0,
+ * absent, negative or not a number).
+ */
+export function sizeCap(v) { const n = Math.floor(num(v)); return n > 0 ? n : 0; }
+
+/** The lander's settings: DEFAULTS with a config file / env on top, numbers clamped (sizeCapLines 0 = no cap, kept as 0). */
 export function normConfig(c = {}) {
   const out = { ...DEFAULTS };
   for (const [k, v] of Object.entries(obj(c))) {
     if (!(k in DEFAULTS)) continue;
     if (typeof DEFAULTS[k] === 'boolean') out[k] = v === true || v === 'true' || v === 'on' || v === '1';
     else if (Array.isArray(DEFAULTS[k])) out[k] = names(v);
+    else if (k === 'sizeCapLines' && !sizeCap(v)) out[k] = 0;
     else if (typeof DEFAULTS[k] === 'number') { const [lo, hi] = RANGES[k] || [0, Infinity]; const n = num(v, DEFAULTS[k]); out[k] = Math.min(hi, Math.max(lo, n)); }
     else out[k] = str(v, 120) || DEFAULTS[k];
   }
@@ -195,6 +209,42 @@ export const isEmergency = (b) => !!b && !!b.emergency && typeof b.emergency ===
 export const isFixBuild = (b) => !!normFixFor(b?.fixFor);
 /** The attempt of its newest fix that this build is landing on top of, or has landed on (0 = none). */
 export const onFixAttempt = (b) => Math.max(0, Math.floor(num(obj(obj(b?.landing).onFix).attempt)));
+/**
+ * The PR entries of a landing record (`landing.prs: [{ pr, onFix: { attempt, head, at } }]`): what the lander knows
+ * per PR of a build that lands as more than one. → [{ pr, onFix | null }], one per PR number.
+ */
+export function landingPrs(landing) {
+  const raw = obj(landing).prs; const by = new Map();
+  const list = Array.isArray(raw) ? raw : Object.entries(obj(raw)).map(([k, v]) => ({ ...obj(v), pr: num(obj(v).pr) || num(k) }));
+  for (const e of list) {
+    const pr = Math.floor(num(obj(e).pr ?? obj(e).number)); if (!(pr > 0)) continue;
+    const of = obj(e.onFix); const attempt = Math.max(0, Math.floor(num(of.attempt)));
+    by.set(pr, { ...e, pr, onFix: attempt ? { ...of, attempt, head: str(of.head, 64), at: str(of.at, 40) } : null });
+  }
+  return [...by.values()];
+}
+/** The onFix record of one PR of a build (`{ attempt, head, at }`), or null when nothing was recorded for that PR. */
+export function prOnFix(b, pr) { const n = Math.floor(num(pr)); return (n > 0 && landingPrs(b?.landing).find((e) => e.pr === n)?.onFix) || null; }
+/**
+ * Record that main, with fix `attempt` on it, is in PR `prNumber` at `head`: writes that PR's own onFix and returns the
+ * new landing record (the one passed in is not changed; the build-level `onFix` is left as it is). A PR number or an
+ * attempt that is not a count above 0 changes nothing.
+ */
+export function recordOnFix(landing, prNumber, { attempt, head, at = new Date().toISOString() } = {}) {
+  const l = obj(landing); const pr = Math.floor(num(prNumber)); const n = Math.floor(num(attempt));
+  if (!(pr > 0) || !(n > 0)) return { ...l };
+  const prs = landingPrs(l).map((e) => (e.onFix ? e : (({ onFix, ...rest }) => rest)(e)));
+  const i = prs.findIndex((e) => e.pr === pr);
+  const entry = { ...(i < 0 ? { pr } : prs[i]), onFix: { attempt: n, head: str(head, 64), at: str(at, 40) } };
+  if (i < 0) prs.push(entry); else prs[i] = entry;
+  return { ...l, prs };
+}
+/** Every PR this build lands as (its steps' PRs, the merged ones and the ones with a record of their own; closed ones left out). */
+export function buildPrs(b) {
+  const l = obj(b?.landing); const closed = new Set((Array.isArray(l.closed) ? l.closed : []).map((n) => num(n)));
+  const all = [...(Array.isArray(b?.steps) ? b.steps : []).map((s) => num(s?.prNumber)), ...(Array.isArray(l.merged) ? l.merged : []).map((n) => num(n)), ...landingPrs(l).map((e) => e.pr)];
+  return [...new Set(all.filter((n) => n > 0 && !closed.has(n)))];
+}
 /**
  * Is a landed fix waiting for this build: its newest fix PR is on main and the build has not been landed on top of it
  * yet? (A build that went red again on top of that fix has used it up: it waits for the next one.)
@@ -383,8 +433,8 @@ export function groupState(b) {
 }
 
 /**
- * Group steps in order under the size cap: each group as big as fits; a step bigger than the cap alone. `sizes` maps
- * step id → lines changed. `split` (after a combined PR failed): one step per group. Steps that share a branch always
+ * Group steps in order under the size cap: each group as big as fits; a step bigger than the cap alone. A cap of 0 (or
+ * absent) is no cap: one group, one PR for the build. `sizes` maps step id → lines changed. `split` (after a combined PR failed): one step per group. Steps that share a branch always
  * stay together (one branch can't be in two PRs). → [[step, …], …]
  */
 export function groupSteps(steps, sizes = {}, cap = DEFAULTS.sizeCapLines, { split = false, branchOf = (s) => s.branch || '' } = {}) {
@@ -396,9 +446,11 @@ export function groupSteps(steps, sizes = {}, cap = DEFAULTS.sizeCapLines, { spl
   }
   for (const u of units) u.size = u.branch ? Math.max(...u.steps.map((s) => num(sizes[s.id]))) : u.steps.reduce((t, s) => t + num(sizes[s.id]), 0);
   if (split) return units.map((u) => u.steps);
+  const max = sizeCap(cap);
+  if (!max) return units.length ? [units.flatMap((u) => u.steps)] : [];
   const groups = []; let cur = null;
   for (const u of units) {
-    if (cur && cur.size + u.size <= cap) { cur.steps.push(...u.steps); cur.size += u.size; continue; }
+    if (cur && cur.size + u.size <= max) { cur.steps.push(...u.steps); cur.size += u.size; continue; }
     cur = { steps: [...u.steps], size: u.size }; groups.push(cur);
   }
   return groups.map((g) => g.steps);
@@ -666,21 +718,42 @@ export function retryStatus(f) {
 }
 
 /**
- * May CI run (again) on `head` of this build? The rule of PR 1042 (Brett, Nov 30 2026: no CI re-run on a real failure),
- * kept under fix-pr@1: a build whose one CI run was red gets no run on its branch until a fix for it is on main, and
- * then only on the head main was merged into (`landing.onFix.head`). → { ok, why }. An infra error with no test
- * output is not a verdict: its one re-dispatch per head is `rerun`, decided by failure(), and is not asked here.
+ * May CI run (again) on this PR of the build? The rule of PR 1042 (Brett, Nov 30 2026: no CI re-run on a real failure),
+ * kept under fix-pr@1: a build whose one CI run was red gets no run on its branch until a fix for it is on main. The
+ * answer is per PR, not per build (a build may land as more than one PR; Dec 5 2026, the X Gallery stall). With the
+ * last fix attempt on main, CI may run when
+ *   (a) the record says main was merged into this PR: the PR's own `onFix` (`landing.prs[].onFix`, recordOnFix), or
+ *       the build-level `landing.onFix` for a build with one PR (or when it names this very head), carries that
+ *       attempt and a head, and `head` is that head; or
+ *   (b) the branch says so: the caller read from git that this PR's head contains main
+ *       (`facts.branchContainsMain === true`). A later PR of the same build, whose fix is already on main, runs its CI
+ *       with no record written for it.
+ * Never on a head CI was red on. `pr`: the PR number, or { pr, head }; a head sha alone (the form before per-PR
+ * records) asks about the build-level record. `facts`: { head, branchContainsMain }. → { ok, why }. An infra error
+ * with no test output is not a verdict: its one re-dispatch per head is `rerun`, decided by failure(), and is not
+ * asked here.
  */
-export function mayRunCi(b, head = '') {
+export function mayRunCi(b, pr = '', facts = {}) {
+  const fx = obj(facts); const p = obj(pr);
+  const asNum = (v) => ((typeof v === 'number' || (typeof v === 'string' && /^\d{1,9}$/.test(v))) && num(v) > 0 ? Math.floor(num(v)) : 0);
+  const prN = asNum(pr) || asNum(p.pr ?? p.number);
+  const head = str(fx.head || p.head || (typeof pr === 'string' && !prN ? pr : ''), 64);
   const links = normFixPrs(b?.fixPrs); const last = links.at(-1) || null;
   const f = b?.status === 'failed' ? obj(b.failure) : {};
   const redHead = f.kind === 'ci-red' && f.infra !== true ? str(f.head, 64) : '';
   if (!last && !redHead) return { ok: true, why: '' };
-  const on = obj(obj(b?.landing).onFix);
-  if (!last || last.state !== 'fix-landed') return { ok: false, why: `CI was red on ${str(redHead || on.failedHead, 9) || 'its head'}: no re-run without a landed fix${last ? ` (fix attempt ${last.attempt} is ${last.state})` : ''}` };
-  if (num(on.attempt) !== last.attempt || !str(on.head)) return { ok: false, why: `fix attempt ${last.attempt} is on main, and main is not merged into the build yet: CI runs on the merged head only` };
-  if (str(head) && str(head) !== str(on.head, 64)) return { ok: false, why: `CI runs once on the head main was merged into (${str(on.head, 9)}), not on ${str(head, 9)}` };
-  if (str(head) && str(head) === str(on.failedHead, 64)) return { ok: false, why: `CI was red on ${str(head, 9)}: it is not run again on that head` };
+  const lvl = obj(obj(b?.landing).onFix);
+  if (!last || last.state !== 'fix-landed') return { ok: false, why: `CI was red on ${str(redHead || lvl.failedHead, 9) || 'its head'}: no re-run without a landed fix${last ? ` (fix attempt ${last.attempt} is ${last.state})` : ''}` };
+  // the record of main merged into this PR: its own, or the build's for a one-PR build (or when it names this head)
+  const names = (o) => num(o?.attempt) === last.attempt && !!str(o?.head);
+  const own = prN ? prOnFix(b, prN) : null;
+  const on = names(own) ? own : names(lvl) && (!prN || buildPrs(b).length <= 1 || (!!head && head === str(lvl.head, 64))) ? lvl : null;
+  const failedHead = str(lvl.failedHead, 64);
+  const byRecord = !!on && (!head || head === str(on.head, 64));
+  const byBranch = fx.branchContainsMain === true;
+  if (!on && !byBranch) return { ok: false, why: `fix attempt ${last.attempt} is on main, and main is not merged into the build yet: CI runs on the merged head only` };
+  if (!byRecord && !byBranch) return { ok: false, why: `CI runs once on the head main was merged into (${str(on.head, 9)}), not on ${str(head, 9)}` };
+  if (head && (head === failedHead || (byBranch && !byRecord && head === redHead))) return { ok: false, why: `CI was red on ${str(head, 9)}: it is not run again on that head` };
   return { ok: true, why: '' };
 }
 
@@ -729,7 +802,7 @@ export function rowAttempt(b) {
 /**
  * The merge queue view (read-only, merge-queue@2): every build waiting to land, from the same store rows, live status,
  * no state of its own. `attempt` is the landing run's own count. → [{ build, title, status, attempt, needsBrett, failure,
- * prs: [{ pr, steps, state }], waiting, at }]
+ * prs: [{ pr, steps, state, onFix? }], waiting, at }]
  */
 export function queueRows(builds) {
   const rows = [];
@@ -742,7 +815,7 @@ export function queueRows(builds) {
     const prs = new Map();
     for (const st of landSteps(b)) {
       const n = num(st.prNumber); if (!n) continue;
-      if (!prs.has(n)) prs.set(n, { pr: n, steps: [], state: l.merged.includes(n) ? 'merged' : l.closed.includes(n) ? 'closed' : 'open' });
+      if (!prs.has(n)) { const of = prOnFix(b, n); prs.set(n, { pr: n, steps: [], state: l.merged.includes(n) ? 'merged' : l.closed.includes(n) ? 'closed' : 'open', ...(of ? { onFix: { attempt: of.attempt, head: of.head, at: of.at } } : {}) }); }
       prs.get(n).steps.push(st.id);
     }
     rows.push({ build: b.id, title: str(b.title || b.id, 200), ...(isEmergency(b) ? { emergency: true } : {}), status: b.status, attempt: rowAttempt(b), ...(isHeld(b) ? { needsBrett: true } : {}), failure: b.status === 'failed' ? b.failure || null : null, statusAt: str(b.statusAt, 40), prs: [...prs.values()], waiting: g.waiting.map((x) => x.id), steps: landSteps(b).map((x) => ({ id: x.id, status: x.status || '', prNumber: num(x.prNumber) || null, model: x.model || '', slot: x.slot ?? null })),

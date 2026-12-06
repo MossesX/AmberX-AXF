@@ -183,6 +183,18 @@
           ],
           "description": "auto-lander: where maxAttempts reached is reported"
         },
+        "sizeCapLines": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000,
+          "default": 0,
+          "description": "auto-lander: lines one PR may carry before a build is split into 2, 3 or more PRs; 0 = no cap, one PR per build"
+        },
+        "sizeCapSetBy": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "auto-lander: who set sizeCapLines by hand; absent = it is a default"
+        },
         "timeoutMin": {
           "type": "integer",
           "minimum": 1,

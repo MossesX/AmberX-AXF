@@ -24,6 +24,7 @@ import { BUILD_ACTIONS, type BuildAction } from '@console/axf/core/build-pipelin
 import { registerWatchdogActions } from './watchdogActions';
 import { WatchdogPanel, registerWatchdogTargets } from './WatchdogPanel';
 import { LanderStallPanel, registerLanderStallTargets } from './LanderStallPanel';
+import { LAYOUTS as LPRS_LAYOUTS, LAYOUT_KEY as LPRS_LAYOUT_KEY, LAYOUT_LABEL as LPRS_LAYOUT_LABEL, LandingPrsPanel, registerLandingPrsTargets } from './LandingPrsPanel';
 import { LimitsPanel } from './limits';
 import { ES_VIEW, ExpectedStatePage, registerExpectedState } from './ExpectedState';
 import { WatchdogsPanel, loadWatchdogs, passLine, registerWatchdogs, runWatchdogs, statusLine } from './Watchdogs';
@@ -189,6 +190,7 @@ export const plugin: AxfWebLibrary = {
     registerWatchdogActions(rt);
     registerWatchdogTargets(rt);
     registerLanderStallTargets(rt);
+    registerLandingPrsTargets(rt);
     registerWatchdogs(rt);
     registerExpectedState(rt);
     registerPipeline(rt);
@@ -354,6 +356,7 @@ export const plugin: AxfWebLibrary = {
   // the read-only merge queue: the same table, filtered. The Merge queue view itself (view:merge-queue) belongs to the
   // merge-queue@2 plugin, which renders this slot when it is filled.
   slots: { 'builds.merge-queue': [{ id: 'build-orchestrator.lander-stalls', order: 5, render: () => <LanderStallPanel /> },
+    { id: 'build-orchestrator.landing-prs', order: 7, render: () => <LandingPrsPanel /> },
     { id: 'build-orchestrator.merge-queue', order: 10, render: () => <StatusTable api={pipeApi} mode="queue" /> }],
     // the Builds page (its own plugin) shows other plugins' panels in `builds.top`: the build store panel, closed until
     // its deep link view:builds/tab:store-profiles is opened
@@ -369,7 +372,10 @@ export const plugin: AxfWebLibrary = {
     settings: [{ key: MAP_DESIGN_KEY, label: 'Draw the map as', kind: 'choice', default: 'grid', scope: 'app', options: MAP_DESIGNS.map((d) => ({ value: d, label: MAP_DESIGN_LABEL[d] })) }] },
   { id: 'build-orchestrator.lander', label: 'Lander', icon: 'layers', tab: 'build-orchestrator', order: 15,
     description: 'The lander lands finished builds one at a time. Its settings are on the lander card of the Pipeline screen (Services).',
-    settings: LANDER_LINKS }],
+    settings: LANDER_LINKS },
+  { id: 'build-orchestrator.landing-prs', label: 'Landing PRs', icon: 'git-merge', tab: 'build-orchestrator', order: 16,
+    description: 'How the merge queue screen shows every PR of a build in the landing line (onFix record, fix attempt, CI hold).',
+    settings: [{ key: LPRS_LAYOUT_KEY, label: 'Show each PR as', kind: 'choice', default: 'rows', scope: 'app', options: LPRS_LAYOUTS.map((d) => ({ value: d, label: LPRS_LAYOUT_LABEL[d] })) }] }],
   settingsPanels: [
     { id: 'build-orchestrator.fill', tab: 'build-orchestrator', title: 'Fill every slot', icon: 'layers', order: 5, render: () => <FillSettingsPanel api={pipeApi} /> },
     { id: 'build-orchestrator.store-profiles', tab: 'build-orchestrator', title: 'Build store', icon: 'box', order: 8, render: () => <StoreProfilesPanel /> },

@@ -102,6 +102,15 @@ const oneOf = (list, v, d) => (list.includes(v) ? v : d);
 
 // ------------------------------------------------------------------ records
 
+/**
+ * The size cap: lines one PR may carry before a build's steps are split into 2, 3 or more PRs. 0 = no cap, the whole
+ * build lands as one PR (Brett, Dec 5 2026 8:50 PM ET: "The whole shit's supposed to merge as one"). The setting stays
+ * (the auto-lander rule's `sizeCapLines`) so a cap can be turned back on. `oldDefaults` are the values the cap held as a
+ * default before that decision: a saved set still holding one, with no `sizeCapSetBy`, moves to 0 (joinDefaults).
+ */
+export const SIZE_CAP = Object.freeze({ default: 0, min: 0, max: 10_000_000, oldDefaults: Object.freeze([20000]) });
+const validSizeCap = (v) => Number.isInteger(v) && v >= SIZE_CAP.min && v <= SIZE_CAP.max;
+
 /** One rule, normalised: bad enums fall back to the safe side (block, console), settings stay as given. */
 export function normRule(r) {
   const x = obj(r);
@@ -124,6 +133,8 @@ export function ruleErrors(r, path = 'rule') {
   if (!OWNERS.includes(x.owner)) out.push(`${path}.owner is one of ${OWNERS.join(', ')}`);
   if (x.settings !== undefined && (x.settings === null || typeof x.settings !== 'object' || Array.isArray(x.settings))) out.push(`${path}.settings is an object`);
   if (x.$axf !== undefined && x.$axf !== RULE_FRAME) out.push(`${path}.$axf is ${RULE_FRAME}`);
+  const cap = obj(x.settings).sizeCapLines;
+  if (cap !== undefined && !validSizeCap(cap)) out.push(`${path}.settings.sizeCapLines is a whole number from ${SIZE_CAP.min} (no cap) to ${SIZE_CAP.max}`);
   return out;
 }
 
@@ -296,6 +307,7 @@ export const REGISTRY = Object.freeze({
   waitingStates: WAITING_STATES, fixLinkStates: FIX_LINK_STATES, verdicts: VERDICTS, runResults: RUN_RESULTS, runReasons: RUN_REASONS, stateSources: STATE_SOURCES,
   ciSkipDecide: CI_SKIP_DECIDE, ciSkipModels: CI_SKIP_MODELS, ciSkipRules: CI_SKIP_RULE_IDS,
   postMergeSmoke: POST_MERGE_SMOKE, smokeChecks: SMOKE_CHECKS, smokeStates: SMOKE_STATES, smokeTimeoutMin: SMOKE_TIMEOUT_MIN, outcomes: OUTCOMES,
+  sizeCap: SIZE_CAP,
   idPattern: ID_PATTERN, rulesMax: RULES_MAX, runsMax: RUNS_MAX, waitingMax: WAITING_MAX, textMax: TEXT_MAX,
 });
 
@@ -327,6 +339,8 @@ function settingsSchema() {
       fixSessions: { type: 'boolean', description: 'auto-lander: red CI starts a fix session by itself' },
       land: { type: 'boolean', description: 'auto-lander: green lands by itself' },
       escalateTo: { enum: ['banner', 'note', 'none'], description: 'auto-lander: where maxAttempts reached is reported' },
+      sizeCapLines: { type: 'integer', minimum: SIZE_CAP.min, maximum: SIZE_CAP.max, default: SIZE_CAP.default, description: 'auto-lander: lines one PR may carry before a build is split into 2, 3 or more PRs; 0 = no cap, one PR per build' },
+      sizeCapSetBy: { type: 'string', maxLength: 80, description: 'auto-lander: who set sizeCapLines by hand; absent = it is a default' },
       timeoutMin: { type: 'integer', minimum: SMOKE_TIMEOUT_MIN.min, maximum: SMOKE_TIMEOUT_MIN.max, description: 'post-merge-smoke: minutes the whole smoke test on main may take before it counts as failed' },
       checks: { type: 'array', items: { enum: SMOKE_CHECKS }, description: 'post-merge-smoke: the checks the smoke test runs, by name' },
     },
@@ -408,6 +422,9 @@ export function jsonSchemas() {
 /** The auto-lander rule's settings (auto-lander-policy@1); kept in step with auto-lander.mjs POLICY_DEFAULTS by check-auto-lander. */
 export const AUTO_LANDER_SETTINGS = Object.freeze({ maxAttempts: 3, backoff: Object.freeze({ baseMin: 5, factor: 3, maxMin: 60 }), attemptTimeoutMin: 45, mergeMain: true, fixSessions: true, land: true, escalateTo: 'banner' });
 
+/** The auto-lander rule's settings as the default set carries them: the policy plus the size cap. */
+export const AUTO_LANDER_RULE_SETTINGS = Object.freeze({ ...AUTO_LANDER_SETTINGS, sizeCapLines: SIZE_CAP.default });
+
 /** The post-merge-smoke rule's settings: the whole run's timeout in minutes and the checks it runs. On/off is the rule's own `enabled`. */
 export const POST_MERGE_SMOKE_SETTINGS = Object.freeze({ timeoutMin: SMOKE_TIMEOUT_MIN.default, checks: SMOKE_CHECKS });
 
@@ -432,7 +449,7 @@ export const DEFAULT_RULES = Object.freeze([
   // Brett (Nov 16 2026): "We need the auto lander to bang shit out on its own. It needs to automatically fix it. We need a server
   // rule to do that. Make the server do it automatically without the console." The policy the VPS runner obeys with or
   // without the console; its settings are auto-lander-policy@1 (the same defaults as auto-lander.mjs POLICY_DEFAULTS).
-  { id: 'auto-lander', kind: 'custom', enabled: true, severity: 'info', owner: 'console', title: 'Auto-lander fixes and lands', description: 'The server fixes and lands every PR on its own: a clash merges main in, red CI starts a fix session, green lands. After maxAttempts failures of one kind the build escalates to a systems check banner item. Enforced server-side; the console only shows it.', settings: { ...AUTO_LANDER_SETTINGS }, source: 'config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags' },
+  { id: 'auto-lander', kind: 'custom', enabled: true, severity: 'info', owner: 'console', title: 'Auto-lander fixes and lands', description: 'The server fixes and lands every PR on its own: a clash merges main in, red CI starts a fix session, green lands. After maxAttempts failures of one kind the build escalates to a systems check banner item. Enforced server-side; the console only shows it.', settings: { ...AUTO_LANDER_RULE_SETTINGS }, source: 'config.json autoLander.enabled, autoLander.maxAttempts, autoLander.backoffMin, autoLander.fix (new keys); autoLand / autoMerge stay the merge queue mode flags' },
   // Brett (Dec 2 2026): "Right after that merge, run a quick smoke test on main on the VPS. If it fails: revert the merge on
   // main, give the build a new status 'fix-merge-failed', hand it to a Fable fix, and push a phone alert." The one gate step
   // that runs after a merge: it never holds a PR before it lands, it takes a merge back.
@@ -460,22 +477,63 @@ export function defaultRuleSet({ at = new Date().toISOString(), owner = 'console
 }
 
 /**
+ * The size cap a rule set carries: `{ lines, capped, setBy }`, read from the auto-lander rule's `sizeCapLines`. 0 = no
+ * cap (one PR per build); a value that is missing or cannot be read is the default. `setBy` names who set it by hand.
+ */
+export function sizeCapFrom(set) {
+  const st = obj(obj((Array.isArray(obj(set).rules) ? set.rules : []).find((r) => obj(r).id === 'auto-lander')).settings);
+  const lines = validSizeCap(st.sizeCapLines) ? st.sizeCapLines : SIZE_CAP.default;
+  return { lines, capped: lines > 0, setBy: str(st.sizeCapSetBy, 80) };
+}
+
+/**
+ * Set the size cap by hand: the auto-lander rule's `sizeCapLines` with `sizeCapSetBy`, so the value stays through every
+ * later migration (even one that equals an old default). Returns the set unchanged when the value is not a whole number
+ * in range or the set has no auto-lander rule.
+ */
+export function setSizeCap(set, lines, { at = new Date().toISOString(), by = 'console' } = {}) {
+  const s = normRuleSet(set, at);
+  if (!validSizeCap(lines) || !s.rules.some((r) => r.id === 'auto-lander')) return s;
+  const who = str(by, 80) || 'console';
+  return { ...s, rules: s.rules.map((r) => (r.id === 'auto-lander' ? { ...r, settings: { ...r.settings, sizeCapLines: lines, sizeCapSetBy: who }, updatedAt: at, updatedBy: who } : r)) };
+}
+
+/**
+ * The size cap migration for one saved auto-lander rule (Dec 5 2026: the default is no cap). A rule saved before the
+ * setting existed gains the default; one still holding an old default (20,000) with no `sizeCapSetBy` moves to 0; a
+ * value set by hand (any other number, or any number with `sizeCapSetBy`) stays. Answers `{ rule, from }`: `from` is the
+ * old default that was replaced, else undefined.
+ */
+function migrateSizeCap(rule, at) {
+  const st = rule.settings; const cap = st.sizeCapLines;
+  if (cap === undefined) return { rule: { ...rule, settings: { ...st, sizeCapLines: SIZE_CAP.default } } };
+  if (st.sizeCapSetBy || !SIZE_CAP.oldDefaults.includes(cap)) return { rule };
+  return { rule: { ...rule, settings: { ...st, sizeCapLines: SIZE_CAP.default }, updatedAt: at, updatedBy: 'defaults' }, from: cap };
+}
+
+/**
  * The migration for a saved rule set: every default rule it lacks is appended (by id), so a rule added later (auto-lander,
  * Nov 16 2026) joins a store written before it existed, and a set saved before the `ciSkip` section existed (Nov 28 2026)
- * gains it with its defaults; a section saved with only some of its keys gains the rest. Nothing in the saved set changes:
- * its rules, their settings and every ciSkip value it already carries stay. `joinedDefaults` names the rule ids that were
- * appended, `joinedSections` the sections that were added; neither is present when nothing was missing.
+ * gains it with its defaults; a section saved with only some of its keys gains the rest. The size cap follows its new
+ * default (Dec 5 2026: 0 = no cap, one PR per build): a saved auto-lander rule without `sizeCapLines` gains it, and one
+ * still holding the old 20,000 default moves to 0 (`sizeCapMigrated: { from, to }`); a cap set by hand stays. Nothing
+ * else in the saved set changes: its rules, their settings and every ciSkip value it already carries stay.
+ * `joinedDefaults` names the rule ids that were appended, `joinedSections` the sections that were added; neither is
+ * present when nothing was missing.
  */
 export function joinDefaults(set, { at = new Date().toISOString() } = {}) {
   const hadCiSkip = obj(set).ciSkip !== undefined;
   const s = normRuleSet(set, at);
+  let capFrom;
+  s.rules = s.rules.map((r) => { if (r.id !== 'auto-lander') return r; const m = migrateSizeCap(r, at); capFrom = m.from; return m.rule; });
+  const cap = capFrom === undefined ? {} : { sizeCapMigrated: { from: capFrom, to: SIZE_CAP.default } };
   const have = new Set(s.rules.map((r) => r.id));
   const missing = defaultRuleSet({ at }).rules.filter((r) => !have.has(r.id)).map((r) => ({ ...r, updatedAt: at, updatedBy: 'defaults' }));
   const { updatedBy, migratedFrom, ...head } = s;
   // the section sits right after the rules, where normRuleSet puts it, so a joined set and a saved one read the same
   const out = hadCiSkip ? s : { ...head, ciSkip: normCiSkip(undefined), ...(updatedBy ? { updatedBy } : {}), ...(migratedFrom ? { migratedFrom } : {}) };
-  if (!missing.length) return hadCiSkip ? out : { ...out, joinedSections: ['ciSkip'] };
-  return { ...out, rules: [...s.rules, ...missing].slice(0, RULES_MAX), joinedDefaults: missing.map((r) => r.id), ...(hadCiSkip ? {} : { joinedSections: ['ciSkip'] }) };
+  if (!missing.length) return { ...out, ...(hadCiSkip ? {} : { joinedSections: ['ciSkip'] }), ...cap };
+  return { ...out, rules: [...s.rules, ...missing].slice(0, RULES_MAX), joinedDefaults: missing.map((r) => r.id), ...(hadCiSkip ? {} : { joinedSections: ['ciSkip'] }), ...cap };
 }
 
 // ------------------------------------------------------------------ migration from today's lander settings
