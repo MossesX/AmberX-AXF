@@ -181,6 +181,9 @@ test('the launcher starts a fix build\'s session only on the fix build\'s branch
   const dir = join(r.dir, 'wrong'); sh(r.work, 'worktree', 'add', '-q', '-B', 'claude/other-local', dir, 'origin/claude/other');
   writeFileSync(join(dir, 'brief.md'), '# Fix\n');
   const env = { ...process.env, HOME: join(TMP, 'home'), AXF_FIX_BUILD: 'fix-nobody-1', AXF_FIX_BRANCH: FP.fixBranchName('nobody', 1), AXF_SURFACE: 'lander', AXF_HAND_BUILDS: 'off', AXF_SLOTS: 'off' };
+  // a tmux server of the test's own (TMUX dropped so a run from inside a session cannot reach that session's server):
+  // if the launcher ever got past its branch check, its session must not land on the VPS's shared server
+  env.TMUX_TMPDIR = join(TMP, 'tmux'); mkdirSync(env.TMUX_TMPDIR, { recursive: true, mode: 0o700 }); delete env.TMUX; delete env.TMUX_PANE;
   const out = spawnSync('bash', [join(ROOT, 'deploy/claude-headless.sh'), '--name', 'fix-nobody-1', '--brief', 'brief.md', '--log', 'run.log'], { cwd: dir, env, encoding: 'utf8', timeout: 120e3 });
   assert.equal(out.status, 2, `${out.stdout}${out.stderr}`);
   assert.match(out.stderr, /fix build fix-nobody-1 works on fix\/nobody-1 \(its PR's branch\); this worktree is on claude\/other-local: not started/);
