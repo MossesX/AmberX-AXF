@@ -160,7 +160,10 @@ async def _body(request: Request) -> dict[str, Any]:
     return body
 
 
-async def _write(op: str, request: Request, extra: dict[str, Any] | None = None) -> JSONResponse:
+async def _write_body(op: str, request: Request, extra: dict[str, Any] | None = None) -> JSONResponse:
+    # Named *_body on purpose: plugin-commands (framework/core/engines/plugin-commands.mjs) marks a route as taking a
+    # JSON body only when its handler visibly reads one; under the old name `_write` every write route here (build
+    # rules edit / add / toggle, lander pause …) was derived as "path parameters only" and MCP and the CLI refused fields.
     body = await _body(request)
     data = {**body, **(extra or {})}
     if not data.get("by"):
@@ -264,7 +267,7 @@ async def rules_list(kind: str = "", enabled: str = "", owner: str = "") -> JSON
 @router.post("/rules/reset")
 async def rules_reset(request: Request) -> JSONResponse:
     """Reset one rule ({id}) or the whole set to the defaults; the first call answers confirmation_required with a token."""
-    return await _write("rules_reset", request)
+    return await _write_body("rules_reset", request)
 
 
 @router.get("/rules/{rule_id}")
@@ -276,13 +279,13 @@ async def rules_get(rule_id: str) -> JSONResponse:
 @router.put("/rules/{rule_id}")
 async def rules_set(rule_id: str, request: Request) -> JSONResponse:
     """Change one rule: enabled, severity (block, warn, info), owner, settings (merged), title, description."""
-    return await _write("rules_set", request, {"id": rule_id})
+    return await _write_body("rules_set", request, {"id": rule_id})
 
 
 @router.post("/rules/{rule_id}/toggle")
 async def rules_toggle(rule_id: str, request: Request) -> JSONResponse:
     """Switch one gate rule on or off ({enabled: true|false})."""
-    return await _write("rules_toggle", request, {"id": rule_id})
+    return await _write_body("rules_toggle", request, {"id": rule_id})
 
 
 @router.get("/check")
@@ -327,25 +330,25 @@ async def lander_mode() -> JSONResponse:
 @router.post("/lander/mode")
 async def lander_mode_set(request: Request) -> JSONResponse:
     """Flip the Merge queue switch ({mergeQueue: true|false}); takes effect at once and is logged in History."""
-    return await _write("lander_mode", request)
+    return await _write_body("lander_mode", request)
 
 
 @router.post("/lander/land-now")
 async def lander_land_now(request: Request) -> JSONResponse:
     """Land a PR next ({pr}); two-step: the first call answers confirmation_required with a token. Never a direct merge."""
-    return await _write("lander_land_now", request)
+    return await _write_body("lander_land_now", request)
 
 
 @router.post("/lander/pause")
 async def lander_pause(request: Request) -> JSONResponse:
     """Pause the auto-lander ({why}): the entry in flight finishes, nothing new starts."""
-    return await _write("lander_pause", request)
+    return await _write_body("lander_pause", request)
 
 
 @router.post("/lander/resume")
 async def lander_resume(request: Request) -> JSONResponse:
     """Resume the auto-lander in its current mode."""
-    return await _write("lander_resume", request)
+    return await _write_body("lander_resume", request)
 
 
 # ---------------------------------------------------------------------- the plugin's settings
@@ -361,7 +364,7 @@ async def build_rules_list(doer: str = "", kind: str = "", phase: str = "", enab
 @router.post("/build-rules")
 async def build_rules_add(request: Request) -> JSONResponse:
     """Add a build rule ({rule} or its fields). Logged in the rule history."""
-    return await _write("build_rules_add", request)
+    return await _write_body("build_rules_add", request)
 
 
 @router.get("/build-rules/brief")
@@ -399,19 +402,19 @@ async def build_rules_get(rule_id: str) -> JSONResponse:
 @router.put("/build-rules/{rule_id}")
 async def build_rules_edit(rule_id: str, request: Request) -> JSONResponse:
     """Change a build rule: title, text, doer, kind, phase, check, autofix, briefBlock, applies, when, note."""
-    return await _write("build_rules_edit", request, {"id": rule_id})
+    return await _write_body("build_rules_edit", request, {"id": rule_id})
 
 
 @router.post("/build-rules/{rule_id}/toggle")
 async def build_rules_toggle(rule_id: str, request: Request) -> JSONResponse:
     """Switch a build rule on or off ({enabled}; none = flip)."""
-    return await _write("build_rules_toggle", request, {"id": rule_id})
+    return await _write_body("build_rules_toggle", request, {"id": rule_id})
 
 
 @router.post("/build-rules/{rule_id}/delete")
 async def build_rules_delete(rule_id: str, request: Request) -> JSONResponse:
     """Delete a build rule; the first call answers confirmation_required with a token, the second sends confirm."""
-    return await _write("build_rules_delete", request, {"id": rule_id})
+    return await _write_body("build_rules_delete", request, {"id": rule_id})
 
 
 # ---------------------------------------------------------------------- the server auto-lander (auto-lander@1)
@@ -691,7 +694,7 @@ async def settings_get() -> JSONResponse:
 @router.put("/settings")
 async def settings_set(request: Request) -> JSONResponse:
     """Change the plugin's settings (refreshSec 5-600, historySize 50-20000, defaultTab rules|build-rules|auto-lander|build-cap|model-triage|approvals|passes|history, runOnMainAfterMerge true|false: published to main as framework/schemas/ci-scope.json, which the CI workflow reads)."""
-    return await _write("settings_set", request)
+    return await _write_body("settings_set", request)
 
 
 ensure_health()
