@@ -31,7 +31,8 @@ async function getThread(base: string, signal: AbortSignal): Promise<State> {
   let data: unknown = null;
   try { data = await res.json(); } catch { /* not JSON: an error page or the sign-in wall */ }
   if (res.status === 404) return { status: 'missing' };
-  if (res.status === 401 || res.status === 403) return { status: 'error', message: 'You are signed out. Sign in again and reload.' };
+  if (res.status === 401) return { status: 'error', message: 'You are signed out. Sign in again.' };
+  if (res.status === 403) return { status: 'error', message: 'Only an admin can open this thread.' };
   const t = data as Partial<ThreadInfo> | null;
   if (!res.ok || !t || typeof t !== 'object' || t.id === undefined) {
     const detail = (data as { detail?: unknown } | null)?.detail;

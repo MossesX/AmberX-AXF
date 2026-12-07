@@ -16,6 +16,7 @@
  * The planner (`chunkCount`, `chunkRange`, `missingChunks`, `receivedBytes`) is pure. `ChunkUpload` drives a
  * `Transport`, so tests run it against a fake server.
  */
+import { reportRefused } from '../shared/session';
 
 /* ---------------- planner ---------------- */
 
@@ -121,6 +122,9 @@ export interface Transport {
   complete(id: string, signal?: AbortSignal): Promise<{ importId: string | number }>;
 }
 
+/** Shown when the sign-in ended mid-upload (the splash with Sign in then takes the page over). */
+export const SIGNED_OUT = 'You are signed out. Sign in again and choose the same file; the upload continues where it stopped.';
+
 async function readJson<T>(res: Response): Promise<T> {
   const type = res.headers.get('content-type') ?? '';
   if (!res.ok) {
@@ -132,7 +136,7 @@ async function readJson<T>(res: Response): Promise<T> {
     throw new UploadHttpError(res.status, detail || `The server answered ${res.status}`);
   }
   // the sign-in wall answers an expired session with its own page, not with JSON
-  if (!type.includes('json')) throw new UploadHttpError(401, 'You are signed out. Reload the page and sign in again; the upload continues where it stopped.');
+  if (!type.includes('json')) { reportRefused(); throw new UploadHttpError(401, SIGNED_OUT); }
   return (await res.json()) as T;
 }
 
@@ -177,7 +181,9 @@ export function httpTransport(base = '/api/uploads'): Transport {
         xhr.onload = () => done(() => {
           const type = xhr.getResponseHeader('content-type') ?? '';
           if (xhr.status >= 200 && xhr.status < 300 && type.includes('json')) { resolve(); return; }
-          if (xhr.status >= 200 && xhr.status < 300) { reject(new UploadHttpError(401, 'You are signed out. Reload the page and sign in again; the upload continues where it stopped.')); return; }
+          // an XHR is not seen by the fetch watch, so a refused chunk is reported here
+          if ((xhr.status >= 200 && xhr.status < 300) || xhr.status === 401 || xhr.status === 403) reportRefused();
+          if ((xhr.status >= 200 && xhr.status < 300) || xhr.status === 401) { reject(new UploadHttpError(401, SIGNED_OUT)); return; }
           let detail = '';
           try { const parsed = JSON.parse(xhr.responseText) as { detail?: unknown }; if (typeof parsed.detail === 'string') detail = parsed.detail; } catch { /* not JSON */ }
           reject(new UploadHttpError(xhr.status, detail || `The server answered ${xhr.status}`));

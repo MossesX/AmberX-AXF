@@ -29,6 +29,8 @@ services:
       TT_DATA_DIR: /data
       TT_PUBLIC_URL: ${TT_PUBLIC_URL:?set by deploy/install-text-threads.sh}
       TT_CHUNK_BYTES: "5242880"
+      # axHub's base URL: the web app offers its sign-in page (empty: only the wall's own redirect is used).
+      TT_WALL_HUB: ${TT_WALL_HUB:-}
     volumes:
       - ${TT_HOST_DATA_DIR:?set by deploy/install-text-threads.sh}:/data
     depends_on:

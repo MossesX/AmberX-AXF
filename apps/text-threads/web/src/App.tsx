@@ -1,10 +1,11 @@
-import { useEffect, useMemo, type ComponentType } from 'react';
+import { useEffect, useMemo, type ComponentType, type ReactNode } from 'react';
 import { Route, Routes, matchRoutes, useLocation, useNavigate, type Params } from 'react-router-dom';
 import type { NavItem } from './axf/core/types';
 import { AppShell, Button, Container, DialogHost, Note, ToastHost, installLibraries, useAxfState, useRuntime, type ViewMap } from './axf/react';
 import { library as settingsLibrary } from './axf/libs/settings';
 import { toolbarsLibrary } from './axf/libs/toolbars';
 import { dialogs } from './dialogs';
+import { Splash, useSession } from './shared/Splash';
 
 /**
  * The app shell. Screens are never named here: every file `src/views/<Name>.tsx` is found on its own and becomes a
@@ -20,6 +21,10 @@ import { dialogs } from './dialogs';
  *
  * Admin screens sit in the framework shell (banner, nav, settings). A route with `public: true` (the shared page
  * `/s/:token`) is drawn alone: no shell, no navigation, nothing that leads into the admin area.
+ *
+ * The admin area is drawn for a signed-in hub admin only. Everyone else, on every address, gets the splash
+ * (shared/Splash): the name, that the viewer is private, and Sign in. The shell, its menus and its screens are not
+ * even mounted until the server has said the visitor is an admin, and they are taken away again when it stops saying so.
  */
 
 export interface ViewRoute {
@@ -124,19 +129,28 @@ function NotFound() {
   );
 }
 
-/** A public screen (a shared conversation): the page alone, with overlays, and no way into the admin area. */
-function PublicPage({ view }: { view: RegisteredView }) {
+/** A page drawn alone: overlays, but no banner, no navigation and no way into the admin area. */
+function BarePage({ children }: { children: ReactNode }) {
   return (
     <div className="fx-frame fx-frame--page">
       <div className="fx-shell fx-shell--page">
         <main className="fx-region fx-main" style={{ gridArea: 'main' }}>
-          <div className="fx-main__inner"><Screen view={view} /></div>
+          <div className="fx-main__inner">{children}</div>
         </main>
         <DialogHost dialogs={{}} />
         <ToastHost />
       </div>
     </div>
   );
+}
+
+/** The admin area for a signed-in admin; the splash, and nothing behind it, for everyone else. */
+function AdminArea({ current }: { current: RegisteredView | undefined }) {
+  const session = useSession();
+  if (!session) return <BarePage><div className="fx-empty" role="status" aria-live="polite">Loading…</div></BarePage>;
+  // a local `vite` run has no server to ask: the screens are drawn so they can be worked on
+  const open = session.state === 'admin' || (import.meta.env.DEV && session.state === 'unknown');
+  return open ? <AdminShell current={current} /> : <BarePage><Splash session={session} /></BarePage>;
 }
 
 /** The admin area: the framework shell with the nav built from the views that ask for an entry. */
@@ -187,5 +201,5 @@ export function App() {
     document.title = current ? `${current.route.title} · ${app}` : app;
   }, [rt, current]);
 
-  return current?.route.public ? <PublicPage view={current} /> : <AdminShell current={current} />;
+  return current?.route.public ? <BarePage><Screen view={current} /></BarePage> : <AdminArea current={current} />;
 }
