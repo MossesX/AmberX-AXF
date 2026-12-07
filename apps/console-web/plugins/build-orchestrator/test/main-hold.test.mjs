@@ -7,7 +7,7 @@
  *
  *   node apps/console-web/plugins/build-orchestrator/test/main-hold.test.mjs
  */
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -67,10 +67,28 @@ ok(r.waits.some((w) => w.id === 'alpha' && /^held: main is red after a CI skip \
 r = F.advance({ build: 'alpha' });
 eq([get('alpha').status, r.held.length], ['split', 1], 'a pass for that one build (the watchdog nudge) is held the same');
 
-console.log('main is green again (or the build is the fix-forward): it starts');
-rmSync(cli);
+console.log('main is checked before a step pulls it (Brett, Dec 6 2026): a main that is not green is not pulled');
+// the hold lets the build start, but the CI run on main\'s head is red when its step is about to merge main
+const asked = join(tmp, 'asked.log');
+writeFileSync(cli, `import { appendFileSync, readFileSync } from 'node:fs';
+const a = process.argv.slice(2); appendFileSync(${JSON.stringify(asked)}, a.join(' ') + '\\n');
+const held = a[1] === 'pulling' && !JSON.parse(readFileSync(${JSON.stringify(freeFile)}, 'utf8')).includes('main-green');
+console.log(JSON.stringify({ held, reason: held ? 'Main is red: CI failed on abc123def. Nothing pulls main until it is green.' : '' })); // theme-ok (the CI state, not a colour)
+process.exitCode = held ? 4 : 0;
+`);
+eq(PL.mainHold('alpha', { what: 'pulling', sha: 'abc123def' }).held, true, 'the check asks blocks pulling with the commit it fetched');
+ok(/^blocks pulling --build alpha --sha abc123def --json$/m.test(readFileSync(asked, 'utf8')), 'as one command');
 r = F.advance();
-eq([r.active, r.held], ['alpha', []], 'alpha takes the active place');
+eq([r.active, get('alpha').status], ['alpha', 'pulling-main'], 'alpha takes the active place');
+eq([get('alpha').steps[0].status, r.pulled.length, r.launched.length], ['pending', 0, 0], 'its step does not pull the red main and nothing is launched'); // theme-ok (the CI state, not a colour)
+ok(r.waits.some((w) => w.id === 'alpha' && w.step === 's1' && /^main is not pulled: Main is red: CI failed on abc123def/.test(w.why)), 'the step says what it waits for'); // theme-ok (the CI state, not a colour)
+r = F.advance();
+eq([get('alpha').steps[0].status, r.failed.length], ['pending', 0], 'the next pass waits the same: a wait is never a failure');
+
+console.log('main is green again (or the build is the fix-forward): it goes on');
+writeFileSync(freeFile, '["main-green"]');
+r = F.advance();
+eq([r.active, r.held, r.pulled.length], ['alpha', [], 1], 'the step pulls main');
 ok(get('alpha').statusLog.some((l) => l.status === 'pulling-main'), 'it pulled main on its way');
 
 console.log(`${failed ? 'FAIL' : 'ok'} main-hold: ${n - failed}/${n}`);

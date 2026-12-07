@@ -111,6 +111,29 @@ the record names it while `fixing` (`fix.build` is its id, or `fix.session` its 
 `{ ok, action: '' | 'wait' | 'repull', why }`. `wait` (the hold) wins over `repull`. `describe(state)` is the record
 in one line for the console, the CLI and voice.
 
+### Main is checked before anything pulls it
+
+Brett, Dec 6 2026: "We need a rule on the VPS to check main before it pulls anything in. Before anything ever pulls
+main in. Why would it even pull in a red main?" The record alone cannot answer that: it only changes when the driver is
+told. So the driver (`framework/cli/main-hold.mjs`) adds one check to the gates, outside the pure engine:
+
+- `tick` reads the CI run on main's **head commit** on every pass, hold or no hold, and gives it to `onMainCi`. A red
+  head holds with or without a skip on record, the fix-forward starts, and one phone alert (`main-hold:red:<sha>`,
+  notify type `main-hold.red`) says which commit, which checks and what is fixing it.
+- The head's run is the push run of the CI workflow on that very commit. A commit pushed with a skip marker
+  (`[skip ci]`: the builds store's bookkeeping commits) has no run by design and stands on the commit under it. A
+  commit with no run and no marker is `pending` for 15 minutes, then `unknown`. An older green run never counts.
+- `blocks building | landing | pulling [--build <id>] [--sha <main commit>]` answers held (exit 4) while the hold is on
+  **or** the head is not green: red, pending or unknown. A read that fails is unknown. With `--sha`, the reading must
+  be about that commit (the one the caller just fetched); if main moved since, the answer is held and the caller asks
+  again on its next pass. The fix-forward build is let through, as before.
+- Who asks: the dispatcher before a build takes the active place (`blocks building`) and before a step's worktree
+  merges main (`blocks pulling`, pipeline2.mjs `pullMain` / `cutWorktree`); the lander before it works on a build
+  (`blocks landing`, which covers its merge of main into the PR branch); the re-pull before its merge
+  (`main-repull.mjs apply`, state `held`). A wait is never a failure: the step or build stays where it is.
+- `AXF_MAIN_HOLD_WATCH=off` turns the check off; a checkout with no data store (`AXF_DATA_DIR=off`) has it off unless
+  `AXF_MAIN_HOLD_WATCH=always`.
+
 ## The re-pull
 
 `needsRepull(state, build)` is true while `repull.requiredSince` is set, in any state, unless the build:

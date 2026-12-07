@@ -2333,13 +2333,15 @@ export function mainHoldCli(env = process.env) {
  * build is let through there). The tick is synchronous and the check reads its state through the data store, so the
  * command is run instead of the function being awaited. A missing file, a check that fails or one that times out
  * means not held: a broken gate never stops every build (the failure is logged). → { held, reason }
+ * `what: 'pulling'` asks before main is merged into a step's worktree (`blocks pulling`; `sha` = the main commit fetched):
+ * main is checked before anything pulls it (Brett, Dec 6 2026), so a main whose head is not green is not merged.
  */
-export function mainHold(build = '', { env = process.env } = {}) {
+export function mainHold(build = '', { env = process.env, what = 'building', sha = '' } = {}) {
   const free = { held: false, reason: '' };
   try {
     const cli = mainHoldCli(env);
     if (!cli || !existsSync(cli)) return free;
-    const r = spawnSync(process.execPath, [cli, 'blocks', 'building', ...(build ? ['--build', String(build)] : []), '--json'], { cwd: REPO_ROOT, env, encoding: 'utf8', timeout: 20e3 });
+    const r = spawnSync(process.execPath, [cli, 'blocks', what === 'pulling' ? 'pulling' : 'building', ...(build ? ['--build', String(build)] : []), ...(sha ? ['--sha', String(sha)] : []), '--json'], { cwd: REPO_ROOT, env, encoding: 'utf8', timeout: 20e3 });
     if (r.status !== MAIN_HOLD_EXIT) {
       if (r.status !== 0) logLine({ event: 'main-hold-check-failed', build: str(build, 200), exit: r.status ?? -1, error: str(r.stderr || r.error?.message, 300) });
       return free;

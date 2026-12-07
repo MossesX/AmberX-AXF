@@ -17,7 +17,7 @@ import * as M from '../cli/main-hold.mjs';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CLI = join(ROOT, 'framework/cli/main-hold.mjs');
 const tmp = mkdtempSync(join(tmpdir(), 'axf-main-hold-'));
-const scratch = (name) => ({ ...process.env, AXF_DATA_DIR: 'off', AXHUB_PROJECTS_DIR: join(tmp, name, 'projects'), AXF_PIPELINE_WORKTREES: join(tmp, name, 'builds'), AXF_MAIN_HOLD_GIT: 'off', AXF_MAIN_HOLD_FILE: '', AXF_MAIN_HOLD_WATCH: '', AXF_MAIN_HOLD_CI: '', AXF_MAIN_HOLD_ALIVE: '', AXF_MAIN_HOLD_LAUNCHER: '', AXF_ACTOR: 'check' });
+const scratch = (name) => ({ ...process.env, AXF_DATA_DIR: 'off', AXHUB_PROJECTS_DIR: join(tmp, name, 'projects'), AXF_PIPELINE_WORKTREES: join(tmp, name, 'builds'), AXF_MAIN_HOLD_GIT: 'off', AXF_MAIN_HOLD_FILE: '', AXF_MAIN_HOLD_WATCH: '', AXF_MAIN_HOLD_NOTIFY_CMD: '', AXF_MAIN_HOLD_CI: '', AXF_MAIN_HOLD_ALIVE: '', AXF_MAIN_HOLD_LAUNCHER: '', AXF_ACTOR: 'check' });
 let n = 0;
 const t = async (name, fn) => { try { await fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
 
@@ -194,6 +194,77 @@ const min = (m) => T0 + m * 60e3;
     launchOk = true;
   });
 
+  await t('main is checked before anything pulls it: a head that is not green holds building, landing and pulling', async () => {
+    // Brett, Dec 6 2026: "check main before it pulls anything in. Why would it even pull in a red main?"
+    const e3 = { ...scratch('gate'), AXF_MAIN_HOLD_WATCH: 'always' };
+    let ci3 = run(GREEN, 'success'); let reads3 = 0;
+    const reader3 = { mainCi: async () => { reads3 += 1; if (ci3 instanceof Error) throw ci3; return ci3; } };
+    const ask = (what, o = {}) => M[what]('b1', { env: e3, reader: reader3, now: min(0), ...o });
+    for (const what of ['blocksBuilding', 'blocksLanding', 'blocksPulling']) { const r = await ask(what); assert.equal(r.held, false, what); assert.equal(r.main, 'green'); }
+    assert.equal((await ask('blocksPulling', { sha: GREEN })).held, false, 'the commit about to be merged is the one CI is green on');
+    const moved = await ask('blocksPulling', { sha: RED2 });
+    assert.equal(moved.held, true, 'a commit CI has not answered for is not pulled'); assert.equal(moved.main, 'unknown'); assert.match(moved.reason, /main moved to ddddddddd since ccccccccc was fetched/);
+    ci3 = run(RED, 'failure');
+    for (const what of ['blocksBuilding', 'blocksLanding', 'blocksPulling']) {
+      const r = await ask(what);
+      assert.equal(r.held, true, `${what}: a red main is not pulled`); assert.equal(r.main, 'red');
+      assert.match(r.reason, /^Main is red: CI failed on bbbbbbbbb \(Build engine sweep \(Node\)\)\. Nothing pulls main until it is green\.$/);
+    }
+    ci3 = run(GREEN, 'pending');
+    const pending = await ask('blocksPulling');
+    assert.equal(pending.held, true); assert.equal(pending.main, 'pending'); assert.match(pending.reason, /has not finished/);
+    ci3 = new Error('GitHub 502');
+    const unknown = await ask('blocksPulling');
+    assert.equal(unknown.held, true, 'a main that cannot be read is not known: it holds, it never passes'); assert.equal(unknown.main, 'unknown'); assert.match(unknown.reason, /GitHub 502/);
+    ci3 = null;
+    assert.equal((await ask('blocksPulling')).held, true, 'no CI run on main at all is not known either');
+    assert.equal((await M.blocksPulling('b1', { env: { ...e3, AXF_MAIN_HOLD_WATCH: 'off' }, reader: reader3 })).held, false, 'AXF_MAIN_HOLD_WATCH=off asks the hold alone');
+    assert.equal(M.watchOn({}), true, 'on a host the head is always read'); assert.equal(M.watchOn({ AXF_DATA_DIR: 'off' }), false, 'a checkout with no data store runs no pipeline');
+    assert.equal(M.watchOn({ AXF_DATA_DIR: 'off', AXF_MAIN_HOLD_WATCH: 'always' }), true); assert.equal(M.watchOn({ AXF_MAIN_HOLD_WATCH: 'off' }), false);
+  });
+
+  await t('tick reads main with no hold on: a red head starts the hold, the fix-forward and one phone alert; blocks then answers from that reading', async () => {
+    const e4 = { ...scratch('gate-tick'), AXF_MAIN_HOLD_WATCH: 'always' };
+    const sent = join(tmp, 'alert.json');
+    e4.AXF_MAIN_HOLD_NOTIFY_CMD = `cat >> ${sent}`;
+    let ci4 = run(GREEN, 'success'); let reads4 = 0;
+    const reader4 = { mainCi: async () => { reads4 += 1; return ci4; } };
+    const started = [];
+    const tick4 = (m) => M.tick({ env: e4, reader: reader4, launch: (o) => { started.push(o.name); return { ok: true, session: `axf-${o.name}--amber` }; }, alive: () => ({ alive: true, exit: null }), now: min(m) });
+    const g = await tick4(0);
+    assert.equal(g.state, 'clear'); assert.equal(g.ci.headSha, GREEN); assert.equal(existsSync(sent), false);
+    const before = reads4;
+    assert.equal((await M.blocksPulling('b1', { env: e4, reader: reader4, now: min(1) })).held, false);
+    assert.equal(reads4, before, 'a fresh reading by the tick is not read again');
+    assert.equal((await M.blocksPulling('b1', { env: e4, reader: reader4, now: min(10) })).held, false);
+    assert.equal(reads4, before + 1, 'a stale one is');
+    ci4 = run(RED, 'failure');
+    const r = await tick4(11);
+    assert.equal(r.state, 'fixing'); assert.deepEqual(started, ['fix-forward-bbbbbbbbb-1']); assert.equal(r.alert.sent, true);
+    const a = JSON.parse(readFileSync(sent, 'utf8'));
+    assert.equal(a.source, 'pipeline'); assert.equal(a.severity, 'error'); assert.equal(a.key, 'main-hold:red:bbbbbbbbbbbb'); assert.equal(a.title, 'Main is red (bbbbbbbbb)');
+    assert.match(a.body, /CI failed on main at \S+: Build engine sweep \(Node\)\. Nothing starts, lands or pulls main until it is green\. A Fable fix-forward session is being started/);
+    assert.match(a.link, /^(https?:\/\/|view:|settings:)/, 'a link the console alert route takes');
+    const again = await tick4(12);
+    assert.equal(again.alert, undefined, 'one alert per red main, not one per tick');
+    assert.equal((await M.blocksPulling('b1', { env: e4, reader: reader4, now: min(12) })).held, true);
+    assert.equal((await M.blocksPulling('fix-forward-bbbbbbbbb-1', { env: e4, reader: reader4, now: min(12) })).held, false, 'the fix-forward build is the one thing let through');
+  });
+
+  await t('the run that answers for main\'s head: its own run, or the commit under a [skip ci] bookkeeping commit', () => {
+    const now = Date.parse('2026-12-06T23:00:00Z');
+    const c = (sha, message, at = '2026-12-06T22:00:00Z') => ({ sha, message, at });
+    const r = (sha, conclusion, status = 'completed') => ({ sha, status, conclusion, id: 1 });
+    assert.deepEqual(M.headRun([c('h', 'Merge pull request #1'), c('g', 'old')], [r('g', 'failure'), r('h', 'success')], { now }), { headSha: 'h', sha: 'h', run: r('h', 'success'), conclusion: 'success' });
+    const skip = M.headRun([c('s2', 'Builds live: b → landed [skip ci]'), c('s1', 'Builds live [ci skip]'), c('m', 'Merge pull request #2'), c('g', 'older')], [r('m', 'failure'), r('g', 'success')], { now });
+    assert.equal(skip.headSha, 's2'); assert.equal(skip.sha, 'm'); assert.equal(skip.conclusion, 'failure', 'a red merge under bookkeeping commits is still red: an older green run does not count');
+    assert.equal(M.headRun([c('h', 'Merge'), c('g', 'older')], [r('h', null, 'in_progress'), r('g', 'success')], { now }).conclusion, 'pending');
+    assert.equal(M.headRun([c('h', 'Merge', '2026-12-06T22:55:00Z'), c('g', 'older')], [r('g', 'success')], { now }).conclusion, 'pending', 'a new commit whose run has not started yet');
+    assert.equal(M.headRun([c('h', 'Merge', '2026-12-06T20:00:00Z'), c('g', 'older')], [r('g', 'success')], { now }).conclusion, 'unknown', 'a commit with no run and no skip marker is never taken as green');
+    assert.equal(M.headRun([c('s', 'x [skip ci]')], [], { now }).conclusion, 'unknown');
+    assert.equal(M.headVerdict({ conclusion: 'success', covers: false }), 'unknown');
+  });
+
   await t('AXF_MAIN_HOLD_WATCH=always: a red main holds with no skip on record', async () => {
     const e2 = { ...scratch('watch'), AXF_MAIN_HOLD_WATCH: 'always' };
     const seen = [];
@@ -222,6 +293,7 @@ const min = (m) => T0 + m * 60e3;
     assert.equal(json('status').out.state, 'clear');
     const b = run('blocks', 'landing', '--build', 'b1');
     assert.equal(b.status, 0); assert.match(b.stdout, /^free: main does not hold landing/);
+    assert.equal(run('blocks', 'pulling', '--build', 'b1', '--sha', GREEN).status, 0);
     assert.equal(json('repull-needed', 'b1').code, 0);
     assert.equal(json('repull-needed', 'b1').out.needed, false);
   });
@@ -269,6 +341,18 @@ const min = (m) => T0 + m * 60e3;
     const after = run('repull-needed', 'b1');
     assert.equal(after.status, 0); assert.match(after.stdout, /^no/);
     assert.match(run('status').stdout, /re-pull {4}owed since \S+ \(main dddddddddddd\) · 1 build\(s\) merged it/);
+  });
+
+  await t('blocks pulling: exit 4 while the CI run on main\'s head is red, 0 when it is green', () => {
+    const e5 = { ...env, AXF_MAIN_HOLD_WATCH: 'always', AXHUB_PROJECTS_DIR: join(tmp, 'cli-gate', 'projects') };
+    const ask = (...a) => spawnSync(process.execPath, [CLI, 'blocks', 'pulling', ...a], { env: e5, encoding: 'utf8' });
+    writeFileSync(ciFile, JSON.stringify({ sha: RED, conclusion: 'failure', runId: '888003', failing: ['Gradle'], covers: true }));
+    const red = ask('--build', 'b1', '--sha', RED);
+    assert.equal(red.status, 4); assert.match(red.stdout, /^Main is red: CI failed on bbbbbbbbb \(Gradle\)\. Nothing pulls main until it is green\./);
+    assert.equal(JSON.parse(ask('--json').stdout).main, 'red');
+    writeFileSync(ciFile, JSON.stringify({ sha: GREEN, conclusion: 'success', runId: '888004', covers: true }));
+    assert.equal(ask('--build', 'b1', '--sha', GREEN).status, 0);
+    assert.equal(ask('--build', 'b1', '--sha', RED).status, 4, 'a commit other than the one CI is green on is not pulled');
   });
 
   await t('a wrong command is exit 2 and changes nothing', () => {
