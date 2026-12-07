@@ -48,6 +48,7 @@ if (cmd === 'repull-needed') {
   console.log(JSON.stringify({ needed, reason: needed ? 'Main was patched (' + s.patchedSha.slice(0, 9) + '): merge main into this branch before it continues or lands.' : '', patchedSha: s.patchedSha }));
   process.exit(needed ? 4 : 0);
 }
+if (cmd === 'blocks') { writeFileSync(file, JSON.stringify(s)); console.log(JSON.stringify({ held: !!s.mainRed, reason: s.mainRed ? 'Main is red: CI failed on ' + s.mainRed.slice(0, 9) + '. Nothing pulls main until it is green.' : '' })); process.exit(s.mainRed ? 4 : 0); }
 if (cmd === 'repulled') { const changed = !!s.owed && !s.done.includes(id); if (changed) s.done.push(id); writeFileSync(file, JSON.stringify(s)); console.log(JSON.stringify({ ok: true, changed })); process.exit(0); }
 process.exit(2);
 `);
@@ -106,6 +107,24 @@ t('clean merge: check says yes (exit 4); apply fetches, merges origin/main into 
   assert.equal(cli('check', 'clean', '--worktree', dir).code, 0);
   assert.equal(JSON.parse(cli('apply', 'clean', '--worktree', dir, '--json').out).state, 'not-needed');
   assert.deepEqual(readNotes(), [], 'a clean merge writes no note');
+});
+
+t('main is checked before it is pulled: a main whose head is not green is not merged, and nothing is recorded', () => {
+  // Brett, Dec 6 2026: "check main before it pulls anything in. Why would it even pull in a red main?"
+  const dir = worktree('wt-red', 'claude/red-main');
+  commit(dir, 'feature.txt', 'feature\n', 'build work');
+  const bad = commit(upstream, 'broken.txt', 'breaks CI\n', 'a commit CI is red on'); git(upstream, 'push', '--quiet', 'origin', 'main');
+  setHold({ owed: true, patchedSha: bad, mainRed: bad });
+  const before = git(dir, 'rev-parse', 'HEAD');
+  const a = cli('apply', 'red-main', '--worktree', dir, '--json');
+  const r = JSON.parse(a.out);
+  assert.equal(a.code, 1); assert.equal(r.state, 'held'); assert.equal(r.ok, false); assert.equal(r.mainSha, bad);
+  assert.match(r.line, /^re-pull not done: Main is red: CI failed on /);
+  assert.ok(readHold().calls.some((x) => x === `blocks pulling --build red-main --sha ${bad} --json`), 'the gate is asked about the very commit that was fetched');
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), before, 'nothing was merged'); assert.ok(!existsSync(join(dir, 'broken.txt')));
+  assert.deepEqual(readHold().done, [], 'and nothing is recorded: the merge is still owed');
+  setHold({ owed: true, patchedSha: bad });
+  assert.equal(JSON.parse(cli('apply', 'red-main', '--worktree', dir, '--json').out).state, 'merged', 'green again: the same command merges it');
 });
 
 t('already merged: a branch that contains main is recorded without a new commit', () => {

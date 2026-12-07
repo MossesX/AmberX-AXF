@@ -363,9 +363,13 @@ export function nextToActivate(builds, max = P2.MAX_ATTEMPTS) {
   return builds.filter((b) => waitsTurn(b, max) && !b.hidden && !P2.isEmergency(b) && !isHeld(b) && !allDeferred(b, builds)).sort((a, b) => pr(a) - pr(b) || String(a.createdAt).localeCompare(String(b.createdAt)))[0] ?? null;
 }
 
+/** main-hold@1 `blocks pulling`: '' when main may be pulled, else why not (main's head is not green, or main is held). */
+const mainGate = (id, env, sha = '') => { const h = typeof PL?.mainHold === 'function' ? PL.mainHold(id, { env, what: 'pulling', sha }) : null; return h?.held ? str(h.reason, 300) || 'main is not green' : ''; };
+
 /**
  * Cut a step's worktree from fresh origin/main (or pull main into the one already there). Outside any launch.
- * → { dir, branch, conflicts? }: `conflicts` are the files main clashes with on the step's branch; the merge stays open.
+ * → { dir, branch, conflicts?, held? }: `conflicts` are the files main clashes with on the step's branch; the merge
+ * stays open. `held` = main was not merged because its head is not green (the reason): the step waits.
  */
 export function cutWorktree(b, s, env = process.env) {
   const name = stepName(b, s);
@@ -378,7 +382,12 @@ export function cutWorktree(b, s, env = process.env) {
   const open = unmerged();
   if (open.length) return { dir, branch: `claude/${name}`, conflicts: open.slice(0, 40) };
   let r = git('fetch', '-q', 'origin', 'main');
-  if (r.status === 0) r = git('merge', '--no-edit', '-q', 'origin/main');
+  if (r.status === 0) {
+    // main is checked before it is pulled: the commit just fetched has a green CI run, or it is not merged (it waits)
+    const hold = mainGate(b.id, env, (git('rev-parse', 'origin/main').stdout || '').trim());
+    if (hold) return { dir, branch: `claude/${name}`, held: hold };
+    r = git('merge', '--no-edit', '-q', 'origin/main');
+  }
   if (r.status !== 0) {
     // main conflicts with the step's branch: the merge is left open in the worktree and the step's session resolves it
     // first (a clash never fails a step). Anything else (no network, a broken worktree) is still an error.
@@ -394,9 +403,13 @@ const needsMain = (s) => !s.skip && (!s.status || at(s, 'pending', 'pulling-main
 
 function pullMain(b, env, out) {
   const maxAttempts = attemptCap(env);
+  let gate = null; // asked once a pass, and only when a step is about to pull main
   for (const s0 of b.steps) {
     const s = stepOf(readBuild(b.id), s0.id);
     if (!needsMain(s)) continue;
+    // main is checked before anything pulls it (Brett, Dec 6 2026): a head that is not green is not pulled; the step waits
+    gate ??= { why: mainGate(b.id, env) };
+    if (gate.why) { out.waits.push({ id: b.id, step: s.id, why: `main is not pulled: ${gate.why}` }); logLine({ event: 'main-hold', build: b.id, step: s.id, reason: gate.why }); return false; }
     // deferred (build-clash@1): it waits for another build to land, then gets a worktree cut from the main that has it
     const waitsFor = deferredNow(s, loadStore().builds);
     if (waitsFor) { out.waits.push({ id: b.id, step: s.id, why: `deferred: it starts by itself when ${BC.refName(waitsFor)} lands` }); continue; }
@@ -412,6 +425,7 @@ function pullMain(b, env, out) {
       say('orchestrator', 'failed', `Couldn't pull main into ${name}: ${str(e.message, 160)}. Retrying on the next pass.`, b.id);
       return false; // one at a time: the next step waits for this one
     }
+    if (cut?.held) { out.waits.push({ id: b.id, step: s.id, why: `main is not pulled: ${cut.held}` }); logLine({ event: 'main-hold', build: b.id, step: s.id, reason: cut.held }); return false; }
     if (cut?.conflicts?.length) {
       // the clash goes to the step's own session: it resolves the open merge, runs the checks, then does its step
       move(b.id, 'ready', { step: s.id, why: `main is in with ${cut.conflicts.length} conflicting file${cut.conflicts.length === 1 ? '' : 's'}: its session resolves them first`, extra: { clashFix: { at: nowIso(), with: 'main', files: cut.conflicts } } });

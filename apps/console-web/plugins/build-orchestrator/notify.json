@@ -236,6 +236,20 @@
       "priority": "high"
     },
     {
+      "id": "main-hold.red",
+      "label": "Main is red",
+      "group": "builds",
+      "app": "console",
+      "source": "Main hold (lander tick)",
+      "description": "CI failed on main's head commit (which commit, which checks, the run). Nothing starts, lands or pulls main until it is green; a Fable fix-forward session is started. Pushed once per red commit, the hour it happens.",
+      "match": {
+        "source": "pipeline",
+        "keyPrefix": "main-hold:red:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
       "id": "watchdog.cleaned",
       "label": "Watchdog cleaned stale rows",
       "group": "builds",

@@ -134,7 +134,8 @@ function conflict(id, wt, files, env, { repeat = false } = {}) {
 
 /**
  * Merge the patched main into the build's branch in its worktree and tell the hold.
- * → { ok, code, state: 'not-needed' | 'merged' | 'up-to-date' | 'conflict' | 'failed', line, … }
+ * → { ok, code, state: 'not-needed' | 'merged' | 'up-to-date' | 'conflict' | 'held' | 'failed', line, … }
+ * `held`: main's head is not green (main-hold `blocks pulling`), so nothing was merged; the next launch asks again.
  */
 export function apply(build, { worktree = '', step = '', env = process.env } = {}) {
   const id = str(build, 200).trim();
@@ -156,6 +157,9 @@ export function apply(build, { worktree = '', step = '', env = process.env } = {
   if (!fetched.ok) return { ...base, ok: false, code: 1, state: 'failed', line: `re-pull not tried: git fetch ${remote} ${main} failed (${lastLine(fetched.err) || `exit ${fetched.status}`})` };
   const before = git(wt.dir, ['rev-parse', 'HEAD'], { env }).out;
   const mainSha = git(wt.dir, ['rev-parse', ref], { env }).out;
+  // main is checked before it is pulled (Brett, Dec 6 2026): the commit just fetched has a green CI run, or nothing is merged
+  const gate = hold(['blocks', 'pulling', '--build', id, ...(mainSha ? ['--sha', mainSha] : [])], { env });
+  if (!gate.missing && gate.status === EXIT_NEEDED) return { ...base, ok: false, code: 1, state: 'held', mainSha, line: `re-pull not done: ${str(gate.json?.reason, 300) || 'main is not green'}` };
   const merged = git(wt.dir, ['merge', '--no-edit', '-m', `Merge ${ref} into ${wt.branch} (re-pull after main was patched)`, ref], { env, timeout: 300e3 });
   if (!merged.ok) {
     const files = conflictFiles(wt.dir, env);
