@@ -62,9 +62,6 @@ button.axp-codebase-changes__head { all: unset; box-sizing: border-box; width: 1
 .axp-codebase-changes__line--title { flex-wrap: nowrap }
 .axp-codebase-changes__line--title > .axp-codebase-changes__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .axp-codebase-changes__line--meta { flex-wrap: nowrap; overflow: hidden; gap: var(--fx-dens-gap-xl) }
-.axp-codebase-changes__how > summary { cursor: pointer }
-.axp-codebase-changes__how[open] > summary { margin-bottom: var(--fx-dens-gap-md) }
-.axp-codebase-changes__how > p { margin-top: var(--fx-dens-gap-md) }
 .axp-codebase-changes__sub { color: var(--fx-muted); font-size: var(--fx-type-root-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .axp-codebase-changes__detail { display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); padding: 0 var(--fx-dens-gap-lg) var(--fx-dens-gap-lg); border-top: var(--fx-border-w) solid var(--fx-border); padding-top: var(--fx-dens-gap-lg) }
 .axp-codebase-changes__asked { margin: 0; padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); border-left: calc(var(--fx-border-w) * 3) solid var(--fx-accent); background: var(--fx-surface2); border-radius: var(--fx-radius-sm); white-space: pre-wrap; overflow-wrap: anywhere }
@@ -89,7 +86,6 @@ button.axp-codebase-changes__head { all: unset; box-sizing: border-box; width: 1
 .axp-codebase-changes__tests tr.is-fail td { color: var(--fx-danger) }
 .axp-codebase-changes__none, .axp-codebase-changes__err { margin: 0 }
 .axp-codebase-changes__err { color: var(--fx-danger) }
-.axp-codebase-changes__cmd { margin: 0; padding: var(--fx-dens-gap-md); border-radius: var(--fx-radius-sm); background: var(--fx-surface2); font-family: var(--fx-font-mono); font-size: var(--fx-type-root-sm); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all }
 /* "_" under the entries' ✕ column: folds the banner to its summary (Oct 21 2026) */
 .axp-codebase-changes-banner__min { margin-left: auto; margin-right: calc(var(--fx-space) * 0.25 + var(--fx-border-w)) }
 /* timers on active entries; stuck ones (no word / 30+ min) in the warning colour with a trash can */

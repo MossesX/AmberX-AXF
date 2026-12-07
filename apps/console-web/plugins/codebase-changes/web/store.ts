@@ -105,7 +105,7 @@ export function stuckWhy(e: Summary, now: number): '' | 'no-word' | 'long' {
   const st = startedMs(e);
   return st != null && now - st >= STUCK_MS ? 'long' : '';
 }
-/** Throw a stuck entry away: finished as failed (stalled) and closed on every device; it stays in the log. */
+/** Throw a stuck entry away: closed on every device (the build itself is left to the pipeline); it stays in the list. */
 export async function abandonEntry(id: string): Promise<void> {
   set({ busy: id, open: st.open.filter((e) => e.id !== id), openTotal: Math.max(0, st.openTotal - 1) });
   try { await api.post(`entries/${encodeURIComponent(id)}/abandon`, {}); } finally { set({ busy: '' }); changed(); }

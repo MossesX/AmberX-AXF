@@ -2,6 +2,22 @@
 
 Built Oct 21 2026 on Opus, from Brett's request the same day (decision "Codebase changes log + banner" in `decisions.md`). Plugin `apps/console-web/plugins/codebase-changes` (`ai.amberx.axf.console.codebase-changes`, 0.1.0). <!-- axf-plugin:codebase-changes -->
 
+## Dec 7 2026: the screen reads the builds store <!-- axf-plugin:codebase-changes -->
+
+Rule 40 (the separate change log) is switched off. The screen, the banner and the routes it calls (`GET entries`,
+`GET entries/{id}`, `…/resume`, `close`, `abandon`, `reopen`, `close-all`, `where`) read the builds store (builds@1,
+through `server/builds_store.py`) via `server/from_builds.py`: one entry per build that has started (plans, deleted
+builds and never-finished archives stay off), in the change-log@1 shape, with a stable id
+`chg-<created day>-<sha1(build id)[:12]>` and `buildRef: {kind: "build", id}`.
+
+- Closing stays Brett's call: only the screen's close writes a mark, keyed by build id, in
+  `<shared data folder>/codebase-changes/closed.json` (`AXF_CHANGES_CLOSED` for a test file). The builds store is never written.
+- Builds that finished before Dec 7 2026 read as closed by `history`, so the banner doesn't fill with old builds; a reopen sticks.
+- The trash can on a stuck build only closes it here: how a build ends is the pipeline's.
+- `POST`/`PATCH entries` and `axf.changes@1` still write the change-log@1 folder for existing callers; the screen does not list it.
+
+The rest of this page describes the change-log@1 folder as it was before the switch.
+
 ## What it does
 
 Every time Claude is asked to build, edit, remove or fix something, an **entry** is opened with what was asked. Claude breaks
