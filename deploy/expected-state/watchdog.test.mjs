@@ -118,6 +118,51 @@ test('a store jump is flagged against the file and against the last pass, never 
   assert.match(far.actions[0].why, /\+1014 since the last pass/);
 });
 
+test('the expected count follows the active build store: a switch is followed, not flagged as a jump', () => {
+  const state = seeded();
+  const base = { at: AT, sessions: [], processes: [], builds: [] };
+  // live Dec 7 2026: the file expects 1086 (taken before build stores had names), the active store Fresh Dec 4 holds 39
+  const sw = W.decide(state, { ...base, storeCount: 39, storeProfile: 'fresh-dec-4' }, { last: { storeCount: 1086 } });
+  assert.deepEqual(kinds(sw), ['store-follow build store fresh-dec-4']);
+  assert.match(sw.actions[0].why, /the active build store is fresh-dec-4 \(39 builds\).*follows it to 39/);
+  assert.equal(sw.store.ok, true); assert.equal(sw.store.jump, false); assert.equal(sw.store.expected, 39);
+  assert.deepEqual(sw.store.follow, { from: '', to: 'fresh-dec-4', fromBuilds: 1086, builds: 39 });
+  // once the file names the active store, the usual check runs against it
+  const followed = C.apply(state, { op: 'store', profile: 'fresh-dec-4', expectedBuilds: 39, why: 'follow', by: 'expected-state-watchdog', source: 'watchdog' }, { at: AT }).state;
+  assert.equal(followed.store.profile, 'fresh-dec-4');
+  assert.deepEqual(W.decide(followed, { ...base, storeCount: 41, storeProfile: 'fresh-dec-4' }, { last: { storeCount: 39, storeProfile: 'fresh-dec-4' } }).actions, []);
+  const far = W.decide(followed, { ...base, storeCount: 200, storeProfile: 'fresh-dec-4' }, { last: { storeCount: 39, storeProfile: 'fresh-dec-4' } });
+  assert.deepEqual(kinds(far), ['store-jump store axf-data:builds/store.json']);
+  // switching back follows again; the last pass's count, from the other store, is not compared
+  const back = W.decide(followed, { ...base, storeCount: 1117, storeProfile: 'default' }, { last: { storeCount: 41, storeProfile: 'fresh-dec-4' } });
+  assert.deepEqual(kinds(back), ['store-follow build store default']);
+  assert.equal(back.store.previous, null);
+  // the active store not known: the file's count stands as before
+  assert.equal(W.decide(followed, { ...base, storeCount: 200 }, {}).actions[0].kind, 'store-jump');
+});
+
+test('a real pass writes the followed count into the file, with a history line by the watchdog', () => {
+  const t = scratch({ dryRun: true });
+  const seen = JSON.parse(readFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, 'utf8'));
+  writeFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ ...seen, storeCount: 39, storeProfile: 'fresh-dec-4' }));
+  const r = t.run('run', '--trigger', 'timer', '--json');
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  const follow = out.actions.find((a) => a.kind === 'store-follow');
+  assert.equal(follow.ok, true);
+  assert.ok(!out.actions.some((a) => a.kind === 'store-jump'));
+  const doc = JSON.parse(readFileSync(join(t.dir, 'state.json'), 'utf8'));
+  assert.equal(doc.store.profile, 'fresh-dec-4'); assert.equal(doc.store.expectedBuilds, 39); assert.equal(doc.store.by, 'expected-state-watchdog');
+  const hist = t.lines(join(t.dir, 'history.jsonl')).at(-1);
+  assert.equal(hist.source, 'watchdog'); assert.deepEqual([hist.store.before.expectedBuilds, hist.store.after.expectedBuilds, hist.store.after.profile], [1086, 39, 'fresh-dec-4']);
+  assert.match(C.describe(hist), /build store fresh-dec-4\) expects 39 builds/);
+  const last = JSON.parse(readFileSync(join(t.dir, 'watchdog-last.json'), 'utf8'));
+  assert.equal(last.storeProfile, 'fresh-dec-4'); assert.equal(last.storeCount, 39);
+  // the next pass on the same store: nothing to follow, nothing to flag
+  const again = JSON.parse(t.run('run', '--json').stdout);
+  assert.ok(!again.actions.some((a) => a.kind === 'store-follow' || a.kind === 'store-jump'));
+});
+
 test('an unreadable builds store is never silent and never a reason to stop anything: nothing is judged, the pass says so, the FYI is an error', () => {
   const unread = W.decide(seeded(), { at: AT, sessions: [{ name: 'axf-mine--gina', createdAt: OLD }, { name: 'axf-anything--x', createdAt: OLD }], processes: [{ pid: 3, args: 'claude -p c', session: '', startedAt: OLD }], builds: [], storeCount: null, storeError: 'connect ECONNREFUSED axf-data' });
   assert.equal(unread.store.ok, null);

@@ -28,14 +28,17 @@
  * the last pass are skipped.
  *
  * What it does with a verdict: an axf-* session not allowed → `tmux kill-session`; a `claude -p` process → SIGTERM;
- * a build in an active status → archived with `archivedFrom` (parked; `restore` undoes it); a store jump → flagged.
+ * a build in an active status → archived with `archivedFrom` (parked; `restore` undoes it); a store jump → flagged;
+ * another build store made active → the file's expected count follows it (a `store` change by the watchdog, in the
+ * history, dry run or not: it stops nothing).
  * It never touches the Pipeline Autofixer (protected entries + a name guard). Every pass that found something is a line
  * in watchdog.jsonl beside the file, and one FYI goes to AmberX (POST /api/alerts, notify type expected-state.watchdog).
  * `enabled` off = no pass runs; `dryRun` on = every pass decides and reports, nothing is stopped or parked.
  *
  * Files (the expected-state folder): watchdog-settings.json · watchdog-last.json · watchdog.jsonl · watchdog-parked.json.
  * Test seams: AXF_EXPECTED_STATE_OBSERVED=<json file> replaces what is seen, AXF_EXPECTED_STATE_ACT_LOG=<file> records
- * the kills instead of doing them, AXF_EXPECTED_STATE_BUILDS=<json file> is a plain builds store, AXF_EXPECTED_STATE_NOW
+ * the kills instead of doing them, AXF_EXPECTED_STATE_BUILDS=<json file> is a plain builds store (AXF_EXPECTED_STATE_PROFILE
+ * names its build store), AXF_EXPECTED_STATE_NOW
  * pins the clock, AXF_PIPELINE_CONSOLE=off sends no FYI (AXF_WATCHDOG_NOTIFY_LOG=<file> records it).
  * Exit codes: 0 ok · 1 failed · 2 usage · 3 refused.
  */
@@ -109,6 +112,15 @@ export async function storeApi(env = process.env) {
   return { loadStore: m.loadStore, withStore: m.withStore, count: () => S.liveBuildCount() };
 }
 
+/** The active build store's id (build-store-profiles@1), '' when it cannot be told: the expected count then stays put. */
+export async function activeStoreProfile(env = process.env) {
+  if (env.AXF_EXPECTED_STATE_BUILDS || env.AXF_EXPECTED_STATE_COUNT) return String(env.AXF_EXPECTED_STATE_PROFILE || '').trim();
+  try {
+    const m = await import(pathToFileURL(join(S.ROOT, 'framework/cli/build-items.mjs')).href);
+    return String(m.activeProfile(env) || '').trim();
+  } catch { return ''; }
+}
+
 /**
  * Expected infrastructure as it is on this host (W.EXPECTED_INFRA) → [{ id, present: true | false | null, detail }].
  * A drop-in is read from the systemd folder ($AXF_SYSTEMD_DIR, default /etc/systemd/system); a unit is asked of
@@ -147,7 +159,7 @@ export function observeInfra(env = process.env, expected = W.EXPECTED_INFRA) {
 export async function observe(env = process.env) {
   const at = nowIso(env);
   if (env.AXF_EXPECTED_STATE_OBSERVED) return { at, ...readJson(env.AXF_EXPECTED_STATE_OBSERVED, {}) };
-  const o = { at, sessions: listSessions(), processes: listProcesses(at), builds: [], storeCount: null, storeError: '', infra: observeInfra(env) };
+  const o = { at, sessions: listSessions(), processes: listProcesses(at), builds: [], storeCount: null, storeError: '', storeProfile: '', infra: observeInfra(env) };
   try {
     const api = await storeApi(env);
     // what the judgement needs of each build (build-id@1: a session may run only for a build that has an id and is not
@@ -155,6 +167,7 @@ export async function observe(env = process.env) {
     o.builds = (api.loadStore().builds ?? []).map((b) => ({ id: b.id, alias: b.alias || '', status: b.status, flow: b.flow || '', statusBy: b.statusBy || '', pr: String(b.pr ?? ''), deleted: b.deleted === true,
       sessions: [...new Set([b.pipeline?.session, b.pipeline?.lastRun?.session, ...(Array.isArray(b.steps) ? b.steps.map((x) => x?.tmux) : [])].filter((x) => typeof x === 'string' && x))] }));
     o.storeCount = env.AXF_EXPECTED_STATE_BUILDS ? o.builds.length : await api.count();
+    o.storeProfile = await activeStoreProfile(env);
   } catch (e) { o.storeError = String(e?.message ?? e).slice(0, 300); }
   return o;
 }
@@ -328,6 +341,15 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
     const { state, seeded } = S.load({ dir });
     const observed = await observe(env);
     const d = W.decide(state, observed, { settings, last, blocks: loadBlocks(dir) });
+    // the expected count follows the active build store: written into the file (history line, by the watchdog)
+    if (d.store?.follow) {
+      const fl = d.store.follow; const a = d.actions.find((x) => x.kind === 'store-follow');
+      try {
+        S.commit({ op: 'store', profile: fl.to, expectedBuilds: fl.builds, by: W.BY, source: 'watchdog', said: `watchdog pass (${tr}): active build store ${fl.to}`,
+          why: `The active build store is ${fl.to} (${fl.builds} builds); the expected count was ${fl.fromBuilds}${fl.from ? ` from ${fl.from}` : ''}. The expected count follows the active store.` }, { dir, at });
+        if (a) a.ok = true;
+      } catch (e) { if (a) { a.ok = false; a.error = String(e?.message ?? e).slice(0, 200); } }
+    }
     const parked = readJson(f.parked, {}) ?? {};
     for (const a of d.actions) {
       if (dry || !['kill-session', 'kill-process', 'park-build'].includes(a.kind)) continue;
@@ -348,7 +370,7 @@ export async function pass({ trigger = 'manual', dryRun = null, env = process.en
     const fresh = run.actions.filter((a) => ['kill-session', 'kill-process', 'park-build', 'store-jump', 'store-unreadable', 'infra-missing'].includes(a.kind) && !before.has(a.target));
     if (found && settings.notify && fresh.length) run.fyi = sendFyi(W.alertOf({ ...run, actions: fresh }), env, { dir });
     else if (found && settings.notify) run.fyi = { sent: false, why: 'nothing new since the last pass' };
-    writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), targets: run.actions.filter((a) => a.kind !== 'skip' && a.kind !== 'grace').map((a) => a.target).slice(0, 500), counts: d.counts, store: d.store,
+    writeJson(f.last, { $axf: W.RUN_FRAME, at, trigger: tr, dryRun: dry, storeCount: d.store?.actual ?? last.storeCount ?? null, storeProfile: d.store?.active ?? (d.store?.ok === null ? last.storeProfile ?? '' : ''), timerAt: tr === 'timer' ? at : last.timerAt || '', found: run.actions.length, lines: run.lines.slice(0, 50), targets: run.actions.filter((a) => a.kind !== 'skip' && a.kind !== 'grace').map((a) => a.target).slice(0, 500), counts: d.counts, store: d.store,
       // an unreadable builds store is never silent: since when (the console's health@1 item `expected-state-store` reads this)
       storeUnreadableSince: d.store?.ok === null ? (last.storeUnreadableSince || at) : '', storeError: d.store?.ok === null ? String(d.store.error || '').slice(0, 300) : '',
       seen: W.seenOf(state, observed, d.actions) });

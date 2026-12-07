@@ -16,10 +16,11 @@
  *                                                             session it runs in ('' = none), container = inside docker
  *     builds:    [{ id, alias, status, flow, pr, deleted, sessions: [name…] }],   every build in the store; `sessions` =
  *                                                             the session names its record carries (steps, last run)
- *     storeCount, storeError }                                the store's build count (null + error when unreadable)
- *   last = { storeCount }                                     the previous pass (for the jump check)
+ *     storeCount, storeError,                                 the store's build count (null + error when unreadable)
+ *     storeProfile }                                          the active build store's id ('' = not known)
+ *   last = { storeCount, storeProfile }                       the previous pass (for the jump check)
  *
- *   action = { kind: 'kill-session' | 'kill-process' | 'store-jump' | 'store-unreadable' | 'infra-missing' | 'grace' | 'skip',
+ *   action = { kind: 'kill-session' | 'kill-process' | 'store-jump' | 'store-follow' | 'store-unreadable' | 'infra-missing' | 'grace' | 'skip',
  *              target, why, build?, pid?, protected? }
  *
  * Rules:
@@ -37,6 +38,9 @@
  *     (framework/cli/build-gate.mjs), which parks it as Rejected, and its sessions then belong to no open build;
  *   - a builds store that cannot be read: NOTHING is stopped that pass (with no builds, every session would look
  *     orphaned) and the pass reports `store-unreadable`, which the IO side raises as a health@1 alert. Never silent;
+ *   - the expected count follows the active build store (Dec 7 2026): when the active store is not the one the file's
+ *     count was taken from, that is a switch, not a jump. The pass reports `store-follow` with the new store's count
+ *     (the IO side writes it into the file) and the previous pass's count, from the other store, is not compared;
  *   - the store: further than its tolerance from `expectedBuilds`, or from the previous pass's count, is a jump:
  *     flagged, never acted on;
  *   - expected infrastructure (EXPECTED_INFRA: the lander's keep-tmux drop-in, the always-on tmux server and its
@@ -174,6 +178,16 @@ export function ownerOf(name, builds) {
 
 const ageSec = (since, at) => { const t = Date.parse(since || ''); return Number.isFinite(t) ? (Date.parse(at) - t) / 1000 : Infinity; };
 
+/**
+ * The expected count follows the active build store: null when the file's count was taken from the active store (or the
+ * active store is not known), else { from, to, fromBuilds, builds } for the IO side to write into the file.
+ */
+export function followOf(check, active) {
+  const to = String(active ?? '').trim();
+  if (!to || !check || check.profile === to) return null;
+  return { from: check.profile || '', to, fromBuilds: check.expected, builds: check.actual };
+}
+
 /** One pass → { actions, counts, store }. `state` = the expected-state document (only its store reference is read). */
 export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}, blocks = null } = {}) {
   const s = normSettings(settings);
@@ -222,10 +236,18 @@ export function decide(state, observed, { settings = DEFAULT_SETTINGS, last = {}
   if (o.storeCount == null) store = { ok: null, error: String(o.storeError || 'the store did not answer') };
   else {
     store = C.storeCheck(state, o.storeCount);
-    const prev = Number.isFinite(Number(last?.storeCount)) && last?.storeCount !== null ? Number(last.storeCount) : null;
+    const active = String(o.storeProfile ?? '').trim();
+    const follow = followOf(store, active);
+    // the previous pass read another build store: its count says nothing about this one
+    const sameStore = !active || !last?.storeProfile || last.storeProfile === active;
+    const prev = sameStore && Number.isFinite(Number(last?.storeCount)) && last?.storeCount !== null && last?.storeCount !== undefined ? Number(last.storeCount) : null;
     store.previous = prev;
-    store.jump = prev !== null && Math.abs(store.actual - prev) > store.tolerance;
-    if (!store.ok || store.jump) {
+    if (active) store.active = active;
+    if (follow) {
+      Object.assign(store, { ok: true, jump: false, expected: store.actual, delta: 0, follow });
+      actions.push({ kind: 'store-follow', target: `build store ${active}`, why: `the active build store is ${active} (${store.actual} builds); the file's count (${follow.fromBuilds}) was taken from ${follow.from || 'a store it did not name'}, so the expected count follows it to ${store.actual}`, expected: store.actual, actual: store.actual, previous: prev, from: follow.from, to: active });
+    } else store.jump = prev !== null && Math.abs(store.actual - prev) > store.tolerance;
+    if (!follow && (!store.ok || store.jump)) {
       const parts = [];
       if (!store.ok) parts.push(`${store.actual} builds where the file expects ${store.expected} (±${store.tolerance})`);
       if (store.jump) parts.push(`${store.actual - prev >= 0 ? '+' : ''}${store.actual - prev} since the last pass (${prev} → ${store.actual})`);
@@ -272,7 +294,7 @@ export const acting = (actions) => actions.filter((a) => ['kill-session', 'kill-
 
 /** One plain line per action (the log, the CLI and the FYI use the same words). */
 export function line(a, { dryRun = false } = {}) {
-  const verb = { 'kill-session': 'stopped', 'kill-process': 'stopped', 'park-build': 'parked (archived)', 'store-jump': 'flagged a jump in', 'store-unreadable': 'could not read', 'infra-missing': 'found missing', grace: 'gave grace to', skip: 'left alone' }[a.kind] ?? a.kind;
+  const verb = { 'kill-session': 'stopped', 'kill-process': 'stopped', 'park-build': 'parked (archived)', 'store-jump': 'flagged a jump in', 'store-follow': 'followed', 'store-unreadable': 'could not read', 'infra-missing': 'found missing', grace: 'gave grace to', skip: 'left alone' }[a.kind] ?? a.kind;
   const would = dryRun && ['kill-session', 'kill-process', 'park-build'].includes(a.kind) ? `would have ${verb}` : verb;
   return `${would} ${a.target}${a.from ? ` (was ${a.from})` : ''}: ${a.why}${a.cause ? ` · launched by ${a.cause.key}` : ''}${a.handoff ? ` · ${a.handoff}` : ''}${a.ok === false ? ` · FAILED: ${a.error || 'no answer'}` : ''}`;
 }

@@ -75,8 +75,8 @@ One file on the VPS says what may run right now. Everything else that runs is wr
 { "$axf": "expected-state@1", "version": 1, "rev": 7, "updatedAt": "…", "updatedBy": "…", "why": "…",
   "sessions": [ entry ],   // tmux sessions that may exist
   "builds":   [ entry ],   // builds that may stand in an active status
-  "store": { "key": "builds/store.json", "where": "axf-data", "mode": "cutover",
-             "expectedBuilds": 1086, "tolerance": 25, "at": "…", "by": "…", "why": "…" } }
+  "store": { "key": "builds/store.json", "where": "axf-data", "mode": "cutover", "profile": "fresh-dec-4",
+             "expectedBuilds": 39, "tolerance": 25, "at": "…", "by": "…", "why": "…" } }
 
 entry = { "match": "axf-my-build--*", "label": "", "why": "…", "by": "…", "at": "…", "until": "", "protected": false }
 ```
@@ -88,7 +88,13 @@ entry = { "match": "axf-my-build--*", "label": "", "why": "…", "by": "…", "a
   Pipeline Autofixer's entries are protected: its session (`axf-pipeline-autofixer-*`) and the canary and fix builds it
   files itself (`autofix-*`, sessions `axf-autofix-*`). The watchdog never touches what a protected entry allows.
 - `store` names the one active builds store and how many builds it should hold. A count further than `tolerance` from
-  `expectedBuilds` is a jump (old builds re-imported, a store swapped or wiped): `storeCheck()`.
+  `expectedBuilds` is a jump (old builds re-imported, a store wiped): `storeCheck()`.
+- `store.profile` is the build store (build-store-profiles@1, `profiles.mjs store`) the count was taken from. The
+  expected count follows the active build store (Dec 7 2026): when Brett makes another store active, the next watchdog
+  pass sees an active store that is not `store.profile`, reports `store-follow` instead of a jump, and writes that
+  store's count and id into the file as a `store` change by `expected-state-watchdog` (source `watchdog`, in the
+  history; dry run or not, it stops nothing). The last pass's count is compared only when it was read from the same
+  store. When the active store cannot be told, the file's count stands as before.
 - Until a file exists, every read answers with the seed (`seeded: false`), so a fresh host is never "everything
   allowed". The first change writes the seed first, as its own history line.
 - Unknown top-level keys are kept on every write. A new kind of thing to allow (a systemd unit, a cron, a container)
@@ -106,7 +112,7 @@ node deploy/expected-state/expected-state.mjs launch <build> --why "…" [--unti
 node deploy/expected-state/expected-state.mjs finish <build> --why "…"                both off again
 node deploy/expected-state/expected-state.mjs allow session|build <name-or-glob> [session|build <…>] --why "…" [--until …] [--label …]
 node deploy/expected-state/expected-state.mjs disallow session|build <name-or-glob> --why "…"
-node deploy/expected-state/expected-state.mjs store --sync | --expected <n> [--tolerance <n>] --why "…"
+node deploy/expected-state/expected-state.mjs store --sync | --expected <n> [--tolerance <n>] [--profile <build store>] --why "…"   (--sync records the active store too)
 node deploy/expected-state/expected-state.mjs get [--full] | history [--limit n] [--since iso] | check session|build <name> | path
 node deploy/expected-state/expected-state.mjs reset --why "…" --confirm                back to the seed
 ```
@@ -201,7 +207,7 @@ One pass compares, against the file:
 | tmux sessions named `axf-*` (others are not its business) | `tmux kill-session`; a session younger than `graceSec` (90 s) gets one pass of grace |
 | `claude -p` processes, by the tmux session they run in | SIGTERM; one in no tmux session after the grace too; one inside a container is only reported |
 | builds in an active status (`ACTIVE_STATUSES` + every Pipeline 2.0 status between pending and landed) | parked: archived with `archivedFrom` and a note; its sessions are stopped with it |
-| the store's build count | further than `tolerance` from `expectedBuilds`, or from the last pass: flagged, never acted on |
+| the store's build count | further than `tolerance` from `expectedBuilds`, or from the last pass on the same build store: flagged, never acted on. Another build store made active: the expected count follows it (`store-follow`) |
 
 Never touched: anything a protected entry allows, and anything with `pipeline-autofixer` in its name or command line
 (a guard in the code, so a broken file still never stops the Pipeline Autofixer).
