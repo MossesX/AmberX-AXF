@@ -15,8 +15,15 @@ plugin is off, never on the console MCP; the console adds those checks).
   POST  close-all                  {ids?: [...]} every open entry (or just those)
   GET   where                      where the log is kept
 
-Where: AXF_CHANGES_DIR, else <shared data folder>/changes (the hub's /projects/amberx-axf/_data/changes in the console
-container; seeded once from the repo's changes/), else the repo's changes/. One file per entry; see store.py.
+The screen reads the builds store (Dec 7 2026, rule 40 switched off: no separate change log). GET entries, GET
+entries/{id}, its resume prompt, close / abandon / reopen / close-all and `where` answer from the builds store's records
+(from_builds.py: one entry per started build, a stable chg- id, buildRef naming the build). Closing stays Brett's call:
+only the screen's close writes a mark (closed.json next to the hub's data, AXF_CHANGES_CLOSED for a test file); the
+builds store itself is never written from here. The trash can on a stuck build only closes it here: how a build ends is
+the pipeline's.
+
+POST / PATCH entries and ``axf.changes@1`` still keep the change-log@1 folder for callers that write it
+(AXF_CHANGES_DIR, else <shared data folder>/changes, else the repo's changes/; see store.py); the screen does not list it.
 Provides ``axf.changes@1``: open(entry, by), update(id, patch), close(id, by), reopen(id), abandon(id, by), get(id), query(**filters).
 """
 from __future__ import annotations
@@ -35,6 +42,9 @@ from fastapi import APIRouter, HTTPException, Request
 import console_context as cx
 import plugin_services
 
+import builds_store
+
+from .from_builds import BuildsView
 from .store import ID_RE, Store, normalize, now_iso, redact, resume_prompt, upsert_step
 
 router = APIRouter()
@@ -73,6 +83,20 @@ def store() -> Store:
     if key not in _stores:
         _stores[key] = Store(d)
     return _stores[key]
+
+
+def closed_file() -> Path:
+    """Where the screen's close marks are kept: AXF_CHANGES_CLOSED, else beside the hub's data, else the plugin's data dir."""
+    exact = os.environ.get("AXF_CHANGES_CLOSED")
+    if exact:
+        return Path(exact)
+    root = cx.persist_root()
+    if root:
+        return Path(root) / "codebase-changes" / "closed.json"
+    return cx.ROOT / ".axf-console" / "plugins" / FOLDER / "closed.json"
+
+
+VIEW = BuildsView(builds_store.builds, closed_file, cx.GITHUB_REPO or "MossesX/AmberX-AXF", marker=builds_store.marker)
 
 
 def _who(request: Request | None) -> str:
@@ -320,10 +344,9 @@ def _query(open_: str, closed: str, kind: str, state: str, repo: str, q: str, da
     if len(q) > 200:
         raise HTTPException(400, "search text is at most 200 characters")
     limit = max(1, min(200, limit))
-    d, where = changes_dir()
-    out = store().query(open_only=open_ in ("1", "true"), closed_only=closed in ("1", "true"), kind=kind, state=state, repo=repo, q=q,
+    out = VIEW.query(open_only=open_ in ("1", "true"), closed_only=closed in ("1", "true"), kind=kind, state=state, repo=repo, q=q,
                         date_from=date_from, date_to=date_to, cursor=cursor, limit=limit)
-    return {**out, "where": where}
+    return {**out, "where": "builds"}
 
 
 # `from` is a Python keyword, so the query string is read directly.
@@ -338,15 +361,22 @@ def list_entries_all(request: Request) -> dict[str, Any]:
                   qp.get("from", ""), qp.get("to", ""), qp.get("cursor", ""), limit)
 
 
+def _view_load(cid: str) -> dict[str, Any]:
+    e = VIEW.get(_check_id(cid))
+    if not e:
+        raise HTTPException(404, "no build with that entry id")
+    return e
+
+
 @router.get("/entries/{cid}")
 def get_entry(cid: str) -> dict[str, Any]:
-    return _load(cid)
+    return _view_load(cid)
 
 
 @router.get("/entries/{cid}/resume")
 def get_resume(cid: str) -> dict[str, Any]:
     """The prompt another machine or Claude account pastes to carry this work on (same text as `changes.mjs resume --prompt`)."""
-    e = _load(cid)
+    e = _view_load(cid)
     return {"id": e["id"], "resume": e.get("resume") or {}, "prompt": resume_prompt(e)}
 
 
@@ -377,9 +407,9 @@ async def close_entry(cid: str, request: Request) -> dict[str, Any]:
     body = await _body(request)
     by = redact(body.get("by"), 60) if body.get("by") else _who(request)
     try:
-        return set_closed(cid, by)
+        return VIEW.close(cid, by)
     except KeyError:
-        raise HTTPException(404, "no entry with that id") from None
+        raise HTTPException(404, "no build with that entry id") from None
 
 
 @router.post("/entries/{cid}/abandon")
@@ -387,21 +417,19 @@ async def abandon_entry(cid: str, request: Request) -> dict[str, Any]:
     _check_id(cid)
     body = await _body(request)
     by = redact(body.get("by"), 60) if body.get("by") else _who(request)
-    try:
-        return abandon(cid, by)
+    try:  # a build's end is the pipeline's: the trash can only takes it off the screen and the banner
+        return VIEW.close(cid, by)
     except KeyError:
-        raise HTTPException(404, "no entry with that id") from None
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from None
+        raise HTTPException(404, "no build with that entry id") from None
 
 
 @router.post("/entries/{cid}/reopen")
 def reopen_entry(cid: str) -> dict[str, Any]:
     _check_id(cid)
     try:
-        return set_closed(cid, None)
+        return VIEW.reopen(cid)
     except KeyError:
-        raise HTTPException(404, "no entry with that id") from None
+        raise HTTPException(404, "no build with that entry id") from None
 
 
 @router.post("/close-all")
@@ -411,21 +439,22 @@ async def close_all(request: Request) -> dict[str, Any]:
     if ids is not None and (not isinstance(ids, list) or len(ids) > 500 or not all(isinstance(i, str) and ID_RE.match(i) for i in ids)):
         raise HTTPException(400, "ids is a list of entry ids (at most 500)")
     by = _who(request)
-    targets = ids if ids is not None else [s["id"] for s in store().query(open_only=True, limit=500)["items"]]
+    targets = ids if ids is not None else [s["id"] for s in VIEW.query(open_only=True, limit=500)["items"]]
     closed = 0
     for cid in targets:
         try:
-            e = store().get(cid)
+            e = VIEW.get(cid)
             if e and not e.get("closed"):
-                set_closed(cid, by)
+                VIEW.close(cid, by)
                 closed += 1
-        except (KeyError, ValueError):
+        except (KeyError, ValueError, OSError):
             continue
     return {"closed": closed}
 
 
 @router.get("/where")
 async def where() -> dict[str, Any]:
-    d, kind = changes_dir()
-    return {"where": kind, "path": str(d), "hubPath": str(d) if kind == "hub" else "/projects/amberx-axf/_data/changes", "exists": d.is_dir(),
-            "shared": kind == "hub"}
+    """The screen reads the builds store; closes are kept in `closedPath`."""
+    tables = builds_store.on_tables()
+    return {"where": "builds", "path": "axf-data tables (builds/store.json)" if tables else str(builds_store.store_file()),
+            "closedPath": str(closed_file()), "exists": builds_store.read() is not None, "shared": bool(tables or cx.persist_root())}
