@@ -8403,6 +8403,18 @@
    "from": "",
    "addenda": []
   },
+  "pipeline-proof-build-dec-6-one-small": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "pipeline-proof-build-dec-6-one-small--s1",
+   "brief": "# Pipeline proof build (Dec 6): one small lander test: step s1\n\nBuild pipeline-proof-build-dec-6-one-small (Pipeline 2.0), step s1 of 1. Model Opus. You run headless; nobody is watching.\nWorktree: /root/axf-builds/pipeline-proof-build-dec-6-one-small--s1 (already cut from main) · branch claude/pipeline-proof-build-dec-6-one-small--s1.\n\n## Your step\nIn deploy/lander/test/lander-core.test.mjs add ONE test named 'an empty merge line picks nothing' that asserts L.pickBuild([]) deep-equals { build: null, others: [] } and L.lineOf([]) deep-equals []. Follow the file's existing import/assert style (L is the lander core module already imported there). Change no other source file, no new feature, no UI, no docs page. Run: node --test deploy/lander/test/lander-core.test.mjs and confirm the whole file passes; if the new test fails, do not alter lander code — record the actual output in the report instead. Then write the build report _claude/builds/reports/pipeline-proof-build-dec-6-one-small.md (what was added, the test command, and its real pass/fail output) and commit both files.\n\nFiles: deploy/lander/test/lander-core.test.mjs, _claude/builds/reports/pipeline-proof-build-dec-6-one-small.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nProof for Brett's order of Dec 6 2026 (fix the pipeline): one small build that goes from Plan Studio to main by itself. Scope, and nothing more: in deploy/lander/test/lander-core.test.mjs add ONE test named 'an empty merge line picks nothing' that asserts L.pickBuild([]) returns { build: null, others: [] } and L.lineOf([]) returns []. No other file changes, no new feature, no UI, no docs page. One step, a few minutes. Run: node --test deploy/lander/test/lander-core.test.mjs\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "pipeline-test-5-documents": {
    "said": "Let's run that pipeline, that five thing, that test on the documents.",
    "at": "2026-11-25T11:08:10.098Z",
