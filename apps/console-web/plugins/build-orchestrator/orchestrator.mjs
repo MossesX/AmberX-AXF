@@ -186,11 +186,13 @@ const BUILD_ID_VIAS = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
 export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
   change = withApprover(change);
   // build-id@1: a new build with no id gets a plan in Plan Studio and that plan's build ID from the one maker on the VPS
-  // (never from its title here); the core refuses an add without one
+  // (never from its title here); the core refuses an add without one. `under` ('Fixes > Watchdog fixes') names the
+  // Plan Studio group the plan is filed in; it is the plan's place, not part of the build
   if (change?.action === 'add' && !change.id && String(change.title ?? '').trim()) {
-    const made = requestBuildIdSync({ title: String(change.title), body: String(change.detail ?? '').slice(0, 20000), via: BUILD_ID_VIAS.includes(change.via) ? change.via : 'cli', by });
+    const made = requestBuildIdSync({ title: String(change.title), body: String(change.detail ?? '').slice(0, 20000), via: BUILD_ID_VIAS.includes(change.via) ? change.via : 'cli', by, under: typeof change.under === 'string' ? change.under.slice(0, 300) : '' });
     change = { ...change, id: made.id };
   }
+  if (change && 'under' in change) { const { under: _under, ...rest } = change; change = rest; }
   if (!legacy() && change?.id && change.action !== 'add') change = { ...change, id: resolveId(loadStore(), change.id) };
   if (change.approver) by = `${change.approver.by} (${change.approver.via})`;
   if (legacy()) { const r = core.apply(load(), change); save(r.state); return r; }

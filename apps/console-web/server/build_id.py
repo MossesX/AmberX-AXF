@@ -5,9 +5,10 @@ id: the web app, the MCP tools, the CLI off the VPS and AmberX voice all call th
 maker (framework/cli/build-id.mjs → framework/core/build-id.mjs makeBuildId) in Node. Nothing in this file, or anywhere
 else in Python, builds an id from a title.
 
-    POST /api/build-id          { title, body?, via?, by?, plan? }   a new plan in Plan Studio and its build ID
+    POST /api/build-id          { title, body?, via?, by?, plan?, under? }   a new plan in Plan Studio and its build ID
                                 → { ok, id, record: build-id-record@1, item? }
-                                (`plan`: Plan Studio itself asking for the id of the item it is adding: the id only)
+                                (`plan`: Plan Studio itself asking for the id of the item it is adding: the id only;
+                                `under`: the group the plan is filed in, 'Fixes > Lander fixes', made when missing)
     GET  /api/build-id          → { ok, records: [build-id-record@1…] }   every id ever made
     GET  /api/build-id/{id}     → build-id-state@1: valid, made, landed, status, record (provenance), gate, rejection
 
@@ -56,7 +57,7 @@ def clean_create(body: Any, *, who: str = "") -> list[str]:
     by = str(body.get("by") or who or "")[:80]
     if by:
         args += ["--by", by]
-    for key, cap in (("plan", 200), ("body", 20000)):
+    for key, cap in (("plan", 200), ("body", 20000), ("under", 300)):
         val = body.get(key)
         if val is not None and not isinstance(val, str):
             raise ValueError(f"{key}: must be text")
