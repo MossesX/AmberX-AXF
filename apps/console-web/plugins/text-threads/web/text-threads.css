@@ -1,0 +1,14 @@
+/* Text Threads console screen: layout only. Colours, type, borders and the controls themselves are the framework's
+   (--fx tokens, fx-btn, fx-chip, DataGrid). Grid columns have fixed widths in the view; the grid scrolls sideways on a phone. */
+.axp-text-threads__bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fx-dens-gap-md); }
+.axp-text-threads__filter { flex: 1 1 calc(var(--fx-space) * 24); min-width: 0; }
+.axp-text-threads__count { flex: 0 1 auto; }
+.axp-text-threads__grid { overflow-x: auto; max-width: 100%; }
+.axp-text-threads__cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-text-threads__actions { display: flex; flex-wrap: nowrap; gap: var(--fx-dens-gap-sm); }
+.axp-text-threads__actions > .fx-btn { flex: 0 0 auto; white-space: nowrap; }
+.axp-text-threads__panel { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-md) 0; max-width: calc(var(--fx-space) * 80); }
+.axp-text-threads__fields { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-md); }
+.axp-text-threads__fields > * { flex: 1 1 calc(var(--fx-space) * 20); min-width: 0; }
+.axp-text-threads__row { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-md); }
+.axp-text-threads__url { display: block; overflow-wrap: anywhere; user-select: all; }
