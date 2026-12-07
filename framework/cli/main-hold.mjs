@@ -85,8 +85,15 @@ export const FIX_GONE_MIN = 20;
 /** A fix session that ended cleanly gets this long, from its start, for its fix to land and CI to answer. */
 export const FIX_WAIT_MIN = 180;
 
-/** A stored reading of main's head older than this is read again before `blocks` answers. */
-export const CI_FRESH_MS = 3 * 60e3;
+/**
+ * The tick stores its reading of main's head when the reading changes, and again every CI_BEAT_MS so the document says
+ * the tick is alive (not once a pass: the document is not rewritten every minute). A stored reading older than
+ * CI_FRESH_MS means no tick is keeping it, so `blocks` reads main itself.
+ */
+export const CI_BEAT_MS = 10 * 60e3;
+export const CI_FRESH_MS = 12 * 60e3;
+/** Two readings say the same about main (when they were taken aside). */
+const sameReading = (a, b) => !!a && !!b && ['sha', 'headSha', 'conclusion', 'runId', 'covers'].every((k) => a[k] === b[k]) && JSON.stringify(a.failing || []) === JSON.stringify(b.failing || []);
 /** A commit on main with no CI run yet counts as still starting for this long; after it, its CI is not known. */
 export const RUN_START_MIN = 15;
 /** A push whose head commit carries one of these starts no workflow run (GitHub's own skip markers). */
@@ -509,9 +516,10 @@ export async function tick({ env = process.env, reader, launch = launchFix, aliv
     if (run) {
       out.ci = ciOf(run, at);
       if (!out.ci.covers) note(`the newest CI run on main (${out.ci.sha.slice(0, 9)}) does not contain the skip merge: no verdict yet`);
-      const r = await change((cur) => ({
+      const r = await change((cur, doc) => ({
         record: H.onMainCi(cur, { sha: out.ci.sha, conclusion: out.ci.conclusion, covers: out.ci.covers }, { at }),
-        ci: out.ci,
+        // the same reading as the one stored is kept as it is until the next beat
+        ci: sameReading(doc.ci, out.ci) && Date.parse(at) - (Date.parse(doc.ci.at) || 0) < CI_BEAT_MS ? doc.ci : out.ci,
         event: { event: 'main-ci', sha: out.ci.sha, conclusion: out.ci.conclusion },
       }), opts);
       rec = r.record;

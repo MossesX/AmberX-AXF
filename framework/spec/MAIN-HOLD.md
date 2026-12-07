@@ -127,6 +127,8 @@ told. So the driver (`framework/cli/main-hold.mjs`) adds one check to the gates,
   **or** the head is not green: red, pending or unknown. A read that fails is unknown. With `--sha`, the reading must
   be about that commit (the one the caller just fetched); if main moved since, the answer is held and the caller asks
   again on its next pass. The fix-forward build is let through, as before.
+- The tick stores its reading when it changes and every 10 minutes; a stored reading older than 12 minutes (no tick is
+  keeping it) is read again by `blocks` itself.
 - Who asks: the dispatcher before a build takes the active place (`blocks building`) and before a step's worktree
   merges main (`blocks pulling`, pipeline2.mjs `pullMain` / `cutWorktree`); the lander before it works on a build
   (`blocks landing`, which covers its merge of main into the PR branch); the re-pull before its merge
