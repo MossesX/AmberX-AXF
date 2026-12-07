@@ -31,6 +31,8 @@ export const LAUNCHER_REPEAT_AT = 3;
 export const ESCALATE_GAP_H = 6;
 export const OFFENSES_KEEP = 20;
 export const FIX_PREFIX = 'watchdog-fix-';
+/** Where the watchdog's fix plans go in Plan Studio: Fixes, the watchdog's subgroup (framework/cli/build-id.mjs fixesUnder('Watchdog')). */
+export const FIX_UNDER = 'Fixes > Watchdog fixes';
 export const FIX_MODEL = 'Fable'; // orchestrator-core MODELS
 
 const str = (v, max = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim().slice(0, max);
@@ -192,7 +194,8 @@ export function blockLine(b) {
 /**
  * The fix build for a block: an orchestrator `add` change with one step pinned to Fable. It carries NO id (build-id@1,
  * framework/spec/BUILD-ID.md): the orchestrator asks the one maker on the VPS for the plan and its build ID, and the
- * title starts with "Watchdog fix" so the id the maker gives reads `watchdog-fix-…`. `ref` only names the hand-off in
+ * title starts with "Watchdog fix" so the id the maker gives reads `watchdog-fix-…`. Its plan is filed under Fixes, in
+ * the watchdog's subgroup (`under`, FIX_UNDER), never at the top level of Plan Studio. `ref` only names the hand-off in
  * the test sink and the log; it is never a build ID.
  */
 export function fixBuild(b, { offense = {} } = {}) {
@@ -206,7 +209,7 @@ export function fixBuild(b, { offense = {} } = {}) {
     `Evidence:\n${evidence}`,
   ].join('\n\n');
   return {
-    action: 'add', ref, title: `Watchdog fix: ${l.key} started ${x.thing.replace(/^\w+:/, '')}, which belongs to no open build`.slice(0, 280),
+    action: 'add', ref, under: FIX_UNDER, title: `Watchdog fix: ${l.key} started ${x.thing.replace(/^\w+:/, '')}, which belongs to no open build`.slice(0, 280),
     category: 'Pipeline', detail: text.slice(0, 8000), model: FIX_MODEL,
     steps: [{ text: text.slice(0, 2000), model: FIX_MODEL, minutes: 15 }],
     origin: { by: 'expected-state-watchdog', block: x.id, launcher: l.key, thing: x.thing },

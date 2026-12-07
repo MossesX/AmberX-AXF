@@ -8,8 +8,9 @@
  * (POST /api/build-id), the MCP tools, this CLI, AmberX voice and Plan Studio all end here. A process that is not on
  * the VPS asks the console instead (`requestBuildId`); it never makes an id.
  *
- *   node framework/cli/build-id.mjs create "<title>" [--body "…"] [--via cli] [--by <who>] [--json]   a new plan in Plan
- *                                                            Studio and its build ID (--plan <item>: the id only, for that item)
+ *   node framework/cli/build-id.mjs create "<title>" [--body "…"] [--via cli] [--by <who>] [--under "A > B"] [--json]
+ *                                                            a new plan in Plan Studio and its build ID (--plan <item>: the id
+ *                                                            only, for that item; --under: filed in that group, made if missing)
  *   node framework/cli/build-id.mjs get <id> [--json]        state: valid, made, landed, status, provenance, the gate's answer
  *   node framework/cli/build-id.mjs check <id> [--json]      the gate: exit 0 when the id may be built, 1 with the reason
  *   node framework/cli/build-id.mjs list [--json]            every provenance record
@@ -123,9 +124,17 @@ export function createBuildIdSync({ title = '', via = 'console', by = '', plan =
 export async function createBuildId(o = {}) { return createBuildIdSync(o); }
 
 /**
+ * The group a filer's fix plans go in (Fixes, then the filer's own subgroup): fixesUnder('Lander') = 'Fixes > Lander fixes'.
+ * The lander and the watchdog pass it as `under`, so their fix plans never land at the top level of Plan Studio.
+ */
+export const FIXES_GROUP = 'Fixes';
+export const fixesUnder = (filer) => `${FIXES_GROUP} > ${str(filer, 60).trim()} fixes`;
+
+/**
  * A new plan in Plan Studio and its build ID, in one go (the VPS endpoint's create): Plan Studio adds the plan item
  * and asks createBuildId for its id, so the plan and the id never exist apart. `plan` given = the caller IS Plan
- * Studio making that item (it only needs the id). Where the Plan Studio plugin is not installed, or in a scratch run
+ * Studio making that item (it only needs the id). `under` ('A > B') files the plan in that group (Plan Studio finds
+ * or makes each part); none = the top level. Where the Plan Studio plugin is not installed, or in a scratch run
  * that names no plan tree of its own, the id is made alone (the real plan tree is never touched by a test).
  */
 export async function createPlanAndId(o = {}) {
@@ -134,7 +143,7 @@ export async function createPlanAndId(o = {}) {
   let ps = null;
   try { ps = await import(new URL('../../apps/console-web/plugins/plan-studio-2/tree.mjs', import.meta.url).href); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; } // axf-plugin:plan-studio-2
   if (typeof ps?.createPlan !== 'function') return createBuildId(o);
-  return ps.createPlan({ title: o.title, body: o.body || '', via: o.via || 'console', by: o.by || '' });
+  return ps.createPlan({ title: o.title, body: o.body || '', via: o.via || 'console', by: o.by || '', under: str(o.under, 300) });
 }
 
 /** Ask the VPS for an id from anywhere: here when this is the VPS, else the console's POST /api/build-id. */
@@ -142,14 +151,14 @@ export async function requestBuildId(o = {}) {
   const env = o.env ?? process.env;
   if (onVps(env)) return createPlanAndId(o);
   if (o.adopt) throw new Error('an item id is adopted as a build ID by Plan Studio on the VPS only');
-  const r = await consoleCall('POST', '/api/build-id', { title: o.title, via: o.via || 'cli', by: o.by || '', plan: o.plan || '', body: o.body || '' }, env);
+  const r = await consoleCall('POST', '/api/build-id', { title: o.title, via: o.via || 'cli', by: o.by || '', plan: o.plan || '', body: o.body || '', ...(o.under ? { under: str(o.under, 300) } : {}) }, env);
   if (!r?.id) throw new Error(`the console made no build ID: ${str(r?.detail || r?.error || JSON.stringify(r), 300)}`);
   return { id: r.id, record: r.record ?? null };
 }
 /** The same ask for callers that cannot await (store transactions, the pending list): a child process, one answer. */
-export function requestBuildIdSync({ title = '', via = 'cli', by = '', plan = '', body = '', adopt = '', env = process.env } = {}) {
+export function requestBuildIdSync({ title = '', via = 'cli', by = '', plan = '', body = '', adopt = '', under = '', env = process.env } = {}) {
   const self = new URL(import.meta.url).pathname;
-  const r = spawnSync(process.execPath, [self, 'create', str(title), '--via', via, ...(by ? ['--by', by] : []), ...(plan ? ['--plan', plan] : []), ...(body ? ['--body', str(body, 20000)] : []), ...(adopt ? ['--adopt', adopt] : []), '--json'], { encoding: 'utf8', env, timeout: 60000 });
+  const r = spawnSync(process.execPath, [self, 'create', str(title), '--via', via, ...(by ? ['--by', by] : []), ...(plan ? ['--plan', plan] : []), ...(body ? ['--body', str(body, 20000)] : []), ...(adopt ? ['--adopt', adopt] : []), ...(under ? ['--under', str(under, 300)] : []), '--json'], { encoding: 'utf8', env, timeout: 60000 });
   let j = null; try { j = JSON.parse(r.stdout); } catch { /* not JSON: the error below */ }
   if (r.status !== 0 || !j?.id) throw new Error(`no build ID was made: ${str(j?.error || r.stderr || r.error?.message || 'the maker did not answer', 300).trim()}`);
   return { id: j.id, record: j.record ?? null };
@@ -214,13 +223,13 @@ export function migrateLegacy({ apply = false, env = process.env, builds = null,
 async function main(argv) {
   const json = argv.includes('--json');
   const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? str(argv[i + 1], 20000) : ''; };
-  const valued = new Set(['via', 'by', 'plan', 'before', 'body', 'adopt']);
+  const valued = new Set(['via', 'by', 'plan', 'before', 'body', 'adopt', 'under']);
   const pos = []; for (let i = 0; i < argv.length; i++) { if (argv[i].startsWith('--')) { if (valued.has(argv[i].slice(2))) i += 1; continue; } pos.push(argv[i]); }
   const [cmd, ...rest] = pos;
   const out = (o, line) => console.log(json ? JSON.stringify(o) : line);
   if (cmd === 'create') {
     const title = rest.join(' ').trim(); if (!title) throw new Error('create "<title>"');
-    const r = await requestBuildId({ title, via: flag('via') || 'cli', by: flag('by') || str(process.env.AXF_AGENT_NAME || process.env.USER, 80), plan: flag('plan'), body: flag('body'), adopt: flag('adopt') });
+    const r = await requestBuildId({ title, via: flag('via') || 'cli', by: flag('by') || str(process.env.AXF_AGENT_NAME || process.env.USER, 80), plan: flag('plan'), body: flag('body'), adopt: flag('adopt'), under: flag('under') });
     return out({ ok: true, ...r }, r.id);
   }
   if (cmd === 'get' || cmd === 'check') {
