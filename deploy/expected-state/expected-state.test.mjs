@@ -64,7 +64,7 @@ test('an older document that still carries entries is read as it is; they allow 
 
 test('the store: expected count, tolerance and the jump check', () => {
   const s = C.apply(seeded(), { op: 'store', expectedBuilds: 100, tolerance: 10, why: 'counted', by: 'x' }, { at: AT });
-  assert.deepEqual(s.entry.store.after, { key: 'builds/store.json', where: 'axf-data', mode: 'cutover', expectedBuilds: 100, tolerance: 10 });
+  assert.deepEqual(s.entry.store.after, { key: 'builds/store.json', where: 'axf-data', mode: 'cutover', profile: '', expectedBuilds: 100, tolerance: 10 });
   assert.equal(C.storeCheck(s.state, 108).ok, true);
   const jump = C.storeCheck(s.state, 1100);
   assert.deepEqual({ ok: jump.ok, delta: jump.delta, expected: jump.expected }, { ok: false, delta: 1000, expected: 100 });

@@ -11,7 +11,10 @@
  *   { $axf: 'expected-state@1', version, rev, updatedAt, updatedBy, why,
  *     sessions: [entry],        tmux sessions that may exist (match = an exact name or a glob with `*`)
  *     builds:   [entry],        builds that may stand in an active status (match = a build id or a glob)
- *     store:    { key, where, mode, expectedBuilds, tolerance, at, by, why } }      the one active builds store
+ *     store:    { key, where, mode, profile, expectedBuilds, tolerance, at, by, why } }   the one active builds store
+ *               profile = the build store (build-store-profiles@1) the expected count was taken from ('' = not
+ *               recorded). The watchdog follows the active build store: when another one is made active, it re-takes
+ *               expectedBuilds from that store's count and records the switch in the history (Dec 7 2026).
  *
  *   entry = { match, label, why, by, at, until, protected }
  *     until      ''  = until taken off; an ISO time = allowed until then (an expired entry allows nothing and is dropped
@@ -42,7 +45,7 @@ export const WHY_MIN = 3;
 export const WHY_MAX = 600;
 export const SAID_MAX = 4000;
 export const DEFAULT_TOLERANCE = 25;
-export const DEFAULT_STORE = Object.freeze({ key: 'builds/store.json', where: 'axf-data', mode: 'cutover', expectedBuilds: 0, tolerance: DEFAULT_TOLERANCE, at: '', by: '', why: '' });
+export const DEFAULT_STORE = Object.freeze({ key: 'builds/store.json', where: 'axf-data', mode: 'cutover', profile: '', expectedBuilds: 0, tolerance: DEFAULT_TOLERANCE, at: '', by: '', why: '' });
 
 const MATCH_RE = new RegExp(MATCH_PATTERN);
 const str = (v, max = 400) => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim().slice(0, max);
@@ -71,7 +74,7 @@ export function normEntry(e, at = '') {
 
 export function normStoreRef(s) {
   const o = obj(s);
-  return { key: str(o.key, 200) || DEFAULT_STORE.key, where: str(o.where, 80) || DEFAULT_STORE.where, mode: str(o.mode, 40) || DEFAULT_STORE.mode,
+  return { key: str(o.key, 200) || DEFAULT_STORE.key, where: str(o.where, 80) || DEFAULT_STORE.where, mode: str(o.mode, 40) || DEFAULT_STORE.mode, profile: str(o.profile, 80),
     expectedBuilds: int(o.expectedBuilds), tolerance: int(o.tolerance, DEFAULT_TOLERANCE), at: iso(o.at), by: str(o.by, 120), why: str(o.why, WHY_MAX) };
 }
 
@@ -129,7 +132,7 @@ export const isProtected = (state, kind, name, at) => allowed(state, kind, name,
 export function storeCheck(state, actual) {
   const s = normState(state).store; const n = int(actual);
   const delta = n - s.expectedBuilds;
-  return { ok: s.expectedBuilds === 0 || Math.abs(delta) <= s.tolerance, expected: s.expectedBuilds, actual: n, delta, tolerance: s.tolerance, key: s.key, where: s.where };
+  return { ok: s.expectedBuilds === 0 || Math.abs(delta) <= s.tolerance, expected: s.expectedBuilds, actual: n, delta, tolerance: s.tolerance, key: s.key, where: s.where, profile: s.profile };
 }
 
 function itemsOf(change) {
@@ -148,7 +151,7 @@ function itemsOf(change) {
  * One change → { state, entry }. `change` = { op, why, by, source, session, build, said, … }:
  *   allow     { kind, match, label?, until? } or { items: [{ kind, match, label?, until? }] }     same match = replaced
  *   disallow  { kind, match } or { items }            protected entries are refused, an unknown match is refused
- *   store     { expectedBuilds?, tolerance?, key?, where?, mode? }
+ *   store     { expectedBuilds?, tolerance?, key?, where?, mode?, profile? }
  *   replace   { sessions?, builds?, store? }          whole lists; protected entries always stay
  *   seed      { seed }  first document     ·     reset { seed }  back to the seed
  * Refusals throw ExpectedStateError (code invalid | protected | not_found | unchanged).
@@ -227,9 +230,9 @@ export function apply(state, change, { at = new Date().toISOString() } = {}) {
       if (!Number.isFinite(Number(storeIn.tolerance)) || Number(storeIn.tolerance) < 0) refuse('invalid', 'tolerance must be a count');
       s.tolerance = int(storeIn.tolerance);
     }
-    for (const k of ['key', 'where', 'mode']) if (str(storeIn[k])) s[k] = str(storeIn[k], 200);
-    const same = ['key', 'where', 'mode', 'expectedBuilds', 'tolerance'].every((k) => s[k] === next.store[k]);
-    if (op === 'store' && same) refuse('unchanged', 'nothing to change: give --expected, --sync, --tolerance, --key, --where or --mode');
+    for (const k of ['key', 'where', 'mode', 'profile']) if (str(storeIn[k])) s[k] = str(storeIn[k], k === 'profile' ? 80 : 200);
+    const same = ['key', 'where', 'mode', 'profile', 'expectedBuilds', 'tolerance'].every((k) => s[k] === next.store[k]);
+    if (op === 'store' && same) refuse('unchanged', 'nothing to change: give --expected, --sync, --tolerance, --key, --where, --mode or --profile');
     if (!same) { store = { before: pickStore(next.store), after: pickStore(s) }; next.store = { ...s, at, by, why }; }
   }
   if (op === 'seed' || op === 'reset') store = { before: prev.rev ? pickStore(prev.store) : null, after: pickStore(next.store) };
@@ -247,7 +250,7 @@ export function apply(state, change, { at = new Date().toISOString() } = {}) {
 }
 
 const kindOf = (list) => Object.keys(KINDS).find((k) => KINDS[k] === list);
-const pickStore = (s) => ({ key: s.key, where: s.where, mode: s.mode, expectedBuilds: s.expectedBuilds, tolerance: s.tolerance });
+const pickStore = (s) => ({ key: s.key, where: s.where, mode: s.mode, profile: s.profile || '', expectedBuilds: s.expectedBuilds, tolerance: s.tolerance });
 
 /** One history line as a plain sentence (the CLI and the console page print the same words). */
 export function describe(entry) {
@@ -257,7 +260,7 @@ export function describe(entry) {
   if (e.added?.length) parts.push(`allowed ${names(e.added)}`);
   if (e.removed?.length) parts.push(`took off ${names(e.removed)}`);
   if (e.expired?.length) parts.push(`ran out: ${names(e.expired)}`);
-  if (e.store?.after) parts.push(`store ${e.store.after.where}:${e.store.after.key} expects ${e.store.after.expectedBuilds} builds (±${e.store.after.tolerance})`);
+  if (e.store?.after) parts.push(`store ${e.store.after.where}:${e.store.after.key}${e.store.after.profile ? ` (build store ${e.store.after.profile})` : ''} expects ${e.store.after.expectedBuilds} builds (±${e.store.after.tolerance})`);
   return `rev ${e.rev} · ${e.at} · ${e.by} · ${e.op}: ${parts.join('; ') || 'no list change'} · why: ${e.why}`;
 }
 

@@ -14,9 +14,10 @@
  *   … disallow session|build <name-or-glob> [session|build <…> …] --why "…"
  *   … launch <build> --why "…" [--until …]        allow the build and its sessions (axf-<build>--*) in one change
  *   … finish <build> --why "…"                    take both off again
- *   … store [--expected n | --sync] [--tolerance n] [--key k --where w --mode m] --why "…"
+ *   … store [--expected n | --sync] [--tolerance n] [--key k --where w --mode m] [--profile <build store>] --why "…"
  *                                                 the active builds store and how many builds it should hold
- *                                                 (--sync counts the live store)
+ *                                                 (--sync counts the active build store and records its id;
+ *                                                 the watchdog does that by itself when the active store changes)
  *   … seed --why "…"                              write the first document from seed.json (no-op when one exists)
  *   … reset --why "…" --confirm                   back to the seed: only the Pipeline Autofixer runs
  *   … path                                        where the file and its history live
@@ -164,7 +165,8 @@ export async function run(op, input = {}, { dir = storeDir(), at = new Date().to
     }
     case 'store': {
       const expectedBuilds = input.sync ? await liveBuildCount() : input.expectedBuilds;
-      return answer(commit({ ...meta, op, expectedBuilds, tolerance: input.tolerance, key: input.key, where: input.where, mode: input.mode }, { dir, at }));
+      const profile = input.profile || (input.sync ? await (await import('./watchdog.mjs')).activeStoreProfile() : '');
+      return answer(commit({ ...meta, op, expectedBuilds, tolerance: input.tolerance, key: input.key, where: input.where, mode: input.mode, profile }, { dir, at }));
     }
     case 'replace': return answer(commit({ ...meta, op, sessions: input.sessions, builds: input.builds, store: input.store }, { dir, at }));
     case 'seed': {
@@ -223,7 +225,7 @@ export async function main(argv) {
     }
     if (cmd === 'store') {
       const c = common();
-      const r = await run('store', { ...c, sync: bool('--sync'), expectedBuilds: flag('--expected'), tolerance: flag('--tolerance'), key: flag('--key'), where: flag('--where'), mode: flag('--mode') });
+      const r = await run('store', { ...c, sync: bool('--sync'), expectedBuilds: flag('--expected'), tolerance: flag('--tolerance'), key: flag('--key'), where: flag('--where'), mode: flag('--mode'), profile: flag('--profile') });
       out(r, text(r)); return 0;
     }
     if (cmd === 'seed') { const r = await run('seed', common()); out(r, text(r)); return 0; }
