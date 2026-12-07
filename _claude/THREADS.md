@@ -853,7 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 16:09 UTC · `orchestrator-table-leaves-out-builds-x` note (all) · watchdog
 - 2026-12-06 16:09 UTC · `orchestrator-rows-one-short-line-each` note (all) · watchdog
 - 2026-12-06 16:09 UTC · `plan-studio-rows-one-short-line-each` note (all) · watchdog
 - 2026-12-06 16:09 UTC · `notes-field-word-wrap-when-plan-item` note (all) · watchdog
@@ -1253,6 +1252,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-07 00:25 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
 - 2026-12-07 00:26 UTC · `watchdog-fix-unknown-started-axf-15` → merging-main (all) · lander
 - 2026-12-07 00:26 UTC · `watchdog-fix-unknown-started-axf-15` → landed, merged, note (all) · lander
+- 2026-12-07 00:27 UTC · `text-thread-viewer-johnny-amberxai-com` → landed, merged, note (all) · watchdog
 
 ## Token passes (log)
 
