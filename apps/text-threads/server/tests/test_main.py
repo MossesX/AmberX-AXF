@@ -292,12 +292,13 @@ def test_unknown_api_is_404_not_the_app(client):
     assert client.post("/api/nope").status_code == 404
 
 
-def test_noindex_on_share_paths_only(client):
+def test_noindex_on_every_answer(client):
     assert client.get("/s/abcDEF123").headers["x-robots-tag"] == "noindex, nofollow"
     assert client.get("/api/share/tok").headers["x-robots-tag"] == "noindex, nofollow"
     assert client.get("/api/share/tok/missing").headers["x-robots-tag"] == "noindex, nofollow"  # 404s too
-    assert "x-robots-tag" not in client.get("/").headers
-    assert "x-robots-tag" not in client.get("/api/health").headers
+    assert client.get("/").headers["x-robots-tag"] == "noindex, nofollow"  # the splash a signed-out visitor loads
+    assert client.get("/threads").headers["x-robots-tag"] == "noindex, nofollow"
+    assert client.get("/api/health").headers["x-robots-tag"] == "noindex, nofollow"
 
 
 def test_missing_build_answers_503(env, tmp_path):

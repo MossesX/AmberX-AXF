@@ -13,7 +13,8 @@ Startup (`create_app`):
 Siblings (config, store, the routers) are imported inside `create_app`, never at module top, so this module loads on
 its own. `app` is built on first use (uvicorn's `server.main:app`); tests call `create_app` with their own parts.
 
-/s/ and /api/share/ responses carry `X-Robots-Tag: noindex, nofollow`: share links are public but never indexed.
+Every response carries `X-Robots-Tag: noindex, nofollow`: the site is private, and the pages a signed-out visitor
+can load (the splash, a share link) must never be indexed.
 """
 from __future__ import annotations
 
@@ -33,15 +34,10 @@ log = logging.getLogger("text-threads")
 HERE = Path(__file__).resolve().parent
 PACKAGE = __package__ or "server"
 ROBOTS = "noindex, nofollow"
-NOINDEX_PREFIXES = ("/s/", "/api/share/")
 
 
 def default_dist() -> Path:
     return Path(os.environ["TT_WEB_DIST"]) if os.environ.get("TT_WEB_DIST") else HERE.parent / "web" / "dist"
-
-
-def noindex(path: str) -> bool:
-    return path == "/s" or path.startswith(NOINDEX_PREFIXES)
 
 
 def load_routers(app: FastAPI, ctx: Any, package: str) -> list[str]:
@@ -90,8 +86,7 @@ def create_app(config: Any = None, store: Any = None, routers_package: str | Non
     @app.middleware("http")
     async def robots(request: Request, call_next: Any) -> Response:
         response = await call_next(request)
-        if noindex(request.url.path):
-            response.headers["X-Robots-Tag"] = ROBOTS
+        response.headers["X-Robots-Tag"] = ROBOTS
         return response
 
     @app.get("/api/health")

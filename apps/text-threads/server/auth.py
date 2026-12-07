@@ -8,6 +8,10 @@ Docker network could reach this app without the proxy. Env, read on every reques
     TT_TRUST_WALL=1 + TT_WALL_SECRET   the wall is on; the secret is the hub's AXHUB_WALL_SECRET (32+ characters)
     TT_ADMIN_TOKEN                     optional: `Authorization: Bearer <token>` for server-to-server callers
     TT_DEV_ADMIN=1                     local runs only: everyone is admin
+    TT_WALL_HUB                        optional: the hub's base URL; the web app offers its sign-in page when the
+                                       wall let a browser through that is not an admin here
+
+`session_of` says who a browser is in words the web app can show (server/routers/session.py serves it).
 
 Share links never come through here: their routes are public and check the share token.
 """
@@ -80,3 +84,32 @@ def require_admin(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=401, detail="sign in at axHub first")
     request.state.tt_admin = who
     return who
+
+
+def hub_login_url() -> str:
+    """The hub's sign-in page (TT_WALL_HUB + /auth/login), or "" when the hub is not configured or not http(s)."""
+    hub = (os.environ.get("TT_WALL_HUB") or "").strip().rstrip("/")
+    return f"{hub}/auth/login" if hub.startswith(("https://", "http://")) else ""
+
+
+def session_of(request: Request) -> dict[str, Any]:
+    """What the web app shows about the browser's sign-in. Never raises and never says more than this:
+
+        state "admin"       a hub admin: the admin API answers
+        state "not-admin"   signed in at the hub as a person who is not an admin
+        state "unverified"  the wall says "signed in" but its signature does not check out here (the wall secret of
+                            this app is not the hub's, or the wall is switched off in the app): signing in again
+                            does not help, the installer has to be run
+        state "signed-out"  nobody is signed in
+    """
+    out: dict[str, Any] = {"state": "signed-out", "admin": False, "name": "", "hubLogin": hub_login_url()}
+    who = admin_of(request)
+    if who is not None:
+        return {**out, "state": "admin", "admin": True, "name": str(who.get("name") or "")}
+    wall = _wall()
+    caller = wall.caller(request.headers) if wall is not None else None
+    if caller is not None:
+        return {**out, "state": "not-admin", "name": caller.name}
+    if (request.headers.get("x-auth-via") or "") == "session":
+        return {**out, "state": "unverified"}
+    return out
