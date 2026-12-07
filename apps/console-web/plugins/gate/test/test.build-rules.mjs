@@ -76,6 +76,30 @@ t('delete is two-step: the first call answers a token, a wrong token is refused,
   assert.ok(BR.history({ dir: STORE, id: 'home-card' }).some((h) => h.action === 'remove' && h.before?.id === 'home-card'));
 });
 
+t('edit through the API (MCP / generic CLI schema, REST request, op) takes the fields its description lists and logs before and after', async () => {
+  const E = await import('../../../../../framework/core/engines/plugin-commands.mjs');
+  const scan = E.scanPythonRoutes(readFileSync(join(PLUGIN, 'server/routes.py'), 'utf8'), 'server/routes.py').routes;
+  const cmds = E.derivePluginCommands({ folder: 'gate', manifest: JSON.parse(readFileSync(join(PLUGIN, 'plugin.json'), 'utf8')), routes: scan, actions: [] }).commands;
+  const edit = cmds.find((c) => c.id === 'build-rules-edit');
+  const fields = { title: 'T2', text: 'New text', check: 'gate:ui-review', autofix: '', phase: 'gate', note: 'why', patch: { note: 'p' } };
+  assert.deepEqual(E.pluginInputErrors(edit, { rule_id: 'home-card', ...fields }), [], 'every listed field is an input');
+  assert.ok(E.pluginInputErrors(edit, { rule_id: 'home-card', bogus: 1 }).length, 'an unknown field is still refused');
+  const req = E.pluginRouteRequest('gate', edit, { rule_id: 'home-card', text: 'New text', check: 'gate:ui-review' });
+  assert.equal(req.method, 'PUT'); assert.equal(req.path, '/api/plugins/gate/build-rules/home-card');
+  assert.deepEqual(req.body, { text: 'New text', check: 'gate:ui-review' }, 'the fields travel in the JSON body');
+  // every write route of the plugin takes a body (toggle {enabled}, add {rule}, lander pause {why} …)
+  for (const id of ['build-rules-add', 'build-rules-toggle', 'build-rules-delete']) assert.equal(cmds.find((c) => c.id === id).run.route.body, true, `${id} sends a body`);
+  assert.deepEqual(E.pluginInputErrors(cmds.find((c) => c.id === 'build-rules-toggle'), { rule_id: 'home-card', enabled: false }), []);
+  // the op the REST route runs: the body plus the path id, as routes.py _write_body builds it
+  reset();
+  const g = createGate();
+  const before = g.run('build_rules_get', { id: 'home-card' }).rule;
+  const r = g.run('build_rules_edit', { ...req.body, id: 'home-card', by: 'test', reason: { title: 'Move the check', description: 'test' } });
+  assert.equal(r.ok, true, r.message); assert.equal(r.rule.text, 'New text'); assert.equal(r.rule.check, 'gate:ui-review');
+  const h = BR.history({ dir: STORE, id: 'home-card', action: 'edit' })[0];
+  assert.equal(h.before.text, before.text); assert.equal(h.after.text, 'New text'); assert.equal(h.reason.title, 'Move the check');
+});
+
 // ------------------------------------------------------------------ the home-card fixer
 
 /** A temp repo root with one plugin that has a read command and no home card. */

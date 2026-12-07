@@ -533,7 +533,27 @@
         "route": "PUT /build-rules/{rule_id}",
         "title": "Build rules: change a rule",
         "tool": "gate_build_rules_edit",
-        "description": "Change a build rule ({patch} or the fields: title, text, doer, kind, phase, check, autofix, briefBlock, applies, when, note). Logged in the rule history with before and after."
+        "description": "Change a build rule ({patch} or the fields: title, text, doer, kind, phase, check, autofix, briefBlock, applies, when, note). Logged in the rule history with before and after.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "rule_id": { "type": "string", "description": "the rule's id (path parameter)" },
+            "patch": { "type": "object", "description": "the fields to change in one object (instead of the fields themselves)" },
+            "title": { "type": "string" },
+            "text": { "type": "string", "description": "the rule as a session or the VPS reads it" },
+            "doer": { "type": "string", "enum": ["vps", "session"] },
+            "kind": { "type": "string", "enum": ["mechanical", "judgement"] },
+            "phase": { "type": "string", "enum": ["before", "dispatch", "after", "gate"] },
+            "check": { "type": "string", "description": "'' = none; a command or a checker id" },
+            "autofix": { "type": "string", "description": "'' = none; a fixer id" },
+            "briefBlock": { "type": "string", "enum": ["look", "api", "checkpoints", "rules"] },
+            "applies": { "type": "string", "enum": ["builds", "interactive", "all"] },
+            "when": { "type": "object" },
+            "note": { "type": "string" }
+          },
+          "required": ["rule_id"],
+          "additionalProperties": false
+        }
       },
       {
         "id": "build-rules-toggle",
