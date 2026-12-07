@@ -853,36 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 17:23 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 17:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 17:30 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 17:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 17:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 17:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` → merging-main (all) · lander
-- 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` → landed, merged, note (all) · lander
-- 2026-12-06 17:52 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
-- 2026-12-06 17:52 UTC · `text-thread-viewer-johnny-amberxai-com` → pulling-main (all) · orchestrator
-- 2026-12-06 17:53 UTC · `text-thread-viewer-johnny-amberxai-com` branch lander/text-thread-viewer-johnny-amberxai-com, PR 1127, note (all) · orchestrator
-- 2026-12-06 17:54 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
-- 2026-12-06 17:56 UTC · `text-thread-viewer-johnny-amberxai-com` → assigning-models (all) · orchestrator
-- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` → ready, note (all) · orchestrator
-- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` → sending (all) · orchestrator
-- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` → building (all) · orchestrator
-- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 17:57 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 17:58 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 17:58 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 17:58 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 17:59 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 17:59 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 17:59 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 18:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 18:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 18:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 18:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 18:00 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
 - 2026-12-06 18:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
 - 2026-12-06 18:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
 - 2026-12-06 18:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
@@ -1253,6 +1223,36 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-07 02:03 UTC · `pipeline-proof-build-dec-6-one-small` → merging-main (all) · lander
 - 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` → landed, merged, note (all) · watchdog
 - 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` merged, note (all) · lander
+- 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · orchestrator
+- 2026-12-07 02:41 UTC · `pipeline-doctor-1` note (all) · pipeline-doctor-1
+- 2026-12-07 03:09 UTC · `pipeline-doctor-1` note (all) · orchestrator
+- 2026-12-07 03:09 UTC · `pipeline-doctor-1` → archived, note (all) · headless
+- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` added (0 steps) (all) · admin
+- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · admin
+- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` → splitting (all) · orchestrator
+- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` → split, note (all) · orchestrator
+- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` → pulling-main (all) · orchestrator
+- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` branch lander/apply-tighten-up-watchdog-rule-decisions, PR 1147, note (all) · orchestrator
+- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` → assigning-models (all) · orchestrator
+- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` → ready, note (all) · orchestrator
+- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
+- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
+- 2026-12-07 17:14 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · watchdog
+- 2026-12-07 17:18 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · watchdog
+- 2026-12-07 17:19 UTC · `apply-tighten-up-watchdog-rule-decisions` → failed, note (all) · watchdog
+- 2026-12-07 17:20 UTC · `apply-tighten-up-watchdog-rule-decisions` → ready, note (all) · watchdog
+- 2026-12-07 17:23 UTC · `apply-tighten-up-watchdog-rule-decisions` → sending (all) · orchestrator
+- 2026-12-07 17:24 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
+- 2026-12-07 17:24 UTC · `apply-tighten-up-watchdog-rule-decisions` → building (all) · orchestrator
+- 2026-12-07 17:32 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
+- 2026-12-07 17:32 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
+- 2026-12-07 17:33 UTC · `apply-tighten-up-watchdog-rule-decisions` → build-complete (all) · headless
+- 2026-12-07 17:33 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
+- 2026-12-07 17:34 UTC · `apply-tighten-up-watchdog-rule-decisions` → merging-pr, note (all) · lander
+- 2026-12-07 17:35 UTC · `apply-tighten-up-watchdog-rule-decisions` → pr-pulling-main (all) · lander
+- 2026-12-07 17:35 UTC · `apply-tighten-up-watchdog-rule-decisions` → running-ci (all) · lander
+- 2026-12-07 18:03 UTC · `apply-tighten-up-watchdog-rule-decisions` → merging-main (all) · lander
+- 2026-12-07 18:03 UTC · `apply-tighten-up-watchdog-rule-decisions` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
