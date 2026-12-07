@@ -43,6 +43,25 @@ test('one build at a time: the one in flight first, else the oldest build-comple
   assert.equal(L.pickBuild([builds[2], builds[3]]).build, null);
 });
 
+test('a failed build that stepped aside never goes ahead of the build that holds the active place', () => {
+  // Dec 6 2026: B-0012 (failed in running-ci, stepped aside, its fix landed) was picked first on every tick, the store
+  // refused its move into the place another build held, and that build (green CI, PR open) was never merged
+  const aside = (id, at) => ({ id, status: 'failed', statusAt: at, failure: { status: 'running-ci' }, aside: { at, by: 'watchdog', why: 'failed while active' }, completedAt: at });
+  const builds = [
+    aside('old-aside', '2026-12-06T05:58:00Z'),
+    aside('older-aside', '2026-12-06T04:00:00Z'),
+    { id: 'holder', status: 'running-ci', statusAt: '2026-12-06T23:15:00Z', completedAt: '2026-12-06T23:00:00Z' },
+    { id: 'failed-in-place', status: 'failed', statusAt: '2026-12-06T22:00:00Z', failure: { status: 'running-ci' }, completedAt: '2026-12-06T21:00:00Z' },
+    { id: 'ready', status: 'build-complete', completedAt: '2026-12-06T03:00:00Z' },
+  ];
+  assert.deepEqual(L.lineOf(builds).map((b) => b.id), ['failed-in-place', 'holder', 'older-aside', 'old-aside', 'ready']);
+  assert.equal(L.pickBuild([builds[0], builds[2]]).build.id, 'holder', 'the build in the place is worked on first');
+  assert.equal(L.pickBuild([builds[0], builds[1]]).build.id, 'older-aside', 'with the place free, the oldest stepped-aside build retries first');
+  assert.equal(L.pickBuild([builds[0], builds[4]]).build.id, 'old-aside', 'and still ahead of a build that has not started landing');
+  const stale = { ...aside('failed-again', '2026-12-06T05:00:00Z'), statusAt: '2026-12-06T09:00:00Z' };
+  assert.equal(L.pickBuild([stale, builds[2]]).build.id, 'failed-again', 'an aside mark older than the failure does not count: that build holds the place');
+});
+
 test('the merge line: emergency builds first (oldest tag first), ahead of a build already landing', () => {
   const tag = (at) => ({ at, by: 'Brett' });
   const builds = [

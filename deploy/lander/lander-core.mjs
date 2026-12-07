@@ -60,6 +60,7 @@
  */
 
 import { fixNeedsLook, lastFixPr, normFixFor, normFixPrs } from '../../framework/core/fix-pr.mjs';
+import { isAside } from '../../framework/core/pipeline-status.mjs';
 
 export const SCHEMA = 'lander@1';
 
@@ -266,7 +267,8 @@ export const isHeld = (b) => b?.status === 'failed' && b.failure?.retry === 'hol
 /**
  * The one build the lander works on. Emergency builds go first (oldest tag first), ahead of a build already landing:
  * that one waits where it is and, once the emergency build is on main, pulls main and runs CI again before its own
- * merge. Then the build already in a landing phase, else the oldest at build-complete. A build that stopped for Brett
+ * merge. Then the build already in a landing phase (the one that holds the active place ahead of a failed build that
+ * stepped aside from it), else the oldest at build-complete. A build that stopped for Brett
  * goes to the back: it never holds the line. A build whose CI was red waits for its fix PR behind the ones that can
  * land, and its fix build goes ahead of every build that has not started landing (fix-pr@1). Returns { build, others } (others = the rest of the line, in order: the
  * runner reports them and never works on two at once).
@@ -295,7 +297,12 @@ export function lineOf(builds) {
   const started = (b) => failedIn(b) !== 'build-complete';
   const fixes = go.filter((b) => isFixBuild(b) && !started(b)).sort((x, y) => age(x).localeCompare(age(y)));
   const others = line(go.filter((b) => !fixes.includes(b)));
-  return [...urgent, ...others.filter(started), ...fixes, ...others.filter((b) => !started(b)), ...waiting, ...held.sort((x, y) => age(x).localeCompare(age(y)))];
+  // A failed build that stepped aside gave the one active place up (pipeline-2@1 isAside): its retry needs the place
+  // back, and the builds store refuses that while another build holds it. So it goes behind every build that holds
+  // the place: picked first, it is refused on every tick and the build that holds the place is never worked on.
+  const inPlace = others.filter((b) => started(b) && !isAside(b));
+  const steppedAside = others.filter((b) => started(b) && isAside(b));
+  return [...urgent, ...inPlace, ...steppedAside, ...fixes, ...others.filter((b) => !started(b)), ...waiting, ...held.sort((x, y) => age(x).localeCompare(age(y)))];
 }
 
 // ------------------------------------------------------------------ the merge line in the store, the landing state
