@@ -33,7 +33,11 @@ command -v docker >/dev/null || { say "Docker is required (Coolify installs it).
 command -v git >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git; }
 
 # ---- 1. repo ----
-if [ -d "$DIR/.git" ]; then
+if [ -d "$DIR/.git" ] && [ "${AXF_DEPLOY_WHO:-}" = update ]; then
+  # run by the update script: it already put the checkout on the commit its gate let through (main is checked before
+  # it is pulled); pulling again here would bring in a newer main nobody checked
+  say "Installing $DIR at $(git -C "$DIR" rev-parse --short HEAD)"
+elif [ -d "$DIR/.git" ]; then
   say "Updating $DIR"; git -C "$DIR" fetch -q origin "$BRANCH" && git -C "$DIR" reset -q --hard "origin/$BRANCH"
 else
   say "Cloning into $DIR"; git clone -q --branch "$BRANCH" "$REPO" "$DIR"
@@ -257,6 +261,13 @@ docker network inspect axf-data >/dev/null 2>&1 && { docker network connect axf-
 
 # ---- 5. auto-update ----
 # Pull main every 5 minutes; re-run this installer when it changed, and also while the sign-in wall waits for the hub.
+# Main is checked before the VPS pulls it (Brett, Dec 6 2026: "We need a rule on the VPS to check main before it pulls
+# anything in. Why would it even pull in a red main?"). When main moved, the update script asks the one gate
+# (main-hold@1: framework/cli/main-hold.mjs `blocks pulling --sha <the commit just fetched>`, exit 4 = held) before its
+# reset: a main whose head is not green (red, CI still running, not known) is not pulled, the reason goes to the update
+# log, and the next run asks again. Any other answer (no main-hold in the checkout, a check that breaks) pulls as
+# before: a broken gate must never lock the host out of the commit that fixes it. AXF_UPDATE_MAIN_GATE=off skips it.
+# The lines come from framework/deploy/axf-deploy.sh (axf_update_main_gate).
 # Progress goes to update-status.json for the console's Activity banner. The script is root-only (0700) and carries no
 # token: it reads GITHUB_TOKEN from $TOKEN_ENV (0600) when it runs and hands it to the installer through the
 # environment. Nothing prints it.
@@ -264,6 +275,7 @@ AXF_UPDATE_PRELUDE="$(axf_update_env_prelude "$TOKEN_ENV" GITHUB_TOKEN)" \
 AXF_UPDATE_DEPLOY="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl} console" \
 # After every pull, changed or not: host daemons whose own code the pull changed are restarted, one at a time
 # (deploy/host-services/code-refresh.mjs). A builds status commit or a web change restarts nothing.
+AXF_UPDATE_BEFORE_PULL="$(axf_update_main_gate "$DIR" "$BRANCH" /var/log/axf-console-update.log)" \
 AXF_UPDATE_AFTER_PULL="[ -f \"$DIR/deploy/host-services/code-refresh.mjs\" ] && node \"$DIR/deploy/host-services/code-refresh.mjs\" run --detach --from update-cron >/dev/null 2>&1 || true  # host daemons restart on new code" \
 axf_update_script /usr/local/bin/axf-console-update "$DIR" "$BRANCH" /var/log/axf-console-update.log \
   "DOMAIN=\"$DOMAIN\" NAME=\"$NAME\" DIR=\"$DIR\" PORT=\"$PORT\" bash \"$DIR/deploy/install-console.sh\"" \
