@@ -200,4 +200,19 @@ conformance is `check-gate-rules.mjs`.
 - `landing-line@1` (`framework/core/landing-line.mjs`): the one-at-a-time lander that replaces the merge queue's stacks
   and batches. `lander-state@1.source` says which one a state came from; `waiting` and `landing` keep their shape.
 - `ui-review@1`: the UI Review hold the `ui-review` rule reads.
+
+## The UI Review hold (Dec 7 2026)
+
+Brett: an on/off switch for the UI Review rule, on its row in VPS Configuration → Rules. **On:** a PR with UI waits
+for his approval in UI Review. **Off:** it lands without waiting. **Either way** every UI change reaches his phone: the
+UI Review plugin raises its `ui-review.ready` alert on every submit (`notify.py`, its own switch `notify.uiReview`),
+whatever this rule says.
+
+The Pipeline 2.0 lander reads the switch (`deploy/lander/ui-hold.mjs`): after CI and the build rules pass on a head and
+before the merge, it reads the `ui-review` rule from `rules.json` (no file or no rule = on, the default `holdOn`) and
+asks the console's `GET /api/plugins/ui-review/state` for the PR, its branch and every step branch. The worst state
+counts; one that cannot be read is `unknown`. A state the rule's `holdOn` names holds: the build keeps its place, is
+not failed, starts no fix session, records `landing.uiHold { pr, state, why, at }` once per state, and lands on the
+first pass after the approval or after the switch goes off. A fix build is never held. `AXF_LANDER_UI_HOLD=off` turns
+the hold off on the lander's side.
 - `control@1` (CONTROL.md): the policy words (read / write / confirm) and the console deep-link grammar used above.
