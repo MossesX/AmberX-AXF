@@ -272,3 +272,8 @@ test('the retired status file is removed by a merge, never taken from main, and 
   // deleting its 400 000 lines is not a big diff
   assert.equal(L.numstatLines('0\t400000\t_claude/builds/orchestrator.json\n3\t1\tsrc/app.mjs', R.trackingPath), 4);
 });
+
+test('an empty merge line picks nothing', () => {
+  assert.deepEqual(L.pickBuild([]), { build: null, others: [] });
+  assert.deepEqual(L.lineOf([]), []);
+});
