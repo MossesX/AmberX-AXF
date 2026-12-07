@@ -853,7 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 17:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 17:23 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 17:29 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 17:30 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
@@ -1253,6 +1252,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-07 01:35 UTC · `pipeline-proof-build-dec-6-one-small` → running-ci (all) · lander
 - 2026-12-07 02:03 UTC · `pipeline-proof-build-dec-6-one-small` → merging-main (all) · lander
 - 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` → landed, merged, note (all) · watchdog
+- 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` merged, note (all) · lander
 
 ## Token passes (log)
 
