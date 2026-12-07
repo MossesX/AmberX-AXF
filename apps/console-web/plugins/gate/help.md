@@ -10,6 +10,12 @@ code clash with main, and "only the lander merges". The switch turns a rule on o
 the rule's settings under its row. **Reset to defaults** puts every rule back (it asks first). **Check a PR** answers
 "can this PR land?" from what the lander knows, rule by rule, without changing anything.
 
+**Only the lander merges** has its own switch on its row like every rule: off, the gate no longer refuses a direct
+merge, until you switch it back on. One merge outside the lander, while the rule is on, is yours alone to order:
+`POST /api/plugins/gate/direct-merge {pr, head, why}` from your own signed-in console merges that PR pinned to that head
+and logs it in History. Sessions, agents, MCP, the CLI, voice and the VPS are refused; a draft, a fork or a head that
+moved since the order is refused too. `GET /api/plugins/gate/direct-merge` lists every one.
+
 ## Auto-lander
 **Merge queue** is the one switch: on, ready PRs go through the stacked merge queue and the one-at-a-time lander is
 off; off (the default), the auto-lander lands each finished build one at a time: main merged in first, clashes fixed,

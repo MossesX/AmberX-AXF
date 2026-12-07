@@ -164,6 +164,33 @@ PR in `fix-merge-failed` carries `fixMergeFailure: { at, mergeSha, revertSha, fa
 `post-merge-smoke`; a run (`auto-lander-run@1`) may end `result: reverted` with `reason: fix-merge-failed`, or wait
 with `reason: smoke-running`.
 
+## Only the lander merges — the rule's switch and Brett's one-merge override (`gate-direct-merge@1`)
+
+Dec 7 2026, rule 7 of the watchdog rule support builds: an on/off switch for "Only the lander merges", and "an override
+for one merge through the API, only on Brett's own order; no session, agent or the VPS decides on its own to merge
+outside the lander."
+
+- **The switch** is the `merge-queue-only` rule's own `enabled`, on its row in Builds → VPS Configuration → Rules (and
+  `POST rules/merge-queue-only/toggle`, `axf gate rules off merge-queue-only`). It stays as set until it is set again;
+  every flip is in History. Off, `evaluate` skips the rule: a direct merge is no longer refused by the gate.
+- **The override** is one merge of one PR pinned to one head, outside the lander, on Brett's own order:
+
+| Route | Policy | Input | Output |
+| --- | --- | --- | --- |
+| `GET direct-merge [?pr]` | read | `{}` | `{ records: [gate-direct-merge@1], rule: { id, enabled }, canOrder }`, newest first |
+| `POST direct-merge` | **personOnly** | `{ pr, head (full 40-char sha), why }` | `{ ok, record, rule }`; 403 `{ personOnly: true }` for anything but Brett's own signed-in console |
+
+  The person check is the CI skip decision's (`server/ci_skip.py` `person`): the console token, sessions, agents, MCP,
+  the CLI, voice and the VPS are refused, and `by` is always the signed-in name, never the body's. There is no `axf gate`
+  word and no gate op for it. `direct-merge.mjs` reads the PR on GitHub and refuses a draft, a fork, a closed or merged
+  PR, another base than main and a head that moved since the order (`directMergeCheck`); then it merges through the
+  lander's GitHub client with `sha` pinned to the head. The record (`ordered` → `merged` with the merge sha, or `failed`
+  with GitHub's words, e.g. a branch protection refusal) is kept in the plugin's `direct-merges.json`, and History gets a
+  `lander` entry with action `direct-merge`, who and why.
+- **In the verdict**: a snapshot may carry `override` (gate-direct-merge@1). `merge-queue-only` passes a direct merge
+  only when the override names the same PR and the same head and is not `failed` (`overrideCovers`); `check_pr` attaches
+  the newest record for the PR by itself. Anything else stays "only the lander merges: a direct merge is refused."
+
 ## lander.*  — the auto-lander
 
 | Tool | Policy | Input | Output |

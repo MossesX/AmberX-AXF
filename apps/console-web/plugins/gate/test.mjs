@@ -452,6 +452,50 @@ try {
     assert.ok(tc('index.tsx').includes('PassBanner') && tc('index.tsx').includes("vps.passes.open:veto"), 'Token control keeps the banner and links here');
     assert.ok(web('index.tsx').includes("'vps.open'") === false && readFileSync(join(HERE, 'web/actions.ts'), 'utf8').includes("'vps.open'") && readFileSync(join(HERE, 'web/actions.ts'), 'utf8').includes("'gate.open'"), 'vps.open is the new address, gate.open still works');
   });
+  // ---------------------------------------------------------------- one merge outside the lander (gate-direct-merge@1)
+  {
+    seed();
+    const DM = await import('./direct-merge.mjs');
+    const st = createStore(); const g = createGate({ store: st });
+    const HEAD = 'a708a708a708a708a708a708a708a708a708a708';
+    const ghPr = { number: 708, state: 'open', draft: false, merged: false, head: { sha: HEAD, repo: { full_name: 'o/r' } }, base: { ref: 'main', repo: { full_name: 'o/r' } } };
+    const fakeGh = (pr, { refuse = false } = {}) => { const seen = []; const gh = async (m, path, body) => { seen.push([m, path, body]); if (m === 'GET') return pr; if (refuse) { const e = new Error('GitHub 405: Required status check "conformance" is expected.'); e.status = 405; throw e; } return { sha: 'b708b708b708b708b708b708b708b708b708b708', merged: true }; }; return { gh, slug: 'o/r', base: 'main', method: 'merge', seen }; };
+    const ok1 = fakeGh(ghPr);
+    const r1 = await DM.order({ pr: '#708', head: HEAD, why: 'hotfix for the console login', by: 'Brett' }, { store: st, github: ok1 });
+    t('a direct merge order merges that PR pinned to its head and records who and why', () => {
+      assert.equal(r1.ok, true, r1.message); assert.equal(r1.record.state, 'merged'); assert.equal(r1.record.by, 'Brett'); assert.equal(r1.rule.enabled, true);
+      const put = ok1.seen.find((x) => x[0] === 'PUT'); assert.equal(put[1], '/repos/o/r/pulls/708/merge'); assert.equal(put[2].sha, HEAD);
+      assert.equal(DM.forPr(st, 708).mergeSha, 'b708b708b708b708b708b708b708b708b708b708');
+      const h = H.read(st, { kind: 'lander', action: 'direct-merge' }).items; assert.equal(h[0].pr, 708); assert.equal(h[0].by, 'Brett'); assert.match(h[0].reason.title, /on Brett's order/);
+    });
+    t('the gate passes that PR at that head on a direct merge, and refuses one nobody ordered', () => {
+      const v = g.run("check_pr", { snapshot: { number: 708, head: HEAD, ci: 'success', mergeVia: 'direct' } });
+      assert.equal(v.results.find((x) => x.id === 'merge-queue-only').verdict, 'pass');
+      const w = g.run("check_pr", { snapshot: { number: 709, head: HEAD, ci: 'success', mergeVia: 'direct' } });
+      assert.equal(w.blockedBy, 'merge-queue-only');
+    });
+    const bad = fakeGh({ ...ghPr, draft: true, head: { sha: 'c708c708c708c708c708c708c708c708c708c708', repo: { full_name: 'o/r' } } });
+    const r2 = await DM.order({ pr: 708, head: HEAD, why: 'again', by: 'Brett' }, { store: st, github: bad });
+    const r3 = await DM.order({ pr: 708, head: 'a708', why: '', by: '' }, { store: st, github: bad });
+    const refused = fakeGh(ghPr, { refuse: true });
+    const r4 = await DM.order({ pr: 708, head: HEAD, why: 'branch protection test', by: 'Brett' }, { store: st, github: refused });
+    t('a draft, a moved head or an unsigned order is refused before GitHub merges anything; a GitHub refusal is recorded', () => {
+      assert.equal(r2.ok, false); assert.equal(r2.code, 'invalid'); assert.match(r2.message, /draft/); assert.match(r2.message, /order it again/); assert.ok(!bad.seen.some((x) => x[0] === 'PUT'));
+      assert.equal(r3.ok, false); assert.match(r3.message, /full 40-character sha/); assert.match(r3.message, /signed-in person/);
+      assert.equal(r4.ok, false); assert.equal(r4.code, 'failed'); assert.equal(r4.record.state, 'failed'); assert.match(r4.record.error, /Required status check/);
+    });
+    g.run("rules_toggle", { id: 'merge-queue-only', enabled: false, by: 'console:Brett' });
+    t('the rule\'s own switch turns Only the lander merges off until it is switched back on', () => {
+      assert.equal(st.readRules().rules.find((r) => r.id === 'merge-queue-only').enabled, false);
+      const v = g.run("check_pr", { snapshot: { number: 709, head: HEAD, ci: 'success', mergeVia: 'direct' } });
+      assert.equal(v.results.find((x) => x.id === 'merge-queue-only').verdict, 'skip');
+      g.run("rules_toggle", { id: 'merge-queue-only', enabled: true, by: 'console:Brett' });
+      assert.equal(g.run("check_pr", { snapshot: { number: 709, head: HEAD, ci: 'success', mergeVia: 'direct' } }).blockedBy, 'merge-queue-only');
+    });
+    t('no CLI word and no gate op merges outside the lander', () => {
+      assert.ok(!OPS.some((o) => /direct/.test(o))); assert.notEqual(spawnSync(process.execPath, [join(HERE, 'gate.mjs'), 'direct-merge', '708'], { encoding: 'utf8', env: { ...process.env, ...ENV } }).status, 0);
+    });
+  }
   t('the CLI exits 3 when a press needs a confirm, 2 on a usage error', () => {
     seed(); assert.equal(node(['rules', 'reset']).status, 3); assert.equal(node(['rules', 'frobnicate']).status, 2);
   });

@@ -66,6 +66,10 @@ const SNAPSHOTS = {
   heldByHand: { number: 701, head: 'a701a701a701a701a701a701a701a701a701a701', ci: 'success', landHeld: 'waiting for the skins build' },
   kicked: { number: 537, head: 'e537e537e537e537e537e537e537e537e537e537', ci: 'success', kicked: '#537 broke CI when tested on top of main (failed: android / conformance).' },
   directMerge: { number: 708, head: 'a708a708a708a708a708a708a708a708a708a708', ci: 'success', mergeVia: 'direct' },
+  // Brett's one-merge override (gate-direct-merge@1): ordered for 708 at this head; then the head moves and it no longer covers it
+  directMergeOverride: { number: 708, head: 'a708a708a708a708a708a708a708a708a708a708', ci: 'success', mergeVia: 'direct', override: { pr: 708, head: 'a708a708a708a708a708a708a708a708a708a708', by: 'Brett', why: 'hotfix for the console login', at: '2026-11-15T11:59:00Z', state: 'merged', mergeSha: 'b708b708b708b708b708b708b708b708b708b708' } },
+  directMergeOverrideMoved: { number: 708, head: 'c708c708c708c708c708c708c708c708c708c708', ci: 'success', mergeVia: 'direct', override: { pr: 708, head: 'a708a708a708a708a708a708a708a708a708a708', by: 'Brett', why: 'hotfix for the console login', at: '2026-11-15T11:59:00Z' } },
+  directMergeOverrideUnsigned: { number: 708, head: 'a708a708a708a708a708a708a708a708a708a708', ci: 'success', mergeVia: 'direct', override: { pr: 708, head: 'a708a708a708a708a708a708a708a708a708a708', by: '', why: 'a session says so' } },
   // red CI fixed by its own PR (fix-pr@1): 702's one run was red on check-theme and the conformance tests; fix PR #712 landed
   fixedByPr: { number: 702, title: 'Help: coverage gate', build: 'help-coverage-gate', head: 'c702c702c702c702c702c702c702c702c702c702', ci: 'running', fixedBy: { pr: 712, sha: 'f712f712f712f712f712f712f712f712f712f712', head: 'c702c702c702c702c702c702c702c702c702c702', checks: ['android / check-theme', 'android / conformance tests'], results: { 'android / check-theme': 'pass', 'android / conformance tests': 'pass' } } },
   fixNotMerged: { number: 702, head: 'b702b702b702b702b702b702b702b702b702b702', ci: 'failure', failing: ['android / check-theme'], fixedBy: { pr: 712, sha: '', head: '', checks: ['android / check-theme'], results: {} } },
@@ -110,7 +114,11 @@ const RUNS = [
   { $axf: 'auto-lander-run@1', startedAt: '2026-11-15T11:54:00Z', finishedAt: '2026-11-15T11:54:30Z', result: 'landing', mode: 'batch', reason: 'ci-waiting', reasonText: 'Waiting for CI on the PR being landed.', landing: { pr: 540, title: 'Skins: hot-swap tokens', build: 'skins-hot-swap', ci: 'running' }, merged: [], waiting: 2 },
 ];
 
-const IN = { CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SAVED_NINE, SMOKE_OFF_SET, SMOKE_BAD_SET, SAVED_NO_SKIP, SAVED_PART_SKIP, SAVED_CAP_OLD, SAVED_CAP_HAND_20K, SAVED_CAP_HAND, SAVED_CAP_BAD, CI_SKIP_BAD, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
+/** Direct merge orders and the PR as GitHub gives it (gate-direct-merge@1). */
+const DM_ORDER = { pr: 708, head: 'a708a708a708a708a708a708a708a708a708a708', by: 'Brett', why: 'hotfix for the console login' };
+const DM_PR = { number: 708, state: 'open', draft: false, merged: false, head: { sha: 'a708a708a708a708a708a708a708a708a708a708', repo: { full_name: 'o/r' } }, base: { ref: 'main', repo: { full_name: 'o/r' } } };
+const DM_PR_BAD = { number: 708, state: 'closed', draft: true, merged: false, head: { sha: 'c708c708c708c708c708c708c708c708c708c708', repo: { full_name: 'fork/r' } }, base: { ref: 'dev', repo: { full_name: 'o/r' } } };
+const IN = { DM_ORDER, DM_PR, DM_PR_BAD, CONFIG_TODAY, CONFIG_705, CONFIG_HAND, CONFIG_AUTO, SAVED_EIGHT, SAVED_NINE, SMOKE_OFF_SET, SMOKE_BAD_SET, SAVED_NO_SKIP, SAVED_PART_SKIP, SAVED_CAP_OLD, SAVED_CAP_HAND_20K, SAVED_CAP_HAND, SAVED_CAP_BAD, CI_SKIP_BAD, SNAPSHOTS, SOFT_SET, SPLIT_SET, QUEUE, CONTROL, RUNS, AT };
 
 // ------------------------------------------------------------------ outputs
 
@@ -127,6 +135,12 @@ function run() {
     ciSkip: { defaults: G.normCiSkip(undefined), bad: G.normCiSkip(CI_SKIP_BAD), badErrors: G.ciSkipErrors(CI_SKIP_BAD), notAnObject: G.ciSkipErrors([]), setErrors: G.ruleSetErrors({ ...set, ciSkip: { ...set.ciSkip, rules: { 'docs-only': { decide: 'auto' } } } }) },
     landerSettings: { today: G.landerSettingsFrom(CONFIG_TODAY), after705: G.landerSettingsFrom(CONFIG_705), byHand: G.landerSettingsFrom(CONFIG_HAND), empty: G.landerSettingsFrom({}) },
     evaluate: Object.fromEntries(Object.entries(SNAPSHOTS).map(([k, s]) => [k, G.evaluate(set, s, { at: AT })])),
+    directMerge: {
+      ruleOff: G.evaluate({ ...set, rules: set.rules.map((r) => (r.id === 'merge-queue-only' ? { ...r, enabled: false } : r)) }, SNAPSHOTS.directMerge, { at: AT }),
+      orderErrors: { good: G.directMergeOrderErrors(DM_ORDER), empty: G.directMergeOrderErrors({}), shortSha: G.directMergeOrderErrors({ ...DM_ORDER, head: 'a708a70' }) },
+      check: { good: G.directMergeCheck(DM_ORDER, DM_PR), bad: G.directMergeCheck(DM_ORDER, DM_PR_BAD), merged: G.directMergeCheck(DM_ORDER, { ...DM_PR, state: 'closed', merged: true }), none: G.directMergeCheck(DM_ORDER, null) },
+      norm: { good: G.normDirectMerge({ ...DM_ORDER, at: AT, state: 'merged', mergeSha: 'b708' }), noBy: G.normDirectMerge({ ...DM_ORDER, by: '' }), notObject: G.normDirectMerge('708') },
+    },
     evaluateSerial: G.evaluate(G.migrate(CONFIG_705, { at: AT }), SNAPSHOTS.redCiSerial, { at: AT }),
     evaluateBatch: G.evaluate(G.migrate(CONFIG_TODAY, { at: AT }), SNAPSHOTS.redCi, { at: AT }),
     evaluateSoft: { uiWaiting: G.evaluate(SOFT_SET, SNAPSHOTS.uiWaiting, { at: AT }), uiChanges: G.evaluate(SOFT_SET, SNAPSHOTS.uiChanges, { at: AT }), namedChecks: G.evaluate(SOFT_SET, SNAPSHOTS.namedChecks, { at: AT }) },
@@ -254,6 +268,20 @@ t('a code clash is the headline even though CI never ran; data clashes resolve b
   assert.equal(ev.dataClashOnly.pass, true); assert.match(by(ev.dataClashOnly, 'clash').reason, /resolve by themselves/);
 });
 t('a draft and a direct merge are refused by merge-queue-only', () => { assert.equal(ev.draft.blockedBy, 'merge-queue-only'); assert.equal(ev.directMerge.pass, false); assert.match(by(ev.directMerge, 'merge-queue-only').reason, /only the lander merges/); });
+t("Brett's one-merge override passes that PR at that head only; a moved head or an unsigned record is refused", () => {
+  assert.equal(ev.directMergeOverride.pass, true); assert.match(by(ev.directMergeOverride, 'merge-queue-only').reason, /one-merge override: Brett ordered/);
+  assert.equal(ev.directMergeOverrideMoved.pass, false); assert.match(by(ev.directMergeOverrideMoved, 'merge-queue-only').reason, /only the lander merges/);
+  assert.equal(ev.directMergeOverrideUnsigned.pass, false);
+});
+t('merge-queue-only switched off: a direct merge is not checked; orders and PR states are checked', () => {
+  const d = actual.directMerge;
+  assert.equal(d.ruleOff.pass, true); assert.equal(by(d.ruleOff, 'merge-queue-only').verdict, 'skip');
+  assert.deepEqual(d.orderErrors.good, []); assert.equal(d.orderErrors.empty.length, 4); assert.match(d.orderErrors.shortSha[0], /full 40-character sha/);
+  assert.deepEqual(d.check.good, { ok: true, reasons: [] });
+  assert.equal(d.check.bad.ok, false); for (const w of [/closed/, /draft/, /not main/, /fork/, /order it again/]) assert.ok(d.check.bad.reasons.some((r) => w.test(r)), String(w));
+  assert.match(d.check.merged.reasons.join(' '), /already merged/); assert.match(d.check.none.reasons.join(' '), /no such PR/);
+  assert.equal(d.norm.good.$axf, G.DIRECT_MERGE_FRAME); assert.equal(d.norm.good.state, 'merged'); assert.equal(d.norm.noBy, null); assert.equal(d.norm.notObject, null);
+});
 t('holds by hand are not rules: every rule passes, the PR still does not land', () => {
   assert.equal(ev.heldByHand.pass, false); assert.equal(ev.heldByHand.blockedBy, 'hand:held'); assert.ok(ev.heldByHand.results.every((r) => r.verdict === 'pass')); assert.equal(ev.heldByHand.held, true);
   assert.equal(ev.kicked.blockedBy, 'hand:kicked'); assert.match(ev.kicked.reasons[0], /rejoins by itself/);
