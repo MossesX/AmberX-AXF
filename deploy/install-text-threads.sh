@@ -14,9 +14,13 @@
 #   3. Traefik labels (traefik.yml, regenerated every run), same pattern as deploy/install.sh / install-console.sh:
 #        textthreads        Host(johnny.amberxai.com), websecure + letsencrypt, behind axHub's sign-in wall
 #                           (strip client X-Auth-* → forwardAuth to the hub, admins only) + a 16 MiB body buffer
-#        textthreads-share  priority 1000, NO wall: only /s/, /api/share/ and /assets/ (the share page's JS and CSS)
+#        textthreads-share  priority 1000, NO wall: the share API (/api/share/) and everything that is not /api, which
+#                           is only the built web app (one page shell, its JS and CSS; no data). Signed out, that page
+#                           draws the splash (the name, "private", Sign in) or a share link, and nothing else
 #        textthreads-http   http → https redirect
-#      Everything else (/, /threads, /api/uploads, /api/threads, /api/imports, /api/health …) stays behind the wall.
+#      Every other /api path (/api/threads, /api/uploads, /api/imports, /api/shares, /api/session, /api/health …)
+#      stays behind the wall, and the app checks the wall's signature again itself. Sign in is a visit to
+#      /api/session/signin: the wall sends a signed-out browser to the hub and the app sends it on to its page.
 #   4. docker compose up -d --build (apps/text-threads/docker-compose.yml); unchanged services are left running
 #   5. waits for the app's health check, logs the deploy (deploy-log@1), runs --check, prints DNS state
 #
@@ -52,9 +56,10 @@ APP_UID=10095                       # the image's user (apps/text-threads/Docker
 R=textthreads                       # Traefik router / service / middleware prefix
 WALL_HUB="${AXF_WALL_HUB:-https://axhub.amberxai.com}"
 COMPOSE_FILE="$DIR/apps/text-threads/docker-compose.yml"
-# Paths that answer without the wall: the share page, its API (token-checked by the app) and the built JS/CSS.
+# Paths that answer without the wall: the share API (token-checked by the app) and everything outside /api (the built
+# page shell, JS and CSS: the splash and the share page). Every other /api path is walled.
 # shellcheck disable=SC2016  # backticks are Traefik's rule syntax, not command substitution
-SHARE_PATHS='PathPrefix(`/s/`) || PathPrefix(`/api/share/`) || PathPrefix(`/assets/`)'
+SHARE_PATHS='PathPrefix(`/api/share/`) || !(Path(`/api`) || PathPrefix(`/api/`))'
 BODY_MAX=16777216                   # 16 MiB per request: a 5 MiB upload chunk plus room (Traefik buffering)
 BODY_MEM=6291456                    # buffered in memory up to 6 MiB, on Traefik's disk above that
 SHARE_BODY_MAX=1048576              # the public routes only take small bodies (passcode unlock)
@@ -65,10 +70,36 @@ warn() { echo -e "\033[1;31m[text-threads]\033[0m $*"; }
 # shellcheck source=framework/deploy/axf-deploy.sh
 . "$DIR/framework/deploy/axf-deploy.sh"
 
+# The console's copy of the hub's wall secret, exactly as the console reads it ("$(cat FILE)"; only a line break at
+# the end goes). Prints nothing when there is none.
+CONSOLE_WSEC="$DIR/.axf-console/wall-secret"
+console_wall_secret() { [ -s "$CONSOLE_WSEC" ] && { cat "$CONSOLE_WSEC"; echo; } | tr -d '\r' | head -n1 | tr -d '\n'; return 0; }
+
+# Run inside the container by --check: signs a session the way the hub does, with the app's own wall secret, and asks
+# the app who that is and where its sign-in route sends him. Prints "<state> <status> <location>".
+SESSION_PROBE='
+import json, os, time, http.client
+from axf_server.wall import sign
+host, port = os.environ["TT_CHECK_HOST"].split("/")[0], int(os.environ["TT_CHECK_PORT"])
+secret = (os.environ.get("TT_WALL_SECRET") or "").strip()
+def get(path):
+    h = {"Host": host, "X-Auth-User": "check", "X-Auth-Role": "admin", "X-Auth-Perms": "*", "X-Auth-Via": "session",
+         "X-Auth-Sig": sign(secret, "check", "admin", "*", host, int(time.time()))}
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("GET", path, headers=h); r = c.getresponse()
+    return r.status, r.getheader("location") or "", r.read()
+status, _, body = get("/api/session")
+state = json.loads(body).get("state") if status == 200 else "http-%d" % status
+status, location, _ = get("/api/session/signin?next=%2Fthreads")
+print(state, status, location)
+'
+
 # ------------------------------------------------------------------------------------------------- --check
 # 1. /api/health from inside the container (it is behind the wall from outside, like every non-share path)
-# 2. signed out, the admin page must redirect to the hub's sign-in, and the admin API must not answer
+# 2. signed out, the page is the app's own splash shell (noindex), the admin API must not answer, and the sign-in
+#    address must go to the hub's sign-in and come back
 # 3. signed out, /s/x must answer from the app itself (no redirect to the hub), marked noindex
+# 4. the wall secret inside the container is the hub's (the console's copy), so a signed-in admin is recognised, and
+#    the app accepts a session signed with it: /api/session says "admin", and the sign-in route sends him on
 check() {
   local base="${TT_CHECK_URL:-https://$DOMAIN}" fails=0 out code loc hub_host
   hub_host="${WALL_HUB#*://}"; hub_host="${hub_host%%/*}"
@@ -83,16 +114,19 @@ check() {
     fail "/api/health: container $CONTAINER is not running"
   fi
 
-  # Signed out, a browser asking for the admin page is sent to the hub's sign-in.
-  read -r code loc < <(curl -sS -o /dev/null --max-time 15 -H 'Accept: text/html' -w '%{http_code} %{redirect_url}\n' "$base/" 2>/dev/null || echo "000 -")
-  if [[ "$code" =~ ^30[1278]$ ]] && { [[ "$loc" == *"$hub_host"* ]] || [[ "$loc" == *"/auth/login"* ]]; }; then
-    pass "signed-out / → $code to sign-in ($loc)"
-  else
-    fail "signed-out / answered $code ${loc:+→ $loc} (expected a redirect to $hub_host sign-in)"
-  fi
-  # The admin API: anything but a 2xx from the app is fine (the hub answers with a redirect or 401).
+  # Signed out, a page is the app's own shell (it draws the splash): no data in it, never indexed.
   local p
-  for p in /api/threads /api/uploads /api/imports /api/health; do
+  for p in / /threads; do
+    out="$(curl -sS -D - -o /dev/null --max-time 15 -H 'Accept: text/html' "$base$p" 2>/dev/null | tr -d '\r' || true)"
+    code="$(printf '%s\n' "$out" | awk 'toupper($1) ~ /^HTTP/ {c=$2} END {print c+0}')"
+    if [ "$code" = 200 ] && printf '%s\n' "$out" | grep -qi '^content-type: *text/html' && printf '%s\n' "$out" | grep -qi '^x-robots-tag:.*noindex'; then
+      pass "signed-out $p → 200, the page shell (splash), noindex"
+    else
+      fail "signed-out $p answered ${code:-nothing} $(printf '%s\n' "$out" | sed -n 's/^[Ll]ocation: /→ /p' | head -n1) (expected the app's page shell, 200 text/html, noindex)"
+    fi
+  done
+  # The admin API: anything but a 2xx from the app is fine (the hub answers with a redirect or 401).
+  for p in /api/threads /api/threads/1/messages /api/uploads /api/imports /api/shares /api/session /api/health /api; do
     code="$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "$base$p" 2>/dev/null || echo 000)"
     if [[ "$code" =~ ^(30[1278]|401|403)$ ]]; then pass "signed-out $p → $code (walled)"; else fail "signed-out $p answered $code (must be walled)"; fi
   done
@@ -109,6 +143,37 @@ check() {
   fi
   code="$(curl -sS -o /dev/null --max-time 15 -w '%{http_code} %{redirect_url}' "$base/api/share/x" 2>/dev/null || echo 000)"
   case "$code" in 30*) fail "signed-out /api/share/x redirected ($code): the share API is behind the wall" ;; 000*) fail "signed-out /api/share/x: no answer" ;; *) pass "signed-out /api/share/x → ${code% } from the app (not walled)" ;; esac
+
+  # Signed out, the sign-in address the web app uses goes to the hub and is set to come back to it.
+  read -r code loc < <(curl -sS -o /dev/null --max-time 15 -H 'Accept: text/html' -w '%{http_code} %{redirect_url}\n' "$base/api/session/signin?next=%2Fthreads" 2>/dev/null || echo "000 -")
+  if [[ "$code" =~ ^30[1278]$ ]] && [[ "$loc" == *"session%2Fsignin"* ]] && { [[ "$loc" == *"$hub_host"* ]] || [[ "$loc" == *"/auth/login"* ]]; }; then
+    pass "signed-out /api/session/signin → $code to sign-in, coming back to it"
+  else
+    fail "signed-out /api/session/signin answered $code ${loc:+→ $loc} (expected a redirect to $hub_host sign-in that comes back to it)"
+  fi
+
+  # The app must hold the hub's wall secret, or it tells every signed-in admin that he is signed out. The secret is
+  # compared by digest inside the container, then a session signed with it is sent to the app itself (not through
+  # the proxy, which strips such headers): the same check a real sign-in has to pass. Nothing secret is printed.
+  local want have
+  want="$(console_wall_secret)"
+  if [ "$(cat "$TT_CONF/wall" 2>/dev/null)" = off ]; then
+    pass "wall secret: not checked (the sign-in wall is switched off for this app)"
+  elif [ -z "$want" ]; then
+    fail "wall secret: $CONSOLE_WSEC is missing, so the app's copy cannot be compared with the hub's"
+  elif ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTAINER"; then
+    fail "wall secret: container $CONTAINER is not running"
+  else
+    want="$(printf '%s' "$want" | sha256sum | cut -d' ' -f1)"
+    have="$(docker exec "$CONTAINER" python -c "import hashlib, os; print(hashlib.sha256((os.environ.get('TT_WALL_SECRET') or '').strip().encode()).hexdigest())" 2>/dev/null || true)"
+    if [ -n "$have" ] && [ "$have" = "$want" ]; then
+      pass "wall secret: the app holds the hub's (the console's copy)"
+    else
+      fail "wall secret: the app's is not the hub's, so signed-in admins are told they are signed out. Fix: bash $0"
+    fi
+    out="$(docker exec -e TT_CHECK_HOST="${base#*://}" -e TT_CHECK_PORT="$PORT" "$CONTAINER" python -c "$SESSION_PROBE" 2>&1 || true)"
+    case "$out" in "admin 303 /threads") pass "a signed hub admin session is accepted: /api/session says admin, sign-in → /threads" ;; *) fail "a signed hub admin session is not accepted by the app: ${out:-no answer}" ;; esac
+  fi
 
   if [ "$fails" -eq 0 ]; then say "All checks passed."; return 0; fi
   warn "$fails check(s) failed."; return 1
@@ -155,12 +220,19 @@ else
   fi
   DB_PASSWORD="$(rand_hex 24)"; say "database password: generated ($DB_ENV)"
 fi
-# The wall secret is axHub's AXHUB_WALL_SECRET; the console keeps the same value, so it is taken from there.
-CONSOLE_WSEC="$DIR/.axf-console/wall-secret"
+# The wall secret is axHub's AXHUB_WALL_SECRET; the console keeps the same value, so it is taken from there, and the
+# console's copy wins over the one kept in app.env (a kept copy that differs is a stale or damaged one). It is taken
+# exactly as the console takes it: the secret may be words with spaces between them, and a copy without the spaces
+# verifies nothing, so every signed-in admin would be told he is signed out.
 WALL_SECRET="${AXF_WALL_SECRET:-}"; WSEC_FROM=arg
+if [ -z "$WALL_SECRET" ]; then WALL_SECRET="$(console_wall_secret)"; WSEC_FROM="the console ($CONSOLE_WSEC)"; fi
 [ -n "$WALL_SECRET" ] || { WALL_SECRET="$(axf_env_value "$APP_ENV" TT_WALL_SECRET)"; WSEC_FROM=kept; }
-if [ -z "$WALL_SECRET" ] && [ -s "$CONSOLE_WSEC" ]; then WALL_SECRET="$(tr -d ' \r\n' < "$CONSOLE_WSEC")"; WSEC_FROM="the console ($CONSOLE_WSEC)"; fi
 [ -n "$WALL_SECRET" ] || WSEC_FROM=none
+case "$WALL_SECRET" in
+  *$'\n'*|*$'\r'*|*\#*|*\'*|*\"*|*\\*|*\$*|" "*|*" ")
+    warn "The wall secret holds a character an env file cannot carry unchanged (a quote, #, \$, backslash, line break, or a space at either end). Set a secret of letters, digits and single spaces on the hub and the console, then re-run."
+    exit 1 ;;
+esac
 
 WALLF="$TT_CONF/wall"
 axf_save_choice "$WALLF" "${AXF_WALL:-}"
@@ -211,7 +283,7 @@ if [ "$WALL" = on ]; then
 else
   LABELS+=(-l "traefik.http.routers.$R.middlewares=$R-strip,$R-body")
 fi
-# The share router: higher priority, no wall, only the share page, its API and the built assets.
+# The public router: higher priority, no wall, only the share API and the built web app (nothing else under /api).
 RS="$R-share"
 LABELS+=(-l "traefik.http.routers.$RS.rule=Host(\`$DOMAIN\`) && ($SHARE_PATHS)"
   -l "traefik.http.routers.$RS.priority=1000"
@@ -242,13 +314,14 @@ LABELS_YML="$TT_CONF/traefik.yml"
   done
 } > "$LABELS_YML.tmp"
 chmod 600 "$LABELS_YML.tmp"; mv -f "$LABELS_YML.tmp" "$LABELS_YML"
-say "wrote $LABELS_YML: $R (wall $WALL) + $RS (public: /s/, /api/share/, /assets/), entry points $EP_HTTP/$EP_HTTPS"
+say "wrote $LABELS_YML: $R (wall $WALL) + $RS (public: /api/share/ and the web app outside /api), entry points $EP_HTTP/$EP_HTTPS"
 
 COMPOSE_ENV="$TT_CONF/compose.env"
 (umask 077; cat > "$COMPOSE_ENV.tmp" <<ENV
 # Generated by deploy/install-text-threads.sh: paths and names for apps/text-threads/docker-compose.yml (no secrets).
 TT_IMAGE=$TT_IMAGE
 TT_PUBLIC_URL=https://$DOMAIN
+TT_WALL_HUB=$WALL_HUB
 TT_PROXY_NETWORK=$NET
 TT_HOST_DATA_DIR=$TT_DATA
 TT_HOST_DB_DIR=$TT_DB_DIR

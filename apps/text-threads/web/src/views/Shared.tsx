@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Button, Container, Note, TextField } from '../axf/react';
 import { fetchShare, limitedMessage, shareBase, unlockShare, type SharedThread } from '../shared/api';
 import { ensureNoindex, setPageTitle } from '../shared/page';
+import { Splash } from '../shared/Splash';
 import '../shared/shared.css';
 
 export const route = { path: '/s/:token', title: 'Conversation', public: true };
@@ -28,7 +29,7 @@ const ThreadPage = threadPageLoader
     })
   : null;
 
-const GONE = 'This link is no longer available';
+const GONE = 'This link is no longer available. It may have expired or been turned off by the person who shared it.';
 const CHAT_FAILED = 'The conversation could not be shown. Reload the page to try again.';
 
 type View =
@@ -145,11 +146,8 @@ export default function Shared({ params }: { params?: Readonly<Record<string, st
       body = <div className="fx-empty" role="status" aria-live="polite">Loading…</div>;
       break;
     case 'gone':
-      body = (
-        <Gate title={GONE} icon="x-circle">
-          <p className="tt-shared__lead">It may have expired or been turned off by the person who shared it.</p>
-        </Gate>
-      );
+      // a link that is wrong, expired or turned off opens nothing: the same splash every other visitor gets
+      body = <Splash lead={GONE} next="/" />;
       break;
     case 'error':
       body = (

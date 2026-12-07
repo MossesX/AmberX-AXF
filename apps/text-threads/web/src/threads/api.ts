@@ -18,7 +18,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   try { data = text ? JSON.parse(text) : null; } catch { /* not JSON: an error page or the sign-in wall */ }
   if (!res.ok) {
     const detail = (data as { detail?: unknown } | null)?.detail;
-    if (res.status === 401 || res.status === 403) throw new Error('You are signed out. Sign in again and reload.');
+    if (res.status === 401) throw new Error('You are signed out. Sign in again.');
+    if (res.status === 403) throw new Error('Only an admin can do this.');
     throw new Error(typeof detail === 'string' && detail ? detail : `The server answered ${res.status}.`);
   }
   return data as T;
