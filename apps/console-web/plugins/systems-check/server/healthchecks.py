@@ -27,6 +27,9 @@ import plugin_services
 from . import probes
 from .health import Registry
 
+# A paired phone silent this long gets no alert: the push-path check says so in red.
+PHONE_GONE_S = 24 * 3600
+
 OWNER = "systems-check"
 HOUR_MS = 3600_000
 STUCK_MS = 30 * 60_000        # a running build with no heartbeat for 30 minutes
@@ -210,6 +213,22 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
                   "fix": {"type": "settings", "tab": "alerts", "label": "Open alert settings"},
                   "instructions": ["Settings → Alerts → ntfy: check the topic and token, then Send a test."]}, OWNER)
 
+    def _phone_gone() -> str:
+        """'<phone> is offline: last seen …' when the paired phone (axf.phone@1) has been silent for over a day, else ''."""
+        try:
+            phone = plugin_services.get("axf.phone@1")
+            st = phone.status() if phone is not None else None
+            if not st or not st.get("paired") or st.get("online"):
+                return ""
+            seen = str(st.get("lastSeenAt") or "")
+            silent = time.time() - calendar.timegm(time.strptime(seen[:19], "%Y-%m-%dT%H:%M:%S")) if seen else PHONE_GONE_S + 1
+            if silent <= PHONE_GONE_S:
+                return ""
+            name = str((st.get("device") or {}).get("name") or "the paired phone")[:60]
+            return f"{name} is {str(st.get('presence') or 'offline')[:80]}"
+        except Exception:  # noqa: BLE001 — a phone plugin that cannot answer is not this check's failure
+            return ""
+
     def push_path() -> dict[str, Any]:
         cfg = _read(_alerts_files()[0])
         if (cfg.get("sources") or {}).get("system") is False:
@@ -218,6 +237,15 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
         bell = (rules.get("bell") or {"min": "info"}).get("min", "info")
         if bell == "off":
             return {"status": "error", "summary": "The console's alert list is off, and that's what Phone Connect is sent from: nothing reaches your phone."}
+        # the last hop: a paired phone that has been offline for over a day gets nothing, and with no other push channel
+        # on, nobody is told anything (Dec 6 2026: ten days of pipeline alerts went to a phone that was offline)
+        gone = _phone_gone()
+        other = bool((cfg.get("ntfy") or {}).get("enabled") and (cfg.get("ntfy") or {}).get("topic")) or bool((cfg.get("webpush") or {}).get("enabled"))
+        if gone and not other:
+            return {"status": "error", "summary": f"No alert reaches your phone: {gone}. Failed builds, a stalled build and a red main are only in the console's alert list.",  # theme-ok (the CI state, not a colour)
+                    "details": ["On the phone: open the Phone Connect app and leave it running (switch Watch on).",
+                                "If it stays offline: Settings → Plugins → Phone Connect → New code, then Re-pair in the app with that code.",
+                                "Or turn on a second channel: Settings → Alerts → ntfy or web push."]}
         return {"status": "ok", "summary": "Red items are raised as console alerts; Phone Connect turns them into phone notifications."}
     reg.register({"id": "push-path", "label": "Push to the phone", "service": "console", "order": 5, "run": push_path,
                   "fix": {"type": "settings", "tab": "alerts", "label": "Open alert settings"},
