@@ -364,7 +364,7 @@ export function nextToActivate(builds, max = P2.MAX_ATTEMPTS) {
 }
 
 /** main-hold@1 `blocks pulling`: '' when main may be pulled, else why not (main's head is not green, or main is held). */
-const mainGate = (id, env, sha = '') => { const h = typeof PL.mainHold === 'function' ? PL.mainHold(id, { env, what: 'pulling', sha }) : null; return h?.held ? str(h.reason, 300) || 'main is not green' : ''; };
+const mainGate = (id, env, sha = '') => { const h = typeof PL?.mainHold === 'function' ? PL.mainHold(id, { env, what: 'pulling', sha }) : null; return h?.held ? str(h.reason, 300) || 'main is not green' : ''; };
 
 /**
  * Cut a step's worktree from fresh origin/main (or pull main into the one already there). Outside any launch.
