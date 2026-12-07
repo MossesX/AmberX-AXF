@@ -853,36 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 16:09 UTC · `orchestrator-rows-one-short-line-each` note (all) · watchdog
-- 2026-12-06 16:09 UTC · `plan-studio-rows-one-short-line-each` note (all) · watchdog
-- 2026-12-06 16:09 UTC · `notes-field-word-wrap-when-plan-item` note (all) · watchdog
-- 2026-12-06 16:09 UTC · `setting-open-plan-item-expanded-row` note (all) · watchdog
-- 2026-12-06 16:09 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
-- 2026-12-06 16:09 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` s1 done (all) · headless
-- 2026-12-06 16:12 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` s4 done (all) · headless
-- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` s2 done (all) · headless
-- 2026-12-06 16:13 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:14 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 16:17 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:17 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` → merging-main (all) · lander
-- 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` → landed, merged, note (all) · lander
-- 2026-12-06 16:18 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · lander
-- 2026-12-06 16:18 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · watchdog
-- 2026-12-06 16:19 UTC · `fix-overlay-drop-down-mic-mute-call-2` note (all) · orchestrator
-- 2026-12-06 16:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 16:30 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:30 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
-- 2026-12-06 16:30 UTC · `lander-build-s-second-pr-never-gets-ci` → build-complete (all) · headless
-- 2026-12-06 16:31 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · orchestrator
 - 2026-12-06 16:35 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 16:41 UTC · `lander-build-s-second-pr-never-gets-ci` note (all) · watchdog
 - 2026-12-06 16:41 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
@@ -1253,6 +1223,36 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-07 00:26 UTC · `watchdog-fix-unknown-started-axf-15` → merging-main (all) · lander
 - 2026-12-07 00:26 UTC · `watchdog-fix-unknown-started-axf-15` → landed, merged, note (all) · lander
 - 2026-12-07 00:27 UTC · `text-thread-viewer-johnny-amberxai-com` → landed, merged, note (all) · watchdog
+- 2026-12-07 00:27 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
+- 2026-12-07 00:34 UTC · `tt-viewer-part3-land` note (all) · orchestrator
+- 2026-12-07 00:34 UTC · `tt-viewer-part3-land` → archived, note (all) · headless
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` added (1 steps) (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → splitting (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → split (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → pulling-main (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` branch lander/watchdog-fix-shell-login-shell-started, PR 1139, note (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → assigning-models (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → ready, note (all) · orchestrator
+- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
+- 2026-12-07 00:36 UTC · `watchdog-fix-shell-login-shell-started` → sending (all) · orchestrator
+- 2026-12-07 00:36 UTC · `watchdog-fix-shell-login-shell-started` → building (all) · orchestrator
+- 2026-12-07 00:36 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
+- 2026-12-07 00:40 UTC · `tt-viewer-signin-fix` added (1 steps) (all) · Snap Sully
+- 2026-12-07 00:41 UTC · `tt-viewer-signin-fix` PR 1142, note (all) · orchestrator
+- 2026-12-07 00:52 UTC · `pipeline-proof-build-dec-6-one-small` added (0 steps) (all) · plan-studio-2
+- 2026-12-07 00:52 UTC · `pipeline-proof-build-dec-6-one-small` → splitting (all) · orchestrator
+- 2026-12-07 00:53 UTC · `pipeline-proof-build-dec-6-one-small` → split, note (all) · orchestrator
+- 2026-12-07 00:54 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
+- 2026-12-07 00:55 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
+- 2026-12-07 00:55 UTC · `watchdog-fix-shell-login-shell-started` → build-complete (all) · headless
+- 2026-12-07 00:56 UTC · `watchdog-fix-shell-login-shell-started` → merging-pr, note (all) · lander
+- 2026-12-07 00:56 UTC · `watchdog-fix-shell-login-shell-started` PR 1139 (all) · lander
+- 2026-12-07 00:57 UTC · `watchdog-fix-shell-login-shell-started` → pr-pulling-main (all) · lander
+- 2026-12-07 00:57 UTC · `watchdog-fix-shell-login-shell-started` → running-ci (all) · lander
+- 2026-12-07 00:57 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
+- 2026-12-07 01:30 UTC · `watchdog-fix-shell-login-shell-started` → merging-main (all) · lander
+- 2026-12-07 01:30 UTC · `watchdog-fix-shell-login-shell-started` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

@@ -12504,6 +12504,18 @@
    "from": "",
    "addenda": []
   },
+  "watchdog-fix-shell-login-shell-started": {
+   "said": "",
+   "at": "",
+   "source": "",
+   "session": "",
+   "link": "",
+   "by": "watchdog-fix-shell-login-shell-started--s1",
+   "brief": "# Watchdog fix: shell:a login shell started tt-viewer-part3-land, which belongs to no open build: step s1\n\nBuild watchdog-fix-shell-login-shell-started (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/watchdog-fix-shell-login-shell-started--s1 (already cut from main) · branch claude/watchdog-fix-shell-login-shell-started--s1.\n\n## Your step\nRoot cause from the expected-state watchdog: shell:a login shell started build:tt-viewer-part3-land, which belongs to no open build (a build with a build ID that is not complete), and the watchdog stopped it.\n\nFind why this launcher starts a session for something that is not an open build and fix the launcher in code (a session runs only for a build with a build ID from Plan Studio that is not complete; `node deploy/expected-state/expected-state.mjs check session <name>` says whether one may). Never fix it by hand on the VPS and never widen the watchdog's rulele to make the stop go away.\n\nAdd a test that fails on the old behaviour. When the fix is merged, clear the block: node deploy/expected-state/watchdog.mjs clear shell-a-login-shell-s18k77 --why \"<the PR>\".\n\nEvidence:\nlauncher: shell:a login shell (stamp)\nstopped: session axf-tt-viewer-part3-land--rhonda\nwhy it was stopped: its build tt-viewer-part3-land is archived\nblock: shell-a-login-shell-s18k77 (thing build:tt-viewer-part3-land)\n\n## The build\nRoot cause from the expected-state watchdog: shell:a login shell started build:tt-viewer-part3-land, which belongs to no open build (a build with a build ID that is not complete), and the watchdog stopped it.\n\nFind why this launcher starts a session for something that is not an open build and fix the launcher in code (a session runs only for a build with a build ID from Plan Studio that is not complete; `node deploy/expected-state/expected-state.mjs check session <name>` says whether one may). Never fix it by hand on the VPS and never widen the watchdog's rulele to make the stop go away.\n\nAdd a test that fails on the old behaviour. When the fix is merged, clear the block: node deploy/expected-state/watchdog.mjs clear shell-a-login-shell-s18k77 --why \"<the PR>\".\n\nEvidence:\nlauncher: shell:a login shell (stamp)\nstopped: session axf-tt-viewer-part3-land--rhonda\nwhy it was stopped: its build tt-viewer-part3-land is archived\nblock: shell-a-login-shell-s18k77 (thing build:tt-viewer-part3-land)\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+   "verbatim": false,
+   "from": "",
+   "addenda": []
+  },
   "watchdog-fix-unknown-started-axf-11": {
    "said": "",
    "at": "",
