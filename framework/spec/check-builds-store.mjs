@@ -66,7 +66,7 @@ t('repo + hub pending copies are unioned, newer wins, older kept', () => {
   assert.equal(b.status, 'blocked'); assert.equal(b.pending.status, 'unsafe'); assert.equal(b.pending.model, 'Fable');
 });
 t('queue epics become epic records with their queue record; a linked pending item merges with its epic', () => {
-  const o = M.builds.find((x) => x.id === 'x.other'); assert.equal(o.kind, 'epic'); assert.equal(o.status, 'complete'); assert.equal(o.steps[0].text, 'q1'); assert.equal(o.queue.completedAt, '2026-10-10T00:00:00Z');
+  const o = M.builds.find((x) => x.id === 'x.other'); assert.equal(o.kind, 'epic'); assert.equal(o.status, 'landed'); assert.equal(o.steps[0].text, 'q1'); assert.equal(o.queue.completedAt, '2026-10-10T00:00:00Z');
   assert.ok(!ids.includes('x.epic')); assert.equal(M.builds.find((x) => x.id === 'linked').planRef, 'x.epic');
 });
 t('items only in git history come back archived, off the Pending list', () => {

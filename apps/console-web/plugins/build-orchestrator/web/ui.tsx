@@ -39,7 +39,7 @@ type Act = (c: Record<string, unknown>) => Promise<boolean>;
 export const TABS = [
   { id: 'pending', label: 'Pending', filter: { status: 'pending' } }, { id: 'queue', label: 'Ready', filter: { status: 'ready' } },
   { id: 'active', label: 'Building', filter: { status: 'building' } }, { id: 'incomplete', label: 'Failed', filter: { status: 'failed' } },
-  { id: 'errors', label: 'Failed', filter: { status: 'failed' } }, { id: 'rejected', label: 'Rejected', filter: { status: 'rejected' } }, { id: 'fix-merge-failed', label: 'Fix merge failed', filter: { status: 'fix-merge-failed' } }, { id: 'complete', label: 'Landed', filter: { status: 'landed', landed: true } },
+  { id: 'errors', label: 'Failed', filter: { status: 'failed' } }, { id: 'rejected', label: 'Rejected', filter: { status: 'rejected' } }, { id: 'fix-merge-failed', label: 'Fix merge failed', filter: { status: 'fix-merge-failed' } }, { id: 'landed', label: 'Landed', filter: { status: 'landed', landed: true } }, { id: 'complete', label: 'Landed', filter: { status: 'landed', landed: true } }, // complete: the retired name (rule 25), kept for old links
   { id: 'merge-queue', label: 'Merge queue', filter: { status: 'merging-pr' } }, { id: 'builds', label: 'All builds', filter: {} },
   { id: 'archive', label: 'All builds', filter: {} }, { id: 'deleted', label: 'All builds', filter: {} },
 ] as const satisfies readonly { id: string; label: string; filter: Partial<Filters> }[];

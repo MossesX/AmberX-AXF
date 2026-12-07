@@ -67,7 +67,7 @@ async function main(argv) {
   if (cmd === 'list') {
     const s = sources(); const map = priorityMap(s);
     const open = argv.includes('--open');
-    const rows = s.builds.filter((b) => !open || !['complete', 'archived'].includes(b.status));
+    const rows = s.builds.filter((b) => !open || !['landed', 'archived'].includes(b.status));
     return print({ ok: true, map }, rows.map((b) => `${priorityLabel(map[b.id].priority).padEnd(7)} ${String(map[b.id].waiting || '').padStart(2)} ${b.id}`).join('\n'));
   }
   if (cmd === 'get' || cmd === 'waiting') {

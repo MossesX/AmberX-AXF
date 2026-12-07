@@ -200,8 +200,8 @@ export function applyPlan(p, by = 'reconciler') {
       if (c.steps.length && (b.status === 'pending' || b.status === 'queued')) b.status = 'running';
       // built only once every step branch is merged back
       const open = p.stepBranches?.get?.(b.id) ?? [];
-      if (!rest && (b.status === 'complete' || b.status === 'built') && open.length) { b.status = 'running'; b.notes.push({ text: `Reconciler: every step is done but ${open.map((x) => x.branch).join(', ')} not merged back yet: stays running until the dispatcher merges ${open.length === 1 ? 'it' : 'them'}.`, at: now }); }
-      if ((b.status === 'complete' || b.status === 'built') && !b.builtAt) b.builtAt = now;
+      if (!rest && b.status === 'built' && open.length) { b.status = 'running'; b.notes.push({ text: `Reconciler: every step is done but ${open.map((x) => x.branch).join(', ')} not merged back yet: stays running until the dispatcher merges ${open.length === 1 ? 'it' : 'them'}.`, at: now }); }
+      if ((b.status === 'landed' || b.status === 'built') && !b.builtAt) b.builtAt = now;
       // whatever the status derived to from the ticks above: a build that was landed is still landed
       if (rest && !LANDED_KEEPS.includes(b.status)) Object.assign(b, { status: rest.status, mergedAt: rest.mergedAt || b.mergedAt, builtAt: rest.builtAt || b.builtAt });
     }
@@ -233,7 +233,7 @@ async function requeueParked(apply) {
  */
 export async function syncLanding(builds, prs, { apply = false, root = REPO_ROOT, lander } = {}) {
   const state = new Map((prs || []).map((p) => [Number(p.number), p.state]));
-  const stuck = (builds || []).filter((b) => b.flow === 'pipeline-2' && !['landed', 'complete'].includes(b.status))
+  const stuck = (builds || []).filter((b) => b.flow === 'pipeline-2' && !['landed'].includes(b.status))
     .filter((b) => { const merged = new Set(b.landing?.merged || []); const closed = new Set(b.landing?.closed || []); return (b.steps || []).some((s) => s.status === 'in-pr' && s.prNumber && !merged.has(s.prNumber) && !closed.has(s.prNumber) && ['merged', 'closed'].includes(state.get(Number(s.prNumber)))); })
     .map((b) => b.id);
   if (!stuck.length) return null;

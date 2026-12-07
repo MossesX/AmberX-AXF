@@ -98,7 +98,7 @@ const landRefused = quiet(() => BS.withStore((s) => {
 check(landRefused.length === 0, `the landing itself is not refused: ${JSON.stringify(landRefused)}`);
 const AT_REST = ['p2-landed', 'legacy-landed', 'legacy-complete'];
 const facts0 = Object.fromEntries(AT_REST.map((id) => [id, landedFacts(get(id))]));
-check(get('p2-landed').status === 'landed' && get('legacy-landed').status === 'landed' && get('legacy-complete').status === 'complete', 'three builds are at rest: landed (Pipeline 2.0), landed, complete');
+check(get('p2-landed').status === 'landed' && get('legacy-landed').status === 'landed' && get('legacy-complete').status === 'landed', 'three builds are at rest: landed (Pipeline 2.0), landed, and a complete record read as landed (rule 25)');
 check(get('p2-landed').steps.find((s) => s.id === 's2').status === 'building', 'the Pipeline 2.0 build landed with step s2 still building');
 const LANDED = storeText();
 const stillAtRest = (after) => { for (const id of AT_REST) check(same(landedFacts(get(id)), facts0[id]), `after ${after}: ${id} is still ${facts0[id].status} with PR ${PR} and its merge commit (${JSON.stringify(landedFacts(get(id)))})`); };
@@ -254,7 +254,7 @@ const newerStale = () => {
 // ------------------------------------------------------------------ what a landed build may still do
 {
   const r = quiet(() => BS.withStore((s) => { const b = core.findBuild(s, 'legacy-landed'); b.status = 'complete'; b.landed = { ...b.landed, verifiedAt: later(30), verifyHow: 'check' }; b.updatedAt = later(30); return s; }, { by: 'verify', action: 'verify' }));
-  check(get('legacy-landed').status === 'complete' && r.landedRefused.length === 0, 'landed → complete (the verify) is not a downgrade');
+  check(get('legacy-landed').status === 'landed' && get('legacy-landed').landed?.verifiedAt && r.landedRefused.length === 0, 'the verify on a landed build keeps it landed (complete is retired, rule 25), not a downgrade');
   quiet(() => BS.withStore((s) => { const b = core.findBuild(s, 'legacy-complete'); b.status = 'archived'; b.updatedAt = later(31); return s; }, { by: 'brett', action: 'orchestrator:archive' }));
   check(get('legacy-complete').status === 'archived', 'a landed build can still be archived');
   quiet(() => BS.withStore((s) => { const b = core.findBuild(s, 'p2-open'); Object.assign(b, P2.transition(b, 'failed', { by: 'watchdog', why: 'stuck' }).rec); return s; }, { by: 'watchdog', action: 'watchdog-heal' }));

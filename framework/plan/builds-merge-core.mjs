@@ -38,17 +38,18 @@ export function liveStatus(b) {
   if (b.flow === P2_FLOW) return b.status; // pipeline-2@1: the flow owns the status, never derived from ticks
   // done-means-merged@1: fixing, escalated and landed are set by the pipeline / lander with their records; steps never override them
   if (['blocked', 'failed', 'archived', 'fixing', 'escalated'].includes(b.status)) return b.status;
-  if (b.status === 'complete' && str(b.mergedAt)) return 'complete'; // its PR merged and verified: done, even with steps left unticked
-  if (b.status === 'landed' && str(b.mergedAt)) return 'landed';
+  // rule 25 (Dec 7 2026): `complete` is retired, read as landed; the finished states are built and landed
+  const status = b.status === 'complete' ? 'landed' : b.status;
+  if (status === 'landed' && str(b.mergedAt)) return 'landed'; // its PR merged: done, even with steps left unticked
   const steps = (b.steps ?? []).filter((s) => !s.skip);
-  const settled = ['built', 'landing', 'landed', 'complete'].includes(b.status);
-  // a complete record with no PR, no branch and no merge is unprovable (pre-pipeline): left as it is, like migrateDone does
-  const unprovable = b.status === 'complete' && !str(b.mergedAt) && !str(b.pr) && !str(b.branch);
-  if (!steps.length) return settled && str(b.mergedAt) && b.status !== 'complete' ? 'landed' : settled && !str(b.mergedAt) && !unprovable ? 'landing' : b.status;
+  const settled = ['built', 'landing', 'landed'].includes(status);
+  // a finished record with no PR, no branch and no merge is unprovable (pre-pipeline): left as it is, like migrateDone does
+  const unprovable = status === 'landed' && !str(b.mergedAt) && !str(b.pr) && !str(b.branch);
+  if (!steps.length) return settled && str(b.mergedAt) ? 'landed' : settled && !str(b.mergedAt) && !unprovable ? 'landing' : status;
   const done = steps.filter((s) => s.done).length;
-  // every step done: landed once merged (complete only through the verify), else landing (the auto-lander's), never built
-  if (done === steps.length) return str(b.mergedAt) ? 'landed' : unprovable ? 'complete' : 'landing';
-  if (!done && settled) return str(b.mergedAt) || unprovable ? b.status : 'landing'; // built without ticking its steps: still not proven merged
+  // every step done: landed once merged, else landing (the auto-lander's), never built
+  if (done === steps.length) return str(b.mergedAt) || unprovable ? 'landed' : 'landing';
+  if (!done && settled) return str(b.mergedAt) || unprovable ? status : 'landing'; // built without ticking its steps: still not proven merged
   if (b.status === 'waiting') return 'waiting';
   if (b.status === 'queued') return done > 0 ? 'running' : 'queued'; // in the Queue until the dispatcher's session ticks a step
   // a pending build with ticked steps stays pending (paused: nothing is running it); a tick through the Builds page or
@@ -56,12 +57,12 @@ export function liveStatus(b) {
   return b.status === 'running' || (done > 0 && b.status !== 'pending') ? 'running' : 'pending';
 }
 
-/** Apply liveStatus in place (and builtAt when it turns complete or built). Returns true when it changed. */
+/** Apply liveStatus in place (and builtAt when it turns landed or built). Returns true when it changed. */
 export function settleStatus(b, now = new Date().toISOString()) {
   const st = liveStatus(b);
   if (st === b.status || !STATUSES.includes(st)) return false;
   b.status = st;
-  const finished = ['complete', 'built', 'landing', 'landed'].includes(st);
+  const finished = ['built', 'landing', 'landed'].includes(st);
   if (finished && !b.builtAt) b.builtAt = now;
   if (!finished) b.builtAt = '';
   return true;
@@ -223,9 +224,11 @@ export function changeLines(entry) {
 // ------------------------------------------------------------------ real changes (what is worth a commit on main)
 
 /** Statuses of a build whose work is over: nothing but a status move, a link or a removal is news about it. */
-const DONE_STATUSES = ['complete', 'archived'];
+const DONE_STATUSES = ['archived'];
+/** Rule 25 retired `complete` (landed + verified): a landed build whose verify passed is over, like complete was. */
+const done = (b) => DONE_STATUSES.includes(b.status) || ((b.status === 'landed' || b.status === 'complete') && !!b.landed?.verifiedAt);
 /** Statuses a shipped build may still move into (its record catching up with the landing). */
-const SHIPPED_MOVES = ['landed', 'built', 'complete', 'archived'];
+const SHIPPED_MOVES = ['landed', 'built', 'archived'];
 /** Build fields rewritten on every tick: stamps, counters, hashes and the dispatcher's run bookkeeping. */
 const VOLATILE_BUILD = ['updatedAt', 'rev', 'journalHash', 'defaultSteps', 'statusAt', 'statusBy', 'statusLog', 'pipeline', 'notes', 'steps'];
 const VOLATILE_STEP = ['updatedAt', 'rev', 'statusAt', 'statusBy', 'statusLog', 'tried'];
@@ -237,8 +240,8 @@ const without = (o, keys) => Object.fromEntries(Object.entries(o ?? {}).filter((
 /** The named fields, an unset one and an empty one ('' or 0) reading the same: a record with no `pipeline` yet equals a blank one. */
 const only = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k] || null]));
 
-/** A build whose work is over: it has a shipped manifest (shipped-manifest@1) or is complete / archived. */
-export const isSettled = (b) => !!b && (!!b.shipped?.id || DONE_STATUSES.includes(b.status));
+/** A build whose work is over: it has a shipped manifest (shipped-manifest@1), is landed and verified, or archived. */
+export const isSettled = (b) => !!b && (!!b.shipped?.id || done(b));
 
 /**
  * What really changed between two copies of a build, as a list of words ([] = nothing worth publishing). Stamps,
@@ -253,7 +256,7 @@ export function realChanges(before, after) {
   if (!before) return ['added'];
   const what = [];
   if (isSettled(before)) {
-    const moved = before.status !== after.status && (!before.shipped?.id || DONE_STATUSES.includes(before.status) || SHIPPED_MOVES.includes(after.status));
+    const moved = before.status !== after.status && (!before.shipped?.id || done(before) || SHIPPED_MOVES.includes(after.status));
     if (moved) what.push('status');
     for (const k of ['deleted', 'hidden', 'branch', 'pr', 'mergedAt', 'landed', 'shipped']) if (!same(before[k], after[k])) what.push(k);
     return what;

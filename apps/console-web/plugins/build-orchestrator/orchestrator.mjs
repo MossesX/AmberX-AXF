@@ -365,7 +365,7 @@ async function main(argv) {
     return out({ ok: true, state: st, upgradePolicy: upgradePolicy() }, st.builds.filter((b) => !b.hidden && (b.status !== 'archived' || want.includes('archived'))).map((b) => `${line(b, s.rules)}${b.status === FIX_MERGE_FAILED && b.fixMergeFailure ? ` · reverted ${short(b.fixMergeFailure.revertSha)} · failed: ${b.fixMergeFailure.failed.join(', ') || '?'} · fix build ${b.fixMergeFailure.fixBuild || 'not filed'}` : ''}`).join('\n') || 'No builds.');
   }
   if (cmd === 'next') {
-    const b = rest[0] ? s.builds.find((x) => x.id === rest[0]) : s.builds.find((x) => !x.hidden && !['built', 'complete', 'archived', FIX_MERGE_FAILED].includes(x.status)); // a fix-merge-failed build waits for its fix build: nothing of it is next
+    const b = rest[0] ? s.builds.find((x) => x.id === rest[0]) : s.builds.find((x) => !x.hidden && !['built', 'landed', 'archived', FIX_MERGE_FAILED].includes(x.status)); // a fix-merge-failed build waits for its fix build: nothing of it is next
     if (!b) return out({ ok: true, next: null }, 'Nothing left to build.');
     const n = core.nextUp(b, s.rules);
     return out({ ok: true, id: b.id, ...n }, `${b.title} (${b.id})\n${n.done ? 'complete' : n.needsApproval ? `Needs Brett's approval: model UPGRADE ${n.phase.from} → ${n.phase.model} (phase ${n.phase.index + 1}). Stop here: request-upgrade ${b.id} ${n.phase.index}` : `Next: ${n.step.id} on ${n.step.model} — ${n.step.text}`}`);

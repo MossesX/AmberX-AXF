@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 /**
  * Feature verify after merge (done-means-merged@1, framework/spec/DONE-MEANS-MERGED.md; build
- * server-rule-done-means-merged-working). A build is `complete` only once it is landed (merged, CI green on the merge
- * commit) AND its feature verify passed. This runs the build's verify against main at its merge commit:
+ * server-rule-done-means-merged-working). A landed build (merged, CI green on the merge commit) gets its feature verify
+ * run against main at its merge commit. Rule 25 (Dec 7 2026): the finished states are built and landed; a passed verify
+ * is evidence on the landed record (landed.verifiedAt), never a status. The old write of `complete` was refused by the
+ * store for every Pipeline 2.0 build (B-0041, Dec 7 1:04 PM ET) and is gone:
  *
  *   - the commands: the build's `verify` (a command or a list), else its steps' `checks` that are commands, else the
  *     check / test commands its steps name (`node framework/spec/check-….mjs`, `python apps/…/test.py`), at most 8;
  *   - where: a detached worktree of the merge commit (landed.sha), never the build's own worktree;
- *   - pass → landed.verifiedAt / verifyHow / verifyLog, status complete (the store guard checks the evidence);
- *   - fail → a ci-red failure on the build (status fixing, head = the merge commit): the dispatcher's ladder answers it;
+ *   - pass → landed.verifiedAt / verifyHow / verifyLog; the status stays landed;
+ *   - fail → a ci-red failure on the build (head = the merge commit): status fixing, the dispatcher's ladder answers it;
+ *     a Pipeline 2.0 build has no fixing status, so it stays landed with the failure on record;
  *   - no command at all → verifyHow `deploy`: CI green on the merge commit is the verify, said so in verifyLog.
  *
  *   node apps/console-web/plugins/build-orchestrator/verify.mjs list [--json]              landed builds waiting for their verify
@@ -24,6 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as storeCore from '../../../../framework/plan/builds-store-core.mjs';
 import * as BP from '../../../../framework/core/build-pipeline.mjs';
+import * as P2 from '../../../../framework/core/pipeline-status.mjs';
 import { loadStore, withStore } from '../../../../framework/cli/builds-store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -53,7 +57,7 @@ export function verifyPlan(b) {
 
 /** Landed builds whose verify has not passed: merged, CI green on the merge commit recorded, no verifiedAt, not fixing. */
 export function waiting(builds) {
-  return (Array.isArray(builds) ? builds : []).filter((b) => b && !b.deleted && ['landed', 'built'].includes(b.status) && b.landed?.sha && b.landed?.ci === 'success' && !b.landed?.verifiedAt);
+  return (Array.isArray(builds) ? builds : []).filter((b) => b && !b.deleted && ['landed', 'built'].includes(b.status) && b.landed?.sha && b.landed?.ci === 'success' && !b.landed?.verifiedAt && !(b.failure?.kind === 'ci-red' && b.failure?.head === b.landed.sha));
 }
 
 // ------------------------------------------------------------------ IO
@@ -81,7 +85,7 @@ export function runPlan(plan, sha, { env = process.env, dry = false } = {}) {
   return { ok: !bad, how: plan.how, log: bad ? `${bad.cmd} failed (exit ${bad.code}): ${bad.tail}` : `${results.length} check${results.length === 1 ? '' : 's'} passed on ${sha.slice(0, 10)}: ${results.map((x) => x.cmd).join(' ; ')}`.slice(0, 300), results };
 }
 
-/** Write the verdict: pass → evidence + complete (through the guard); fail → a ci-red failure (fixing). */
+/** Write the verdict: pass → the evidence on landed (the status stays); fail → a ci-red failure (fixing). */
 export function record(id, verdict, { by = 'verify', at = new Date().toISOString() } = {}) {
   let status = '';
   withStore((s) => {
@@ -89,13 +93,16 @@ export function record(id, verdict, { by = 'verify', at = new Date().toISOString
     const sha = b.landed?.sha || '';
     if (verdict.ok) {
       b.landed = { ...(b.landed ?? {}), verifiedAt: at, verifyHow: verdict.how, verifyLog: str(verdict.log, 300) };
-      const g = storeCore.guardedStatus(b, 'complete', { at, by });
-      Object.assign(b, g.build);
-      if (g.ok) b.notes.push({ text: `Verified on main (${verdict.how}): ${str(verdict.log, 400)}. Complete: merged, CI green, verified.`, at });
+      b.notes.push({ text: `Verified on main (${verdict.how}): ${str(verdict.log, 400)}. Landed: merged, CI green, verified.`, at });
     } else {
       b.failure = BP.normFailure({ kind: 'ci-red', at, why: `the feature verify failed on main: ${str(verdict.log, 400)}`, head: sha, step: '' });
-      b.status = 'fixing'; b.builtAt = '';
-      b.notes.push({ text: `Fixing: the feature verify failed on main at ${sha.slice(0, 10)} (${str(verdict.log, 400)}). The server retries on its ladder.`, at });
+      // a Pipeline 2.0 build has no fixing status (pipeline-2@1): it stays landed with the failure on record, never a
+      // status the store refuses (a refused write keeps nothing, not even the failure)
+      if (P2.isP2(b)) b.notes.push({ text: `Verify failed on main at ${sha.slice(0, 10)} (${str(verdict.log, 400)}). The build stays landed; the failure is on record for a fix build.`, at });
+      else {
+        b.status = 'fixing'; b.builtAt = '';
+        b.notes.push({ text: `Fixing: the feature verify failed on main at ${sha.slice(0, 10)} (${str(verdict.log, 400)}). The server retries on its ladder.`, at });
+      }
     }
     b.updatedAt = at; status = b.status;
     return s;

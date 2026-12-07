@@ -102,7 +102,7 @@ export function builds(now = new Date()) {
       category: 'test data',
       detail: 'TEST DATA for the Test Sandbox project (made by framework/cli/project-seed.mjs). Not real work: nothing was built or merged.',
       steps: ['Write the headline and intro', 'Add the feature list', 'Review and publish'].map(done),
-      status: 'complete',
+      status: 'landed',
       mergedAt: at,
     },
     {

@@ -742,7 +742,7 @@ export function answerJson(text) {
 
 /** Does this build still need the orchestrator's split? (no steps, or steps over the limit / without estimates) */
 export function needsSplit(b, rules = { maxStepMinutes: STEP_MINUTES }) {
-  if (!b || ['built', 'complete', 'archived', 'failed'].includes(b.status) || b.deleted) return false;
+  if (!b || ['built', 'landed', 'archived', 'failed'].includes(b.status) || b.deleted) return false;
   if (!list(b.steps).length) return true;
   return list(b.steps).some((s) => !s.done && (estimateMinutes(s.estimate) == null || estimateMinutes(s.estimate) > stepLimit(s, rules)));
 }

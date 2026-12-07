@@ -178,10 +178,10 @@ t('backfill: finds landed builds with no manifest (store, an unfinished build wh
   assert.equal(S.backfill({ from: '2000-01-01' }).found, 0, 'nothing left');
   assert.throws(() => S.findUnshipped({ from: 'soon' }), /--since/);
 });
-t('a build with every step done that landed with no merge time (build_land fast-forward) gets it and is complete', () => {
+t('a build with every step done that landed with no merge time (build_land fast-forward) gets it and is landed (rule 25: never complete)', () => {
   BS.withStore((s) => { s.builds.push({ id: 'g', title: 'Build G', status: 'pending', branch: 'claude/b', origin: { said: 'Make G.', verbatim: true }, steps: [{ id: 's1', text: 'G', done: true, doneAt: '2026-11-09T00:10:00Z' }], profiles: ['all'] }); return s; }, { by: 'test' });
   const r = S.ship('g', { now: NOW }); const g = BS.loadStore().builds.find((x) => x.id === 'g');
-  assert.equal(g.status, 'complete'); assert.equal(g.mergedAt, r.manifest.landedAt); assert.ok(g.mergedAt);
+  assert.equal(g.status, 'landed'); assert.equal(g.mergedAt, r.manifest.landedAt); assert.ok(g.mergedAt);
 });
 t('the tick ships newly landed builds a few at a time, and none when AXF_SHIPPED=off', () => {
   BS.withStore((s) => { s.builds.push({ id: 'e', title: 'Build E', status: 'complete', branch: 'claude/a', mergedAt: new Date().toISOString(), origin: { said: 'Make E.', verbatim: true }, profiles: ['all'] }); return s; }, { by: 'test' });

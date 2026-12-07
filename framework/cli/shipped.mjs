@@ -30,6 +30,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as SM from '../core/shipped-manifest.mjs';
+import * as P2 from '../core/pipeline-status.mjs';
 import * as core from '../plan/builds-store-core.mjs';
 import { loadStore, withStore } from './builds-store.mjs';
 import { listManifests, readManifest, writeManifest, REPO_ROOT, SHIPPED_REL } from './shipped-files.mjs';
@@ -90,6 +91,19 @@ export function branchWork(head, landed = '', env = process.env) {
   return { commits, files: [...new Set(files)].sort() };
 }
 const filesOf = (commits, env) => [...new Set(commits.flatMap((c) => git(['show', '--name-only', '--format=', c], { env }).split('\n').map((s) => s.trim()).filter(Boolean)))].sort();
+const lines = (t) => t.split('\n').map((s) => s.trim()).filter(Boolean);
+/**
+ * What a landing commit brought onto main, when the branch is gone (the lander deletes its lander/<id> branch after the
+ * merge): a merge commit → the commits it brought in (parent 1..commit, no merges) and the files that differ from
+ * parent 1 (`git show --name-only` lists nothing for a clean merge: that was the 0-file manifest of PR #1147, Dec 7 2026);
+ * a squash or fast-forward commit → itself and its files.
+ */
+export function landedWork(sha, env = process.env) {
+  const c = git(['rev-parse', '-q', '--verify', `${str(sha, 80)}^{commit}`], { env }); if (!c) return { commits: [], files: [] };
+  const parents = git(['rev-list', '--parents', '-n1', c], { env }).split(' ').slice(1).filter(Boolean);
+  if (parents.length < 2) return { commits: [c], files: filesOf([c], env) };
+  return { commits: lines(git(['rev-list', '--no-merges', '-n300', `${parents[0]}..${c}`], { env })), files: [...new Set(lines(git(['diff', '--name-only', parents[0], c], { env })))].sort() };
+}
 const commitTime = (c, env) => (c ? git(['show', '-s', '--format=%cI', c], { env }) : '');
 
 // ------------------------------------------------------------------ sessions, report, UI Review
@@ -184,10 +198,12 @@ function briefOf(b, env = process.env) {
 export function gather(b, { env = process.env, hint = {} } = {}) {
   const branch = hint.branch || b.branch || '';
   const head = branchHead(branch, env);
-  const landedCommit = hint.landedCommit || landedCommitOf(head, env);
+  // the merge commit on record (landed.sha) when the branch is gone or never reached main under its own name
+  const landedCommit = hint.landedCommit || landedCommitOf(head, env) || str(b.landed?.sha, 80);
   let { commits, files } = branchWork(head, landedCommit, env);
   if (list(hint.commits).length) { commits = [...new Set([...list(hint.commits).map((c) => git(['rev-parse', '-q', '--verify', `${c}^{commit}`], { env }) || c), ...commits])]; files = [...new Set([...files, ...filesOf(commits, env)])].sort(); }
-  if (!commits.length && landedCommit && !head) { commits = [landedCommit]; files = filesOf(commits, env); }
+  if (!commits.length && landedCommit && !head) ({ commits, files } = landedWork(landedCommit, env));
+  if (!files.length && landedCommit && commits.length) files = landedWork(landedCommit, env).files;
   const { runs, cost } = runsOf([b.id, branchShort(branch)], env);
   const report = reportOf({ ...b, branch });
   const parsed = report ? parseReport(readFileSync(join(REPO_ROOT, report), 'utf8')) : { tests: [], open: [] };
@@ -208,7 +224,7 @@ export function overlay(base, over) {
 /** A builds@1 record for a build the store never had, from its manifest (status follows the landing). */
 export function recordFromManifest(m, now = nowIso()) {
   return core.normBuild({
-    id: m.build.id, title: m.build.title || m.build.id, category: m.build.category, status: m.mergedAt || m.landedCommit ? 'complete' : 'built', source: 'shipped', branch: m.branch, pr: m.pr.number ? `#${m.pr.number}` : '',
+    id: m.build.id, title: m.build.title || m.build.id, category: m.build.category, status: m.mergedAt || m.landedCommit ? 'landed' : 'built', source: 'shipped', branch: m.branch, pr: m.pr.number ? `#${m.pr.number}` : '',
     ...(m.mergedAt || m.landedAt ? { mergedAt: m.mergedAt || m.landedAt } : {}), builtAt: m.landedAt || now, createdAt: m.runs[0]?.startedAt || m.landedAt || now,
     origin: m.said.text ? { said: m.said.text, verbatim: m.said.verbatim, at: m.said.at, source: m.said.source, by: m.said.by, brief: m.brief.slice(0, 30000), from: m.said.verbatim ? '' : 'report' } : undefined,
     steps: m.steps.map((s) => ({ id: s.id, text: s.text, model: s.model, estimate: s.estimate, done: s.done, doneAt: s.doneAt })),
@@ -248,7 +264,7 @@ export function ship(id, { manifest: over = null, source = 'orchestrator', by = 
     // the build is on main: record when it landed (the reconciler does this for PR merges; build_land fast-forwards don't have one)
     // only when nothing is left: a build with open steps keeps its status (Brett decides), its manifest lists them
     const left = (b.steps ?? []).some((x) => !x.done && !x.skip);
-    if (!b.mergedAt && (m.mergedAt || m.landedAt) && !left) { b.mergedAt = m.mergedAt || m.landedAt; if (!['complete', 'archived'].includes(b.status)) b.status = 'complete'; b.builtAt = b.builtAt || b.mergedAt; }
+    if (!b.mergedAt && (m.mergedAt || m.landedAt) && !left) { b.mergedAt = m.mergedAt || m.landedAt; if (!['landed', 'archived'].includes(b.status) && !P2.isP2(b)) b.status = 'landed'; b.builtAt = b.builtAt || b.mergedAt; }
     b.notes = [...(b.notes ?? []), { text: `Shipped manifest ${m.id} rev ${m.rev} sent to Shipped features (${m.source}): ${m.landedCommit ? `landed ${m.landedCommit.slice(0, 9)}` : `PR #${m.pr.number}`}, ${m.files.length} file(s), ${m.tests.length} test line(s), ${m.open.length} open.`, at: now }];
     b.updatedAt = now;
     return s;
@@ -261,7 +277,7 @@ export function ship(id, { manifest: over = null, source = 'orchestrator', by = 
 const since = (d) => SM.iso(d) || '';
 /**
  * Landed builds since `from` with no manifest yet:
- *   store:   builds merged / complete since then, or whose branch is on main (build_land fast-forwards set no mergedAt)
+ *   store:   builds merged / landed since then, or whose branch is on main (build_land fast-forwards set no mergedAt)
  *   git:     build_land merges on main since then whose branch has no store build (direct launches before the
  *            orchestrator was the only launcher); id = the branch name, title and words from its report
  */
@@ -273,7 +289,7 @@ export function findUnshipped({ from, env = process.env } = {}) {
     if (b.branch) branches.add(b.branch);
     const when = b.mergedAt || b.updatedAt || '';
     if (when < at || readManifest(b.id, env)) continue;
-    if (SM.isLanded(b)) { out.push({ id: b.id, why: b.mergedAt ? `merged ${b.mergedAt}` : 'complete', branch: b.branch }); continue; }
+    if (SM.isLanded(b)) { out.push({ id: b.id, why: b.mergedAt ? `merged ${b.mergedAt}` : 'landed', branch: b.branch }); continue; }
     if (b.branch && b.status !== 'archived') { const lc = landedCommitOf(branchHead(b.branch, env), env); if (lc) out.push({ id: b.id, why: `branch ${b.branch} is on main (${lc.slice(0, 9)})`, branch: b.branch, landedCommit: lc }); }
   }
   for (const line of git(['log', '--first-parent', mainRef(env), `--since=${at}`, '--format=%H%x09%cI%x09%s'], { env }).split('\n').filter(Boolean)) {
