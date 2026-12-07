@@ -99,7 +99,8 @@ export const SEED_DEFAULTS = Object.freeze({
   'glossary-catalog': { phase: 'after', check: 'store:glossary-catalog', autofix: 'glossary-catalog' }, 'shipped-features': { phase: 'after', check: 'fixer:shipped-features', autofix: 'shipped-features' },
   'builds-live': { phase: 'after', check: 'store:builds-live', autofix: 'pr-open-link' }, 'orchestrator-tracks': { phase: 'after', check: 'store:steps-ticked' },
   'threads-log': { phase: 'after', check: 'fixer:tracker-threads', autofix: 'tracker-threads' }, 'change-log': { phase: 'after' }, 'rebuild-shots': { phase: 'after' }, 'recurring-agents': { phase: 'after' },
-  'plugin-built-with': { phase: 'after', ...PLUGIN }, 'app-defaults': { phase: 'after' }, 'carry-on-block': { phase: 'after' }, 'push-via-amberx': { phase: 'after' },
+  'plugin-built-with': { phase: 'after', check: 'node framework/cli/build-defaults.mjs check && node framework/cli/plugin-instances.mjs check', ...PLUGIN },
+  'app-defaults': { phase: 'after', check: 'node framework/spec/check-app-defaults.mjs' }, 'carry-on-block': { phase: 'after' }, 'push-via-amberx': { phase: 'after' },
   // narrow rules: only builds that name their subject get them in the brief (keeps the brief within its budget)
   'dns-self': { when: { keywords: ['dns', 'domain', 'cloudflare', 'coolify'] } },
   'kernel-pure-kotlin': { when: { keywords: ['android', 'kotlin', 'kernel'] } },

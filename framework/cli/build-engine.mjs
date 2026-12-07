@@ -685,6 +685,9 @@ export function init({ dir, name = 'AXF App', id, template = 'react-ts', targets
 
   const report = validateApp(dest);
   if (!report.ok) throw new Error(`Initialized app failed validation:\n${report.errors.join('\n')}`);
+  // build rule app-defaults: a compiled app always has its landing screen and its settings interface
+  const appDefs = appDefaultsReport(dest);
+  if (appDefs.missing.length) throw new Error(`Initialized app is missing an app default:\n${appDefs.missing.map((x) => `  ${x.need}: ${x.message}`).join('\n')}`);
   assetConformance(dest, log);
   return { dir: dest, manifest: installed.length ? readJson(join(dest, 'axf.manifest.json')) : manifest, assets: assets.length, bakedFiles: Object.keys(files).length, libraries: installed.map((i) => ({ library: i.library, config: i.config })), report, next: tpl.next };
 }
@@ -836,6 +839,60 @@ export function validateApp(dir) {
     }
   }
   return { ok: errors.length === 0, errors, warnings, assets: assets.length, project: project.manifest?.name ?? null };
+}
+
+/* ------------------------------------------------------------------ */
+/* app defaults: landing screen + settings interface                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Every app the build engine compiles gets a landing screen and a settings interface (build rule app-defaults).
+ * Read from the app itself, never from what a session says it did:
+ *   landing   manifest `startView` names a view the app registers (its own sources, or a screen its boilerplate made)
+ *   settings  web apps install lib-settings (`axf/libs/settings`); Android apps register `SettingsModule(...)`
+ * Apps on a template the engine doesn't own (e.g. android-webview-shell, which wraps another app) are not compiled by
+ * it: `applies: false` with the reason.
+ */
+export const APP_DEFAULT_NEEDS = Object.freeze(['landing', 'settings']);
+const SOURCE_EXT = /\.(tsx?|jsx?|mjs|kt)$/;
+function appSources(root, kind) {
+  const base = kind === 'android-app' ? join(root, 'app/src/main/kotlin') : join(root, 'src');
+  if (!existsSync(base)) return [];
+  const baked = join(root, 'src/axf');
+  const out = [];
+  const visit = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'build' && p !== baked) visit(p); }
+      else if (SOURCE_EXT.test(e.name)) out.push(p);
+    }
+  };
+  visit(base);
+  return out;
+}
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function appDefaultsReport(dir) {
+  const root = resolve(dir);
+  const mPath = join(root, 'axf.manifest.json');
+  if (!existsSync(mPath)) return { dir: root, applies: false, why: 'no axf.manifest.json', missing: [] };
+  const m = readJson(mPath);
+  const template = m.framework?.template ?? 'react-ts';
+  let tpl;
+  try { tpl = templateInfo(template); } catch { return { dir: root, app: m.app?.id ?? '', template, applies: false, why: `template "${template}" is not one the build engine compiles`, missing: [] }; }
+  if (tpl.kind !== 'web-app' && tpl.kind !== 'android-app') return { dir: root, app: m.app?.id ?? '', template, applies: false, why: `template kind ${tpl.kind} is not an app`, missing: [] };
+  const text = appSources(root, tpl.kind).map((f) => readFileSync(f, 'utf8')).join('\n');
+  const missing = [];
+  const start = typeof m.startView === 'string' ? m.startView.trim() : '';
+  if (!start) missing.push({ need: 'landing', message: 'axf.manifest.json has no startView (the landing screen)' });
+  else {
+    const screens = (m.boilerplate?.screens ?? []).map((s) => s?.id);
+    const inSource = new RegExp(`['"\`]${reEsc(start)}['"\`]|(^|[\\s{,])${reEsc(start)}\\s*:`, 'm').test(text);
+    if (!inSource && !screens.includes(start)) missing.push({ need: 'landing', message: `startView "${start}" is not a view the app registers` });
+  }
+  const settings = tpl.kind === 'android-app' ? /\bSettingsModule\s*\(/ : /axf\/libs\/settings['"]/;
+  if (!settings.test(text)) missing.push({ need: 'settings', message: tpl.kind === 'android-app' ? 'the app does not register SettingsModule (lib-settings)' : 'the app does not install lib-settings (axf/libs/settings)' });
+  return { dir: root, app: m.app?.id ?? '', template, applies: true, missing };
 }
 
 /* ------------------------------------------------------------------ */
