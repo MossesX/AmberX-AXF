@@ -19,6 +19,14 @@ const OWNERS = ['console', 'axf-molly'] as const;
 const sevTone = (s: string) => (s === 'block' ? 'danger' : s === 'warn' ? 'warning' : undefined);
 const KIND_LABEL: Record<string, string> = { ci: 'CI', tests: 'Tests', theme: 'Theme', controls: 'Controls', 'ui-review': 'UI Review', clash: 'Clash', custom: 'Policy' }; // rule kinds, axf-not-plugin:ui-review
 
+/**
+ * What the UI Review rule's switch does, on its row (Brett, Dec 7 2026): on = UI PRs wait for his approval, off = they
+ * land without waiting. The phone hears of every UI change either way (UI Review's own alert on every submit).
+ */
+const uiReviewLine = (on: boolean) => (on
+  ? 'On: UI PRs wait for your approval in UI Review. Every UI change is sent to your phone.'
+  : 'Off: UI PRs land without waiting. Every UI change is still sent to your phone.');
+
 /** A settings value as text for its field, and back. */
 const toText = (v: unknown) => (Array.isArray(v) ? (v.every((x) => typeof x === 'string') ? (v as string[]).join(', ') : JSON.stringify(v)) : String(v ?? ''));
 function fromText(prev: unknown, text: string): unknown {
@@ -57,7 +65,7 @@ export function RulesTab({ refreshSec }: { refreshSec: number }) {
 
   const columns: GridColumn<GateRule>[] = [
     { id: 'title', label: 'Rule', width: 'calc(var(--fx-space) * 80)', fixed: true, sortable: true, sortValue: (r) => r.title, render: (r) => (
-      <span className="axp-gate__cell"><strong>{r.title || r.id}</strong>{rows === 2 && <span className="axp-gate__sub">{r.description}</span>}</span>
+      <span className="axp-gate__cell"><strong>{r.title || r.id}</strong>{r.kind === 'ui-review' ? <span className="axp-gate__sub">{uiReviewLine(r.enabled)}</span> : rows === 2 && <span className="axp-gate__sub">{r.description}</span>}</span>
     ) },
     { id: 'kind', label: 'Checks', width: 'calc(var(--fx-space) * 24)', sortable: true, sortValue: (r) => r.kind, render: (r) => <span>{KIND_LABEL[r.kind] ?? r.kind}</span> },
     { id: 'severity', label: 'Severity', width: 'calc(var(--fx-space) * 22)', sortable: true, sortValue: (r) => SEVERITIES.indexOf(r.severity), render: (r) => <Chip tone={sevTone(r.severity)}>{r.severity}</Chip> },
