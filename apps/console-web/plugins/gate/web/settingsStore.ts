@@ -15,7 +15,7 @@ const KEYS: { key: keyof GateSettings; label: string; parse: (v: unknown) => unk
   { key: 'refreshSec', label: 'Gate: refresh every (seconds)', parse: (v) => Number(v) },
   { key: 'historySize', label: 'Gate: history size', parse: (v) => Number(v) },
   { key: 'defaultTab', label: 'Gate: tab it opens on', parse: (v) => (isTab(v) ? v : String(v)) },
-  // the committed CI switch (framework/schemas/ci-scope.json on main): the workflow reads it on every push to main
+  // the VPS CI switch (.axf-console/ci-scope.json; CI reads its copy, the repo variable AXF_CI_RUN_ON_MAIN) on every push to main
   { key: 'runOnMainAfterMerge', label: 'Gate: run CI on main after a merge', parse: (v) => v === true || v === 'on' || v === 'true' || v === '1' },
 ];
 

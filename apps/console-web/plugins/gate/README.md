@@ -53,7 +53,7 @@ Plugins → Gate: the size cap and retry timing), `test_auto_lander.py`. MCP `ga
 
 ## Lifecycle (plugin-lifecycle@1)
 Data: `.axf-console/plugins/gate/` (`rules.json`, `history.jsonl`, `lander.json`, `confirms.json`, `settings.json`).
-One setting lives elsewhere: `runOnMainAfterMerge` (Settings → Plugins → VPS Configuration, "Run CI on main after a merge", default off) is the committed CI switch `framework/schemas/ci-scope.json` on main, read by `.github/workflows/android.yml` through `framework/cli/ci-scope.mjs`. The plugin reads main's copy and publishes a change with one `[skip ci]` commit (`ci-scope.mjs flag set on|off --publish`); it keeps no copy. `AXF_CI_SCOPE_FILE` points both at a scratch file (tests).
+One setting lives elsewhere: `runOnMainAfterMerge` (Settings → Plugins → VPS Configuration, "Run CI on main after a merge", default off) is a VPS setting, never committed to main (rule 46): the file `.axf-console/ci-scope.json` under the console root. A GitHub runner can't read the VPS, so a change goes to the repo Actions variable `AXF_CI_RUN_ON_MAIN` first and to the file second (`ci-scope.mjs flag set on|off`); `.github/workflows/android.yml` hands the variable to `framework/cli/ci-scope.mjs`. A refused copy changes nothing. The token needs "Variables: read and write"; the systems-check item `gate-ci-switch` turns amber while GitHub refuses it, with the steps. `AXF_CI_SCOPE_FILE` points both at a scratch file and skips the copy (tests).
 The lander's host files (`.axf-console/lander/`: heartbeat, pause switch, GitHub cache, local settings) belong to the
 VPS service and stay on uninstall; every build status lives in the builds store. `systemctl disable --now
 axf-lander.timer` stops it.

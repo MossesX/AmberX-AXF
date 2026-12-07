@@ -1,6 +1,6 @@
 // ci-scope@1 self-test (build rule ci-only-what-changed): the path → part map on sample file lists, the modes (a build's
 // branch, main after a merge with the switch off and on, code with no green run), the runOnMainAfterMerge switch read,
-// written and published, the light checks, and the workflow wiring (every heavy job waits on ci-scope and reads its
+// written and copied to GitHub (never committed), the light checks, and the workflow wiring (every heavy job waits on ci-scope and reads its
 // part), and the changed-file list on shallow and partial clones (merge-base diff, two-dot fallback, unreadable =
 // everything, nothing fetched or deepened). Run: node framework/spec/check-ci-scope.mjs
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  PARTS, CODE_PARTS, FLAG_KEY, FLAG_REL, partsOf, partsFor, partsOutputs, readFlag, readFlagLive, writeFlag, flagText, publishFlag, testedCandidates,
+  PARTS, CODE_PARTS, FLAG_KEY, FLAG_REL, FLAG_VAR, partsOf, partsFor, partsOutputs, readFlag, ciFlag, flagFile, writeFlag, flagText, setFlag, mirrorFlag, mirroredFlag, testedCandidates,
   scopeFor, sameCode, lightCommands, touchedPlugins, queueIsOn, diffFiles, diffEnds, changedFiles,
 } from '../cli/ci-scope.mjs';
 
@@ -51,7 +51,7 @@ await t('_claude and docs only → no heavy job (docs-only)', () => {
   assert.deepEqual(on(partsFor(['_claude/x.md', 'apps/console-web/src/x.ts'])), ['web', 'console']);   // one code file ends docs-only
 });
 await t('a schema change, the shared framework, fixtures, CI itself and unknown paths → everything', () => {
-  for (const f of ['framework/schemas/asset-types.json', FLAG_REL, 'framework/core/engines/x.ts', 'framework/react/x.tsx', 'framework/ui/axf.css', 'framework/spec/fixtures/a.json', '.github/workflows/android.yml', 'something/new.txt', 'apps/new-app/x.ts']) {
+  for (const f of ['framework/schemas/asset-types.json', 'framework/core/engines/x.ts', 'framework/react/x.tsx', 'framework/ui/axf.css', 'framework/spec/fixtures/a.json', '.github/workflows/android.yml', 'something/new.txt', 'apps/new-app/x.ts']) {
     assert.equal(partsOf(f), 'all', f);
     assert.deepEqual(on(partsFor([f])), [...CODE_PARTS, 'molly', 'walkthrough'], f);
   }
@@ -101,53 +101,66 @@ await t('already tested = the merged branch head (or a queue branch) holds the s
   assert.equal(sameCode([]), true); assert.equal(sameCode(['_claude/builds/store.json']), true); assert.equal(sameCode(['_claude/x', 'a.js']), false);
 });
 
-// ------------------------------------------------------------------ the switch: read, write, publish
+// ------------------------------------------------------------------ the switch: a VPS setting, its copy on GitHub, what CI reads
 
-await t('runOnMainAfterMerge: the committed file is off by default; missing, broken or non-boolean reads as off', () => {
-  const committed = JSON.parse(readFileSync(join(ROOT, FLAG_REL), 'utf8'));
-  assert.equal(committed.$axf, 'ci-scope@1'); assert.equal(typeof committed[FLAG_KEY], 'boolean');
-  assert.equal(committed[FLAG_KEY], false, 'the default is off: main does not run CI again after a merge');
-  assert.equal(readFlag(join(ROOT, FLAG_REL)), false);
+await t('runOnMainAfterMerge: kept on the VPS, never in the repo; missing, broken or non-boolean reads as off', () => {
+  assert.equal(FLAG_REL, '.axf-console/ci-scope.json');
+  assert.equal(spawnSync('git', ['ls-files', '--error-unmatch', 'framework/schemas/ci-scope.json'], { cwd: ROOT }).status !== 0, true, 'no committed switch on main (rule 46)');
+  assert.equal(flagFile(undefined, { AXF_CONSOLE_ROOT: '/srv/c' }), '/srv/c/.axf-console/ci-scope.json');
+  assert.equal(flagFile(undefined, { AXF_CI_SCOPE_FILE: '/x/f.json', AXF_CONSOLE_ROOT: '/srv/c' }), '/x/f.json');
   assert.equal(readFlag(join(tmp, 'none.json')), false);
   writeFileSync(join(tmp, 'bad.json'), '{ not json'); assert.equal(readFlag(join(tmp, 'bad.json')), false);
   writeFileSync(join(tmp, 'str.json'), JSON.stringify({ [FLAG_KEY]: 'true' })); assert.equal(readFlag(join(tmp, 'str.json')), false);
 });
-await t('runOnMainAfterMerge: write on, read on, write off, read off; other keys and the description stay', () => {
+await t('CI reads the repo variable AXF_CI_RUN_ON_MAIN: only "on" is on; unset is off (the default)', () => {
+  assert.equal(FLAG_VAR, 'AXF_CI_RUN_ON_MAIN');
+  assert.equal(ciFlag({}), false); assert.equal(ciFlag({ [FLAG_VAR]: '' }), false); assert.equal(ciFlag({ [FLAG_VAR]: 'off' }), false);
+  assert.equal(ciFlag({ [FLAG_VAR]: 'on' }), true); assert.equal(ciFlag({ [FLAG_VAR]: ' ON ' }), true); assert.equal(ciFlag({ [FLAG_VAR]: 'true' }), false);
+});
+await t('runOnMainAfterMerge: write on, read on, write off, read off; other keys stay', () => {
   const f = join(tmp, 'flag.json');
   assert.equal(writeFlag(true, f), true); assert.equal(readFlag(f), true);
   const doc = JSON.parse(readFileSync(f, 'utf8')); assert.equal(doc.$axf, 'ci-scope@1'); assert.ok(doc.description.length > 40);
   writeFileSync(f, JSON.stringify({ ...doc, extra: 7 }));
   assert.equal(writeFlag(false, f), false); assert.equal(readFlag(f), false);
   assert.equal(JSON.parse(readFileSync(f, 'utf8')).extra, 7);
-  assert.equal(flagText(false, ''), readFileSync(join(ROOT, FLAG_REL), 'utf8'), 'the committed file is what the writer writes');
+  assert.equal(JSON.parse(flagText(false, ''))[FLAG_KEY], false);
 });
-await t('runOnMainAfterMerge: the CLI reads and writes the same file (flag get, flag set on|off), and refuses anything else', () => {
+await t('runOnMainAfterMerge: the CLI reads and writes the VPS file (flag get, flag set on|off --no-mirror), and refuses anything else', () => {
   const f = join(tmp, 'cli.json');
   const run = (...a) => spawnSync(process.execPath, [CLI, 'flag', ...a], { encoding: 'utf8', env: { ...process.env, AXF_CI_SCOPE_FILE: f } });
   assert.equal(JSON.parse(run('get').stdout)[FLAG_KEY], false);
-  assert.equal(JSON.parse(run('set', 'on').stdout)[FLAG_KEY], true); assert.equal(JSON.parse(run('get').stdout)[FLAG_KEY], true);
-  assert.equal(JSON.parse(run('set', 'off').stdout)[FLAG_KEY], false); assert.equal(readFlag(f), false);
+  assert.equal(JSON.parse(run('set', 'on', '--no-mirror').stdout)[FLAG_KEY], true); assert.equal(JSON.parse(run('get').stdout)[FLAG_KEY], true);
+  assert.equal(JSON.parse(run('set', 'off', '--no-mirror').stdout)[FLAG_KEY], false); assert.equal(readFlag(f), false);
   assert.equal(run('set', 'maybe').status, 2);
 });
-await t('runOnMainAfterMerge: publish puts one [skip ci] commit on main that changes only the switch; the working tree is untouched; a second publish is a no-op', async () => {
-  const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }); assert.equal(r.status, 0, `git ${a.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
-  const origin = join(tmp, 'origin.git'); const work = join(tmp, 'work');
-  git(tmp, 'init', '-q', '--bare', '-b', 'main', origin);
-  git(tmp, 'init', '-q', '-b', 'main', work);
-  writeFileSync(join(work, 'a.txt'), 'a\n'); git(work, 'add', '.'); git(work, 'commit', '-q', '-m', 'first');
-  git(work, 'remote', 'add', 'origin', origin); git(work, 'push', '-q', 'origin', 'main');
-  assert.equal(readFlagLive({ root: work }), false);   // no file on main yet: off
-  const r = await publishFlag(true, { root: work, by: 'test' });
-  assert.equal(r.ok, true, r.error); assert.equal(r.value, true);
-  assert.equal(git(origin, 'rev-parse', 'main'), r.sha);
-  assert.match(git(origin, 'log', '-1', '--format=%B', 'main'), /\[skip ci\]/);
-  assert.equal(git(origin, 'diff', '--name-only', 'main~1', 'main'), FLAG_REL);
-  assert.equal(JSON.parse(git(origin, 'show', `main:${FLAG_REL}`))[FLAG_KEY], true);
-  assert.equal(readFlagLive({ root: work }), true);    // read from this checkout's copy of main
-  assert.equal(git(work, 'status', '--porcelain'), '', 'the working tree is not touched');
-  const again = await publishFlag(true, { root: work });
-  assert.equal(again.unchanged, true); assert.equal(git(origin, 'rev-parse', 'main'), r.sha);
-  assert.equal((await publishFlag(false, { root: work })).value, false); assert.equal(readFlagLive({ root: work }), false);
+await t('setFlag: the repo variable first (update, or create when GitHub has none), then the VPS file; a refused copy changes nothing; no git at all', async () => {
+  const vars = new Map(); const calls = []; let refuse = false;
+  const client = {
+    async call(method, path, body) {
+      calls.push(`${method} ${path}`);
+      if (refuse) return { status: 403, body: Buffer.from('{"message":"Resource not accessible"}') };
+      const m = path.match(/\/actions\/variables\/([A-Z_]+)$/);
+      if (method === 'GET') return vars.has(m[1]) ? { status: 200, body: Buffer.from(JSON.stringify({ name: m[1], value: vars.get(m[1]) })) } : { status: 404, body: Buffer.from('{}') };
+      if (method === 'PATCH') { if (!vars.has(m[1])) return { status: 404, body: Buffer.from('{}') }; vars.set(body.name, body.value); return { status: 204, body: Buffer.alloc(0) }; }
+      return { status: 500, body: Buffer.alloc(0) };
+    },
+    async json(method, path, body) { calls.push(`${method} ${path}`); if (method === 'POST' && /\/actions\/variables$/.test(path)) { vars.set(body.name, body.value); return null; } throw new Error('unexpected'); },
+  };
+  const f = join(tmp, 'vps.json'); const repo = 'o/r';
+  assert.equal(await mirroredFlag({ repo, client }), '');   // not set yet: CI reads off
+  const on1 = await setFlag(true, { file: f, repo, client, by: 'test' });
+  assert.equal(on1.ok, true, on1.error); assert.equal(on1.value, true); assert.equal(readFlag(f), true);
+  assert.equal(vars.get(FLAG_VAR), 'on'); assert.deepEqual(calls.slice(-2), [`PATCH /repos/o/r/actions/variables/${FLAG_VAR}`, 'POST /repos/o/r/actions/variables']);
+  assert.equal(JSON.parse(readFileSync(f, 'utf8')).setBy, 'test');
+  assert.equal((await setFlag(false, { file: f, repo, client })).value, false); assert.equal(vars.get(FLAG_VAR), 'off'); assert.equal(readFlag(f), false);
+  assert.equal(await mirroredFlag({ repo, client }), 'off');
+  refuse = true;
+  const no = await setFlag(true, { file: f, repo, client });
+  assert.equal(no.ok, false); assert.match(no.error, /Variables: read and write/);
+  assert.equal(readFlag(f), false, 'a refused copy leaves the VPS value as it was'); assert.equal(vars.get(FLAG_VAR), 'off');
+  assert.equal(await mirroredFlag({ repo, client }), null);
+  assert.equal((await mirrorFlag(true, { repo: 'not a repo', client })).ok, false);
 });
 
 // ------------------------------------------------------------------ the changed-file list on shallow and partial clones
@@ -280,6 +293,7 @@ await t('android.yml: no pull_request trigger; ci-scope checks out the repo (how
   const b = job('ci-scope');
   assert.match(b, /uses: actions\/checkout@v\d+/);
   assert.match(b, /node framework\/cli\/ci-scope\.mjs parts --event "\$\{\{ github\.event_name \}\}" --ref "\$\{\{ github\.ref_name \}\}" --before "\$\{\{ github\.event\.before \}\}" >> "\$GITHUB_OUTPUT"/);
+  assert.match(b, /\n          AXF_CI_RUN_ON_MAIN: \$\{\{ vars\.AXF_CI_RUN_ON_MAIN \}\}/, 'parts reads the VPS switch through its copy, the repo variable');
   for (const k of [...PARTS, 'mode', 'cheap', 'light', 'molly', 'walkthrough']) assert.match(b, new RegExp(`\\n      ${k}: \\$\\{\\{ steps\\.s\\.outputs\\.${k} \\}\\}`), `output ${k}`);
   assert.match(y, /\n  actions: read/, 'the token may read workflow runs (already tested?)');
 });

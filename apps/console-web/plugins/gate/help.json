@@ -146,7 +146,7 @@
       {
         "target": "run-ci-on-main-after-a-merge",
         "title": "Run CI on main after a merge",
-        "text": "Off (the default): a build is tested once, on its branch with the latest main pulled in, and main does not run CI again after the merge. On: every merge runs the checks of the parts it touched again on main. Saved to main as framework/schemas/ci-scope.json, which the CI workflow reads.",
+        "text": "Off (the default): a build is tested once, on its branch with the latest main pulled in, and main does not run CI again after the merge. On: every merge runs the checks of the parts it touched again on main. Saved on the VPS (never committed to main) and copied to the repo variable AXF_CI_RUN_ON_MAIN, which the CI workflow reads.",
         "kind": "toggle"
       },
       {
