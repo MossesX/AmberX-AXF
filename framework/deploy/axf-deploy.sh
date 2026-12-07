@@ -252,6 +252,9 @@ axf_update_env_prelude() {
 # Optional, read when called: AXF_UPDATE_DEPLOY = "LOGFILE TARGET": a failed run appends a failed deploy-log@1 record
 # (needs STATUS_FILE); AXF_UPDATE_FETCH = the git command used for the fetch (default `git`; e.g. a private repo:
 # `git "${H[@]}"`), AXF_UPDATE_PRELUDE = shell lines run right after `cd DIR` (e.g. building that H array),
+# AXF_UPDATE_BEFORE_PULL = shell lines run after the fetch and before the pull: a gate. Setting _axf_pull=0 there leaves
+# the checkout where it is on this run (e.g. main is checked before it is pulled: its head's CI run is not green); the
+# lines must not fail (set -e is on);
 # AXF_UPDATE_AFTER_PULL = shell lines run right after the pull on every run, before the "unchanged" exits (e.g. a hook
 # that restarts long-running processes whose code the pull changed; it must not fail: end it with `|| true`).
 # The script is root-only (0700): COMMAND may carry a token the installer passes on to itself.
@@ -269,8 +272,12 @@ axf_update_script() {
       '# the installer rewrites this file while it runs.' \
       '{' 'set -e' "cd \"$_axf_dir\"" 'export AXF_DEPLOY_WHO=update  # deploy-log@1: the installer it runs logs the deploy as an update'
     [ -n "${AXF_UPDATE_PRELUDE:-}" ] && printf '%s\n' "$AXF_UPDATE_PRELUDE"
+    # fetch, then the gate (it may set _axf_pull=0: BRANCH is fetched but not pulled on this run), then the pull
     printf '%s\n' \
-      "before=\$(git rev-parse HEAD); ${AXF_UPDATE_FETCH:-git} fetch -q origin $_axf_branch && git reset -q --hard origin/$_axf_branch"
+      "before=\$(git rev-parse HEAD); _axf_pull=1; ${AXF_UPDATE_FETCH:-git} fetch -q origin $_axf_branch || _axf_pull=0"
+    [ -n "${AXF_UPDATE_BEFORE_PULL:-}" ] && printf '%s\n' "$AXF_UPDATE_BEFORE_PULL"
+    printf '%s\n' \
+      "[ \"\$_axf_pull\" = 1 ] && git reset -q --hard origin/$_axf_branch"
     [ -n "${AXF_UPDATE_AFTER_PULL:-}" ] && printf '%s\n' "$AXF_UPDATE_AFTER_PULL"
     printf '%s\n' \
       "$_axf_cond && exit 0  # unchanged (and no marker asks for a re-run)" \
@@ -290,6 +297,20 @@ axf_update_script() {
     printf '%s\n' 'exit' '}'
   } > "$_axf_path"
   chmod 700 "$_axf_path"
+}
+
+# axf_update_main_gate DIR BRANCH LOG → the AXF_UPDATE_BEFORE_PULL lines that check main before it is pulled (main-hold@1).
+# When BRANCH moved, DIR/framework/cli/main-hold.mjs is asked `blocks pulling --sha <the commit just fetched>`. Exit 4
+# (held: the CI run on that commit is not green, or main is on hold) = nothing is pulled on this run and the reason is
+# appended to LOG. Any other answer (no main-hold in the checkout, a check that breaks or times out) pulls as before:
+# a broken gate must never lock a host out of the commit that fixes it. AXF_UPDATE_MAIN_GATE=off at run time skips it.
+axf_update_main_gate() {
+  local _axf_d="$1" _axf_b="$2" _axf_l="$3"
+  printf '%s\n' \
+    "if [ \"\$_axf_pull\" = 1 ] && [ \"\${AXF_UPDATE_MAIN_GATE:-on}\" != off ] && [ -f \"$_axf_d/framework/cli/main-hold.mjs\" ] && [ \"\$(git rev-parse origin/$_axf_b)\" != \"\$before\" ]; then" \
+    "  _axf_rc=0; _axf_why=\"\$(timeout 120 node \"$_axf_d/framework/cli/main-hold.mjs\" blocks pulling --build host-update --sha \"\$(git rev-parse origin/$_axf_b)\" 2>/dev/null)\" || _axf_rc=\$?" \
+    "  if [ \"\$_axf_rc\" = 4 ]; then _axf_pull=0; echo \"[axf] \$(date -u +%Y-%m-%dT%H:%M:%SZ) update: $_axf_b (\$(git rev-parse --short origin/$_axf_b)) is not pulled: \$_axf_why\" >> \"$_axf_l\"; fi" \
+    "fi; unset _axf_rc _axf_why"
 }
 
 # axf_cron_file NAME LINE… → /etc/cron.d/NAME with one cron line per argument (0644, as cron requires).

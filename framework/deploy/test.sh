@@ -133,6 +133,34 @@ if command -v git >/dev/null; then
   rm -f "$T/ran"; axf_update_script "$U" "$T/clone" main "$T/log" "touch $T/ran" "$T/st.json"
   bash "$U"; [ -e "$T/ran" ] && grep -q '"state":"done"' "$T/st.json" && ok || fail "after a failed run: retried on the next tick"
   rm -f "$T/ran"; bash "$U"; [ ! -e "$T/ran" ] && ok || fail "after the retry succeeded: unchanged again, not run"
+  # the gate before the pull (AXF_UPDATE_BEFORE_PULL): _axf_pull=0 leaves the checkout where it is; the next run pulls
+  echo gated > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m gated
+  was="$(git -C "$T/clone" rev-parse HEAD)"; rm -f "$T/ran"
+  AXF_UPDATE_BEFORE_PULL="[ -f \"$T/main-is-green\" ] || _axf_pull=0" axf_update_script "$U" "$T/clone" main "$T/log" "touch $T/ran" "$T/st.json"
+  bash -n "$U" && ok || fail "gated update script syntax"
+  bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$was" ] && [ ! -e "$T/ran" ] && ok || fail "the gate says no: nothing is pulled, the command is not run"
+  eq "$(git -C "$T/clone" rev-parse origin/main)" "$(git -C "$R" rev-parse HEAD)" "the gate saw the fetched commit"
+  touch "$T/main-is-green"; bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && [ -e "$T/ran" ] && ok || fail "the gate says yes: pulled and run"
+  # main is checked before it is pulled (axf_update_main_gate): the checkout's own main-hold.mjs is asked about the
+  # commit just fetched; exit 4 = not pulled and the reason logged; anything else (also a gate that breaks) pulls
+  if command -v node >/dev/null; then
+    mkdir -p "$T/clone/framework/cli"; G="$T/clone/framework/cli/main-hold.mjs"; printf 'framework/cli/main-hold.mjs\n' >> "$T/clone/.git/info/exclude"
+    printf '%s\n' "import { appendFileSync, readFileSync } from 'node:fs';" "appendFileSync('$T/gate.args', process.argv.slice(2).join(' ') + '\\n');" "const c = Number(readFileSync('$T/gate.exit', 'utf8'));" "if (c === 4) console.log('Main is red: CI failed on abc. Nothing pulls main until it is green.');" "process.exit(c);" > "$G"
+    AXF_UPDATE_BEFORE_PULL="$(axf_update_main_gate "$T/clone" main "$T/log")" axf_update_script "$U" "$T/clone" main "$T/log" "touch $T/ran" "$T/st.json"
+    bash -n "$U" && ok || fail "main-gate update script syntax"
+    echo red > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m red
+    was="$(git -C "$T/clone" rev-parse HEAD)"; rm -f "$T/ran" "$T/gate.args"; echo 4 > "$T/gate.exit"
+    bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$was" ] && [ ! -e "$T/ran" ] && ok || fail "a main that is not green is not pulled"
+    eq "$(cat "$T/gate.args")" "blocks pulling --build host-update --sha $(git -C "$R" rev-parse HEAD)" "the gate is asked about the commit just fetched"
+    grep -q "update: main ($(git -C "$R" rev-parse --short HEAD)) is not pulled: Main is red: CI failed on abc" "$T/log" && ok || fail "the reason is in the update log"
+    echo 0 > "$T/gate.exit"; bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && [ -e "$T/ran" ] && ok || fail "green: pulled and installed"
+    rm -f "$T/gate.args"; bash "$U"; [ ! -e "$T/gate.args" ] && ok || fail "main did not move: the gate is not asked"
+    echo broken > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m broken-gate
+    echo 1 > "$T/gate.exit"; bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && ok || fail "a gate that breaks never locks the host out: pulled"
+    echo off > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m gate-off
+    echo 4 > "$T/gate.exit"; AXF_UPDATE_MAIN_GATE=off bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && ok || fail "AXF_UPDATE_MAIN_GATE=off: pulled"
+    rm -f "$G"; echo 0 > "$T/gate.exit"
+  fi
   # deploy-log@1: a failed update appends a failed record when AXF_UPDATE_DEPLOY is set
   echo 4 > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m four
   AXF_UPDATE_DEPLOY="$T/deploys.jsonl console" axf_update_script "$U" "$T/clone" main "$T/log" "false" "$T/st.json"
