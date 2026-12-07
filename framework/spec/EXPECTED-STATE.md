@@ -48,6 +48,13 @@ store = alert, never silent. Autofixer stays never-touched." This section replac
   test, uses a tmux server of its own (`TMUX_TMPDIR`), which the watchdog never sees. A hand build is asked right
   after its record is written, and its session is ended if the answer is still no. A check that cannot answer
   (exit 4: the builds store cannot be read) never stops a launch. Test: `deploy/test/claude-headless-open-build.test.sh`.
+  The same holds after claude exits: a finished session keeps its tab open for a while (2 min; up to a day with
+  someone attached), and that wait ends the moment the session's build is no longer open. A hand build's record hears
+  how the run ended first (stopped by hand closes the session at once; nothing to land archives the build, and the
+  session closes with it), and during the wait the launcher asks again every few seconds (`AXF_CLOSE_POLL`), so a
+  build landed, archived or deleted meanwhile takes its session with it (Dec 7 2026: a hand build archived at its
+  end kept its session for the rest of the wait and the watchdog stopped it).
+  Test: `deploy/test/claude-headless-close-wait.test.sh`.
 - **Reach**: REST `GET /api/plugins/build-orchestrator/expected-state/check`, `…/watchdog`, `…/watchdog/settings`; <!-- axf-plugin:build-orchestrator -->
   the plugin commands `expected-state-check`, `expected-state-watchdog*` (MCP, CLI, voice);
   `node deploy/expected-state/expected-state.mjs check …`, `node deploy/expected-state/watchdog.mjs run|status|settings`.

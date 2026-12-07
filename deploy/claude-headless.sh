@@ -191,13 +191,44 @@ start_watch_live() {   # $1 = session name; prints the watcher pid (empty when o
   echo $!
 }
 
-HAND_JS="$HERE/../framework/cli/hand-build.mjs"
+HAND_JS="${AXF_HAND_JS:-$HERE/../framework/cli/hand-build.mjs}"   # AXF_HAND_JS: a stand-in for tests
 # A hand launch: not a step, and not a session the orchestrator, the lander, the swarm or an agent job started.
 # A fix build's session (fix-pr@1: AXF_FIX_BUILD, set by deploy/lander/fix-session.mjs) IS a hand build, though the lander
 # started it: its record hears the start and the end, and a clean end pushes the fix branch and hands it to the lander.
 # (Dec 2 2026: the lander surface was shut out here, so a fix session that had pushed its fix left its build at
 # `building` until someone ticked it by hand.)
 hand_on() { [[ "${AXF_HAND_BUILDS:-on}" != off && -z "${step:-}" && ( -n "${AXF_FIX_BUILD:-}" || ! "${AXF_SURFACE:-}" =~ ^(pipeline|lander|agent-job|swarm|agent)$ ) && -f "$HAND_JS" ]] && command -v node >/dev/null; }
+ES_JS="$HERE/expected-state/expected-state.mjs"
+tmux_socket() { if [[ -n "${TMUX:-}" ]]; then printf '%s' "${TMUX%%,*}"; else printf '%s' "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/default"; fi; }
+on_watched_tmux() {
+  local mine watched="${AXF_EXPECTED_STATE_SHARED_SOCKET:-/tmp/tmux-$(id -u)/default}"
+  mine="$(tmux_socket)"
+  [[ "$(readlink -m -- "$mine" 2>/dev/null || printf '%s' "$mine")" == "$(readlink -m -- "$watched" 2>/dev/null || printf '%s' "$watched")" ]]
+}
+open_build_check() {   # $1 = session; 0 = may run (or no answer), 3 = belongs to no open build (the verdict is in $ob_verdict)
+  ob_verdict=""
+  on_watched_tmux && command -v node >/dev/null && [[ -f "$ES_JS" ]] || return 0
+  ob_verdict="$(timeout 30 node "$ES_JS" check session "$1" 2>/dev/null)"; local st=$?
+  (( st == 3 )) && [[ "$ob_verdict" == *"may NOT run"* ]] && return 3
+  return 0
+}
+# The finished wait (Dec 7 2026): a session stays open a while after claude exits so its last lines can be read. A session
+# runs only for an open build, and that holds for the wait too: the wait ends the moment the session's build is no
+# longer open (archived, complete, deleted). Before this the launcher closed a hand build's record (stopped or nothing
+# to land = archived) and then kept the session open for the rest of the wait, so the expected-state watchdog found a
+# live session of an archived build, stopped it and blocked the launcher (axf-tt-viewer-part3-land--rhonda).
+# AXF_CLOSE_POLL = seconds between two looks (default 5).
+close_wait() {   # $1 = session, $2 = seconds, $3 = clients attached (> 0: Enter closes it too)
+  local ses="$1" left="$2" watching="$3" poll="${AXF_CLOSE_POLL:-5}" n
+  [[ "$poll" =~ ^[1-9][0-9]*$ ]] || poll=5
+  if (( watching > 0 )); then printf 'Enter closes it (waits up to %ss). ' "$left"; else printf 'Closes by itself in %ss.\n' "$left"; fi
+  while (( left > 0 )); do
+    if [[ -n "$ses" ]] && ! open_build_check "$ses"; then printf '\nClosing now: %s. A session runs only for an open build.\n' "$ob_verdict"; return 0; fi
+    n=$(( left < poll ? left : poll ))
+    if (( watching > 0 )); then read -r -t "$n" _ && return 0; else sleep "$n"; fi
+    left=$(( left - n ))
+  done
+}
 LOGIN_JS="$HERE/claude-login.mjs"
 TOKEN_JS="$HERE/claude-token-save.mjs"
 ORCH_JS="$HERE/../apps/console-web/plugins/build-orchestrator/orchestrator.mjs"  # axf-plugin:build-orchestrator
@@ -712,11 +743,16 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   if hand_on; then
     hexit_env=(PATH="$PATH" HOME="$HOME")
     for v in AXF_HEADLESS_DIR AXF_BUILD_PROFILE AXF_BUILDS_STORE AXF_BUILDS_LIVE AXF_BUILDS_EXPORT AXF_BUILD_HOOKS AXF_DATA_DIR AXF_SHIPPED AXF_CREW_SAY AXF_HAND_GIT AXF_HAND_AHEAD AXF_FIX_BUILD AXF_FIX_BRANCH; do [[ -n "${!v:-}" ]] && hexit_env+=("$v=${!v}"); done
-    ( cd "$HERE/.." && setsid env -i "${hexit_env[@]}" node "$HAND_JS" exit --name "$name" --session "$end_session" --exit "$st" --kind "$exit_kind" --by headless >> "$HDIR/hand-build.log" 2>&1 < /dev/null & )
+    # its own session (setsid: it outlives this one), and known by pid so the wait below starts from its verdict
+    ( cd "$HERE/.." && exec setsid env -i "${hexit_env[@]}" node "$HAND_JS" exit --name "$name" --session "$end_session" --exit "$st" --kind "$exit_kind" --by headless >> "$HDIR/hand-build.log" 2>&1 < /dev/null ) &
+    hexit_pid=$!
+    # stopped by hand: that exit call archives the build, so this session closes now, before the record says so
+    [[ "$exit_kind" == stopped ]] && { close=0; printf 'Stopped by hand: its build is archived, so this session closes now.\n'; }
   fi
   if (( close > 0 )); then
-    if (( clients > 0 )); then read -r -t "$close" -p "Enter closes it (waits up to ${close}s). " _ || true
-    else printf 'Closes by itself in %ss.\n' "$close"; sleep "$close"; fi
+    # the hand build's record first hears how the run ended (it may close the build: nothing to land = archived)
+    if [[ -n "${hexit_pid:-}" ]]; then for _ in $(seq 1 $(( ${AXF_HAND_EXIT_WAIT:-60} * 5 ))); do kill -0 "$hexit_pid" 2>/dev/null || break; sleep 0.2; done; fi
+    close_wait "$end_session" "$close" "$clients"
   fi
   [[ -n "$slot" ]] && slots_on && node "$SLOTS" release "$slot" --exit "$st" >/dev/null 2>&1
   exit "$st"
@@ -818,20 +854,7 @@ fi
 # (TMUX_TMPDIR, deploy/test/private-tmux.sh), which the watchdog never sees. A hand build gets its record right after
 # the session starts, so it is asked after that. A check that cannot answer (no node, no builds store) never stops
 # the launch. AXF_EXPECTED_STATE_SHARED_SOCKET names the watched socket (default /tmp/tmux-<uid>/default).
-ES_JS="$HERE/expected-state/expected-state.mjs"
-tmux_socket() { if [[ -n "${TMUX:-}" ]]; then printf '%s' "${TMUX%%,*}"; else printf '%s' "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/default"; fi; }
-on_watched_tmux() {
-  local mine watched="${AXF_EXPECTED_STATE_SHARED_SOCKET:-/tmp/tmux-$(id -u)/default}"
-  mine="$(tmux_socket)"
-  [[ "$(readlink -m -- "$mine" 2>/dev/null || printf '%s' "$mine")" == "$(readlink -m -- "$watched" 2>/dev/null || printf '%s' "$watched")" ]]
-}
-open_build_check() {   # $1 = session; 0 = may run (or no answer), 3 = belongs to no open build (the verdict is in $ob_verdict)
-  ob_verdict=""
-  on_watched_tmux && command -v node >/dev/null && [[ -f "$ES_JS" ]] || return 0
-  ob_verdict="$(timeout 30 node "$ES_JS" check session "$1" 2>/dev/null)"; local st=$?
-  (( st == 3 )) && [[ "$ob_verdict" == *"may NOT run"* ]] && return 3
-  return 0
-}
+# (open_build_check itself is defined beside hand_on above: the finished wait of the inner run asks it too.)
 refuse_no_build() {   # $1 = session
   local msg="refused: $ob_verdict. A session runs only for a build with a build ID that is not complete (node deploy/expected-state/expected-state.mjs check session $1)"
   echo "claude-headless: $msg" >&2; echo "$msg"
@@ -842,7 +865,7 @@ refuse_no_build() {   # $1 = session
 if ! hand_on; then open_build_check "$session" || refuse_no_build "$session"; fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
-for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL AXF_FIX_BUILD AXF_FIX_BRANCH; do
+for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL AXF_FIX_BUILD AXF_FIX_BRANCH AXF_HAND_BUILDS AXF_HAND_JS AXF_HAND_EXIT_WAIT AXF_CLOSE_POLL AXF_EXPECTED_STATE_SHARED_SOCKET AXF_EXPECTED_STATE_BUILDS AXF_EXPECTED_STATE_DIR; do
   [[ -n "${!v:-}" ]] && envs+=(-e "$v=${!v}")
 done
 envs+=(-e "AXF_BUILD_ID=${AXF_BUILD_ID:-}")   # always set: never the tmux server's stale value from an older launch
