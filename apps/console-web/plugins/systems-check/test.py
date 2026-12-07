@@ -759,6 +759,32 @@ check(SECRET not in Path(os.environ["AXF_SYSTEMS_CHECK_DIR"], "health-test.json"
 # the console's own registry: service, endpoints, built-ins
 svc = plugin_services.get("axf.health@1")
 check(svc is mod.REGISTRY and {"git-push", "ci-main", "builds-stuck", "disk", "push-path", "veto-calls"} <= set(svc.checks()), "axf.health@1 provided with the built-in checks")
+# push-path: the last hop. A paired phone that has been offline for over a day, with no other push channel on, is red.
+import time as _t  # noqa: E402
+
+
+class _Phone:
+    def __init__(self, **st): self.st = st
+    def status(self): return self.st
+
+
+_iso = lambda ago: _t.strftime("%Y-%m-%dT%H:%M:%S.000Z", _t.gmtime(_t.time() - ago))  # noqa: E731
+_push = mod.REGISTRY.checks()["push-path"]["run"]
+_was = _push()["status"]
+plugin_services.provide("axf.phone@1", _Phone(paired=True, online=False, lastSeenAt=_iso(10 * 86400), presence="offline: last seen 10 days ago", device={"name": "samsung SM-S948U1"}), "fake-phone")
+_r = _push()
+check(_was != "error" or _r["status"] == "error", "push-path ran before the phone was there")
+check(_r["status"] == "error" and "samsung SM-S948U1 is offline: last seen 10 days ago" in _r["summary"] and any("Re-pair" in x for x in _r["details"]), "push-path: a paired phone offline for days is red, with the steps")
+plugin_services.withdraw("fake-phone")
+plugin_services.provide("axf.phone@1", _Phone(paired=True, online=False, lastSeenAt=_iso(3600), presence="offline: last seen 1 hour ago", device={"name": "p"}), "fake-phone")
+check(_push()["status"] == _was, "push-path: offline for an hour is not red yet")
+plugin_services.withdraw("fake-phone")
+plugin_services.provide("axf.phone@1", _Phone(paired=True, online=True, lastSeenAt=_iso(5), presence="online", device={"name": "p"}), "fake-phone")
+check(_push()["status"] == _was, "push-path: an online phone changes nothing")
+plugin_services.withdraw("fake-phone")
+plugin_services.provide("axf.phone@1", _Phone(paired=False, online=False, lastSeenAt="", presence="", device=None), "fake-phone")
+check(_push()["status"] == _was, "push-path: no phone paired is the Phone Connect check's item, not this one")
+plugin_services.withdraw("fake-phone")
 for k in ("git-push", "ci-main", "disk", "containers", "builds-stuck"):
     mod.REGISTRY.checks()[k]["run"] = (lambda: {"status": "ok", "summary": "fake"})
 # The background monitor's first run probes the real disk: on a host over its limit it tries the real Auto fix (mode 'on'

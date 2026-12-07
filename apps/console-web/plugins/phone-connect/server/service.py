@@ -865,7 +865,7 @@ def ensure_health() -> bool:
     if reg is None:
         return False
     try:
-        reg.register({"id": HEALTH_ID, "label": "Phone Connect (phone paired and online)", "service": "phone", "order": 45, "severity": "warn",
+        reg.register({"id": HEALTH_ID, "label": "Phone Connect (phone paired and online)", "service": "phone", "order": 45, "severity": "error",  # an offline phone can be red (a check filed as warn is capped at amber)
                       "run": lambda: health_probe(),
                       "breaks": "Without a paired, online phone, notifications, approval prompts on the phone, open-a-page and the audio recorder can't reach you.",
                       "instructions": [f"Install or update the Phone Connect app ({MIN_APP} or newer) on the phone: {APP_WHERE}.",
