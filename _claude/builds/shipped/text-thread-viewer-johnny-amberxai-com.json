@@ -1,0 +1,437 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-text-thread-viewer-johnny-amberxai-com",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-06T23:00:29Z",
+ "build": {
+  "id": "text-thread-viewer-johnny-amberxai-com",
+  "title": "Text thread viewer at johnny.amberxai.com",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "WHAT IT IS\nA small private site at https://johnny.amberxai.com where Brett uploads a text-message backup (the XML file from the Android app SMS Backup & Restore), and it turns each conversation into a nice chat-style web page. An admin area lists every thread he has made, and he can create a shareable link to just one conversation. He will reuse it for future backups.\n\nWHY\nHis backup is over 400 MB (photos and videos inside), too big to attach to a chat, and he wants to keep and share whole threads (thousands of messages) without scrolling or screen recording.\n\nPARTS\n1. Site and DNS\n- New service on the VPS behind Coolify's Traefik (same label pattern as deploy/install.sh), HTTPS with the letsencrypt resolver.\n- DNS: A record johnny.amberxai.com -> the VPS, in the amberxai.com zone at Hostinger. The Hostinger connector needs Brett to sign in again before the record can be made.\n- Admin pages sit behind axHub's sign-in wall (Traefik forwardAuth, like the console). Only share links are public.\n\n2. Upload\n- Admin page with a file field (and drag and drop) for the XML.\n- Chunked, resumable upload so 400 MB to 2 GB files work from a phone on mobile data; progress bar; survives a dropped connection.\n- Files land in a private folder on the VPS, never in a public web folder.\n\n3. Import\n- Streaming parser (never loads the whole file in memory) for the SMS Backup & Restore format: <sms> rows, <mms> rows with <parts> and <addrs>. RCS chats arrive as mms rows and must be kept.\n- Decodes XML entities including emoji written as numeric entities; skips smil parts.\n- Pulls photos, videos, audio and other attachments out of the base64 data into files on disk.\n- Splits the backup into conversations by who is in them (one-to-one and group), using contact names when present, numbers otherwise.\n- Import report: how many SMS, how many MMS/RCS, how many attachments, per conversation and in total, next to the count the backup file itself claims, so missing messages are obvious.\n- Importing a newer backup of the same conversation adds only the new messages (no duplicates).\n\n4. Admin (the administration screen)\n- List of all imports and all threads: name, numbers, message count, first and last date, size, share-link state. Uses the shared grid library.\n- Per thread: open, rename, delete, create share link, copy link, revoke link.\n- Share link: long random token, optional expiry date, optional passcode. Revoking kills it at once.\n\n5. Thread page\n- Chat bubbles (his messages right, theirs left), sender names in groups, timestamps in Eastern, day dividers.\n- Photos, videos and audio inline, loaded lazily; tap a photo to see it full size.\n- Loads long threads in pages as you scroll so thousands of messages stay fast on a phone.\n- Search inside the thread and jump to a date.\n- The shared version is read-only, shows only that one conversation, is marked noindex, and serves media only through the share token.\n\n6. API and console screen\n- API for everything the admin does: upload, list imports, list threads, thread messages, rename, delete, create/revoke share link.\n- Console screen (plugin \"Text Threads\") listing the threads and their share links with the same actions, drivable by voice.\n\nNOT IN THIS BUILD\n- Docs (later, own build).\n- Pulling messages straight off the phone; the backup file is always uploaded by Brett.\n\nDONE WHEN\n- Brett uploads his 400 MB+ backup from his phone, the report shows every message counted (SMS plus MMS/RCS), the thread opens as a chat page with pictures, and a share link opens just that conversation for someone who is not signed in.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Text thread viewer at johnny.amberxai.com: step s19\n\nBuild text-thread-viewer-johnny-amberxai-com (Pipeline 2.0), step s19 of 27. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/text-thread-viewer-johnny-amberxai-com--s19 (already cut from main) · branch claude/text-thread-viewer-johnny-amberxai-com--s19.\n\n## Your step\nBuild the chat page core in apps/text-threads/web/src/thread/ and the admin view apps/text-threads/web/src/views/Thread.tsx (route {path: '/threads/:id', title: 'Thread'}; renders ThreadPage with base = /api/threads/<id> and the thread name from GET /api/threads/{id}). src/thread/ThreadPage.tsx (default export, props {base: string, title: string, readOnly?: boolean}) reads GET <base>/messages?before=&after=&around=&limit= -> {messages: [{id, kind, direction in|out, senderNumber, senderName, body, sentAt (ms UTC), attachments: [{id, contentType, filename, size}]}], hasMoreBefore, hasMoreAfter}. Chat bubbles: out messages right, in messages left, sender names on group threads, timestamps in America/New_York, day dividers. It opens at the newest messages and loads older and newer pages as you scroll (IntersectionObserver sentinels, scroll position kept when a page is prepended, far-off pages dropped from the DOM) so thousands of messages stay fast on a phone. It exposes jumpTo({around} | {messageId}) for search. Two optional slots are loaded by glob because parallel steps build them: import.meta.glob('./media/Attachments.tsx') (props {base, attachments}; fall back to plain download links <base>/media/<id>) and import.meta.glob('./search/SearchBar.tsx') (props {base, onJump}; render nothing when absent). Styles in src/thread/thread.css with --fx tokens only (bubble colours from theme tokens); framework controls only.\n\nFiles: apps/text-threads/web/src/thread/ThreadPage.tsx, apps/text-threads/web/src/thread/Bubble.tsx, apps/text-threads/web/src/thread/DayDivider.tsx, apps/text-threads/web/src/thread/paging.ts, apps/text-threads/web/src/thread/thread.css, apps/text-threads/web/src/views/Thread.tsx. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nWHAT IT IS\nA small private site at https://johnny.amberxai.com where Brett uploads a text-message backup (the XML file from the Android app SMS Backup & Restore), and it turns each conversation into a nice chat-style web page. An admin area lists every thread he has made, and he can create a shareable link to just one conversation. He will reuse it for future backups.\n\nWHY\nHis backup is over 400 MB (photos and videos inside), too big to attach to a chat, and he wants to keep and share whole threads (thousands of messages) without scrolling or screen recording.\n\nPARTS\n1. Site and DNS\n- New service on the VPS behind Coolify's Traefik (same label pattern as deploy/install.sh), HTTPS with the letsencrypt resolver.\n- DNS: A record johnny.amberxai.com -> the VPS, in the amberxai.com zone at Hostinger. The Hostinger connector needs Brett to sign in again before the record can be made.\n- Admin pages sit behind axHub's sign-in wall (Traefik forwardAuth, like the console). Only share links are public.\n\n2. Upload\n- Admin page with a file field (and drag and drop) for the XML.\n- Chunked, resumable upload so 400 MB to 2 GB files work from a phone on mobile data; progress bar; survives a dropped connection.\n- Files land in a private folder on the VPS, never in a public web folder.\n\n3. Import\n- Streaming parser (never loads the whole file in memory) for the SMS Backup & Restore format: <sms> rows, <mms> rows with <parts> and <addrs>. RCS chats arrive as mms rows and must be kept.\n- Decodes XML entities including emoji written as numeric entities; skips smil parts.\n- Pulls photos, videos, audio and other attachments out of the base64 data into files on disk.\n- Splits the backup into conversations by who is in them (one-to-one and group), using contact names when present, numbers otherwise.\n- Import report: how many SMS, how many MMS/RCS, how many attachments, per conversation and in total, next to the count the backup file itself claims, so missing messages are obvious.\n- Importing a newer backup of the same conversation adds only the new messages (no duplicates).\n\n4. Admin (the administration screen)\n- List of all imports and all threads: name, numbers, message count, first and last date, size, share-link state. Uses the shared grid library.\n- Per thread: open, rename, delete, create share link, copy link, revoke link.\n- Share link: long random token, optional expiry date, optional passcode. Revoking kills it at once.\n\n5. Thread page\n- Chat bubbles (his messages right, theirs left), sender names in groups, timestamps in Eastern, day dividers.\n- Photos, videos and audio inline, loaded lazily; tap a photo to see it full size.\n- Loads long threads in pages as you scroll so thousands of messages stay fast on a phone.\n- Search inside the thread and jump to a date.\n- The shared version is read-only, shows only that one conversation, is marked noindex, and serves media only through the share token.\n\n6. API and console screen\n- API for everything the admin does: upload, list imports, list threads, thread messages, rename, delete, create/revoke share link.\n- Console screen (plugin \"Text Threads\") listing the threads and their share links with the same actions, drivable by voice.\n\nNOT IN THIS BUILD\n- Docs (later, own build).\n- Pulling messages straight off the phone; the backup file is always uploaded by Brett.\n\nDONE WHEN\n- Brett uploads his 400 MB+ backup from his phone, the report shows every message counted (SMS plus MMS/RCS), the thread opens as a chat page with pictures, and a share link opens just that conversation for someone who is not signed in.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-text-thread-viewer-johnny-amberxai-com--s19--gina",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-06T18:19:46.722Z",
+   "endedAt": "2026-12-06T18:36:17.191Z",
+   "exit": 0,
+   "costUsd": 4.7132
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Scaffold the new project apps/text-threads (project name text-threads, site johnny.amberxai.com): a valid project.manifest.json (project-manifest@1, check with node framework/cli/project.mjs validate --all), README.md describing the layout (server/ = FastAPI, web/ = React on AXF, data in Postgres plus a private data folder), _claude/ folder, server/__init__.py, server/requirements.txt (fastapi, uvicorn, psycopg, lxml, pytest, httpx) and server/config.py: a Config dataclass read from env with data_dir (TT_DATA_DIR, default ~/hub/data/text-threads; uploads/ and media/ live under it, never in a web folder), database_url (TT_DATABASE_URL), public_url (default https://johnny.amberxai.com), chunk_bytes (default 5 MB), own_numbers (TT_OWN_NUMBERS, comma list, optional). Touch nothing else under apps/text-threads.",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-12-06T18:19:46.722Z",
+   "doneAt": "2026-12-06T17:58:49.287Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Write the server entry apps/text-threads/server/main.py plus context.py, auth.py and routers/__init__.py. Other steps add files in parallel, so load everything by discovery with lazy imports and never import a sibling by name at module top. main.py builds ctx (context.py: Ctx with .store, .config, .require_admin); the store comes from server.store.open_store(config) and config from server.config.Config, both imported inside the startup function. It then imports every module in server/routers/ (pkgutil) and includes module.build_router(ctx) -> APIRouter. auth.py: require_admin is a FastAPI dependency that accepts the request only when the identity header set by axHub's forwardAuth is present (read how apps/console-web/server does it), with TT_DEV_ADMIN=1 for local runs. main.py also serves the built web app from ../web/dist with SPA fallback (GET /s/{token} and any non-/api path return index.html), adds X-Robots-Tag: noindex, nofollow on /s/ and /api/share/ responses, and exposes GET /api/health. Tests in server/tests/test_main.py use a temp routers package and a fake store.",
+   "model": "Fable",
+   "estimate": "13 min",
+   "estimateMin": 13,
+   "startedAt": "2026-12-06T17:58:49.287Z",
+   "doneAt": "2026-12-06T17:59:59.350Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Design the Postgres schema and the store core for the text thread viewer (no JSON data files). apps/text-threads/server/schema.sql holds idempotent migrations for: tt_imports(id, filename, size_bytes, status uploaded|importing|done|failed, claimed_count, sms_count, mms_count, attachment_count, new_messages, error, created_at, finished_at); tt_threads(id, key unique, name, custom_name, numbers text[], is_group, message_count, first_at, last_at, media_bytes); tt_messages(id, thread_id, dedupe, kind sms|mms, direction in|out, sender_number, sender_name, body, sent_at bigint ms UTC, import_id, unique(thread_id, dedupe), index(thread_id, sent_at, id), full-text or trigram index on body); tt_attachments(id, message_id, seq, content_type, filename, path relative to data_dir, size_bytes); tt_shares(id, thread_id, token_hash unique, passcode_hash, expires_at, revoked_at, created_at); tt_import_threads(import_id, thread_id, sms, mms, attachments, new_messages). server/store.py: open_store(config) -> Store, connection pool, applies schema.sql, and the Store class is assembled from every class named *Mixin found in server/store_parts/*.py (discovery, so another step can add files there). Write server/store_parts/__init__.py and store_parts/imports.py with ImportsMixin: create_import(filename, size)->id, update_import(id, **fields), list_imports(), get_import(id) (includes per-thread counts with thread names), upsert_thread(key, numbers, name, is_group)->thread_id, add_message(thread_id, msg, import_id)->message id or None when the dedupe key already exists (msg keys: dedupe, kind, direction, sender_number, sender_name, body, sent_at), add_attachment(message_id, seq, content_type, filename, path, size_bytes), refresh_thread_stats(thread_id), set_import_thread_counts(import_id, thread_id, sms, mms, attachments, new_messages). Tests in server/tests/test_store_imports.py run against TT_TEST_DATABASE_URL and skip when it is unset.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:01:26.709Z",
+   "doneAt": "2026-12-06T18:02:32.437Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Add the read side of the store as two mixin files that server/store.py (another step) discovers by class name *Mixin; each class uses self.conn() for a psycopg connection and must not import store.py. Tables (made by another step): tt_threads(id, key, name, custom_name, numbers text[], is_group, message_count, first_at, last_at, media_bytes), tt_messages(id, thread_id, dedupe, kind, direction, sender_number, sender_name, body, sent_at bigint ms UTC, import_id), tt_attachments(id, message_id, seq, content_type, filename, path, size_bytes), tt_shares(id, thread_id, token_hash, passcode_hash, expires_at, revoked_at, created_at). apps/text-threads/server/store_parts/threads.py ThreadsMixin: list_threads() (each with its live share or None), get_thread(id), rename_thread(id, name) (sets custom_name), delete_thread(id) -> list of attachment paths to remove (cascades messages, attachments, shares), list_messages(thread_id, before=None, after=None, around=None, limit=100) -> {messages, has_more_before, has_more_after} ordered by sent_at,id with each message's attachments (before/after are message ids, around is a ms timestamp for jump to date), search_messages(thread_id, q, limit=50), get_attachment(id) (includes thread_id). store_parts/shares.py SharesMixin: create_share(thread_id, token_hash, passcode_hash, expires_at)->id, get_share_by_token_hash(h), list_shares(thread_id=None), revoke_share(id). Tests in server/tests/test_store_read.py create the tables they need themselves, use TT_TEST_DATABASE_URL and skip when it is unset.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T17:59:59.350Z",
+   "doneAt": "2026-12-06T18:00:21.720Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Write the streaming parser apps/text-threads/server/parser.py for the SMS Backup & Restore XML format, with no imports from sibling modules. iter_backup(path) is a generator using incremental parsing (lxml or xml.etree iterparse with huge_tree, clearing each element after use) so a 2 GB file never sits in memory. It first yields {type: header, claimed_count} from the smses count attribute, then one dict per message. sms rows: {type: sms, addresses: [address], direction: in|out from the type attribute, date_ms, body, contact_name}. mms rows (RCS chats arrive as mms and must be kept): {type: mms, addresses from addrs/addr, each {number, role from|to|cc by the addr type 137/151/130}, direction from msg_box, date_ms, contact_name, body = the text/plain parts joined, parts: [{seq, content_type, name, data_b64}] for every non-text part}; skip application/smil parts. Decode XML entities including emoji written as numeric entities and as surrogate pairs (&#55357;&#56832; must become one emoji), and treat contact_name (Unknown) and the literal null as empty. Add a small fixture server/tests/fixtures/sample-backup.xml (sms in and out, a group mms with a tiny base64 png, an RCS style mms, a smil part, entity emoji) and server/tests/test_parser.py.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:00:21.720Z",
+   "doneAt": "2026-12-06T18:01:26.709Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Write apps/text-threads/server/media.py (no sibling imports): save_part(data_b64, content_type, name, dest_dir, stem) decodes the base64 in chunks to a file under dest_dir (a private folder, media/<thread id>/), picks a safe filename and extension from the content type or the given name (never trusts the name for the path), and returns {filename, path (relative to the data dir root passed in), content_type, size_bytes}; identical bytes written twice for the same stem do not make a second file. Also kind_of(content_type) -> image|video|audio|file, remove_files(data_dir, paths) for thread deletes, and open_range(data_dir, path, range_header) returning what a FastAPI route needs to serve the file with HTTP Range support (video seeking on a phone), refusing any path that leaves data_dir. Tests in server/tests/test_media.py.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T18:09:32.053Z",
+   "doneAt": "2026-12-06T18:09:44.364Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "Write apps/text-threads/server/conversations.py (pure functions, no sibling imports) that decides which conversation a parsed message belongs to. normalize_number(raw) (strip formatting, US numbers to +1XXXXXXXXXX, keep short codes and email senders as they are); participants(msg, own_numbers) -> the other people's numbers for an sms dict {addresses: [address]} or an mms dict {addresses: [{number, role from|to|cc}], direction in|out}; infer_own_numbers(messages sample) for when own_numbers is not configured (the from address on outgoing mms, the address present in every group); thread_key(numbers) -> the sorted normalized numbers joined with commas (one-to-one and group); thread_name(contact_name, numbers) uses the backup's contact names when present, numbers otherwise; sender_of(msg, own_numbers) -> (sender_number, sender_name or None, direction); dedupe_key(msg) -> sha256 over kind, date_ms, sender, body and the part count and sizes, so importing a newer backup adds only new messages. Tests in server/tests/test_conversations.py cover one-to-one, group, RCS group, mixed number formats and the same message in two backups.",
+   "model": "Fable",
+   "estimate": "13 min",
+   "estimateMin": 13,
+   "startedAt": "2026-12-06T18:08:21.795Z",
+   "doneAt": "2026-12-06T18:09:32.053Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "Write the import job apps/text-threads/server/importer.py. run_import(path, import_id, store, config, parse=None, conv=None, media=None) imports its siblings lazily inside the function (server.parser.iter_backup, server.conversations, server.media) so tests can pass fakes; they are built in parallel steps. Contracts: iter_backup(path) yields {type: header, claimed_count} then message dicts {type: sms|mms, addresses, direction, date_ms, body, contact_name, parts: [{seq, content_type, name, data_b64}]}; conversations has participants, thread_key, thread_name, sender_of, dedupe_key, infer_own_numbers; media.save_part(data_b64, content_type, name, dest_dir, stem) -> {filename, path, content_type, size_bytes}; store has update_import, upsert_thread(key, numbers, name, is_group), add_message(thread_id, msg, import_id) -> id or None for a duplicate, add_attachment, refresh_thread_stats, set_import_thread_counts(import_id, thread_id, sms, mms, attachments, new_messages). The job streams the file once, sets status importing then done or failed with the error, saves attachments only for messages that were new, and writes the import report: totals of SMS, MMS/RCS, attachments and new messages, per thread and overall, next to claimed_count, so a shortfall is obvious. Add start_import_background(...) (a thread, one import at a time) for the upload route. Tests in server/tests/test_importer.py use fakes and prove a second import of the same data adds nothing.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:09:51.169Z",
+   "doneAt": "2026-12-06T18:10:11.888Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s9",
+   "text": "Write the chunked, resumable upload API in apps/text-threads/server/routers/uploads.py with its disk helper server/upload_store.py. The file exposes build_router(ctx) -> APIRouter (ctx.store, ctx.config with data_dir and chunk_bytes, ctx.require_admin as a FastAPI dependency on every route); main.py in another step discovers it. Routes: POST /api/uploads {filename, size, fingerprint} -> {id, chunkBytes, received: []} (the same fingerprint returns the unfinished upload so a dropped phone connection resumes); PUT /api/uploads/{id}/chunks/{n} with the raw body streamed to data_dir/uploads/<id>/ (idempotent per chunk, size checked); GET /api/uploads/{id} -> received chunk numbers; POST /api/uploads/{id}/complete assembles the file in the private folder without loading it in memory, checks the total size, calls ctx.store.create_import(filename, size) and starts the import with server.importer.start_import_background (imported lazily inside the handler), returning {importId}; DELETE /api/uploads/{id}. Upload bookkeeping lives on disk as chunk files only (no JSON state files; received chunks are read from the folder). Files up to 2 GB must work. Tests in server/tests/test_uploads.py use a fake ctx.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:09:44.364Z",
+   "doneAt": "2026-12-06T18:09:51.169Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s10",
+   "text": "Write apps/text-threads/server/routers/imports.py: build_router(ctx) -> APIRouter (ctx.store, ctx.require_admin on every route; discovered by main.py in another step). GET /api/imports -> ctx.store.list_imports() as camelCase rows {id, filename, sizeBytes, status, claimedCount, smsCount, mmsCount, attachmentCount, newMessages, error, createdAt, finishedAt}; GET /api/imports/{id} -> the same plus the report: threads [{threadId, name, sms, mms, attachments, newMessages}], totals, and missing = claimedCount minus (smsCount + mmsCount) so a shortfall shows. 404 for an unknown id. Tests in server/tests/test_imports_api.py with a fake store.",
+   "model": "Opus",
+   "estimate": "8 min",
+   "estimateMin": 8,
+   "startedAt": "2026-12-06T18:02:32.437Z",
+   "doneAt": "2026-12-06T18:07:12.600Z",
+   "actualMin": 5,
+   "done": true
+  },
+  {
+   "id": "s11",
+   "text": "Write the admin thread API apps/text-threads/server/routers/threads.py: build_router(ctx) -> APIRouter, ctx.require_admin on every route, store calls through ctx.store (fake it in tests; it is built in another step). GET /api/threads -> [{id, name, numbers, isGroup, messageCount, firstAt, lastAt, mediaBytes, share: {id, expiresAt, hasPasscode} or null}]; GET /api/threads/{id}; PATCH /api/threads/{id} {name} -> store.rename_thread; DELETE /api/threads/{id} -> store.delete_thread then server.media.remove_files(data_dir, paths) (lazy import); GET /api/threads/{id}/messages?before=&after=&around=&limit= -> {messages: [{id, kind, direction, senderNumber, senderName, body, sentAt (ms UTC), attachments: [{id, contentType, filename, size}]}], hasMoreBefore, hasMoreAfter} from store.list_messages; GET /api/threads/{id}/search?q= -> store.search_messages; GET /api/threads/{id}/media/{attachmentId} serves the file with Range support through server.media.open_range (lazy import) after checking the attachment belongs to that thread (store.get_attachment returns thread_id and path). Tests in server/tests/test_threads_api.py.",
+   "model": "Opus",
+   "estimate": "14 min",
+   "estimateMin": 14,
+   "startedAt": "2026-12-06T18:07:12.600Z",
+   "doneAt": "2026-12-06T18:08:21.795Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s12",
+   "text": "Write share-link logic and its admin API. apps/text-threads/server/sharing.py (pure, no sibling imports): new_token() = secrets.token_urlsafe(32); token_hash(token) = sha256 hex (only the hash is stored); hash_passcode(p) -> scrypt$<salt hex>$<hash hex> (n=2**14, r=8, p=1); check_passcode(p, stored) in constant time; is_live(share, now) false when revoked_at is set or expires_at has passed; sign_unlock(token_hash, secret) and verify_unlock(...) for the cookie a passcode unlock sets (HMAC, secret from TT_SHARE_SECRET). apps/text-threads/server/routers/shares.py: build_router(ctx) with ctx.require_admin on every route: POST /api/threads/{id}/shares {expiresAt?, passcode?} -> {id, token, url: <config.public_url>/s/<token>, expiresAt, hasPasscode} (the token is returned once; an existing live share of the thread is revoked first); GET /api/shares -> every share with its thread name and state live|expired|revoked; DELETE /api/shares/{id} -> store.revoke_share, effective at once. Store methods (another step): create_share(thread_id, token_hash, passcode_hash, expires_at), list_shares(thread_id=None), revoke_share(id). Tests in server/tests/test_sharing.py and test_shares_api.py with a fake store.",
+   "model": "Opus",
+   "estimate": "13 min",
+   "estimateMin": 13,
+   "startedAt": "2026-12-06T18:10:11.888Z",
+   "doneAt": "2026-12-06T18:13:42.880Z",
+   "actualMin": 4,
+   "done": true
+  },
+  {
+   "id": "s13",
+   "text": "Write the public, read-only share API apps/text-threads/server/routers/public.py: build_router(ctx) with NO admin dependency, since these are the only routes open to people who are not signed in. Every route resolves the token with server.sharing.token_hash and is_live and ctx.store.get_share_by_token_hash (import server.sharing lazily inside handlers; tests monkeypatch it) and answers 404 for unknown, revoked or expired links, so a revoke kills it at once. Routes: GET /api/share/{token} -> {needsPasscode, thread: {name, isGroup, messageCount, firstAt, lastAt}} (the thread only when unlocked or there is no passcode; never the thread id, other threads or phone numbers beyond that conversation's senders); POST /api/share/{token}/unlock {passcode} -> sets an HttpOnly, Secure, SameSite=Lax cookie from sharing.sign_unlock, with a simple per-token attempt limit; GET /api/share/{token}/messages?before=&after=&around=&limit= and GET /api/share/{token}/search?q= with the same shapes as the admin thread API ({messages: [{id, kind, direction, senderNumber, senderName, body, sentAt, attachments: [{id, contentType, filename, size}]}], hasMoreBefore, hasMoreAfter}); GET /api/share/{token}/media/{attachmentId} serves a file through server.media.open_range (lazy import) only when the attachment's thread_id is the share's thread. All responses carry X-Robots-Tag: noindex, nofollow and Cache-Control: private. Tests in server/tests/test_public_api.py cover revoked, expired, wrong passcode and media from another thread.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:13:42.880Z",
+   "doneAt": "2026-12-06T18:15:17.614Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s14",
+   "text": "Create the web app shell at apps/text-threads/web with the AXF react-ts template (node framework/cli/axf.mjs init or the template's way; baked src/axf, axf.lock.json, landing/loading screen and settings interface as every AXF app gets). Views are built in parallel steps, so App.tsx must not import any by name: it loads routes with import.meta.glob('./views/*.tsx', {eager: true}); each view module exports route = {path, title, public?: boolean, nav?: boolean} and a default component. Use a small path router (react-router or the framework's) supporting :params; routes with public: true (the shared page /s/:token) render with no admin chrome and no navigation, and index.html carries a robots noindex meta tag. Admin chrome is the framework AppShell with a nav menu built from routes with nav: true; framework controls and --fx tokens only, no hardcoded sizes or colours. vite.config.ts proxies /api to :7095 in dev and builds to dist/. Add a placeholder views/Home.tsx redirecting / to /threads, package.json scripts (dev, build, typecheck), and make sure npm run build and typecheck pass with only this view present.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:15:17.614Z",
+   "doneAt": "2026-12-06T18:18:11.751Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s15",
+   "text": "Build the upload page for the text thread viewer web app (the shell is built in a parallel step; create only these files and import the framework from the app's baked src/axf path as apps/demo does). apps/text-threads/web/src/views/Upload.tsx exports route = {path: '/upload', title: 'Upload', nav: true} and a default component: a file field plus drag and drop for the SMS Backup & Restore XML, a progress bar with sent / total and speed, Pause / Resume, and a clear done state linking to the import report (/imports/:id). apps/text-threads/web/src/upload/chunkUploader.ts does the work against the API: POST /api/uploads {filename, size, fingerprint (name + size + lastModified)} -> {id, chunkBytes, received}; PUT /api/uploads/{id}/chunks/{n} with file.slice bodies (never read the whole file into memory; 400 MB to 2 GB from a phone); retries with backoff on network errors, resumes after a dropped connection or a page reload by asking GET /api/uploads/{id} for the received chunks; POST /api/uploads/{id}/complete -> {importId}. Framework controls (Button, progress, Container) and --fx tokens only, with phone-sized tap targets. Add a unit test for the chunk planner and resume logic in src/upload/chunkUploader.test.ts.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:21:24.533Z",
+   "doneAt": "2026-12-06T18:21:50.729Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s16",
+   "text": "Build the admin threads list apps/text-threads/web/src/views/Threads.tsx (export route = {path: '/threads', title: 'Threads', nav: true} and a default component; the shell is a parallel step, import the framework from the baked src/axf path). It shows every thread from GET /api/threads ([{id, name, numbers, isGroup, messageCount, firstAt, lastAt, mediaBytes, share: {id, expiresAt, hasPasscode} or null}]) in the shared grid library (the framework DataGrid): name, numbers, message count, first and last date in Eastern time, size, share-link state; sortable and filterable, usable on a phone. Row actions: Open (/threads/:id), Rename (PATCH /api/threads/{id} {name}), Delete with a confirm (DELETE /api/threads/{id}), and Share, which opens the share dialog when it exists: load it with import.meta.glob('../share/ShareDialog.tsx') (a parallel step builds it; props {threadId, threadName, share, onClose, onChanged}) and hide the Share action when the glob is empty. Keep helpers in src/threads/ (formatters, row model). Framework controls and --fx tokens only.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:27:55.844Z",
+   "doneAt": "2026-12-06T18:28:14.731Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s17",
+   "text": "Build the imports pages for the web app in two view files (the shell is a parallel step; import the framework from the baked src/axf path). apps/text-threads/web/src/views/Imports.tsx: route {path: '/imports', title: 'Imports', nav: true}, a DataGrid of GET /api/imports rows {id, filename, sizeBytes, status, claimedCount, smsCount, mmsCount, attachmentCount, newMessages, error, createdAt, finishedAt}, polling while one is importing. apps/text-threads/web/src/views/ImportReport.tsx: route {path: '/imports/:id', title: 'Import report'}, from GET /api/imports/{id}: totals of SMS, MMS/RCS, attachments and new messages next to the count the backup file claims, a plain warning when missing is above zero, and a per-thread grid {threadId, name, sms, mms, attachments, newMessages} with a link to each thread. Shared formatters go in src/imports/. Framework controls and --fx tokens only.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T18:21:50.729Z",
+   "doneAt": "2026-12-06T18:22:43.335Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s18",
+   "text": "Build the share-link dialog apps/text-threads/web/src/share/ShareDialog.tsx (default export; props {threadId, threadName, share: {id, expiresAt, hasPasscode} | null, onClose, onChanged}); the threads list in a parallel step loads it by glob, so create only files in src/share/. No live link: a form with optional expiry date and optional passcode, Create -> POST /api/threads/{id}/shares {expiresAt?, passcode?} -> {id, token, url, expiresAt, hasPasscode}; show the url once with Copy link (clipboard, with a fallback select-all field) and a note that it cannot be shown again. Live link: its state (expires when, passcode yes or no), Create a new link (replaces the old one) and Revoke with a confirm -> DELETE /api/shares/{id}. Use the framework dialog, Button, TextField and date controls from the baked src/axf path, --fx tokens only. Add src/share/api.ts for the three calls and a small test of the request builder.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T18:18:11.751Z",
+   "doneAt": "2026-12-06T18:21:24.533Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s19",
+   "text": "Build the chat page core in apps/text-threads/web/src/thread/ and the admin view apps/text-threads/web/src/views/Thread.tsx (route {path: '/threads/:id', title: 'Thread'}; renders ThreadPage with base = /api/threads/<id> and the thread name from GET /api/threads/{id}). src/thread/ThreadPage.tsx (default export, props {base: string, title: string, readOnly?: boolean}) reads GET <base>/messages?before=&after=&around=&limit= -> {messages: [{id, kind, direction in|out, senderNumber, senderName, body, sentAt (ms UTC), attachments: [{id, contentType, filename, size}]}], hasMoreBefore, hasMoreAfter}. Chat bubbles: out messages right, in messages left, sender names on group threads, timestamps in America/New_York, day dividers. It opens at the newest messages and loads older and newer pages as you scroll (IntersectionObserver sentinels, scroll position kept when a page is prepended, far-off pages dropped from the DOM) so thousands of messages stay fast on a phone. It exposes jumpTo({around} | {messageId}) for search. Two optional slots are loaded by glob because parallel steps build them: import.meta.glob('./media/Attachments.tsx') (props {base, attachments}; fall back to plain download links <base>/media/<id>) and import.meta.glob('./search/SearchBar.tsx') (props {base, onJump}; render nothing when absent). Styles in src/thread/thread.css with --fx tokens only (bubble colours from theme tokens); framework controls only.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:35:48.387Z",
+   "doneAt": "2026-12-06T18:35:55.161Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s20",
+   "text": "Build inline media for the chat page in apps/text-threads/web/src/thread/media/ only (the chat page in a parallel step loads ./media/Attachments.tsx by glob). Attachments.tsx: default export, props {base: string, attachments: [{id, contentType, filename, size}]}; every file URL is <base>/media/<id> (base is /api/threads/<id> for admin or /api/share/<token> for a shared page, so shared media only ever goes through the share token). Images lazy (loading=lazy, reserved box so the scroll does not jump), several images as a grid; videos as <video controls preload=none>; audio as <audio controls preload=none>; anything else as a named download chip with its size. Lightbox.tsx: tap a photo to see it full size, with swipe or arrows between that message's photos, pinch-zoom left to the browser, Escape or tap outside to close, built on the framework dialog/overlay from the baked src/axf path. --fx tokens only in media.css.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T18:22:43.335Z",
+   "doneAt": "2026-12-06T18:27:55.844Z",
+   "actualMin": 5,
+   "done": true
+  },
+  {
+   "id": "s21",
+   "text": "Build search and jump to date for the chat page in apps/text-threads/web/src/thread/search/ only (the chat page in a parallel step loads ./search/SearchBar.tsx by glob). SearchBar.tsx: default export, props {base: string, onJump: (target: {messageId: number} | {around: number}) => void}. A compact bar with a search field (debounced GET <base>/search?q= -> {messages: [{id, body, sentAt, senderName, direction}]}), a results list with the match highlighted and its Eastern date, tap = onJump({messageId}); and a date picker whose pick calls onJump({around: <ms of that day's start in America/New_York>}). Works on a phone (the results open as a sheet), framework TextField, Button and date control from the baked src/axf path, --fx tokens only. Add a unit test for the Eastern day-start maths across a DST change.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T18:31:43.992Z",
+   "doneAt": "2026-12-06T18:31:54.368Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s22",
+   "text": "Build the public shared page apps/text-threads/web/src/views/Shared.tsx: export route = {path: '/s/:token', title: 'Conversation', public: true} (the shell in a parallel step draws public routes with no admin chrome) and a default component. It calls GET /api/share/{token} -> {needsPasscode, thread: {name, isGroup, messageCount, firstAt, lastAt} | undefined}; a 404 shows a plain 'This link is no longer available' screen; needsPasscode shows a passcode form -> POST /api/share/{token}/unlock {passcode} (cookie set by the server), with a wrong-passcode message. Once open it renders the chat page read-only with base = /api/share/<token>: load it with import.meta.glob('../thread/ThreadPage.tsx') (built in a parallel step; props {base, title, readOnly}), showing only that one conversation and no links into the admin. Set document.title to the thread name and make sure a robots noindex meta tag is present. Helpers in src/shared/. Framework controls and --fx tokens only.",
+   "model": "Fable",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-12-06T18:28:14.731Z",
+   "doneAt": "2026-12-06T18:31:43.992Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s23",
+   "text": "Write the deployment for johnny.amberxai.com. apps/text-threads/Dockerfile (repo root as build context: build web/ with Node, run server/ with Python and uvicorn on :7095, serving web/dist) and apps/text-threads/docker-compose.yml with the app plus its own Postgres (TT_DATABASE_URL), the private data volume at ~/hub/data/text-threads (uploads and media, never a public web folder) and secrets from env only (TT_SHARE_SECRET generated by the installer into the service's env file, chmod 600, never committed). deploy/install-text-threads.sh sources framework/deploy/axf-deploy.sh and follows the label pattern of deploy/install.sh and deploy/install-console.sh: Traefik router for Host(johnny.amberxai.com) on websecure with the letsencrypt resolver and the axHub sign-in wall as a forwardAuth middleware (same as the console), plus a second higher-priority router WITHOUT the wall for exactly PathPrefix(/s/), PathPrefix(/api/share/) and the static asset paths the shared page needs; everything else, including /api/uploads and /api/threads, stays behind the wall. Raise body size and timeouts enough for 5 MB chunks. No nginx on 80/443. The script is idempotent, prints what it did, and has a --check mode that curls /api/health, a signed-out admin URL (must redirect to sign-in) and a signed-out /s/x (must answer without the wall). Do not run it against the live VPS in this step.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:35:09.657Z",
+   "doneAt": "2026-12-06T18:35:48.387Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s24",
+   "text": "Create the console plugin Text Threads, server side: apps/console-web/plugins/text-threads/ with plugin.json (id text-threads, description, builtWith {model, builtAt}, lifecycle with dataDir, opens main, view registration, settings as a sub-tab of Settings -> Plugins holding the service URL, default https://johnny.amberxai.com, and a service token name read from env), install.mjs, uninstall.mjs (--all leaves nothing; node framework/cli/plugin-lifecycle.mjs check text-threads must pass), README.md, notify.json if it sends anything, and server/routes.py: thin routes under /api/plugins/text-threads that call the Text Threads service API and return its JSON: GET threads, GET imports, GET imports/{id}, GET threads/{id}/messages, PATCH threads/{id} (rename), DELETE threads/{id} (destructive, needs confirm), POST threads/{id}/shares (create link), GET shares, DELETE shares/{id} (revoke). Declare each as a plugin command with a plain description so plugin-commands, MCP and voice can drive them (routes are read statically: literal paths, dashed ids). The server entry also loads server/health.py when that file exists (a parallel step adds it), with a guarded import. Follow apps/console-web/plugins/README.md and copy the shape of a small existing plugin. Test file server/test.py with the service mocked.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:31:54.368Z",
+   "doneAt": "2026-12-06T18:35:09.657Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s25",
+   "text": "Build the console screen of the Text Threads plugin in apps/console-web/plugins/text-threads/web/ only (the manifest and server routes are a parallel step; the view's entry file is web/TextThreadsView.tsx, default export, plus web/index.ts exporting the plugin's web library the way other console plugins do). A framework TabGroup with Threads, Share links and Imports. Threads: DataGrid of GET /api/plugins/text-threads/threads ({id, name, numbers, isGroup, messageCount, firstAt, lastAt, mediaBytes, share}) with a toolbar (role=toolbar, aria-label) and row actions Open (opens https://johnny.amberxai.com/threads/<id> in a new tab), Rename (PATCH threads/{id}), Delete (confirm; DELETE threads/{id}), Create share link (POST threads/{id}/shares {expiresAt?, passcode?} -> shows url once with Copy) and Revoke (DELETE shares/{id}). Share links: grid of GET shares with state live|expired|revoked and Revoke. Imports: grid of GET imports with the counted vs claimed totals. Every row and button registers a console-control target through the framework controls or data-axf-target so voice and Ctrl+K can drive it (check-console-control.mjs, check-toolbars.mjs, check-chrome-assets.mjs must pass). Framework controls and --fx tokens only, axp-text-threads class naming, fixed cell widths in the grids.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:47:29.126Z",
+   "doneAt": "2026-12-06T18:55:20.373Z",
+   "actualMin": 8,
+   "done": true
+  },
+  {
+   "id": "s26",
+   "text": "Add the health checks for the Text Threads site as apps/console-web/plugins/text-threads/server/health.py only (the plugin's server entry, built in a parallel step, loads this file when present; expose register(plugin_services)). Register with the systems check (plugin_services.get('axf.health@1').register, see apps/console-web/plugins/systems-check/README.md) two checks: (1) DNS: johnny.amberxai.com resolves to the VPS address the other amberxai.com app subdomains use; when it does not, the banner item says in plain words that the A record is missing and that the Hostinger connector needs Brett to sign in again before a session can create it, with the exact steps (sign in to the Hostinger connector, then the session adds A johnny -> the VPS with overwrite false and logs it in the DNS log on axHub, shared data dns/log.md); (2) site: https://johnny.amberxai.com/api/health answers, with an auto fix that runs deploy/install-text-threads.sh when the container is down. Checks must be cheap, time out fast and never raise. Add server/test_health.py with DNS and HTTP mocked.",
+   "model": "Opus",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-12-06T18:35:55.161Z",
+   "doneAt": "2026-12-06T18:38:27.890Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s27",
+   "text": "Tests and the report. Add apps/text-threads/server/tests/make_backup.py, a generator for a synthetic SMS Backup & Restore file of any size (--sms N --mms N --threads N --attachment-kb K, group and RCS style mms, entity emoji, a correct count attribute, and a --lie flag to claim more than it holds), and apps/text-threads/server/tests/test_end_to_end.py: with TT_TEST_DATABASE_URL set (skip otherwise) it boots the real app, uploads a generated backup in chunks with one dropped and resumed chunk, waits for the import, and asserts the report counts every SMS and MMS/RCS against the claimed count, the thread pages through its messages in order with attachments served, a re-import of a longer backup adds only the new messages, a share link opens that one conversation signed out and cannot reach another thread's media, and a revoked or expired link answers 404. Add apps/text-threads/test.sh running the server tests, the web typecheck and build, and the plugin tests. These files only import the app at run time, since the other steps land in the same PR. Write _claude/builds/reports/text-thread-viewer-johnny-amberxai-com.md: what was built and where, the route list, what is public and what is behind the sign-in wall, how to deploy (deploy/install-text-threads.sh), test results, and what still needs Brett: the Hostinger sign-in for the A record, then his real 400 MB+ upload from the phone as the final acceptance test, with the steps to check the report, a thread with pictures and a signed-out share link.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T18:38:27.890Z",
+   "doneAt": "2026-12-06T18:47:29.126Z",
+   "actualMin": 9,
+   "done": true
+  }
+ ],
+ "branch": "claude/text-thread-viewer-johnny-amberxai-com--s19",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1129,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1129"
+ },
+ "landedCommit": "",
+ "commits": [
+  "711ef96ce9c306912fb63a5a8dacc926e6f2c603",
+  "6125d22b14cd25ae35e372056ab6d18d3ce78c84"
+ ],
+ "mergedAt": "2026-12-06T22:51:08Z",
+ "landedAt": "2026-12-06T22:51:08Z",
+ "files": [
+  "_claude/THREADS.md",
+  "_claude/builds/shipped/fix-overlay-drop-down-mic-mute-call-2.json",
+  "apps/text-threads/web/src/thread/Bubble.tsx",
+  "apps/text-threads/web/src/thread/DayDivider.tsx",
+  "apps/text-threads/web/src/thread/ThreadPage.tsx",
+  "apps/text-threads/web/src/thread/paging.ts",
+  "apps/text-threads/web/src/thread/thread.css",
+  "apps/text-threads/web/src/views/Thread.tsx"
+ ],
+ "areas": [
+  {
+   "kind": "app",
+   "id": "text-threads",
+   "files": [
+    "apps/text-threads/web/src/thread/Bubble.tsx",
+    "apps/text-threads/web/src/thread/DayDivider.tsx",
+    "apps/text-threads/web/src/thread/ThreadPage.tsx",
+    "apps/text-threads/web/src/thread/paging.ts",
+    "apps/text-threads/web/src/thread/thread.css",
+    "apps/text-threads/web/src/views/Thread.tsx"
+   ]
+  },
+  {
+   "kind": "docs",
+   "id": "docs",
+   "files": [
+    "_claude/THREADS.md"
+   ]
+  },
+  {
+   "kind": "builds",
+   "id": "builds",
+   "files": [
+    "_claude/builds/shipped/fix-overlay-drop-down-mic-mute-call-2.json"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [
+  {
+   "id": "r-20261206-c8a1013f",
+   "name": "Text Threads: chat thread page",
+   "status": "waiting",
+   "group": "g-20261206-8b2b85f0",
+   "url": "/review/r-20261206-c8a1013f"
+  },
+  {
+   "id": "r-20261206-ce12a28a",
+   "name": "Thread search and jump to date",
+   "status": "waiting",
+   "group": "g-20261206-785b5e34",
+   "url": "/review/r-20261206-ce12a28a"
+  },
+  {
+   "id": "r-20261206-3502dac5",
+   "name": "Text Threads: threads list",
+   "status": "waiting",
+   "group": "g-20261206-b4300970",
+   "url": "/review/r-20261206-3502dac5"
+  },
+  {
+   "id": "r-20261206-2aeb8c2a",
+   "name": "Text Threads upload page",
+   "status": "waiting",
+   "group": "g-20261206-551f9cb1",
+   "url": "/review/r-20261206-2aeb8c2a"
+  }
+ ],
+ "cost": {
+  "usd": 4.7132,
+  "estimated": false,
+  "tokens": {
+   "input": 82,
+   "output": 467,
+   "cacheRead": 3268721,
+   "cacheWrite": 120423
+  }
+ },
+ "report": "",
+ "open": []
+}
