@@ -493,6 +493,19 @@
         "description": "Approve or deny one skip waiting for a decision ({id, decision: approve | deny}). Brett's own signed-in click only: the console token, sessions and agents are refused."
       },
       {
+        "id": "direct-merges",
+        "route": "GET /direct-merge",
+        "title": "Only the lander merges: direct merge orders",
+        "readOnly": true,
+        "description": "Every merge Brett ordered outside the lander (gate-direct-merge@1), newest first: PR, the head it was pinned to, who, why, when, merged or failed and the merge sha; plus whether the Only the lander merges rule is on and whether this caller may order one."
+      },
+      {
+        "id": "direct-merge",
+        "route": "POST /direct-merge",
+        "title": "Only the lander merges: merge one PR outside the lander (Brett only)",
+        "description": "Merge one PR outside the lander, pinned to one head ({pr, head: full sha, why}). Brett's own order only, from his signed-in console: the console token, sessions, agents, MCP, the CLI, voice and the VPS are refused (403). Drafts, forks, closed PRs, another base and a head that moved are refused; the merge and who ordered it go to History."
+      },
+      {
         "id": "settings",
         "route": "GET /settings",
         "title": "Gate: plugin settings",

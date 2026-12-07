@@ -24,6 +24,7 @@ import * as gate from '../../../../framework/core/gate-rules.mjs';
 import { createStore } from './gate-store.mjs';
 import { createLander } from './lander.mjs';
 import * as history from './history.mjs';
+import * as directMerge from './direct-merge.mjs';
 import { readRuns } from './build-rules-runner.mjs';
 import { BUILD_RULE_OPS, createBuildRulesOps } from './build-rules-api.mjs';
 
@@ -143,6 +144,8 @@ export function createGate(opts = {}) {
         if (!n) return fail('invalid', 'send pr, branch or snapshot');
         snap = lander.snapshot(n) || { number: n };
       }
+      // Brett's one-merge override for this PR (gate-direct-merge@1), when he ordered one
+      if (snap && !snap.override && snap.number) { const o = directMerge.forPr(store, snap.number); if (o) snap = { ...snap, override: o }; }
       const known = !!(snap && (snap.title || snap.head || snap.ci && snap.ci !== 'none'));
       const v = gate.evaluate(store.readRules(), snap, { at: store.iso() });
       // build rules (phase gate): a failing one blocks like a block rule
