@@ -75,6 +75,7 @@ rmSync(SINK, { force: true });
 const ev = await N.verifyBuild({ dir: build, session: 'axf-demo', build: 'demo-build' }, env);
 ok(ev.kind === 'signin' && ev.account === 'acct' && ev.build === 'demo-build' && ev.result === 'ok' && ev.sent, 'the sign-in event: account, build, verified OK, sent');
 ok(alerts().length === 1 && /Claude sign-in verified: acct · demo-build/.test(alerts()[0].title), 'one phone alert for it');
+ok(/^(https?:\/\/|view:|settings:)/.test(alerts()[0].link), 'with a link the console alert route takes (it refuses any other with HTTP 400)');
 ok(N.recent(5, env).at(-1)?.result === 'ok', 'and one line in login-events.jsonl (pipeline readers, CLI recent)');
 const sec = readFileSync(SINK, 'utf8') + readFileSync(N.eventsFile(env), 'utf8');
 ok(!sec.includes('fake-access') && !sec.includes('fake-refresh'), 'no token in any alert or log line');

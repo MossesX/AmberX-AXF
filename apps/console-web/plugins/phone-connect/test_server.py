@@ -231,8 +231,11 @@ svc._health_done = False
 ok("the check registers on axf.health@1", svc.ensure_health() and "phone-connect" in regd and regd["phone-connect"][1] == "phone-connect")
 item = regd["phone-connect"][0]
 check("online phone → ok", item["run"]()["status"], "ok")
-cl.post(f"{P}/devices/phone-0123456789abcdef/settings", json={"watch": {"on": True}}, headers=PERSON)
 late = E.iso(E.ms(E.now_iso()) + 3600_000)
+check("unwatched phone silent an hour → amber", svc.health_probe(late)["status"], "warn")
+days = svc.health_probe(E.iso(E.ms(E.now_iso()) + 25 * 3600_000))
+ok("unwatched phone silent over a day → red, and it says no alert reached it", days["status"] == "error" and "no phone alert has reached it" in days["summary"] and any("Re-pair" in x for x in days["details"]))
+cl.post(f"{P}/devices/phone-0123456789abcdef/settings", json={"watch": {"on": True}}, headers=PERSON)
 check("watched phone silent an hour → red", svc.health_probe(late)["status"], "error")
 raised: list = []
 import console_context as cx  # noqa: E402

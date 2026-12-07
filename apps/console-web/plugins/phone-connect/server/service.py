@@ -783,6 +783,9 @@ class PhoneCapability:
 
 HEALTH_ID = "phone-connect"
 OFFLINE_RED_S = 600  # paired and watched, but silent this long = red
+# Paired, not watched, and silent this long = red as well: every phone push fails while it is offline, so after a day
+# nothing has told its owner anything (Dec 6 2026: ten days of pipeline alerts went to a phone that was offline).
+OFFLINE_SILENT_RED_S = 24 * 3600
 # The first app build that opens the console straight on the phone (the tap-to-open notification only as the fallback,
 # and it says so) and floats a held approval over the screen with Approve / Deny on it. An older app still works, but
 # a console wake arrives as a notification to tap and approvals only as a notification.
@@ -824,9 +827,14 @@ def health_probe(at: str = "") -> dict[str, Any]:
         return {"status": "ok", "summary": f"{d['name']} is online (Phone Connect).", "details": []}
     silent = (E.ms(at) - E.ms(d["lastSeenAt"])) / 1000 if E.is_timestamp(d.get("lastSeenAt")) else 1e9
     pres = E.presence(d, at)
-    red = d.get("watch", {}).get("on") and silent > OFFLINE_RED_S
-    return {"status": "error" if red else "warn", "summary": f"{d['name']} is {pres}: pushes, approvals and the recorder wait until it polls again.",
-            "details": ["Open the Phone Connect app on the phone, or switch its watch on.", "Auto fix sends you a notice to open it (and a fresh pairing code if it was unpaired)."],
+    lost = silent > OFFLINE_SILENT_RED_S
+    red = (d.get("watch", {}).get("on") and silent > OFFLINE_RED_S) or lost
+    summary = (f"{d['name']} is {pres}: no phone alert has reached it since then (failed builds, a stalled build, a red main). Open Phone Connect on it."  # theme-ok (the CI state, not a colour)
+               if lost else f"{d['name']} is {pres}: pushes, approvals and the recorder wait until it polls again.")
+    return {"status": "error" if red else "warn", "summary": summary,
+            "details": ["Open the Phone Connect app on the phone, or switch its watch on.",
+                        *(["If it stays offline: Settings → Plugins → Phone Connect → New code, then Re-pair in the app with that code."] if lost else []),
+                        "Auto fix sends you a notice to open it (and a fresh pairing code if it was unpaired)."],
             "link": f"row:device/{d['deviceId']}"}
 
 

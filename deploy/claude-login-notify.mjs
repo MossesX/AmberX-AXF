@@ -41,7 +41,7 @@ export function alertOf(ev) {
   const ok = ev.result === 'ok' || ev.result === 'renews' || ev.result === 'unchecked';
   const who = `${ev.account || '?'}${ev.build ? ` · ${ev.build}` : ''}`;
   const key = `${SOURCE}:${ev.kind}:${ok ? 'ok' : 'failed'}:${slug(ev.account)}:${slug(ev.build || '-')}:${Date.parse(ev.at) || Date.now()}`;
-  const base = { source: SOURCE, key, link: '#/claude-accounts', meta: { kind: ev.kind, result: ev.result, account: ev.account || '', build: ev.build || '' } };
+  const base = { source: SOURCE, key, link: 'view:claude-accounts', meta: { kind: ev.kind, result: ev.result, account: ev.account || '', build: ev.build || '' } };
   if (ev.kind === 'signin') {
     if (ev.result === 'ok') return { ...base, severity: 'success', title: `Claude sign-in verified: ${who}`, body: str(`Token checked with Anthropic: OK.${ev.shared ? ' Shared account login.' : ''}`, 1500) };
     if (ev.result === 'renews') return { ...base, severity: 'info', title: `Claude sign-in: ${who}`, body: str(`Access token expired: Claude renews it from the shared login on its first call. A refresh alert follows.`, 1500) };
@@ -62,9 +62,10 @@ export function postAlert(alert, env = process.env) {
   }
   const name = env.AXF_PIPELINE_CONSOLE || 'axf-console';
   if (name === 'off') return false;
-  const cmd = `curl -s -m 10 -H "Authorization: Bearer $AXF_TOKEN" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${env.AXF_CONSOLE_PORT || 7090}/api/alerts" >/dev/null`;
-  const r = spawnSync('docker', ['exec', '-i', name, 'sh', '-c', cmd], { input: body, timeout: 20e3 });
-  return !r.error && r.status === 0;
+  // sent = the console took it (HTTP 200): a refused alert (a link the route does not take, a bad token) is not sent
+  const cmd = `curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $AXF_TOKEN" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${env.AXF_CONSOLE_PORT || 7090}/api/alerts"`;
+  const r = spawnSync('docker', ['exec', '-i', name, 'sh', '-c', cmd], { input: body, encoding: 'utf8', timeout: 20e3 });
+  return !r.error && r.status === 0 && String(r.stdout || '').trim() === '200';
 }
 
 /** Record one login event and push it to the phone. Returns the event (with `sent`). Never throws. */
