@@ -11,6 +11,7 @@
  * plugin-catalog.mjs swapConsole), never installs next to it. Used by plugins.mjs --check (CI), plugin-catalog install,
  * and the console's plugin loader (Python twin `instance_clash` in apps/console-web/server/main.py, same rules).
  */
+import { pathToFileURL } from 'node:url';
 
 const SUFFIX = /-(fable|opus|sonnet|haiku|plugin)$/;
 export const folderStem = (folder) => { let f = String(folder).split('/').pop(); while (SUFFIX.test(f)) f = f.replace(SUFFIX, ''); return f; };
@@ -52,4 +53,25 @@ export function installClash(incoming, installed) {
     if (why) return `${incoming.manifest?.name ?? incoming.folder} (built with ${model(incoming.manifest)}) is the same plugin as the installed ${p.folder} (built with ${model(p.manifest)}): ${why}. Only one instance of a plugin may be installed: replace ${p.folder} with it (Plugin Update → Replace), never both.`;
   }
   return null;
+}
+
+/**
+ *   node framework/cli/plugin-instances.mjs check [--json]   every built plugin, one instance each (exit 1 on a clash)
+ * The build rule plugin-built-with runs this with build-defaults.mjs check as its check.
+ */
+async function main(argv) {
+  const { builtPlugins } = await import('./plugins.mjs');
+  const list = builtPlugins().map((p) => ({ folder: p.folder, manifest: p.manifest }));
+  const clashes = instanceClashes(list);
+  if (argv.includes('--json')) console.log(JSON.stringify({ ok: !clashes.length, plugins: list.length, clashes }));
+  else if (clashes.length) for (const c of clashes) console.error(`✗ ${c.message}`);
+  else console.log(`✓ ${list.length} plugins, one instance each`);
+  return clashes.length ? 1 : 0;
+}
+
+// not a top-level await: plugins.mjs imports this module back, which would never settle while this one awaits
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argv = process.argv.slice(2);
+  if ((argv[0] ?? 'check') !== 'check') { console.error('usage: plugin-instances.mjs check [--json]'); process.exitCode = 2; }
+  else main(argv).then((code) => { process.exitCode = code; });
 }

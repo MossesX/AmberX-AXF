@@ -1,0 +1,8 @@
+{
+  "$axf": "app-defaults-baseline@1",
+  "description": "Apps that lacked a landing screen or settings interface when the app-defaults check landed (Dec 7 2026). framework/spec/check-app-defaults.mjs fails on any gap not listed here and on any listed gap that is fixed, so this list only shrinks.",
+  "gaps": {
+    "apps/demo": ["settings"],
+    "apps/xgallery-mockup": ["settings"]
+  }
+}
