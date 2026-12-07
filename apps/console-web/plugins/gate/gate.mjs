@@ -47,9 +47,9 @@ export const SETTINGS = Object.freeze({
   refreshSec: { type: 'integer', min: 5, max: 600, default: 30, title: 'Refresh every (seconds)' },
   historySize: { type: 'integer', min: 50, max: history.HISTORY_MAX, default: history.HISTORY_DEFAULT, title: 'History size (entries kept)' },
   defaultTab: { type: 'enum', values: ['rules', 'build-rules', 'auto-lander', 'build-cap', 'model-triage', 'approvals', 'passes', 'history'], default: 'rules', title: 'Tab it opens on' },
-  // One true source: the committed switch framework/schemas/ci-scope.json on main (the CI workflow reads it through
-  // framework/cli/ci-scope.mjs). Never stored in the plugin's data folder: the store reads main and publishes to it.
-  runOnMainAfterMerge: { type: 'boolean', default: false, title: 'Run CI on main after a merge', source: 'framework/schemas/ci-scope.json' },
+  // One true source: the VPS file .axf-console/ci-scope.json (framework/cli/ci-scope.mjs), never committed to main. The
+  // CI workflow reads its copy, the repo variable AXF_CI_RUN_ON_MAIN, which the store writes first. Not in settings.json.
+  runOnMainAfterMerge: { type: 'boolean', default: false, title: 'Run CI on main after a merge', source: '.axf-console/ci-scope.json' },
 });
 /** Settings kept outside the plugin's settings.json: key → how the store reads and writes them. */
 const EXTERNAL = Object.freeze({ runOnMainAfterMerge: { get: (store) => store.ciRunOnMain(), set: (store, v, who) => store.setCiRunOnMain(v, who) } });

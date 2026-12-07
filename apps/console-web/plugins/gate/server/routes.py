@@ -82,6 +82,9 @@ _spec_mp.loader.exec_module(mp_health)  # type: ignore[union-attr]
 _spec_ad = importlib.util.spec_from_file_location("axf_gate_approval_default_health", Path(__file__).resolve().parent / "approval_default_health.py")
 ad_health = importlib.util.module_from_spec(_spec_ad)  # "is Brett's approval default applied": a read-only systems-check item (pure)
 _spec_ad.loader.exec_module(ad_health)  # type: ignore[union-attr]
+_spec_sw = importlib.util.spec_from_file_location("axf_gate_ci_switch_health", Path(__file__).resolve().parent / "ci_switch_health.py")
+sw_health = importlib.util.module_from_spec(_spec_sw)  # "does CI see the VPS setting Run CI on main after a merge": a read-only systems-check item (pure)
+_spec_sw.loader.exec_module(sw_health)  # type: ignore[union-attr]
 _spec_cs = importlib.util.spec_from_file_location("axf_gate_ci_skip", Path(__file__).resolve().parent / "ci_skip.py")
 ci_skip = importlib.util.module_from_spec(_spec_cs)  # the CI skip gate: its routes, two systems-check items and alerts
 _spec_cs.loader.exec_module(ci_skip)  # type: ignore[union-attr]
@@ -249,7 +252,8 @@ def ensure_health() -> None:
         main = mp_health.ensure(plugin_services, bp_show)
         approvals = ad_health.ensure(plugin_services, lambda: _node(PLUGIN_DIR / "approval-rules.mjs", ["status"]))
         skips = ci_skip.ensure(plugin_services)
-        _health_on["done"] = lander and server and main and approvals and skips
+        switch = sw_health.ensure(plugin_services, lambda: _node(ROOT / "framework" / "cli" / "ci-scope.mjs", ["flag", "get", "--mirror"]))
+        _health_on["done"] = lander and server and main and approvals and skips and switch
 
 
 async def _read(op: str, data: dict[str, Any]) -> JSONResponse:
@@ -687,13 +691,13 @@ async def approval_rules_stage(request: Request) -> JSONResponse:
 
 @router.get("/settings")
 async def settings_get() -> JSONResponse:
-    """The plugin's settings: refreshSec, historySize, defaultTab, and runOnMainAfterMerge (run CI on main after a merge; the committed switch framework/schemas/ci-scope.json on main)."""
+    """The plugin's settings: refreshSec, historySize, defaultTab, and runOnMainAfterMerge (run CI on main after a merge; a VPS setting, .axf-console/ci-scope.json, that CI reads through the repo variable AXF_CI_RUN_ON_MAIN)."""
     return await _read("settings_get", {})
 
 
 @router.put("/settings")
 async def settings_set(request: Request) -> JSONResponse:
-    """Change the plugin's settings (refreshSec 5-600, historySize 50-20000, defaultTab rules|build-rules|auto-lander|build-cap|model-triage|approvals|passes|history, runOnMainAfterMerge true|false: published to main as framework/schemas/ci-scope.json, which the CI workflow reads)."""
+    """Change the plugin's settings (refreshSec 5-600, historySize 50-20000, defaultTab rules|build-rules|auto-lander|build-cap|model-triage|approvals|passes|history, runOnMainAfterMerge true|false: saved on the VPS and copied to the repo variable AXF_CI_RUN_ON_MAIN, which the CI workflow reads; nothing is committed)."""
     return await _write_body("settings_set", request)
 
 
