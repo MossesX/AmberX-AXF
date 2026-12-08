@@ -213,7 +213,11 @@ try {
     const copied = profiles.storeAct({ action: 'copy', id: 'default', to: 'copy-target', statuses: ['queued'], plans: ['Plan two'] });
     assert.equal(copied.rows, 5, 'two queued builds, one plan by title, the head and the tree row');
     assert.equal(io.loadStore().builds.length, 6);
-    assert.equal(io.readBuild('only-fresh'), null, 'the other profile\'s build is not read');
+    // build-lookup@1: a store read is the active profile's rows, but a build named by id is found in the whole table
+    assert.equal(io.loadStore().builds.some((x) => x.id === 'only-fresh'), false, 'the other profile\'s build is not in a store read');
+    assert.equal(io.readBuild('only-fresh')?.id, 'only-fresh', 'a by-id read finds the build whatever store profile holds it');
+    assert.equal(io.findBuild('only-fresh').storeProfile, 'fresh'); assert.equal(io.findBuild('only-fresh').inActive, false);
+    assert.equal(io.readBuild('nowhere-at-all'), null);
     const moved = items.renameProfile('fresh', 'scratch'); assert.equal(moved.to, 'scratch');
     assert.deepEqual(await keysUnder('items/fresh/'), []); assert.equal((await keysUnder('items/scratch/')).length >= 5, true);
   });

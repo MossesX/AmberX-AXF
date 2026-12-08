@@ -324,6 +324,10 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
     from . import lander_stall
     lander_stall.register(reg, OWNER)
 
+    # a build the pipeline summary shows that can't be opened or archived (the watchdog's build reach findings)
+    from . import build_reach
+    build_reach.register(reg, OWNER)
+
     if github_svc is not None:
         register_github(reg, github_svc)
 

@@ -696,6 +696,21 @@ ls.register(_lreg, "systems-check", read=lambda: [_lsrow], clear=lambda: {"state
 _lc = _lreg.checks()[ls.CHECK_ID]
 check(_lc["run"]()["status"] == "error" and _lc["push"] is False and _lc["owner"] == "systems-check" and _lreg.autofix(ls.CHECK_ID)["mode"] == "auto",
       "lander-stall: registered on health@1 with an auto fix, no second push (the watchdog alerted the phone)")
+
+# build-reach: an open finding of the watchdog's build reach watch (table watchdog_build_reach) is red
+br = sys.modules["axf_console_plugins.systems_check_test.build_reach"]
+check(br.judge([])["status"] == "ok" and br.judge([{"build": "a", "kind": "detail", "state": "cleared"}])["status"] == "ok", "build-reach: no open finding is green")
+check(br.judge(None)["status"] == "unknown", "build-reach: an unreadable table is unknown, not green")
+_brrow = {"id": "detail--fix-forward-4ed51f192-1", "kind": "detail", "build": "fix-forward-4ed51f192-1", "status": "building", "state": "open", "firstSeenAt": "2026-12-08T12:00:00.000Z"}
+bj = br.judge([_brrow])
+check(bj["status"] == "error" and bj["count"] == 1 and bj["builds"] == ["fix-forward-4ed51f192-1"] and "can't be opened" in bj["summary"] and "2026-12-08 12:00 UTC" in bj["summary"],
+      "build-reach: an open finding is red and says which build, which check and since when")
+bj2 = br.judge([_brrow, {"id": "active-count", "kind": "active-count", "state": "open", "why": "the summary's activeCount is 1 but the Active tab shows 0 build(s)"}])
+check(bj2["count"] == 2 and any("activeCount is 1" in d for d in bj2["details"]), "build-reach: a count mismatch is listed with its numbers")
+_breg = health.Registry()
+br.register(_breg, "systems-check", read=lambda: [_brrow])
+_bc = _breg.checks()[br.CHECK_ID]
+check(_bc["run"]()["status"] == "error" and _bc["push"] is False and _bc["owner"] == "systems-check", "build-reach: registered on health@1, no second push (the watchdog alerted the phone)")
 v = hc.veto_calls([{"id": "host-mosh", "state": "failed", "message": "Denied on the hub", "updatedAt": NOW - 60},
                    {"id": "x", "state": "failed", "message": "exit 1", "updatedAt": NOW - 60}], nm)
 check(v["status"] == "warn" and len(v["details"]) == 1, "veto calls denied or expired: amber, one line each")

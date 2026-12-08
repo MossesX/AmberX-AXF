@@ -913,6 +913,18 @@ LANDER_STALLS = RecordTable('lander_stalls', 'lander', LANDER_STALL_COLS,
                             '(build, line, passes, since, last seen, state stalled or cleared, the action taken, when the phone was alerted, who cleared it and when)',
                             r'^stalls/[^/]+\.json$')
 
+# build-reach@1 (namespace `console`, keys watchdog/build-reach/<finding id>.json): a build the pipeline summary shows that
+# pipeline_build can't open or archive can't find, or a summary activeCount that differs from the Active tab. The
+# watchdog writes one row per finding (deploy/watchdog/watches/build-reach.mjs) and alerts the phone once when it opens;
+# the row stays when the finding clears (state `cleared`), so a finding that comes back opens and alerts again.
+BUILD_REACH_COLS = [Col('schema', '$axf'), Col('id'), Col('kind'), Col('build'), Col('title'), Col('status'), Col('why'), Col('state'),
+                    Col('first_seen_at', 'firstSeenAt'), Col('last_seen_at', 'lastSeenAt'), Col('passes', type='int'), Col('alerted_at', 'alertedAt'),
+                    Col('cleared_by', 'clearedBy'), Col('cleared_at', 'clearedAt')]
+BUILD_REACH = RecordTable('watchdog_build_reach', 'console', BUILD_REACH_COLS,
+                          'build reach findings (build-reach@1, console/watchdog/build-reach/<id>.json): one row per finding of the watchdog\'s build reach watch '
+                          '(kind detail, archive or active-count; the build, why, state open or cleared, first and last seen, when the phone was alerted)',
+                          r'^watchdog/build-reach/[^/]+\.json$')
+
 # X Gallery (xgallery.amberxai.com; namespace `xgallery`, no-json-data@1): the photo and video gallery keeps everything
 # it shows as rows from its first write. One key is one row; keys under xgallery/:
 #   media/<id>.json                             xg_media        one photo or video; `blob` and `thumb` are the data-store
@@ -963,13 +975,13 @@ XG_SHARES = RecordTable('xg_shares', _XG, XG_SHARE_COLS,
 XG_TABLES = [XG_MEDIA, XG_ALBUMS, XG_ALBUM_ITEMS, XG_POSTS, XG_POST_MEDIA, XG_COMMENTS, XG_LIKES, XG_SHARES]
 
 TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
-                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES, LANDER_STALLS,
+                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES, LANDER_STALLS, BUILD_REACH,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
                  *AUTOFIX_TABLES, FIXER_RUN_EVENTS, *PHONE_OVERLAY_TABLES, *XG_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'lander_stalls', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
+BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'lander_stalls', 'watchdog_build_reach', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
             *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES)}
 
 HOLDS = {

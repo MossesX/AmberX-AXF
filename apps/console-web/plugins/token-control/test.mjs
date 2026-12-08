@@ -176,6 +176,25 @@ await test('planner: plans add (parked) / comment / remove; builds add / step / 
   assert.equal((await runControl({ op: 'list', target: 'planner.builds' })).total, 0);
 });
 
+await test('planner: builds archive / unarchive / hold / delete skip the profile pre-check', async () => {
+  const { rowAction, ROW_ACTIONS } = await import('./lib/planner.mjs');
+  assert.deepEqual(ROW_ACTIONS, ['archive', 'unarchive', 'hold', 'delete']);
+  const seen = [];
+  process.env.AXF_BUILD_PROFILE = 'fresh-dec-4';
+  const r = await rowAction('archive', 'B-3522', { by: 't', why: 'ghost', run: (action, ids, o) => { seen.push({ action, ids, o, profile: process.env.AXF_BUILD_PROFILE }); return { action, done: [{ id: 'fix-forward-4ed51f192-1', status: 'archived', tab: 'archive' }], refused: [] }; } });
+  assert.equal(process.env.AXF_BUILD_PROFILE, 'fresh-dec-4', 'the caller\'s profile env comes back');
+  delete process.env.AXF_BUILD_PROFILE;
+  assert.deepEqual(seen[0], { action: 'archive', ids: ['B-3522'], o: { by: 't', why: 'ghost' }, profile: undefined }, 'the id or number as given, never a profile');
+  assert.equal(r.item.status, 'archived');
+  await assert.rejects(rowAction('hold', 'x', { run: () => ({ done: [], refused: [{ id: 'x', error: 'x is building: only a queued build can be put on hold' }] }) }), (e) => e.code === 'validation' && /only a queued build/.test(e.message));
+  await assert.rejects(rowAction('unarchive', 'nope', { run: () => ({ done: [], refused: [{ id: 'nope', error: 'no build "nope"' }] }) }), (e) => e.code === 'not_found');
+  // the gate: delete is destructive (confirm token), archive is not
+  const d = await runControl({ op: 'act', target: 'planner.builds', path: 'nope', action: 'delete' });
+  assert.equal(d.code, 'confirmation_required', d.message);
+  const a = await runControl({ op: 'act', target: 'planner.builds', path: 'no-such-build-anywhere', action: 'archive' });
+  assert.equal(a.ok, false); assert.notEqual(a.code, 'confirmation_required'); assert.doesNotMatch(a.message, /in profile/);
+});
+
 /* ---- CLI words, printing, client forms */
 await test('cli: aliases, verbs, shortcuts, flags', () => {
   assert.deepEqual(commandFromArgv(['token', 'layout', 'set', 'navWidth', '200']).command, { op: 'set', target: 'tokens.layout', path: 'navWidth', value: 200 });

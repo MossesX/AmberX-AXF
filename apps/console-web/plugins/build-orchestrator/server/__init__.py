@@ -143,7 +143,36 @@ def status_table(queue: bool = False, landed: bool = False, since: int | None = 
         raise HTTPException(503, res["error"])
     if res.get("ok") and since is not None and res.get("rev") == since:
         return {"ok": True, "unchanged": True, "rev": since}
-    return paging.paged(res, "rows", lim, off, paging.Filter(status, project)) if res.get("ok") else res
+    if not res.get("ok"):
+        return res
+    if queue:
+        return paging.paged(res, "rows", lim, off, paging.Filter(status, project))
+    rows, act = _with_active(res.get("rows"), project)
+    out = paging.paged({**res, "rows": rows}, "rows", lim, off, paging.Filter(status, project))
+    # the profile this answer is for is the one asked; activeCount is the summary's (build_lookup.active_rows)
+    return {**out, "profile": str(project).strip()[:80] or res.get("profile"), "activeCount": int(act.get("total") or 0)}
+
+
+ACTIVE_CACHE_S = 4
+
+
+def _active(project: str = "") -> dict[str, Any]:
+    """build_lookup.active_rows for a project (whole table, 'all' rows in every profile), shared for a few seconds."""
+    import build_lookup  # server/build_lookup.py: the one active query (build-lookup@1)
+    key = str(project or "").strip()[:80]
+    return readcache.cached(f"build-lookup:active:{key}", lambda: build_lookup.active_rows(project=key or None), ttl=ACTIVE_CACHE_S)
+
+
+def _with_active(rows: Any, project: str = "") -> tuple[list[Any], dict[str, Any]]:
+    """The rows of a profile-bound CLI view plus every active build of the store it left out (a row tagged 'all' or
+    another profile's), each as a status-table row, first: the Active tab, the table and the summary's activeCount
+    are then the same set. → (rows, the active_rows answer)."""
+    import build_lookup
+    rows = list(rows or []) if isinstance(rows, list) else []
+    act = _active(project)
+    have = {str(r.get("id")) for r in rows if isinstance(r, dict)}
+    extra = [build_lookup.table_row(b) for b in act.get("items") or [] if isinstance(b, dict) and str(b.get("id")) not in have]
+    return extra + rows, act
 
 
 # ---- priority tags (framework/core/build-priority.mjs, framework/cli/build-priority.mjs)
@@ -739,6 +768,16 @@ def _build_id(v: Any) -> str:
     return s
 
 
+def _resolved_id(v: str) -> str:
+    """The stored id of the build an id or number names (build_lookup.find_build: whole table, any profile tag,
+    'all' included); the id as given when no row has it, so the CLI says what is wrong."""
+    import build_lookup
+    try:
+        return build_lookup.resolve_id(v)
+    except Exception:  # noqa: BLE001 - a store that can't answer leaves the id as given; the CLI reports it
+        return v
+
+
 PIPELINE_LISTS = ("table", "tabs")  # the two maps of build lists in the pipeline status: each list goes out as one page
 
 
@@ -815,7 +854,12 @@ def pipeline_tab(name: str, status: str = "", project: str = "", limit: int | No
         raise HTTPException(400, f"tab is one of {', '.join(PIPELINE_TABS)}")
     lim, off = paging.window(limit, offset)
     rows = (_pipeline("status").get("tabs") or {}).get(name)
-    return paging.paged({"ok": True, "tab": name, "rows": rows if isinstance(rows, list) else []}, "rows", lim, off, paging.Filter(status, project))
+    rows = rows if isinstance(rows, list) else []
+    if name == "active":  # the same set as the summary's activeCount and the status table (build_lookup.active_rows)
+        rows, act = _with_active(rows, project)
+        return {**paging.paged({"ok": True, "tab": name, "rows": rows}, "rows", lim, off, paging.Filter(status, project)),
+                "activeCount": int(act.get("total") or 0)}
+    return paging.paged({"ok": True, "tab": name, "rows": rows}, "rows", lim, off, paging.Filter(status, project))
 
 
 @router.get("/pipeline/health")
@@ -989,7 +1033,7 @@ async def pipeline_action(request: Request) -> dict[str, Any]:
         raise HTTPException(400, f"action is one of {', '.join(BUILD_ACTIONS)}")
     raw = body.get("ids")
     ids = raw if isinstance(raw, list) else [body.get("id")]
-    ids = [_build_id(x) for x in ids[:200]]
+    ids = [_resolved_id(_build_id(x)) for x in ids[:200]]
     if not ids:
         raise HTTPException(400, "no build id given")
     why = str(body.get("why") or "")[:300]

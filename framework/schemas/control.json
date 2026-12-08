@@ -19,6 +19,9 @@
     "act": "write"
   },
   "actEffects": {
+    "planner.builds": {
+      "delete": "destructive"
+    },
     "console.screens": {
       "open": "navigate"
     },
@@ -2368,8 +2371,14 @@
           "to": "number"
         },
         "archive": {},
+        "unarchive": {},
+        "hold": {},
+        "delete": {},
         "hide": {},
         "unhide": {}
+      },
+      "actEffect": {
+        "delete": "destructive"
       },
       "stepFields": {
         "text": "string",
@@ -2384,7 +2393,7 @@
         "done": "boolean",
         "note": "string"
       },
-      "doc": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections."
+      "doc": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections. archive / unarchive / hold / delete run the orchestrator's own build action on the id or number as given, whatever the row's profile tag (rows tagged all included); a refusal answers with its error; the command's reason is the note. delete is a soft delete (Deleted tab, restorable) and needs a confirm token."
     },
     "console.screens": {
       "domain": "console",
@@ -4649,7 +4658,7 @@
         "paths": "entity"
       },
       "planner.builds": {
-        "description": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections.",
+        "description": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections. archive / unarchive / hold / delete run the orchestrator's own build action on the id or number as given, whatever the row's profile tag (rows tagged all included); a refusal answers with its error; the command's reason is the note. delete is a soft delete (Deleted tab, restorable) and needs a confirm token.",
         "ops": [
           "list",
           "get",
@@ -4802,6 +4811,9 @@
             }
           },
           "archive": {},
+          "unarchive": {},
+          "hold": {},
+          "delete": {},
           "hide": {},
           "unhide": {}
         },

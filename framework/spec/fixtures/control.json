@@ -334,6 +334,9 @@
       "act": "write"
     },
     "actEffects": {
+      "planner.builds": {
+        "delete": "destructive"
+      },
       "console.screens": {
         "open": "navigate"
       },

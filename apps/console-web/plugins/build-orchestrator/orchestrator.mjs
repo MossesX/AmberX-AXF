@@ -16,6 +16,11 @@
  *   … act <action> <id> [args…]       step <id> <stepId> [done|undo] · approve <id> <phase> · status <id> <status>
  *                                     note <id> <text> · rename <id> <title> · rename-step <id> <stepId> <title>
  *                                     archive|hide|unhide|remove <id>
+ *   … archive|unarchive|hold|delete <id…> [--why w] [--by who]
+ *                                     the Queue / Archive / Deleted actions (pipeline.mjs buildAction: the same rules and
+ *                                     notes as the console's), on builds named by id, alias or B-number. Each build is
+ *                                     found in the WHOLE builds table (build-lookup@1) and changed in the store profile
+ *                                     that holds its row, so a build the summary shows can always be acted on
  *   … act --json '{"action":…}'       any change from orchestrator-core.mjs apply()
  *   … request-upgrade <id> <phase>    a session reached a model UPGRADE: file the request and print the axHub approval
  *                                     to ask for (Brett approves; nobody else can)
@@ -47,6 +52,8 @@
  *                                     ({ at }) that watchdog layer 3 checks. With --build: advance() for that one build
  *                                     only (the layer-2 watchdog's nudge); no heartbeat.
  * Any <id> may be a build's alias (build-id@1): a build whose id is over 40 characters answers to a short one too.
+ * Any <id> may be its number too (B-3522), and the build may be stored in any build store profile (build-lookup@1,
+ * framework/core/build-lookup.mjs): a change to it is made in the store profile that holds its row.
  *   --json on any command prints JSON (the console server uses this).
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -67,7 +74,7 @@ function storeBlocks(b) { try { return BR.briefBlocks(BR.load().store, { id: b.i
 
 loadUpgradePolicy(); // Fable upgrades need my approval (owner-only Claude setting, default off; Brett, Nov 4 2026)
 import { activeProfile } from '../../../../framework/cli/persist.mjs';
-import { storeFile, withStore, loadStore } from '../../../../framework/cli/builds-store.mjs';
+import { storeFile, withStore, loadStore, findBuild, withBuildStore } from '../../../../framework/cli/builds-store.mjs';
 import { requestBuildIdSync } from '../../../../framework/cli/build-id.mjs';
 import { absorbOrchestrator, projectOrchestrator } from '../../../../framework/plan/builds-store-core.mjs';
 
@@ -91,8 +98,9 @@ export const trackerFile = () => legacy() || storeFile();
 export function load(id = '') {
   const f = legacy();
   if (f) return core.normalizeState(existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : core.emptyState());
-  const store = loadStore();
-  return withFixMerge(core.normalizeState(projectOrchestrator(store, profileFor(store, id))), store);
+  const view = (real) => { const store = loadStore(); return withFixMerge(core.normalizeState(projectOrchestrator(store, profileFor(store, real))), store); };
+  // build-lookup@1: the view that holds the build named, whatever store profile its row is in
+  return id ? withBuildStore(id, (found) => view(found?.id ?? id)) : view('');
 }
 export function save(state, by = 'orchestrator') {
   const f = legacy();
@@ -104,7 +112,10 @@ export function save(state, by = 'orchestrator') {
 /** A build's id from its id or alias (build-id@1: a build made before ids were capped answers to a short alias too). */
 export function resolveId(store, id) {
   if (!id || store.builds.some((x) => x.id === id)) return id;
-  return store.builds.find((x) => x.alias === id)?.id ?? id;
+  const alias = store.builds.find((x) => x.alias === id)?.id;
+  if (alias) return alias;
+  // build-lookup@1: its B-number, or a build stored in another store profile: the whole table answers
+  try { return findBuild(id)?.id ?? id; } catch { return id; }
 }
 
 /**
@@ -124,6 +135,35 @@ export function fixPrsOf(id, store = loadStore()) {
   const chain = orig && orig !== b ? FX.fixPrsView(orig, { builds: all, repoUrl }).fixPrs : view.fixPrs;
   const onFix = !!(b.landing && typeof b.landing === 'object' && b.landing.onFix) && b.status !== 'failed';
   return { ok: true, ...view, state: FX.fixFlowState(b, { onFix }), chain, original: orig ? orig.id : view.fixFor?.build || b.id, status: b.status };
+}
+
+/** The Queue / Archive / Deleted actions this CLI takes by a build's id, alias or number. */
+export const BUILD_COMMANDS = Object.freeze(['archive', 'unarchive', 'hold', 'delete']);
+/**
+ * archive | unarchive | hold | delete on one build or many (pipeline.mjs buildAction: its rules, its notes, its journal
+ * line). Each build is found by the one lookup (build-lookup@1: id, alias or B-number in the WHOLE builds table) and
+ * changed in the store profile that holds its row, so "no build" is only ever said of a build no row of the table
+ * answers to. One refused build never stops the others. → { action, done: [{ id, status, tab, storeProfile }], refused: [{ id, error }] }
+ */
+export async function buildCommand(action, ids, { by = process.env.AXF_ACTOR || 'cli', why = '' } = {}) {
+  if (!BUILD_COMMANDS.includes(action)) throw new Error(`action is one of ${BUILD_COMMANDS.join(', ')}`);
+  const pl = await import('./pipeline.mjs');
+  const done = []; const refused = [];
+  for (const name of [...new Set((Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? '').trim()).filter(Boolean))]) {
+    try {
+      const r = withBuildStore(name, (found) => {
+        if (!found) throw new Error(`no build "${name}" in the builds table (every store profile was read)`);
+        const one = pl.buildAction(action, [found.id], { by, why });
+        // what the store kept is what is reported: a move one of its rules refused is not "done"
+        const now = loadStore().builds.find((x) => x.id === found.id);
+        const kept = !now ? false : action === 'archive' ? now.status === 'archived' : action === 'unarchive' ? now.status !== 'archived' : action === 'delete' ? now.deleted === true : !!now.pipeline?.heldAt;
+        if (one.done.length && !kept) return { done: [], refused: [{ id: found.id, error: `the builds store did not keep the ${action}: ${found.id} is ${now ? `${now.deleted ? 'deleted, ' : ''}${now.status}` : 'gone'} (its last note says why)` }] };
+        return { done: one.done.map((x) => ({ ...x, status: now?.status ?? x.status, storeProfile: found.storeProfile })), refused: one.refused };
+      });
+      done.push(...r.done); refused.push(...r.refused);
+    } catch (e) { refused.push({ id: name, error: e.message }); }
+  }
+  return { action, done, refused };
 }
 
 export const FIX_MERGE_LABEL = 'Fix merge failed';
@@ -196,6 +236,11 @@ export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
   if (!legacy() && change?.id && change.action !== 'add') change = { ...change, id: resolveId(loadStore(), change.id) };
   if (change.approver) by = `${change.approver.by} (${change.approver.via})`;
   if (legacy()) { const r = core.apply(load(), change); save(r.state); return r; }
+  // build-lookup@1: a change to one build is made in the store profile that holds its row (the active one for an add)
+  if (change?.action === 'add' || !change?.id) return actHere(change, by);
+  return withBuildStore(change.id, (found) => actHere(found ? { ...change, id: found.id } : change, by));
+}
+function actHere(change, by) {
   let r;
   const w = withStore((s) => {
     const p = change?.action === 'add' ? profile() : profileFor(s, change?.id); r = core.apply(projectOrchestrator(s, p), change);
@@ -335,6 +380,15 @@ async function main(argv) {
   const rest = !legacy() && ['next', 'brief', 'request-upgrade'].includes(cmd) && given[0] ? [resolveId(loadStore(), given[0]), ...given.slice(1)] : given;
   const s = load(['next', 'brief'].includes(cmd) ? rest[0] : '');
   if (cmd === 'where') return out({ ok: true, file: trackerFile() }, trackerFile());
+  if (BUILD_COMMANDS.includes(cmd)) {
+    const opt = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] ?? '' : ''; };
+    const skip = new Set(['--why', '--by'].flatMap((k) => { const i = rest.indexOf(k); return i >= 0 ? [i, i + 1] : []; }));
+    const ids = rest.filter((x, i) => !skip.has(i) && !x.startsWith('--'));
+    if (!ids.length) throw new Error(`${cmd} <build…> [--why "…"] [--by who]`);
+    const r = await buildCommand(cmd, ids, { by: opt('--by') || process.env.AXF_ACTOR || 'cli', why: opt('--why') });
+    if (r.refused.length) process.exitCode = 1;
+    return out({ ok: !r.refused.length, ...r }, [...r.done.map((x) => `${x.id}: ${cmd} done, now ${x.status}${x.storeProfile ? ` (store profile ${x.storeProfile})` : ''}`), ...r.refused.map((x) => `${x.id}: refused: ${x.error}`)].join('\n'));
+  }
   // done-means-merged@1: the same calls as REST GET attempts/<id>, POST retry/<id>, the MCP commands and voice
   if (cmd === 'attempts' || cmd === 'retry') {
     const id = rest[0]; if (!id) throw new Error(`${cmd} <build>${cmd === 'retry' ? ' [strategy] [--why "…"]' : ''}`);

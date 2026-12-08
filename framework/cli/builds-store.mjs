@@ -45,6 +45,7 @@
  *                                                        one, oldest first (new and changed builds get theirs on write)
  *   … view <build>                                         pipeline-status@1: the read every screen gets (number, pr, split,
  *                                                        pipelineView, each step's uid / splitBy / model / modelBy / status)
+ *   … find <id|B-number>                                    build-lookup@1: the row in the WHOLE table, whatever store profile holds it
  *   … history <id>                                          every journal revision of one build
  *   … journal status | migrate | verify | rotate [--days n] [--apply]   the journal's home, and gzip of old parts
  *   … repair-mojibake [--apply] [--journal-dir d]           put back characters lost to U+FFFD from the journal (dry run by default)
@@ -109,6 +110,7 @@ import * as files from '../core/data-files.mjs';
 import { DataStoreError } from '../core/data-store.mjs';
 import { DemoGuardError, demoGuard } from '../core/demo-build.mjs';
 import * as P2 from '../core/pipeline-status.mjs';
+import * as lookup from '../core/build-lookup.mjs';
 import * as JC from '../plan/builds-journal-core.mjs';
 import { clip } from '../core/clip.mjs';
 import * as items from './build-items.mjs';
@@ -404,6 +406,85 @@ export function loadStore() {
     catch (e) { if (!(e instanceof StoreLocked)) throw e; }
   }
   return withView(readStore());
+}
+
+// ------------------------------------------------------------------ build-lookup@1: one build in the whole table
+/*
+ * A store read (readStore, loadStore, withStore) is the ACTIVE build store profile's rows. A build stored in another
+ * store profile is in the table all the same, and the summary that reads the whole table shows it, so every by-id read
+ * and every command on one build goes through the one lookup (framework/core/build-lookup.mjs): the active profile
+ * first, then the whole table. A write to such a build is made in the store profile that holds its row
+ * (inStoreProfile), never by copying the row into the active one.
+ */
+let tableRowsMemo = null;
+const TABLE_ROWS_TTL_MS = 5000;
+/** The active build store profile ('' when the store is not on the table: it has no store profiles then). */
+export const activeStoreProfile = () => (tableOn() ? items.activeProfile() : '');
+/**
+ * Every build row of the whole builds table, every store profile: [{ build, storeProfile, key, etag }]. Not on the
+ * table, the store is the whole of it. Read through the etag cache (the list calls alone when nothing changed) and
+ * kept for a few seconds, so a run of misses costs one read; a write in this process drops it.
+ */
+export function tableRows({ fresh = false } = {}) {
+  if (!tableOn()) return readStore().builds.map((b) => lookup.entryOf(b)).filter(Boolean);
+  if (!fresh && tableRowsMemo && Date.now() - tableRowsMemo.at < TABLE_ROWS_TTL_MS) return tableRowsMemo.rows;
+  const seen = new Set(); const rows = [];
+  for (const i of items.call({ op: 'snapshot', ns: items.NS, prefixes: [items.PREFIX] }).items) {
+    if (!i || seen.has(i.key) || i.data?.$axf !== items.SCHEMA) continue;
+    seen.add(i.key);
+    const e = lookup.entryOf(i); if (e) rows.push(e);
+  }
+  tableRowsMemo = { at: Date.now(), rows };
+  return rows;
+}
+lookup.setTable(() => ({ rows: tableRows(), active: activeStoreProfile() }));
+/**
+ * The one lookup: a build by its id, alias, B-number, pending id or plan ref in the WHOLE table, whatever its profile
+ * tag is → { build, id, number, storeProfile, key, tags, matched, inActive } (build as stored, not normalised), or null.
+ */
+export function findBuild(idOrNumber, { fresh = false } = {}) {
+  return lookup.findBuild(idOrNumber, { rows: tableRows({ fresh }), active: activeStoreProfile() });
+}
+export const inProfile = lookup.inProfile;
+/**
+ * Run fn() with `profile` as the build store profile of every read and write in it (this process only; the saved pick
+ * is not touched). The older store's projection is the active profile's, so a write made here leaves it alone.
+ */
+export function inStoreProfile(profile, fn) {
+  if (!tableOn() || !profile || !items.profileOk(profile) || profile === items.activeProfile()) return fn();
+  const keys = ['AXF_BUILD_STORE_PROFILE', 'AXF_BUILD_ITEMS_PROJECT'];
+  const was = keys.map((k) => process.env[k]);
+  process.env.AXF_BUILD_STORE_PROFILE = profile; process.env.AXF_BUILD_ITEMS_PROJECT = '0';
+  tableState = null;
+  try { return fn(); }
+  finally { keys.forEach((k, i) => { if (was[i] === undefined) delete process.env[k]; else process.env[k] = was[i]; }); tableState = null; tableRowsMemo = null; }
+}
+/** The build `name` answers to in a store already read (id, alias, B-number, pending id, plan ref), or null. */
+const findHere = (store, name) => lookup.findIn(store.builds, name)?.build ?? null;
+/** A build that is in the table but not in the active store profile: its found record, or null. */
+function findElsewhere(name) {
+  if (!tableOn() || !(typeof name === 'string' || typeof name === 'number') || !name) return null;
+  const f = findBuild(name);
+  return f && !f.inActive ? f : null;
+}
+/**
+ * Run fn(found) in the store profile that holds the build `idOrNumber` names: found = { id, build, storeProfile, … }
+ * with `build` as loadStore gives it there (its `pipelineView` and all), or null when no row of the table answers
+ * (fn then runs in the active profile). What a command on one build wraps itself in: inside, the build's id is
+ * `found.id` and every store read and write sees the row.
+ */
+export function withBuildStore(idOrNumber, fn) {
+  const here = tableOn() ? findHere(loadStore(), idOrNumber) : null;
+  if (here) return fn({ ...lookup.findIn([{ profile: activeStoreProfile(), build: here }], here.id, { active: activeStoreProfile() }), build: here });
+  const f = findBuild(idOrNumber);
+  if (!f) return fn(null);
+  return inStoreProfile(f.storeProfile, () => fn({ ...f, build: core.findBuild(loadStore(), f.id) ?? f.build }));
+}
+/** One build by any name or its B-number, as loadStore gives it (`pipelineView` and all), whatever store profile holds it. */
+export function loadBuild(idOrNumber) {
+  const here = findHere(loadStore(), idOrNumber);
+  if (here || !tableOn()) return here;
+  return withBuildStore(idOrNumber, (f) => f?.build ?? null);
 }
 
 // ------------------------------------------------------------------ pipeline-status@1: the view on read, numbers on write
@@ -917,6 +998,7 @@ function withStoreOnce(fn, meta) {
   if (meta.demo === true) { const bad = core.demoViolations(start, next); if (bad.length) throw new DemoGuardError(`demo action refused: ${bad.map((x) => x.id).join(', ')} ${bad.length === 1 ? 'is' : 'are'} not demo build(s) (id prefix ${core.DEMO_PREFIX}, tag demo: true)`, { builds: bad.map((x) => x.id), action: meta.action || '' }); }
   if (guarded.refused.length) process.stderr.write(guarded.refused.map((x) => `builds-store: refused ${x.id} ${x.from} → ${x.to}: ${x.why}\n`).join(''));
   const saved = saveStore(start, next, meta);
+  tableRowsMemo = null;
   if (exportsOn()) exportAll(saved.store);
   return { ...(r && r.$axf ? {} : r), store: saved.store, changes: saved.changes, rev: saved.rev, foreign, refused: [...kept.refused, ...fixMerge.refused, ...guarded.refused, ...ided.refused, ...stopped.refused, ...flowed.refused], flowRefused: [...stopped.refused, ...flowed.refused], heldInstead: stopped.held, landedRefused: kept.refused, landedDropped: kept.dropped };
 }
@@ -1057,7 +1139,11 @@ export function readBuild(id) {
     const r = rowsCall({ id: [id], limit: 2 });
     if (r) return r.rows.length ? asStored(r.rows[0]) : null;
   }
-  return readStore().builds.find((b) => b.id === id) ?? null;
+  const here = readStore().builds.find((b) => b.id === id);
+  if (here) return here;
+  // build-lookup@1: not in the active store profile is not "not in the table"
+  const f = findElsewhere(id);
+  return f && f.id === id ? asStored(f.build) : null;
 }
 // the row as a store read gives it: normalised, unknown fields kept, its origin healed from the sidecar
 const asStored = (row) => healOrigins(normKeeping({ ...core.emptyStore(), builds: [row] })).builds[0] ?? null;
@@ -1075,7 +1161,10 @@ export function findBuildRow(name) {
     }
     if (ok) return null;
   }
-  return core.findBuild(readStore(), name);
+  const here = core.findBuild(readStore(), name);
+  if (here) return here;
+  const f = findElsewhere(name); // build-lookup@1: the whole table, whatever store profile holds the row
+  return f ? asStored(f.build) : null;
 }
 /**
  * Read one build, change it, save it: fn(build) changes it in place or returns the new record. Every guard of a store
@@ -1084,6 +1173,15 @@ export function findBuildRow(name) {
  * → { build, changes, rev, refused, flowRefused }
  */
 export function withBuild(id, fn, meta = {}) {
+  try { return withBuildHere(id, fn, meta); }
+  catch (e) {
+    // build-lookup@1: a build stored in another store profile is written there, by its own id only
+    const f = e?.code === 'not_found' ? findElsewhere(id) : null;
+    if (!f || f.id !== id) throw e;
+    return inStoreProfile(f.storeProfile, () => withBuildHere(id, fn, meta));
+  }
+}
+function withBuildHere(id, fn, meta = {}) {
   const r = withStore((s) => {
     const b = core.buildById(s, id); if (!b) throw Object.assign(new Error(`no build "${id}"`), { code: 'not_found' }); // build-id@1: the status is written to the record with this id only
     const out = fn(b); if (out && out !== b) s.builds[s.builds.indexOf(b)] = out;
@@ -1354,7 +1452,12 @@ function remoteJournalOf(id) {
   }
   return JC.expandHistory(found, id);
 }
-export function restoreBuild(id, rev, by = 'cli') {
+export function restoreBuild(name, rev, by = 'cli') {
+  // build-lookup@1: the build by id or B-number, restored in the store profile that holds its row (a build that is in
+  // no row any more is restored into the active one, by its id)
+  return withBuildStore(name, (f) => restoreBuildHere(f?.id ?? name, rev, by));
+}
+function restoreBuildHere(id, rev, by) {
   const h = journalOf(id).find((x) => x.rev === Number(rev));
   if (h?.broken) throw new Error(`journal revision ${rev} of ${id} is a diff whose base revision is not in the journal: restore the nearest full copy instead (history marks them)`);
   if (!h?.after) throw new Error(`no journal revision ${rev} for ${id}`);
@@ -1492,7 +1595,7 @@ async function main(argv) {
   }
   if (cmd === 'view') {
     // pipeline-status@1: view <build>   the read every screen gets: number, pr, split, pipelineView and the step view
-    const b = core.findBuild(loadStore(), rest[0] || ''); if (!b) throw new Error(`no build "${rest[0] || ''}"`);
+    const b = loadBuild(rest[0] || ''); if (!b) throw new Error(`no build "${rest[0] || ''}"`);
     const v = { id: b.id, number: b.number ?? '', title: b.title, status: b.status, pr: b.pr ?? '', prUrl: b.prUrl ?? '', split: P2.normSplit(b.split, b.steps), ...(b.clash ? { clash: b.clash } : {}), pipelineView: b.pipelineView, steps: b.steps.map((s) => ({ ...P2.stepView(s), ...(s.waitsFor ? { waitsFor: s.waitsFor } : {}) })) };
     return out({ ok: true, build: v }, [`${v.number || '(no number)'} ${v.id}: ${v.pipelineView.label}${v.pr ? ` · PR ${v.pr}` : ''}`, v.pipelineView.line, v.split ? `split by ${v.split.by} (${v.split.model || 'no model'}) into ${v.split.stepCount} step(s) at ${v.split.at}` : '', v.pipelineView.mergeLine ? v.pipelineView.mergeLine.text : '', ...v.steps.map((s) => `  ${s.id} ${s.uid} ${s.status} ${s.model}${s.modelBy ? ` (by ${s.modelBy})` : ''}${s.splitBy ? ` · ${s.splitBy}` : ''}${s.waitsFor ? ` · waits for ${s.waitsFor.number || s.waitsFor.buildId}` : ''}`)].filter(Boolean).join('\n'));
   }
@@ -1619,7 +1722,7 @@ async function main(argv) {
     // demo-build@1: the sandbox guard's answer for one build (exit 1 when a demo action would be refused on it)
     const [id] = rest;
     if (!id) { process.exitCode = 2; return out({ ok: false, error: 'usage: demo <build>' }, 'usage: demo <build>'); }
-    const b = core.findBuild(loadStore(), id);
+    const b = loadBuild(id);
     const g = demoGuard(b, 'demo action');
     if (!g.ok) process.exitCode = 1;
     return out({ ok: g.ok, id: b?.id ?? id, demo: !!b && core.isDemo(b), why: g.why }, g.ok ? `${b.id}: demo build (demo actions allowed)` : g.why);
@@ -1663,7 +1766,16 @@ async function main(argv) {
     const lines = reg.profiles.map((p) => { const pp = core.profileProgress(s, p.id); return `${p.id.padEnd(16)} ${String(core.buildsOf(s, p.id).length).padStart(4)} builds · ${pp.pct}% (${pp.done}/${pp.total}) · draft ${core.draftOf(s, p.id).ops.length} op(s)`; });
     return out({ ok: true, rev: s.rev, file: storeFile(), profiles: reg.profiles.map((p) => ({ id: p.id, builds: core.buildsOf(s, p.id).length, progress: core.profileProgress(s, p.id) })) }, `${storeFile()} rev ${s.rev} · ${s.builds.length} records\n${lines.join('\n')}`);
   }
-  if (cmd === 'history') { const h = journalOf(rest[0]); return out({ ok: true, history: h.map(({ after, ...x }) => x) }, h.map((x) => `rev ${x.rev} ${x.at} ${x.by} ${x.action} ${x.op} (build rev ${x.buildRev})${x.broken ? ' [diff without its base: not restorable]' : ''}`).join('\n') || 'no history'); }
+  if (cmd === 'find') {
+    // build-lookup@1: find <id|B-number>   the row in the whole table, with the store profile that holds it
+    if (!rest[0]) { process.exitCode = 2; return out({ ok: false, error: 'usage: find <build id | B-number>' }, 'usage: find <build id | B-number>'); }
+    const f = findBuild(rest[0], { fresh: true });
+    if (!f) { process.exitCode = 1; return out({ ok: false, error: `no build "${rest[0]}" in the builds table` }, `no build "${rest[0]}" in the builds table`); }
+    const b = f.build;
+    return out({ ok: true, id: f.id, number: f.number, title: b.title ?? '', status: b.status ?? '', deleted: b.deleted === true, storeProfile: f.storeProfile, activeStoreProfile: activeStoreProfile(), inActive: f.inActive, tags: f.tags, matched: f.matched, copies: f.copies },
+      `${f.number || '(no number)'} ${f.id}: ${b.deleted ? 'deleted, ' : ''}${b.status || '(no status)'} · ${f.storeProfile ? `store profile ${f.storeProfile}${f.inActive ? ' (active)' : ` (active: ${activeStoreProfile()})`}` : 'the store'} · tags ${f.tags.join(', ') || 'none'} · found by ${f.matched}`);
+  }
+  if (cmd === 'history') { const id = findBuild(rest[0] || '')?.id ?? rest[0]; const h = journalOf(id); return out({ ok: true, history: h.map(({ after, ...x }) => x) }, h.map((x) => `rev ${x.rev} ${x.at} ${x.by} ${x.action} ${x.op} (build rev ${x.buildRev})${x.broken ? ' [diff without its base: not restorable]' : ''}`).join('\n') || 'no history'); }
   if (cmd === 'restore') { const r = restoreBuild(rest[0], rest[1]); return out({ ok: true, rev: r.rev }, `${rest[0]} restored (store rev ${r.rev})`); }
   if (cmd === 'progress') {
     const p = rest[0] || currentProfile();
