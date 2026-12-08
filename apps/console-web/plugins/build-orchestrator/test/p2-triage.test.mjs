@@ -33,7 +33,7 @@ for (const k of ['AXF_APPROVER', 'AXF_APPROVER_VIA', 'CLAUDECODE', 'CLAUDE_CODE_
 Object.assign(process.env, {
   AXF_BUILDS_STORE: join(tmp, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off', AXF_BUILDS_EXPORT: '0', AXF_DATA_DIR: 'off', AXF_SHIPPED: 'off',
   AXF_PIPELINE_DIR: join(tmp, 'pipe'), AXF_DISPATCH_DIR: join(tmp, 'pipe'), AXF_SLOTS_DIR: join(tmp, 'slots'), AXF_SLOTS_TMUX: 'off', AXF_BUILD_LOCK_TMUX: 'off',
-  AXF_PIPELINE_LAUNCHER: launcher, AXF_PIPELINE_WORKTREES: wt, AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_CONSOLE: 'off', AXF_CREW_SAY: 'off', AXF_BUILD_LIMIT: 'off',
+  AXF_PIPELINE_LAUNCHER: launcher, AXF_PIPELINE_WORKTREES: wt, AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_CONSOLE: 'off', AXF_CREW_SAY: 'off', AXF_BUILD_LIMIT: 'off', AXF_PIPELINE_LAND_GATE: 'off',
   AXF_P2_SLOTS: '6', AXF_P2_PARALLEL: '6', AXF_P2_EMERGENCY_SLOTS: '2', AXF_P2_ALIVE: '',
   AXF_P2_ACCOUNTS: JSON.stringify([{ name: 'a', usable: true, free: 9, running: 0, usageLeft: 0.9 }, { name: 'b', usable: true, free: 9, running: 0, usageLeft: 0.8 }]),
   AXF_MODEL_TRIAGE_DIR: triageDir, AXF_CLAUDE_SETTINGS_FILE: settingsFile,
